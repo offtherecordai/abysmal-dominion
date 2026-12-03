@@ -58,3 +58,9 @@ export const COUNTER_BONUS = 0.5; // +50% damage vs the class you counter
 export type Squad = Record<TroopClass, number>;
 export const emptySquad = (): Squad => ({ ironclad: 0, rifleman: 0, sapper: 0 });
 export const squadSize = (s: Squad) => s.ironclad + s.rifleman + s.sapper;
+
+export function pluralTroop(cls: TroopClass | string, count = 2): string {
+  if (cls === 'rifleman') return count === 1 ? 'Rifleman' : 'Riflemen';
+  const base = cls.charAt(0).toUpperCase() + cls.slice(1);
+  return count === 1 ? base : `${base}s`;
+}
