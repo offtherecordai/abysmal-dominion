@@ -26,7 +26,7 @@ export interface ReceiptValidator {
 export class MockPaymentProvider implements PaymentProvider {
   readonly id = 'mock';
   constructor(private readonly behaviour: 'approve' | 'decline' | 'cancel' = 'approve') {}
-  displayPrice(sku: Sku) { return sku.price.kind === 'real' ? `$${sku.price.usd.toFixed(2)}` : `${sku.price.amount} gems`; }
+  displayPrice(sku: Sku) { return sku.price.kind === 'real' ? '$' + sku.price.usd.toFixed(2) : sku.price.kind === 'gems' ? sku.price.amount + ' gems' : 'FREE'; }
   async charge(sku: Sku): Promise<PaymentResult> {
     if (this.behaviour === 'decline') return { ok: false, error: 'declined' };
     if (this.behaviour === 'cancel') return { ok: false, error: 'cancelled' };

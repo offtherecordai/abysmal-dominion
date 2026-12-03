@@ -1,77 +1,142 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, PERMANENT } from '../src/core/state';
+import { newGame, PERMANENT, HOUR } from '../src/core/state';
 import { StoreService } from '../src/monetization/store';
 import { MockPaymentProvider } from '../src/monetization/payments';
-import { builderSlots, claimMonthlyCard, claimPassReward } from '../src/core/actions';
-import { vipLevel } from '../src/monetization/vip';
+import { builderSlots, claimCard, startBuild } from '../src/core/actions';
+import { VIP_TIERS, vipLevel, vipPerks } from '../src/monetization/vip';
 import { recruit, starUp } from '../src/core/heroes';
-import { LEGENDARY_PITY } from '../src/data/heroes';
+import { KEY_ODDS, PITY, MAX_STARS, SHARDS_TO_STAR } from '../src/data/heroes';
+import { PRICE_LADDER, maybeTrigger, ladderIndex } from '../src/monetization/offers';
+import { valuePct } from '../src/monetization/valuation';
+import { SKU_BY_ID } from '../src/monetization/catalog';
+import { PASS_TRACK } from '../src/monetization/seasonPass';
+import { advance } from '../src/core/tick';
 
 const T0 = 1_700_000_000_000;
 
-describe('store & monetization hooks', () => {
-  it('second builder (permanent) unlocks a slot, grants VIP points, and is one-time', async () => {
-    const s = newGame(T0);
-    const shop = new StoreService();
-    const events: string[] = [];
-    shop.onEvent((e) => events.push(e.type));
-    expect((await shop.purchase(s, 'builder2_perm')).ok).toBe(true);
-    expect(s.secondBuilderUntil).toBe(PERMANENT);
+describe('builder drone & VIP', () => {
+  it('permanent Builder Drone adds a slot, grants VIP points and is one-time', async () => {
+    const s = newGame(T0), shop = new StoreService();
+    expect(SKU_BY_ID.builder_drone.price).toMatchObject({ usd: 4.99 });
+    expect((await shop.purchase(s, 'builder_drone')).ok).toBe(true);
+    expect(s.builderDroneUntil).toBe(PERMANENT);
     expect(builderSlots(s)).toBe(2);
-    expect(s.vipPoints).toBe(1999);
-    expect(vipLevel(s.vipPoints)).toBe(3);
-    expect(await shop.purchase(s, 'builder2_perm')).toMatchObject({ ok: false, reason: 'limit_reached' });
-    expect(events).toContain('purchase_success');
+    expect(s.vipPoints).toBeGreaterThanOrEqual(499);
+    expect(await shop.purchase(s, 'builder_drone')).toMatchObject({ ok: false, reason: 'limit_reached' });
   });
-
+  it('VIP has 12 tiers with monotonic perks, extra marches and auto-gather', () => {
+    expect(VIP_TIERS.at(-1)!.level).toBe(12);
+    for (let i = 1; i < VIP_TIERS.length; i++) {
+      expect(VIP_TIERS[i].pointsRequired).toBeGreaterThan(VIP_TIERS[i - 1].pointsRequired);
+      expect(VIP_TIERS[i].buildSpeedPct).toBeGreaterThanOrEqual(VIP_TIERS[i - 1].buildSpeedPct);
+    }
+    expect(VIP_TIERS[12].extraMarches).toBeGreaterThan(0);
+    expect(VIP_TIERS[5].autoGatherPerHour).toBeGreaterThan(0);
+    const s = newGame(T0); s.vipPoints = VIP_TIERS[5].pointsRequired;
+    expect(vipLevel(s.vipPoints)).toBe(5);
+    expect(vipPerks(s).autoGatherPerHour).toBeGreaterThan(0);
+  });
   it('declined payments grant nothing', async () => {
-    const s = newGame(T0);
-    const shop = new StoreService(new MockPaymentProvider('decline'));
+    const s = newGame(T0), shop = new StoreService(new MockPaymentProvider('decline'));
     const gems = s.gems;
-    expect((await shop.purchase(s, 'gems_1200')).ok).toBe(false);
+    expect((await shop.purchase(s, 'gems_small')).ok).toBe(false);
     expect(s.gems).toBe(gems);
-    expect(s.purchases).toHaveLength(0);
+    expect(s.vipPoints).toBe(0);
   });
+});
 
-  it('gem-priced SKUs spend gems and enforce daily limits', async () => {
-    const s = newGame(T0);
-    s.gems = 10_000;
-    const shop = new StoreService();
-    for (let i = 0; i < 5; i++) expect((await shop.purchase(s, 'key_gems')).ok).toBe(true);
-    expect((await shop.purchase(s, 'key_gems')).ok).toBe(false);
-    s.now += 86_400_000;
-    expect((await shop.purchase(s, 'key_gems')).ok).toBe(true);
+describe('headline packs', () => {
+  it('$0.99 First Top-Up requires the tutorial, then grants a Mythic hero + weapon', async () => {
+    const s = newGame(T0), shop = new StoreService();
+    expect(SKU_BY_ID.first_topup.price).toMatchObject({ usd: 0.99 });
+    expect(await shop.purchase(s, 'first_topup')).toMatchObject({ ok: false, reason: 'locked' });
+    s.tutorial.done = true;
+    expect((await shop.purchase(s, 'first_topup')).ok).toBe(true);
+    expect(s.heroes.thalassa?.stars).toBeGreaterThan(0);
+    expect(s.heroes.thalassa?.gear.harpoon?.grade).toBe(4);
   });
-
-  it('monthly card pays out once per day', async () => {
-    const s = newGame(T0);
-    await new StoreService().purchase(s, 'monthly_card');
+  it('monthly supply cards pay out once per day', async () => {
+    const s = newGame(T0), shop = new StoreService();
+    expect(SKU_BY_ID.card_basic.price).toMatchObject({ usd: 4.99 });
+    expect(SKU_BY_ID.card_elite.price).toMatchObject({ usd: 9.99 });
+    await shop.purchase(s, 'card_elite');
     const g = s.gems;
-    expect(claimMonthlyCard(s).ok).toBe(true);
-    expect(s.gems).toBe(g + 100);
-    expect(claimMonthlyCard(s).ok).toBe(false);
-    s.now += 86_400_000;
-    expect(claimMonthlyCard(s).ok).toBe(true);
+    expect(claimCard(s, 'elite').ok).toBe(true);
+    expect(s.gems).toBeGreaterThan(g);
+    expect(claimCard(s, 'elite').ok).toBe(false);
+    advance(s, s.now + 24 * HOUR);
+    expect(claimCard(s, 'elite').ok).toBe(true);
   });
-
-  it('season pass premium track is locked until purchased; elite adds levels', async () => {
-    const s = newGame(T0);
-    s.seasonPass.xp = 100;
-    expect(claimPassReward(s, 1, 'free').ok).toBe(true);
-    expect(claimPassReward(s, 1, 'premium').ok).toBe(false);
-    await new StoreService().purchase(s, 'season_pass_elite');
-    expect(s.seasonPass.xp).toBe(1100);
-    expect(claimPassReward(s, 1, 'premium').ok).toBe(true);
-    expect(claimPassReward(s, 10, 'premium').ok).toBe(true);
+  it('$19.99 Season Relic Pass contains exclusive Obelisk/Dome skins', () => {
+    expect(SKU_BY_ID.relic_pass.price).toMatchObject({ usd: 19.99 });
+    const skins = PASS_TRACK.flatMap((p) => p.premium).filter((g) => g.type === 'skin');
+    expect(skins.length).toBeGreaterThanOrEqual(2);
   });
+});
 
-  it('hero recruitment honours legendary pity and shards ascend heroes', () => {
+describe('gacha', () => {
+  it('published odds sum to 100%', () => {
+    for (const k of ['silver', 'gold'] as const) expect(KEY_ODDS[k].rare + KEY_ODDS[k].epic + KEY_ODDS[k].mythic).toBeCloseTo(1);
+  });
+  it('gold key pity guarantees a Mythic', () => {
+    const s = newGame(T0); s.goldKeys = PITY.goldMythic;
+    const r = Array.from({ length: PITY.goldMythic }, () => recruit(s, 'gold')!.rarity);
+    expect(r).toContain('mythic');
+  });
+  it('silver key pity guarantees an Epic', () => {
+    const s = newGame(T0); s.silverKeys = PITY.silverEpic;
+    const r = Array.from({ length: PITY.silverEpic }, () => recruit(s, 'silver')!.rarity);
+    expect(r.some((x) => x !== 'rare')).toBe(true);
+  });
+  it('heroes ascend to 5 stars with shards', () => {
     const s = newGame(T0);
-    s.abyssKeys = LEGENDARY_PITY;
-    const rarities = Array.from({ length: LEGENDARY_PITY }, () => recruit(s)!.hero.rarity);
-    expect(rarities).toContain('legendary');
-    s.heroes.brack.shards = 10;
-    expect(starUp(s, 'brack')).toBe(true);
-    expect(s.heroes.brack.stars).toBeGreaterThanOrEqual(2);
+    s.heroes.brack!.shards = SHARDS_TO_STAR.reduce((a, b) => a + b, 0);
+    let n = 0; while (starUp(s, 'brack')) n++;
+    expect(s.heroes.brack!.stars).toBe(MAX_STARS);
+    expect(n).toBeGreaterThan(0);
+  });
+});
+
+describe('context-triggered offers', () => {
+  it('price ladder is $0.99 → $4.99 → $19.99 → $49.99 → $99.99', () => {
+    expect([...PRICE_LADDER]).toEqual([0.99, 4.99, 19.99, 49.99, 99.99]);
+  });
+  it('a resource shortfall pops a $0.99 offer for non-payers, valued at 600%+', () => {
+    const s = newGame(T0);
+    for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 0;
+    startBuild(s, 'p_obelisk');
+    const o = s.offers.find((x) => x.trigger === 'resource_shortfall')!;
+    expect(o.usd).toBe(0.99);
+    expect(o.valuePct).toBeGreaterThanOrEqual(600);
+    expect(s.popups.queue).toContain(o.id);
+  });
+  it('spenders are offered the next rung up', async () => {
+    const s = newGame(T0), shop = new StoreService();
+    await shop.purchase(s, 'card_basic');
+    expect(PRICE_LADDER[ladderIndex(s, 'battle_lost', {})]).toBe(19.99);
+  });
+  it('pop-ups respect the cooldown and daily cap', () => {
+    const s = newGame(T0);
+    expect(maybeTrigger(s, 'battle_lost', {})).not.toBeNull();
+    expect(maybeTrigger(s, 'stamina_empty', {})).toBeNull();
+    for (let i = 0; i < 10; i++) { s.now += 3 * HOUR; maybeTrigger(s, (['battle_lost', 'stamina_empty', 'long_timer'] as const)[i % 3], { seconds: 4 * HOUR / 1000 }); }
+    expect(s.popups.count).toBeLessThanOrEqual(s.compliance.popupDailyCap);
+  });
+  it('value% is computed from contents, not marketing copy', () => {
+    expect(valuePct([{ type: 'gems', amount: 100 }], 0.99)).toBeLessThan(200);
+    expect(valuePct([{ type: 'gems', amount: 600 }], 0.99)).toBeGreaterThanOrEqual(600);
+  });
+  it('paid random items are blocked where restricted', async () => {
+    const s = newGame(T0), shop = new StoreService();
+    s.compliance.region = 'BE';
+    const sku = Object.values(SKU_BY_ID).find((x) => x.random && x.price.kind === 'real')!;
+    expect(await shop.purchase(s, sku.sku)).toMatchObject({ ok: false, reason: 'region_restricted' });
+  });
+});
+
+describe('value badge cap', () => {
+  it('never displays more than 1000%', async () => {
+    const { valuePct: vp, VALUE_PCT_DISPLAY_CAP } = await import('../src/monetization/valuation');
+    expect(vp([{ type: 'heroUnlock', heroId: 'thalassa' }], 0.99)).toBe(VALUE_PCT_DISPLAY_CAP);
   });
 });

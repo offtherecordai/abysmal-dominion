@@ -1,27 +1,29 @@
 import { BUILDINGS, type BuildingId } from '../data/buildings';
-import { EXPEDITIONS } from '../data/pve';
+import { BEASTS } from '../data/content';
+import { domeTierFor } from '../data/dome';
 import { RESEARCH_BY_ID } from '../data/research';
-import { TROOPS, TROOP_CLASSES, emptySquad, type Squad, type TroopClass } from '../data/troops';
+import { TROOPS, TROOP_CLASSES, emptySquad, squadSize, type TroopClass } from '../data/troops';
 import { HERO_BY_ID } from '../data/heroes';
-import { armyMods } from './actions';
-import { simulateBattle } from './combat';
-import { accrueProduction, grant } from './economy';
-import { addShards } from './heroes';
+import { maybeTrigger } from '../monetization/offers';
+import { armyMods, processHelps, vipLogin } from './actions';
+import { simulateBattle, armyPower } from './combat';
+import { accrue, surgeAt } from './economy';
+import { applyGrants } from './grants';
+import { advanceTutorial, award, passXp, rolloverDaily } from './progress';
 import { nextRandom } from './rng';
 import { log, type GameState, type March } from './state';
 import { ownedVents, tileById } from './world';
 
 type TimedEvent = { at: number; run: () => void };
 
-/** Advances the simulation to `now`, applying production and resolving every timer in chronological order. */
+/** Advance the simulation to `now`, resolving timers in order with production/thermal accrual between them. */
 export function advance(state: GameState, now: number): number {
   if (now <= state.now) return 0;
+  processHelps(state, now - state.now);
   const events: TimedEvent[] = [];
   for (const q of state.queues.build) events.push({ at: q.endAt, run: () => completeBuild(state, q.id) });
-  const r = state.queues.research;
-  if (r) events.push({ at: r.endAt, run: () => completeResearch(state) });
-  const t = state.queues.train;
-  if (t) events.push({ at: t.endAt, run: () => completeTraining(state) });
+  const r = state.queues.research; if (r) events.push({ at: r.endAt, run: () => completeResearch(state) });
+  const t = state.queues.train; if (t) events.push({ at: t.endAt, run: () => completeTraining(state) });
   for (const m of state.marches) {
     if (!m.resolved) events.push({ at: m.arriveAt, run: () => resolveMarch(state, m) });
     events.push({ at: m.returnAt, run: () => returnMarch(state, m) });
@@ -29,14 +31,35 @@ export function advance(state: GameState, now: number): number {
   const due = events.filter((e) => e.at <= now).sort((a, b) => a.at - b.at);
   for (const e of due) {
     const at = Math.max(e.at, state.now);
-    accrueProduction(state, (at - state.now) / 1000);
-    state.now = at;
+    stepAccrue(state, at);
     e.run();
   }
-  accrueProduction(state, (now - state.now) / 1000);
-  state.now = now;
-  rivalContest(state);
+  stepAccrue(state, now);
+  rolloverDaily(state);
+  vipLogin(state);
+  surgeLog(state);
+  rivalRaid(state);
+  if (advanceTutorial(state) && state.tutorial.done) maybeTrigger(state, 'tutorial_done', {});
   return due.length;
+}
+
+/** Accrue in ≤10-minute steps so thermal integrity tracks surge windows accurately during offline catch-up. */
+function stepAccrue(state: GameState, to: number) {
+  while (state.now < to) {
+    const next = Math.min(to, state.now + 600_000);
+    accrue(state, (next - state.now) / 1000);
+    state.now = next;
+  }
+}
+
+let lastSurgeKey = '';
+function surgeLog(state: GameState) {
+  const sg = surgeAt(state);
+  if (!sg) return;
+  const key = `${sg.startAt}:${sg.active}`;
+  if (key === lastSurgeKey) return;
+  lastSurgeKey = key;
+  log(state, sg.active ? `⚠ ${sg.name} hits the dome! Heat demand ×${sg.intensity.toFixed(2)}.` : `${sg.name} incoming — reinforce heat output now.`);
 }
 
 function completeBuild(state: GameState, qid: string) {
@@ -44,122 +67,114 @@ function completeBuild(state: GameState, qid: string) {
   if (i < 0) return;
   const q = state.queues.build[i];
   state.queues.build.splice(i, 1);
-  const id = q.target as BuildingId;
-  state.buildings[id] = q.amount;
-  state.seasonPass.xp += 10 + q.amount * 2;
-  log(state, `${BUILDINGS[id].name} reached Lv ${q.amount}.`);
+  const plot = state.plots[q.target];
+  const b = q.building as BuildingId;
+  const prevTier = domeTierFor(state.plots.p_obelisk.level).tier;
+  plot.building = b; plot.level = q.amount;
+  state.stats.buildsCompleted++;
+  award(state, 'build', 1);
+  passXp(state, 8 + q.amount * 2);
+  log(state, `${BUILDINGS[b].name} reached Lv ${q.amount}.`);
+  if (b === 'obelisk') {
+    const tier = domeTierFor(q.amount);
+    if (tier.tier > prevTier) {
+      log(state, `✦ THE DOME EXPANDS — ${tier.name}! New plots unlocked.`);
+      state.seenTier = tier.tier;
+      maybeTrigger(state, 'obelisk_tier', { tier: tier.tier });
+    }
+  }
 }
 
 function completeResearch(state: GameState) {
-  const q = state.queues.research;
-  if (!q) return;
+  const q = state.queues.research; if (!q) return;
   state.queues.research = null;
   state.research[q.target] = q.amount;
-  state.seasonPass.xp += 15;
+  state.stats.researchCompleted++;
+  award(state, 'research', 1); passXp(state, 15);
   log(state, `Research complete: ${RESEARCH_BY_ID[q.target].name} ${q.amount}.`);
 }
 
 function completeTraining(state: GameState) {
-  const q = state.queues.train;
-  if (!q) return;
+  const q = state.queues.train; if (!q) return;
   state.queues.train = null;
   const cls = q.target as TroopClass;
   state.troops[cls] += q.amount;
-  state.seasonPass.xp += Math.ceil(q.amount / 10);
-  log(state, `${q.amount} ${TROOPS[cls].name}s ready for duty.`);
-}
-
-function splitLosses(start: Squad, end: Squad, woundedRate: number) {
-  const survivors = { ...end };
-  const wounded = emptySquad();
-  for (const c of TROOP_CLASSES) {
-    const lost = start[c] - end[c];
-    wounded[c] = Math.floor(lost * woundedRate);
-  }
-  return { survivors, wounded };
+  state.stats.troopsTrained += q.amount;
+  award(state, 'train', q.amount); passXp(state, Math.ceil(q.amount / 10));
+  log(state, `${q.amount} ${TROOPS[cls].name}s ready.`);
 }
 
 function resolveMarch(state: GameState, m: March) {
   m.resolved = true;
   const mods = armyMods(state, m.heroId);
   const lead = m.heroId ? ` under ${HERO_BY_ID[m.heroId].name}` : '';
-  if (m.target.type === 'expedition') {
-    const e = EXPEDITIONS.find((x) => x.id === m.target.id)!;
-    const enemyMods = { tier: e.enemyTier, attackPct: 0, defensePct: 0, hpPct: 0 };
-    const rep = simulateBattle(state, m.squad, mods, e.enemy, enemyMods);
-    m.report = rep;
-    state.lastReport = rep;
-    const { survivors, wounded } = splitLosses(m.squad, rep.attackerEnd, 0.6);
-    m.squad = survivors;
-    for (const c of TROOP_CLASSES) state.wounded[c] += wounded[c];
-    if (rep.winner === 'attacker') {
-      const { passXp, heroShards, keys, ...res } = e.reward;
-      m.loot = res;
-      state.seasonPass.xp += passXp;
-      if (keys) state.abyssKeys += keys;
-      if (heroShards) {
-        if (m.heroId) addShards(state, m.heroId, heroShards);
-        else state.universalShards += heroShards;
-      }
-      log(state, `Victory${lead} against ${e.name}! Loot is on its way home.`);
-    } else {
-      log(state, `Defeat${lead} against ${e.name}. Survivors are withdrawing.`);
+  if (m.target.type === 'beast') {
+    const b = BEASTS.find((x) => x.id === m.target.id)!;
+    // Rally: simulated allies add their own squads (each ~80% of yours).
+    const army = { ...m.squad };
+    if (m.allies) for (const c of TROOP_CLASSES) army[c] += Math.round(m.squad[c] * 0.8 * m.allies);
+    const rep = simulateBattle(state, army, mods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+    state.lastReport = { ...rep, title: `${b.rally ? 'Rally' : 'Hunt'}: ${b.name}` };
+    const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(army));
+    for (const c of TROOP_CLASSES) {
+      const survivors = Math.round(m.squad[c] * ratio);
+      const lost = m.squad[c] - survivors;
+      state.wounded[c] += Math.floor(lost * 0.7);
+      m.squad[c] = survivors;
     }
-  } else {
-    const tile = tileById(state.world, m.target.id)!;
-    const defMods = { tier: tile.garrisonTier, attackPct: tile.kind === 'sanctum' ? 20 : 0, defensePct: tile.kind === 'sanctum' ? 20 : 0, hpPct: 0 };
-    const rep = simulateBattle(state, m.squad, mods, tile.garrison, defMods);
-    m.report = rep;
-    state.lastReport = rep;
-    const { survivors, wounded } = splitLosses(m.squad, rep.attackerEnd, 0.5);
-    for (const c of TROOP_CLASSES) state.wounded[c] += wounded[c];
     if (rep.winner === 'attacker') {
-      tile.owner = 'player';
-      // Leave a third of survivors as the new garrison.
-      const garrison = emptySquad();
-      for (const c of TROOP_CLASSES) { garrison[c] = Math.floor(survivors[c] / 3); survivors[c] -= garrison[c]; }
-      tile.garrison = garrison;
-      tile.garrisonTier = mods.tier;
-      state.seasonPass.xp += 30 * Math.max(1, tile.level);
-      log(state, tile.kind === 'sanctum'
-        ? `THE CENTRAL SANCTUM HAS FALLEN to Brass Tide${lead}!`
-        : `${tile.name} (Lv ${tile.level}) claimed for Brass Tide${lead}.`);
+      m.loot = b.reward;
+      state.stats.beastsKilled++;
+      award(state, b.rally ? 'rally' : 'beast', 1); award(state, 'kill', squadSize(b.enemy));
+      if (b.rally) state.stats.rallies++;
+      passXp(state, b.rally ? 60 : 20);
+      log(state, b.rally ? `Rally victory over ${b.name}! Loot shared with ${m.allies} allies.` : `${b.name} slain${lead}.`);
     } else {
-      tile.garrison = rep.defenderEnd;
-      log(state, `Assault on ${tile.name} repelled.`);
+      log(state, `Defeated by ${b.name}${lead}.`);
+      maybeTrigger(state, 'battle_lost', { enemyPower: armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 }) });
     }
-    m.squad = survivors;
+    return;
   }
+  const tile = tileById(state.world, m.target.id)!;
+  const sanct = tile.kind === 'sanctum';
+  const rep = simulateBattle(state, m.squad, mods, tile.garrison, { tier: tile.garrisonTier, attackPct: sanct ? 20 : 0, defensePct: sanct ? 20 : 0, hpPct: 0 });
+  state.lastReport = { ...rep, title: `Assault: ${tile.name}` };
+  const survivors = { ...rep.attackerEnd };
+  for (const c of TROOP_CLASSES) state.wounded[c] += Math.floor((m.squad[c] - rep.attackerEnd[c]) * 0.5);
+  award(state, 'kill', squadSize(tile.garrison) - squadSize(rep.defenderEnd));
+  if (rep.winner === 'attacker') {
+    tile.owner = 'player';
+    const garrison = emptySquad();
+    for (const c of TROOP_CLASSES) { garrison[c] = Math.floor(survivors[c] / 3); survivors[c] -= garrison[c]; }
+    tile.garrison = garrison; tile.garrisonTier = mods.tier;
+    state.stats.tilesCaptured++; award(state, 'capture', 1); passXp(state, 30 * Math.max(1, tile.level));
+    log(state, sanct ? `THE CENTRAL SANCTUM HAS FALLEN to Brass Tide${lead}!` : `${tile.name} claimed for Brass Tide${lead}.`);
+  } else {
+    tile.garrison = rep.defenderEnd;
+    log(state, `Assault on ${tile.name} repelled.`);
+    maybeTrigger(state, 'battle_lost', {});
+  }
+  m.squad = survivors;
 }
 
 function returnMarch(state: GameState, m: March) {
   if (!m.resolved) resolveMarch(state, m);
   for (const c of TROOP_CLASSES) state.troops[c] += m.squad[c];
-  if (m.loot) grant(state, m.loot);
+  if (m.loot) applyGrants(state, m.loot);
   state.marches = state.marches.filter((x) => x.id !== m.id);
 }
 
-const CONTEST_INTERVAL = 15 * 60_000;
-
-/** Rival alliances periodically probe the weakest player-held vent. */
-function rivalContest(state: GameState) {
+function rivalRaid(state: GameState) {
   const w = state.world;
-  if (state.now - w.lastContestAt < CONTEST_INTERVAL) return;
+  if (state.now - w.lastContestAt < 15 * 60_000) return;
   w.lastContestAt = state.now;
   const held = ownedVents(w);
   if (!held.length || nextRandom(state) > 0.5) return;
   const target = held.reduce((a, b) => (a.level <= b.level ? a : b));
   const rival = w.alliances[Math.floor(nextRandom(state) * w.alliances.length)];
   const g = target.level * target.level * 18 + 20;
-  const attacker = { ironclad: Math.round(g * 0.4), rifleman: Math.round(g * 0.35), sapper: Math.round(g * 0.25) };
-  const rep = simulateBattle(state, attacker, { tier: target.level >= 4 ? 2 : 1, attackPct: 0, defensePct: 0, hpPct: 0 },
-    target.garrison, { tier: target.garrisonTier, attackPct: 10, defensePct: 10, hpPct: 0 });
-  if (rep.winner === 'attacker') {
-    target.owner = rival.id;
-    target.garrison = rep.attackerEnd;
-    log(state, `[${rival.tag}] ${rival.name} seized ${target.name}! Rally to retake it.`);
-  } else {
-    target.garrison = rep.defenderEnd;
-    log(state, `Brass Tide garrison at ${target.name} repelled a [${rival.tag}] raid.`);
-  }
+  const rep = simulateBattle(state, { ironclad: Math.round(g * 0.4), rifleman: Math.round(g * 0.35), sapper: Math.round(g * 0.25) },
+    { tier: target.level >= 4 ? 2 : 1, attackPct: 0, defensePct: 0, hpPct: 0 }, target.garrison, { tier: target.garrisonTier, attackPct: 10, defensePct: 10, hpPct: 0 });
+  if (rep.winner === 'attacker') { target.owner = rival.id; target.garrison = rep.attackerEnd; log(state, `[${rival.tag}] seized ${target.name}! Rally to retake it.`); }
+  else { target.garrison = rep.defenderEnd; log(state, `Garrison at ${target.name} repelled a [${rival.tag}] raid.`); }
 }

@@ -18,15 +18,6 @@
     "tintedPixels": 0
   },
   {
-    "file": "beacon.png",
-    "in": "256x256",
-    "out": "186x232",
-    "transparentPct": 80.6,
-    "edgePixels": 2422,
-    "residualKeyPixels": 0,
-    "tintedPixels": 0
-  },
-  {
     "file": "beast_crab.png",
     "in": "256x256",
     "out": "236x206",
@@ -54,11 +45,29 @@
     "tintedPixels": 0
   },
   {
+    "file": "dome.png",
+    "in": "256x256",
+    "out": "226x147",
+    "transparentPct": 65.5,
+    "edgePixels": 2269,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
     "file": "foundry.png",
     "in": "256x256",
     "out": "226x206",
     "transparentPct": 65.1,
     "edgePixels": 2574,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "furnace.png",
+    "in": "256x256",
+    "out": "206x224",
+    "transparentPct": 63.8,
+    "edgePixels": 2662,
     "residualKeyPixels": 0,
     "tintedPixels": 0
   },
@@ -81,11 +90,11 @@
     "tintedPixels": 0
   },
   {
-    "file": "habitat.png",
+    "file": "hall.png",
     "in": "256x256",
-    "out": "226x147",
-    "transparentPct": 65.5,
-    "edgePixels": 2269,
+    "out": "236x201",
+    "transparentPct": 52.6,
+    "edgePixels": 2383,
     "residualKeyPixels": 0,
     "tintedPixels": 0
   },
@@ -99,11 +108,29 @@
     "tintedPixels": 0
   },
   {
-    "file": "hero_isolde.png",
+    "file": "hero_corvin.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 733,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_hask.png",
     "in": "256x256",
     "out": "206x237",
     "transparentPct": 50,
     "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_isolde.png",
+    "in": "256x256",
+    "out": "206x255",
+    "transparentPct": 48.1,
+    "edgePixels": 796,
     "residualKeyPixels": 0,
     "tintedPixels": 0
   },
@@ -135,11 +162,20 @@
     "tintedPixels": 0
   },
   {
+    "file": "hero_thalassa.png",
+    "in": "256x256",
+    "out": "206x255",
+    "transparentPct": 48.1,
+    "edgePixels": 796,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
     "file": "hero_varga.png",
     "in": "256x256",
-    "out": "206x237",
-    "transparentPct": 50,
-    "edgePixels": 701,
+    "out": "206x255",
+    "transparentPct": 48.1,
+    "edgePixels": 796,
     "residualKeyPixels": 0,
     "tintedPixels": 0
   },
@@ -162,6 +198,15 @@
     "tintedPixels": 0
   },
   {
+    "file": "mirror.png",
+    "in": "256x256",
+    "out": "231x231",
+    "transparentPct": 66.5,
+    "edgePixels": 2988,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
     "file": "obelisk.png",
     "in": "256x256",
     "out": "226x233",
@@ -176,6 +221,15 @@
     "out": "216x192",
     "transparentPct": 64.5,
     "edgePixels": 2498,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "relicbeacon.png",
+    "in": "256x256",
+    "out": "186x232",
+    "transparentPct": 80.6,
+    "edgePixels": 2422,
     "residualKeyPixels": 0,
     "tintedPixels": 0
   },
@@ -198,20 +252,20 @@
     "tintedPixels": 0
   },
   {
-    "file": "shrine.png",
-    "in": "256x256",
-    "out": "216x190",
-    "transparentPct": 68.9,
-    "edgePixels": 2196,
-    "residualKeyPixels": 0,
-    "tintedPixels": 0
-  },
-  {
     "file": "subdock.png",
     "in": "256x256",
     "out": "236x182",
     "transparentPct": 63.4,
     "edgePixels": 2462,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "temple_arch.png",
+    "in": "256x256",
+    "out": "236x227",
+    "transparentPct": 52.4,
+    "edgePixels": 9167,
     "residualKeyPixels": 0,
     "tintedPixels": 0
   },

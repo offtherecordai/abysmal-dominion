@@ -2,20 +2,19 @@ import type { Grant } from './catalog';
 
 export const PASS_LEVELS = 30;
 export const XP_PER_LEVEL = 100;
-export const ELITE_BONUS_LEVELS = 10;
+export const PASS_DAYS = 30;
 
 export interface PassLevel { level: number; free: Grant[]; premium: Grant[] }
 
-/** Generated reward track — milestone levels (every 5th) carry the headline rewards. */
 export const PASS_TRACK: PassLevel[] = Array.from({ length: PASS_LEVELS }, (_, i) => {
   const level = i + 1;
   const milestone = level % 5 === 0;
-  const free: Grant[] = milestone
-    ? [{ type: 'abyssKeys', amount: 1 }]
-    : [{ type: 'resources', bag: { obsidian: 1000 * level, ventgas: 800 * level } }];
-  const premium: Grant[] = milestone
-    ? [{ type: 'heroShards', heroId: level === 30 ? 'isolde' : 'universal', amount: level === 30 ? 50 : 10 }, { type: 'gems', amount: 200 }]
-    : [{ type: 'speedupMinutes', amount: 30 }, { type: 'resources', bag: { orichalcum: 100 * level } }];
+  const free: Grant[] = milestone ? [{ type: 'silverKeys', amount: 2 }] : [{ type: 'resources', bag: { obsidian: 1200 * level, ventgas: 900 * level } }];
+  let premium: Grant[] = milestone
+    ? [{ type: 'goldKeys', amount: 1 }, { type: 'heroShards', heroId: 'varga', amount: 10 }, { type: 'gems', amount: 300 }]
+    : [{ type: 'speedupMinutes', amount: 45 }, { type: 'resources', bag: { orichalcum: 150 * level } }, { type: 'relicEssence', amount: 3 }];
+  if (level === 15) premium = [{ type: 'skin', skinId: 'obelisk_eclipse' }, { type: 'goldKeys', amount: 2 }];
+  if (level === 30) premium = [{ type: 'skin', skinId: 'sovereign_gold' }, { type: 'goldKeys', amount: 3 }, { type: 'heroShards', heroId: 'varga', amount: 40 }];
   return { level, free, premium };
 });
 

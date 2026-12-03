@@ -1,0 +1,180 @@
+import { CHAPTERS, DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SERVER_EVENTS, type EventId, type QuestDef, type ServerEventDef } from '../data/content';
+import type { BuildingId } from '../data/buildings';
+import { HEROES } from '../data/heroes';
+import type { Grant } from '../monetization/catalog';
+import { vipPerks } from '../monetization/vip';
+import { level, obeliskLevel } from './economy';
+import { applyGrants } from './grants';
+import { DAY, HOUR, STAT_KEYS, dayIndex, log, type GameState } from './state';
+
+export const passXp = (s: GameState, n: number) => { s.seasonPass.xp += n; };
+
+// ---------------- Server events ----------------
+export interface EventWindow { def: ServerEventDef; cycle: number; key: string; startAt: number; endAt: number; active: boolean }
+export function eventWindow(s: GameState, def: ServerEventDef): EventWindow {
+  const origin = s.createdAt - (s.createdAt % HOUR) + def.offsetHours * HOUR - (def.offsetHours ? 0 : HOUR); // first event already running
+  const period = def.periodHours * HOUR;
+  let cycle = Math.floor((s.now - origin) / period);
+  let startAt = origin + cycle * period;
+  if (s.now < origin) { cycle = -1; startAt = origin; }
+  const endAt = startAt + def.durationHours * HOUR;
+  const active = s.now >= startAt && s.now < endAt;
+  return { def, cycle, key: `${def.id}#${cycle}`, startAt: active || s.now < startAt ? startAt : startAt + period, endAt: active ? endAt : startAt + period + def.durationHours * HOUR, active };
+}
+export const eventWindows = (s: GameState) => SERVER_EVENTS.map((d) => eventWindow(s, d));
+
+type AwardKind = 'kill' | 'beast' | 'build' | 'research' | 'train' | 'capture' | 'rally';
+const SCORING: Record<AwardKind, [EventId, number][]> = {
+  kill: [['trench_kill', 1]], beast: [['trench_kill', 10]], build: [['mobilization', 20]], research: [['mobilization', 25]],
+  train: [['mobilization', 0.2]], capture: [['throne_clash', 100]], rally: [['throne_clash', 60], ['trench_kill', 10]],
+};
+export function award(s: GameState, kind: AwardKind, amount: number) {
+  for (const [id, pts] of SCORING[kind]) {
+    const w = eventWindow(s, SERVER_EVENTS.find((e) => e.id === id)!);
+    if (!w.active) continue;
+    s.events.points[w.key] = (s.events.points[w.key] ?? 0) + pts * amount;
+  }
+}
+export function claimEventTier(s: GameState, id: EventId, tierIdx: number): boolean {
+  const w = eventWindow(s, SERVER_EVENTS.find((e) => e.id === id)!);
+  const pts = s.events.points[w.key] ?? 0;
+  const tier = w.def.tiers[tierIdx];
+  const claimed = (s.events.claimed[w.key] ??= []);
+  if (!tier || pts < tier.points || claimed.includes(tierIdx)) return false;
+  claimed.push(tierIdx); applyGrants(s, tier.reward);
+  return true;
+}
+
+// ---------------- Chapter quests ----------------
+export function questProgress(s: GameState, q: QuestDef): [number, number] {
+  const g = q.goal;
+  switch (g.kind) {
+    case 'obelisk': return [Math.min(obeliskLevel(s), g.level), g.level];
+    case 'building': return [Math.min(level(s, g.building as BuildingId), g.level), g.level];
+    case 'stat': return [Math.min(s.stats[g.stat], g.count), g.count];
+    case 'stage': return [Math.min(s.expedition.stage, g.stage), g.stage];
+    case 'heroStars': return [Math.min(Math.max(0, ...Object.values(s.heroes).map((h) => h.stars)), g.stars), g.stars];
+    case 'power': { const p = powerFn(s); return [Math.min(p, g.power), g.power]; }
+  }
+}
+let powerFn: (s: GameState) => number = () => 0;
+export const registerPowerFn = (fn: (s: GameState) => number) => { powerFn = fn; };
+
+export const currentChapter = (s: GameState) => CHAPTERS.find((c) => c.n === s.quests.chapter) ?? null;
+export const questDone = (s: GameState, q: QuestDef) => { const [a, b] = questProgress(s, q); return a >= b; };
+export function claimQuest(s: GameState, id: string): boolean {
+  const ch = currentChapter(s);
+  const q = ch?.quests.find((x) => x.id === id);
+  if (!q || s.quests.claimed.includes(id) || !questDone(s, q)) return false;
+  s.quests.claimed.push(id); applyGrants(s, q.reward); passXp(s, 10);
+  return true;
+}
+export const chapterChestReady = (s: GameState) => { const ch = currentChapter(s); return !!ch && ch.quests.every((q) => s.quests.claimed.includes(q.id)); };
+export function claimChapterChest(s: GameState): boolean {
+  const ch = currentChapter(s);
+  if (!ch || !chapterChestReady(s)) return false;
+  applyGrants(s, ch.chest); log(s, `Chapter ${ch.n} "${ch.title}" complete!`);
+  s.quests.chapter++; passXp(s, 50);
+  return true;
+}
+
+// ---------------- Daily quests ----------------
+export function rolloverDaily(s: GameState) {
+  const d = dayIndex(s.now);
+  if (s.daily.day === d) return;
+  s.daily = { day: d, base: Object.fromEntries(STAT_KEYS.map((k) => [k, s.stats[k]])) as GameState['stats'], claimed: [], milestonesClaimed: [] };
+}
+export const dailyProgress = (s: GameState, id: string) => {
+  const q = DAILY_QUESTS.find((x) => x.id === id)!;
+  return Math.min(q.count, s.stats[q.stat] - s.daily.base[q.stat]);
+};
+export function claimDaily(s: GameState, id: string): boolean {
+  const q = DAILY_QUESTS.find((x) => x.id === id);
+  if (!q || s.daily.claimed.includes(id) || dailyProgress(s, id) < q.count) return false;
+  s.daily.claimed.push(id); passXp(s, 10);
+  return true;
+}
+export const dailyPoints = (s: GameState) => DAILY_QUESTS.filter((q) => s.daily.claimed.includes(q.id)).reduce((a, q) => a + q.points, 0);
+export function claimDailyMilestone(s: GameState, idx: number): boolean {
+  const m = DAILY_MILESTONES[idx];
+  if (!m || dailyPoints(s) < m.points || s.daily.milestonesClaimed.includes(idx)) return false;
+  s.daily.milestonesClaimed.push(idx); applyGrants(s, m.reward);
+  return true;
+}
+
+// ---------------- Login streak ----------------
+export const loginClaimable = (s: GameState) => s.login.lastClaimDay !== dayIndex(s.now);
+/** Next streak day index (0-6). Missing a day resets the streak. */
+export const nextLoginDay = (s: GameState) => (s.login.lastClaimDay === dayIndex(s.now) - 1 ? s.login.streak % 7 : 0);
+export function claimLogin(s: GameState): Grant[] | null {
+  if (!loginClaimable(s)) return null;
+  const idx = nextLoginDay(s);
+  s.login.streak = idx + 1; s.login.lastClaimDay = dayIndex(s.now);
+  const g = LOGIN_REWARDS[idx];
+  applyGrants(s, g); s.vipPoints += 25;
+  return g;
+}
+
+// ---------------- Free chests ----------------
+export const SUPPLY_CHEST_HOURS = 4;
+export const supplyChestReady = (s: GameState) => s.now >= s.chests.supplyReadyAt;
+export function supplyChestContents(s: GameState): Grant[] {
+  const o = Math.max(1, obeliskLevel(s));
+  return [{ type: 'resources', bag: { obsidian: 400 * o, ventgas: 350 * o, rations: 350 * o, orichalcum: o >= 6 ? 25 * o : 0 } }, { type: 'speedupMinutes', amount: 5 }];
+}
+export function claimSupplyChest(s: GameState): boolean {
+  if (!supplyChestReady(s)) return false;
+  applyGrants(s, supplyChestContents(s)); s.chests.supplyReadyAt = s.now + SUPPLY_CHEST_HOURS * HOUR;
+  return true;
+}
+export const beaconFreeReady = (s: GameState) => level(s, 'relicbeacon') > 0 && s.chests.beaconDay !== dayIndex(s.now);
+export function claimBeaconFree(s: GameState): boolean {
+  if (!beaconFreeReady(s)) return false;
+  s.chests.beaconDay = dayIndex(s.now); s.silverKeys += 1 + Math.floor(level(s, 'relicbeacon') / 5);
+  return true;
+}
+export function vipChestGrants(s: GameState): Grant[] {
+  const v = vipPerks(s);
+  return [{ type: 'gems', amount: v.dailyChestGems }, { type: 'stamina', amount: 10 + v.level * 5 }, { type: 'speedupMinutes', amount: 10 * v.level }];
+}
+
+// ---------------- Tutorial ----------------
+export interface TutorialStep { text: string; tab: string; target: string; done: (s: GameState) => boolean }
+export const TUTORIAL: TutorialStep[] = [
+  { text: 'The cold is creeping in. Tap the Obelisk and upgrade it — it only takes 10 seconds.', tab: 'base', target: 'build-p_obelisk', done: (s) => obeliskLevel(s) >= 2 },
+  { text: 'Quest complete! Open Quests and claim your reward.', tab: 'quests', target: 'quest-c1a', done: (s) => s.quests.claimed.includes('c1a') },
+  { text: 'Train troops in the Barracks to defend the dome.', tab: 'barracks', target: 'train-ironclad', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
+  { text: 'Launch your first Trench Expedition battle.', tab: 'expedition', target: 'exp-fight', done: (s) => s.expedition.stage >= 1 },
+  { text: 'Use your free Silver Relic Key to recruit a hero.', tab: 'heroes', target: 'recruit-silver', done: (s) => s.stats.recruits >= 1 },
+];
+export function advanceTutorial(s: GameState): boolean {
+  if (s.tutorial.done) return false;
+  let changed = false;
+  while (s.tutorial.step < TUTORIAL.length && TUTORIAL[s.tutorial.step].done(s)) { s.tutorial.step++; changed = true; }
+  if (s.tutorial.step >= TUTORIAL.length) { s.tutorial.done = true; log(s, 'Tutorial complete. The trench is yours to conquer.'); return true; }
+  return changed;
+}
+
+// ---------------- Red-dot badges ----------------
+export function badges(s: GameState, extra: { canBuildSomething: boolean; idleBuilder: boolean; heroActions: number; storeClaims: number; expeditionReady: boolean; arenaLeft: number; bountiesOpen: number }) {
+  const ch = currentChapter(s);
+  const quests = (ch?.quests.filter((q) => !s.quests.claimed.includes(q.id) && questDone(s, q)).length ?? 0)
+    + (chapterChestReady(s) ? 1 : 0)
+    + DAILY_QUESTS.filter((q) => !s.daily.claimed.includes(q.id) && dailyProgress(s, q.id) >= q.count).length
+    + DAILY_MILESTONES.filter((m, i) => dailyPoints(s) >= m.points && !s.daily.milestonesClaimed.includes(i)).length
+    + (loginClaimable(s) ? 1 : 0) + (supplyChestReady(s) ? 1 : 0);
+  const events = eventWindows(s).reduce((a, w) => a + w.def.tiers.filter((t, i) => (s.events.points[w.key] ?? 0) >= t.points && !(s.events.claimed[w.key] ?? []).includes(i)).length, 0) + extra.bountiesOpen;
+  return {
+    base: extra.idleBuilder && extra.canBuildSomething ? 1 : 0,
+    quests, events,
+    expedition: extra.expeditionReady ? 1 : 0,
+    heroes: extra.heroActions + s.silverKeys + s.goldKeys + (beaconFreeReady(s) ? 1 : 0),
+    alliance: extra.arenaLeft,
+    store: extra.storeClaims,
+    barracks: !s.queues.train ? 1 : 0,
+    research: 0,
+    map: 0,
+  };
+}
+export const HEROES_COUNT = HEROES.length;
+export { DAY };

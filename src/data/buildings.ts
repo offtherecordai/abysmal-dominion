@@ -1,108 +1,67 @@
 import type { ResourceBag, ResourceId } from './resources';
 
 export type BuildingId =
-  | 'obelisk' | 'habitat' | 'quarry' | 'ventrig' | 'kelpfarm' | 'foundry'
-  | 'vault' | 'archive' | 'barracks' | 'subdock' | 'shrine' | 'beacon';
+  | 'obelisk' | 'furnace' | 'dome' | 'barracks' | 'quarry' | 'ventrig' | 'kelpfarm' | 'foundry'
+  | 'archive' | 'relicbeacon' | 'vault' | 'temple' | 'subdock' | 'hall' | 'mirror';
 
 export interface BuildingDef {
   id: BuildingId;
   name: string;
   description: string;
   maxLevel: number;
-  /** Level-1 cost; scales by costGrowth^(level-1). */
+  /** Cost at level 1 — scaled by the shared bottleneck curve (see economy.costCurve). */
   baseCost: ResourceBag;
-  costGrowth: number;
-  /** Level-1 build time in seconds; scales by timeGrowth^(level-1). */
-  baseTime: number;
-  timeGrowth: number;
-  /** Per-hour production at level 1, scaled linearly-plus-curve by level. */
+  /** Build time as a fraction of the Obelisk's time at the same level. */
+  timeScale: number;
   produces?: { resource: ResourceId; perHour: number };
-  /** Storage capacity contribution per level (all resources). */
   storagePerLevel?: number;
-  /** Building cannot exceed the Obelisk's level (Obelisk itself excluded). */
-  gatedByObelisk: boolean;
-  /** Extra prerequisite: other building at minimum level. */
-  requires?: { building: BuildingId; level: number }[];
-  /** Sprite key in /public/sprites. */
+  /** Heat output per level (thermal survival). */
+  heatPerLevel?: number;
+  /** Vent-Gas burned per level per hour. */
+  gasBurnPerLevel?: number;
+  /** Can be built on open plots (multiple instances allowed). */
+  openPlot?: boolean;
+  /** Minimum Obelisk level to construct. */
+  obeliskReq: number;
   sprite: string;
-  /** Anchor (bottom-centre) on the trench-floor base view, in percent of the scene. */
-  pos: { x: number; y: number };
 }
 
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
-  obelisk: {
-    id: 'obelisk', name: 'Abyssal Relic Obelisk',
-    description: 'Brass-and-sandstone thermal reactor at the heart of the Dominion. Its level caps every other structure.',
-    maxLevel: 30, baseCost: { obsidian: 400, ventgas: 300 }, costGrowth: 1.62, baseTime: 60, timeGrowth: 1.55,
-    storagePerLevel: 2500, gatedByObelisk: false, sprite: 'obelisk', pos: { x: 50, y: 64 },
-  },
-  habitat: {
-    id: 'habitat', name: 'Pressure Habitat Dome',
-    description: 'Glass-and-brass living dome. Raises troop capacity and ration output.',
-    maxLevel: 30, baseCost: { obsidian: 180, orichalcum: 20 }, costGrowth: 1.5, baseTime: 30, timeGrowth: 1.45,
-    produces: { resource: 'rations', perHour: 60 }, gatedByObelisk: true, sprite: 'habitat', pos: { x: 15, y: 36 },
-  },
-  quarry: {
-    id: 'quarry', name: 'Obsidian Quarry',
-    description: 'Cutters carve obsidian and cure coral-crete from the trench wall.',
-    maxLevel: 30, baseCost: { ventgas: 120, rations: 60 }, costGrowth: 1.45, baseTime: 20, timeGrowth: 1.42,
-    produces: { resource: 'obsidian', perHour: 240 }, gatedByObelisk: true, sprite: 'quarry', pos: { x: 24, y: 95 },
-  },
-  ventrig: {
-    id: 'ventrig', name: 'Thermal Vent Rig',
-    description: 'Caps a hydrothermal fissure to siphon vent-gas and bitumen.',
-    maxLevel: 30, baseCost: { obsidian: 140, rations: 60 }, costGrowth: 1.45, baseTime: 20, timeGrowth: 1.42,
-    produces: { resource: 'ventgas', perHour: 200 }, gatedByObelisk: true, sprite: 'ventrig', pos: { x: 76, y: 95 },
-  },
-  kelpfarm: {
-    id: 'kelpfarm', name: 'Kelp & Pearl Farm',
-    description: 'Lamp-lit kelp racks and oyster beds feeding the garrison.',
-    maxLevel: 30, baseCost: { obsidian: 120, ventgas: 80 }, costGrowth: 1.45, baseTime: 20, timeGrowth: 1.42,
-    produces: { resource: 'rations', perHour: 220 }, gatedByObelisk: true, sprite: 'kelpfarm', pos: { x: 50, y: 96 },
-  },
-  foundry: {
-    id: 'foundry', name: 'Orichalcum Foundry',
-    description: 'Vent-fired crucibles smelt ruin salvage into brass alloy.',
-    maxLevel: 30, baseCost: { obsidian: 300, ventgas: 260 }, costGrowth: 1.5, baseTime: 45, timeGrowth: 1.48,
-    produces: { resource: 'orichalcum', perHour: 70 }, gatedByObelisk: true,
-    requires: [{ building: 'obelisk', level: 2 }], sprite: 'foundry', pos: { x: 70, y: 66 },
-  },
-  vault: {
-    id: 'vault', name: 'Pressure Vault',
-    description: 'Sealed caisson storage. Raises resource caps and protects stock from raids.',
-    maxLevel: 30, baseCost: { obsidian: 250, ventgas: 120 }, costGrowth: 1.48, baseTime: 40, timeGrowth: 1.45,
-    storagePerLevel: 6000, gatedByObelisk: true, sprite: 'vault', pos: { x: 65, y: 32 },
-  },
-  archive: {
-    id: 'archive', name: 'Tide Archive',
-    description: 'Carved-stone research hall where relic inscriptions are decoded into technology.',
-    maxLevel: 30, baseCost: { obsidian: 350, orichalcum: 60 }, costGrowth: 1.55, baseTime: 90, timeGrowth: 1.5,
-    gatedByObelisk: true, requires: [{ building: 'obelisk', level: 2 }], sprite: 'archive', pos: { x: 35, y: 32 },
-  },
-  barracks: {
-    id: 'barracks', name: 'Pressure Barracks',
-    description: 'Trains Ironclads, Riflemen and Sappers. Level unlocks troop tiers and batch size.',
-    maxLevel: 30, baseCost: { obsidian: 260, rations: 140 }, costGrowth: 1.5, baseTime: 60, timeGrowth: 1.47,
-    gatedByObelisk: true, sprite: 'barracks', pos: { x: 11, y: 64 },
-  },
-  subdock: {
-    id: 'subdock', name: 'Submersible Dock',
-    description: 'Launches marches across the trench. Level raises march slots and capacity.',
-    maxLevel: 30, baseCost: { obsidian: 320, ventgas: 260 }, costGrowth: 1.52, baseTime: 75, timeGrowth: 1.48,
-    gatedByObelisk: true, requires: [{ building: 'barracks', level: 1 }], sprite: 'subdock', pos: { x: 89, y: 64 },
-  },
-  shrine: {
-    id: 'shrine', name: 'Relic Shrine',
-    description: 'Hero hall. Recruit heroes with Abyss Keys and forge relic gear.',
-    maxLevel: 30, baseCost: { obsidian: 400, orichalcum: 120 }, costGrowth: 1.55, baseTime: 120, timeGrowth: 1.5,
-    gatedByObelisk: true, requires: [{ building: 'obelisk', level: 3 }], sprite: 'shrine', pos: { x: 30, y: 66 },
-  },
-  beacon: {
-    id: 'beacon', name: 'Alliance Sonar Beacon',
-    description: 'Pings allied domes. Enables rally help, reinforcement and territory claims.',
-    maxLevel: 30, baseCost: { obsidian: 300, ventgas: 200, orichalcum: 50 }, costGrowth: 1.5, baseTime: 90, timeGrowth: 1.48,
-    gatedByObelisk: true, requires: [{ building: 'obelisk', level: 4 }], sprite: 'beacon', pos: { x: 85, y: 36 },
-  },
+  obelisk: { id: 'obelisk', name: 'Abyssal Relic Obelisk', maxLevel: 30, timeScale: 1, obeliskReq: 0, sprite: 'obelisk',
+    description: 'Brass-and-sandstone thermal reactor. Burns Vent-Gas to hold back the crushing cold, caps every structure, and expands the dome.',
+    baseCost: { obsidian: 220, ventgas: 160, orichalcum: 40 }, storagePerLevel: 3000, heatPerLevel: 12, gasBurnPerLevel: 30 },
+  furnace: { id: 'furnace', name: 'Thermal Furnace', maxLevel: 30, timeScale: 0.45, obeliskReq: 1, sprite: 'furnace', openPlot: true,
+    description: 'Vent-fired boiler that radiates heat into the dome. Burns extra gas.',
+    baseCost: { obsidian: 120, ventgas: 60, orichalcum: 10 }, heatPerLevel: 7, gasBurnPerLevel: 14 },
+  dome: { id: 'dome', name: 'Pressurized Dome', maxLevel: 30, timeScale: 0.4, obeliskReq: 1, sprite: 'dome',
+    description: 'Glass-and-brass survivor quarters. Grows ration output and troop capacity.',
+    baseCost: { obsidian: 110, orichalcum: 8 }, produces: { resource: 'rations', perHour: 80 } },
+  barracks: { id: 'barracks', name: 'Pressure Barracks', maxLevel: 30, timeScale: 0.5, obeliskReq: 1, sprite: 'barracks',
+    description: 'Trains Ironclads, Riflemen and Sappers. Level unlocks tiers and batch size.',
+    baseCost: { obsidian: 140, rations: 90, orichalcum: 8 } },
+  quarry: { id: 'quarry', name: 'Obsidian Quarry', maxLevel: 30, timeScale: 0.3, obeliskReq: 1, sprite: 'quarry', openPlot: true,
+    description: 'Carves obsidian and cures coral-crete.', baseCost: { ventgas: 70, rations: 40 }, produces: { resource: 'obsidian', perHour: 260 } },
+  ventrig: { id: 'ventrig', name: 'Vent-Gas Rig', maxLevel: 30, timeScale: 0.3, obeliskReq: 1, sprite: 'ventrig', openPlot: true,
+    description: 'Caps a fissure to siphon Vent-Gas and bitumen.', baseCost: { obsidian: 80, rations: 40 }, produces: { resource: 'ventgas', perHour: 240 } },
+  kelpfarm: { id: 'kelpfarm', name: 'Kelp & Pearl Farm', maxLevel: 30, timeScale: 0.3, obeliskReq: 1, sprite: 'kelpfarm', openPlot: true,
+    description: 'Lamp-lit kelp racks and oyster beds.', baseCost: { obsidian: 70, ventgas: 50 }, produces: { resource: 'rations', perHour: 230 } },
+  foundry: { id: 'foundry', name: 'Orichalcum Foundry', maxLevel: 30, timeScale: 0.4, obeliskReq: 4, sprite: 'foundry', openPlot: true,
+    description: 'Smelts ruin salvage into brass alloy — the mid-game bottleneck.', baseCost: { obsidian: 260, ventgas: 220 }, produces: { resource: 'orichalcum', perHour: 45 } },
+  archive: { id: 'archive', name: 'Tide Archive', maxLevel: 30, timeScale: 0.6, obeliskReq: 6, sprite: 'archive',
+    description: 'Decodes relic glyphs into technology.', baseCost: { obsidian: 300, orichalcum: 40 } },
+  relicbeacon: { id: 'relicbeacon', name: 'Relic Beacon', maxLevel: 30, timeScale: 0.55, obeliskReq: 6, sprite: 'relicbeacon',
+    description: 'Hero recruitment beacon. Level adds free daily Silver Key pulls.', baseCost: { obsidian: 320, orichalcum: 60 } },
+  vault: { id: 'vault', name: 'Pressure Vault', maxLevel: 30, timeScale: 0.45, obeliskReq: 6, sprite: 'vault',
+    description: 'Raises storage and protects stock from raids.', baseCost: { obsidian: 240, ventgas: 100 }, storagePerLevel: 7000 },
+  temple: { id: 'temple', name: 'Ancient Temple Arch', maxLevel: 30, timeScale: 0.6, obeliskReq: 11, sprite: 'temple_arch',
+    description: 'Restored sandstone ruin inside the dome. Boosts hero XP and orichalcum output.', baseCost: { obsidian: 600, orichalcum: 150 } },
+  subdock: { id: 'subdock', name: 'Brass Submersible Dock', maxLevel: 30, timeScale: 0.55, obeliskReq: 11, sprite: 'subdock',
+    description: 'Submersible berth. Adds march queues and march capacity.', baseCost: { obsidian: 500, ventgas: 420 } },
+  hall: { id: 'hall', name: 'Alliance Sonar Hall', maxLevel: 30, timeScale: 0.5, obeliskReq: 11, sprite: 'hall',
+    description: 'More Alliance Help per timer and bigger rally capacity.', baseCost: { obsidian: 450, ventgas: 300, orichalcum: 60 } },
+  mirror: { id: 'mirror', name: 'Thermal Mirror Array', maxLevel: 30, timeScale: 0.6, obeliskReq: 16, sprite: 'mirror',
+    description: 'Golden mirrors focus Obelisk heat across the citadel.', baseCost: { obsidian: 900, orichalcum: 300 }, heatPerLevel: 14 },
 };
 
 export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
+export const OPEN_PLOT_BUILDINGS = BUILDING_IDS.filter((b) => BUILDINGS[b].openPlot);

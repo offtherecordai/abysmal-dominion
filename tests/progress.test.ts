@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { newGame, HOUR, DAY } from '../src/core/state';
+import * as P from '../src/core/progress';
+import { advance } from '../src/core/tick';
+import { startBuild, startTraining, expeditionBattle, totalPower, activeBounties } from '../src/core/actions';
+import { recruit } from '../src/core/heroes';
+import { LOGIN_REWARDS } from '../src/data/content';
+
+const T0 = 1_700_000_000_000;
+
+describe('tutorial & first-session dopamine', () => {
+  it('completes in a few minutes and unlocks the First Top-Up offer', () => {
+    P.registerPowerFn(totalPower);
+    const s = newGame(T0);
+    startBuild(s, 'p_obelisk'); advance(s, s.now + 10_000);
+    expect(P.claimQuest(s, 'c1a')).toBe(true);
+    s.resources.rations = 1e6; s.resources.obsidian = 1e6;
+    expect(startTraining(s, 'ironclad', 20).ok).toBe(true);
+    advance(s, s.queues.train!.endAt);
+    expect(expeditionBattle(s).ok).toBe(true);
+    recruit(s, 'silver');
+    advance(s, s.now + 1000);
+    expect(s.tutorial.done).toBe(true);
+    expect(s.now - T0).toBeLessThan(10 * 60_000);
+    expect(s.offers.some((o) => o.trigger === 'tutorial_done' && o.usd === 0.99)).toBe(true);
+  });
+  it('red dots light up for claimable quests and free chests', () => {
+    const s = newGame(T0);
+    const b = P.badges(s, { canBuildSomething: true, idleBuilder: true, heroActions: 0, storeClaims: 0, expeditionReady: true, arenaLeft: 0, bountiesOpen: 0 });
+    expect(b.quests).toBeGreaterThan(0); // login + supply chest available on day one
+    expect(b.base).toBe(1);
+  });
+});
+
+describe('daily habit loops', () => {
+  it('login streak advances daily and resets after a missed day', () => {
+    const s = newGame(T0);
+    expect(P.claimLogin(s)).toEqual(LOGIN_REWARDS[0]);
+    expect(P.claimLogin(s)).toBeNull();
+    advance(s, s.now + DAY);
+    P.claimLogin(s);
+    expect(s.login.streak).toBe(2);
+    advance(s, s.now + 2 * DAY);
+    P.claimLogin(s);
+    expect(s.login.streak).toBe(1);
+  });
+  it('free supply chest refills every 4 hours', () => {
+    const s = newGame(T0);
+    expect(P.claimSupplyChest(s)).toBe(true);
+    expect(P.claimSupplyChest(s)).toBe(false);
+    advance(s, s.now + P.SUPPLY_CHEST_HOURS * HOUR);
+    expect(P.claimSupplyChest(s)).toBe(true);
+  });
+  it('bounties rotate on 8h and 24h windows', () => {
+    const s = newGame(T0);
+    const a = activeBounties(s).map((b) => b.id);
+    expect(activeBounties(s).some((b) => b.window === '8h') && activeBounties(s).some((b) => b.window === '24h')).toBe(true);
+    advance(s, s.now + 8 * HOUR);
+    expect(activeBounties(s).map((b) => b.id)).not.toEqual(a);
+  });
+  it('three server events exist and rotate', () => {
+    const s = newGame(T0);
+    expect(P.eventWindows(s).map((w) => w.def.id).sort()).toEqual(['mobilization', 'throne_clash', 'trench_kill']);
+  });
+});

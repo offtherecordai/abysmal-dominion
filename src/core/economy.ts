@@ -1,13 +1,40 @@
-import { BUILDINGS, BUILDING_IDS, type BuildingId } from '../data/buildings';
+import { BUILDINGS, type BuildingId } from '../data/buildings';
+import { domeTierFor } from '../data/dome';
 import { RESEARCH, RESEARCH_BY_ID, type ResearchEffect } from '../data/research';
 import { RESOURCE_IDS, emptyBag, type FullResourceBag, type ResourceBag } from '../data/resources';
 import { TROOPS, TROOP_TIERS, type TroopClass } from '../data/troops';
 import { vipPerks } from '../monetization/vip';
 import type { GameState } from './state';
 
-export function scaledCost(base: ResourceBag, growth: number, level: number): FullResourceBag {
+// ---------------- Pacing ----------------
+/**
+ * Obelisk upgrade time (seconds) to reach level L. Hand-tuned dopamine curve for the first session:
+ * 10s → 1m → 5m → 15m → 1h, then multi-hour mid-game timers, then multi-day late game.
+ */
+export function obeliskSeconds(level: number): number {
+  const table = [0, 5, 10, 60, 300, 900, 3600, 7200, 10800, 16200, 21600];
+  if (level < table.length) return table[level];
+  if (level <= 15) return Math.round(21600 * Math.pow(1.32, level - 10));
+  return Math.round(obeliskSeconds(15) * Math.pow(1.22, level - 15));
+}
+
+/**
+ * Cost multiplier for level L. Gentle 1.38× per level through L8 so early play flows, then 1.62× per level:
+ * production grows roughly linearly, so this is where the intentional resource bottleneck appears.
+ */
+export function costCurve(level: number): number {
+  return level <= 8 ? Math.pow(1.38, level - 1) : Math.pow(1.38, 7) * Math.pow(1.62, level - 8);
+}
+
+export function scaled(base: ResourceBag, level: number): FullResourceBag {
   const out = emptyBag();
-  for (const r of RESOURCE_IDS) out[r] = Math.round((base[r] ?? 0) * Math.pow(growth, level - 1));
+  const m = costCurve(level);
+  for (const r of RESOURCE_IDS) {
+    let v = (base[r] ?? 0) * m;
+    // Orichalcum only enters the bill from L6 — then it becomes the bottleneck resource.
+    if (r === 'orichalcum' && level < 6) v = 0;
+    out[r] = Math.round(v);
+  }
   return out;
 }
 
@@ -17,87 +44,158 @@ export function researchBonus(state: GameState, kind: ResearchEffect['kind']): n
   return pct;
 }
 
-export function buildingCost(id: BuildingId, toLevel: number) {
-  const d = BUILDINGS[id];
-  return scaledCost(d.baseCost, d.costGrowth, toLevel);
+// ---------------- Building lookups ----------------
+/** Highest level of a building across all plots (unique buildings live on one plot). */
+export function level(state: GameState, id: BuildingId): number {
+  let m = 0;
+  for (const p of Object.values(state.plots)) if (p.building === id && p.level > m) m = p.level;
+  return m;
 }
+export function totalLevels(state: GameState, id: BuildingId): number {
+  let s = 0;
+  for (const p of Object.values(state.plots)) if (p.building === id) s += p.level;
+  return s;
+}
+export const obeliskLevel = (s: GameState) => level(s, 'obelisk');
+export const domeTier = (s: GameState) => domeTierFor(obeliskLevel(s));
+
+export function buildingCost(id: BuildingId, toLevel: number) { return scaled(BUILDINGS[id].baseCost, toLevel); }
 
 export function buildingTime(state: GameState, id: BuildingId, toLevel: number): number {
-  const d = BUILDINGS[id];
-  const raw = d.baseTime * Math.pow(d.timeGrowth, toLevel - 1);
+  const raw = obeliskSeconds(toLevel) * BUILDINGS[id].timeScale;
   const speed = researchBonus(state, 'buildSpeed') + vipPerks(state).buildSpeedPct;
-  return Math.max(1, Math.round(raw / (1 + speed / 100)));
+  return Math.max(3, Math.round(raw / (1 + speed / 100)));
 }
 
-export function researchCost(id: string, toLevel: number) {
-  const d = RESEARCH_BY_ID[id];
-  return scaledCost(d.baseCost, d.costGrowth, toLevel);
-}
-
+export function researchCost(id: string, toLevel: number) { return scaled(RESEARCH_BY_ID[id].baseCost, toLevel + 2); }
 export function researchTime(state: GameState, id: string, toLevel: number): number {
-  const d = RESEARCH_BY_ID[id];
-  const raw = d.baseTime * Math.pow(d.timeGrowth, toLevel - 1);
-  const speed = researchBonus(state, 'researchSpeed') + vipPerks(state).researchSpeedPct;
-  return Math.max(1, Math.round(raw / (1 + speed / 100)));
+  const raw = RESEARCH_BY_ID[id].baseTime * Math.pow(1.7, toLevel - 1);
+  const speed = researchBonus(state, 'researchSpeed') + vipPerks(state).researchSpeedPct + (state.skins.equipped === 'obelisk_eclipse' ? 2 : 0);
+  return Math.max(3, Math.round(raw / (1 + speed / 100)));
 }
 
 export function storageCap(state: GameState): number {
-  let cap = 5000;
-  for (const id of BUILDING_IDS) {
-    const per = BUILDINGS[id].storagePerLevel;
-    if (per) cap += per * state.buildings[id];
-  }
+  let cap = 6000;
+  for (const p of Object.values(state.plots)) if (p.building) cap += (BUILDINGS[p.building].storagePerLevel ?? 0) * p.level;
   return Math.round(cap * (1 + researchBonus(state, 'storage') / 100));
 }
 
-/** Net per-hour production for each resource (rations already net of troop upkeep). */
+// ---------------- Thermal survival ----------------
+export interface ThermalStatus { heat: number; demand: number; gasBurn: number; surge: SurgeInfo | null; balance: number }
+export interface SurgeInfo { name: string; startAt: number; endAt: number; active: boolean; intensity: number }
+
+import { SURGE, SURGE_NAMES } from '../data/content';
+
+/** Deterministic surge schedule: first ~25 min after start, then every 6h, 45 min long. */
+export function surgeAt(state: GameState, t = state.now): SurgeInfo | null {
+  const first = state.createdAt + SURGE.firstAfterMin * 60_000;
+  const period = SURGE.periodHours * 3_600_000;
+  const dur = SURGE.durationMin * 60_000;
+  if (t < first - SURGE.warningMin * 60_000) return null;
+  const k = Math.max(0, Math.floor((t - first) / period));
+  // Current or next window.
+  for (const i of [k, k + 1]) {
+    const startAt = first + i * period, endAt = startAt + dur;
+    if (t < endAt && t >= startAt - SURGE.warningMin * 60_000) {
+      return { name: SURGE_NAMES[i % 2], startAt, endAt, active: t >= startAt, intensity: 1.6 + 0.15 * Math.min(6, i) };
+    }
+  }
+  return null;
+}
+
+export function nextSurgeStart(state: GameState): number {
+  const first = state.createdAt + SURGE.firstAfterMin * 60_000;
+  if (state.now < first) return first;
+  const period = SURGE.periodHours * 3_600_000;
+  return first + Math.ceil((state.now - first) / period) * period;
+}
+
+export function thermal(state: GameState): ThermalStatus {
+  let heat = 25, gasBurn = 0;
+  for (const p of Object.values(state.plots)) {
+    if (!p.building || !p.level) continue;
+    const d = BUILDINGS[p.building];
+    heat += (d.heatPerLevel ?? 0) * p.level;
+    gasBurn += (d.gasBurnPerLevel ?? 0) * p.level;
+  }
+  heat *= 1 + (researchBonus(state, 'heat') + (state.skins.equipped === 'abyssal_ember' ? 3 : 0)) / 100;
+  gasBurn *= Math.max(0.3, 1 - researchBonus(state, 'gasEfficiency') / 100);
+  if (state.thermal.gasOut) heat *= 0.25;
+  const tier = domeTier(state).tier;
+  const surge = surgeAt(state);
+  const base = [0, 32, 95, 175, 270, 390][tier] + obeliskLevel(state) * 2;
+  const demand = Math.round(base * (surge?.active ? surge.intensity : 1));
+  return { heat: Math.round(heat), demand, gasBurn: Math.round(gasBurn), surge, balance: Math.round(heat - demand) };
+}
+
+/** Production multiplier from dome integrity (cold & pressure damage slows the colony). */
+export const integrityMult = (integrity: number) => (integrity >= 70 ? 1 : 0.35 + 0.65 * (integrity / 70));
+
+// ---------------- Production ----------------
 export function productionPerHour(state: GameState): FullResourceBag {
   const out = emptyBag();
-  const mult = 1 + (researchBonus(state, 'production') + vipPerks(state).productionPct) / 100;
-  for (const id of BUILDING_IDS) {
-    const p = BUILDINGS[id].produces;
-    const lvl = state.buildings[id];
-    if (!p || lvl <= 0) continue;
-    out[p.resource] += p.perHour * lvl * (1 + 0.08 * (lvl - 1)) * mult;
+  const mult = (1 + (researchBonus(state, 'production') + vipPerks(state).productionPct) / 100) * integrityMult(state.thermal.integrity);
+  const templeBonus = 1 + level(state, 'temple') * 0.03;
+  for (const p of Object.values(state.plots)) {
+    if (!p.building || !p.level) continue;
+    const pr = BUILDINGS[p.building].produces;
+    if (!pr) continue;
+    out[pr.resource] += pr.perHour * p.level * (1 + 0.1 * (p.level - 1)) * mult * (pr.resource === 'orichalcum' ? templeBonus : 1);
   }
-  // Territory income from held thermal vents / sanctum.
-  for (const t of state.world.tiles) {
-    if (t.owner !== 'player') continue;
-    for (const r of RESOURCE_IDS) out[r] += t.income[r] ?? 0;
-  }
+  for (const t of state.world.tiles) if (t.owner === 'player') for (const r of RESOURCE_IDS) out[r] += t.income[r] ?? 0;
+  const gather = vipPerks(state).autoGatherPerHour;
+  if (gather) { out.obsidian += gather * 0.35; out.ventgas += gather * 0.3; out.rations += gather * 0.3; out.orichalcum += gather * 0.05; }
   for (const cls of Object.keys(TROOPS) as TroopClass[]) out.rations -= TROOPS[cls].upkeep * state.troops[cls];
+  out.ventgas -= thermal(state).gasBurn;
   return out;
 }
 
 export function canAfford(state: GameState, cost: ResourceBag): boolean {
   return RESOURCE_IDS.every((r) => state.resources[r] >= (cost[r] ?? 0));
 }
-export function spend(state: GameState, cost: ResourceBag) {
-  for (const r of RESOURCE_IDS) state.resources[r] -= cost[r] ?? 0;
+export function shortfall(state: GameState, cost: ResourceBag): ResourceBag {
+  const out: ResourceBag = {};
+  for (const r of RESOURCE_IDS) { const d = (cost[r] ?? 0) - state.resources[r]; if (d > 0) out[r] = Math.ceil(d); }
+  return out;
 }
-/** Adds resources. Rewards may exceed storage cap (like most SLGs); production cannot. */
-export function grant(state: GameState, bag: ResourceBag) {
-  for (const r of RESOURCE_IDS) state.resources[r] += bag[r] ?? 0;
-}
+export function spend(state: GameState, cost: ResourceBag) { for (const r of RESOURCE_IDS) state.resources[r] -= cost[r] ?? 0; }
+export function grantResources(state: GameState, bag: ResourceBag) { for (const r of RESOURCE_IDS) state.resources[r] += bag[r] ?? 0; }
 
-export function accrueProduction(state: GameState, dtSec: number) {
+export function accrue(state: GameState, dtSec: number) {
+  if (dtSec <= 0) return;
+  // Thermal integrity
+  const th = thermal(state);
+  const h = dtSec / 3600;
+  if (th.heat >= th.demand) state.thermal.integrity = Math.min(100, state.thermal.integrity + 12 * h);
+  else {
+    const deficit = (th.demand - th.heat) / th.demand;
+    const resist = Math.max(0.2, 1 - researchBonus(state, 'integrity') / 100);
+    state.thermal.integrity = Math.max(0, state.thermal.integrity - deficit * 45 * resist * h);
+  }
+  // Resources
   const prod = productionPerHour(state);
   const cap = storageCap(state);
   for (const r of RESOURCE_IDS) {
-    const delta = (prod[r] * dtSec) / 3600;
+    const delta = prod[r] * h;
     const cur = state.resources[r];
     if (delta >= 0) state.resources[r] = cur >= cap ? cur : Math.min(cap, cur + delta);
     else state.resources[r] = Math.max(0, cur + delta);
   }
+  state.thermal.gasOut = state.resources.ventgas <= 0.5;
+  // Stamina: 1 per 3 minutes up to cap (6h from empty → brings players back 3-4×/day).
+  const cap2 = staminaCap(state);
+  if (state.stamina < cap2) state.stamina = Math.min(cap2, state.stamina + dtSec / 180);
 }
 
+export const staminaCap = (s: GameState) => 120 + vipPerks(s).staminaCapBonus;
+
+// ---------------- Troops ----------------
 export function troopTier(state: GameState) {
-  const lvl = state.buildings.barracks;
+  const lvl = level(state, 'barracks');
   let best: (typeof TROOP_TIERS)[number] = TROOP_TIERS[0];
   for (const t of TROOP_TIERS) if (lvl >= t.barracksLevel) best = t;
   return best;
 }
-
 export function trainCost(state: GameState, cls: TroopClass, count: number): FullResourceBag {
   const tier = troopTier(state);
   const out = emptyBag();
@@ -105,12 +203,8 @@ export function trainCost(state: GameState, cls: TroopClass, count: number): Ful
   for (const r of RESOURCE_IDS) out[r] = Math.round((c[r] ?? 0) * tier.costMult * count);
   return out;
 }
-
 export function trainTime(state: GameState, cls: TroopClass, count: number): number {
   const speed = researchBonus(state, 'trainSpeed') + vipPerks(state).trainSpeedPct;
-  return Math.max(1, Math.round((TROOPS[cls].trainTime * count) / (1 + speed / 100)));
+  return Math.max(2, Math.round((TROOPS[cls].trainTime * troopTier(state).costMult * count) / (1 + speed / 100)));
 }
-
-export function maxTrainBatch(state: GameState): number {
-  return 50 + state.buildings.barracks * 25;
-}
+export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;

@@ -28,17 +28,17 @@ export interface TroopDef {
 export const TROOPS: Record<TroopClass, TroopDef> = {
   ironclad: {
     cls: 'ironclad', name: 'Diving-Suit Ironclad', role: 'Frontline',
-    attack: 9, defense: 16, hp: 60, trainTime: 12,
+    attack: 9, defense: 16, hp: 60, trainTime: 3,
     cost: { obsidian: 60, rations: 40, orichalcum: 2 }, upkeep: 1, strongVs: 'sapper', sprite: 'ironclad',
   },
   rifleman: {
     cls: 'rifleman', name: 'Harpoon & Pulse Rifleman', role: 'Ranged marksman',
-    attack: 16, defense: 7, hp: 34, trainTime: 12,
+    attack: 16, defense: 7, hp: 34, trainTime: 3,
     cost: { ventgas: 55, rations: 40, orichalcum: 2 }, upkeep: 1, strongVs: 'ironclad', sprite: 'rifleman',
   },
   sapper: {
     cls: 'sapper', name: 'Mini-Sub / Relic Sapper', role: 'Flanker',
-    attack: 14, defense: 9, hp: 42, trainTime: 15,
+    attack: 14, defense: 9, hp: 42, trainTime: 4,
     cost: { obsidian: 30, ventgas: 40, rations: 45, orichalcum: 4 }, upkeep: 1.2, strongVs: 'rifleman', sprite: 'sapper',
   },
 };

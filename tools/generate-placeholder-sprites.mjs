@@ -50,7 +50,7 @@ const SPRITES = {
     <circle cx="128" cy="106" r="17" fill="url(#core)" stroke="url(#brass)" stroke-width="5"/>
     ${pipe('M60,190 Q30,150 70,130')}${pipe('M196,190 Q226,150 186,130')}
     ${rivets(98, 158, 76)}${rivets(94, 162, 136)}`,
-  habitat: `${base(210)}${block(40, 176, 176, 30, 'url(#stone)')}${rivets(48, 208, 191, 9)}${dome(128, 178, 84)}
+  dome: `${base(210)}${block(40, 176, 176, 30, 'url(#stone)')}${rivets(48, 208, 191, 9)}${dome(128, 178, 84)}
     <rect x="114" y="140" width="28" height="38" rx="12" fill="#2b3c40" stroke="url(#brass)" stroke-width="4"/>
     <circle cx="80" cy="150" r="9" fill="#ffd27a" opacity=".85"/><circle cx="176" cy="150" r="9" fill="#ffd27a" opacity=".85"/>`,
   quarry: `${base(200)}
@@ -94,14 +94,34 @@ const SPRITES = {
     ${[96, 128, 160].map((x) => `<circle cx="${x}" cy="146" r="10" fill="url(#glass)" stroke="#6e4a17" stroke-width="3"/>`).join('')}
     <path d="M50,150 l-16,-12 v24 Z" fill="#6e4a17" stroke="#3a2a14" stroke-width="2"/>
     <path d="M40,176 L40,60 L200,60" stroke="url(#steel)" stroke-width="8" fill="none"/><path d="M180,60 L180,92" stroke="#222" stroke-width="3"/>`,
-  shrine: `${base(200)}${block(56, 176, 144, 30)}${block(70, 150, 116, 28)}
-    <path d="M92,150 L92,70 Q128,30 164,70 L164,150 Z" fill="url(#sand)" stroke="#3a2a14" stroke-width="4"/>
-    <path d="M108,150 L108,86 Q128,62 148,86 L148,150 Z" fill="#1b2a30"/>
-    <circle cx="128" cy="112" r="24" fill="url(#glow)"/><path d="M128,92 L140,112 L128,132 L116,112 Z" fill="#9ff3ff" stroke="url(#brass)" stroke-width="3"/>${glyphs(78, 196, 8)}`,
-  beacon: `${base(170)}${block(76, 178, 104, 28, 'url(#stone)')}
+  temple_arch: `${base(220)}${block(34, 180, 188, 28)}${glyphs(46, 200, 12)}
+    <rect x="44" y="70" width="40" height="112" fill="url(#sand)" stroke="#3a2a14" stroke-width="4"/><rect x="172" y="70" width="40" height="112" fill="url(#sand)" stroke="#3a2a14" stroke-width="4"/>
+    <path d="M40,74 Q128,-4 216,74 L192,82 Q128,26 64,82 Z" fill="url(#sand)" stroke="#3a2a14" stroke-width="4"/>
+    <path d="M118,28 L128,14 L138,28 Z" fill="url(#brass)" stroke="#3a2a14" stroke-width="3"/>
+    <path d="M84,180 L84,96 Q128,48 172,96 L172,180 Z" fill="url(#glow)" opacity=".55"/>
+    <rect x="40" y="100" width="48" height="8" fill="url(#brass)"/><rect x="168" y="100" width="48" height="8" fill="url(#brass)"/>
+    ${glyphs(52, 136, 2)}${glyphs(180, 136, 2)}<path d="M60,182 l-6,-30 M196,182 l8,-26" stroke="#5a7a3a" stroke-width="4" opacity=".7"/>`,
+  relicbeacon: `${base(170)}${block(76, 178, 104, 28, 'url(#stone)')}
     <path d="M128,178 L108,80 L148,80 Z" fill="url(#steel)" stroke="#111" stroke-width="3"/>
     <circle cx="128" cy="68" r="18" fill="url(#brass)" stroke="#3a2a14" stroke-width="4"/><circle cx="128" cy="68" r="8" fill="#7ff3ff"/>
     <path d="M90,40 Q128,14 166,40 M74,26 Q128,-8 182,26" stroke="#7ff3ff" stroke-width="5" fill="none" opacity=".8" stroke-linecap="round"/>`,
+  furnace: `${base(190)}${block(52, 150, 152, 58, 'url(#obs)')}
+    <path d="M78,150 L88,70 L168,70 L178,150 Z" fill="url(#brass)" stroke="#3a2a14" stroke-width="4"/>
+    <rect x="104" y="30" width="22" height="46" fill="url(#steel)" stroke="#111" stroke-width="3"/><rect x="134" y="40" width="18" height="36" fill="url(#steel)" stroke="#111" stroke-width="3"/>
+    <path d="M100,186 L100,164 Q128,140 156,164 L156,186 Z" fill="url(#core)" stroke="#3a2a14" stroke-width="4"/>
+    <circle cx="128" cy="110" r="22" fill="url(#glass)" stroke="#6e4a17" stroke-width="5"/>
+    <circle cx="115" cy="22" r="8" fill="#ffb43d" opacity=".6"/><circle cx="143" cy="30" r="6" fill="#ffb43d" opacity=".5"/>${rivets(84, 172, 160, 7)}`,
+  hall: `${base(220)}${block(36, 176, 184, 32)}
+    <path d="M44,176 L44,96 L212,96 L212,176 Z" fill="url(#sand)" stroke="#3a2a14" stroke-width="4"/>
+    <path d="M32,98 L128,40 L224,98 Z" fill="url(#brass)" stroke="#3a2a14" stroke-width="4"/>
+    ${[62, 96, 160, 194].map((x) => `<rect x="${x - 7}" y="100" width="14" height="76" fill="url(#stone)" stroke="#3a2a14" stroke-width="2"/>`).join('')}
+    <path d="M110,176 L110,124 Q128,106 146,124 L146,176 Z" fill="#1b2a30"/>
+    <path d="M128,58 l10,16 h-20 Z" fill="#7ff3ff"/><rect x="60" y="112" width="20" height="12" fill="#e0664f"/><rect x="176" y="112" width="20" height="12" fill="#3d8fc4"/>`,
+  mirror: `${base(200)}${block(80, 176, 96, 30, 'url(#stone)')}
+    <path d="M128,176 L128,120" stroke="url(#steel)" stroke-width="12"/>
+    <g transform="rotate(-18 128 92)"><ellipse cx="128" cy="92" rx="74" ry="48" fill="url(#brass)" stroke="#3a2a14" stroke-width="5"/><ellipse cx="128" cy="92" rx="60" ry="36" fill="url(#glass)"/>
+    <ellipse cx="112" cy="80" rx="22" ry="8" fill="#fff" opacity=".7"/></g>
+    <path d="M170,60 L246,10" stroke="#fff4c2" stroke-width="6" opacity=".6" stroke-linecap="round"/>${rivets(88, 168, 190, 5)}`,
 
   // --- Troops ---
   ironclad: `${base(130, 222)}
@@ -156,7 +176,8 @@ const SPRITES = {
 };
 
 // Hero portraits: shared diving-helm bust, distinct accent colours.
-const HERO_ACCENTS = { varga: '#c4553d', isolde: '#3d8fc4', okoro: '#4fae7a', tamsin: '#d2803a', brack: '#8a7f6a', nell: '#2f8f8a' };
+const HERO_ACCENTS = { thalassa: '#1fb8b0', varga: '#c4553d', isolde: '#3d8fc4', okoro: '#4fae7a', tamsin: '#d2803a', corvin: '#5a4fb0', brack: '#8a7f6a', nell: '#2f8f8a', hask: '#7a8a3a' };
+const MYTHIC = new Set(['thalassa', 'varga', 'isolde']);
 for (const [id, accent] of Object.entries(HERO_ACCENTS)) {
   SPRITES[`hero_${id}`] = `
     <path d="M30,250 Q30,170 128,166 Q226,170 226,250 Z" fill="${accent}" stroke="#1a1410" stroke-width="5"/>
@@ -167,7 +188,7 @@ for (const [id, accent] of Object.entries(HERO_ACCENTS)) {
     <circle cx="112" cy="100" r="5" fill="#1b1410" opacity=".75"/><circle cx="144" cy="100" r="5" fill="#1b1410" opacity=".75"/>
     <circle cx="66" cy="104" r="13" fill="url(#glass)" stroke="#6e4a17" stroke-width="4"/><circle cx="190" cy="104" r="13" fill="url(#glass)" stroke="#6e4a17" stroke-width="4"/>
     <rect x="114" y="22" width="28" height="18" rx="4" fill="${accent}" stroke="#3a2a14" stroke-width="3"/>
-    ${rivets(76, 180, 172, 7)}`;
+    ${rivets(76, 180, 172, 7)}${MYTHIC.has(id) ? '<path d="M92,30 L104,4 L116,24 L128,0 L140,24 L152,4 L164,30 Z" fill="#ffd86b" stroke="#6e4a17" stroke-width="3"/><circle cx="128" cy="14" r="5" fill="#7ff3ff"/>' : ''}`;
 }
 
 fs.mkdirSync(OUT, { recursive: true });

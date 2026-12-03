@@ -32,15 +32,17 @@ describe('combat', () => {
     expect(r.rounds[0].defenderLosses.ironclad).toBe(0);
   });
 
-  it('expedition march resolves, returns survivors and grants loot', () => {
+  it('beast hunt march spends stamina, resolves, returns survivors and grants loot', () => {
     const s = newGame(1_700_000_000_000);
-    const before = s.resources.rations;
-    expect(sendMarch(s, { type: 'expedition', id: 'eel_swarm' }, { ironclad: 40, rifleman: 30, sapper: 15 }, 'brack').ok).toBe(true);
-    expect(s.troops.ironclad).toBe(0);
+    s.troops = { ironclad: 80, rifleman: 60, sapper: 40 };
+    const before = s.resources.rations, st = s.stamina;
+    expect(sendMarch(s, { type: 'beast', id: 'eel1' }, { ironclad: 60, rifleman: 50, sapper: 40 }, null).ok).toBe(true);
+    expect(s.stamina).toBeLessThan(st);
+    expect(s.troops.ironclad).toBe(20);
     advance(s, s.marches[0].returnAt);
     expect(s.marches).toHaveLength(0);
     expect(s.lastReport?.winner).toBe('attacker');
-    expect(s.troops.ironclad).toBeGreaterThan(0);
+    expect(s.troops.ironclad).toBeGreaterThan(20);
     expect(s.resources.rations).toBeGreaterThan(before);
   });
 });

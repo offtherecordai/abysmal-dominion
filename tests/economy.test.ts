@@ -1,75 +1,117 @@
 import { describe, expect, it } from 'vitest';
-import { newGame } from '../src/core/state';
-import { buildCheck, builderSlots, startBuild, startResearch, startTraining, useSpeedup, finishWithGems } from '../src/core/actions';
+import { DOME_TIERS, PLOTS, domeTierFor, plotsForTier } from '../src/data/dome';
+import { buildCheck, startBuild, tierPreview, unlockedPlots, builderSlots } from '../src/core/actions';
+import { buildingTime, domeTier, obeliskLevel, obeliskSeconds, surgeAt, thermal, integrityMult, staminaCap } from '../src/core/economy';
+import { newGame, HOUR, MIN } from '../src/core/state';
 import { advance } from '../src/core/tick';
-import { buildingCost, productionPerHour, storageCap } from '../src/core/economy';
+import { serialize, deserialize } from '../src/core/save';
 
 const T0 = 1_700_000_000_000;
+const rich = (s: ReturnType<typeof newGame>) => { for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 1e9; };
 
-describe('economy & timers', () => {
-  it('produces resources over time, capped by storage', () => {
-    const s = newGame(T0);
-    const before = s.resources.obsidian;
-    advance(s, T0 + 3600_000);
-    expect(s.resources.obsidian).toBeGreaterThan(before);
-    advance(s, T0 + 3600_000 * 500);
-    expect(s.resources.obsidian).toBeLessThanOrEqual(storageCap(s));
+describe('first-session pacing curve', () => {
+  it('Obelisk upgrade times follow 10s → 1m → 5m → 15m → 1h+', () => {
+    expect([2, 3, 4, 5, 6].map(obeliskSeconds)).toEqual([10, 60, 300, 900, 3600]);
+    for (let l = 7; l <= 30; l++) expect(obeliskSeconds(l)).toBeGreaterThan(obeliskSeconds(l - 1));
   });
-
-  it('rations are net of troop upkeep', () => {
-    const s = newGame(T0);
-    const gross = productionPerHour({ ...s, troops: { ironclad: 0, rifleman: 0, sapper: 0 } }).rations;
-    expect(productionPerHour(s).rations).toBeLessThan(gross);
+  it('mid-tier upgrades become multi-hour bottlenecks', () => {
+    expect(obeliskSeconds(11)).toBeGreaterThan(6 * HOUR / 1000);
+    expect(obeliskSeconds(16)).toBeGreaterThan(12 * HOUR / 1000);
   });
-
-  it('builds complete after their timer and respect the Obelisk gate', () => {
+  it('a fresh player can upgrade the Obelisk to Lv 2 in 10 seconds', () => {
     const s = newGame(T0);
-    s.buildings.obelisk = 1;
-    expect(buildCheck(s, 'quarry').ok).toBe(false); // quarry Lv2 > obelisk Lv1
-    const cost = buildingCost('obelisk', 2);
-    const r = startBuild(s, 'obelisk');
-    expect(r.ok).toBe(true);
-    expect(s.resources.obsidian).toBe(2500 - cost.obsidian);
+    expect(obeliskLevel(s)).toBe(1);
+    expect(buildingTime(s, 'obelisk', 2)).toBe(10);
+    expect(startBuild(s, 'p_obelisk').ok).toBe(true);
+    advance(s, s.now + 10_000);
+    expect(obeliskLevel(s)).toBe(2);
+  });
+  it('the Obelisk is gated on the Furnace (bottleneck pacing)', () => {
+    const s = newGame(T0); rich(s);
+    s.plots.p_obelisk.level = 4;
+    const r = buildCheck(s, 'p_obelisk');
+    expect(r.ok).toBe(false);
+    expect(r.ok ? '' : r.reason).toMatch(/Furnace/);
+  });
+});
+
+describe('expanding dome tiers', () => {
+  it('maps Obelisk levels to the five named tiers', () => {
+    expect([1, 5, 6, 10, 11, 15, 16, 20, 21, 30].map((l) => domeTierFor(l).tier)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+    expect(DOME_TIERS.map((t) => t.name)).toEqual(['Salvage Bathysphere', 'Pressurized Brass Habitat', 'Sunken Vault Sanctuary', 'Orichalcum Spire Citadel', 'Sovereign Abyssal Metropolis']);
+  });
+  it('each tier grows the dome and unlocks new plots', () => {
+    for (let t = 2; t <= 5; t++) {
+      expect(DOME_TIERS[t - 1].radius).toBeGreaterThan(DOME_TIERS[t - 2].radius);
+      expect(plotsForTier(t).length).toBeGreaterThan(plotsForTier(t - 1).length);
+    }
+    expect(PLOTS.find((p) => p.fixed === 'temple')?.tier).toBe(3);
+    expect(PLOTS.find((p) => p.fixed === 'subdock')?.tier).toBe(3);
+    expect(PLOTS.find((p) => p.fixed === 'mirror')?.tier).toBe(4);
+  });
+  it('plots outside the current tier are locked', () => {
+    const s = newGame(T0); rich(s);
+    expect(unlockedPlots(s).some((p) => p.id === 'p_temple')).toBe(false);
+    expect(buildCheck(s, 'p_temple').ok).toBe(false);
+  });
+  it('tier preview reports the next tier, new plots and levels to go', () => {
+    const s = newGame(T0);
+    const pv = tierPreview(s);
+    expect(pv.current.tier).toBe(1);
+    expect(pv.next?.name).toBe('Pressurized Brass Habitat');
+    expect(pv.levelsToGo).toBe(5);
+    expect(pv.newPlots).toBeGreaterThan(0);
+  });
+  it('reaching a new tier fires the tier-up offer', () => {
+    const s = newGame(T0); rich(s);
+    s.plots.p_obelisk.level = 5; s.plots.p_furnace.level = 5;
+    expect(startBuild(s, 'p_obelisk').ok).toBe(true);
     advance(s, s.queues.build[0].endAt);
-    expect(s.buildings.obelisk).toBe(2);
-    expect(startBuild(s, 'quarry').ok).toBe(true);
+    expect(domeTier(s).tier).toBe(2);
+    expect(s.offers.some((o) => o.trigger === 'obelisk_tier')).toBe(true);
   });
+});
 
-  it('only one builder without the second-builder unlock', () => {
+describe('thermal survival', () => {
+  it('surges warn ahead, then raise demand while active', () => {
     const s = newGame(T0);
-    s.resources = { obsidian: 1e6, ventgas: 1e6, rations: 1e6, orichalcum: 1e6 };
-    s.buildings.obelisk = 5;
-    expect(builderSlots(s)).toBe(1);
-    expect(startBuild(s, 'quarry').ok).toBe(true);
-    expect(startBuild(s, 'ventrig')).toEqual({ ok: false, reason: 'All builders busy' });
-    s.secondBuilderUntil = s.now + 86_400_000;
-    expect(startBuild(s, 'ventrig').ok).toBe(true);
+    expect(surgeAt(s)).toBeNull();
+    const warn = surgeAt(s, T0 + 10 * MIN);
+    expect(warn && !warn.active).toBe(true);
+    s.now = warn!.startAt + 1000;
+    const calm = { ...thermal({ ...s, now: warn!.startAt - 30 * MIN } as typeof s) };
+    expect(thermal(s).demand).toBeGreaterThan(calm.demand);
   });
-
-  it('speed-ups and gem finishes shorten queues', () => {
+  it('a cold dome loses integrity and production slows', () => {
     const s = newGame(T0);
-    s.resources = { obsidian: 1e6, ventgas: 1e6, rations: 1e6, orichalcum: 1e6 };
-    s.buildings.obelisk = 10;
-    startBuild(s, 'obelisk');
-    const q = s.queues.build[0];
-    const end = q.endAt;
-    useSpeedup(s, q.id, 15);
-    expect(q.endAt).toBe(end - 15 * 60_000);
-    expect(finishWithGems(s, q.id).ok).toBe(true);
-    advance(s, s.now + 1);
-    expect(s.buildings.obelisk).toBe(11);
+    s.plots.p_furnace.level = 0;
+    s.plots.p_obelisk.level = 1;
+    const first = surgeAt(s, T0 + 10 * MIN)!;
+    advance(s, first.endAt);
+    expect(s.thermal.integrity).toBeLessThan(100);
+    expect(integrityMult(40)).toBeLessThan(1);
   });
-
-  it('research requires the archive and trains troops', () => {
+  it('running out of Vent-Gas is flagged', () => {
     const s = newGame(T0);
-    expect(startResearch(s, 'thermal_tapping').ok).toBe(false);
-    s.buildings.archive = 1;
-    expect(startResearch(s, 'thermal_tapping').ok).toBe(true);
-    advance(s, s.queues.research!.endAt);
-    expect(s.research.thermal_tapping).toBe(1);
-    const n = s.troops.rifleman;
-    expect(startTraining(s, 'rifleman', 10).ok).toBe(true);
-    advance(s, s.queues.train!.endAt);
-    expect(s.troops.rifleman).toBe(n + 10);
+    s.resources.ventgas = 0;
+    s.plots.o2.level = 0;
+    advance(s, s.now + 2 * HOUR);
+    expect(s.thermal.gasOut).toBe(true);
+  });
+});
+
+describe('stamina & persistence', () => {
+  it('stamina regenerates 1 per 3 minutes up to the cap', () => {
+    const s = newGame(T0); s.stamina = 0;
+    advance(s, s.now + 30 * MIN);
+    expect(Math.floor(s.stamina)).toBe(10);
+    advance(s, s.now + 48 * HOUR);
+    expect(s.stamina).toBe(staminaCap(s));
+  });
+  it('save round-trips', () => {
+    const s = newGame(T0); startBuild(s, 'p_obelisk');
+    const back = deserialize(serialize(s))!;
+    expect(back.plots).toEqual(s.plots);
+    expect(builderSlots(back)).toBe(1);
   });
 });

@@ -1,0 +1,52 @@
+import { HERO_BY_ID } from '../data/heroes';
+import { TROOP_CLASSES } from '../data/troops';
+import type { Grant } from '../monetization/catalog';
+import { grantResources } from './economy';
+import { PERMANENT, log, type GameState } from './state';
+
+/** Single entry point for giving players anything. */
+export function applyGrant(state: GameState, g: Grant) {
+  switch (g.type) {
+    case 'gems': state.gems += g.amount; break;
+    case 'resources': grantResources(state, g.bag); break;
+    case 'speedupMinutes': state.speedupMinutes += g.amount; break;
+    case 'silverKeys': state.silverKeys += g.amount; break;
+    case 'goldKeys': state.goldKeys += g.amount; break;
+    case 'heroShards':
+      if (g.heroId === 'universal') state.universalShards += g.amount;
+      else (state.heroes[g.heroId] ??= { id: g.heroId, stars: 0, level: 1, shards: 0, skills: [1, 1], gear: {} }).shards += g.amount;
+      break;
+    case 'heroUnlock': {
+      const h = state.heroes[g.heroId];
+      if (h && h.stars > 0) h.shards += 25;
+      else state.heroes[g.heroId] = { id: g.heroId, stars: 1, level: 1, shards: h?.shards ?? 0, skills: [1, 1], gear: h?.gear ?? {} };
+      log(state, `${HERO_BY_ID[g.heroId].name} joins your command!`);
+      break;
+    }
+    case 'gear': {
+      const h = (state.heroes[g.heroId] ??= { id: g.heroId, stars: 0, level: 1, shards: 0, skills: [1, 1], gear: {} });
+      const cur = h.gear[g.slot];
+      if (!cur || cur.grade < g.grade) h.gear[g.slot] = { grade: g.grade, level: cur?.level ?? 0 };
+      else state.relicEssence += 20 * (g.grade + 1);
+      break;
+    }
+    case 'stamina': state.stamina += g.amount; break;
+    case 'skillManuals': state.skillManuals += g.amount; break;
+    case 'relicEssence': state.relicEssence += g.amount; break;
+    case 'troops': for (const c of TROOP_CLASSES) state.troops[c] += g.squad[c] ?? 0; break;
+    case 'vipPoints': state.vipPoints += g.amount; break;
+    case 'builderDrone':
+      if (g.days === 'permanent') state.builderDroneUntil = PERMANENT;
+      else if (state.builderDroneUntil !== PERMANENT) state.builderDroneUntil = Math.max(state.builderDroneUntil, state.now) + g.days * 86_400_000;
+      break;
+    case 'monthlyCard': {
+      const c = state.monthlyCards[g.tier];
+      c.until = Math.max(c.until, state.now) + g.days * 86_400_000;
+      break;
+    }
+    case 'seasonPass': state.seasonPass.premium = true; break;
+    case 'skin': if (!state.skins.owned.includes(g.skinId)) state.skins.owned.push(g.skinId); break;
+  }
+}
+
+export const applyGrants = (state: GameState, gs: Grant[]) => { for (const g of gs) applyGrant(state, g); };
