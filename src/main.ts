@@ -1,24 +1,24 @@
 import './ui/styles.css';
-import type { BuildingId } from './data/buildings';
 import { PLOT_BY_ID } from './data/dome';
-import type { GearSlot } from './data/heroes';
 import { TROOP_CLASSES, type TroopClass } from './data/troops';
+import { RANDOM_COMMANDS, runCommand, sanitizeSquad, type CommandResult } from './core/commands';
+import { GameServer, serverConfig } from './net/server';
+import { SyncEngine } from './net/sync';
 import * as A from './core/actions';
 import { armyPower } from './core/combat';
 import { expeditionStage } from './data/content';
 import { fmtNum, fmtTime } from './core/format';
-import { isRecruited, levelUp, recruit, skillUp, starUp, starUpCost, upgradeGear } from './core/heroes';
+import { isRecruited, starUpCost } from './core/heroes';
 import * as P from './core/progress';
 import * as V from './core/pvp';
 import { play, setAudio, unlockAudio, type Sfx } from './platform/audio';
 import { enableNotifications, schedule as scheduleNotifications } from './platform/notify';
 import { setLang, type Lang } from './platform/i18n';
-import { claimMail, loadLiveOps, pendingMail } from './platform/liveops';
+import { loadLiveOps, pendingMail } from './platform/liveops';
 import { browserStore, load, save } from './core/save';
 import { newGame, type GameState } from './core/state';
 import { advance } from './core/tick';
-import type { StoreCategory } from './monetization/catalog';
-import type { EventId } from './data/content';
+import { SKU_BY_ID, type StoreCategory } from './monetization/catalog';
 import { StoreService } from './monetization/store';
 import type { Board } from './core/social';
 import {
@@ -30,11 +30,13 @@ import {
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
 const store = browserStore();
 const params = new URLSearchParams(location.search);
-let state: GameState = (params.has('fresh') ? null : load(store)) ?? newGame();
+/** Server mode: the game server owns the save. Local mode (no server configured, or ?offline): this device does. */
+const netCfg = serverConfig(params, import.meta.env);
+const SAVE_KEY = netCfg ? 'abysmal-dominion.server-cache' : undefined;
+let state: GameState = (params.has('fresh') ? null : load(store, SAVE_KEY)) ?? newGame();
 const WALL_KEY = 'abysmal-dominion.wall';
-P.registerPowerFn(A.totalPower);
 
-try {
+if (!netCfg) try {
   const lastWall = Number(store?.get(WALL_KEY) ?? 0);
   if (lastWall && Date.now() > lastWall) advance(state, state.now + (Date.now() - lastWall));
 } catch { /* ignore */ }
@@ -45,10 +47,11 @@ shop.onEvent((e) => { if (import.meta.env.DEV) console.debug('[store]', e); });
 const ui: UiState = {
   tab: (params.get('tab') as Tab) ?? 'base', selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'brack', storeCat: 'all',
   march: { ironclad: 20, rifleman: 15, sapper: 10 }, marchHero: '', selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10 }, board: 'power',
-  modal: null, timeScale: DEV_TOOLS ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && params.has('dev'),
+  modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
+  net: netCfg ? { status: 'connecting', boards: {} } : null,
 };
 
-if (!state.introSeen) { ui.modal = { kind: 'intro' }; state.introSeen = true; }
+if (!state.introSeen && !netCfg) { ui.modal = { kind: 'intro' }; state.introSeen = true; }
 const app = document.getElementById('app')!;
 let toastTimer = 0;
 function toast(msg: string, err = false) {
@@ -60,7 +63,37 @@ function toast(msg: string, err = false) {
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el.remove(), 2600);
 }
-const result = (r: A.ActionResult, okMsg?: string) => { if (!r.ok) toast(r.reason, true); else if (okMsg) toast(okMsg); };
+const result = (r: { ok: boolean; reason?: string }, okMsg?: string) => { if (!r.ok) toast(r.reason ?? 'Not possible', true); else if (okMsg) toast(okMsg); };
+
+const sync = netCfg ? new SyncEngine(new GameServer(netCfg), {
+  getState: () => state,
+  setState: (s) => { state = s; },
+  onStatus: (st, detail) => { if (ui.net) { const was = ui.net.status; ui.net.status = st; if (st === 'offline' && was !== 'offline') toast(`Offline — ${detail ?? 'retrying'}. Progress will sync when the server is back.`, true); else if (st === 'online' && was === 'offline') toast('Reconnected'); render(); } },
+  onRejected: (_c, reason) => toast(`Server: ${reason}`, true),
+}) : null;
+
+/** Run a game command: locally in offline mode; optimistically or authoritatively through the server otherwise. */
+async function exec(t: string, ...a: unknown[]): Promise<CommandResult> {
+  const cmd = { t, a };
+  if (!sync) return runCommand(state, cmd);
+  return RANDOM_COMMANDS.has(t) ? sync.authoritative(cmd) : sync.submit(cmd);
+}
+
+/** Store purchases. Free/gem SKUs are commands; real-money ones charge the platform, then the server verifies the receipt. */
+async function buy(ref: string): Promise<{ ok: boolean; reason?: string; name?: string }> {
+  const skuId = ref.startsWith('sku:') ? ref.slice(4) : ref;
+  const sku = SKU_BY_ID[skuId];
+  if (sku && sku.price.kind !== 'real') return exec('buy', skuId);
+  if (!sync) return sku ? shop.purchase(state, skuId) : shop.purchaseOffer(state, ref);
+  const charged = await shop.chargeOnly(state, ref);
+  if (!charged.ok) return charged;
+  return sync.purchase(ref, shop.providerId, charged.receiptId);
+}
+
+async function refreshBoard() {
+  if (!sync || !ui.net || (ui.board !== 'power' && ui.board !== 'obelisk')) return;
+  try { const b = await sync.leaderboard(ui.board); ui.net.boards[ui.board] = { rows: b.rows, you: b.you }; render(); } catch { /* keep simulated board */ }
+}
 
 function badgeCounts() {
   const idleBuilder = state.queues.build.length < A.builderSlots(state);
@@ -116,16 +149,17 @@ function refreshLive() {
 }
 
 function persist() {
-  save(store, state);
+  save(store, state, SAVE_KEY);
   try { store?.set(WALL_KEY, String(Date.now())); } catch { /* ignore */ }
 }
 
-function launch(target: { type: 'beast' | 'tile'; id: string }) {
-  const before = state.marches.length;
-  result(A.sendMarch(state, target, clampSquad(state, ui.march), ui.marchHero || null));
-  if (state.marches.length > before) { toast('March launched'); ui.marchHero = ''; }
+async function launch(target: { type: 'beast' | 'tile'; id: string }) {
+  const r = await exec('march', target.type, target.id, sanitizeSquad(state, clampSquad(state, ui.march)), ui.marchHero || '');
+  result(r, 'March launched');
+  if (r.ok) ui.marchHero = '';
 }
-const battle = (r: A.ActionResult & { won?: boolean }) => { if (!r.ok) toast(r.reason, true); else { ui.modal = { kind: 'report' }; play(r.won ? 'win' : 'lose'); } };
+const battle = (r: CommandResult) => { if (!r.ok) toast(r.reason ?? 'Not possible', true); else { ui.modal = { kind: 'report' }; play(r.won ? 'win' : 'lose'); } };
+const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { if (r.ok) play('coin'); toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${(r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok; };
 
 app.addEventListener('click', async (ev) => {
   const target = ev.target as HTMLElement;
@@ -138,66 +172,66 @@ app.addEventListener('click', async (ev) => {
   const SFX: Record<string, Sfx> = { build: 'build', buildnew: 'build', research: 'build', train: 'build', claimquest: 'claim', chapterchest: 'complete', claimdaily: 'claim', dailymilestone: 'claim', claimlogin: 'claim', supply: 'claim', eventclaim: 'claim', claimidle: 'claim', claimcard: 'claim', passclaim: 'claim', beaconfree: 'claim' };
   play(SFX[act] ?? 'click');
   switch (act) {
-    case 'tab': ui.tab = v as Tab; window.scrollTo(0, 0); break;
+    case 'tab': ui.tab = v as Tab; window.scrollTo(0, 0); if (v === 'alliance') void refreshBoard(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
-    case 'skip': if (ui.dev) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
+    case 'skip': if (ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
     case 'selplot': ui.selectedPlot = v; break;
     case 'selplotgo': ui.tab = 'base'; if (PLOT_BY_ID[v]) ui.selectedPlot = v; break;
-    case 'build': result(A.startBuild(state, v)); break;
-    case 'buildnew': result(A.startBuild(state, v, el.dataset.b as BuildingId)); break;
+    case 'build': result(await exec('build', v)); break;
+    case 'buildnew': result(await exec('buildnew', v, el.dataset.b)); break;
     case 'preview': ui.modal = { kind: 'preview' }; break;
     case 'settings': ui.modal = { kind: 'settings', canInstall: !!installPrompt }; break;
     case 'install': if (installPrompt) { void installPrompt.prompt(); installPrompt = null; ui.modal = null; } break;
-    case 'closemodal': ui.modal = null; break;
+    case 'closemodal': if (ui.modal?.kind === 'intro' && sync) void exec('intro'); ui.modal = null; break;
     case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_obelisk'; break;
     case 'openoffer': ui.modal = { kind: 'offer', id: v }; break;
     case 'odds': ui.modal = { kind: 'odds' }; break;
-    case 'research': result(A.startResearch(state, v)); break;
-    case 'train': result(A.startTraining(state, v as TroopClass, ui.trainCount[v] ?? 10)); break;
-    case 'heal': result(A.healWounded(state)); break;
-    case 'speedup': result(A.useSpeedup(state, v, Number(el.dataset.min))); advance(state, state.now + 1); break;
-    case 'gemfinish': result(A.finishWithGems(state, v)); advance(state, state.now + 1); break;
-    case 'freefinish': result(A.freeFinish(state, v)); advance(state, state.now + 1); break;
-    case 'help': result(A.requestHelp(state, v), 'Alliance help requested'); break;
+    case 'research': result(await exec('research', v)); break;
+    case 'train': result(await exec('train', v, Math.floor(ui.trainCount[v] ?? 10))); break;
+    case 'heal': result(await exec('heal')); break;
+    case 'speedup': result(await exec('speedup', v, Math.floor(Number(el.dataset.min)))); break;
+    case 'gemfinish': result(await exec('gemfinish', v)); break;
+    case 'freefinish': result(await exec('freefinish', v)); break;
+    case 'help': result(await exec('help', v), 'Alliance help requested'); break;
     case 'gotostore': ui.tab = 'store'; ui.storeCat = v as StoreCategory; break;
     case 'storecat': ui.storeCat = v as StoreCategory | 'all'; break;
-    case 'buy': { const r = await shop.purchase(state, v); if (r.ok) play('coin'); toast(r.ok ? `Purchased: ${r.name}` : `Purchase failed: ${r.reason.replace(/_/g, ' ')}`, !r.ok); break; }
-    case 'buyoffer': { const r = await shop.purchaseOffer(state, v); if (r.ok) play('coin'); toast(r.ok ? `Purchased: ${r.name}` : `Purchase failed: ${r.reason.replace(/_/g, ' ')}`, !r.ok); if (r.ok) ui.modal = null; break; }
-    case 'claimcard': result(A.claimCard(state, v as 'basic' | 'elite'), 'Supply card claimed'); break;
-    case 'passclaim': result(A.claimPassReward(state, Number(v), el.dataset.track as 'free' | 'premium'), 'Reward claimed'); break;
-    case 'equipskin': result(A.equipSkin(state, v), 'Dome skin equipped'); break;
+    case 'buy': purchased(await buy(v)); break;
+    case 'buyoffer': if (purchased(await buy(v))) ui.modal = null; break;
+    case 'claimcard': result(await exec('claimcard', v), 'Supply card claimed'); break;
+    case 'passclaim': result(await exec('passclaim', Number(v), el.dataset.track), 'Reward claimed'); break;
+    case 'equipskin': result(await exec('equipskin', v), 'Dome skin equipped'); break;
     case 'selhero': ui.selectedHero = v; break;
     case 'recruit': {
-      const n = Number(el.dataset.n ?? 1), results = [];
-      for (let i = 0; i < n; i++) { const r = recruit(state, v as 'silver' | 'gold'); if (!r) break; results.push({ name: r.hero.name, rarity: r.rarity, dup: r.duplicate, shards: r.shards, pity: r.pity, sprite: r.hero.sprite }); }
-      if (results.length) { ui.modal = { kind: 'recruit', results }; play(results.some((x) => x.rarity === 'mythic') ? 'sparkle' : 'claim'); }
+      const r = await exec('recruit', v, Number(el.dataset.n ?? 1));
+      const results = r.recruits ?? [];
+      if (results.length) { ui.modal = { kind: 'recruit', results }; play(results.some((x) => x.rarity === 'mythic') ? 'sparkle' : 'claim'); } else result(r);
       break;
     }
-    case 'beaconfree': if (P.claimBeaconFree(state)) toast('Free Silver Key claimed'); break;
-    case 'herostar': if (!starUp(state, v)) toast('Not enough shards', true); break;
-    case 'herolevel': if (!levelUp(state, v)) toast('Cannot level up', true); break;
-    case 'skillup': if (!skillUp(state, v, Number(el.dataset.i) as 0 | 1)) toast('Cannot upgrade skill', true); break;
-    case 'gear': { const r = upgradeGear(state, v, el.dataset.slot as GearSlot); toast(r ? `Gear ${r}` : 'Not enough materials', !r); break; }
-    case 'claimquest': if (P.claimQuest(state, v)) toast('Quest reward claimed'); break;
-    case 'chapterchest': if (P.claimChapterChest(state)) toast('Chapter chest opened!'); break;
-    case 'claimmail': if (claimMail(state, v)) toast('Mail claimed'); break;
-    case 'claimdaily': P.claimDaily(state, v); break;
-    case 'dailymilestone': if (P.claimDailyMilestone(state, Number(v))) toast('Activity chest opened'); break;
-    case 'claimlogin': { const g = P.claimLogin(state); if (g) toast(`Login reward claimed — Day ${state.login.streak}`); break; }
-    case 'supply': if (P.claimSupplyChest(state)) toast('Supply drop opened'); break;
-    case 'eventclaim': if (P.claimEventTier(state, v as EventId, Number(el.dataset.i))) toast('Event reward claimed'); break;
-    case 'bounty': battle(A.doBounty(state, v)); break;
-    case 'expfight': battle(A.expeditionBattle(state)); break;
-    case 'claimidle': { A.claimIdle(state); toast('Idle loot collected'); break; }
-    case 'arena': battle(A.arenaFight(state, Number(v))); break;
-    case 'board': ui.board = v as Board; break;
+    case 'beaconfree': if ((await exec('beaconfree')).ok) toast('Free Silver Key claimed'); break;
+    case 'herostar': result(await exec('herostar', v)); break;
+    case 'herolevel': result(await exec('herolevel', v)); break;
+    case 'skillup': result(await exec('skillup', v, Number(el.dataset.i))); break;
+    case 'gear': { const r = await exec('gear', v, el.dataset.slot); toast(r.ok ? r.name ?? 'Gear upgraded' : r.reason ?? 'Not enough materials', !r.ok); break; }
+    case 'claimquest': if ((await exec('claimquest', v)).ok) toast('Quest reward claimed'); break;
+    case 'chapterchest': if ((await exec('chapterchest')).ok) toast('Chapter chest opened!'); break;
+    case 'claimmail': if ((await exec('claimmail', v)).ok) toast('Mail claimed'); break;
+    case 'claimdaily': await exec('claimdaily', v); break;
+    case 'dailymilestone': if ((await exec('dailymilestone', Number(v))).ok) toast('Activity chest opened'); break;
+    case 'claimlogin': if ((await exec('claimlogin')).ok) toast(`Login reward claimed — Day ${state.login.streak}`); break;
+    case 'supply': if ((await exec('supply')).ok) toast('Supply drop opened'); break;
+    case 'eventclaim': if ((await exec('eventclaim', v, Number(el.dataset.i))).ok) toast('Event reward claimed'); break;
+    case 'bounty': battle(await exec('bounty', v)); break;
+    case 'expfight': battle(await exec('expfight')); break;
+    case 'claimidle': if ((await exec('claimidle')).ok) toast('Idle loot collected'); break;
+    case 'arena': battle(await exec('arena', Number(v))); break;
+    case 'board': ui.board = v as Board; void refreshBoard(); break;
     case 'seltile': ui.selectedTile = v; break;
-    case 'beast': launch({ type: 'beast', id: v }); break;
-    case 'attacktile': launch({ type: 'tile', id: v }); break;
+    case 'beast': await launch({ type: 'beast', id: v }); break;
+    case 'attacktile': await launch({ type: 'tile', id: v }); break;
     case 'seltarget': ui.selectedTarget = v; break;
-    case 'scout': result(V.scout(state, v), 'Scout report in'); break;
-    case 'raid': { const r = V.launchRaid(state, v, clampSquad(state, ui.march), ui.marchHero || null); result(r, 'Raid launched'); if (r.ok) ui.marchHero = ''; break; }
-    case 'relocate': result(V.relocate(state, v || undefined), 'Dome relocated'); break;
+    case 'scout': result(await exec('scout', v), 'Scout report in'); break;
+    case 'raid': { const r = await exec('raid', v, sanitizeSquad(state, clampSquad(state, ui.march)), ui.marchHero || ''); result(r, 'Raid launched'); if (r.ok) ui.marchHero = ''; break; }
+    case 'relocate': result(await exec('relocate', v || ''), 'Dome relocated'); break;
     case 'marchauto': {
       const cap = A.marchCapacity(state); const total = TROOP_CLASSES.reduce((a, c) => a + state.troops[c], 0) || 1;
       for (const c of TROOP_CLASSES) ui.march[c] = Math.floor((state.troops[c] / total) * Math.min(cap, total));
@@ -231,6 +265,7 @@ function loop(now: number) {
   last = now;
   const prev = state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
   const events = advance(state, state.now + dt * ui.timeScale);
+  sync?.tick(Date.now());
   for (let i = state.log.length - 1; i >= 0; i--) {
     const l = state.log[i];
     if (l.at <= lastHeardLog) continue;
@@ -254,6 +289,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorke
 render();
 requestAnimationFrame(loop);
 void loadLiveOps(state).then((ok) => { if (ok) render(); });
+if (sync) void sync.start().then((ok) => {
+  if (ok && !state.introSeen) ui.modal = { kind: 'intro' };
+  render();
+});
 
 if (DEV_TOOLS) (window as unknown as { ad: unknown }).ad = {
   get state() { return state; }, set state(s: GameState) { state = s; },

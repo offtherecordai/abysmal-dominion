@@ -75,9 +75,26 @@ Also: 21 research topics across three branches (archive levels up to 7), and tro
 - **i18n (`i18n.ts`):** string table with English, Spanish, Portuguese and German for the UI chrome, chosen automatically from the browser language. Most panel text is still English; move strings into the table to localize the rest.
 - **Settings (⚙ in the top bar):** sound, music, notifications, language and install. Animations are turned off under `prefers-reduced-motion`.
 
+## Game server (`server/`)
+
+Optional online mode backed by a [Nakama](https://heroiclabs.com/nakama/) server (free, open source) and PostgreSQL in Docker. It runs on a ~$7–10/month cloud machine. **Setup guide: [server/README.md](server/README.md).**
+
+- **Server-authoritative:** the server owns every save and runs the same rules as the client (`src/core/commands.ts`). Clients send actions, never save files, and the server clock drives all timers.
+- **Validated input:** every action's arguments are type- and range-checked, so tampered requests are refused.
+- **Receipt-verified purchases:** real-money purchases are checked through Nakama's Apple/Google validation. Receipts are single-use.
+- **Real leaderboards:** global Power and Obelisk rankings across all players.
+- **Offline fallback:** actions apply instantly and queue while the server is unreachable. Recruits and battles wait for the server's result.
+
+```bash
+./server/setup-env.sh --testing && npm run server:up && npm run server:smoke
+npm run dev   # open http://localhost:5173/?server=/
+```
+
+Without a server configured, the game stays single-player and saves on the device.
+
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request: typecheck, production build, unit tests, the sprite magenta gate, and a check that the production bundle contains no dev tools.
+`.github/workflows/ci.yml` runs on every push and pull request. It typechecks and builds the game, runs the unit tests, the sprite magenta gate and the no-dev-tools bundle check, then builds the server module, starts real Nakama + PostgreSQL in Docker and runs the end-to-end smoke test.
 
 ## Monetization architecture (`src/monetization/`)
 
@@ -125,6 +142,8 @@ node tools/chroma-key.mjs <file|dir> <outdir> [--tolerance 10] [--opaque 235] [-
 - `src/core/`: simulation (state, economy, actions, progress, social, PvP, grants, tick, combat, heroes, world, save).
 - `src/monetization/`: catalog, offers, valuation, compliance, payments boundary, store service, VIP, season pass.
 - `src/platform/`: audio, notifications, PWA, live-ops config, i18n.
+- `src/net/`: game-server client (device sign-in, RPC) and the sync engine (optimistic actions, offline queue).
+- `server/`: Nakama module (`server/src`), Docker Compose, Caddy HTTPS, setup/backup scripts, smoke test.
 - `src/ui/`: dome scene renderer, DOM views, modals and styles (framework-free).
 - `tools/`: chroma-key CLI and core, placeholder sprite generator.
 - `assets/raw/`: source sprites on #FF00FF. `public/sprites/` holds the keyed, game-ready sprites.
@@ -133,8 +152,8 @@ node tools/chroma-key.mjs <file|dir> <outdir> [--tolerance 10] [--opaque 235] [-
 
 ## Not yet built
 
-- No backend: alliances, rivals and raids are simulated on the client.
-- Payments run only through the mock provider.
+- Online play covers accounts, saves, purchases and leaderboards. Raids against real players, real alliances and chat aren't built yet: those opponents are still simulated per player.
+- Payments use the mock provider until the App Store / Play products and a native billing adapter exist. The server-side receipt checks are ready.
 - Balance numbers are first-pass. They need tuning against real retention and conversion data.
-- Leaderboards, rally allies, alliance help and PvP opponents are simulated locally (`rivals()` in `core/social.ts`). A live server replaces them without changing the rules.
+- Offline builds simulate leaderboards locally. Rally allies, alliance help and PvP opponents are simulated in both modes (`rivals()` in `core/social.ts`).
 - Native app wrappers (Capacitor, or a Unity/Godot port) and server push aren't built yet.

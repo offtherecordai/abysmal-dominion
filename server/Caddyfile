@@ -1,0 +1,19 @@
+# Serves the game and the Nakama API from one HTTPS domain. Caddy obtains and renews the certificate itself.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Nakama API (REST + realtime socket)
+	@api path /v2/* /ws /healthcheck
+	handle @api {
+		reverse_proxy nakama:7350
+	}
+
+	# The game itself (built on this machine with: npm run build:server)
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		header /sw.js Cache-Control "no-cache"
+	}
+}

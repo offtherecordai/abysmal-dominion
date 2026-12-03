@@ -291,3 +291,8 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
 .toggle input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--glow); }
 :focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
 .banner.motd { background: linear-gradient(90deg, #1d2a10, #0f1a0a); border-color: #9fe3b6; color: #e2ffe9; }
+
+/* Game-server connection pill */
+.pill.net.online { color: #7dffb0; border-color: #2f7d55; }
+.pill.net.offline { color: #ffb36b; border-color: #8a5a2b; }
+.pill.net.connecting { color: #9fc7ff; }

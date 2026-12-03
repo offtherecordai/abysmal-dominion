@@ -10,7 +10,7 @@ export type StoreEvent =
   | { type: 'purchase_start'; sku: string } | { type: 'purchase_success'; sku: string; usd: number; receiptId: string }
   | { type: 'purchase_fail'; sku: string; reason: string } | { type: 'offer_shown'; offer: string; trigger: string; usd: number };
 
-export type FailReason = 'unknown_sku' | 'limit_reached' | 'insufficient_gems' | 'payment_failed' | 'invalid_receipt' | 'locked' | 'spend_cap' | 'region_restricted' | 'expired';
+export type FailReason = 'unknown_sku' | 'limit_reached' | 'insufficient_gems' | 'payment_failed' | 'invalid_receipt' | 'locked' | 'spend_cap' | 'region_restricted' | 'expired' | 'requires_payment';
 export type PurchaseOutcome = { ok: true; name: string } | { ok: false; reason: FailReason };
 
 export function purchasesRemaining(s: GameState, sku: Sku): number {
@@ -45,65 +45,114 @@ export function skuVisible(s: GameState, sku: Sku): boolean {
 
 export const skuGrants = (s: GameState, sku: Sku): Grant[] => (sku.sku === 'vip_daily_free' ? vipChestGrants(s) : sku.grants);
 
+/** Synchronous checks shared by client and server; null means the SKU may be bought now. */
+export function purchaseBlock(s: GameState, sku: Sku): FailReason | null {
+  if (sku.random && sku.price.kind === 'real' && !paidRandomAllowed(s.compliance)) return 'region_restricted';
+  if ((sku.requires?.vip && vipLevel(s.vipPoints) < sku.requires.vip) || (sku.requires?.tutorialDone && !s.tutorial.done)) return 'locked';
+  if (purchasesRemaining(s, sku) <= 0) return 'limit_reached';
+  return null;
+}
+
+/** Free and gem-priced SKUs. Real-money SKUs return `requires_payment` (they go through a payment provider + receipt check). */
+export function purchaseSoft(s: GameState, skuId: string): PurchaseOutcome {
+  const sku = SKU_BY_ID[skuId];
+  if (!sku) return { ok: false, reason: 'unknown_sku' };
+  const block = purchaseBlock(s, sku);
+  if (block) return { ok: false, reason: block };
+  const grants = skuGrants(s, sku);
+  if (sku.price.kind === 'free') { applyGrants(s, grants); bump(s, sku); return { ok: true, name: sku.name }; }
+  if (sku.price.kind === 'gems') {
+    if (s.gems < sku.price.amount) return { ok: false, reason: 'insufficient_gems' };
+    s.gems -= sku.price.amount; applyGrants(s, grants); bump(s, sku);
+    return { ok: true, name: sku.name };
+  }
+  return { ok: false, reason: 'requires_payment' };
+}
+
+/** What a real-money purchase would deliver, without charging. `ref` is a SKU id or an active offer id. */
+export interface PaidPlan { id: string; usd: number; name: string; grants: Grant[]; commit: () => void }
+export function planPaid(s: GameState, ref: string): PaidPlan | { fail: FailReason } {
+  if (ref.startsWith('sku:')) ref = ref.slice(4);
+  const sku = SKU_BY_ID[ref];
+  if (sku) {
+    if (sku.price.kind !== 'real') return { fail: 'unknown_sku' };
+    const block = purchaseBlock(s, sku);
+    if (block) return { fail: block };
+    return { id: sku.sku, usd: sku.price.usd, name: sku.name, grants: skuGrants(s, sku), commit: () => { bump(s, sku); const o = s.offers.find((x) => x.id === `sku:${sku.sku}`); if (o) o.purchased = true; } };
+  }
+  const o = s.offers.find((x) => x.id === ref);
+  if (!o) return { fail: 'unknown_sku' };
+  if (o.purchased || o.expiresAt <= s.now) return { fail: 'expired' };
+  return { id: `offer:${o.trigger}:${o.usd}`, usd: o.usd, name: o.title, grants: o.grants, commit: () => { o.purchased = true; } };
+}
+
+export function minorSpendCapHit(s: GameState, usd: number) {
+  const c = s.compliance;
+  if (!c.isMinor || c.minorMonthlyCapUsd == null) return false;
+  const monthAgo = s.now - 30 * DAY;
+  const spent = s.purchases.filter((p) => p.at >= monthAgo).reduce((a, p) => a + p.usd, 0);
+  return spent + usd > c.minorMonthlyCapUsd;
+}
+
+/** Deliver a verified real-money purchase. Receipts are single-use. */
+export function deliverPaid(s: GameState, plan: PaidPlan, receiptId: string, provider: string): PurchaseOutcome {
+  if (s.purchases.some((p) => p.receiptId === receiptId)) return { ok: false, reason: 'invalid_receipt' };
+  applyGrants(s, plan.grants);
+  s.vipPoints += Math.round(plan.usd * VIP_POINTS_PER_USD);
+  s.totalSpendUsd = Math.round((s.totalSpendUsd + plan.usd) * 100) / 100;
+  s.purchases.push({ sku: plan.id, at: s.now, receiptId, provider, usd: plan.usd });
+  plan.commit();
+  log(s, `Store: ${plan.name} delivered.`);
+  return { ok: true, name: plan.name };
+}
+
 export class StoreService {
   private listeners: ((e: StoreEvent) => void)[] = [];
   constructor(private readonly provider: PaymentProvider = new MockPaymentProvider(), private readonly validator: ReceiptValidator = new AcceptAllValidator()) {}
   onEvent(fn: (e: StoreEvent) => void) { this.listeners.push(fn); return () => { this.listeners = this.listeners.filter((l) => l !== fn); }; }
   emit(e: StoreEvent) { for (const l of this.listeners) l(e); }
+  get providerId() { return this.provider.id; }
   displayPrice(sku: Sku) { return sku.price.kind === 'free' ? 'FREE' : this.provider.displayPrice(sku); }
   listOffers(s: GameState) { return CATALOG.filter((x) => skuVisible(s, x)); }
 
-  private spendCapHit(s: GameState, usd: number) {
-    const c = s.compliance;
-    if (!c.isMinor || c.minorMonthlyCapUsd == null) return false;
-    const monthAgo = s.now - 30 * DAY;
-    const spent = s.purchases.filter((p) => p.at >= monthAgo).reduce((a, p) => a + p.usd, 0);
-    return spent + usd > c.minorMonthlyCapUsd;
-  }
-
-  private async charge(s: GameState, id: string, usd: number, name: string, grants: Grant[]): Promise<PurchaseOutcome & { receiptId?: string }> {
-    if (this.spendCapHit(s, usd)) return this.fail(id, 'spend_cap');
-    const pseudo = { sku: id, name, category: 'offers', description: '', price: { kind: 'real', usd }, grants } as Sku;
+  /** Charge the platform for a real-money SKU or offer and return the receipt, without delivering (server mode delivers). */
+  async chargeOnly(s: GameState, ref: string): Promise<{ ok: true; receiptId: string } | { ok: false; reason: FailReason }> {
+    const plan = planPaid(s, ref);
+    if ('fail' in plan) return this.fail(ref, plan.fail) as { ok: false; reason: FailReason };
+    if (minorSpendCapHit(s, plan.usd)) return this.fail(ref, 'spend_cap') as { ok: false; reason: FailReason };
+    const pseudo = { sku: plan.id, name: plan.name, category: 'offers', description: '', price: { kind: 'real', usd: plan.usd }, grants: plan.grants } as Sku;
     const r = await this.provider.charge(pseudo);
-    if (!r.ok || !r.receiptId) return this.fail(id, 'payment_failed');
-    if (!(await this.validator.validate(this.provider.id, id, r.receiptId))) return this.fail(id, 'invalid_receipt');
-    applyGrants(s, grants);
-    s.vipPoints += Math.round(usd * VIP_POINTS_PER_USD);
-    s.totalSpendUsd = Math.round((s.totalSpendUsd + usd) * 100) / 100;
-    s.purchases.push({ sku: id, at: s.now, receiptId: r.receiptId, provider: this.provider.id, usd });
-    log(s, `Store: ${name} delivered.`);
-    this.emit({ type: 'purchase_success', sku: id, usd, receiptId: r.receiptId });
-    return { ok: true, name, receiptId: r.receiptId };
+    if (!r.ok || !r.receiptId) return this.fail(ref, 'payment_failed') as { ok: false; reason: FailReason };
+    return { ok: true, receiptId: r.receiptId };
   }
 
-  async purchase(s: GameState, skuId: string): Promise<PurchaseOutcome> {
-    const sku = SKU_BY_ID[skuId];
-    if (!sku) return { ok: false, reason: 'unknown_sku' };
-    this.emit({ type: 'purchase_start', sku: skuId });
-    if (sku.random && sku.price.kind === 'real' && !paidRandomAllowed(s.compliance)) return this.fail(skuId, 'region_restricted');
-    if ((sku.requires?.vip && vipLevel(s.vipPoints) < sku.requires.vip) || (sku.requires?.tutorialDone && !s.tutorial.done)) return this.fail(skuId, 'locked');
-    if (purchasesRemaining(s, sku) <= 0) return this.fail(skuId, 'limit_reached');
-    const grants = skuGrants(s, sku);
-    if (sku.price.kind === 'free') { applyGrants(s, grants); bump(s, sku); return { ok: true, name: sku.name }; }
-    if (sku.price.kind === 'gems') {
-      if (s.gems < sku.price.amount) return this.fail(skuId, 'insufficient_gems');
-      s.gems -= sku.price.amount; applyGrants(s, grants); bump(s, sku);
-      return { ok: true, name: sku.name };
-    }
-    const r = await this.charge(s, skuId, sku.price.usd, sku.name, grants);
-    if (r.ok) { bump(s, sku); this.markOfferBought(s, `sku:${skuId}`); }
-    return r;
+  /** Offline / local mode: charge, validate and deliver on this device. */
+  async purchase(s: GameState, ref: string): Promise<PurchaseOutcome> {
+    if (ref.startsWith('sku:')) ref = ref.slice(4);
+    this.emit({ type: 'purchase_start', sku: ref });
+    const soft = purchaseSoft(s, ref);
+    if (soft.ok || soft.reason !== 'requires_payment') return soft.ok ? soft : this.fail(ref, soft.reason);
+    const r = await this.chargeOnly(s, ref);
+    if (!r.ok) return r;
+    if (!(await this.validator.validate(this.provider.id, ref, r.receiptId))) return this.fail(ref, 'invalid_receipt');
+    const plan = planPaid(s, ref);
+    if ('fail' in plan) return this.fail(ref, plan.fail);
+    const out = deliverPaid(s, plan, r.receiptId, this.provider.id);
+    if (out.ok) this.emit({ type: 'purchase_success', sku: plan.id, usd: plan.usd, receiptId: r.receiptId });
+    return out;
   }
 
   async purchaseOffer(s: GameState, offerId: string): Promise<PurchaseOutcome> {
     if (offerId.startsWith('sku:')) return this.purchase(s, offerId.slice(4));
-    const o = s.offers.find((x) => x.id === offerId);
-    if (!o || o.purchased || o.expiresAt <= s.now) return { ok: false, reason: 'expired' };
-    const r = await this.charge(s, `offer:${o.trigger}:${o.usd}`, o.usd, o.title, o.grants);
-    if (r.ok) o.purchased = true;
-    return r;
+    const r = await this.chargeOnly(s, offerId);
+    if (!r.ok) return r;
+    if (!(await this.validator.validate(this.provider.id, offerId, r.receiptId))) return this.fail(offerId, 'invalid_receipt');
+    const plan = planPaid(s, offerId);
+    if ('fail' in plan) return this.fail(offerId, plan.fail);
+    const out = deliverPaid(s, plan, r.receiptId, this.provider.id);
+    if (out.ok) this.emit({ type: 'purchase_success', sku: plan.id, usd: plan.usd, receiptId: r.receiptId });
+    return out;
   }
-  private markOfferBought(s: GameState, id: string) { const o = s.offers.find((x) => x.id === id); if (o) o.purchased = true; }
   trackShown(o: ActiveOffer) { this.emit({ type: 'offer_shown', offer: o.id, trigger: o.trigger, usd: o.usd }); }
   private fail(sku: string, reason: FailReason): PurchaseOutcome { this.emit({ type: 'purchase_fail', sku, reason }); return { ok: false, reason }; }
 }

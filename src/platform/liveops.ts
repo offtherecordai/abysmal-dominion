@@ -46,10 +46,18 @@ export function validate(raw: unknown): LiveOpsConfig {
 
 /** Apply to the running game. Pop-up caps may only tighten the compliance defaults, never loosen them. */
 export function applyLiveOps(s: GameState, cfg: LiveOpsConfig) {
-  current = cfg;
-  setValueTargets(cfg.offers?.valueTargets ?? null);
+  if (current !== cfg) setLiveOpsGlobals(cfg);
   if (cfg.offers?.popupDailyCap != null) s.compliance.popupDailyCap = Math.min(s.compliance.popupDailyCap, cfg.offers.popupDailyCap);
   if (cfg.offers?.popupCooldownMin != null) s.compliance.popupGlobalCooldownMin = Math.max(s.compliance.popupGlobalCooldownMin, cfg.offers.popupCooldownMin);
+}
+
+/**
+ * Process-wide settings (offer value targets, event multipliers, MOTD/mail). The game server calls this once while
+ * its module loads, because Nakama freezes module globals afterwards; per-player calls then skip it.
+ */
+export function setLiveOpsGlobals(cfg: LiveOpsConfig) {
+  current = cfg;
+  setValueTargets(cfg.offers?.valueTargets ?? null);
   for (const k of Object.keys(eventMultipliers)) delete eventMultipliers[k];
   for (const [id, e] of Object.entries(cfg.events ?? {})) if (e.pointsMult != null) eventMultipliers[id] = e.pointsMult;
 }

@@ -1,0 +1,15 @@
+# Nakama configuration for Abysmal Dominion. Secrets are NOT stored here — docker-compose passes them
+# from the .env file as command-line flags.
+name: abysmal-dominion
+logger:
+  level: INFO
+runtime:
+  path: /nakama/data/modules
+  js_entrypoint: index.js
+session:
+  token_expiry_sec: 86400          # players stay signed in for a day between refreshes
+  refresh_token_expiry_sec: 2592000
+socket:
+  max_request_size_bytes: 65536
+console:
+  port: 7351

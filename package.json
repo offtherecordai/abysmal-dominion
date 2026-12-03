@@ -2,7 +2,7 @@
   "name": "abysmal-dominion",
   "version": "0.1.0",
   "private": true,
-  "description": "Abysmal Dominion — abyssal-trench 4X/SLG strategy: base building, research, squad combat, heroes, PvE expeditions and alliance territory war.",
+  "description": "Abysmal Dominion \u2014 abyssal-trench 4X/SLG strategy: base building, research, squad combat, heroes, PvE expeditions and alliance territory war.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,9 +14,17 @@
     "typecheck": "tsc --noEmit",
     "sprites:placeholder": "node tools/generate-placeholder-sprites.mjs",
     "sprites:key": "node tools/chroma-key.mjs assets/raw public/sprites --trim --pad 2 --report docs/sprite-report.json",
-    "sprites": "npm run sprites:key"
+    "sprites": "npm run sprites:key",
+    "build:online": "tsc --noEmit && VITE_SERVER_URL=/ vite build",
+    "server:typecheck": "tsc -p server/tsconfig.json",
+    "server:build": "npm run server:typecheck && node server/build.mjs",
+    "server:up": "npm run server:build && docker compose -f server/docker-compose.yml up -d",
+    "server:down": "docker compose -f server/docker-compose.yml down",
+    "server:logs": "docker compose -f server/docker-compose.yml logs -f nakama",
+    "server:smoke": "node server/scripts/smoke.mjs"
   },
   "devDependencies": {
+    "esbuild": "^0.24.0",
     "pngjs": "7.0.0",
     "typescript": "5.6.3",
     "vite": "5.4.21",

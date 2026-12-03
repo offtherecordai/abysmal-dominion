@@ -54,13 +54,13 @@ function stepAccrue(state: GameState, to: number) {
   }
 }
 
-let lastSurgeKey = '';
+/** Dedupe key lives on the state (not a module variable) so one server process can host many players. */
 function surgeLog(state: GameState) {
   const sg = surgeAt(state);
   if (!sg) return;
   const key = `${sg.startAt}:${sg.active}`;
-  if (key === lastSurgeKey) return;
-  lastSurgeKey = key;
+  if (key === state.surgeLogKey) return;
+  state.surgeLogKey = key;
   log(state, sg.active ? `⚠ ${sg.name} hits the dome! Heat demand ×${sg.intensity.toFixed(2)}.` : `${sg.name} incoming — reinforce heat output now.`);
 }
 

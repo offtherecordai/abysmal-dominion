@@ -43,7 +43,11 @@ export type Modal =
 export interface UiState {
   tab: Tab; selectedPlot: string; selectedTile: string | null; selectedHero: string; storeCat: StoreCategory | 'all';
   march: Squad; marchHero: string; selectedTarget: string | null; trainCount: Record<string, number>; board: Board; modal: Modal; timeScale: number; dev: boolean;
+  /** Present only when playing against a game server. */
+  net: NetUi | null;
 }
+export interface LiveRow { rank: number; name: string; value: number; you: boolean }
+export interface NetUi { status: 'connecting' | 'online' | 'offline'; boards: Partial<Record<Board, { rows: LiveRow[]; you: LiveRow | null }>> }
 
 const grantLabel = (g: Grant): string => {
   switch (g.type) {
@@ -89,6 +93,7 @@ export function topbar(s: GameState, ui: UiState): string {
     ${V.protectedNow(s) ? `<span class="pill shield" title="${V.inPeace(s) && !V.shielded(s) ? 'Newcomer peace' : 'Dome shield'}">🛡 <span data-until="${Math.max(s.pvp.shieldUntil, s.pvp.peaceUntil)}">${fmtTime((Math.max(s.pvp.shieldUntil, s.pvp.peaceUntil) - s.now) / 1000)}</span></span>` : ''}
     <span class="pill vip" title="VIP level">VIP ${vipLevel(s.vipPoints)}</span>
     <span class="pill" title="Total power">⚔ ${fmtNum(A.totalPower(s))}</span>
+    ${ui.net ? `<span class="pill net ${ui.net.status}" title="Game server: ${ui.net.status}">${ui.net.status === 'online' ? '● Online' : ui.net.status === 'offline' ? '○ Offline' : '◌ Connecting'}</span>` : ''}
     <button class="pill gear" data-act="settings" title="Settings" aria-label="Settings">⚙</button>
     ${ui.dev ? `<div class="devclock">dev ${[1, 60, 600].map((x) => `<button data-act="timescale" data-v="${x}" class="${ui.timeScale === x ? 'on' : ''}">×${x}</button>`).join('')}<button data-act="skip" data-v="3600">+1h</button></div>` : ''}
   </header>`;
@@ -411,12 +416,15 @@ export function allianceView(s: GameState, ui: UiState): string {
   const lb = leaderboard(s, ui.board, you);
   const fmtV = (v: number) => (ui.board === 'obelisk' ? `Lv ${v}` : fmtNum(v));
   const rows = lb.rows.slice(0, 10).concat(lb.yourRank > 10 ? [lb.rows[lb.yourRank - 1]] : []);
+  const live = ui.net?.boards[ui.board];
+  const liveTable = live ? `<table class="board">${live.rows.slice(0, 10).concat(live.you && live.you.rank > 10 ? [live.you] : []).map((r) => `<tr class="${r.you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td></td><td>${fmtV(r.value)}</td></tr>`).join('') || '<tr><td class="meta">No ranked players yet</td></tr>'}</table>
+      <div class="meta mt">Live server ranking${live.you ? ` · your rank <b>#${live.you.rank}</b>` : ''}</div>` : '';
   const opps = A.arenaOpponents(s);
   return `<h2>Alliance & Rankings</h2><p class="sub">[${s.world.playerAlliance.tag}] ${s.world.playerAlliance.name} · ${s.world.playerAlliance.members} members · help timers reduce by 1 min or 1% each (up to ${A.maxHelps(s)} helps).</p>
     <div class="two-col"><div class="card"><h3>Leaderboards</h3>
       <div class="store-cats">${(['power', 'obelisk', 'arena'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'active' : ''}">${b === 'power' ? 'Global Power' : b === 'obelisk' ? 'Obelisk Level' : 'Arena Rating'}</button>`).join('')}</div>
-      <table class="board">${rows.map((r) => `<tr class="${(r as { you?: boolean }).you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}</td><td>[${r.alliance}]</td><td>${fmtV(r.value)}</td></tr>`).join('')}</table>
-      <div class="meta mt">Your rank: <b>#${lb.yourRank}</b>${lb.nextGap ? ` · ${fmtV(lb.nextGap)} more to pass #${lb.yourRank - 1}` : ''}</div></div>
+      ${liveTable || `<table class="board">${rows.map((r) => `<tr class="${(r as { you?: boolean }).you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}</td><td>[${r.alliance}]</td><td>${fmtV(r.value)}</td></tr>`).join('')}</table>
+      <div class="meta mt">Your rank: <b>#${lb.yourRank}</b>${lb.nextGap ? ` · ${fmtV(lb.nextGap)} more to pass #${lb.yourRank - 1}` : ''}</div>`}</div>
     <div class="card"><h3>Arena · ${A.arenaAttemptsLeft(s)}/${A.ARENA_DAILY} attempts today</h3><p class="meta">Rating ${s.arena.rating}. Attempts reset daily.</p>
       ${opps.map((o, i) => `<div class="quest"><div class="grow"><b>${esc(o.name)}</b> <span class="meta">rating ${o.rating} · power ${fmtNum(o.power)}</span></div><button class="btn sm" data-act="arena" data-v="${i}" ${A.arenaAttemptsLeft(s) ? '' : 'disabled'}>Fight</button></div>`).join('')}
       ${reportCard(s)}</div></div>`;

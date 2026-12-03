@@ -63,6 +63,8 @@ export function newPvp(now: number): PvpState {
 export interface PurchaseRecord { sku: string; at: number; receiptId: string; provider: string; usd: number }
 
 export interface GameState {
+  /** Last surge announcement logged (dedupe). */
+  surgeLogKey?: string;
   version: number; createdAt: number; now: number; rngSeed: number; commander: string;
   resources: FullResourceBag; gems: number; stamina: number;
   plots: Record<string, PlotState>;
@@ -153,5 +155,5 @@ export function log(state: GameState, text: string) {
   if (state.log.length > 80) state.log.length = 80;
 }
 
-let idCounter = 0;
-export const uid = (prefix: string) => `${prefix}_${Date.now().toString(36)}_${(idCounter++).toString(36)}`;
+/** Unique-enough id for queue items and marches. No module counter: the game server freezes module globals between requests. */
+export const uid = (prefix: string) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;

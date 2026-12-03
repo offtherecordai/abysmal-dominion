@@ -21,3 +21,24 @@ jobs:
         run: npm run sprites:check
       - name: Production bundle has no dev tools
         run: "! grep -q 'Advanced the clock' dist/assets/*.js"
+
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build Nakama module
+        run: npm run server:build
+      - name: Start Nakama + PostgreSQL
+        run: |
+          ./server/setup-env.sh --testing
+          docker compose -f server/docker-compose.yml up -d --wait
+      - name: End-to-end smoke test
+        run: npm run server:smoke
+      - name: Server logs
+        if: always()
+        run: docker compose -f server/docker-compose.yml logs nakama | tail -80

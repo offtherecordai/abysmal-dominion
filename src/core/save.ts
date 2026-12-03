@@ -29,11 +29,11 @@ function migrate(s: GameState): GameState {
   return { ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, plots: { ...base.plots, ...s.plots }, research: { ...base.research, ...s.research }, stats: { ...base.stats, ...s.stats } };
 }
 
-export function load(store: SaveStore | null): GameState | null {
-  const raw = store?.get(KEY);
+export function load(store: SaveStore | null, key = KEY): GameState | null {
+  const raw = store?.get(key);
   return raw ? deserialize(raw) : null;
 }
-export function save(store: SaveStore | null, state: GameState) {
-  try { store?.set(KEY, serialize(state)); } catch { /* quota / private mode — keep playing */ }
+export function save(store: SaveStore | null, state: GameState, key = KEY) {
+  try { store?.set(key, serialize(state)); } catch { /* quota / private mode — keep playing */ }
 }
 export function wipe(store: SaveStore | null) { try { store?.remove(KEY); } catch { /* ignore */ } }

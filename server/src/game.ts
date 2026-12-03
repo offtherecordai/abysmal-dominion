@@ -1,0 +1,183 @@
+/**
+ * Server-authoritative game logic. The server owns every player's GameState: it advances the clock with its own
+ * time, runs the same command table the client uses, validates real-money receipts and publishes leaderboards.
+ * Nothing here trusts a state blob from the client — clients only ever send commands.
+ */
+import liveopsJson from '../../public/liveops.json';
+import { runCommand, type Command, type CommandResult } from '../../src/core/commands';
+import { totalPower } from '../../src/core/actions';
+import { obeliskLevel } from '../../src/core/economy';
+import { deserialize } from '../../src/core/save';
+import { newGame, type GameState } from '../../src/core/state';
+import { advance } from '../../src/core/tick';
+import { deliverPaid, minorSpendCapHit, planPaid, type PaidPlan } from '../../src/monetization/store';
+import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/liveops';
+
+export const COLLECTION = 'dominion';
+export const KEY = 'state';
+export const MAX_COMMANDS = 40;
+export const MAX_PAYLOAD = 32 * 1024;
+export const BOARDS = ['power', 'obelisk'] as const;
+export type BoardId = (typeof BOARDS)[number];
+
+const LIVEOPS = validate(liveopsJson);
+// Must run while the module loads: Nakama freezes module-level objects once InitModule has returned.
+setLiveOpsGlobals(LIVEOPS);
+
+/** Errors the client can show. Codes follow gRPC status numbers, which Nakama maps to HTTP statuses. */
+export class GameError extends Error {
+  constructor(message: string, readonly code: number = 3) { super(message); }
+}
+const ABORTED = 10, PERMISSION = 7;
+
+function parse<T>(payload: string): T {
+  if (!payload) return {} as T;
+  if (payload.length > MAX_PAYLOAD) throw new GameError('Request too large');
+  try { return JSON.parse(payload) as T; } catch { throw new GameError('Malformed JSON'); }
+}
+
+/** Stable per-player world seed derived from the account id, so every player gets their own trench layout. */
+export function seedFor(userId: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < userId.length; i++) { h ^= userId.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0 || 1;
+}
+
+interface Loaded { state: GameState; version: string }
+
+export function loadState(nk: nkruntime.Nakama, userId: string, now: number): Loaded {
+  const [obj] = nk.storageRead([{ collection: COLLECTION, key: KEY, userId }]);
+  let state: GameState | null = null;
+  if (obj) {
+    state = deserialize(JSON.stringify(obj.value));
+    if (!state) throw new GameError('Saved game is unreadable — contact support', 13);
+  }
+  const fresh = !state;
+  if (!state) state = newGame(now, seedFor(userId));
+  applyLiveOps(state, LIVEOPS);
+  if (!fresh) advance(state, now);
+  return { state, version: obj ? obj.version : '*' };
+}
+
+export function saveState(nk: nkruntime.Nakama, userId: string, l: Loaded) {
+  // Optimistic concurrency: the write fails if another request saved first ('*' = must not exist yet).
+  nk.storageWrite([{ collection: COLLECTION, key: KEY, userId, value: l.state as unknown as Record<string, unknown>, version: l.version, permissionRead: 1, permissionWrite: 0 }]);
+}
+
+/** Leaderboard name: the in-game commander name plus a short tag from the account id, so equal names stay distinguishable. */
+export const boardName = (s: GameState, userId: string) => `${String(s.commander || 'Commander').slice(0, 24)} ${userId.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase()}`;
+
+function publishScores(nk: nkruntime.Nakama, userId: string, _username: string, s: GameState, logger?: nkruntime.Logger) {
+  const username = boardName(s, userId);
+  try {
+    nk.leaderboardRecordWrite('power', userId, username, Math.round(totalPower(s)), 0, { obelisk: obeliskLevel(s) });
+    nk.leaderboardRecordWrite('obelisk', userId, username, obeliskLevel(s), 0, null);
+  } catch (e) { logger?.warn('leaderboard write failed: %v', String(e)); }
+}
+
+/** Load → mutate → save, retrying when two requests from the same player race. */
+function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: () => number, fn: (s: GameState) => T, logger?: nkruntime.Logger): { state: GameState; out: T } {
+  if (!ctx.userId) throw new GameError('Sign in first', PERMISSION);
+  for (let attempt = 0; ; attempt++) {
+    const l = loadState(nk, ctx.userId, now());
+    const out = fn(l.state);
+    try {
+      saveState(nk, ctx.userId, l);
+    } catch (e) {
+      if (attempt < 2) continue;
+      throw new GameError('Your game was busy — try again', ABORTED);
+    }
+    publishScores(nk, ctx.userId, ctx.username, l.state, logger);
+    return { state: l.state, out };
+  }
+}
+
+export interface SyncResponse { state: GameState; serverNow: number; results?: CommandResult[]; purchase?: { ok: boolean; reason?: string; name?: string } }
+
+export function handleLoad(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): SyncResponse {
+  const { state } = transact(nk, ctx, now, () => null, logger);
+  return { state, serverNow: state.now };
+}
+
+export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse {
+  const req = parse<{ cmds?: Command[] }>(payload);
+  if (!Array.isArray(req.cmds)) throw new GameError('cmds must be an array');
+  if (req.cmds.length > MAX_COMMANDS) throw new GameError(`At most ${MAX_COMMANDS} commands per request`);
+  const { state, out } = transact(nk, ctx, now, (s) => req.cmds!.map((c) => runCommand(s, c)), logger);
+  return { state, serverNow: state.now, results: out };
+}
+
+/** Store product id the platform must sell for a plan: SKUs map 1:1, dynamic offers map to a price tier. */
+export function storeProductId(plan: PaidPlan): string {
+  return plan.id.startsWith('offer:') ? `ad_offer_${plan.usd.toFixed(2).replace('.', '_')}` : plan.id;
+}
+
+type Verify = (plan: PaidPlan) => { ok: true; receiptId: string } | { ok: false; reason: string };
+
+function verifier(ctx: nkruntime.Context, nk: nkruntime.Nakama, provider: string, receipt: string): Verify {
+  if (provider === 'mock') {
+    return () => ((ctx.env ?? {}).ALLOW_MOCK_PAYMENTS === 'true' && /^mock-[\w:.-]{1,120}$/.test(receipt)
+      ? { ok: true, receiptId: receipt } : { ok: false, reason: 'mock payments are disabled on this server' });
+  }
+  if (provider === 'apple' || provider === 'google') {
+    return (plan) => {
+      let res: nkruntime.ValidatePurchaseResponse;
+      try {
+        res = provider === 'apple' ? nk.purchaseValidateApple(ctx.userId, receipt, true) : nk.purchaseValidateGoogle(ctx.userId, receipt, true);
+      } catch { return { ok: false, reason: 'receipt rejected by the store' }; }
+      const p = (res.validatedPurchases ?? []).find((x) => x.productId === storeProductId(plan));
+      if (!p) return { ok: false, reason: 'receipt is for a different product' };
+      if (p.seenBefore) return { ok: false, reason: 'receipt already used' };
+      return { ok: true, receiptId: `${provider}:${p.transactionId}` };
+    };
+  }
+  return () => ({ ok: false, reason: 'unknown payment provider' });
+}
+
+export function handlePurchase(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse {
+  const req = parse<{ ref?: unknown; provider?: unknown; receipt?: unknown }>(payload);
+  if (typeof req.ref !== 'string' || typeof req.provider !== 'string' || typeof req.receipt !== 'string' || req.receipt.length > 16_000) throw new GameError('ref, provider and receipt are required');
+  const verify = verifier(ctx, nk, req.provider, req.receipt);
+  const provider = req.provider, ref = req.ref;
+  const { state, out } = transact(nk, ctx, now, (s) => {
+    const plan = planPaid(s, ref);
+    if ('fail' in plan) return { ok: false, reason: plan.fail };
+    if (minorSpendCapHit(s, plan.usd)) return { ok: false, reason: 'spend_cap' };
+    const v = verify(plan);
+    if (!v.ok) return { ok: false, reason: v.reason };
+    const r = deliverPaid(s, plan, v.receiptId, provider);
+    if (r.ok) logger?.info('purchase delivered user=%s product=%s usd=%v', ctx.userId, plan.id, plan.usd);
+    return r.ok ? { ok: true, name: r.name } : { ok: false, reason: r.reason };
+  }, logger);
+  return { state, serverNow: state.now, purchase: out };
+}
+
+export interface BoardRowOut { rank: number; name: string; value: number; you: boolean }
+export function handleLeaderboard(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string): { board: BoardId; rows: BoardRowOut[]; you: BoardRowOut | null } {
+  const req = parse<{ board?: string }>(payload);
+  const board = (BOARDS as readonly string[]).includes(req.board ?? '') ? (req.board as BoardId) : 'power';
+  const list = nk.leaderboardRecordsList(board, ctx.userId ? [ctx.userId] : null, 50);
+  const row = (r: nkruntime.LeaderboardRecord, i?: number): BoardRowOut => ({ rank: Number(r.rank) || (i ?? -1) + 1, name: r.username ?? 'Commander', value: Number(r.score), you: r.ownerId === ctx.userId });
+  const rows = (list.records ?? []).map((r, i) => row(r, i));
+  const own = (list.ownerRecords ?? [])[0];
+  const you = own ? (Number(own.rank) ? row(own) : rows.find((r) => r.you) ?? null) : null;
+  return { board, rows, you };
+}
+
+export function handleReset(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number): SyncResponse {
+  if ((ctx.env ?? {}).ALLOW_DEV_RESET !== 'true') throw new GameError('Reset is disabled on this server', PERMISSION);
+  if (!ctx.userId) throw new GameError('Sign in first', PERMISSION);
+  const [obj] = nk.storageRead([{ collection: COLLECTION, key: KEY, userId: ctx.userId }]);
+  const state = newGame(now(), seedFor(ctx.userId));
+  applyLiveOps(state, LIVEOPS);
+  nk.storageWrite([{ collection: COLLECTION, key: KEY, userId: ctx.userId, value: state as unknown as Record<string, unknown>, version: obj ? obj.version : '*', permissionRead: 1, permissionWrite: 0 }]);
+  return { state, serverNow: state.now };
+}
+
+export function setupLeaderboards(nk: nkruntime.Nakama, logger: nkruntime.Logger) {
+  for (const id of BOARDS) {
+    // enableRanks=true: since Nakama 3.21 rank caching is opt-in, without it every rank reads 0.
+    try { nk.leaderboardCreate(id, true, 'descending', 'best', null, null, true); } catch (e) { logger.debug('leaderboard %s: %v', id, String(e)); }
+  }
+}
+
