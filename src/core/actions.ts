@@ -9,7 +9,7 @@ import { PASS_TRACK, passLevel } from '../monetization/seasonPass';
 import { VIP_DAILY_LOGIN_POINTS, vipPerks } from '../monetization/vip';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
 import {
-  buildingCost, buildingTime, canAfford, domeTier, level, maxTrainBatch, obeliskLevel, researchBonus, researchCost, researchTime,
+  addWounded, buildingCost, buildingTime, canAfford, domeTier, level, maxTrainBatch, obeliskLevel, researchBonus, researchCost, researchTime,
   shortfall, spend, staminaCap, trainCost, trainTime, troopTier,
 } from './economy';
 import { applyGrants } from './grants';
@@ -279,7 +279,7 @@ export function doBounty(s: GameState, id: string): ActionResult & { won?: boole
   if (!st.ok) return st;
   const rep = simulateBattle(s, s.troops, armyMods(s, bestHero(s)), b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
   s.lastReport = { ...rep, title: `Bounty: ${b.name}` };
-  for (const c of TROOP_CLASSES) { const lost = Math.floor((rep.attackerStart[c] - rep.attackerEnd[c]) * 0.25); s.troops[c] -= lost; s.wounded[c] += lost; }
+  for (const c of TROOP_CLASSES) { const lost = Math.floor((rep.attackerStart[c] - rep.attackerEnd[c]) * 0.25); s.troops[c] -= lost; addWounded(s, c, lost); }
   if (rep.winner === 'attacker') {
     s.bounties.done.push(id); s.stats.bountiesDone++; s.stats.beastsKilled++;
     applyGrants(s, b.reward);

@@ -13,12 +13,14 @@ This is a standalone project. It shares no code or history with any other reposi
 ```bash
 npm install
 npm run dev          # http://localhost:5173  (?fresh = new game, ?speed=60 = fast clock, ?dev = dev tools)
-npm test             # 48 unit tests: pacing, dome tiers, thermal, gacha, offers, store, quests, combat, chroma key
-npm run build        # typecheck + production bundle → dist/
+npm test             # 66 unit tests: pacing, dome tiers, thermal, gacha, offers, store, quests, PvP, live-ops, combat, chroma key
+npm run build        # typecheck + production bundle → dist/ (no dev tools)
+npm run build:qa     # same, with dev tools → dist-qa/ (open with ?dev)
+npm run sprites:check # CI gate: re-key sprites to a scratch dir, fail on magenta residue
 npm run sprites      # re-key assets/raw/*.png (#FF00FF) → public/sprites/*.png
 ```
 
-The dev clock (×1 / ×60 / ×600 / +1h) shows in dev builds, or with `?dev`. The console handle is `ad.state`.
+Dev tools (clock ×1 / ×60 / ×600 / +1h, `?speed=`, console handle `ad`) exist only in `npm run dev` and in QA builds from `npm run build:qa` (open with `?dev`). Production builds (`npm run build`) contain none of them.
 
 ## The expanding dome (`src/data/dome.ts`, `src/ui/dome.ts`)
 
@@ -46,14 +48,36 @@ The settlement lives inside a pressurised glass-and-brass dome. It grows and cha
 | **Thermal survival** | `core/economy.ts` `thermal()` | The Obelisk and Furnaces make heat and burn Vent-Gas. Each tier raises cold/pressure demand. Every 6h an Abyssal Surge / Cold Current arrives (20-minute warning) and multiplies demand. A heat deficit wears down dome integrity, and integrity below 70% throttles production. Running out of gas cuts heat to 25%. |
 | **Stamina** | `core/economy.ts` | 120 cap (+VIP), 1 per 3 minutes, so it fills in about 6h. That brings players back 3–4×/day. Spent on beasts, rallies and bounties. |
 | **Red dots** | `core/progress.ts` `badges()` | Every tab shows a count for claimable quests, milestones, login, free chests, key pulls, ascensions, card claims and arena attempts. |
-| **Quests** | `data/content.ts` | Chapter quests with a chapter chest, 7 daily quests feeding a 5-step activity track, and a 7-day login streak that resets after a missed day. Free supply drop every 4h. |
+| **Quests** | `data/content.ts` | 10 story chapters, each with lore and a chapter chest. A narrated intro on first launch. 7 daily quests feeding a 5-step activity track, and a 7-day login streak that resets after a missed day. Free supply drop every 4h. |
 | **Events** | `data/content.ts` `SERVER_EVENTS` | Trench Kill Event, Alliance Mobilization and Sanctum Throne Clash rotate with tiered point rewards. 8h and 24h bounty boards rotate on their windows. |
 | **Expedition** | `core/actions.ts` | Endless multi-stage Trench Expedition with a boss every 5 stages and first-clear rewards. Idle loot accrues from the deepest stage (12h cap; VIP 4 auto-collects). |
 | **World map** | `core/world.ts`, `core/tick.ts` | Beast hunts, Guardian rallies (4 simulated allies join, loot is shared), vent/ruin capture and the Sanctum. |
-| **Heroes** | `data/heroes.ts`, `core/heroes.ts` | 9 heroes (Rare/Epic/Mythic). Silver and Gold Relic Keys with published odds and pity (Epic every 10 silver pulls, Mythic by 30 gold pulls). 5★ shard ascension, two skills each (manuals), 4 Relic Gear slots that promote Salvage → Mythic. |
+| **Heroes** | `data/heroes.ts`, `core/heroes.ts` | 15 heroes (5 Mythic) (Rare/Epic/Mythic). Silver and Gold Relic Keys with published odds and pity (Epic every 10 silver pulls, Mythic by 30 gold pulls). 5★ shard ascension, two skills each (manuals), 4 Relic Gear slots that promote Salvage → Mythic. |
+| **PvP raids** | `core/pvp.ts` | Scout rival commanders (10 nearest by Obelisk level), raid for 50% of their lootable stock, limited by carry capacity. Targets refill over 6h. Incoming raids give a 15-minute warning and fight your home garrison, with the Habitat adding a wall bonus. Losing costs 25% of resources above the Vault-protected amount and raises a 30-minute emergency shield. New players get 3 days of peace, which ends when they attack. Gem and paid dome shields. Random or targeted relocation. Casualties beyond the infirmary cap die. |
 | **Social** | `core/social.ts`, `core/actions.ts` | Global Power / Obelisk Level / Arena leaderboards against 40 simulated rivals, with the gap to the next rank shown. Arena runs 5 attempts a day. Alliance Help cuts timers by max(1 min, 1%) per help. |
 
+Also: 21 research topics across three branches (archive levels up to 7), and troop tiers T1–T6.
+
 ![Quests with red dots](docs/readme/quests.png)
+
+![PvP raids, story intro and settings](docs/readme/pvp.png)
+
+## Platform (`src/platform/`)
+
+- **PWA (`public/manifest.webmanifest`, `public/sw.js`):** installable to the home screen and works offline. The service worker registers only in production builds.
+- **Notifications (`notify.ts`):** opt-in local reminders for builds, research, training, full stamina, surge warnings, free chests and incoming raids. They fire while the game or the installed app is alive. Server push needs the backend (issue #2), and `upcoming()` already builds its payload.
+- **Audio (`audio.ts`):** all sound effects and the ambient "abyss drone" are synthesized with WebAudio, so the game ships no audio files. Sound effects and music toggle separately.
+- **Live-ops (`liveops.ts`, `public/liveops.json`):** fetched at startup with no caching, then validated and clamped before use. It controls:
+  - offer value targets, and pop-up caps (it can only tighten them)
+  - per-event point multipliers, such as double-points weekends
+  - a message-of-the-day banner
+  - compensation mail, which can carry only low-risk grants: gems, resources, keys, stamina, speed-ups and shields
+- **i18n (`i18n.ts`):** string table with English, Spanish, Portuguese and German for the UI chrome, chosen automatically from the browser language. Most panel text is still English; move strings into the table to localize the rest.
+- **Settings (⚙ in the top bar):** sound, music, notifications, language and install. Animations are turned off under `prefers-reduced-motion`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push and pull request: typecheck, production build, unit tests, the sprite magenta gate, and a check that the production bundle contains no dev tools.
 
 ## Monetization architecture (`src/monetization/`)
 
@@ -97,21 +121,20 @@ node tools/chroma-key.mjs <file|dir> <outdir> [--tolerance 10] [--opaque 235] [-
 
 ## Layout
 
-```
-src/data/          static game definitions: buildings, dome tiers/plots/skins, heroes, content, research (balance lives here)
-src/core/          simulation: state, economy, actions, progress, social, grants, tick, combat, heroes, world, save
-src/monetization/  catalog, offers, valuation, compliance, payments boundary, store service, VIP, season pass
-src/ui/            dome scene renderer, DOM views, modals + styles (framework-free)
-tools/             chroma-key CLI + core, placeholder sprite generator
-assets/raw/        source sprites on #FF00FF
-public/sprites/    keyed, game-ready sprites
-tests/             vitest suites
-docs/readme/       images used by this README (full-res captures in docs/screenshots/, not committed)
-```
+- `src/data/`: static game definitions (buildings, dome tiers/plots/skins, heroes, content, research). Balance lives here.
+- `src/core/`: simulation (state, economy, actions, progress, social, PvP, grants, tick, combat, heroes, world, save).
+- `src/monetization/`: catalog, offers, valuation, compliance, payments boundary, store service, VIP, season pass.
+- `src/platform/`: audio, notifications, PWA, live-ops config, i18n.
+- `src/ui/`: dome scene renderer, DOM views, modals and styles (framework-free).
+- `tools/`: chroma-key CLI and core, placeholder sprite generator.
+- `assets/raw/`: source sprites on #FF00FF. `public/sprites/` holds the keyed, game-ready sprites.
+- `tests/`: vitest suites.
+- `docs/readme/`: images used by this README. Full-res captures go in `docs/screenshots/` and aren't committed.
 
 ## Not yet built
 
 - No backend: alliances, rivals and raids are simulated on the client.
 - Payments run only through the mock provider.
 - Balance numbers are first-pass. They need tuning against real retention and conversion data.
-- Leaderboards, rally allies and alliance help are simulated locally.
+- Leaderboards, rally allies, alliance help and PvP opponents are simulated locally (`rivals()` in `core/social.ts`). A live server replaces them without changing the rules.
+- Native app wrappers (Capacitor, or a Unity/Godot port) and server push aren't built yet.

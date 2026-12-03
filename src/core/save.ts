@@ -26,7 +26,7 @@ export function deserialize(json: string): GameState | null {
 /** Fill any fields added after a save was written. */
 function migrate(s: GameState): GameState {
   const base = newGame(s.createdAt);
-  return { ...base, ...s, plots: { ...base.plots, ...s.plots }, research: { ...base.research, ...s.research }, stats: { ...base.stats, ...s.stats } };
+  return { ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, plots: { ...base.plots, ...s.plots }, research: { ...base.research, ...s.research }, stats: { ...base.stats, ...s.stats } };
 }
 
 export function load(store: SaveStore | null): GameState | null {

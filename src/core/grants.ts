@@ -1,3 +1,4 @@
+import { applyShield } from './pvp';
 import { HERO_BY_ID } from '../data/heroes';
 import { TROOP_CLASSES } from '../data/troops';
 import type { Grant } from '../monetization/catalog';
@@ -45,6 +46,7 @@ export function applyGrant(state: GameState, g: Grant) {
       break;
     }
     case 'seasonPass': state.seasonPass.premium = true; break;
+    case 'shield': applyShield(state, g.hours); break;
     case 'skin': if (!state.skins.owned.includes(g.skinId)) state.skins.owned.push(g.skinId); break;
   }
 }

@@ -63,3 +63,23 @@ describe('daily habit loops', () => {
     expect(P.eventWindows(s).map((w) => w.def.id).sort()).toEqual(['mobilization', 'throne_clash', 'trench_kill']);
   });
 });
+
+describe('content depth', async () => {
+  const { CHAPTERS, INTRO_LORE } = await import('../src/data/content');
+  const { HEROES } = await import('../src/data/heroes');
+  const { RESEARCH, RESEARCH_BY_ID } = await import('../src/data/research');
+  const { TROOP_TIERS } = await import('../src/data/troops');
+  it('ships 10 chapters, 15 heroes, 21 research topics and 6 troop tiers', () => {
+    expect(CHAPTERS.map((c) => c.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(HEROES).toHaveLength(15);
+    expect(HEROES.filter((h) => h.rarity === 'mythic')).toHaveLength(5);
+    expect(RESEARCH.length).toBeGreaterThanOrEqual(21);
+    expect(TROOP_TIERS.at(-1)!.tier).toBe(6);
+    expect(INTRO_LORE.length).toBeGreaterThan(0);
+  });
+  it('quest ids are unique and research prerequisites exist', () => {
+    const ids = CHAPTERS.flatMap((c) => c.quests.map((q) => q.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const r of RESEARCH) for (const req of r.requires ?? []) expect(RESEARCH_BY_ID[req.id]).toBeDefined();
+  });
+});

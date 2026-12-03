@@ -20,9 +20,10 @@ export type Grant =
   | { type: 'builderDrone'; days: number | 'permanent' }
   | { type: 'monthlyCard'; tier: 'basic' | 'elite'; days: number }
   | { type: 'seasonPass' }
-  | { type: 'skin'; skinId: string };
+  | { type: 'skin'; skinId: string }
+  | { type: 'shield'; hours: number };
 
-export type StoreCategory = 'featured' | 'offers' | 'vip' | 'builder' | 'monthly' | 'pass' | 'heroes' | 'speedups' | 'gems' | 'skins';
+export type StoreCategory = 'featured' | 'offers' | 'vip' | 'builder' | 'monthly' | 'pass' | 'heroes' | 'speedups' | 'gems' | 'skins' | 'shields';
 
 export interface Sku {
   sku: string;
@@ -86,6 +87,14 @@ export const CATALOG: Sku[] = [
     price: { kind: 'gems', amount: 180 }, grants: [{ type: 'speedupMinutes', amount: 60 }] },
   { sku: 'stamina_gems', name: 'Stamina Flask', category: 'speedups', description: '+60 stamina.',
     price: { kind: 'gems', amount: 100 }, grants: [{ type: 'stamina', amount: 60 }], limit: { count: 5, window: 'daily' } },
+
+  // ---- Dome shields (PvP protection) ----
+  { sku: 'shield_8h', name: 'Dome Shield · 8h', category: 'shields', description: 'Blocks all raids on your dome for 8 hours. Attacking another commander drops it.',
+    price: { kind: 'gems', amount: 400 }, grants: [{ type: 'shield', hours: 8 }] },
+  { sku: 'shield_24h', name: 'Dome Shield · 24h', category: 'shields', description: 'A full day of raid immunity.',
+    price: { kind: 'gems', amount: 1000 }, grants: [{ type: 'shield', hours: 24 }] },
+  { sku: 'shield_pack', name: 'Fortress Bundle', category: 'shields', badge: 'BEST VALUE', description: '3-day shield, 2,000 gems and instant healing supplies.',
+    price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'shield', hours: 72 }, { type: 'gems', amount: 2000 }, { type: 'resources', bag: { rations: 20000, orichalcum: 800 } }], limit: { count: 2, window: 'weekly' } },
 
   // ---- Gems ----
   { sku: 'gems_100', name: 'Pouch of Tide Gems', category: 'gems', description: '100 Tide Gems.', price: { kind: 'real', usd: 0.99 }, grants: [{ type: 'gems', amount: 100 }] },

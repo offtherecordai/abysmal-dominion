@@ -117,6 +117,15 @@
     "tintedPixels": 0
   },
   {
+    "file": "hero_dax.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
     "file": "hero_hask.png",
     "in": "256x256",
     "out": "206x237",
@@ -127,6 +136,15 @@
   },
   {
     "file": "hero_isolde.png",
+    "in": "256x256",
+    "out": "206x255",
+    "transparentPct": 48.1,
+    "edgePixels": 796,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_kaelen.png",
     "in": "256x256",
     "out": "206x255",
     "transparentPct": 48.1,
@@ -149,6 +167,42 @@
     "out": "206x237",
     "transparentPct": 50,
     "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_oona.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_pim.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_rhoswen.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_sigrun.png",
+    "in": "256x256",
+    "out": "206x255",
+    "transparentPct": 48.1,
+    "edgePixels": 796,
     "residualKeyPixels": 0,
     "tintedPixels": 0
   },

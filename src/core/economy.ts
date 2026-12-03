@@ -80,6 +80,19 @@ export function storageCap(state: GameState): number {
   return Math.round(cap * (1 + researchBonus(state, 'storage') / 100));
 }
 
+// ---------------- Hospital & vault (PvP pressure) ----------------
+/** Wounded beyond this capacity die outright — keeps healing (and infirmary upgrades) meaningful. */
+export const hospitalCap = (s: GameState) => 300 + level(s, 'barracks') * 90 + level(s, 'dome') * 60;
+/** Resources below this per-type amount can never be raided. */
+export const vaultProtected = (s: GameState) => 4000 + level(s, 'vault') * 5000;
+/** Add casualties to the infirmary, respecting its capacity. Returns how many died. */
+export function addWounded(s: GameState, cls: TroopClass, n: number): number {
+  const room = Math.max(0, hospitalCap(s) - (s.wounded.ironclad + s.wounded.rifleman + s.wounded.sapper));
+  const w = Math.min(room, Math.max(0, Math.floor(n)));
+  s.wounded[cls] += w;
+  return Math.max(0, Math.floor(n)) - w;
+}
+
 // ---------------- Thermal survival ----------------
 export interface ThermalStatus { heat: number; demand: number; gasBurn: number; surge: SurgeInfo | null; balance: number }
 export interface SurgeInfo { name: string; startAt: number; endAt: number; active: boolean; intensity: number }

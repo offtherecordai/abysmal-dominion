@@ -15,7 +15,13 @@ import { GEM_VALUE, valuePct } from './valuation';
  *  - Frequency-capped (per trigger cooldown, global cooldown, daily cap) to avoid pop-up fatigue.
  */
 export const PRICE_LADDER = [0.99, 4.99, 19.99, 49.99, 99.99] as const;
-const VALUE_TARGET = [7, 6, 5, 4.5, 4];
+const DEFAULT_VALUE_TARGET = [7, 6, 5, 4.5, 4];
+let VALUE_TARGET = [...DEFAULT_VALUE_TARGET];
+/** Live-ops hook: value multipliers per ladder rung (clamped so offers can never be priced below 1x or absurdly high). */
+export function setValueTargets(v: number[] | null) {
+  VALUE_TARGET = DEFAULT_VALUE_TARGET.map((d, i) => Math.min(12, Math.max(1, Number(v?.[i] ?? d) || d)));
+}
+export const valueTargets = () => [...VALUE_TARGET];
 const TRIGGER_COOLDOWN_H: Record<OfferTrigger, number> = {
   resource_shortfall: 3, long_timer: 4, battle_lost: 2, obelisk_tier: 0, tutorial_done: 0, builder_busy: 12, stamina_empty: 4,
 };

@@ -1,5 +1,8 @@
 node_modules/
 dist/
+dist-qa/
+.sprite-check/
+*.bundle
 *.log
 .DS_Store
 .env

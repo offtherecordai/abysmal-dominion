@@ -1,0 +1,57 @@
+/**
+ * Local "come back" notifications for the timers that drive return sessions.
+ * Web limitation: these fire only while the tab or installed PWA is alive (background tabs included).
+ * Server push (Web Push / APNs / FCM) needs the backend from issue #2; `upcoming()` is the payload it would send.
+ */
+import { BUILDINGS } from '../data/buildings';
+import { staminaCap, nextSurgeStart } from '../core/economy';
+import type { GameState } from '../core/state';
+
+const PREF_KEY = 'abysmal-dominion.notify';
+let enabled = false;
+try { enabled = localStorage.getItem(PREF_KEY) === '1'; } catch { /* ignore */ }
+let timers: number[] = [];
+
+export interface Reminder { at: number; title: string; body: string; tag: string }
+
+/** The reminders a player cares about, soonest first. */
+export function upcoming(s: GameState): Reminder[] {
+  const out: Reminder[] = [];
+  for (const q of s.queues.build) out.push({ at: q.endAt, title: 'Construction complete', body: `${BUILDINGS[q.building!].name} reached Lv ${q.amount}.`, tag: `b-${q.id}` });
+  if (s.queues.research) out.push({ at: s.queues.research.endAt, title: 'Research complete', body: 'The Tide Archive has new findings.', tag: 'research' });
+  if (s.queues.train) out.push({ at: s.queues.train.endAt, title: 'Troops ready', body: `${s.queues.train.amount} troops finished training.`, tag: 'train' });
+  const missing = staminaCap(s) - s.stamina;
+  if (missing > 0) out.push({ at: s.now + missing * 180_000, title: 'Stamina full', body: 'Your hunters are rested. Beasts await.', tag: 'stamina' });
+  out.push({ at: nextSurgeStart(s) - 20 * 60_000, title: 'Abyssal Surge incoming', body: 'A cold current hits in 20 minutes. Check your heat.', tag: 'surge' });
+  if (s.chests.supplyReadyAt > s.now) out.push({ at: s.chests.supplyReadyAt, title: 'Free supply drop', body: 'A free chest is waiting.', tag: 'supply' });
+  if (s.pvp.incoming) out.push({ at: s.now, title: 'Incoming raid!', body: `${s.pvp.incoming.attacker} is marching on your dome.`, tag: 'raid' });
+  return out.filter((r) => r.at >= s.now).sort((a, b) => a.at - b.at);
+}
+
+export const notificationsEnabled = () => enabled && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+
+export async function enableNotifications(on: boolean): Promise<boolean> {
+  if (on && typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') on = false;
+  }
+  enabled = on;
+  try { localStorage.setItem(PREF_KEY, on ? '1' : '0'); } catch { /* ignore */ }
+  return on;
+}
+
+async function show(r: Reminder) {
+  const opts = { body: r.body, tag: r.tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png' };
+  const reg = await navigator.serviceWorker?.getRegistration?.();
+  if (reg) reg.showNotification(r.title, opts); else new Notification(r.title, opts);
+}
+
+/** Reschedule when the page is hidden; clear when visible (the in-game UI covers it then). */
+export function schedule(s: GameState, wallOffsetMs: number) {
+  timers.forEach(clearTimeout); timers = [];
+  if (!notificationsEnabled() || document.visibilityState === 'visible') return;
+  for (const r of upcoming(s).slice(0, 8)) {
+    const delay = r.at - s.now - wallOffsetMs;
+    if (delay < 24 * 3_600_000) timers.push(window.setTimeout(() => void show(r), Math.max(0, delay)));
+  }
+}

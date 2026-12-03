@@ -36,6 +36,18 @@ export const HEROES: HeroDef[] = [
     skills: [{ name: 'Silent Running', kind: 'attack', pctPerLevel: 2 }, { name: 'Hull Patch', kind: 'defense', pctPerLevel: 1 }], sprite: 'hero_nell' },
   { id: 'hask', name: 'Hask Morrow', title: 'Pressure-Suit Brawler', rarity: 'rare', specialty: 'ironclad', baseAttack: 34, baseDefense: 44,
     skills: [{ name: 'Iron Lung', kind: 'hp', pctPerLevel: 2 }, { name: 'Shoulder Check', kind: 'defense', pctPerLevel: 1 }], sprite: 'hero_hask' },
+  { id: 'sigrun', name: 'Sigrun Hollow', title: 'Abyssal Bulwark', rarity: 'mythic', specialty: 'ironclad', baseAttack: 62, baseDefense: 104,
+    skills: [{ name: 'Crushdepth Aegis', kind: 'defense', pctPerLevel: 4 }, { name: 'Unbroken Seal', kind: 'hp', pctPerLevel: 4 }], sprite: 'hero_sigrun' },
+  { id: 'kaelen', name: 'Kaelen Drift', title: 'Leviathan Hunter', rarity: 'mythic', specialty: 'rifleman', baseAttack: 108, baseDefense: 46,
+    skills: [{ name: 'Harpoon Storm', kind: 'attack', pctPerLevel: 5 }, { name: 'Trophy Hide', kind: 'hp', pctPerLevel: 2 }], sprite: 'hero_kaelen' },
+  { id: 'rhoswen', name: 'Rhoswen Pike', title: 'Vent Saboteur', rarity: 'epic', specialty: 'sapper', baseAttack: 68, baseDefense: 36,
+    skills: [{ name: 'Gas Lantern Trap', kind: 'attack', pctPerLevel: 3 }, { name: 'Smoke the Line', kind: 'defense', pctPerLevel: 2 }], sprite: 'hero_rhoswen' },
+  { id: 'dax', name: 'Dax Ferro', title: 'Foundry Sergeant', rarity: 'epic', specialty: 'ironclad', baseAttack: 44, baseDefense: 62,
+    skills: [{ name: 'Hammer Drill', kind: 'attack', pctPerLevel: 2 }, { name: 'Molten Plate', kind: 'defense', pctPerLevel: 3 }], sprite: 'hero_dax' },
+  { id: 'pim', name: 'Pim Lacey', title: 'Kelp-Forest Scout', rarity: 'rare', specialty: 'rifleman', baseAttack: 40, baseDefense: 30,
+    skills: [{ name: 'Spotter', kind: 'attack', pctPerLevel: 2 }, { name: 'Camouflage', kind: 'defense', pctPerLevel: 1 }], sprite: 'hero_pim' },
+  { id: 'oona', name: 'Oona Swale', title: 'Salvage Diver', rarity: 'rare', specialty: 'sapper', baseAttack: 38, baseDefense: 32,
+    skills: [{ name: 'Scrap Charges', kind: 'attack', pctPerLevel: 2 }, { name: 'Air Reserve', kind: 'hp', pctPerLevel: 1 }], sprite: 'hero_oona' },
 ];
 export const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h])) as Record<string, HeroDef>;
 

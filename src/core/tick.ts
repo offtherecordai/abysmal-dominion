@@ -7,7 +7,8 @@ import { HERO_BY_ID } from '../data/heroes';
 import { maybeTrigger } from '../monetization/offers';
 import { armyMods, processHelps, vipLogin } from './actions';
 import { simulateBattle, armyPower } from './combat';
-import { accrue, surgeAt } from './economy';
+import { accrue, addWounded, surgeAt } from './economy';
+import { processPvp, resolveRaid } from './pvp';
 import { applyGrants } from './grants';
 import { advanceTutorial, award, passXp, rolloverDaily } from './progress';
 import { nextRandom } from './rng';
@@ -39,6 +40,7 @@ export function advance(state: GameState, now: number): number {
   vipLogin(state);
   surgeLog(state);
   rivalRaid(state);
+  processPvp(state);
   if (advanceTutorial(state) && state.tutorial.done) maybeTrigger(state, 'tutorial_done', {});
   return due.length;
 }
@@ -108,6 +110,7 @@ function resolveMarch(state: GameState, m: March) {
   m.resolved = true;
   const mods = armyMods(state, m.heroId);
   const lead = m.heroId ? ` under ${HERO_BY_ID[m.heroId].name}` : '';
+  if (m.target.type === 'player') { resolveRaid(state, m); return; }
   if (m.target.type === 'beast') {
     const b = BEASTS.find((x) => x.id === m.target.id)!;
     // Rally: simulated allies add their own squads (each ~80% of yours).
@@ -119,7 +122,7 @@ function resolveMarch(state: GameState, m: March) {
     for (const c of TROOP_CLASSES) {
       const survivors = Math.round(m.squad[c] * ratio);
       const lost = m.squad[c] - survivors;
-      state.wounded[c] += Math.floor(lost * 0.7);
+      addWounded(state, c, lost * 0.7);
       m.squad[c] = survivors;
     }
     if (rep.winner === 'attacker') {
@@ -140,7 +143,7 @@ function resolveMarch(state: GameState, m: March) {
   const rep = simulateBattle(state, m.squad, mods, tile.garrison, { tier: tile.garrisonTier, attackPct: sanct ? 20 : 0, defensePct: sanct ? 20 : 0, hpPct: 0 });
   state.lastReport = { ...rep, title: `Assault: ${tile.name}` };
   const survivors = { ...rep.attackerEnd };
-  for (const c of TROOP_CLASSES) state.wounded[c] += Math.floor((m.squad[c] - rep.attackerEnd[c]) * 0.5);
+  for (const c of TROOP_CLASSES) addWounded(state, c, (m.squad[c] - rep.attackerEnd[c]) * 0.5);
   award(state, 'kill', squadSize(tile.garrison) - squadSize(rep.defenderEnd));
   if (rep.winner === 'attacker') {
     tile.owner = 'player';

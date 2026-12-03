@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck + production build
+        run: npm run build
+      - name: Unit tests
+        run: npm test
+      - name: Sprite quality gate (no magenta residue)
+        run: npm run sprites:check
+      - name: Production bundle has no dev tools
+        run: "! grep -q 'Advanced the clock' dist/assets/*.js"

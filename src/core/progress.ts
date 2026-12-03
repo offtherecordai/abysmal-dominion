@@ -28,11 +28,13 @@ const SCORING: Record<AwardKind, [EventId, number][]> = {
   kill: [['trench_kill', 1]], beast: [['trench_kill', 10]], build: [['mobilization', 20]], research: [['mobilization', 25]],
   train: [['mobilization', 0.2]], capture: [['throne_clash', 100]], rally: [['throne_clash', 60], ['trench_kill', 10]],
 };
+/** Live-ops multipliers per server event (e.g. a double-points weekend). 0 disables an event's scoring. */
+export const eventMultipliers: Record<string, number> = {};
 export function award(s: GameState, kind: AwardKind, amount: number) {
   for (const [id, pts] of SCORING[kind]) {
     const w = eventWindow(s, SERVER_EVENTS.find((e) => e.id === id)!);
     if (!w.active) continue;
-    s.events.points[w.key] = (s.events.points[w.key] ?? 0) + pts * amount;
+    s.events.points[w.key] = (s.events.points[w.key] ?? 0) + pts * amount * (eventMultipliers[id] ?? 1);
   }
 }
 export function claimEventTier(s: GameState, id: EventId, tierIdx: number): boolean {

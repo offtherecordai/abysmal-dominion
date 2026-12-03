@@ -31,6 +31,7 @@ export function grantValue(g: Grant): number {
     case 'seasonPass': return GEM_VALUE.seasonPass;
     case 'skin': return GEM_VALUE.skin;
     case 'vipPoints': return 0;
+    case 'shield': return g.hours * 50;
   }
 }
 

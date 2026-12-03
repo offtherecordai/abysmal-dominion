@@ -10,11 +10,13 @@ import type { Grant } from '../monetization/catalog';
 import { createWorld, type WorldState } from './world';
 import type { BattleReport } from './combat';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const PERMANENT = 8.64e15;
 export const DAY = 86_400_000;
 export const HOUR = 3_600_000;
 export const MIN = 60_000;
+export const PEACE_DAYS = 3;
+export type ResourceBagLite = Partial<Record<'obsidian' | 'ventgas' | 'rations' | 'orichalcum', number>>;
 
 export type QueueKind = 'build' | 'research' | 'train';
 export interface QueueItem {
@@ -31,7 +33,7 @@ export interface HeroState { id: string; stars: number; level: number; shards: n
 export interface PlotState { building: BuildingId | null; level: number }
 
 export interface March {
-  id: string; target: { type: 'beast' | 'tile'; id: string }; squad: Squad; heroId: string | null;
+  id: string; target: { type: 'beast' | 'tile' | 'player'; id: string }; squad: Squad; heroId: string | null;
   allies?: number; departAt: number; arriveAt: number; returnAt: number; resolved: boolean; loot?: Grant[];
 }
 
@@ -40,6 +42,23 @@ export interface ActiveOffer {
   valuePct: number; createdAt: number; expiresAt: number; purchased: boolean;
 }
 export type OfferTrigger = 'resource_shortfall' | 'long_timer' | 'battle_lost' | 'obelisk_tier' | 'tutorial_done' | 'builder_busy' | 'stamina_empty';
+
+export interface PvpState {
+  shieldUntil: number;
+  /** Newcomer protection; ends early the moment you attack another commander. */
+  peaceUntil: number;
+  scouted: Record<string, number>;
+  /** Last time each target was raided by you (their loot refills over 6h). */
+  raidedAt: Record<string, number>;
+  nextIncomingAt: number;
+  incoming: { attacker: string; alliance: string; squad: Squad; tier: number; arriveAt: number } | null;
+  history: { at: number; dir: 'out' | 'in'; name: string; won: boolean; loot: ResourceBagLite }[];
+  wins: number;
+}
+
+export function newPvp(now: number): PvpState {
+  return { shieldUntil: 0, peaceUntil: now + PEACE_DAYS * DAY, scouted: {}, raidedAt: {}, nextIncomingAt: now + PEACE_DAYS * DAY + 4 * HOUR, incoming: null, history: [], wins: 0 };
+}
 
 export interface PurchaseRecord { sku: string; at: number; receiptId: string; provider: string; usd: number }
 
@@ -68,6 +87,9 @@ export interface GameState {
   expedition: { stage: number; idleSince: number };
   arena: { rating: number; day: number; attempts: number };
   tutorial: { step: number; done: boolean };
+  introSeen: boolean;
+  /** Live-ops compensation/mail ids already claimed. */
+  mailClaimed: string[];
   monthlyCards: Record<'basic' | 'elite', { until: number; lastClaimDay: number }>;
   seasonPass: { season: number; startedAt: number; xp: number; premium: boolean; claimedFree: number[]; claimedPremium: number[] };
   skins: { owned: string[]; equipped: string };
@@ -81,11 +103,12 @@ export interface GameState {
   compliance: ComplianceConfig;
   world: WorldState;
   marches: March[];
+  pvp: PvpState;
   log: { at: number; text: string }[];
   lastReport?: BattleReport & { title: string };
 }
 
-export const STAT_KEYS: StatKey[] = ['troopsTrained', 'beastsKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'tilesCaptured', 'arenaWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades'];
+export const STAT_KEYS: StatKey[] = ['troopsTrained', 'beastsKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'tilesCaptured', 'arenaWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon'];
 const zeroStats = () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) as Record<StatKey, number>;
 export const dayIndex = (ms: number) => Math.floor(ms / DAY);
 
@@ -113,14 +136,14 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     events: { points: {}, claimed: {} },
     expedition: { stage: 0, idleSince: now },
     arena: { rating: 1000, day: dayIndex(now), attempts: 0 },
-    tutorial: { step: 0, done: false },
+    tutorial: { step: 0, done: false }, introSeen: false, mailClaimed: [],
     monthlyCards: { basic: { until: 0, lastClaimDay: -1 }, elite: { until: 0, lastClaimDay: -1 } },
     seasonPass: { season: 1, startedAt: now, xp: 0, premium: false, claimedFree: [], claimedPremium: [] },
     skins: { owned: ['default'], equipped: 'default' },
     offers: [], offerLog: {}, popups: { day: dayIndex(now), count: 0, lastAt: 0, queue: [] }, seenTier: 1,
     purchases: [], purchaseCounters: {}, totalSpendUsd: 0,
     compliance: { ...DEFAULT_COMPLIANCE },
-    world: createWorld(seed), marches: [],
+    world: createWorld(seed), marches: [], pvp: newPvp(now),
     log: [{ at: now, text: 'The Obelisk sputters to life inside a salvaged bathysphere. The cold presses in.' }],
   };
 }

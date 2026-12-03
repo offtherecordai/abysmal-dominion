@@ -50,6 +50,7 @@ export const TROOP_TIERS = [
   { tier: 3, barracksLevel: 12, statMult: 2.05, costMult: 2.5 },
   { tier: 4, barracksLevel: 18, statMult: 2.9, costMult: 3.8 },
   { tier: 5, barracksLevel: 25, statMult: 4.1, costMult: 5.6 },
+  { tier: 6, barracksLevel: 30, statMult: 5.8, costMult: 8.2 },
 ] as const;
 
 export const COUNTER_BONUS = 0.5; // +50% damage vs the class you counter
