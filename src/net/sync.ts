@@ -77,6 +77,14 @@ export class SyncEngine {
     }
   }
 
+  /** Call any server RPC after queued commands are delivered; adopts the returned save if there is one. */
+  async call<T>(id: string, payload: unknown = {}): Promise<T> {
+    await this.drain();
+    const r = await this.server.rpc<T & { state?: GameState; serverNow?: number }>(id, payload);
+    if (r && r.state) this.adopt(r as unknown as SyncResponse, this.pending.map((w) => w.cmd));
+    return r;
+  }
+
   async leaderboard(board: string) {
     return this.server.rpc<{ board: string; rows: { rank: number; name: string; value: number; you: boolean }[]; you: { rank: number; name: string; value: number; you: boolean } | null }>('ad_leaderboard', { board });
   }

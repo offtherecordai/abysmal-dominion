@@ -8,7 +8,8 @@ import { runCommand, type Command, type CommandResult } from '../../src/core/com
 import { totalPower } from '../../src/core/actions';
 import { obeliskLevel } from '../../src/core/economy';
 import { deserialize } from '../../src/core/save';
-import { newGame, type GameState } from '../../src/core/state';
+import { log, newGame, type GameState } from '../../src/core/state';
+import { dropOrphanIncoming, resolveRealRaid } from '../../src/core/realpvp';
 import { advance } from '../../src/core/tick';
 import { deliverPaid, minorSpendCapHit, planPaid, type PaidPlan } from '../../src/monetization/store';
 import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/liveops';
@@ -43,15 +44,16 @@ export function seedFor(userId: string): number {
   return h >>> 0 || 1;
 }
 
-interface Loaded { state: GameState; version: string }
+export interface Loaded { state: GameState; version: string }
 
-export function loadState(nk: nkruntime.Nakama, userId: string, now: number): Loaded {
+/** Load a player's save (creating it on first visit unless `mustExist`) and advance it to `now`. */
+export function loadState(nk: nkruntime.Nakama, userId: string, now: number, mustExist = false): Loaded | null {
   const [obj] = nk.storageRead([{ collection: COLLECTION, key: KEY, userId }]);
   let state: GameState | null = null;
   if (obj) {
     state = deserialize(JSON.stringify(obj.value));
     if (!state) throw new GameError('Saved game is unreadable — contact support', 13);
-  }
+  } else if (mustExist) return null;
   const fresh = !state;
   if (!state) state = newGame(now, seedFor(userId));
   applyLiveOps(state, LIVEOPS);
@@ -59,15 +61,14 @@ export function loadState(nk: nkruntime.Nakama, userId: string, now: number): Lo
   return { state, version: obj ? obj.version : '*' };
 }
 
-export function saveState(nk: nkruntime.Nakama, userId: string, l: Loaded) {
+const writeReq = (userId: string, l: Loaded): nkruntime.StorageWriteRequest =>
   // Optimistic concurrency: the write fails if another request saved first ('*' = must not exist yet).
-  nk.storageWrite([{ collection: COLLECTION, key: KEY, userId, value: l.state as unknown as Record<string, unknown>, version: l.version, permissionRead: 1, permissionWrite: 0 }]);
-}
+  ({ collection: COLLECTION, key: KEY, userId, value: l.state as unknown as Record<string, unknown>, version: l.version, permissionRead: 1, permissionWrite: 0 });
 
 /** Leaderboard name: the in-game commander name plus a short tag from the account id, so equal names stay distinguishable. */
 export const boardName = (s: GameState, userId: string) => `${String(s.commander || 'Commander').slice(0, 24)} ${userId.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase()}`;
 
-function publishScores(nk: nkruntime.Nakama, userId: string, _username: string, s: GameState, logger?: nkruntime.Logger) {
+function publishScores(nk: nkruntime.Nakama, userId: string, s: GameState, logger?: nkruntime.Logger) {
   const username = boardName(s, userId);
   try {
     nk.leaderboardRecordWrite('power', userId, username, Math.round(totalPower(s)), 0, { obelisk: obeliskLevel(s) });
@@ -75,20 +76,63 @@ function publishScores(nk: nkruntime.Nakama, userId: string, _username: string, 
   } catch (e) { logger?.warn('leaderboard write failed: %v', String(e)); }
 }
 
-/** Load → mutate → save, retrying when two requests from the same player race. */
-function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: () => number, fn: (s: GameState) => T, logger?: nkruntime.Logger): { state: GameState; out: T } {
+/**
+ * One request's view of the world: the caller's save plus any other players' saves it touched (raids).
+ * Everything is written back in a single storage call, which Nakama applies atomically with version checks.
+ */
+export class Tx {
+  readonly others = new Map<string, Loaded>();
+  constructor(readonly nk: nkruntime.Nakama, readonly userId: string, readonly me: Loaded, readonly now: number) {}
+  get state() { return this.me.state; }
+  /** Another player's save (null if they have never played). */
+  other(userId: string): GameState | null {
+    if (userId === this.userId) return this.me.state;
+    const have = this.others.get(userId);
+    if (have) return have.state;
+    const l = loadState(this.nk, userId, this.now, true);
+    if (l) this.others.set(userId, l);
+    return l?.state ?? null;
+  }
+}
+
+/** Settle real raids that have arrived, whether this player is the attacker or the defender. */
+export function settleRaids(tx: Tx) {
+  const me = tx.state;
+  for (const m of me.marches) {
+    if (m.target.type !== 'realplayer' || m.resolved || m.arriveAt > tx.now) continue;
+    const def = tx.other(m.target.id);
+    if (!def) { m.resolved = true; log(me, 'Raid target vanished — troops returning.'); continue; }
+    resolveRealRaid(me, boardName(me, tx.userId), def, boardName(def, m.target.id), m);
+  }
+  for (const inc of [...(me.pvp.realIncoming ?? [])]) {
+    if (inc.arriveAt > tx.now) continue;
+    const att = tx.other(inc.attackerId);
+    const m = att?.marches.find((x) => x.raidId === inc.raidId && !x.resolved);
+    if (!att || !m) { dropOrphanIncoming(me, inc.raidId); continue; }
+    resolveRealRaid(att, boardName(att, inc.attackerId), me, boardName(me, tx.userId), m);
+  }
+  // Let resolved marches finish their trip home (returnAt may already be in the past).
+  advance(me, tx.now);
+  for (const o of tx.others.values()) advance(o.state, tx.now);
+}
+
+/** Load → settle raids → mutate → save (atomically, with all touched saves), retrying when requests race. */
+export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: () => number, fn: (s: GameState, tx: Tx) => T, logger?: nkruntime.Logger): { state: GameState; out: T } {
   if (!ctx.userId) throw new GameError('Sign in first', PERMISSION);
   for (let attempt = 0; ; attempt++) {
-    const l = loadState(nk, ctx.userId, now());
-    const out = fn(l.state);
+    const t = now();
+    const tx = new Tx(nk, ctx.userId, loadState(nk, ctx.userId, t)!, t);
+    settleRaids(tx);
+    const out = fn(tx.state, tx);
     try {
-      saveState(nk, ctx.userId, l);
+      nk.storageWrite([writeReq(ctx.userId, tx.me), ...[...tx.others].map(([id, l]) => writeReq(id, l))]);
     } catch (e) {
-      if (attempt < 2) continue;
+      if (attempt < 3) continue;
       throw new GameError('Your game was busy — try again', ABORTED);
     }
-    publishScores(nk, ctx.userId, ctx.username, l.state, logger);
-    return { state: l.state, out };
+    publishScores(nk, ctx.userId, tx.state, logger);
+    for (const [id, l] of tx.others) publishScores(nk, id, l.state, logger);
+    return { state: tx.state, out };
   }
 }
 

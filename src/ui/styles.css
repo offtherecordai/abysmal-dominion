@@ -296,3 +296,14 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
 .pill.net.online { color: #7dffb0; border-color: #2f7d55; }
 .pill.net.offline { color: #ffb36b; border-color: #8a5a2b; }
 .pill.net.connecting { color: #9fc7ff; }
+
+/* Text fields, chat */
+.txt { background: #0b1a24; border: 1px solid #2a4a5c; color: var(--text, #e8f1f5); border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 0; }
+.txt:focus { outline: none; border-color: #58c7e8; }
+.chat-log { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-right: 4px; }
+.chat-msg { background: #0e2230; border-radius: 10px; padding: 8px 10px; }
+.chat-msg.you { background: #12313a; border: 1px solid #22586a; }
+.chat-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.chat-text { margin-top: 2px; word-break: break-word; }
+.link { background: none; border: 0; color: #8fb3c4; cursor: pointer; padding: 0 2px; font-size: 13px; }
+.link:hover { color: #fff; }

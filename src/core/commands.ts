@@ -11,6 +11,7 @@ import { TROOP_CLASSES, type Squad, type TroopClass } from '../data/troops';
 import { purchaseSoft } from '../monetization/store';
 import { claimMail } from '../platform/liveops';
 import * as A from './actions';
+import { validName } from './moderation';
 import { isRecruited, levelUp, recruit, skillUp, starUp, upgradeGear, type RecruitResult } from './heroes';
 import * as P from './progress';
 import * as V from './pvp';
@@ -119,6 +120,9 @@ export const COMMANDS: Record<string, Handler> = {
   raid: (s, a) => res(V.launchRaid(s, str(a, 0), squad(a, 1), hero(s, a, 2))),
   relocate: (s, a) => res(V.relocate(s, str(a, 0, true) || undefined)),
   intro: (s) => { s.introSeen = true; return ok(); },
+  rename: (s, a) => { const v = validName(a[0], 3, 16); if (!v.ok) return no(v.reason); s.commander = v.value; return ok(v.value); },
+  block: (s, a) => { const id = str(a, 0); const b = (s.blocked ??= []); if (!b.includes(id)) b.push(id); if (b.length > 200) b.shift(); return ok(); },
+  unblock: (s, a) => { const id = str(a, 0); s.blocked = (s.blocked ?? []).filter((x) => x !== id); return ok(); },
 };
 
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */

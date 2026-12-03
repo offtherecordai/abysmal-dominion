@@ -23,7 +23,7 @@ import { StoreService } from './monetization/store';
 import type { Board } from './core/social';
 import {
   allianceView, banners, raidsView, barracksView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView, researchView,
-  side, storeView, tabs, topbar, type Tab, type UiState,
+  side, storeView, tabs, topbar, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
 } from './ui/views';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
@@ -48,7 +48,8 @@ const ui: UiState = {
   tab: (params.get('tab') as Tab) ?? 'base', selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'brack', storeCat: 'all',
   march: { ironclad: 20, rifleman: 15, sapper: 10 }, marchHero: '', selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10 }, board: 'power',
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
-  net: netCfg ? { status: 'connecting', boards: {} } : null,
+  net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, alliances: null, chat: { channel: 'world', messages: [] } } : null,
+  forms: { rename: '', alliName: '', alliTag: '', chat: '' },
 };
 
 if (!state.introSeen && !netCfg) { ui.modal = { kind: 'intro' }; state.introSeen = true; }
@@ -88,6 +89,35 @@ async function buy(ref: string): Promise<{ ok: boolean; reason?: string; name?: 
   const charged = await shop.chargeOnly(state, ref);
   if (!charged.ok) return charged;
   return sync.purchase(ref, shop.providerId, charged.receiptId);
+}
+
+/** Server-mode helpers: every call reports failures as a toast instead of throwing. */
+async function net<T>(id: string, payload: unknown = {}): Promise<T | null> {
+  if (!sync) return null;
+  try { return await sync.call<T>(id, payload); } catch (e) { toast(e instanceof Error ? e.message : 'Server error', true); return null; }
+}
+type Res = { result?: { ok: boolean; reason?: string } };
+type AlliRes = Res & { mine: NonNullable<NetUi['alliances']>['mine']; open: NonNullable<NetUi['alliances']>['open'] };
+async function loadTargets() { const r = await net<{ targets: RealTarget[] }>('ad_targets'); if (r && ui.net) { ui.net.targets = r.targets; render(); } }
+async function loadAlliances() { const r = await net<AlliRes>('ad_alliances'); if (r && ui.net) { ui.net.alliances = { mine: r.mine, open: r.open }; if (!r.mine && ui.net.chat.channel === 'alliance') ui.net.chat.channel = 'world'; render(); } }
+async function loadChat() {
+  if (!ui.net || (ui.net.chat.channel === 'alliance' && !ui.net.alliances?.mine)) return;
+  const r = await net<{ messages: ChatMsg[] }>('ad_chat_list', { channel: ui.net.chat.channel });
+  if (r && ui.net) { ui.net.chat.messages = r.messages; render(); }
+}
+async function alliAction(id: string, payload: unknown, okMsg: string) {
+  const r = await net<AlliRes>(id, payload);
+  if (!r || !ui.net) return;
+  ui.net.alliances = { mine: r.mine, open: r.open };
+  if (r.result?.ok) { toast(okMsg); ui.forms.alliName = ''; ui.forms.alliTag = ''; } else toast(r.result?.reason ?? 'Not possible', true);
+  if (!r.mine) ui.net.chat.channel = 'world';
+  void loadChat();
+}
+async function sendChat() {
+  if (!ui.net || !ui.forms.chat.trim()) return;
+  const r = await net<{ messages: ChatMsg[] }>('ad_chat_send', { channel: ui.net.chat.channel, text: ui.forms.chat });
+  if (r && ui.net) { ui.net.chat.messages = r.messages; ui.forms.chat = ''; }
+  render();
 }
 
 async function refreshBoard() {
@@ -134,8 +164,17 @@ function render() {
     case 'raids': main = raidsView(state, ui); break;
     case 'store': main = storeView(state, ui, shop); break;
   }
+  // Keep keyboard focus (and the caret) in text fields across re-renders, e.g. while chat refreshes.
+  const focused = document.activeElement as HTMLInputElement | null;
+  const focusKey = focused?.dataset?.input && focused.type === 'text' ? focused.dataset.input : null;
+  const caret = focusKey ? [focused!.selectionStart, focused!.selectionEnd] as const : null;
   app.innerHTML = `${topbar(state, ui)}${banners(state, ui)}${tabs(state, ui, badgeCounts())}<div class="layout"><main class="main">${main}</main>${side(state)}</div>${modalHtml(state, ui, shop)}`;
   window.scrollTo(0, scrollY);
+  if (focusKey) {
+    const el = app.querySelector<HTMLInputElement>(`[data-input="${focusKey}"]`);
+    if (el) { el.focus(); if (caret) el.setSelectionRange(caret[0], caret[1]); }
+  }
+  const log = app.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
 }
 
 function refreshLive() {
@@ -172,7 +211,7 @@ app.addEventListener('click', async (ev) => {
   const SFX: Record<string, Sfx> = { build: 'build', buildnew: 'build', research: 'build', train: 'build', claimquest: 'claim', chapterchest: 'complete', claimdaily: 'claim', dailymilestone: 'claim', claimlogin: 'claim', supply: 'claim', eventclaim: 'claim', claimidle: 'claim', claimcard: 'claim', passclaim: 'claim', beaconfree: 'claim' };
   play(SFX[act] ?? 'click');
   switch (act) {
-    case 'tab': ui.tab = v as Tab; window.scrollTo(0, 0); if (v === 'alliance') void refreshBoard(); break;
+    case 'tab': ui.tab = v as Tab; window.scrollTo(0, 0); if (v === 'alliance') { void refreshBoard(); void loadAlliances().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
     case 'skip': if (ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
     case 'selplot': ui.selectedPlot = v; break;
@@ -231,6 +270,29 @@ app.addEventListener('click', async (ev) => {
     case 'seltarget': ui.selectedTarget = v; break;
     case 'scout': result(await exec('scout', v), 'Scout report in'); break;
     case 'raid': { const r = await exec('raid', v, sanitizeSquad(state, clampSquad(state, ui.march)), ui.marchHero || ''); result(r, 'Raid launched'); if (r.ok) ui.marchHero = ''; break; }
+    case 'refreshtargets': await loadTargets(); break;
+    case 'scoutreal': {
+      const r = await net<Res & { intel?: Intel }>('ad_scout', { target: v });
+      if (r?.result?.ok && r.intel && ui.net) { ui.net.intel[v] = r.intel; toast('Scout report in'); } else if (r) toast(r.result?.reason ?? 'Scouting failed', true);
+      break;
+    }
+    case 'raidreal': {
+      const r = await net<Res>('ad_raid', { target: v, squad: sanitizeSquad(state, clampSquad(state, ui.march)), hero: ui.marchHero || '' });
+      if (r?.result?.ok) { toast('Raid launched — they have been warned'); ui.marchHero = ''; play('alarm'); void loadTargets(); } else if (r) toast(r.result?.reason ?? 'Raid failed', true);
+      break;
+    }
+    case 'allicreate': await alliAction('ad_alliance_create', { name: ui.forms.alliName, tag: ui.forms.alliTag }, 'Alliance founded!'); break;
+    case 'allijoin': await alliAction('ad_alliance_join', { id: v }, 'Welcome to the alliance!'); break;
+    case 'allileave': if (confirm('Leave your alliance?')) await alliAction('ad_alliance_leave', {}, 'You left the alliance'); break;
+    case 'chatchan': if (ui.net) { ui.net.chat.channel = v as 'world' | 'alliance'; ui.net.chat.messages = []; void loadChat(); } break;
+    case 'chatsend': await sendChat(); break;
+    case 'chatreport': {
+      const m = ui.net?.chat.messages.find((x) => x.id === v);
+      if (m && confirm(`Report this message from ${m.name}?`)) { const r = await net('ad_chat_report', { messageId: m.id, senderId: m.senderId, text: m.text, channel: ui.net!.chat.channel }); if (r) toast('Reported — thank you'); }
+      break;
+    }
+    case 'chatblock': if (confirm('Block this player? You will no longer see their messages.')) { await exec('block', v); toast('Player blocked'); void loadChat(); } break;
+    case 'rename': { const r = await exec('rename', ui.forms.rename || state.commander); result(r, `You are now ${state.commander}`); if (r.ok) ui.forms.rename = ''; break; }
     case 'relocate': result(await exec('relocate', v || ''), 'Dome relocated'); break;
     case 'marchauto': {
       const cap = A.marchCapacity(state); const total = TROOP_CLASSES.reduce((a, c) => a + state.troops[c], 0) || 1;
@@ -255,17 +317,27 @@ app.addEventListener('input', (ev) => {
   if (kind === 'music') setAudio({ music: (el as HTMLInputElement).checked });
   if (kind === 'notify') void enableNotifications((el as HTMLInputElement).checked).then((on) => { (el as HTMLInputElement).checked = on; if (!on) toast('Notifications are blocked in this browser', true); });
   if (kind === 'lang') { setLang(el.value as Lang); render(); }
-  const b = el.parentElement?.querySelector('b'); if (b && kind !== 'marchhero') b.textContent = el.value;
+  if (kind === 'f-rename') ui.forms.rename = el.value;
+  if (kind === 'f-alliname') ui.forms.alliName = el.value;
+  if (kind === 'f-allitag') ui.forms.alliTag = el.value.toUpperCase();
+  if (kind === 'f-chat') ui.forms.chat = el.value;
+  const b = el.parentElement?.querySelector('b'); if (b && (el as HTMLInputElement).type === 'range') b.textContent = el.value;
 });
-app.addEventListener('change', () => render());
+app.addEventListener('change', (ev) => { if ((ev.target as HTMLInputElement).type !== 'text') render(); });
+app.addEventListener('keydown', (ev) => {
+  const el = ev.target as HTMLInputElement;
+  if (ev.key === 'Enter' && el.dataset.input === 'f-chat') { ev.preventDefault(); void sendChat(); }
+});
 
-let last = performance.now(), lastSave = 0, lastRender = 0, lastHeardLog = state.now;
+let last = performance.now(), lastSave = 0, lastRender = 0, lastHeardLog = state.now, lastChatPoll = 0, lastTargetsPoll = 0;
 function loop(now: number) {
   const dt = Math.min(5000, now - last);
   last = now;
   const prev = state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
   const events = advance(state, state.now + dt * ui.timeScale);
   sync?.tick(Date.now());
+  if (sync?.status === 'online' && ui.tab === 'alliance' && Date.now() - lastChatPoll > 5000) { lastChatPoll = Date.now(); void loadChat(); }
+  if (sync?.status === 'online' && ui.tab === 'raids' && Date.now() - lastTargetsPoll > 30000) { lastTargetsPoll = Date.now(); void loadTargets(); }
   for (let i = state.log.length - 1; i >= 0; i--) {
     const l = state.log[i];
     if (l.at <= lastHeardLog) continue;

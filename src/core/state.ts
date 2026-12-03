@@ -33,9 +33,15 @@ export interface HeroState { id: string; stars: number; level: number; shards: n
 export interface PlotState { building: BuildingId | null; level: number }
 
 export interface March {
-  id: string; target: { type: 'beast' | 'tile' | 'player'; id: string }; squad: Squad; heroId: string | null;
+  /** 'player' = simulated rival; 'realplayer' = another account on the game server (id = their user id). */
+  id: string; target: { type: 'beast' | 'tile' | 'player' | 'realplayer'; id: string }; squad: Squad; heroId: string | null;
   allies?: number; departAt: number; arriveAt: number; returnAt: number; resolved: boolean; loot?: Grant[];
+  /** Real raids only: shared id on both players' saves, and the defender's display name. */
+  raidId?: string; targetName?: string;
 }
+
+/** A raid by a real player that is on its way to this dome (server mode). */
+export interface RealIncoming { raidId: string; attackerId: string; attackerName: string; troops: number; arriveAt: number }
 
 export interface ActiveOffer {
   id: string; trigger: OfferTrigger; title: string; subtitle: string; usd: number; grants: Grant[];
@@ -52,8 +58,10 @@ export interface PvpState {
   raidedAt: Record<string, number>;
   nextIncomingAt: number;
   incoming: { attacker: string; alliance: string; squad: Squad; tier: number; arriveAt: number } | null;
-  history: { at: number; dir: 'out' | 'in'; name: string; won: boolean; loot: ResourceBagLite }[];
+  history: { at: number; dir: 'out' | 'in'; name: string; won: boolean; loot: ResourceBagLite; real?: boolean }[];
   wins: number;
+  /** Server mode: raids launched by real players against this dome. */
+  realIncoming?: RealIncoming[];
 }
 
 export function newPvp(now: number): PvpState {
@@ -65,6 +73,10 @@ export interface PurchaseRecord { sku: string; at: number; receiptId: string; pr
 export interface GameState {
   /** Last surge announcement logged (dedupe). */
   surgeLogKey?: string;
+  /** Server mode: the real alliance this commander belongs to. */
+  alliance?: { id: string; name: string; tag: string } | null;
+  /** Server mode: user ids whose chat messages are hidden. */
+  blocked?: string[];
   version: number; createdAt: number; now: number; rngSeed: number; commander: string;
   resources: FullResourceBag; gems: number; stamina: number;
   plots: Record<string, PlotState>;

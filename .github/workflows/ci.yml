@@ -39,6 +39,8 @@ jobs:
           docker compose -f server/docker-compose.yml up -d --wait
       - name: End-to-end smoke test
         run: npm run server:smoke
+      - name: Multiplayer smoke test (raids, alliances, chat)
+        run: node server/scripts/smoke-social.mjs
       - name: Server logs
         if: always()
         run: docker compose -f server/docker-compose.yml logs nakama | tail -80

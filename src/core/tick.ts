@@ -19,7 +19,8 @@ type TimedEvent = { at: number; run: () => void };
 
 /** Advance the simulation to `now`, resolving timers in order with production/thermal accrual between them. */
 export function advance(state: GameState, now: number): number {
-  if (now <= state.now) return 0;
+  // now === state.now still runs: it settles anything already due (e.g. a march whose raid the server just resolved).
+  if (now < state.now) return 0;
   processHelps(state, now - state.now);
   const events: TimedEvent[] = [];
   for (const q of state.queues.build) events.push({ at: q.endAt, run: () => completeBuild(state, q.id) });
@@ -107,6 +108,8 @@ function completeTraining(state: GameState) {
 }
 
 function resolveMarch(state: GameState, m: March) {
+  // Raids on real players are settled by the game server, which holds both players' saves.
+  if (m.target.type === 'realplayer') return;
   m.resolved = true;
   const mods = armyMods(state, m.heroId);
   const lead = m.heroId ? ` under ${HERO_BY_ID[m.heroId].name}` : '';
@@ -161,6 +164,7 @@ function resolveMarch(state: GameState, m: March) {
 }
 
 function returnMarch(state: GameState, m: March) {
+  if (m.target.type === 'realplayer' && !m.resolved) return; // still waiting for the server to settle it
   if (!m.resolved) resolveMarch(state, m);
   for (const c of TROOP_CLASSES) state.troops[c] += m.squad[c];
   if (m.loot) applyGrants(state, m.loot);

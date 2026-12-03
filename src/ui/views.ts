@@ -45,9 +45,21 @@ export interface UiState {
   march: Squad; marchHero: string; selectedTarget: string | null; trainCount: Record<string, number>; board: Board; modal: Modal; timeScale: number; dev: boolean;
   /** Present only when playing against a game server. */
   net: NetUi | null;
+  /** Text-field drafts (commander name, alliance form, chat). */
+  forms: { rename: string; alliName: string; alliTag: string; chat: string };
 }
 export interface LiveRow { rank: number; name: string; value: number; you: boolean }
-export interface NetUi { status: 'connecting' | 'online' | 'offline'; boards: Partial<Record<Board, { rows: LiveRow[]; you: LiveRow | null }>> }
+export interface RealTarget { id: string; name: string; obelisk: number; power: number; protected: boolean; alliance: string | null; inRange: boolean; travelSec: number }
+export interface Intel { troops: Squad; defensePower: number; lootable: Partial<Record<string, number>>; at: number }
+export interface AllianceInfo { id: string; name: string; tag: string; description: string; members: number; max: number }
+export interface ChatMsg { id: string; senderId: string; name: string; text: string; at: number; you: boolean; tag: string }
+export interface NetUi {
+  status: 'connecting' | 'online' | 'offline';
+  boards: Partial<Record<Board, { rows: LiveRow[]; you: LiveRow | null }>>;
+  targets: RealTarget[] | null; intel: Record<string, Intel>;
+  alliances: { mine: (AllianceInfo & { roster: { id: string; name: string; power: number; obelisk: number; role: string; you: boolean }[] }) | null; open: AllianceInfo[] } | null;
+  chat: { channel: 'world' | 'alliance'; messages: ChatMsg[] };
+}
 
 const grantLabel = (g: Grant): string => {
   switch (g.type) {
@@ -112,6 +124,11 @@ export function banners(s: GameState, ui: UiState): string {
   const inc = s.pvp.incoming;
   if (inc && inc.arriveAt > s.now) out.push(`<div class="banner danger"><b>⚔ Incoming raid</b> ${esc(inc.attacker)} [${esc(inc.alliance)}] arrives in <b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b> · est. power ${fmtNum(armyPower(inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))} vs your garrison ${fmtNum(A.homePower(s))}.
     <span class="grow"></span>${V.protectedNow(s) ? '<span>🛡 Shield up</span>' : '<button class="btn sm" data-act="buy" data-v="shield_8h">🛡 Shield 8h (400 ◆)</button><button class="btn sm ghost" data-act="tab" data-v="raids">Defend</button>'}</div>`);
+  for (const r of s.pvp.realIncoming ?? []) {
+    if (r.arriveAt <= s.now) continue;
+    out.push(`<div class="banner danger"><b>⚔ Player raid incoming</b> ${esc(r.attackerName)} · ${fmtNum(r.troops)} troops · arrives in <b data-until="${r.arriveAt}">${fmtTime((r.arriveAt - s.now) / 1000)}</b> vs your garrison ${fmtNum(A.homePower(s))}.
+    <span class="grow"></span>${V.protectedNow(s) ? '<span>🛡 Shield up</span>' : '<button class="btn sm" data-act="buy" data-v="shield_8h">🛡 Shield 8h (400 ◆)</button><button class="btn sm ghost" data-act="tab" data-v="raids">Defend</button>'}</div>`);
+  }
   const offers = activeOffers(s);
   if (offers.length) out.push(`<div class="offer-strip">${offers.slice(-4).map((o) => `<button class="offer-chip" data-act="openoffer" data-v="${o.id}"><span class="val">${o.valuePct}%</span>${esc(o.title)}<b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></button>`).join('')}</div>`);
   if (!s.tutorial.done) {
@@ -144,7 +161,7 @@ export function side(s: GameState): string {
   const rq = s.queues.research ? queueBox(s, s.queues.research, `📜 ${RESEARCH.find((r) => r.id === s.queues.research!.target)!.name} ${s.queues.research.amount}`) : `<div class="slot-empty">Archive idle</div>`;
   const tq = s.queues.train ? queueBox(s, s.queues.train, `⚓ ${s.queues.train.amount}× ${TROOPS[s.queues.train.target as keyof typeof TROOPS].name}`) : `<div class="slot-empty">Barracks idle</div>`;
   const marches = s.marches.map((m) => {
-    const name = m.target.type === 'beast' ? BEASTS.find((b) => b.id === m.target.id)!.name : m.target.type === 'player' ? `Raid: ${V.targetById(s, m.target.id)?.name ?? 'commander'}` : tileById(s.world, m.target.id)!.name;
+    const name = m.target.type === 'beast' ? BEASTS.find((b) => b.id === m.target.id)!.name : m.target.type === 'player' ? `Raid: ${V.targetById(s, m.target.id)?.name ?? 'commander'}` : m.target.type === 'realplayer' ? `Raid: ${m.targetName ?? 'commander'}${!m.resolved && m.arriveAt <= s.now ? ' (battle…)' : ''}` : tileById(s.world, m.target.id)?.name ?? 'March';
     const out = s.now < m.arriveAt, at = out ? m.arriveAt : m.returnAt;
     return `<div class="queue"><div class="row"><span>${out ? '➜' : '⟲'} ${esc(name)}</span><b data-until="${at}">${fmtTime((at - s.now) / 1000)}</b></div><div class="bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div></div>`;
   }).join('') || `<div class="slot-empty">No marches (${A.marchSlots(s)} queues)</div>`;
@@ -420,7 +437,8 @@ export function allianceView(s: GameState, ui: UiState): string {
   const liveTable = live ? `<table class="board">${live.rows.slice(0, 10).concat(live.you && live.you.rank > 10 ? [live.you] : []).map((r) => `<tr class="${r.you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td></td><td>${fmtV(r.value)}</td></tr>`).join('') || '<tr><td class="meta">No ranked players yet</td></tr>'}</table>
       <div class="meta mt">Live server ranking${live.you ? ` · your rank <b>#${live.you.rank}</b>` : ''}</div>` : '';
   const opps = A.arenaOpponents(s);
-  return `<h2>Alliance & Rankings</h2><p class="sub">[${s.world.playerAlliance.tag}] ${s.world.playerAlliance.name} · ${s.world.playerAlliance.members} members · help timers reduce by 1 min or 1% each (up to ${A.maxHelps(s)} helps).</p>
+  const head = ui.net ? realAlliancePanel(s, ui) : `<p class="sub">[${s.world.playerAlliance.tag}] ${s.world.playerAlliance.name} · ${s.world.playerAlliance.members} members · help timers reduce by 1 min or 1% each (up to ${A.maxHelps(s)} helps).</p>`;
+  return `<h2>Alliance & Rankings</h2>${head}
     <div class="two-col"><div class="card"><h3>Leaderboards</h3>
       <div class="store-cats">${(['power', 'obelisk', 'arena'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'active' : ''}">${b === 'power' ? 'Global Power' : b === 'obelisk' ? 'Obelisk Level' : 'Arena Rating'}</button>`).join('')}</div>
       ${liveTable || `<table class="board">${rows.map((r) => `<tr class="${(r as { you?: boolean }).you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}</td><td>[${r.alliance}]</td><td>${fmtV(r.value)}</td></tr>`).join('')}</table>
@@ -428,6 +446,33 @@ export function allianceView(s: GameState, ui: UiState): string {
     <div class="card"><h3>Arena · ${A.arenaAttemptsLeft(s)}/${A.ARENA_DAILY} attempts today</h3><p class="meta">Rating ${s.arena.rating}. Attempts reset daily.</p>
       ${opps.map((o, i) => `<div class="quest"><div class="grow"><b>${esc(o.name)}</b> <span class="meta">rating ${o.rating} · power ${fmtNum(o.power)}</span></div><button class="btn sm" data-act="arena" data-v="${i}" ${A.arenaAttemptsLeft(s) ? '' : 'disabled'}>Fight</button></div>`).join('')}
       ${reportCard(s)}</div></div>`;
+}
+
+/** Server mode: your real alliance (or the list to join / form one) and chat. */
+function realAlliancePanel(s: GameState, ui: UiState): string {
+  const net = ui.net!, a = net.alliances;
+  let left: string;
+  if (!a) left = '<div class="card"><p class="meta">Loading alliances…</p></div>';
+  else if (a.mine) {
+    const m = a.mine;
+    left = `<div class="card"><h3>[${esc(m.tag)}] ${esc(m.name)} · ${m.members}/${m.max}</h3>${m.description ? `<p class="meta">${esc(m.description)}</p>` : ''}
+      <table class="board">${m.roster.map((r) => `<tr class="${r.you ? 'you' : ''}"><td>${r.role === 'leader' ? '👑' : r.role === 'officer' ? '★' : ''}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td>Lv ${r.obelisk}</td><td>${fmtNum(r.power)}</td></tr>`).join('')}</table>
+      <p class="meta mt">Alliance members can't raid each other. Help timers still come from your crew.</p>
+      <button class="btn sm ghost mt" data-act="allileave">Leave alliance</button></div>`;
+  } else {
+    left = `<div class="card"><h3>Join an alliance</h3>${a.open.map((g) => `<div class="quest"><div class="grow"><b>[${esc(g.tag)}] ${esc(g.name)}</b> <span class="meta">${g.members}/${g.max} members</span>${g.description ? `<div class="meta">${esc(g.description)}</div>` : ''}</div><button class="btn sm" data-act="allijoin" data-v="${g.id}">Join</button></div>`).join('') || '<p class="meta">No open alliances yet — found the first one!</p>'}
+      <h3 class="mt">Found an alliance · 500 ◆</h3>
+      <div class="row-flex"><input class="txt grow" data-input="f-alliname" maxlength="24" placeholder="Alliance name" value="${esc(ui.forms.alliName)}"><input class="txt" style="width:80px" data-input="f-allitag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.alliTag)}"></div>
+      <button class="btn mt" data-act="allicreate" ${s.gems < 500 ? 'disabled' : ''}>Found alliance</button></div>`;
+  }
+  const c = net.chat;
+  const canAlliance = !!a?.mine;
+  const msgs = c.messages.map((m) => `<div class="chat-msg ${m.you ? 'you' : ''}"><div class="chat-head"><b>${esc(m.name)}</b>${m.tag ? ` <span class="meta">[${esc(m.tag)}]</span>` : ''} <span class="meta">${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+      ${m.you ? '' : `<span class="grow"></span><button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block">🚫</button>`}</div><div class="chat-text">${esc(m.text)}</div></div>`).join('') || '<p class="meta">No messages yet. Say hello!</p>';
+  const chat = `<div class="card chat"><h3>Chat</h3><div class="store-cats"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'active' : ''}">World</button><button data-act="chatchan" data-v="alliance" class="${c.channel === 'alliance' ? 'active' : ''}" ${canAlliance ? '' : 'disabled'}>Alliance</button></div>
+    <div class="chat-log">${msgs}</div>
+    <div class="row-flex mt"><input class="txt grow" data-input="f-chat" maxlength="200" placeholder="Message (be kind — reports are reviewed)" value="${esc(ui.forms.chat)}"><button class="btn sm" data-act="chatsend">Send</button></div></div>`;
+  return `<p class="sub">Playing online as <b>${esc(s.commander)}</b>${s.alliance ? ` · [${esc(s.alliance.tag)}] ${esc(s.alliance.name)}` : ''} · change your name in ⚙ Settings.</p><div class="two-col">${left}${chat}</div>`;
 }
 
 // ---------------- Store ----------------
@@ -505,6 +550,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
     const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;
     body = `<h2>${t('settings.title')}</h2>
       ${tog('sfx', a.sfx, t('settings.sfx'))}${tog('music', a.music, t('settings.music'))}${tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
+      <label class="toggle"><span><b>Commander name</b><small>3–16 letters or numbers</small></span><input class="txt" data-input="f-rename" maxlength="16" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>
       <label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${LANGS.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>
       <div class="mt">${m.canInstall ? `<button class="btn glow" data-act="install">${t('settings.install')}</button>` : `<p class="meta">${t('settings.installed')}</p>`}</div>
       <p class="meta mt">Region: ${esc(s.compliance.region)} · Pop-up cap ${s.compliance.popupDailyCap}/day · Save v${s.version}</p>`;
@@ -547,9 +593,33 @@ export function raidsView(s: GameState, ui: UiState): string {
       <div class="row-flex mt">${costHtml(s, V.scoutCost(s))}<button class="btn sm ghost" data-act="scout" data-v="${sel.id}">📡 Scout</button></div></div>
       ${marchComposer(s, ui, 'raid', sel.id, sel.shielded ? 'Target is shielded' : undefined)}`;
   }
+  const real = ui.net ? realRaidPanel(s, ui) : null;
+  if (real?.detail) detail = real.detail;
   const hist = s.pvp.history.map((h) => `<div class="quest ${h.won ? 'ready' : ''}"><div class="grow"><b>${h.dir === 'out' ? '⚔ Raided' : '🛡 Defended vs'} ${esc(h.name)}</b> <span class="meta">${h.won ? 'WIN' : 'LOSS'}</span></div><span class="meta">${RESOURCE_IDS.reduce((a, r) => a + (h.loot[r] ?? 0), 0) ? `${h.dir === 'out' ? '+' : '−'}${fmtNum(RESOURCE_IDS.reduce((a, r) => a + (h.loot[r] ?? 0), 0))} res` : ''}</span></div>`).join('') || '<p class="meta">No raids yet.</p>';
   return `<h2>Raids</h2><p class="sub">Strike rival commanders for resources and Trench Kill points — and keep your own dome defended.</p>
     <div class="two-col"><div>${status}<div class="card"><h3>Raid history · ${s.pvp.wins} wins</h3>${hist}</div></div>
-    <div><div class="card"><h3>Commanders in range</h3><div class="hero-list">${list}</div></div>${detail}</div></div>${reportCard(s)}`;
+    <div>${real?.list ?? ''}<div class="card"><h3>${ui.net ? 'Trench raiders (computer-controlled)' : 'Commanders in range'}</h3><div class="hero-list">${list}</div></div>${detail}</div></div>${reportCard(s)}`;
+}
+
+/** Server mode: real commanders you can scout and raid. */
+function realRaidPanel(s: GameState, ui: UiState): { list: string; detail: string | null } {
+  const net = ui.net!;
+  const items = net.targets == null ? '<p class="meta">Searching the trench…</p>'
+    : net.targets.map((t) => `<button class="hero-card target ${ui.selectedTarget === 'real:' + t.id ? 'sel' : ''}" data-act="seltarget" data-v="real:${t.id}"><div class="tgt-dome t${Math.min(5, Math.ceil(t.obelisk / 5.5))}"></div>
+      <div class="grow"><b>${esc(t.name)}</b> ${t.alliance ? `<span class="meta">[${esc(t.alliance)}]</span>` : ''}<div class="meta">Obelisk Lv ${t.obelisk} · ⚔ ${fmtNum(t.power)} · ${fmtTime(t.travelSec)} away</div>
+      <div class="meta">${t.protected ? '🛡 Protected' : !t.inRange ? 'Out of range (±5 Obelisk levels)' : net.intel[t.id] ? `Scouted · defense ${fmtNum(net.intel[t.id].defensePower)}` : '❔ Unscouted'}</div></div></button>`).join('') || '<p class="meta">No other players yet — invite friends to the trench!</p>';
+  const list = `<div class="card"><h3>Real commanders <button class="btn sm ghost" data-act="refreshtargets" style="float:right">↻</button></h3><div class="hero-list">${items}</div></div>`;
+  const id = ui.selectedTarget?.startsWith('real:') ? ui.selectedTarget.slice(5) : null;
+  const t = id ? net.targets?.find((x) => x.id === id) : null;
+  if (!t) return { list, detail: null };
+  const intel = net.intel[t.id];
+  const blocked = t.protected ? 'Target is protected by a shield' : !t.inRange ? 'Target is out of range' : undefined;
+  const detail = `<div class="card"><h3>${esc(t.name)}${t.alliance ? ` [${esc(t.alliance)}]` : ''} <span class="pill net online" style="font-size:11px">Player</span></h3><dl class="kv">
+      <dt>Obelisk</dt><dd>Lv ${t.obelisk} · ${esc(domeName(t.obelisk))}</dd><dt>Commander power</dt><dd>${fmtNum(t.power)}</dd><dt>Travel</dt><dd>${fmtTime(t.travelSec)} — they will see you coming</dd>
+      ${intel ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${intel.troops[c]} ${c}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(intel.defensePower)}</dd>
+        ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum(intel.lootable[r] ?? 0)}</dd>`).join('')}` : '<dt>Garrison</dt><dd>Unknown — scout first</dd>'}</dl>
+      <div class="row-flex mt">${costHtml(s, V.scoutCost(s))}<button class="btn sm ghost" data-act="scoutreal" data-v="${t.id}" ${t.inRange ? '' : 'disabled'}>📡 Scout</button></div></div>
+    ${marchComposer(s, ui, 'raidreal', t.id, blocked)}`;
+  return { list, detail };
 }
 const domeName = (o: number) => ['Salvage Bathysphere', 'Pressurized Brass Habitat', 'Sunken Vault Sanctuary', 'Orichalcum Spire Citadel', 'Sovereign Abyssal Metropolis'][Math.min(4, Math.max(0, o <= 5 ? 0 : o <= 10 ? 1 : o <= 15 ? 2 : o <= 20 ? 3 : 4))];

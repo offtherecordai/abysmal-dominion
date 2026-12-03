@@ -3,6 +3,9 @@
  * script's global scope, so these stay top-level function declarations (the build strips ES module syntax).
  */
 import { GameError, handleAct, handleLeaderboard, handleLoad, handlePurchase, handleReset, setupLeaderboards } from './game';
+import {
+  handleAllianceCreate, handleAllianceJoin, handleAllianceLeave, handleAlliances, handleChatList, handleChatReport, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
+} from './social';
 
 const now = () => Date.now();
 
@@ -32,6 +35,41 @@ function rpcReset(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
   return wrap(logger, () => handleReset(ctx, nk, now));
 }
 
+function rpcTargets(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleTargets(ctx, nk, now));
+}
+function rpcScout(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleScout(ctx, nk, payload, now, logger));
+}
+function rpcRaid(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleRaid(ctx, nk, payload, now, logger));
+}
+function rpcAlliances(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleAlliances(ctx, nk, now, logger));
+}
+function rpcAllianceCreate(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleAllianceCreate(ctx, nk, payload, now, logger));
+}
+function rpcAllianceJoin(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleAllianceJoin(ctx, nk, payload, now, logger));
+}
+function rpcAllianceLeave(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleAllianceLeave(ctx, nk, now, logger));
+}
+function rpcChatList(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleChatList(ctx, nk, payload, now));
+}
+function rpcChatSend(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleChatSend(ctx, nk, payload, now));
+}
+function rpcChatReport(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleChatReport(ctx, nk, payload, now));
+}
+
+function rpcDev(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleDev(ctx, nk, payload, now, logger));
+}
+
 export function InitModule(_ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
   setupLeaderboards(nk, logger);
   initializer.registerRpc('ad_load', rpcLoad);
@@ -39,5 +77,16 @@ export function InitModule(_ctx: nkruntime.Context, logger: nkruntime.Logger, nk
   initializer.registerRpc('ad_purchase', rpcPurchase);
   initializer.registerRpc('ad_leaderboard', rpcLeaderboard);
   initializer.registerRpc('ad_reset', rpcReset);
+  initializer.registerRpc('ad_targets', rpcTargets);
+  initializer.registerRpc('ad_scout', rpcScout);
+  initializer.registerRpc('ad_raid', rpcRaid);
+  initializer.registerRpc('ad_alliances', rpcAlliances);
+  initializer.registerRpc('ad_alliance_create', rpcAllianceCreate);
+  initializer.registerRpc('ad_alliance_join', rpcAllianceJoin);
+  initializer.registerRpc('ad_alliance_leave', rpcAllianceLeave);
+  initializer.registerRpc('ad_chat_list', rpcChatList);
+  initializer.registerRpc('ad_chat_send', rpcChatSend);
+  initializer.registerRpc('ad_chat_report', rpcChatReport);
+  initializer.registerRpc('ad_dev', rpcDev);
   logger.info('Abysmal Dominion module loaded');
 }

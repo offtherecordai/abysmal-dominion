@@ -126,7 +126,7 @@ describe('server module', () => {
 
   it('store receipts must match the product and cannot be replayed', () => {
     const nk = setup(), ctx = ctxFor('apple-user');
-    const s = loadState(nk, 'apple-user', T0).state;
+    const s = loadState(nk, 'apple-user', T0)!.state;
     const realSku = Object.values(SKU_BY_ID).find((k) => k.price.kind === 'real' && !k.requires && !k.random && !k.limit)!;
     const plan = planPaid(s, realSku.sku);
     if ('fail' in plan) throw new Error(plan.fail);

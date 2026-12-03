@@ -21,9 +21,26 @@ declare namespace nkruntime {
     leaderboardCreate(id: string, authoritative: boolean, sortOrder?: 'ascending' | 'descending', operator?: 'best' | 'set' | 'incr' | 'decr', resetSchedule?: string | null, metadata?: Record<string, unknown> | null, enableRanks?: boolean): void;
     leaderboardRecordWrite(id: string, ownerId: string, username?: string, score?: number, subscore?: number, metadata?: Record<string, unknown> | null): LeaderboardRecord;
     leaderboardRecordsList(id: string, ownerIds?: string[] | null, limit?: number, cursor?: string, overrideExpiry?: number): LeaderboardRecordList;
+    leaderboardRecordsHaystack(id: string, ownerId: string, limit: number, cursor?: string, overrideExpiry?: number): LeaderboardRecordList;
+    groupCreate(userId: string, name: string, creatorId?: string | null, lang?: string | null, description?: string | null, avatarURL?: string | null, open?: boolean | null, metadata?: Record<string, unknown> | null, limit?: number | null): Group;
+    groupDelete(groupId: string): void;
+    groupsList(name?: string, langTag?: string, open?: boolean, members?: number, limit?: number, cursor?: string): { groups?: Group[]; cursor?: string };
+    groupsGetId(groupIds: string[]): Group[];
+    groupUserJoin(groupId: string, userId: string, username: string): void;
+    groupUserLeave(groupId: string, userId: string, username: string): void;
+    groupUsersList(groupId: string, limit?: number, state?: number, cursor?: string): { groupUsers?: GroupUser[]; cursor?: string };
+    groupUsersPromote(groupId: string, userIds: string[], callerId?: string): void;
+    userGroupsList(userId: string, limit?: number, state?: number, cursor?: string): { userGroups?: { group: Group; state: number }[]; cursor?: string };
+    channelIdBuild(sender: string, target: string, chanType: number): string;
+    channelMessageSend(channelId: string, content?: Record<string, unknown>, senderId?: string, senderUsername?: string, persist?: boolean): { channelId: string; messageId: string };
+    channelMessagesList(channelId: string, limit?: number, forward?: boolean, cursor?: string): { messages?: ChannelMessage[]; nextCursor?: string; prevCursor?: string };
     purchaseValidateApple(userId: string, receipt: string, persist?: boolean): ValidatePurchaseResponse;
     purchaseValidateGoogle(userId: string, receipt: string, persist?: boolean): ValidatePurchaseResponse;
   }
+  interface Group { id: string; creatorId: string; name: string; description: string; open: boolean; edgeCount: number; maxCount: number; metadata: Record<string, unknown> }
+  interface GroupUser { user: { userId: string; username: string }; state: number }
+  interface ChannelMessage { channelId?: string; messageId?: string; senderId?: string; username?: string; content?: string; createTime?: number }
+  interface StorageObjectList { objects?: StorageObject[]; cursor?: string }
   type RpcFunction = (ctx: Context, logger: Logger, nk: Nakama, payload: string) => string | void;
   interface Initializer { registerRpc(id: string, fn: RpcFunction): void }
 }

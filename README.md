@@ -83,6 +83,7 @@ Optional online mode backed by a [Nakama](https://heroiclabs.com/nakama/) server
 - **Validated input:** every action's arguments are type- and range-checked, so tampered requests are refused.
 - **Receipt-verified purchases:** real-money purchases are checked through Nakama's Apple/Google validation. Receipts are single-use.
 - **Real leaderboards:** global Power and Obelisk rankings across all players.
+- **Multiplayer:** scout and raid real players (the defender is warned ahead), found or join alliances, and chat in world and alliance channels. Chat has a profanity filter, rate limits, report and block buttons, and admin mutes.
 - **Offline fallback:** actions apply instantly and queue while the server is unreachable. Recruits and battles wait for the server's result.
 
 ```bash
@@ -94,7 +95,7 @@ Without a server configured, the game stays single-player and saves on the devic
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request. It typechecks and builds the game, runs the unit tests, the sprite magenta gate and the no-dev-tools bundle check, then builds the server module, starts real Nakama + PostgreSQL in Docker and runs the end-to-end smoke test.
+`.github/workflows/ci.yml` runs on every push and pull request. It typechecks and builds the game, runs the unit tests, the sprite magenta gate and the no-dev-tools bundle check, then builds the server module, starts real Nakama + PostgreSQL in Docker and runs the end-to-end and multiplayer smoke tests.
 
 ## Monetization architecture (`src/monetization/`)
 
@@ -152,7 +153,7 @@ node tools/chroma-key.mjs <file|dir> <outdir> [--tolerance 10] [--opaque 235] [-
 
 ## Not yet built
 
-- Online play covers accounts, saves, purchases and leaderboards. Raids against real players, real alliances and chat aren't built yet: those opponents are still simulated per player.
+- Online play covers accounts, saves, purchases, leaderboards, raids on real players, alliances and chat. Alliance help and rallies between real members are still simulated.
 - Payments use the mock provider until the App Store / Play products and a native billing adapter exist. The server-side receipt checks are ready.
 - Balance numbers are first-pass. They need tuning against real retention and conversion data.
 - Offline builds simulate leaderboards locally. Rally allies, alliance help and PvP opponents are simulated in both modes (`rivals()` in `core/social.ts`).
