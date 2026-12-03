@@ -1,0 +1,236 @@
+[
+  {
+    "file": "archive.png",
+    "in": "256x256",
+    "out": "230x201",
+    "transparentPct": 62,
+    "edgePixels": 3282,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "barracks.png",
+    "in": "256x256",
+    "out": "230x208",
+    "transparentPct": 58.2,
+    "edgePixels": 2312,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "beacon.png",
+    "in": "256x256",
+    "out": "186x232",
+    "transparentPct": 80.6,
+    "edgePixels": 2422,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "beast_crab.png",
+    "in": "256x256",
+    "out": "236x206",
+    "transparentPct": 58.4,
+    "edgePixels": 2919,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "beast_eel.png",
+    "in": "256x256",
+    "out": "256x179",
+    "transparentPct": 79.5,
+    "edgePixels": 715,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "beast_leviathan.png",
+    "in": "256x256",
+    "out": "247x146",
+    "transparentPct": 69.6,
+    "edgePixels": 522,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "foundry.png",
+    "in": "256x256",
+    "out": "226x206",
+    "transparentPct": 65.1,
+    "edgePixels": 2574,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "guardian_colossus.png",
+    "in": "256x256",
+    "out": "236x229",
+    "transparentPct": 48.3,
+    "edgePixels": 2556,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "guardian_sentinel.png",
+    "in": "256x256",
+    "out": "176x216",
+    "transparentPct": 57.4,
+    "edgePixels": 1807,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "habitat.png",
+    "in": "256x256",
+    "out": "226x147",
+    "transparentPct": 65.5,
+    "edgePixels": 2269,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_brack.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_isolde.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_nell.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_okoro.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_tamsin.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "hero_varga.png",
+    "in": "256x256",
+    "out": "206x237",
+    "transparentPct": 50,
+    "edgePixels": 701,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "ironclad.png",
+    "in": "256x256",
+    "out": "190x224",
+    "transparentPct": 58.1,
+    "edgePixels": 1985,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "kelpfarm.png",
+    "in": "256x256",
+    "out": "226x194",
+    "transparentPct": 71.6,
+    "edgePixels": 3045,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "obelisk.png",
+    "in": "256x256",
+    "out": "226x233",
+    "transparentPct": 64.4,
+    "edgePixels": 2625,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "quarry.png",
+    "in": "256x256",
+    "out": "216x192",
+    "transparentPct": 64.5,
+    "edgePixels": 2498,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "rifleman.png",
+    "in": "256x256",
+    "out": "198x210",
+    "transparentPct": 74.6,
+    "edgePixels": 1721,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "sapper.png",
+    "in": "256x256",
+    "out": "243x197",
+    "transparentPct": 59.8,
+    "edgePixels": 2518,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "shrine.png",
+    "in": "256x256",
+    "out": "216x190",
+    "transparentPct": 68.9,
+    "edgePixels": 2196,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "subdock.png",
+    "in": "256x256",
+    "out": "236x182",
+    "transparentPct": 63.4,
+    "edgePixels": 2462,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "vault.png",
+    "in": "256x256",
+    "out": "216x170",
+    "transparentPct": 56.9,
+    "edgePixels": 2037,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  },
+  {
+    "file": "ventrig.png",
+    "in": "256x256",
+    "out": "206x236",
+    "transparentPct": 71,
+    "edgePixels": 4520,
+    "residualKeyPixels": 0,
+    "tintedPixels": 0
+  }
+]

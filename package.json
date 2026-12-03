@@ -1,0 +1,23 @@
+{
+  "name": "abysmal-dominion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Abysmal Dominion — abyssal-trench 4X/SLG strategy: base building, research, squad combat, heroes, PvE expeditions and alliance territory war.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "sprites:placeholder": "node tools/generate-placeholder-sprites.mjs",
+    "sprites:key": "node tools/chroma-key.mjs assets/raw public/sprites --trim --pad 2 --report docs/sprite-report.json",
+    "sprites": "npm run sprites:key"
+  },
+  "devDependencies": {
+    "pngjs": "7.0.0",
+    "typescript": "5.6.3",
+    "vite": "5.4.21",
+    "vitest": "2.1.9"
+  }
+}
