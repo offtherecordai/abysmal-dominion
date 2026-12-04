@@ -49,7 +49,9 @@ export function domeScene(s: GameState, o: SceneOpts): string {
     const st = s.plots[pl.id];
     const isNew = !!o.preview && o.markNew !== false && pl.tier === o.tier.tier && o.tier.tier > 1;
     const b = st.building ?? pl.fixed;
-    const w = (b === 'core' || b === 'magma_core' ? 142 : 108) * pos.s / 10;
+    const bKey = String(b ?? '');
+    const isCenterpiece = bKey === 'core' || bKey === 'magma_core' || bKey === 'obelisk';
+    const w = (isCenterpiece ? 142 : 108) * pos.s / 10;
     const zBase = Math.round(100 + pl.z);
     const style = `left:${(pos.x / 10).toFixed(2)}%;top:${(pos.y / 6.25).toFixed(2)}%;width:${w.toFixed(2)}%;z-index:${zBase}`;
     const sel = o.selectedPlot === pl.id ? ' sel' : '';
