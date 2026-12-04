@@ -12,20 +12,20 @@ export interface ResourceDef {
 
 export const RESOURCES: Record<ResourceId, ResourceDef> = {
   obsidian: {
-    id: 'obsidian', name: 'Obsidian / Coral-Crete', short: 'OBS', color: '#6b5b8c',
-    blurb: 'Volcanic glass and fused coral aggregate. The bulk material of domes, walls and docks.',
+    id: 'obsidian', name: 'Abyssal Ore', short: 'ORE', color: '#8b6bd8',
+    blurb: 'Crushed basalt and pressure-fused ore from the trench floor. The bulk material of domes, hulls and docks.',
   },
   ventgas: {
-    id: 'ventgas', name: 'Vent-Gas / Bitumen', short: 'GAS', color: '#4f8dff',
-    blurb: 'Tapped from hydrothermal fissures. Fuels submersibles, forges and the Magma Core reactor.',
+    id: 'ventgas', name: 'Hydrothermal Gas', short: 'GAS', color: '#4f8dff',
+    blurb: 'Tapped from hydrothermal fissures. Fuels submarines, forges and the Magma Core reactor.',
   },
   rations: {
-    id: 'rations', name: 'Kelp & Pearl Rations', short: 'RAT', color: '#4fae7a',
-    blurb: 'Pressed kelp cakes and pearl-oyster protein. Feeds troops; upkeep scales with army size.',
+    id: 'rations', name: 'Kelp Rations', short: 'KELP', color: '#34d399',
+    blurb: 'Pressed bioluminescent kelp cakes. Feeds the crews; upkeep scales with fleet size.',
   },
   orichalcum: {
-    id: 'orichalcum', name: 'Orichalcum / Brass Alloy', short: 'ORI', color: '#c9d6e3',
-    blurb: 'Relic-grade alloy smelted from ruin salvage. Gates high-tier upgrades, research and gear.',
+    id: 'orichalcum', name: 'Abyssal Alloy', short: 'ALLOY', color: '#c9d6e3',
+    blurb: 'Relic-grade alloy smelted from ruin salvage. Gates high-tier upgrades, research and hero gear.',
   },
 };
 

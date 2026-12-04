@@ -14,7 +14,7 @@ import { SyncEngine } from './net/sync';
 import * as A from './core/actions';
 import { armyPower } from './core/combat';
 import * as E from './core/economy';
-import { expeditionStage } from './data/content';
+import { SEA_MONSTERS, expeditionStage } from './data/content';
 import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { isRecruited, starUpCost } from './core/heroes';
 import * as P from './core/progress';
@@ -31,9 +31,16 @@ import { StoreService } from './monetization/store';
 import type { Board } from './core/social';
 import { tintWarmEmoji } from './ui/html';
 import type { GearSlot } from './data/heroes';
-import { bindSeaMap, locateIntel, mountSeaMap, refreshSeaMap } from './ui/seamap';
+import { bindSeaMap, locateIntel, locateNode, mountSeaMap, refreshSeaMap } from './ui/seamap';
+import { drydockOverlay, medbayOverlay, repairCount } from './ui/fleet';
+import { probeArt } from './ui/art';
+import { fleetHeroes } from './ui/command';
+import type { CovTab } from './ui/expcov';
+import type { DoctrineId } from './data/covenant';
+import { engineeringOverlay } from './ui/engineering';
+import { RESEARCH_BY_ID, type BranchId } from './data/research';
 import {
-  alertRail, allianceView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, barracksView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView, researchView,
+  alertRail, allianceView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView,
   storeView, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
 } from './ui/views';
 
@@ -57,13 +64,28 @@ shop.onEvent((e) => { if (import.meta.env.DEV) console.debug('[store]', e); });
 
 const ui: UiState = {
   tab: (params.get('tab') as Tab) ?? 'base', selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'rory', storeCat: 'all',
-  march: { ironclad: 20, rifleman: 15, sapper: 10 }, marchHero: '', selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10 }, board: 'power',
+  march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10, rally: 1 }, board: 'power',
+  covTab: 'assist', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
   net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, alliances: null, chat: { channel: 'world', messages: [] } } : null,
   forms: { rename: '', alliName: '', alliTag: '', chat: '' },
 };
 
 if (!state.introSeen && !netCfg) { ui.modal = { kind: 'intro' }; state.introSeen = true; }
+
+/** Open Trench Engineering over the Dominion, on the branch of the running project (or the one last viewed). */
+function openEngineering(branch?: BranchId) {
+  const running = state.queues.research ? RESEARCH_BY_ID[state.queues.research.target]?.branch : undefined;
+  ui.tab = 'base'; ui.sheet = false; ui.queuesOpen = false;
+  ui.eng = { branch: branch ?? ui.eng?.branch ?? running ?? 'vent', node: null };
+}
+/** Open the Submarine Drydock or Trench Medbay overlay over the Dominion. */
+function openFleet(view: 'drydock' | 'medbay') {
+  ui.tab = 'base'; ui.sheet = false; ui.queuesOpen = false; ui.eng = null; ui.modal = null;
+  ui.fleet = { view, cls: ui.fleet?.cls ?? 'sapper' };
+}
+if (ui.tab === 'research') openEngineering();
+if ((ui.tab as string) === 'barracks') openFleet('drydock');
 const app = document.getElementById('app')!;
 let toastTimer = 0;
 function toast(msg: string, err = false) {
@@ -190,6 +212,8 @@ function render() {
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => scrollMemo.set(el.dataset.keep!, { l: el.scrollLeft, t: el.scrollTop }));
   popQueuedOffer();
   const badges = badgeCounts();
+  if (ui.tab === 'research') openEngineering();
+  if (ui.tab === 'barracks') openFleet('drydock');
   let main = '';
   switch (ui.tab) {
     case 'base': main = baseView(state, ui, badges); break;
@@ -197,8 +221,6 @@ function render() {
     case 'events': main = eventsView(state, ui); break;
     case 'expedition': main = expeditionView(state, ui); break;
     case 'heroes': main = heroesView(state, ui); break;
-    case 'barracks': main = barracksView(state, ui); break;
-    case 'research': main = researchView(state, ui); break;
     case 'map': main = mapView(state, ui); break;
     case 'alliance': main = allianceView(state, ui); break;
     case 'raids': main = raidsView(state, ui); break;
@@ -211,7 +233,7 @@ function render() {
   const withQueues = ui.tab === 'base' || ui.tab === 'map';
   app.innerHTML = `${hudTop(state, ui)}
     <div class="screen-wrap tab-${ui.tab}"><main class="screen screen-${ui.tab}">${main}</main>
-      ${alertRail(state, ui)}${ui.sheet && ui.tab === 'base' ? '' : questPill(state, ui)}${withQueues ? queuesDrawer(state, ui) : ''}</div>
+      ${alertRail(state, ui)}${(ui.sheet || ui.eng || ui.fleet) && ui.tab === 'base' ? '' : questPill(state, ui)}${withQueues && !ui.fleet ? queuesDrawer(state, ui) : ''}${ui.tab === 'base' ? engineeringOverlay(state, ui.eng) : ''}${ui.tab === 'base' && ui.fleet ? (ui.fleet.view === 'drydock' ? drydockOverlay(state, ui.fleet, ui.trainCount) : medbayOverlay(state, ui.repairN)) : ''}</div>
     ${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
   tintWarmEmoji(app);
   // Building sheet: leave room to pan the city's bottom row clear of it (set before scroll positions are restored).
@@ -277,12 +299,15 @@ function persist() {
   try { store?.set(WALL_KEY, String(Date.now())); } catch { /* ignore */ }
 }
 
+/** The fleet the composer describes: the clamped squad and the picked heroes still in port. */
+const fleetArgs = () => [sanitizeSquad(state, clampSquad(state, ui.march)), fleetHeroes(state, ui.marchHeroes)] as const;
 async function launch(target: { type: 'monster' | 'tile'; id: string }) {
-  const r = await exec('march', target.type, target.id, sanitizeSquad(state, clampSquad(state, ui.march)), ui.marchHero || '');
-  result(r, 'March launched');
-  if (r.ok) ui.marchHero = '';
+  const rally = target.type === 'monster' && SEA_MONSTERS.find((b) => b.id === target.id)?.rally;
+  const r = await exec('march', target.type, target.id, ...fleetArgs());
+  result(r, rally ? '📯 Rally gathering: members have 5 minutes to join' : 'Fleet launched');
+  if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; }
 }
-const battle = (r: CommandResult) => { if (!r.ok) toast(r.reason ?? 'Not possible', true); else { ui.modal = { kind: 'report' }; play(r.won ? 'win' : 'lose'); } };
+const battle = (r: CommandResult) => { if (!r.ok) toast(r.reason ?? 'Not possible', true); else { ui.modal = { kind: 'report' }; play(r.won ? 'win' : 'lose'); void exec('reportsread'); } };
 const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { if (r.ok) play('coin'); toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${r.reason === 'insufficient_gems' ? 'not enough Crystals' : (r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok; };
 
 app.addEventListener('click', async (ev) => {
@@ -296,18 +321,75 @@ app.addEventListener('click', async (ev) => {
   const SFX: Record<string, Sfx> = { build: 'build', buildnew: 'build', research: 'build', train: 'build', claimquest: 'claim', chapterchest: 'complete', claimdaily: 'claim', dailymilestone: 'claim', claimlogin: 'claim', supply: 'claim', eventclaim: 'claim', claimidle: 'claim', claimcard: 'claim', passclaim: 'claim', beaconfree: 'claim' };
   play(SFX[act] ?? 'click');
   switch (act) {
-    case 'tab': ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'alliance') { void refreshBoard(); void loadAlliances().then(loadChat); } if (v === 'raids') void loadTargets(); break;
+    case 'tab': if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'alliance') { void refreshBoard(); void loadAlliances().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
     case 'skip': if (ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
-    case 'selplot': if (cityDragged) break; ui.selectedPlot = v; ui.sheet = true; ui.queuesOpen = false; break;
-    case 'selplotgo': ui.tab = 'base'; if (PLOT_BY_ID[v]) { ui.selectedPlot = v; ui.sheet = true; } centerCityOn = PLOT_BY_ID[v] ? v : null; break;
+    case 'selplot': {
+      if (cityDragged) break;
+      // A built Research Archive opens Trench Engineering directly; its upgrade sheet is one tap away (▲ Archive).
+      const st = state.plots[v], b = st?.building ?? PLOT_BY_ID[v]?.fixed;
+      if (b === 'archive' && E.level(state, 'archive') > 0) { openEngineering(); break; }
+      // The Submarine Drydock and Trench Medbay open their fleet overlays (▲ Upgrade in the overlay opens this sheet).
+      if (b === 'barracks' && E.level(state, 'barracks') > 0) { openFleet('drydock'); break; }
+      if (b === 'dome' && E.level(state, 'dome') > 0) { openFleet('medbay'); break; }
+      ui.selectedPlot = v; ui.sheet = true; ui.queuesOpen = false; break;
+    }
+    case 'engbranch': if (ui.eng) ui.eng = { branch: v as BranchId, node: null }; break;
+    case 'engnode': if (ui.eng) ui.eng = { branch: (el.dataset.b as BranchId | undefined) ?? (v ? RESEARCH_BY_ID[v]?.branch : undefined) ?? ui.eng.branch, node: v || null }; break;
+    case 'engclose': ui.eng = null; break;
+    case 'engarchive': ui.eng = null; ui.tab = 'base'; ui.selectedPlot = 'p_archive'; ui.sheet = true; centerCityOn = 'p_archive'; break;
+    case 'selplotgo': ui.eng = null; ui.tab = 'base'; if (PLOT_BY_ID[v]) { ui.selectedPlot = v; ui.sheet = true; } centerCityOn = PLOT_BY_ID[v] ? v : null; break;
     case 'closesheet': ui.sheet = false; break;
+    case 'openfleet': openFleet(v === 'medbay' ? 'medbay' : 'drydock'); break;
+    case 'openmedbay': openFleet('medbay'); break;
+    case 'fleetclose': ui.fleet = null; break;
+    case 'fleetcls': if (ui.fleet) ui.fleet = { ...ui.fleet, cls: v as TroopClass }; break;
+    case 'fleetupgrade': ui.fleet = null; ui.tab = 'base'; if (PLOT_BY_ID[v]) { ui.selectedPlot = v; ui.sheet = true; centerCityOn = v; } break;
+    case 'repair': { const n = repairCount(state, ui.repairN); result(await exec('repair', A.repairBatch(state.wounded, n)), `✚ Repairing ${n} subs`); break; }
+    case 'instantrepair': { const n = repairCount(state, ui.repairN); result(await exec('instantrepair', A.repairBatch(state.wounded, n)), `✚ ${n} subs back in service`); break; }
+    case 'reports': ui.modal = { kind: 'reports' }; render(); void exec('reportsread'); return;
+    case 'reportview': ui.modal = { kind: 'reportview', id: v }; void exec('reportsread'); break;
+    case 'marchhero': {
+      const i = ui.marchHeroes.indexOf(v);
+      if (i >= 0) ui.marchHeroes.splice(i, 1); else if (ui.marchHeroes.length < 3) ui.marchHeroes.push(v); else toast('A fleet sails with up to 3 heroes', true);
+      break;
+    }
+    case 'locatenode': ui.mapPanel = null; ui.selectedTile = `node:${v}`; locateNode(state, v); break;
+    case 'gather': { const r = await exec('gather', v, ...fleetArgs()); result(r, '⛏ Gathering fleet sent'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
+    case 'herogrid': ui.heroDetail = false; break;
+    case 'gearunequip': result(await exec('gearunequip', v, el.dataset.slot), 'Moved to the Armory'); break;
+    case 'gearequip': { const r = await exec('gearequip', v, el.dataset.item); result(r, 'Equipped'); if (r.ok) ui.modal = null; break; }
+    case 'pbspeed': if (ui.modal?.kind === 'playback') ui.modal = { ...ui.modal, speed: Number(v) || 1 }; break;
+    case 'pbskip': if (ui.modal?.kind === 'playback') { const r = state.reports.find((x) => x.id === (ui.modal as { id: string }).id); ui.modal = { ...ui.modal, round: r?.battle.rounds.length ?? 99 }; if (r) play(r.won ? 'win' : 'lose'); } break;
+    case 'vanpicker': ui.modal = { kind: 'vanguard' }; break;
+    case 'vanpick': {
+      const cur = [...A.vanguard(state)], i = cur.indexOf(v);
+      if (i >= 0) cur.splice(i, 1); else if (cur.length < 3) cur.push(v); else { toast('The vanguard holds 3 heroes', true); break; }
+      result(await exec('vanguard', cur));
+      break;
+    }
+    case 'covjoin': result(await exec('covjoin', v), `Welcome to the Covenant!`); break;
+    case 'covfound': { const r = await exec('covfound', ui.forms.alliName, ui.forms.alliTag); result(r, 'Covenant founded!'); if (r.ok) { ui.forms.alliName = ''; ui.forms.alliTag = ''; } break; }
+    case 'covleave': if (confirm('Leave your Covenant? Doctrine bonuses stop applying.')) result(await exec('covleave'), 'You left the Covenant'); break;
+    case 'covtab': ui.covTab = v as CovTab; ui.rallyJoin = null; forgetPaneScroll(); break;
+    case 'covdoc': ui.covDoctrine = v as DoctrineId; break;
+    case 'assistall': {
+      const r = await exec('assistall');
+      if (!r.ok) toast(r.reason ?? 'Nothing to assist', true);
+      else { const [n, sec] = (r.name ?? '0:0').split(':').map(Number); toast(`🤝 Assisted ${n} member${n === 1 ? '' : 's'} · ${fmtTime(sec)} shaved · +${n * 3} Honor`); }
+      break;
+    }
+    case 'donate': result(await exec('donate', v, el.dataset.p), 'Donated to the Doctrine'); break;
+    case 'rallypick': ui.rallyJoin = v || null; break;
+    case 'rallyjoin': { const r = await exec('rallyjoin', v, ...fleetArgs()); result(r, '📯 Joined the rally'); if (r.ok) { ui.rallyJoin = null; ui.marchHeroes = []; } break; }
+    case 'rallycancel': result(await exec('rallycancel', v), 'Rally called off'); break;
+    case 'startrally': ui.tab = 'map'; ui.mapPanel = 'hunts'; ui.selectedTile = null; break;
     case 'queues': ui.queuesOpen = !ui.queuesOpen; break;
     case 'motd': ui.motdOpen = !ui.motdOpen; break;
     case 'mappanel': ui.mapPanel = v === 'hunts' ? 'hunts' : null; if (v) ui.selectedTile = null; break;
     case 'questgo': {
       const st = P.TUTORIAL[state.tutorial.step];
-      if (st) { ui.tab = st.tab as Tab; ui.queuesOpen = false; ui.mapPanel = null; forgetPaneScroll(); if (st.target.startsWith('build-')) { ui.selectedPlot = st.target.slice(6); ui.sheet = true; centerCityOn = ui.selectedPlot; } else ui.sheet = false; }
+      if (st) { ui.eng = null; ui.tab = st.tab as Tab; ui.queuesOpen = false; ui.mapPanel = null; forgetPaneScroll(); if (st.target.startsWith('build-')) { ui.selectedPlot = st.target.slice(6); ui.sheet = true; centerCityOn = ui.selectedPlot; } else ui.sheet = false; }
       break;
     }
     case 'build': result(await exec('build', v)); break;
@@ -332,7 +414,7 @@ app.addEventListener('click', async (ev) => {
     // Sonar Radar: opening it marks the contacts as seen (the NEW labels show on this first view).
     case 'radar': ui.modal = { kind: 'radar' }; render(); void exec('intelseen'); return;
     case 'intellocate': ui.modal = null; ui.tab = 'map'; ui.selectedTile = `intel:${v}`; locateIntel(state, v); break;
-    case 'inteldispatch': { const r = await exec('inteldispatch', v, sanitizeSquad(state, clampSquad(state, ui.march)), ui.marchHero || ''); result(r, 'Dispatched: the sub is on its way'); if (r.ok) ui.marchHero = ''; break; }
+    case 'inteldispatch': { const r = await exec('inteldispatch', v, ...fleetArgs()); result(r, 'Dispatched: the fleet is on its way'); if (r.ok) ui.marchHeroes = []; break; }
     case 'intelclaim': {
       const before = state.intel.level, r = await exec('intelclaim', v);
       result(r, state.intel.level > before ? `📡 Intel reward claimed · Radar Array Lv. ${state.intel.level}! +1 Sonar Beacon` : '📡 Intel reward claimed');
@@ -347,7 +429,7 @@ app.addEventListener('click', async (ev) => {
     case 'claimcard': result(await exec('claimcard', v), 'Supply card claimed'); break;
     case 'passclaim': result(await exec('passclaim', Number(v), el.dataset.track), 'Reward claimed'); break;
     case 'equipskin': result(await exec('equipskin', v), 'Dome skin equipped'); break;
-    case 'selhero': ui.selectedHero = v; break;
+    case 'selhero': ui.selectedHero = v; ui.heroDetail = true; break;
     case 'recruit': {
       const r = await exec('recruit', v, Number(el.dataset.n ?? 1));
       const results = r.recruits ?? [];
@@ -356,10 +438,10 @@ app.addEventListener('click', async (ev) => {
     }
     case 'beaconfree': if ((await exec('beaconfree')).ok) toast('Free Silver Key claimed'); break;
     case 'herostar': result(await exec('herostar', v)); break;
-    case 'herolevel': result(await exec('herolevel', v)); break;
+    case 'herolevel': { const r = await exec('herolevel', v, Number(el.dataset.n || 1)); result(r, r.ok ? `Level ${r.name ?? ''}` : undefined); break; }
     case 'skillup': result(await exec('skillup', v, Number(el.dataset.i))); break;
     case 'gearopen': ui.modal = { kind: 'gear', heroId: v, slot: el.dataset.slot as GearSlot }; break;
-    case 'gear': { const r = await exec('gear', v, el.dataset.slot, Number(el.dataset.n || 1)); toast(r.ok ? `Enhanced ${r.name ?? ''}`.trim() : r.reason ?? 'Not enough Orichalcum', !r.ok); break; }
+    case 'gear': { const r = await exec('gear', v, el.dataset.slot, Number(el.dataset.n || 1)); toast(r.ok ? `Enhanced ${r.name ?? ''}`.trim() : r.reason ?? 'Not enough Ore, Gas or Alloy', !r.ok); break; }
     case 'gearstar': { const r = await exec('gearstar', v, el.dataset.slot); toast(r.ok ? '★ Mastery star reforged' : r.reason ?? 'Not enough Essence Stones', !r.ok); break; }
     case 'claimquest': if ((await exec('claimquest', v)).ok) toast('Quest reward claimed'); break;
     case 'chapterchest': if ((await exec('chapterchest')).ok) toast('Chapter chest opened!'); break;
@@ -370,7 +452,11 @@ app.addEventListener('click', async (ev) => {
     case 'supply': if ((await exec('supply')).ok) toast('Supply drop opened'); break;
     case 'eventclaim': if ((await exec('eventclaim', v, Number(el.dataset.i))).ok) toast('Event reward claimed'); break;
     case 'bounty': battle(await exec('bounty', v)); break;
-    case 'expfight': battle(await exec('expfight')); break;
+    case 'expfight': {
+      const r = await exec('expfight');
+      if (!r.ok) toast(r.reason ?? 'Not possible', true); else if (r.name) { ui.modal = { kind: 'playback', id: r.name, round: 0, speed: 1 }; pbLast = performance.now(); void exec('reportsread'); }
+      break;
+    }
     case 'claimidle': if ((await exec('claimidle')).ok) toast('Idle loot collected'); break;
     case 'arena': battle(await exec('arena', Number(v))); break;
     case 'board': ui.board = v as Board; void refreshBoard(); break;
@@ -379,7 +465,7 @@ app.addEventListener('click', async (ev) => {
     case 'attacktile': await launch({ type: 'tile', id: v }); break;
     case 'seltarget': ui.selectedTarget = v; break;
     case 'scout': result(await exec('scout', v), 'Scout report in'); break;
-    case 'raid': { const r = await exec('raid', v, sanitizeSquad(state, clampSquad(state, ui.march)), ui.marchHero || ''); result(r, 'Raid launched'); if (r.ok) ui.marchHero = ''; break; }
+    case 'raid': { const [q, hs] = fleetArgs(); const r = await exec('raid', v, q, hs[0] ?? ''); result(r, 'Raid launched'); if (r.ok) ui.marchHeroes = []; break; }
     case 'refreshtargets': await loadTargets(); break;
     case 'scoutreal': {
       const r = await net<Res & { intel?: Intel }>('ad_scout', { target: v });
@@ -387,8 +473,9 @@ app.addEventListener('click', async (ev) => {
       break;
     }
     case 'raidreal': {
-      const r = await net<Res>('ad_raid', { target: v, squad: sanitizeSquad(state, clampSquad(state, ui.march)), hero: ui.marchHero || '' });
-      if (r?.result?.ok) { toast('Raid launched — they have been warned'); ui.marchHero = ''; play('alarm'); void loadTargets(); } else if (r) toast(r.result?.reason ?? 'Raid failed', true);
+      const [q, hs] = fleetArgs();
+      const r = await net<Res>('ad_raid', { target: v, squad: q, hero: hs[0] ?? '' });
+      if (r?.result?.ok) { toast('Raid launched — they have been warned'); ui.marchHeroes = []; play('alarm'); void loadTargets(); } else if (r) toast(r.result?.reason ?? 'Raid failed', true);
       break;
     }
     case 'allicreate': await alliAction('ad_alliance_create', { name: ui.forms.alliName, tag: ui.forms.alliTag }, 'Covenant founded!'); break;
@@ -405,9 +492,13 @@ app.addEventListener('click', async (ev) => {
     case 'rename': { const r = await exec('rename', ui.forms.rename || state.commander); result(r, `You are now ${state.commander}`); if (r.ok) ui.forms.rename = ''; break; }
     case 'relocate': result(await exec('relocate', v || ''), 'Dome relocated'); break;
     case 'marchauto': {
-      const cap = A.marchCapacity(state, ui.marchHero || null); const total = TROOP_CLASSES.reduce((a, c) => a + state.troops[c], 0) || 1;
-      for (const c of TROOP_CLASSES) ui.march[c] = Math.floor((state.troops[c] / total) * Math.min(cap, total));
-      ui.marchHero = A.bestHero(state) && !A.heroBusy(state, A.bestHero(state)!) ? A.bestHero(state)! : '';
+      ui.marchHeroes = A.bestHeroes(state, 3);
+      const rallyNeed = v === 'rally' && state.troops.rally > 0 ? 1 : 0;
+      const base = { ironclad: 0, rifleman: 0, sapper: 0, rally: rallyNeed } as typeof ui.march;
+      const cap = A.marchCapacity(state, ui.marchHeroes, base);
+      const total = TROOP_CLASSES.reduce((a, c) => a + state.troops[c] - (c === 'rally' ? rallyNeed : 0), 0) || 1;
+      const room = Math.max(0, Math.min(cap - rallyNeed, total));
+      for (const c of TROOP_CLASSES) ui.march[c] = (c === 'rally' ? rallyNeed : 0) + Math.floor(((state.troops[c] - (c === 'rally' ? rallyNeed : 0)) / total) * room);
       break;
     }
   }
@@ -422,7 +513,7 @@ app.addEventListener('input', (ev) => {
   if (!kind) return;
   if (kind === 'train') ui.trainCount[el.dataset.v!] = Number(el.value);
   if (kind === 'march') ui.march[el.dataset.v as TroopClass] = Number(el.value);
-  if (kind === 'marchhero') ui.marchHero = el.value;
+  if (kind === 'repair') ui.repairN = Number(el.value);
   if (kind === 'sfx') setAudio({ sfx: (el as HTMLInputElement).checked });
   if (kind === 'music') setAudio({ music: (el as HTMLInputElement).checked });
   if (kind === 'notify') void enableNotifications((el as HTMLInputElement).checked).then((on) => { (el as HTMLInputElement).checked = on; if (!on) toast('Notifications are blocked in this browser', true); });
@@ -439,10 +530,16 @@ app.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && el.dataset.input === 'f-chat') { ev.preventDefault(); void sendChat(); }
 });
 
+let pbLast = 0;
 let last = performance.now(), lastSave = 0, lastRender = 0, lastHeardLog = state.now, lastChatPoll = 0, lastTargetsPoll = 0;
 function loop(now: number) {
   const dt = Math.min(5000, now - last);
   last = now;
+  // Expedition battle playback: one round every 0.9s at ×1.
+  if (ui.modal?.kind === 'playback') {
+    const m = ui.modal, r = state.reports.find((x) => x.id === m.id), total = r?.battle.rounds.length ?? 0;
+    if (r && m.round < total && now - pbLast >= 900 / m.speed) { pbLast = now; ui.modal = { ...m, round: m.round + 1 }; if (m.round + 1 >= total) play(r.won ? 'win' : 'lose'); render(); }
+  }
   const prev = state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
   const events = advance(state, state.now + dt * ui.timeScale);
   sync?.tick(Date.now());
@@ -452,7 +549,7 @@ function loop(now: number) {
     const l = state.log[i];
     if (l.at <= lastHeardLog) continue;
     if (/marching on your dome|Abyssal Surge hits|Cold Current/i.test(l.text)) play('alarm');
-    else if (/reached Lv|ready\.|Research complete|research complete/i.test(l.text)) play('complete');
+    else if (/reached Lv|ready\.|Engineering complete|research complete/i.test(l.text)) play('complete');
   }
   lastHeardLog = state.log[0]?.at ?? lastHeardLog;
   const changed = prev !== state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
@@ -476,6 +573,7 @@ bindSeaMap(app, () => state, () => ui.timeScale, {
     return true;
   },
 });
+probeArt(render);
 render();
 requestAnimationFrame(loop);
 void loadLiveOps(state).then((ok) => { if (ok) render(); });

@@ -11,7 +11,7 @@ const BOSSES = ['Lantern-Eel Matriarch', 'Brine-Shell Colossus', 'Abyssal Sentin
 export function expeditionStage(n: number): ExpeditionStage {
   const boss = n % 5 === 0;
   const p = 30 * Math.pow(1.17, n - 1) * (boss ? 1.6 : 1);
-  const enemy: Squad = { ironclad: Math.round(p * 0.4), rifleman: Math.round(p * 0.35), sapper: Math.round(p * 0.25) };
+  const enemy: Squad = { ironclad: Math.round(p * 0.4), rifleman: Math.round(p * 0.35), sapper: Math.round(p * 0.25), rally: 0 };
   const tier = Math.min(5, 1 + Math.floor(n / 12));
   const firstClear: Grant[] = boss
     ? [{ type: 'gems', amount: 60 + n * 4 }, { type: n % 10 === 0 ? 'goldKeys' : 'silverKeys', amount: 1 }, { type: 'heroShards', heroId: 'universal', amount: 3 + Math.floor(n / 10) }]
@@ -28,19 +28,19 @@ export const IDLE_CAP_HOURS = 12;
 // ---------------- Leviathans (solo hunts) & Trench Krakens (rallies) ----------------
 export interface SeaMonsterDef { id: string; name: string; kind: 'monster' | 'guardian'; level: number; enemy: Squad; tier: number; stamina: number; rally: boolean; reward: Grant[]; sprite: string }
 export const SEA_MONSTERS: SeaMonsterDef[] = [
-  { id: 'eel1', name: 'Lantern Eel Shoal', kind: 'monster', level: 1, enemy: { ironclad: 0, rifleman: 22, sapper: 26 }, tier: 1, stamina: 8, rally: false,
+  { id: 'eel1', name: 'Lantern Eel Shoal', kind: 'monster', level: 1, enemy: { ironclad: 0, rifleman: 22, sapper: 26, rally: 0 }, tier: 1, stamina: 8, rally: false,
     reward: [{ type: 'resources', bag: { rations: 900, ventgas: 500 } }, { type: 'relicEssence', amount: 1 }], sprite: 'beast_eel' },
-  { id: 'crab3', name: 'Brine-Shell Crab', kind: 'monster', level: 3, enemy: { ironclad: 80, rifleman: 14, sapper: 12 }, tier: 1, stamina: 10, rally: false,
-    reward: [{ type: 'resources', bag: { obsidian: 2500, orichalcum: 120 } }, { type: 'relicEssence', amount: 2 }], sprite: 'beast_crab' },
-  { id: 'angler4', name: 'Abyssal Angler', kind: 'monster', level: 4, enemy: { ironclad: 40, rifleman: 70, sapper: 60 }, tier: 1, stamina: 10, rally: false,
-    reward: [{ type: 'resources', bag: { ventgas: 4000, rations: 3000, orichalcum: 250 } }, { type: 'relicEssence', amount: 3 }], sprite: 'beast_angler' },
-  { id: 'wyrm5', name: 'Vent-Crawler Wyrm', kind: 'monster', level: 5, enemy: { ironclad: 120, rifleman: 70, sapper: 100 }, tier: 2, stamina: 11, rally: false,
-    reward: [{ type: 'resources', bag: { ventgas: 6000, obsidian: 3000, orichalcum: 400 } }, { type: 'skillManuals', amount: 1 }, { type: 'relicEssence', amount: 5 }], sprite: 'beast_wyrm' },
-  { id: 'lev6', name: 'Trench Hydra', kind: 'monster', level: 6, enemy: { ironclad: 200, rifleman: 160, sapper: 150 }, tier: 2, stamina: 12, rally: false,
+  { id: 'crab3', name: 'Brine-Shell Crab', kind: 'monster', level: 3, enemy: { ironclad: 80, rifleman: 14, sapper: 12, rally: 0 }, tier: 1, stamina: 10, rally: false,
+    reward: [{ type: 'resources', bag: { obsidian: 2500, orichalcum: 120 } }, { type: 'relicEssence', amount: 2 }], sprite: 'map/beast_crab.png' },
+  { id: 'angler4', name: 'Abyssal Angler', kind: 'monster', level: 4, enemy: { ironclad: 40, rifleman: 70, sapper: 60, rally: 0 }, tier: 1, stamina: 10, rally: false,
+    reward: [{ type: 'resources', bag: { ventgas: 4000, rations: 3000, orichalcum: 250 } }, { type: 'relicEssence', amount: 3 }], sprite: 'map/beast_angler.png' },
+  { id: 'wyrm5', name: 'Vent-Crawler Wyrm', kind: 'monster', level: 5, enemy: { ironclad: 120, rifleman: 70, sapper: 100, rally: 0 }, tier: 2, stamina: 11, rally: false,
+    reward: [{ type: 'resources', bag: { ventgas: 6000, obsidian: 3000, orichalcum: 400 } }, { type: 'skillManuals', amount: 1 }, { type: 'relicEssence', amount: 5 }], sprite: 'map/beast_wyrm.png' },
+  { id: 'lev6', name: 'Trench Hydra', kind: 'monster', level: 6, enemy: { ironclad: 200, rifleman: 160, sapper: 150, rally: 0 }, tier: 2, stamina: 12, rally: false,
     reward: [{ type: 'resources', bag: { obsidian: 8000, ventgas: 8000, orichalcum: 600 } }, { type: 'skillManuals', amount: 3 }, { type: 'relicEssence', amount: 8 }], sprite: 'beast_leviathan' },
-  { id: 'sentinel', name: 'Abyssal Sentinel', kind: 'guardian', level: 8, enemy: { ironclad: 600, rifleman: 420, sapper: 300 }, tier: 2, stamina: 15, rally: true,
+  { id: 'sentinel', name: 'Abyssal Sentinel', kind: 'guardian', level: 8, enemy: { ironclad: 600, rifleman: 420, sapper: 300, rally: 0 }, tier: 2, stamina: 15, rally: true,
     reward: [{ type: 'relicEssence', amount: 20 }, { type: 'heroShards', heroId: 'universal', amount: 8 }, { type: 'silverKeys', amount: 2 }], sprite: 'guardian_sentinel' },
-  { id: 'colossus', name: 'Trench Colossus', kind: 'guardian', level: 12, enemy: { ironclad: 1600, rifleman: 1200, sapper: 1000 }, tier: 3, stamina: 15, rally: true,
+  { id: 'colossus', name: 'Trench Colossus', kind: 'guardian', level: 12, enemy: { ironclad: 1600, rifleman: 1200, sapper: 1000, rally: 0 }, tier: 3, stamina: 15, rally: true,
     reward: [{ type: 'relicEssence', amount: 60 }, { type: 'goldKeys', amount: 1 }, { type: 'skillManuals', amount: 10 }], sprite: 'guardian_colossus' },
 ];
 
@@ -55,7 +55,7 @@ export function bountiesFor(windowIndex: number, kind: '8h' | '24h', power: numb
     const per = scale / 75;
     return {
       id: `${kind}-${windowIndex}-${i}`, window: kind, name: BOUNTY_TARGETS[seed % BOUNTY_TARGETS.length] + (kind === '24h' ? ' (Elite)' : ''),
-      enemy: { ironclad: Math.round(per * 0.4), rifleman: Math.round(per * 0.35), sapper: Math.round(per * 0.25) }, tier: 1, stamina: kind === '24h' ? 20 : 10,
+      enemy: { ironclad: Math.round(per * 0.4), rifleman: Math.round(per * 0.35), sapper: Math.round(per * 0.25), rally: 0 }, tier: 1, stamina: kind === '24h' ? 20 : 10,
       reward: kind === '24h'
         ? [{ type: 'gems', amount: 120 }, { type: 'goldKeys', amount: 1 }, { type: 'speedupMinutes', amount: 60 }]
         : [{ type: 'gems', amount: 20 + i * 15 }, { type: 'resources', bag: { orichalcum: 150 + i * 120 } }, { type: 'speedupMinutes', amount: 15 }],
@@ -87,21 +87,21 @@ export const CHAPTERS: ChapterDef[] = [
   { n: 1, lore: 'The Magma Core wakes. Without its heat the bathysphere will freeze before the next current.', title: 'Ignition', chest: [{ type: 'gems', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
     q('c1a', 'Upgrade the Magma Core to Lv 2', { kind: 'obelisk', level: 2 }, [{ type: 'speedupMinutes', amount: 15 }]),
     q('c1b', 'Upgrade the Magma Furnace to Lv 2', { kind: 'building', building: 'furnace', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
-    q('c1c', 'Train 40 troops', { kind: 'stat', stat: 'troopsTrained', count: 40 }, [{ type: 'resources', bag: { rations: 1500 } }]),
+    q('c1c', 'Commission 40 submarines', { kind: 'stat', stat: 'troopsTrained', count: 40 }, [{ type: 'resources', bag: { rations: 1500 } }]),
     q('c1d', 'Clear Expedition stage 2', { kind: 'stage', stage: 2 }, [{ type: 'silverKeys', amount: 1 }]),
     q('c1e', 'Recruit a hero', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'gems', amount: 50 }]),
   ] },
   { n: 2, lore: 'Feral things stir in the trench, drawn by the glow. The dome must hold.', title: 'Holding the Line', chest: [{ type: 'gems', amount: 300 }, { type: 'goldKeys', amount: 1 }, { type: 'speedupMinutes', amount: 120 }], quests: [
     q('c2a', 'Upgrade the Magma Core to Lv 5', { kind: 'obelisk', level: 5 }, [{ type: 'speedupMinutes', amount: 60 }]),
-    q('c2b', 'Build an Orichalcum Foundry', { kind: 'building', building: 'foundry', level: 1 }, [{ type: 'resources', bag: { orichalcum: 400 } }]),
+    q('c2b', 'Build an Abyssal Alloy Foundry', { kind: 'building', building: 'foundry', level: 1 }, [{ type: 'resources', bag: { orichalcum: 400 } }]),
     q('c2c', 'Defeat 3 Leviathans', { kind: 'stat', stat: 'monstersKilled', count: 3 }, [{ type: 'stamina', amount: 30 }]),
     q('c2d', 'Clear Expedition stage 5 (boss)', { kind: 'stage', stage: 5 }, [{ type: 'gems', amount: 80 }]),
     q('c2e', 'Request Covenant Help 2 times', { kind: 'stat', stat: 'helpsRequested', count: 2 }, [{ type: 'speedupMinutes', amount: 30 }]),
   ] },
   { n: 3, lore: 'The salvage holds. Brass ribs rise around you, and the old glyphs on the Magma Core begin to answer.', title: 'Brass Horizon', chest: [{ type: 'gems', amount: 500 }, { type: 'goldKeys', amount: 2 }, { type: 'relicEssence', amount: 20 }], quests: [
     q('c3a', 'Reach Dome Tier 2 (Magma Core Lv 6)', { kind: 'obelisk', level: 6 }, [{ type: 'speedupMinutes', amount: 120 }]),
-    q('c3b', 'Build the Tide Archive', { kind: 'building', building: 'archive', level: 1 }, [{ type: 'resources', bag: { orichalcum: 600 } }]),
-    q('c3c', 'Complete 3 research', { kind: 'stat', stat: 'researchCompleted', count: 3 }, [{ type: 'skillManuals', amount: 5 }]),
+    q('c3b', 'Build the Research Archive', { kind: 'building', building: 'archive', level: 1 }, [{ type: 'resources', bag: { orichalcum: 600 } }]),
+    q('c3c', 'Complete 3 Trench Engineering projects', { kind: 'stat', stat: 'researchCompleted', count: 3 }, [{ type: 'skillManuals', amount: 5 }]),
     q('c3d', 'Ascend any hero to 2★', { kind: 'heroStars', stars: 2 }, [{ type: 'heroShards', heroId: 'universal', amount: 10 }]),
     q('c3e', 'Win 2 Arena battles', { kind: 'stat', stat: 'arenaWins', count: 2 }, [{ type: 'gems', amount: 100 }]),
     q('c3f', 'Join a Trench Kraken rally', { kind: 'stat', stat: 'rallies', count: 1 }, [{ type: 'relicEssence', amount: 10 }]),
@@ -131,7 +131,7 @@ export const CHAPTERS: ChapterDef[] = [
     q('c7d', 'Clear Expedition stage 40', { kind: 'stage', stage: 40 }, [{ type: 'goldKeys', amount: 2 }]),
   ] },
   { n: 8, lore: 'Every legion in the trench answers to steel and numbers. Yours must answer to both.', title: 'Iron Tide', chest: [{ type: 'gems', amount: 1800 }, { type: 'goldKeys', amount: 4 }], quests: [
-    q('c8a', 'Train 5,000 troops', { kind: 'stat', stat: 'troopsTrained', count: 5000 }, [{ type: 'speedupMinutes', amount: 720 }]),
+    q('c8a', 'Commission 5,000 submarines', { kind: 'stat', stat: 'troopsTrained', count: 5000 }, [{ type: 'speedupMinutes', amount: 720 }]),
     q('c8b', 'Win 15 raids', { kind: 'stat', stat: 'raidsWon', count: 15 }, [{ type: 'shield', hours: 24 }]),
     q('c8c', 'Win 20 Arena battles', { kind: 'stat', stat: 'arenaWins', count: 20 }, [{ type: 'gems', amount: 500 }]),
     q('c8d', 'Reach 400,000 power', { kind: 'power', power: 400000 }, [{ type: 'relicEssence', amount: 120 }]),
@@ -159,7 +159,7 @@ export const INTRO_LORE = [
 export interface DailyDef { id: string; text: string; stat: StatKey; count: number; points: number }
 export const DAILY_QUESTS: DailyDef[] = [
   { id: 'd_build', text: 'Complete 2 constructions', stat: 'buildsCompleted', count: 2, points: 20 },
-  { id: 'd_train', text: 'Train 50 troops', stat: 'troopsTrained', count: 50, points: 20 },
+  { id: 'd_train', text: 'Commission 50 submarines', stat: 'troopsTrained', count: 50, points: 20 },
   { id: 'd_monster', text: 'Defeat 2 Leviathans', stat: 'monstersKilled', count: 2, points: 20 },
   { id: 'd_stamina', text: 'Spend 40 stamina', stat: 'staminaSpent', count: 40, points: 20 },
   { id: 'd_recruit', text: 'Recruit 1 hero', stat: 'recruits', count: 1, points: 10 },
@@ -179,11 +179,11 @@ export const DAILY_MILESTONES: { points: number; reward: Grant[] }[] = [
 export type EventId = 'trench_kill' | 'mobilization' | 'throne_clash';
 export interface ServerEventDef { id: EventId; name: string; blurb: string; periodHours: number; durationHours: number; offsetHours: number; scoring: string; tiers: { points: number; reward: Grant[] }[] }
 export const SERVER_EVENTS: ServerEventDef[] = [
-  { id: 'trench_kill', name: 'Trench Kill Event', blurb: 'Slay Leviathans, Trench Krakens, bounties and rival troops. Top killers earn Gold Keys.', periodHours: 72, durationHours: 48, offsetHours: 0,
-    scoring: '10 pts per Leviathan/Kraken/bounty · 1 pt per enemy troop defeated',
+  { id: 'trench_kill', name: 'Trench Kill Event', blurb: 'Slay Leviathans, Trench Krakens, bounties and rival fleets. Top killers earn Gold Keys.', periodHours: 72, durationHours: 48, offsetHours: 0,
+    scoring: '10 pts per Leviathan/Kraken/bounty · 1 pt per enemy sub sunk',
     tiers: [{ points: 50, reward: [{ type: 'speedupMinutes', amount: 60 }] }, { points: 200, reward: [{ type: 'silverKeys', amount: 3 }] }, { points: 600, reward: [{ type: 'goldKeys', amount: 1 }] }, { points: 1500, reward: [{ type: 'goldKeys', amount: 2 }, { type: 'gems', amount: 300 }] }] },
   { id: 'mobilization', name: 'Covenant Mobilization', blurb: 'Every build, research and training batch scores for Brass Tide.', periodHours: 168, durationHours: 96, offsetHours: 0,
-    scoring: '20 pts per build · 25 per research · 1 per 5 troops trained',
+    scoring: '20 pts per build · 25 per research · 1 per 5 subs commissioned',
     tiers: [{ points: 60, reward: [{ type: 'resources', bag: { orichalcum: 800 } }] }, { points: 250, reward: [{ type: 'speedupMinutes', amount: 240 }] }, { points: 700, reward: [{ type: 'relicEssence', amount: 40 }] }, { points: 1600, reward: [{ type: 'goldKeys', amount: 2 }] }] },
   { id: 'throne_clash', name: 'Sanctum Throne Clash', blurb: 'Weekend war over the Central Sanctum. Capture vents and lead rallies.', periodHours: 168, durationHours: 48, offsetHours: 120,
     scoring: '100 pts per territory captured · 60 per rally',

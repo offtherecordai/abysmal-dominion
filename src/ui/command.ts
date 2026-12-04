@@ -1,0 +1,140 @@
+/**
+ * Fleet command on the Trench Map: the march composer (up to 3 heroes plus a submarine composition),
+ * resource node sheets for gathering, and readable combat reports.
+ */
+import { HEROES, HERO_BY_ID } from '../data/heroes';
+import { RESOURCES } from '../data/resources';
+import { TROOPS, TROOP_CLASSES, squadCargo, squadSize, type Squad } from '../data/troops';
+import * as A from '../core/actions';
+import * as E from '../core/economy';
+import { fmtNum, fmtTime } from '../core/format';
+import { heroPower, isRecruited } from '../core/heroes';
+import { NODE_NAME, NODE_RES, gatherRate, nodeById, nodeMarch, nodeTile, type ResourceNode } from '../core/gather';
+import type { CombatReport } from '../core/reports';
+import type { GameState } from '../core/state';
+import { travelSeconds } from '../core/world';
+import { CLASS_COLOR, RARITY_COLOR, heroPortrait, heroShort, nodeSvg, subSvg } from './art';
+import { esc } from './html';
+import { chips } from './views';
+
+export interface ComposerUi { march: Squad; marchHeroes: string[] }
+export interface ComposerOpts {
+  act: string; target: string; reason?: string;
+  /** Searchlight Charge the launch costs. */
+  charge?: number;
+  /** Raw one-way travel seconds before speed bonuses (omit to hide travel). */
+  travel?: number;
+  /** Launch button text. */
+  label?: string;
+  /** Rally launches need at least one Abyssal Rally Vessel. */
+  rally?: boolean;
+  /** Gathering: show the cargo haul and time at the node. */
+  node?: ResourceNode;
+}
+
+/** The squad the sliders ask for, clamped to the subs docked at home. */
+export const clampSquad = (s: GameState, q: Partial<Squad>): Squad => {
+  const out = { ironclad: 0, rifleman: 0, sapper: 0, rally: 0 } as Squad;
+  for (const c of TROOP_CLASSES) out[c] = Math.max(0, Math.min(Math.floor(q[c] ?? 0), s.troops[c] ?? 0));
+  return out;
+};
+/** Picked heroes that are still recruited and in port. */
+export const fleetHeroes = (s: GameState, ids: string[]) => ids.filter((id) => isRecruited(s.heroes[id]) && !A.heroBusy(s, id)).slice(0, 3);
+
+export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): string {
+  const q = clampSquad(s, ui.march), heroes = fleetHeroes(s, ui.marchHeroes);
+  const cap = A.marchCapacity(s, heroes, q), n = squadSize(q);
+  const roster = HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => heroPower(s.heroes[b.id]!) - heroPower(s.heroes[a.id]!));
+  const heroChips = roster.map((h) => {
+    const i = heroes.indexOf(h.id), busy = A.heroBusy(s, h.id);
+    return `<button class="mc-hero${i >= 0 ? ' on' : ''}${busy ? ' busy' : ''}" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="marchhero" data-v="${h.id}" ${busy ? 'disabled' : ''} title="${esc(h.name)}${busy ? ' · at sea' : ''}">
+      ${heroPortrait(h.id, 'mc-img')}${i >= 0 ? `<i class="mc-ord">${i === 0 ? 'Lead' : i + 1}</i>` : ''}${busy ? '<i class="mc-busy">At sea</i>' : ''}</button>`;
+  }).join('') || '<span class="meta">No heroes recruited yet</span>';
+  const sliders = TROOP_CLASSES.map((c) => `<div class="mc-row" style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'mc-sub')}<span class="mc-name">${esc(TROOPS[c].short)}</span>
+      <input type="range" min="0" max="${s.troops[c]}" value="${q[c]}" data-input="march" data-v="${c}" ${s.troops[c] ? '' : 'disabled'} aria-label="${esc(TROOPS[c].name)}"><b>${fmtNum(q[c])}</b></div>`).join('');
+  const travel = o.travel != null ? E.marchTravel(s, o.travel, q, heroes) : null;
+  const over = n > cap, noRally = o.rally && q.rally < 1;
+  const chargeShort = (o.charge ?? 0) > s.charge;
+  const reason = o.reason ?? (n <= 0 ? 'Add some subs to the fleet' : over ? `Over capacity: ${n}/${cap}` : noRally ? 'A Kraken rally needs at least 1 Abyssal Rally Vessel' : chargeShort ? `Needs ${o.charge} Searchlight Charge` : '');
+  let gather = '';
+  if (o.node) {
+    const plan = A.gatherPlan(s, o.node.id, q, heroes);
+    if (plan) gather = `<span><small>Haul</small><b>${fmtNum(plan.amount)} ${RESOURCES[NODE_RES[o.node.kind]].short}</b></span><span><small>At node</small><b>${fmtTime(plan.seconds)}</b></span>`;
+  }
+  return `<div class="mc">
+    <div class="mc-heroes"><span class="mc-lbl">Heroes <small>${heroes.length}/3 · lead full, supports half</small></span><div class="mc-hlist">${heroChips}</div></div>
+    <div class="mc-subs">${sliders}</div>
+    <div class="mc-sum"><span><small>Fleet</small><b class="${over ? 'bad' : ''}">${fmtNum(n)}/${fmtNum(cap)}</b></span><span><small>Power</small><b>${fmtNum(A.fleetPower(s, q, heroes))}</b></span>
+      ${o.node ? gather : `<span><small>Cargo</small><b>${fmtNum(squadCargo(q))}</b></span>`}${travel != null ? `<span><small>Travel</small><b>${fmtTime(travel)}</b></span>` : ''}
+      ${o.charge ? `<span><small>Charge</small><b class="${chargeShort ? 'bad' : ''}">⚡${o.charge}</b></span>` : ''}</div>
+    <div class="mc-acts"><button class="btn sm ghost" data-act="marchauto" data-v="${o.rally ? 'rally' : ''}">Auto-fill</button>
+      <button class="btn mc-go" data-act="${o.act}" data-v="${esc(o.target)}" ${reason ? 'disabled' : ''}>${esc(o.label ?? 'Launch')}</button></div>
+    ${reason ? `<div class="reason">${esc(reason)}</div>` : ''}</div>`;
+}
+
+// ---------------- Resource nodes ----------------
+export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
+  const n = nodeById(s, id); if (!n) return '<div class="card"><p class="meta">That node has drifted out of range.</p></div>';
+  const t = nodeTile(s, n), res = NODE_RES[n.kind], m = nodeMarch(s, n);
+  const pct = Math.round((n.amount / Math.max(1, n.max)) * 100);
+  let status = '';
+  if (m) {
+    const phase = s.now < m.arriveAt ? ['En route', m.arriveAt] : s.now < (m.holdUntil ?? m.arriveAt) ? ['Gathering', m.holdUntil!] : ['Returning', m.returnAt];
+    status = `<div class="nd-run"><div class="row"><b>${phase[0]}</b><span data-until="${phase[1]}">${fmtTime(((phase[1] as number) - s.now) / 1000)}</span></div>
+      <div class="fl-bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div><small>${fmtNum(m.gather?.amount ?? 0)} ${RESOURCES[res].short} in the holds · ${squadSize(m.squad)} subs</small></div>`;
+  }
+  return `<div class="nd k-${n.kind}">
+    <div class="nd-head"><span class="nd-art">${nodeSvg(n.kind)}</span><div class="grow"><h3>${esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)} · ${fmtNum(Math.round(gatherRate(n.level) * (1 + E.gatherBonus(s, fleetHeroes(s, ui.marchHeroes)) / 100) * 60))}/min</div></div></div>
+    <div class="nd-fill"><div class="row"><span>${n.amount > 0 ? 'Reserves' : `Regrows in <b data-until="${n.respawnAt}">${fmtTime((n.respawnAt - s.now) / 1000)}</b>`}</span><b>${fmtNum(n.amount)} / ${fmtNum(n.max)}</b></div><div class="fl-bar"><div style="width:${pct}%"></div></div></div>
+    <p class="meta">No battle and no Searchlight Charge. Bathyal Scouts carry the most cargo; Deep Harvest doctrine, Dredge Hydraulics and hero gathering skills speed it up.${n.kind === 'ore' && n.level >= 4 ? ' Lv 4+ veins also yield Abyssal Alloy.' : ''}</p>
+    ${status || (n.amount > 0 ? marchComposer(s, ui, { act: 'gather', target: n.id, travel: t ? travelSeconds(s.world, t) : 0, label: 'Gather', node: n }) : '')}</div>`;
+}
+
+/** The Gather panel: every node, nearest first, with what is being worked. */
+export function nodeList(s: GameState): string {
+  const nodes = [...(s.gather?.nodes ?? [])].map((n) => ({ n, d: (() => { const t = nodeTile(s, n); return t ? travelSeconds(s.world, t) : 0; })() })).sort((a, b) => a.d - b.d);
+  return `<div class="nl">${nodes.map(({ n, d }) => {
+    const m = nodeMarch(s, n);
+    return `<button class="nl-row k-${n.kind}${n.amount <= 0 ? ' drained' : ''}" data-act="locatenode" data-v="${n.id}"><span class="nl-art">${nodeSvg(n.kind)}</span>
+      <span class="grow"><b>Lv ${n.level} ${esc(NODE_NAME[n.kind])}</b><small>${n.amount > 0 ? `${fmtNum(n.amount)} ${RESOURCES[NODE_RES[n.kind]].short}` : 'Drained'} · ${fmtTime(E.marchTravel(s, d))} away</small></span>
+      ${m ? '<span class="nl-tag">Working</span>' : ''}</button>`;
+  }).join('')}</div>`;
+}
+
+// ---------------- Combat reports ----------------
+const KIND_ICON: Record<string, string> = { hunt: '🎯', rally: '🐙', assault: '⚔', intel: '📡', expedition: '🧭', raid: '🗡', bounty: '🎯', arena: '🏟', gather: '⛏', defense: '🛡' };
+const ago = (s: GameState, at: number) => { const m = Math.floor((s.now - at) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
+
+export function reportsList(s: GameState): string {
+  const rs = s.reports ?? [];
+  return `<div class="rp"><h2>Combat Reports</h2><p class="sub">Your last ${rs.length} battles. Damaged subs dock at the Trench Medbay for repair.</p>
+    <div class="rp-list">${rs.map((r) => `<button class="rp-row ${r.won ? 'win' : 'loss'}${r.read ? '' : ' unread'}" data-act="reportview" data-v="${r.id}">
+      <span class="rp-ico" aria-hidden="true">${KIND_ICON[r.kind] ?? '⚔'}</span><span class="grow"><b>${esc(r.title)}</b><small>${r.won ? 'Victory' : 'Defeat'} · ${ago(s, r.at)}${squadSize(r.damaged) ? ` · ${fmtNum(squadSize(r.damaged))} damaged` : ''}${squadSize(r.lost) ? ` · ${fmtNum(squadSize(r.lost))} lost` : ''}</small></span>
+      <span class="rp-res">${r.won ? 'WIN' : 'LOSS'}</span></button>`).join('') || '<p class="meta">No battles yet. Hunt a Leviathan or push the Expedition.</p>'}</div></div>`;
+}
+
+/** One battle, readably: the verdict, both fleets class by class, hero skill bursts, each round and the spoils. */
+export function reportView(s: GameState, r: CombatReport): string {
+  const b = r.battle;
+  const fleetRow = (label: string, start: Squad, end: Squad, dmg?: Squad, lost?: Squad) => TROOP_CLASSES.filter((c) => (start[c] ?? 0) > 0).map((c) => `<tr style="--sc:${CLASS_COLOR[c]}"><td>${subSvg(c, 'rv-sub')}<span>${esc(TROOPS[c].short)}</span></td><td>${fmtNum(start[c])}</td><td>${fmtNum(end[c] ?? 0)}</td>${dmg ? `<td class="dm">${dmg[c] ? fmtNum(dmg[c]) : '–'}</td><td class="ls">${lost?.[c] ? fmtNum(lost[c]) : '–'}</td>` : `<td class="ls">${fmtNum(Math.max(0, start[c] - (end[c] ?? 0)))}</td><td></td>`}</tr>`).join('') || `<tr><td colspan="5" class="meta">${label}: none</td></tr>`;
+  const startA = squadSize(b.attackerStart) || 1, startD = squadSize(b.defenderStart) || 1;
+  const rounds = b.rounds.map((x) => {
+    const burst = (b.bursts ?? []).filter((u) => u.round === x.round);
+    return `<div class="rv-round"><b>R${x.round}</b><span class="rv-bars"><i class="a" style="width:${((squadSize(x.attackerLeft) / startA) * 100).toFixed(0)}%"></i><i class="d" style="width:${((squadSize(x.defenderLeft) / startD) * 100).toFixed(0)}%"></i></span>
+      <small>−${fmtNum(squadSize(x.attackerLosses))} / −${fmtNum(squadSize(x.defenderLosses))}${burst.length ? ' · ✹' : ''}</small></div>`;
+  }).join('');
+  const heroes = (b.heroes ?? []).filter((id) => HERO_BY_ID[id]).map((id, i) => `<span class="rv-hero">${heroPortrait(id, 'rv-img')}<small>${i === 0 ? 'Lead' : 'Support'}</small></span>`).join('');
+  const bursts = (b.bursts ?? []).map((u) => `<li><b>R${u.round}</b> ${esc(heroShort(u.hero))} · ${esc(u.skill)} <em>+${u.pct}% damage</em></li>`).join('');
+  const dmgN = squadSize(r.damaged), lostN = squadSize(r.lost);
+  return `<div class="rv ${r.won ? 'win' : 'loss'}">
+    <div class="rv-banner"><b>${r.won ? 'VICTORY' : 'DEFEAT'}</b><span>${esc(r.title)}</span><small>${ago(s, r.at)} · ${b.rounds.length} rounds${r.allies ? ` · ${r.allies} covenant allies` : ''}</small></div>
+    <div class="rv-power"><span><small>Your fleet</small><b>${fmtNum(b.attackerPower)}</b></span><i>vs</i><span><small>Enemy</small><b>${fmtNum(b.defenderPower)}</b></span></div>
+    ${heroes ? `<div class="rv-heroes">${heroes}</div>` : ''}
+    <table class="rv-table"><thead><tr><th>Your subs</th><th>Sent</th><th>Afloat</th><th>Damaged</th><th>Lost</th></tr></thead><tbody>${fleetRow('Your subs', b.attackerStart, b.attackerEnd, r.damaged, r.lost)}</tbody></table>
+    <table class="rv-table enemy"><thead><tr><th>Enemy</th><th>Start</th><th>Left</th><th>Sunk</th><th></th></tr></thead><tbody>${fleetRow('Enemy', b.defenderStart, b.defenderEnd)}</tbody></table>
+    <div class="rv-note">${r.noLosses ? 'Expedition battles are simulations: no subs are lost.' : dmgN || lostN ? `${dmgN ? `<b>${fmtNum(dmgN)}</b> damaged subs docked at the Trench Medbay for repair. ` : ''}${lostN ? `<b>${fmtNum(lostN)}</b> sank (Medbay full or hull breached).` : ''} ${dmgN ? '<button class="btn sm" data-act="openmedbay">Open Medbay</button>' : ''}` : 'No subs damaged.'}</div>
+    ${bursts ? `<h3>Hero skills</h3><ul class="rv-bursts">${bursts}</ul>` : ''}
+    <h3>Round by round</h3><div class="rv-rounds">${rounds}</div>
+    ${r.loot.length ? `<h3>Spoils</h3>${chips(r.loot)}` : ''}
+    <button class="linkbtn mt" data-act="reports">‹ All reports</button></div>`;
+}

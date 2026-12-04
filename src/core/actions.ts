@@ -4,20 +4,22 @@ import { DOME_TIERS, PLOT_BY_ID, domeTierFor, newPlotsAtTier, plotsForTier, type
 import { HEROES, HERO_BY_ID } from '../data/heroes';
 import { RESEARCH_BY_ID } from '../data/research';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
-import { TROOPS, TROOP_CLASSES, squadSize, type Squad, type TroopClass } from '../data/troops';
+import { TROOPS, TROOP_CLASSES, emptySquad, squadCargo, squadSize, type Squad, type TroopClass } from '../data/troops';
 import { PASS_TRACK, passLevel } from '../monetization/seasonPass';
 import { VIP_DAILY_LOGIN_POINTS, vipPerks } from '../monetization/vip';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
+import { fileReport } from './reports';
+import { NODE_RES, gatherRate, nodeById, nodeMarch, nodeTile } from './gather';
 import {
-  addWounded, buildingCost, buildingTime, canAfford, domeTier, level, maxTrainBatch, obeliskLevel, researchBonus, researchCost, researchTime,
-  shortfall, spend, staminaCap, trainCost, trainTime, troopTier,
+  addWounded, buildingCost, buildingTime, canAfford, covenantBonus, domeTier, gatherBonus, healCost, hospitalCap, level, marchTravel, maxTrainBatch, obeliskLevel, repairTime,
+  researchBonus, researchCost, researchTime, shortfall, spend, staminaCap, trainCost, trainTime, troopTier,
   CELL_CHARGE, HEAVY_CHARGE, REFILL_CHARGE, SCAN_COST, SWEEP_COST, refillInfo, utcDay,
 } from './economy';
 import { applyGrants } from './grants';
-import { heroPower, heroStats, isRecruited } from './heroes';
+import { heroBonus, heroPower, isRecruited } from './heroes';
 import { award, passXp } from './progress';
 import { maybeTrigger } from '../monetization/offers';
-import { DAY, HOUR, PERMANENT, dayIndex, log, uid, type GameState, type QueueItem } from './state';
+import { DAY, HOUR, PERMANENT, dayIndex, log, uid, type GameState, type March, type QueueItem } from './state';
 import { canAttackTile, tileById, travelSeconds } from './world';
 
 export type ActionResult = { ok: true } | { ok: false; reason: string; short?: ResourceBag };
@@ -83,15 +85,24 @@ export const openPlotChoices = (s: GameState) => OPEN_PLOT_BUILDINGS.filter((b) 
 export const unlockedPlots = (s: GameState) => plotsForTier(domeTier(s).tier);
 
 // ---------------- Research ----------------
+/** Why a node is still locked (archive missing or too low, prerequisites short), or null once it can be worked on. */
+export function researchLock(s: GameState, id: string): string | null {
+  const def = RESEARCH_BY_ID[id];
+  if (!def) return 'Unknown project';
+  const arch = level(s, 'archive');
+  if (arch < 1) return 'Build the Research Archive (Dome Tier 2)';
+  if (arch < def.archiveLevel) return `Requires Research Archive Lv. ${def.archiveLevel}`;
+  for (const r of def.requires ?? []) if ((s.research[r.id] ?? 0) < r.level) return `Requires ${RESEARCH_BY_ID[r.id].name} Lv ${r.level}`;
+  return null;
+}
 export function researchCheck(s: GameState, id: string): ActionResult {
   const def = RESEARCH_BY_ID[id];
   if (!def) return fail('Unknown research');
-  if (level(s, 'archive') < 1) return fail('Build the Tide Archive (Dome Tier 2)');
-  if (s.queues.research) return fail('Archive busy');
+  const lock = researchLock(s, id);
+  if (lock) return fail(lock);
   const next = (s.research[id] ?? 0) + 1;
-  if (next > def.maxLevel) return fail('Max level');
-  if (level(s, 'archive') < def.archiveLevel) return fail(`Requires Archive Lv ${def.archiveLevel}`);
-  for (const r of def.requires ?? []) if ((s.research[r.id] ?? 0) < r.level) return fail(`Requires ${RESEARCH_BY_ID[r.id].name} ${r.level}`);
+  if (next > def.maxLevel) return fail('Max rank reached');
+  if (s.queues.research) return fail('An engineering project is already running');
   const cost = researchCost(id, next);
   if (!canAfford(s, cost)) return fail('Not enough resources', shortfall(s, cost));
   return OK;
@@ -103,7 +114,7 @@ export function startResearch(s: GameState, id: string): ActionResult {
   spend(s, researchCost(id, next));
   const t = researchTime(s, id, next);
   s.queues.research = { id: uid('q'), kind: 'research', target: id, amount: next, startAt: s.now, endAt: s.now + t * 1000 };
-  log(s, `Research started: ${RESEARCH_BY_ID[id].name} ${next}.`);
+  log(s, `Trench Engineering started: ${RESEARCH_BY_ID[id].name} Lv ${next}.`);
   if (t >= 2 * 3600) maybeTrigger(s, 'long_timer', { seconds: t });
   return OK;
 }
@@ -112,20 +123,66 @@ export function startResearch(s: GameState, id: string): ActionResult {
 export function startTraining(s: GameState, cls: TroopClass, count: number): ActionResult {
   count = Math.floor(count);
   if (count <= 0) return fail('Choose an amount');
-  if (s.queues.train) return fail('Barracks busy');
+  if (s.queues.train) return fail('The Drydock is already commissioning a batch');
+  if (level(s, 'barracks') < TROOPS[cls].unlock) return fail(`${TROOPS[cls].name} unlocks at Submarine Drydock Lv ${TROOPS[cls].unlock}`);
   if (count > maxTrainBatch(s)) return fail(`Max batch ${maxTrainBatch(s)}`);
   const cost = trainCost(s, cls, count);
   if (!canAfford(s, cost)) { maybeTrigger(s, 'resource_shortfall', { short: shortfall(s, cost) }); return fail('Not enough resources', shortfall(s, cost)); }
   spend(s, cost);
   const t = trainTime(s, cls, count);
   s.queues.train = { id: uid('q'), kind: 'train', target: cls, amount: count, startAt: s.now, endAt: s.now + t * 1000 };
-  log(s, `Training ${count} ${TROOPS[cls].name}s (T${troopTier(s).tier}).`);
+  log(s, `Commissioning ${count} ${TROOPS[cls].name}s (Hull T${troopTier(s).tier}).`);
   return OK;
 }
 
 // ---------------- Speed-ups & help ----------------
 export function findQueue(s: GameState, id: string): QueueItem | null {
-  return s.queues.build.find((q) => q.id === id) ?? (s.queues.research?.id === id ? s.queues.research : null) ?? (s.queues.train?.id === id ? s.queues.train : null);
+  return s.queues.build.find((q) => q.id === id) ?? (s.queues.research?.id === id ? s.queues.research : null) ?? (s.queues.train?.id === id ? s.queues.train : null)
+    ?? (s.queues.repair?.id === id ? s.queues.repair : null);
+}
+
+// ---------------- Trench Medbay: hull repair ----------------
+/** Split a batch of n across the damaged classes in proportion (Dreadnoughts first on ties). */
+export function repairBatch(wounded: Squad, n: number): Squad {
+  const total = squadSize(wounded), out = emptySquad();
+  if (total <= 0 || n <= 0) return out;
+  const take = Math.min(total, Math.floor(n));
+  let left = take;
+  for (const c of TROOP_CLASSES) { out[c] = Math.min(wounded[c] ?? 0, Math.floor(((wounded[c] ?? 0) / total) * take)); left -= out[c]; }
+  for (const c of ['ironclad', 'rifleman', 'sapper', 'rally'] as TroopClass[]) { const add = Math.min(left, (wounded[c] ?? 0) - out[c]); out[c] += add; left -= add; }
+  return out;
+}
+export function repairCheck(s: GameState, squad: Squad): ActionResult {
+  const n = squadSize(squad);
+  if (n <= 0) return fail('Choose subs to repair');
+  for (const c of TROOP_CLASSES) if ((squad[c] ?? 0) > (s.wounded[c] ?? 0)) return fail('Not that many damaged subs');
+  const cost = healCost(s, n);
+  if (!canAfford(s, cost)) return fail('Not enough resources', shortfall(s, cost));
+  return OK;
+}
+/** Put a batch in the repair bay: they come back into service when the timer ends. */
+export function startRepair(s: GameState, squad: Squad): ActionResult {
+  if (s.queues.repair) return fail('The repair bay is busy');
+  const chk = repairCheck(s, squad); if (!chk.ok) return chk;
+  const n = squadSize(squad);
+  spend(s, healCost(s, n));
+  for (const c of TROOP_CLASSES) s.wounded[c] -= squad[c] ?? 0;
+  const t = repairTime(s, squad);
+  s.queues.repair = { id: uid('q'), kind: 'repair', target: 'medbay', amount: n, squad: { ...emptySquad(), ...squad }, startAt: s.now, endAt: s.now + t * 1000 };
+  log(s, `Trench Medbay repairing ${n} damaged sub${n === 1 ? '' : 's'}.`);
+  return OK;
+}
+/** Crystals to repair a batch instantly. */
+export const instantRepairGems = (s: GameState, squad: Squad) => gemsToFinish(repairTime(s, squad));
+export function instantRepair(s: GameState, squad: Squad): ActionResult {
+  const chk = repairCheck(s, squad); if (!chk.ok) return chk;
+  const gems = instantRepairGems(s, squad);
+  if (s.gems < gems) return fail(`Need ${gems} Crystals`);
+  s.gems -= gems;
+  spend(s, healCost(s, squadSize(squad)));
+  for (const c of TROOP_CLASSES) { s.wounded[c] -= squad[c] ?? 0; s.troops[c] += squad[c] ?? 0; }
+  log(s, `Instant repair: ${squadSize(squad)} subs back in service.`);
+  return OK;
 }
 // ---------------- Searchlight Charge ----------------
 /** Spend Charge on the Searchlight: a Scan (focused beam for an aiming window) or a SWEEP (360° pulse). Fixed cost, no drain. */
@@ -185,16 +242,17 @@ export const maxHelps = (s: GameState) => 6 + level(s, 'hall') * 2;
 /** Alliance Help: each help cuts max(1 min, 1% of remaining). Simulated allies respond over the next minutes. */
 export function requestHelp(s: GameState, qid: string): ActionResult {
   const q = findQueue(s, qid);
-  if (!q || q.kind === 'train') return fail('Help works on construction and research');
+  if (!q || q.kind === 'train') return fail('Help works on construction, research and repairs');
+  if (!s.covenant?.id) return fail('Join a Covenant to ask for help');
   if (q.helpRequested) return fail('Help already requested');
   q.helpRequested = true; q.helpsReceived = 0;
   s.stats.helpsRequested++;
-  log(s, 'Covenant Help requested — Brass Tide members are responding.');
+  log(s, `Covenant Help requested: ${s.covenant.name} members are responding.`);
   return OK;
 }
 /** Applies pending ally helps; called by the tick. One help arrives every 8s of game time. */
 export function processHelps(s: GameState, dtMs: number) {
-  const all = [...s.queues.build, s.queues.research].filter((q): q is QueueItem => !!q && !!q.helpRequested);
+  const all = [...s.queues.build, s.queues.research, s.queues.repair].filter((q): q is QueueItem => !!q && !!q.helpRequested);
   for (const q of all) {
     const due = Math.floor((s.now - q.startAt) / 8000);
     while ((q.helpsReceived ?? 0) < Math.min(maxHelps(s), due) && q.endAt > s.now) {
@@ -207,18 +265,23 @@ export function processHelps(s: GameState, dtMs: number) {
 }
 
 // ---------------- Armies ----------------
-export function armyMods(s: GameState, heroId: string | null): ArmyModifiers {
+type HeroArg = string | null | undefined | (string | null | undefined)[];
+const heroList = (h: HeroArg): string[] => (Array.isArray(h) ? h : [h]).filter((x): x is string => !!x).slice(0, 3);
+export function armyMods(s: GameState, heroIds: HeroArg): ArmyModifiers {
   return {
     tier: troopTier(s).tier,
-    attackPct: researchBonus(s, 'troopAttack') + vipPerks(s).troopAttackPct,
+    attackPct: researchBonus(s, 'troopAttack') + vipPerks(s).troopAttackPct + covenantBonus(s, 'torpedo'),
     defensePct: researchBonus(s, 'troopDefense'),
-    hpPct: researchBonus(s, 'troopHp') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0),
-    hero: heroId ? s.heroes[heroId] : null,
+    hpPct: researchBonus(s, 'troopHp') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull'),
+    heroes: heroList(heroIds).map((id) => s.heroes[id]),
   };
 }
-export const bestHero = (s: GameState): string | null =>
-  HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => heroPower(s.heroes[b.id]) - heroPower(s.heroes[a.id]))[0]?.id ?? null;
-export const homePower = (s: GameState) => armyPower(s.troops, armyMods(s, bestHero(s)));
+const byPower = (s: GameState) => HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => heroPower(s.heroes[b.id]) - heroPower(s.heroes[a.id]));
+export const bestHero = (s: GameState): string | null => byPower(s)[0]?.id ?? null;
+/** Your strongest heroes that are not out at sea (up to three). */
+export const bestHeroes = (s: GameState, n = 3): string[] => byPower(s).filter((h) => !heroBusy(s, h.id)).slice(0, n).map((h) => h.id);
+export const homePower = (s: GameState) => armyPower(s.troops, armyMods(s, bestHeroes(s)));
+export const fleetPower = (s: GameState, squad: Partial<Squad>, heroIds: HeroArg) => armyPower(squad, armyMods(s, heroIds));
 export function totalPower(s: GameState): number {
   let p = homePower(s);
   for (const pl of Object.values(s.plots)) p += pl.level * pl.level * 30;
@@ -227,75 +290,148 @@ export function totalPower(s: GameState): number {
   return Math.round(p);
 }
 export const marchSlots = (s: GameState) => 1 + (level(s, 'subdock') > 0 ? 1 + Math.floor(level(s, 'subdock') / 6) : 0) + vipPerks(s).extraMarches;
-/** Troops one march can carry; a leading hero's Rebreather adds Expedition Capacity. */
-export const marchCapacity = (s: GameState, heroId?: string | null) => {
-  const h = heroId ? s.heroes[heroId] : null, gear = h && isRecruited(h) ? heroStats(h).gear.capacityPct : 0;
-  return Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + (researchBonus(s, 'marchCapacity') + gear) / 100));
-};
-export const heroBusy = (s: GameState, id: string) => s.marches.some((m) => m.heroId === id && m.returnAt > s.now);
+/** Each Abyssal Rally Vessel in a fleet raises its capacity by this many hulls. */
+export const RALLY_CAPACITY = 15;
+/** Subs one fleet can carry: Drydock and Fleet Command Berth levels, Leviathan Strike Protocols, and Rally Vessels aboard. */
+export const marchCapacity = (s: GameState, _heroIds?: HeroArg, squad?: Partial<Squad>) =>
+  Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + researchBonus(s, 'marchCapacity') / 100)) + (squad?.rally ?? 0) * RALLY_CAPACITY;
+export const heroBusy = (s: GameState, id: string) => s.marches.some((m) => (m.heroIds ?? [m.heroId]).includes(id) && m.returnAt > s.now);
 
+/** Searchlight Charge for attacks and sweeps (the old stamina pool now runs on the Searchlight). */
 export function spendStamina(s: GameState, n: number): ActionResult {
-  if (s.stamina < n) { maybeTrigger(s, 'stamina_empty', {}); return fail(`Need ${n} stamina (regenerates 1 per 3 min)`); }
-  s.stamina -= n; s.stats.staminaSpent += n;
+  if (s.charge < n) { maybeTrigger(s, 'stamina_empty', {}); return fail(`Need ${n} Searchlight Charge (+1 every 5 min)`); }
+  s.charge -= n; s.stats.staminaSpent += n;
   return OK;
 }
+/** Searchlight Charge to assault a vent, ruin or the Sanctum. */
+export const ASSAULT_CHARGE = 10;
 
-export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: string }, squad: Squad, heroId: string | null): ActionResult {
+/** Can this fleet sail? Free march queue, subs at home, within capacity, up to three free recruited heroes. */
+export function checkFleet(s: GameState, squad: Squad, heroIds: string[]): ActionResult {
   if (s.marches.filter((m) => m.returnAt > s.now).length >= marchSlots(s)) return fail('No free march queues');
   const size = squadSize(squad);
-  if (size <= 0) return fail('Assign troops');
-  if (size > marchCapacity(s, heroId)) return fail(`March capacity ${marchCapacity(s, heroId)}`);
-  for (const c of TROOP_CLASSES) if (squad[c] > s.troops[c]) return fail('Not enough troops at home');
-  if (heroId && (!isRecruited(s.heroes[heroId]) || heroBusy(s, heroId))) return fail('Hero unavailable');
-  let travel: number, allies = 0;
+  if (size <= 0) return fail('Assign subs to the fleet');
+  const cap = marchCapacity(s, heroIds, squad);
+  if (size > cap) return fail(`Fleet capacity ${cap}`);
+  for (const c of TROOP_CLASSES) if ((squad[c] ?? 0) > (s.troops[c] ?? 0)) return fail('Not enough subs in the dock');
+  if (heroIds.length > 3) return fail('Up to 3 heroes per fleet');
+  if (new Set(heroIds).size !== heroIds.length) return fail('Each hero can sail once');
+  for (const id of heroIds) if (!isRecruited(s.heroes[id]) || heroBusy(s, id)) return fail(`${HERO_BY_ID[id]?.name ?? 'Hero'} is unavailable`);
+  return OK;
+}
+/** Take the fleet out of the dock and put it on the map. */
+export function takeFleet(s: GameState, target: March['target'], squad: Squad, heroIds: string[], t: { departAt?: number; arriveAt: number; returnAt: number; holdUntil?: number }): March {
+  for (const c of TROOP_CLASSES) s.troops[c] -= squad[c] ?? 0;
+  const m: March = { id: uid('m'), target, squad: { ...emptySquad(), ...squad }, heroId: heroIds[0] ?? null, heroIds: [...heroIds], allies: 0,
+    departAt: t.departAt ?? s.now, arriveAt: t.arriveAt, returnAt: t.returnAt, holdUntil: t.holdUntil, resolved: false };
+  s.marches.push(m);
+  return m;
+}
+
+export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: string }, squad: Squad, heroArg: HeroArg): ActionResult {
+  const heroIds = heroList(heroArg);
+  const chk = checkFleet(s, squad, heroIds);
+  if (!chk.ok) return chk;
+  let travel: number;
   if (target.type === 'monster') {
     const b = SEA_MONSTERS.find((x) => x.id === target.id);
     if (!b) return fail('Unknown target');
+    if (b.rally) return fail('Trench Krakens are rallied: use Start Rally');
     const st = spendStamina(s, b.stamina);
     if (!st.ok) return st;
-    travel = 20 + b.level * 6;
-    if (b.rally) allies = 4;
+    travel = marchTravel(s, 20 + b.level * 6, squad, heroIds);
   } else {
     const t = tileById(s.world, target.id);
     if (!t) return fail('Unknown tile');
-    const chk = canAttackTile(s.world, t);
-    if (!chk.ok) return fail(chk.reason!);
-    travel = travelSeconds(s.world, t);
+    const ok = canAttackTile(s.world, t);
+    if (!ok.ok) return fail(ok.reason!);
+    const st = spendStamina(s, ASSAULT_CHARGE);
+    if (!st.ok) return st;
+    travel = marchTravel(s, travelSeconds(s.world, t), squad, heroIds);
   }
-  for (const c of TROOP_CLASSES) s.troops[c] -= squad[c];
-  s.marches.push({ id: uid('m'), target, squad: { ...squad }, heroId, allies, departAt: s.now, arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000, resolved: false });
-  log(s, allies ? `Rally launched with ${allies} Brass Tide allies.` : `March launched (${size} troops${heroId ? `, ${HERO_BY_ID[heroId].name}` : ''}).`);
+  takeFleet(s, target, squad, heroIds, { arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000 });
+  log(s, `Fleet launched (${squadSize(squad)} subs${heroIds.length ? `, ${heroIds.map((h) => HERO_BY_ID[h].name.replace(/ ".*"/, '')).join(', ')}` : ''}).`);
+  return OK;
+}
+
+// ---------------- Gathering ----------------
+/** Seconds a fleet spends filling its holds at a node, and how much it brings home. */
+export function gatherPlan(s: GameState, nodeId: string, squad: Partial<Squad>, heroIds: string[]): { amount: number; seconds: number; travel: number } | null {
+  const n = nodeById(s, nodeId), t = n && nodeTile(s, n);
+  if (!n || !t) return null;
+  const amount = Math.min(n.amount, Math.floor(squadCargo(squad)));
+  const rate = gatherRate(n.level) * (1 + gatherBonus(s, heroIds) / 100);
+  return { amount, seconds: Math.max(5, Math.ceil(amount / rate)), travel: marchTravel(s, travelSeconds(s.world, t), squad, heroIds) };
+}
+/** Send a fleet to a Kelp Grove, Gas Vent or Ore Vein. No battle and no Searchlight Charge; it returns by itself. */
+export function sendGather(s: GameState, nodeId: string, squad: Squad, heroArg: HeroArg): ActionResult {
+  const heroIds = heroList(heroArg);
+  const n = nodeById(s, nodeId);
+  if (!n) return fail('That node is gone');
+  if (n.amount <= 0) return fail('This node is drained; it regrows soon');
+  if (nodeMarch(s, n)) return fail('Another of your fleets is already working this node');
+  const chk = checkFleet(s, squad, heroIds);
+  if (!chk.ok) return chk;
+  const plan = gatherPlan(s, nodeId, squad, heroIds)!;
+  if (plan.amount <= 0) return fail('This fleet has no cargo space');
+  const arriveAt = s.now + plan.travel * 1000, holdUntil = arriveAt + plan.seconds * 1000;
+  const m = takeFleet(s, { type: 'node', id: nodeId }, squad, heroIds, { arriveAt, holdUntil, returnAt: holdUntil + plan.travel * 1000 });
+  m.gather = { nodeId, res: NODE_RES[n.kind], amount: plan.amount };
+  log(s, `Gathering fleet sent: ${squadSize(squad)} subs for up to ${plan.amount.toLocaleString('en-US')} resources.`);
   return OK;
 }
 
 // ---------------- Expedition (multi-stage PvE) ----------------
-export function expeditionBattle(s: GameState): ActionResult & { won?: boolean } {
+/** The vanguard: the heroes you picked (still recruited), else your three strongest. */
+export function vanguard(s: GameState): string[] {
+  const picked = (s.expedition.heroes ?? []).filter((id) => isRecruited(s.heroes[id])).slice(0, 3);
+  return picked.length ? picked : byPower(s).slice(0, 3).map((h) => h.id);
+}
+/** Expedition power bonus (%): the vanguard's Expedition Power gear and Expedition skills (lead full, others half). */
+export const expeditionBonus = (s: GameState, heroIds = vanguard(s)) => heroIds.reduce((a, id, i) => a + heroBonus(s.heroes[id], 'expedition') * (i === 0 ? 1 : 0.5), 0);
+export function expeditionMods(s: GameState, heroIds = vanguard(s)): ArmyModifiers {
+  const m = armyMods(s, heroIds), b = expeditionBonus(s, heroIds);
+  return { ...m, attackPct: m.attackPct + b, defensePct: m.defensePct + b, hpPct: m.hpPct + b };
+}
+export const vanguardPower = (s: GameState) => armyPower(s.troops, expeditionMods(s));
+export function setVanguard(s: GameState, heroIds: string[]): ActionResult {
+  const ids = [...new Set(heroIds)].filter((id) => isRecruited(s.heroes[id])).slice(0, 3);
+  s.expedition.heroes = ids;
+  return OK;
+}
+export function expeditionBattle(s: GameState): ActionResult & { won?: boolean; report?: string } {
   const st = expeditionStage(s.expedition.stage + 1);
-  const hero = bestHero(s);
+  if (squadSize(s.troops) <= 0) return fail('Commission subs at the Drydock first');
+  const heroes = vanguard(s);
   claimIdle(s);
-  const rep = simulateBattle(s, s.troops, armyMods(s, hero), st.enemy, { tier: st.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
-  s.lastReport = { ...rep, title: `Expedition ${st.stage}: ${st.name}` };
-  if (rep.winner === 'attacker') {
+  const rep = simulateBattle(s, s.troops, expeditionMods(s, heroes), st.enemy, { tier: st.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+  const won = rep.winner === 'attacker';
+  const r = fileReport(s, 'expedition', `Expedition ${st.stage}: ${st.name}`, rep, { noLosses: true, loot: won ? st.firstClear : [] });
+  if (won) {
     s.expedition.stage++;
     applyGrants(s, st.firstClear);
     passXp(s, st.boss ? 40 : 15);
-    log(s, `Expedition stage ${st.stage} cleared${st.boss ? ` — ${st.name} defeated!` : ''}.`);
-    return { ok: true, won: true };
+    log(s, `Expedition stage ${st.stage} cleared${st.boss ? `: ${st.name} defeated!` : ''}.`);
+    return { ok: true, won: true, report: r.id };
   }
   maybeTrigger(s, 'battle_lost', { enemyPower: armyPower(st.enemy, { tier: st.tier, attackPct: 0, defensePct: 0, hpPct: 0 }) });
-  log(s, `Expedition stage ${st.stage} failed. Strengthen your army and heroes.`);
-  return { ok: true, won: false };
+  log(s, `Expedition stage ${st.stage} failed. Strengthen your fleet and heroes.`);
+  return { ok: true, won: false, report: r.id };
 }
-export function idleLoot(s: GameState): { bag: ResourceBag; hours: number } {
+/** The idle salvage chest: resources, Combat Manuals and Essence Stones from the deepest stage cleared, for up to 12h. */
+export function idleLoot(s: GameState): { bag: ResourceBag; hours: number; manuals: number; essence: number } {
   const hours = Math.min(IDLE_CAP_HOURS, (s.now - s.expedition.idleSince) / HOUR);
   const per = expeditionStage(Math.max(1, s.expedition.stage)).idlePerHour;
+  const salvage = 1 + vanguard(s).reduce((a, id, i) => a + heroBonus(s.heroes[id], 'salvage') * (i === 0 ? 1 : 0.5), 0) / 100;
   const bag: ResourceBag = {};
-  if (s.expedition.stage > 0) for (const r of RESOURCE_IDS) bag[r] = Math.floor((per[r] ?? 0) * hours);
-  return { bag, hours };
+  if (s.expedition.stage > 0) for (const r of RESOURCE_IDS) bag[r] = Math.floor((per[r] ?? 0) * hours * salvage);
+  const st = s.expedition.stage;
+  return { bag, hours, manuals: st > 0 ? Math.floor(hours * (1 + st / 8) * salvage) : 0, essence: st > 0 ? Math.floor(hours * st / 20) : 0 };
 }
 export function claimIdle(s: GameState): ResourceBag {
-  const { bag } = idleLoot(s);
+  const { bag, manuals, essence } = idleLoot(s);
   for (const r of RESOURCE_IDS) s.resources[r] += bag[r] ?? 0;
+  s.combatManuals += manuals; s.relicEssence += essence;
   s.expedition.idleSince = s.now;
   return bag;
 }
@@ -311,9 +447,10 @@ export function doBounty(s: GameState, id: string): ActionResult & { won?: boole
   if (s.bounties.done.includes(id)) return fail('Already completed');
   const st = spendStamina(s, b.stamina);
   if (!st.ok) return st;
-  const rep = simulateBattle(s, s.troops, armyMods(s, bestHero(s)), b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
-  s.lastReport = { ...rep, title: `Bounty: ${b.name}` };
-  for (const c of TROOP_CLASSES) { const lost = Math.floor((rep.attackerStart[c] - rep.attackerEnd[c]) * 0.25); s.troops[c] -= lost; addWounded(s, c, lost); }
+  const rep = simulateBattle(s, s.troops, armyMods(s, bestHeroes(s)), b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+  const damaged = emptySquad(), sunk = emptySquad();
+  for (const c of TROOP_CLASSES) { const lost = Math.floor((rep.attackerStart[c] - rep.attackerEnd[c]) * 0.25); s.troops[c] -= lost; sunk[c] = addWounded(s, c, lost); damaged[c] = lost - sunk[c]; }
+  fileReport(s, 'bounty', `Bounty: ${b.name}`, rep, { damaged, lost: sunk, loot: rep.winner === 'attacker' ? b.reward : [] });
   if (rep.winner === 'attacker') {
     s.bounties.done.push(id); s.stats.bountiesDone++; s.stats.monstersKilled++;
     applyGrants(s, b.reward);
@@ -335,7 +472,7 @@ export function arenaOpponents(s: GameState) {
     const p = base * m;
     const per = p / 75;
     return { id: `arena-${dayIndex(s.now)}-${i}`, name: names[(dayIndex(s.now) + i) % names.length], rating: Math.round(s.arena.rating + (m - 1) * 200), power: Math.round(p),
-      squad: { ironclad: Math.round(per * 0.4), rifleman: Math.round(per * 0.35), sapper: Math.round(per * 0.25) } as Squad };
+      squad: { ironclad: Math.round(per * 0.4), rifleman: Math.round(per * 0.35), sapper: Math.round(per * 0.25), rally: 0 } as Squad };
   });
 }
 export function arenaFight(s: GameState, idx: number): ActionResult & { won?: boolean } {
@@ -343,8 +480,8 @@ export function arenaFight(s: GameState, idx: number): ActionResult & { won?: bo
   if (s.arena.day !== dayIndex(s.now)) { s.arena.day = dayIndex(s.now); s.arena.attempts = 0; }
   const opp = arenaOpponents(s)[idx];
   s.arena.attempts++;
-  const rep = simulateBattle(s, s.troops, armyMods(s, bestHero(s)), opp.squad, armyMods(s, null));
-  s.lastReport = { ...rep, title: `Arena vs ${opp.name}` };
+  const rep = simulateBattle(s, s.troops, armyMods(s, bestHeroes(s)), opp.squad, armyMods(s, null));
+  fileReport(s, 'arena', `Arena vs ${opp.name}`, rep, { noLosses: true });
   const won = rep.winner === 'attacker';
   s.arena.rating = Math.max(0, s.arena.rating + (won ? 18 + idx * 8 : -12));
   if (won) { s.stats.arenaWins++; s.gems += 10 + idx * 10; }
@@ -353,14 +490,11 @@ export function arenaFight(s: GameState, idx: number): ActionResult & { won?: bo
 }
 
 // ---------------- Healing ----------------
+/** Repair every damaged sub the bay can take in one batch (the old instant "heal all" now queues a repair). */
 export function healWounded(s: GameState): ActionResult {
   const n = squadSize(s.wounded);
-  if (!n) return fail('No wounded');
-  const cost = { rations: n * 12, orichalcum: Math.ceil(n * 0.4) };
-  if (!canAfford(s, cost)) return fail('Not enough resources', shortfall(s, cost));
-  spend(s, cost);
-  for (const c of TROOP_CLASSES) { s.troops[c] += s.wounded[c]; s.wounded[c] = 0; }
-  return OK;
+  if (!n) return fail('No damaged subs');
+  return startRepair(s, repairBatch(s.wounded, Math.min(n, hospitalCap(s))));
 }
 
 // ---------------- Recurring claims ----------------

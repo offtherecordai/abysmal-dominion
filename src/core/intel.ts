@@ -13,13 +13,14 @@
  */
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
 import { HERO_BY_ID } from '../data/heroes';
-import { TROOP_CLASSES, squadSize, type Squad } from '../data/troops';
+import type { Squad } from '../data/troops';
 import type { Grant } from '../monetization/catalog';
-import { heroBusy, marchCapacity, marchSlots, type ActionResult } from './actions';
-import { isRecruited } from './heroes';
+import { checkFleet, takeFleet, type ActionResult } from './actions';
+import { startRally } from './covenant';
+import { marchTravel } from './economy';
 import { applyGrants } from './grants';
 import { nextRandom } from './rng';
-import { HOUR, log, uid, type GameState, type March } from './state';
+import { HOUR, log, type GameState, type March } from './state';
 import { homeTile, tileById, travelSeconds, type Tile } from './world';
 
 export type IntelKind = 'hunt' | 'rescue' | 'salvage' | 'kraken';
@@ -83,11 +84,14 @@ function withShards(gs: Grant[], n: number): Grant[] {
   if (i < 0) return [...gs, { type: 'heroShards', heroId: 'universal', amount: n }];
   return gs.map((g, j) => (j === i && g.type === 'heroShards' ? { ...g, amount: g.amount + n } : g));
 }
-const scaleSquad = (q: Squad, k: number): Squad => ({ ironclad: Math.round(q.ironclad * k), rifleman: Math.round(q.rifleman * k), sapper: Math.round(q.sapper * k) });
-const NONE: Squad = { ironclad: 0, rifleman: 0, sapper: 0 };
+const scaleSquad = (q: Partial<Squad>, k: number): Squad => ({ ironclad: Math.round((q.ironclad ?? 0) * k), rifleman: Math.round((q.rifleman ?? 0) * k), sapper: Math.round((q.sapper ?? 0) * k), rally: Math.round((q.rally ?? 0) * k) });
+const NONE: Squad = { ironclad: 0, rifleman: 0, sapper: 0, rally: 0 };
 
-function makeContact(s: GameState, tile: Tile, lv: number): IntelContact {
-  const rarity = rollRarity(s, lv), id = `intel_${s.intel.batch}_${s.intel.serial++}`;
+function makeContact(s: GameState, tile: Tile, lv: number, force?: IntelKind): IntelContact {
+  const rolled = rollRarity(s, lv);
+  // A forced Kraken is always a Trench Signature; a forced hunt / rescue / salvage is never one.
+  const rarity: IntelRarity = force === 'kraken' ? 'mythic' : force && rolled === 'mythic' ? 'epic' : rolled;
+  const id = `intel_${s.intel.batch}_${s.intel.serial++}`;
   const k = 1 + 0.08 * (lv - 1); // rewards and foes grow with the Radar Array
   const base = { id, rarity, tileId: tile.id, status: 'new' as const, seen: false, tier: 1, enemy: NONE };
   if (rarity === 'mythic') {
@@ -96,12 +100,13 @@ function makeContact(s: GameState, tile: Tile, lv: number): IntelContact {
       monsterId: m.id, level: m.level, enemy: scaleSquad(m.enemy, k), tier: m.tier,
       reward: withShards([...m.reward, { type: 'gems', amount: 100 }], 10) };
   }
-  const t = TIER_IX[rarity], roll = nextRandom(s);
+  const t = TIER_IX[rarity as Exclude<IntelRarity, 'mythic'>], roll0 = nextRandom(s);
+  const roll = force === 'hunt' ? 0.1 : force === 'rescue' ? 0.6 : force === 'salvage' ? 0.9 : roll0;
   if (roll < 0.45) {
     const m: SeaMonsterDef = MON(pick(s, HUNT_POOL[rarity]));
     return { ...base, kind: 'hunt', name: m.name, blurb: 'A rogue Leviathan is circling the trench. Track it down and finish it.',
       monsterId: m.id, level: m.level, enemy: scaleSquad(m.enemy, k), tier: m.tier,
-      reward: [{ type: 'skillManuals', amount: [1, 2, 4][t] }, { type: 'resources', bag: { orichalcum: Math.round([250, 600, 1400][t] * k) } }, { type: 'relicEssence', amount: Math.round([3, 6, 12][t] * k) }] };
+      reward: [{ type: 'skillManuals', amount: [1, 2, 4][t] }, { type: 'combatManuals', amount: [4, 8, 15][t] }, { type: 'resources', bag: { orichalcum: Math.round([250, 600, 1400][t] * k) } }, { type: 'relicEssence', amount: Math.round([3, 6, 12][t] * k) }] };
   }
   if (roll < 0.75) {
     const hero = pick(s, SHARD_HEROES[rarity]);
@@ -122,7 +127,10 @@ function spots(s: GameState, taken: Set<string>): Tile[] {
   return s.world.tiles.filter((t) => t.kind === 'trench' && !taken.has(t.id) && Math.hypot(t.x - h.x, t.y - h.y) >= 1.5 && Math.hypot(t.x - h.x, t.y - h.y) <= 7);
 }
 
-/** Replace every contact not in progress with a fresh batch (5 contacts, 6 from Radar Lv 5). */
+/**
+ * Replace every contact not in progress with a fresh batch (5 contacts, 6 from Radar Lv 5). Every batch carries the
+ * free pins: one Leviathan Hunt, one Distress Beacon, one Abyssal Salvage and one Trench Kraken sighting.
+ */
 function rollBatch(s: GameState) {
   const keep = s.intel.contacts.filter((c) => c.status === 'active' || c.status === 'ready');
   const want = Math.max(0, (s.intel.level >= 5 ? 6 : 5) - keep.length);
@@ -132,7 +140,9 @@ function rollBatch(s: GameState) {
     const pool = spots(s, taken); if (!pool.length) break;
     const t = pool[Math.floor(nextRandom(s) * pool.length) % pool.length];
     taken.add(t.id);
-    out.push(makeContact(s, t, s.intel.level));
+    const have = new Set(out.map((c) => c.kind));
+    const force = (['hunt', 'rescue', 'salvage', 'kraken'] as IntelKind[]).find((k) => !have.has(k));
+    out.push(makeContact(s, t, s.intel.level, force));
   }
   s.intel.contacts = out;
 }
@@ -166,31 +176,31 @@ export function markIntelSeen(s: GameState) { for (const c of s.intel.contacts) 
 // ---------------- Dispatch, result, claim ----------------
 export const contactById = (s: GameState, id: string) => s.intel.contacts.find((c) => c.id === id);
 /** Seconds one way: hunts like a Leviathan march, rallies a little longer, rescue and salvage by distance. */
-export function intelTravel(s: GameState, c: IntelContact): number {
+/** One-way travel to a contact before speed bonuses. */
+export function intelBaseTravel(s: GameState, c: IntelContact): number {
   if (c.kind === 'hunt') return 20 + c.level * 6;
   if (c.kind === 'kraken') return 60 + c.level * 5;
   const t = tileById(s.world, c.tileId);
-  return Math.round(t ? travelSeconds(s.world, t) : 60);
+  return t ? travelSeconds(s.world, t) : 60;
+}
+export function intelTravel(s: GameState, c: IntelContact, squad?: Partial<Squad>, heroIds: string[] = []): number {
+  return marchTravel(s, intelBaseTravel(s, c), squad, heroIds);
 }
 
-/** Send a sub (or, for a Kraken sighting, a Covenant Rally) to a contact. Costs no Searchlight Charge and no stamina. */
-export function dispatchIntel(s: GameState, id: string, squad: Squad, heroId: string | null): ActionResult {
+/** Send a fleet to a contact (up to three heroes). Costs no Searchlight Charge. A Kraken sighting is a Covenant Rally instead. */
+export function dispatchIntel(s: GameState, id: string, squad: Squad, heroArg: string | null | string[]): ActionResult {
+  const heroIds = (Array.isArray(heroArg) ? heroArg : [heroArg]).filter((x): x is string => !!x).slice(0, 3);
   const c = contactById(s, id);
   if (!c) return { ok: false, reason: 'That contact has faded from the radar' };
   if (c.status !== 'new') return { ok: false, reason: 'Already dispatched' };
-  if (s.marches.filter((m) => m.returnAt > s.now).length >= marchSlots(s)) return { ok: false, reason: 'No free march queues' };
-  const size = squadSize(squad);
-  if (size <= 0) return { ok: false, reason: 'Assign troops' };
-  if (size > marchCapacity(s, heroId)) return { ok: false, reason: `March capacity ${marchCapacity(s, heroId)}` };
-  for (const k of TROOP_CLASSES) if (squad[k] > s.troops[k]) return { ok: false, reason: 'Not enough troops at home' };
-  if (heroId && (!isRecruited(s.heroes[heroId]) || heroBusy(s, heroId))) return { ok: false, reason: 'Hero unavailable' };
-  const travel = intelTravel(s, c);
-  for (const k of TROOP_CLASSES) s.troops[k] -= squad[k];
-  const m: March = { id: uid('m'), target: { type: 'intel', id: c.id }, squad: { ...squad }, heroId, allies: c.kind === 'kraken' ? 4 : 0,
-    departAt: s.now, arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000, resolved: false, targetName: c.name };
-  s.marches.push(m);
+  if (c.kind === 'kraken') return startRally(s, { type: 'intel', id }, squad, heroIds);
+  const chk = checkFleet(s, squad, heroIds);
+  if (!chk.ok) return chk;
+  const travel = intelTravel(s, c, squad, heroIds);
+  const m = takeFleet(s, { type: 'intel', id: c.id }, squad, heroIds, { arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000 });
+  m.targetName = c.name;
   c.status = 'active'; c.marchId = m.id; c.seen = true;
-  log(s, c.kind === 'kraken' ? `Covenant Rally launched on ${c.name} with 4 allies.` : `${KIND_NAME[c.kind]} dispatched: ${c.name}.`);
+  log(s, `${KIND_NAME[c.kind]} dispatched: ${c.name}.`);
   return { ok: true };
 }
 

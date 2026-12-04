@@ -1,9 +1,24 @@
 import type { TroopClass } from './troops';
 
 export type Rarity = 'rare' | 'epic' | 'mythic';
-export type SkillKind = 'attack' | 'defense' | 'hp';
+/**
+ * Three skills per hero:
+ *  [0] Active · fleet combat: `burst` fires on battle rounds 1, 3 and 5 for +X% fleet damage.
+ *  [1] Passive · fleet: `attack` / `defense` / `hp` % for the hero's specialty class, always on.
+ *  [2] Expedition: `expedition` (Expedition power), `salvage` (idle salvage chest), `gather` (node gathering
+ *      speed) or `march` (march speed) while the hero sails.
+ */
+export type SkillKind = 'burst' | 'attack' | 'defense' | 'hp' | 'expedition' | 'salvage' | 'gather' | 'march';
+export interface HeroSkill { name: string; kind: SkillKind; /** % per skill level */ pctPerLevel: number }
+export const SKILL_SLOT_NAME = ['Active · Fleet Combat', 'Passive · Fleet', 'Expedition'] as const;
+export const SKILL_KIND_TEXT: Record<SkillKind, string> = {
+  burst: 'fleet damage on rounds 1, 3 and 5', attack: 'attack', defense: 'defense', hp: 'hull HP',
+  expedition: 'Expedition power', salvage: 'idle salvage loot', gather: 'gathering speed', march: 'march speed',
+};
 
-export interface HeroSkill { name: string; kind: SkillKind; /** % to specialty class per skill level */ pctPerLevel: number }
+/** Silhouette parts for the SVG portrait (until a painted PNG is dropped into public/sprites/heroes/<id>.png). */
+export type HelmShape = 'dome' | 'visor' | 'crest' | 'lamp' | 'horn';
+export type HeroWeapon = 'harpoon' | 'trident' | 'torpedo' | 'shield' | 'lantern' | 'anchor' | 'flag';
 
 export interface HeroDef {
   id: string;
@@ -13,32 +28,59 @@ export interface HeroDef {
   specialty: TroopClass;
   baseAttack: number;
   baseDefense: number;
-  skills: [HeroSkill, HeroSkill];
-  sprite: string;
+  skills: [HeroSkill, HeroSkill, HeroSkill];
+  /** Painted portrait already in public/sprites (the first nine heroes). */
+  sprite?: string;
+  look: { helm: HelmShape; weapon: HeroWeapon };
 }
 
+const sk = (name: string, kind: SkillKind, pctPerLevel: number): HeroSkill => ({ name, kind, pctPerLevel });
+
+/** 20 heavy-armoured deep-sea commanders: 5 Mythic, 7 Epic, 8 Rare, across the four submarine classes. */
 export const HEROES: HeroDef[] = [
   // ---- Mythic ----
   { id: 'caspian', name: 'Caspian "Volt" Mako', title: 'Tidecaller of the Trench', rarity: 'mythic', specialty: 'rifleman', baseAttack: 104, baseDefense: 48,
-    skills: [{ name: 'Riptide Trident', kind: 'attack', pctPerLevel: 5 }, { name: 'Bioluminous Surge', kind: 'attack', pctPerLevel: 2 }], sprite: 'hero_caspian_mako.jpg' },
+    skills: [sk('Riptide Trident', 'burst', 6), sk('Bioluminous Surge', 'attack', 5), sk('Current Rider', 'march', 4)], sprite: 'hero_caspian_mako.jpg', look: { helm: 'crest', weapon: 'trident' } },
   { id: 'korrath', name: 'Korrath "Trench-Eye" Vane', title: 'Herald of the Deep', rarity: 'mythic', specialty: 'sapper', baseAttack: 95, baseDefense: 60,
-    skills: [{ name: 'Abyssal Rupture', kind: 'attack', pctPerLevel: 4 }, { name: 'Chitin Shell', kind: 'defense', pctPerLevel: 3 }], sprite: 'hero_korrath_vane.jpg' },
+    skills: [sk('Abyssal Rupture', 'burst', 6), sk('Chitin Shell', 'defense', 4), sk('Deep Prospector', 'gather', 6)], sprite: 'hero_korrath_vane.jpg', look: { helm: 'horn', weapon: 'harpoon' } },
   { id: 'gideon', name: 'Lord Gideon "Dreadnought" Ward', title: 'Knight of the Drowned Order', rarity: 'mythic', specialty: 'ironclad', baseAttack: 58, baseDefense: 102,
-    skills: [{ name: 'Drowned Oath', kind: 'defense', pctPerLevel: 4 }, { name: 'Tower Shield', kind: 'hp', pctPerLevel: 4 }], sprite: 'hero_gideon_ward.jpg' },
+    skills: [sk('Drowned Oath', 'burst', 5), sk('Tower Shield', 'hp', 5), sk('Vanguard Doctrine', 'expedition', 5)], sprite: 'hero_gideon_ward.jpg', look: { helm: 'visor', weapon: 'shield' } },
+  { id: 'nerissa', name: 'Admiral Nerissa "Leviathan-Caller" Thorne', title: 'Sovereign of the Rally Fleet', rarity: 'mythic', specialty: 'rally', baseAttack: 82, baseDefense: 88,
+    skills: [sk('Kraken Horn', 'burst', 7), sk('Flagship Bulwark', 'hp', 4), sk('Fleet Doctrine', 'expedition', 6)], look: { helm: 'crest', weapon: 'flag' } },
+  { id: 'vex', name: 'Vex "Black-Tide" Morrow', title: 'Torpedo Archon', rarity: 'mythic', specialty: 'rifleman', baseAttack: 112, baseDefense: 42,
+    skills: [sk('Hadal Salvo', 'burst', 7), sk('Cavitation Rounds', 'attack', 4), sk('Wreck Scavenger', 'salvage', 6)], look: { helm: 'lamp', weapon: 'torpedo' } },
   // ---- Epic ----
   { id: 'mara', name: 'Mara "Twin-Bolt" Vance', title: 'Harpoon Markswoman', rarity: 'epic', specialty: 'rifleman', baseAttack: 66, baseDefense: 34,
-    skills: [{ name: 'Barbed Bolt', kind: 'attack', pctPerLevel: 3 }, { name: 'Steady Crank', kind: 'attack', pctPerLevel: 2 }], sprite: 'hero_mara_vance.jpg' },
+    skills: [sk('Barbed Bolt', 'burst', 4), sk('Steady Crank', 'attack', 3), sk('Long Haul', 'march', 3)], sprite: 'hero_mara_vance.jpg', look: { helm: 'visor', weapon: 'harpoon' } },
   { id: 'silas', name: 'Silas "Plague-Bell" Crowe', title: 'Lantern Plague-Diver', rarity: 'epic', specialty: 'sapper', baseAttack: 64, baseDefense: 40,
-    skills: [{ name: 'Gas Lantern', kind: 'attack', pctPerLevel: 3 }, { name: 'Miasma Veil', kind: 'defense', pctPerLevel: 2 }], sprite: 'hero_silas_crowe.jpg' },
+    skills: [sk('Gas Lantern', 'burst', 4), sk('Miasma Veil', 'defense', 3), sk('Vent Sniffer', 'gather', 4)], sprite: 'hero_silas_crowe.jpg', look: { helm: 'lamp', weapon: 'lantern' } },
   { id: 'soren', name: 'Soren "Gloom" Hale', title: 'Deep-Suit Warden', rarity: 'epic', specialty: 'ironclad', baseAttack: 42, baseDefense: 63,
-    skills: [{ name: 'Reinforced Plating', kind: 'defense', pctPerLevel: 3 }, { name: 'Sealed Suit', kind: 'hp', pctPerLevel: 2 }], sprite: 'hero_soren_hale.jpg' },
+    skills: [sk('Ram Plating', 'burst', 3), sk('Sealed Suit', 'hp', 3), sk('Pressure Discipline', 'expedition', 4)], sprite: 'hero_soren_hale.jpg', look: { helm: 'dome', weapon: 'shield' } },
+  { id: 'ilka', name: 'Ilka "Siren-Lamp" Varo', title: 'Lantern Recon Diver', rarity: 'epic', specialty: 'sapper', baseAttack: 61, baseDefense: 38,
+    skills: [sk('Blinding Flare', 'burst', 4), sk('Ghost Wake', 'attack', 3), sk('Echo Survey', 'gather', 4)], look: { helm: 'lamp', weapon: 'harpoon' } },
+  { id: 'hadrian', name: 'Hadrian "Bulwark" Kade', title: 'Hull Warden', rarity: 'epic', specialty: 'ironclad', baseAttack: 44, baseDefense: 66,
+    skills: [sk('Shield Wall', 'burst', 3), sk('Riveted Plate', 'defense', 3), sk('Salvage Claim', 'salvage', 4)], look: { helm: 'visor', weapon: 'anchor' } },
+  { id: 'juno', name: 'Juno "Riptide" Okafor', title: 'Fleet Signaller', rarity: 'epic', specialty: 'rally', baseAttack: 52, baseDefense: 56,
+    skills: [sk('Signal Barrage', 'burst', 4), sk('Relay Mesh', 'hp', 3), sk('Convoy Lines', 'march', 4)], look: { helm: 'crest', weapon: 'flag' } },
+  { id: 'cassia', name: 'Cassia "Coldwire" Renn', title: 'Torpedo Engineer', rarity: 'epic', specialty: 'rifleman', baseAttack: 68, baseDefense: 32,
+    skills: [sk('Wire-Guided Volley', 'burst', 5), sk('Warhead Tuning', 'attack', 3), sk('Depth Charts', 'expedition', 3)], look: { helm: 'dome', weapon: 'torpedo' } },
   // ---- Rare ----
   { id: 'rory', name: 'Rory "Cinder" Shaw', title: 'Harpoon Scrapper', rarity: 'rare', specialty: 'rifleman', baseAttack: 45, baseDefense: 25,
-    skills: [{ name: 'Steady Line', kind: 'attack', pctPerLevel: 2 }, { name: 'Wrench Tough', kind: 'hp', pctPerLevel: 1 }], sprite: 'hero_rory_shaw.jpg' },
+    skills: [sk('Steady Line', 'burst', 3), sk('Wrench Tough', 'attack', 2), sk('Scrap Hauler', 'salvage', 3)], sprite: 'hero_rory_shaw.jpg', look: { helm: 'dome', weapon: 'harpoon' } },
   { id: 'orin', name: 'Orin "Kelp-Ghost" Moss', title: 'Kelp-Forest Salvager', rarity: 'rare', specialty: 'sapper', baseAttack: 41, baseDefense: 30,
-    skills: [{ name: 'Anchor Charge', kind: 'attack', pctPerLevel: 2 }, { name: 'Kelp Camouflage', kind: 'defense', pctPerLevel: 1 }], sprite: 'hero_orin_moss.jpg' },
+    skills: [sk('Anchor Charge', 'burst', 3), sk('Kelp Camouflage', 'defense', 2), sk('Kelp Reaper', 'gather', 3)], sprite: 'hero_orin_moss.jpg', look: { helm: 'horn', weapon: 'anchor' } },
   { id: 'bram', name: 'Bram "Bedrock" Krag', title: 'Drill-Suit Brawler', rarity: 'rare', specialty: 'ironclad', baseAttack: 34, baseDefense: 44,
-    skills: [{ name: 'Iron Lung', kind: 'hp', pctPerLevel: 2 }, { name: 'Hammer Drill', kind: 'defense', pctPerLevel: 1 }], sprite: 'hero_bram_krag.jpg' },
+    skills: [sk('Hammer Drill', 'burst', 2), sk('Iron Lung', 'hp', 2), sk('Bedrock March', 'expedition', 3)], sprite: 'hero_bram_krag.jpg', look: { helm: 'visor', weapon: 'shield' } },
+  { id: 'tobin', name: 'Tobin "Ballast" Grey', title: 'Ballast Hauler', rarity: 'rare', specialty: 'ironclad', baseAttack: 32, baseDefense: 46,
+    skills: [sk('Ballast Drop', 'burst', 2), sk('Ballast Tanks', 'defense', 2), sk('Heavy Holds', 'gather', 3)], look: { helm: 'dome', weapon: 'anchor' } },
+  { id: 'wren', name: 'Wren "Echo" Salt', title: 'Sonar Cadet', rarity: 'rare', specialty: 'sapper', baseAttack: 40, baseDefense: 28,
+    skills: [sk('Ping Strike', 'burst', 3), sk('Quick Fins', 'attack', 2), sk('Swift Survey', 'march', 3)], look: { helm: 'crest', weapon: 'lantern' } },
+  { id: 'dagny', name: 'Dagny "Rivet" Holm', title: 'Torpedo Loader', rarity: 'rare', specialty: 'rifleman', baseAttack: 46, baseDefense: 24,
+    skills: [sk('Hot Reload', 'burst', 3), sk('Loader Drill', 'attack', 2), sk('Depth Gauge', 'expedition', 3)], look: { helm: 'visor', weapon: 'torpedo' } },
+  { id: 'pell', name: 'Pell "Anchor" Marsh', title: 'Signal Bosun', rarity: 'rare', specialty: 'rally', baseAttack: 36, baseDefense: 40,
+    skills: [sk('Flare Signal', 'burst', 3), sk('Bosun\'s Call', 'hp', 2), sk('Tow Lines', 'salvage', 3)], look: { helm: 'horn', weapon: 'flag' } },
+  { id: 'quill', name: 'Quill "Brine" Fadden', title: 'Kelp Harvester', rarity: 'rare', specialty: 'sapper', baseAttack: 38, baseDefense: 31,
+    skills: [sk('Net Snare', 'burst', 2), sk('Brine Skin', 'defense', 2), sk('Harvest Rhythm', 'gather', 4)], look: { helm: 'lamp', weapon: 'trident' } },
 ];
 
 /**
@@ -58,6 +100,11 @@ export const MAX_STARS = 5;
 export const SHARDS_TO_STAR = [10, 15, 30, 60, 120];
 export const DUPLICATE_SHARDS: Record<Rarity, number> = { rare: 4, epic: 10, mythic: 25 };
 export const MAX_SKILL_LEVEL = 5;
+/** XP one Combat Manual gives; a hero needs heroXpNeed(level) XP to reach the next level. */
+export const MANUAL_XP = 100;
+export const heroXpNeed = (level: number) => Math.round(100 * Math.pow(1.08, level - 1));
+/** Path a painted portrait can be dropped at to replace the SVG silhouette, no code changes needed. */
+export const heroPortraitPath = (id: string) => `heroes/${id}.png`;
 export const SKILL_MANUAL_COST = [0, 5, 15, 40, 100]; // index = current level
 
 /** Published odds (shown in UI — required by App Store / Google Play / several regions). */
@@ -77,33 +124,33 @@ export const LEGACY_GEAR_SLOT: Record<string, GearSlot> = { cuirass: 'exosuit', 
 
 /**
  * Two upgrade tracks per piece:
- * - Enhancement level +1..+100 (Orichalcum salvage ore): raises raw stats; the frame tier and glow follow it.
+ * - Enhancement level +1..+100 (Abyssal Ore, Hydrothermal Gas and Abyssal Alloy): raises the stats; frame tier and glow follow it.
  * - Mastery stars 0..5★ (Essence Stones from Leviathans & Trench Krakens): multiplies the piece's stats.
+ * A piece can be unequipped into the Armory and equipped on another hero.
  */
 export interface GearPiece { level: number; stars: number }
+export interface GearItem extends GearPiece { id: string; slot: GearSlot }
 export const GEAR_MAX_LEVEL = 100;
 export const GEAR_MAX_STARS = 5;
 export const MASTERY_PCT_PER_STAR = 20;
 export const GEAR_TIERS = [
   { name: 'Standard Alloy', from: 1 },
   { name: 'Reinforced Cobalt', from: 25 },
-  { name: 'Deep-Sea Orichalcum', from: 50 },
+  { name: 'Deep-Sea Abyssal', from: 50 },
   { name: 'Abyssal Mythic', from: 75 },
 ] as const;
 /** 1-4 for a piece at this enhancement level. */
 export const gearTier = (level: number) => (level >= 75 ? 4 : level >= 50 ? 3 : level >= 25 ? 2 : 1);
 
-export type GearStatKey = 'attack' | 'defense' | 'lethality' | 'piercing' | 'health' | 'armor' | 'capacity';
-export const GEAR_STAT_LABEL: Record<GearStatKey, string> = {
-  attack: 'Attack', defense: 'Defense', lethality: 'Lethality', piercing: 'Piercing', health: 'Health', armor: 'Pressure Armor', capacity: 'Expedition Capacity',
-};
-/** Stats that are percentages (army-wide while the hero leads); the rest are flat hero stats. */
-export const GEAR_PCT_STATS: ReadonlySet<GearStatKey> = new Set(['lethality', 'piercing', 'health', 'capacity']);
+/** Every gear stat is a percentage for the fleet the hero sails with. */
+export type GearStatKey = 'attack' | 'armor' | 'speed' | 'expedition';
+export const GEAR_STAT_KEYS: readonly GearStatKey[] = ['attack', 'armor', 'speed', 'expedition'];
+export const GEAR_STAT_LABEL: Record<GearStatKey, string> = { attack: 'Submarine Attack', armor: 'Hull Armor', speed: 'March Speed', expedition: 'Expedition Power' };
 export interface GearDef { name: string; label: string; stats: [GearStatKey, number, number][] }
-/** Per slot: two stats as [stat, value at +1, extra per level]. */
+/** Per slot: two stats as [stat, % at +1, extra % per level]. */
 export const GEAR_DEFS: Record<GearSlot, GearDef> = {
-  helm: { name: 'Pressure Helm', label: 'Helm', stats: [['lethality', 0.2, 0.12], ['attack', 3, 1.6]] },
-  harpoon: { name: 'Relic Harpoon', label: 'Harpoon', stats: [['attack', 5, 2.4], ['piercing', 0.2, 0.1]] },
-  exosuit: { name: 'Abyssal Exosuit', label: 'Exosuit', stats: [['health', 0.3, 0.15], ['armor', 5, 2.4]] },
-  rebreather: { name: 'Closed-Loop Rebreather', label: 'Rebreather', stats: [['defense', 4, 1.8], ['capacity', 0.2, 0.1]] },
+  helm: { name: 'Pressure Helm', label: 'Helm', stats: [['armor', 1, 0.1], ['expedition', 0.6, 0.08]] },
+  harpoon: { name: 'Relic Harpoon', label: 'Harpoon', stats: [['attack', 1.2, 0.13], ['expedition', 0.4, 0.06]] },
+  exosuit: { name: 'Abyssal Exosuit', label: 'Exosuit', stats: [['armor', 1.2, 0.13], ['attack', 0.4, 0.05]] },
+  rebreather: { name: 'Closed-Loop Rebreather', label: 'Rebreather', stats: [['speed', 0.8, 0.07], ['expedition', 0.6, 0.08]] },
 };

@@ -21,10 +21,11 @@ describe('Searchlight Charge', () => {
     expect(s.batteryPacks).toBe(1);
   });
 
-  it('the cap rises a little with the Obelisk', () => {
+  it('the pool holds 120 Charge whatever the Magma Core level', () => {
     const s = newGame(T0);
     s.plots.p_obelisk.level = 6;
-    expect(chargeCap(s)).toBe(CHARGE_BASE_CAP + 10);
+    expect(chargeCap(s)).toBe(CHARGE_BASE_CAP);
+    expect(CHARGE_BASE_CAP).toBe(120);
   });
 
   it('Scan costs 10 and SWEEP costs 20, fixed, and both are refused without enough Charge', () => {

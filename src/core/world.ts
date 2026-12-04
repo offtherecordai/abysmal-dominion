@@ -74,8 +74,8 @@ export function createWorld(seed: number): WorldState {
       if (kind === 'sanctum') owner = 'ash';
       const g = level * level * 22;
       const garrison: Squad = kind === 'vent' || kind === 'ruin' || kind === 'sanctum' || kind === 'rival'
-        ? { ironclad: Math.round(g * 0.45 + 10), rifleman: Math.round(g * 0.35 + 6), sapper: Math.round(g * 0.2 + 4) }
-        : { ironclad: 0, rifleman: 0, sapper: 0 };
+        ? { ironclad: Math.round(g * 0.45 + 10), rifleman: Math.round(g * 0.35 + 6), sapper: Math.round(g * 0.2 + 4), rally: 0 }
+        : { ironclad: 0, rifleman: 0, sapper: 0, rally: 0 };
       if (kind === 'sanctum') { garrison.ironclad = 900; garrison.rifleman = 700; garrison.sapper = 500; }
       const income: ResourceBag = kind === 'vent' ? { ventgas: 150 * level, orichalcum: 12 * level }
         : kind === 'ruin' ? { obsidian: 180 * level, orichalcum: 20 * level }

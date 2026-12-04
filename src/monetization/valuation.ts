@@ -6,7 +6,7 @@ import type { Grant } from './catalog';
  * Baseline: $1 buys 100 gems in the base gem pack. value% = contents ÷ (price × 100).
  */
 export const GEM_VALUE = {
-  speedupMinute: 1, batteryPack: 100, batteryCell: 30, silverKey: 60, goldKey: 300, shard: 30, mythicShard: 45, stamina: 2, skillManual: 8, relicEssence: 10, troop: 0.6,
+  speedupMinute: 1, batteryPack: 100, batteryCell: 30, silverKey: 60, goldKey: 300, shard: 30, mythicShard: 45, stamina: 2, skillManual: 8, combatManual: 3, relicEssence: 10, troop: 0.6,
   resource: { obsidian: 0.01, ventgas: 0.012, rations: 0.008, orichalcum: 0.12 },
   heroUnlock: { rare: 400, epic: 1200, mythic: 3000 }, gearPerLevel: 30, gearPerStar: 250,
   builderDroneDay: 40, builderDronePermanent: 2500, skin: 1500, seasonPass: 6000,
@@ -25,6 +25,7 @@ export function grantValue(g: Grant): number {
     case 'gear': return g.level * GEM_VALUE.gearPerLevel + (g.stars ?? 0) * GEM_VALUE.gearPerStar;
     case 'stamina': return g.amount * GEM_VALUE.stamina;
     case 'skillManuals': return g.amount * GEM_VALUE.skillManual;
+    case 'combatManuals': return g.amount * GEM_VALUE.combatManual;
     case 'relicEssence': return g.amount * GEM_VALUE.relicEssence;
     case 'troops': return Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0) * GEM_VALUE.troop;
     case 'resources': return Object.entries(g.bag).reduce((a, [r, n]) => a + (n ?? 0) * GEM_VALUE.resource[r as keyof typeof GEM_VALUE.resource], 0);

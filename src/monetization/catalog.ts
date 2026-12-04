@@ -16,6 +16,7 @@ export type Grant =
   | { type: 'gear'; heroId: string; slot: GearSlot; level: number; stars?: number }
   | { type: 'stamina'; amount: number }
   | { type: 'skillManuals'; amount: number }
+  | { type: 'combatManuals'; amount: number }
   | { type: 'relicEssence'; amount: number }
   | { type: 'troops'; squad: Partial<Squad> }
   | { type: 'vipPoints'; amount: number }
@@ -59,10 +60,10 @@ export const CATALOG: Sku[] = [
 
   // ---- Recurring ----
   { sku: 'card_basic', name: 'Supply Card', category: 'monthly', badge: '30 DAYS',
-    description: '300 Crystals now, then daily: 100 Crystals + 30 stamina + 15m speed-up for 30 days.',
+    description: '300 Crystals now, then daily: 100 Crystals + 30 Searchlight Charge + 15m speed-up for 30 days.',
     price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'gems', amount: 300 }, { type: 'monthlyCard', tier: 'basic', days: 30 }] },
   { sku: 'card_elite', name: 'Elite Supply Card', category: 'monthly', badge: 'BEST VALUE',
-    description: '980 Crystals now, then daily: 300 Crystals + 60 stamina + 1h speed-ups + 400 Orichalcum for 30 days.',
+    description: '980 Crystals now, then daily: 300 Crystals + 60 Searchlight Charge + 1h speed-ups + 400 Abyssal Alloy for 30 days.',
     price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'gems', amount: 980 }, { type: 'monthlyCard', tier: 'elite', days: 30 }] },
   { sku: 'relic_pass', name: 'Season Relic Pass', category: 'pass', badge: 'EXCLUSIVE SKINS',
     description: '30-day premium track: Gold Keys, Mythic shards, and the exclusive Magma Core Eclipse + Sovereign Pearl Crown dome skins.',
@@ -87,7 +88,7 @@ export const CATALOG: Sku[] = [
     price: { kind: 'real', usd: 49.99 }, grants: [{ type: 'speedupMinutes', amount: 7200 }, { type: 'gems', amount: 2500 }] },
   { sku: 'speed_gems_60', name: '60-min Speed-up', category: 'speedups', description: 'One hour of universal speed-ups.',
     price: { kind: 'gems', amount: 180 }, grants: [{ type: 'speedupMinutes', amount: 60 }] },
-  { sku: 'stamina_gems', name: 'Stamina Flask', category: 'speedups', description: '+60 stamina.',
+  { sku: 'stamina_gems', name: 'Charge Flask', category: 'speedups', description: '+60 Searchlight Charge.',
     price: { kind: 'gems', amount: 100 }, grants: [{ type: 'stamina', amount: 60 }], limit: { count: 5, window: 'daily' } },
 
   // ---- Dome shields (PvP protection) ----
@@ -119,7 +120,7 @@ export const CATALOG: Sku[] = [
   // ---- VIP exclusive ----
   { sku: 'vip_daily_free', name: 'VIP Daily Chest', category: 'vip', description: 'Free every day. Contents scale with VIP level.', price: { kind: 'free' }, requires: { vip: 1 },
     limit: { count: 1, window: 'daily' }, grants: [] },
-  { sku: 'vip_daily_pack', name: 'VIP Daily Pack', category: 'vip', badge: '800% VALUE', description: 'VIP-only daily bundle: Crystals, stamina, speed-ups, orichalcum.', price: { kind: 'real', usd: 0.99 }, requires: { vip: 1 },
+  { sku: 'vip_daily_pack', name: 'VIP Daily Pack', category: 'vip', badge: '800% VALUE', description: 'VIP-only daily bundle: Crystals, Searchlight Charge, speed-ups, Abyssal Alloy.', price: { kind: 'real', usd: 0.99 }, requires: { vip: 1 },
     limit: { count: 1, window: 'daily' }, grants: [{ type: 'gems', amount: 120 }, { type: 'stamina', amount: 40 }, { type: 'speedupMinutes', amount: 60 }, { type: 'resources', bag: { orichalcum: 600 } }] },
   { sku: 'vip_weekly_pack', name: 'VIP Weekly Armory', category: 'vip', description: 'VIP 3+: Relic Essence, skill manuals and a Gold Key every week.', price: { kind: 'real', usd: 4.99 }, requires: { vip: 3 },
     limit: { count: 1, window: 'weekly' }, grants: [{ type: 'relicEssence', amount: 40 }, { type: 'skillManuals', amount: 15 }, { type: 'goldKeys', amount: 1 }, { type: 'gems', amount: 300 }] },

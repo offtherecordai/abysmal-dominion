@@ -1,8 +1,10 @@
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { domeTierFor } from '../data/dome';
-import { RESEARCH, RESEARCH_BY_ID, type ResearchEffect } from '../data/research';
-import { RESOURCE_IDS, emptyBag, type FullResourceBag, type ResourceBag } from '../data/resources';
-import { TROOPS, TROOP_TIERS, type TroopClass } from '../data/troops';
+import { RESEARCH, RESEARCH_BY_ID, type EffectKind } from '../data/research';
+import { RESOURCE_IDS, emptyBag, type FullResourceBag, type ResourceBag, type ResourceId } from '../data/resources';
+import { TROOPS, TROOP_TIERS, squadSize, squadSpeed, type Squad, type TroopClass } from '../data/troops';
+import { DOCTRINE_BY_ID, type DoctrineId } from '../data/covenant';
+import { heroBonus } from './heroes';
 import { vipPerks } from '../monetization/vip';
 import type { GameState } from './state';
 
@@ -38,10 +40,30 @@ export function scaled(base: ResourceBag, level: number): FullResourceBag {
   return out;
 }
 
-export function researchBonus(state: GameState, kind: ResearchEffect['kind']): number {
+/** Total Trench Engineering bonus (percent) of one kind; for resource output, optionally for one resource only. */
+export function researchBonus(state: GameState, kind: EffectKind, res?: ResourceId): number {
   let pct = 0;
-  for (const def of RESEARCH) if (def.effect.kind === kind) pct += def.effect.pct * (state.research[def.id] ?? 0);
+  for (const def of RESEARCH) {
+    const lv = state.research[def.id] ?? 0;
+    if (!lv) continue;
+    for (const e of def.effects) if (e.kind === kind && (!res || (e.kind === 'resProduction' && e.res === res))) pct += e.pct * lv;
+  }
   return pct;
+}
+/** % from a Covenant Doctrine (0 outside a Covenant). */
+export function covenantBonus(state: GameState, id: DoctrineId): number {
+  if (!state.covenant?.id) return 0;
+  return (state.covenant.doctrines[id]?.level ?? 0) * DOCTRINE_BY_ID[id].pctPerLevel;
+}
+/**
+ * Fleet travel time: Cavitation-Free Propellers, Swift Currents and the heroes' march bonuses (Rebreathers and
+ * march skills) speed it up; a fleet sails at its slowest hull (Bathyal Scouts are fastest).
+ */
+export function marchTravel(state: GameState, seconds: number, squad?: Partial<Squad>, heroIds: (string | null | undefined)[] = []): number {
+  const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'march') * (i === 0 ? 1 : 0.5), 0);
+  const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + heroPct;
+  const hull = squad && squadSize(squad) > 0 ? squadSpeed(squad) : 1;
+  return Math.max(5, Math.round(seconds / ((1 + pct / 100) * hull)));
 }
 
 // ---------------- Building lookups ----------------
@@ -80,16 +102,31 @@ export function storageCap(state: GameState): number {
   return Math.round(cap * (1 + researchBonus(state, 'storage') / 100));
 }
 
-// ---------------- Hospital & vault (PvP pressure) ----------------
-/** Wounded beyond this capacity die outright — keeps healing (and infirmary upgrades) meaningful. */
-export const hospitalCap = (s: GameState) => 300 + level(s, 'barracks') * 90 + level(s, 'dome') * 60;
+// ---------------- Trench Medbay & vault (PvP pressure) ----------------
+/** Damaged subs beyond this capacity sink outright: keeps repairs (and Medbay upgrades) meaningful. */
+export const hospitalCap = (s: GameState) => Math.round((250 + level(s, 'dome') * 160) * (1 + researchBonus(s, 'hospitalCap') / 100));
+/** Repair speed bonus: +3% per Medbay level, Field Medics doctrine. */
+export const repairSpeedPct = (s: GameState) => level(s, 'dome') * 3 + covenantBonus(s, 'medbay');
+/** Seconds to repair a batch of damaged subs. */
+export function repairTime(s: GameState, squad: Partial<Squad>): number {
+  const tier = troopTier(s);
+  let raw = 0;
+  for (const c of Object.keys(TROOPS) as TroopClass[]) raw += (squad[c] ?? 0) * TROOPS[c].trainTime * 0.6 * tier.costMult;
+  return raw <= 0 ? 0 : Math.max(2, Math.round(raw / (1 + repairSpeedPct(s) / 100)));
+}
+/** Kelp Rations and Abyssal Alloy to repair n damaged subs, after Hyperbaric Triage. */
+export function healCost(s: GameState, n: number): FullResourceBag {
+  const m = Math.max(0.4, 1 - researchBonus(s, 'healCost') / 100);
+  return { ...emptyBag(), rations: Math.round(n * 12 * m), orichalcum: Math.ceil(n * 0.4 * m) };
+}
 /** Resources below this per-type amount can never be raided. */
 export const vaultProtected = (s: GameState) => 4000 + level(s, 'vault') * 5000;
 /** Add casualties to the infirmary, respecting its capacity. Returns how many died. */
 export function addWounded(s: GameState, cls: TroopClass, n: number): number {
-  const room = Math.max(0, hospitalCap(s) - (s.wounded.ironclad + s.wounded.rifleman + s.wounded.sapper));
+  const inBay = squadSize(s.wounded) + (s.queues.repair?.squad ? squadSize(s.queues.repair.squad) : 0);
+  const room = Math.max(0, hospitalCap(s) - inBay);
   const w = Math.min(room, Math.max(0, Math.floor(n)));
-  s.wounded[cls] += w;
+  s.wounded[cls] = (s.wounded[cls] ?? 0) + w;
   return Math.max(0, Math.floor(n)) - w;
 }
 
@@ -149,16 +186,18 @@ export function productionPerHour(state: GameState): FullResourceBag {
   const out = emptyBag();
   const mult = (1 + (researchBonus(state, 'production') + vipPerks(state).productionPct) / 100) * integrityMult(state.thermal.integrity);
   const templeBonus = 1 + level(state, 'temple') * 0.03;
+  const resMult = Object.fromEntries(RESOURCE_IDS.map((r) => [r, 1 + researchBonus(state, 'resProduction', r) / 100])) as Record<ResourceId, number>;
   for (const p of Object.values(state.plots)) {
     if (!p.building || !p.level) continue;
     const pr = BUILDINGS[p.building].produces;
     if (!pr) continue;
-    out[pr.resource] += pr.perHour * p.level * (1 + 0.1 * (p.level - 1)) * mult * (pr.resource === 'orichalcum' ? templeBonus : 1);
+    out[pr.resource] += pr.perHour * p.level * (1 + 0.1 * (p.level - 1)) * mult * resMult[pr.resource] * (pr.resource === 'orichalcum' ? templeBonus : 1);
   }
-  for (const t of state.world.tiles) if (t.owner === 'player') for (const r of RESOURCE_IDS) out[r] += t.income[r] ?? 0;
+  const gatherMult = 1 + researchBonus(state, 'tileYield') / 100;
+  for (const t of state.world.tiles) if (t.owner === 'player') for (const r of RESOURCE_IDS) out[r] += (t.income[r] ?? 0) * gatherMult;
   const gather = vipPerks(state).autoGatherPerHour;
   if (gather) { out.obsidian += gather * 0.35; out.ventgas += gather * 0.3; out.rations += gather * 0.3; out.orichalcum += gather * 0.05; }
-  for (const cls of Object.keys(TROOPS) as TroopClass[]) out.rations -= TROOPS[cls].upkeep * state.troops[cls];
+  for (const cls of Object.keys(TROOPS) as TroopClass[]) out.rations -= TROOPS[cls].upkeep * (state.troops[cls] ?? 0);
   out.ventgas -= thermal(state).gasBurn;
   return out;
 }
@@ -204,7 +243,7 @@ export function accrue(state: GameState, dtSec: number) {
 }
 
 // ---------------- Searchlight Charge ----------------
-/** Charge pool at Magma Core 1; each Magma Core level adds 2 more. */
+/** The Searchlight pool: 120 Charge. */
 export const CHARGE_BASE_CAP = 120;
 export const CHARGE_REGEN_SEC = 300; // +1 Charge every 5 minutes
 export const SCAN_COST = 10; // focused beam for an aiming window
@@ -215,7 +254,8 @@ export const HEAVY_CHARGE = 100; // Heavy Battery Pack
 export const REFILL_CHARGE = 100; // Instant Crystal Refill
 /** Crystal price of each Instant Refill in one UTC day: it climbs with every refill, and resets at midnight UTC. */
 export const REFILL_COSTS = [60, 90, 120, 180, 240, 300, 400, 500, 650, 800] as const;
-export const chargeCap = (s: GameState) => CHARGE_BASE_CAP + 2 * Math.max(0, obeliskLevel(s) - 1);
+/** 120, plus any VIP stamina-cap perk. */
+export const chargeCap = (s: GameState) => CHARGE_BASE_CAP + vipPerks(s).staminaCapBonus;
 export const utcDay = (ms: number) => Math.floor(ms / 86_400_000);
 /** Refills used today, and what the next one costs (null when today's refills are used up). */
 export function refillInfo(s: GameState): { used: number; cost: number | null } {
@@ -247,7 +287,13 @@ export function trainCost(state: GameState, cls: TroopClass, count: number): Ful
   return out;
 }
 export function trainTime(state: GameState, cls: TroopClass, count: number): number {
-  const speed = researchBonus(state, 'trainSpeed') + vipPerks(state).trainSpeedPct;
+  const speed = researchBonus(state, 'trainSpeed') + vipPerks(state).trainSpeedPct + covenantBonus(state, 'drydock');
   return Math.max(2, Math.round((TROOPS[cls].trainTime * troopTier(state).costMult * count) / (1 + speed / 100)));
 }
 export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
+
+/** Gathering speed bonus (%): Deep Harvest doctrine, Abyssal Dredge Hydraulics, and the fleet's heroes' gather skills. */
+export function gatherBonus(state: GameState, heroIds: (string | null | undefined)[] = []): number {
+  const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'gather') * (i === 0 ? 1 : 0.5), 0);
+  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + heroPct;
+}

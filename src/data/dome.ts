@@ -30,7 +30,7 @@ export const DOME_TIERS: DomeTierDef[] = [
     description: 'The perimeter pushes outward to enclose carved sandstone temple ruins, raised stone walkways and a submersible berth.',
     features: ['Encloses temple ruins', 'Elevated stone walkways', 'Submersible berth', '+5 plots'],
     palette: { frame: '#508caa', frameHi: '#9ed3ee', glass: '#8fe0ea', glassOpacity: 0.17, light: '#90daff', floor: '#314d5b', accent: '#92c9e4' } },
-  { tier: 4, name: 'Orichalcum Spire Citadel', minObelisk: 16, maxObelisk: 20, radius: 450,
+  { tier: 4, name: 'Cobalt Spire Citadel', minObelisk: 16, maxObelisk: 20, radius: 450,
     description: 'Concentric geodesic glass-and-gold domes, glowing thermal mirror arrays and radiant golden light.',
     features: ['Concentric geodesic domes', 'Thermal mirror arrays', 'Radiant gold interior', '+2 plots'],
     palette: { frame: '#389bcd', frameHi: '#b8e7ff', glass: '#a8f0ff', glassOpacity: 0.15, light: '#8ad8ff', floor: '#2b4e5f', accent: '#4dc4ff' } },

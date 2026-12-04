@@ -6,9 +6,9 @@ import { INTEL_REFRESH_MS, intelAlerts, intelXpNeed, nextIntelRefresh, type Inte
 import { deserialize, serialize } from '../src/core/save';
 
 const T0 = Date.UTC(2026, 11, 4, 1, 0, 0);
-const fresh = () => { const s = newGame(T0); advance(s, T0); s.troops = { ironclad: 2000, rifleman: 2000, sapper: 2000 }; s.plots.p_barracks.level = 30; return s; };
+const fresh = () => { const s = newGame(T0); advance(s, T0); s.troops = { ironclad: 2000, rifleman: 2000, sapper: 2000, rally: 0 }; s.plots.p_barracks.level = 30; return s; };
 const find = (s: ReturnType<typeof newGame>, kind: IntelContact['kind']) => s.intel.contacts.find((c) => c.kind === kind && c.status === 'new');
-const squad = { ironclad: 400, rifleman: 400, sapper: 400 };
+const squad = { ironclad: 400, rifleman: 400, sapper: 400, rally: 0 };
 
 describe('Sonar Radar Intel', () => {
   it('logs a batch of 5 contacts on open-trench tiles, with a 6-hour refresh', () => {
@@ -30,10 +30,10 @@ describe('Sonar Radar Intel', () => {
     for (let i = 0; i < 40 && !(c = find(s, 'rescue') ?? find(s, 'salvage')); i++) { s.intel.beacons = 1; runCommand(s, { t: 'intelrefresh' }); }
     expect(c).toBeTruthy();
     const charge = s.charge, stamina = s.stamina, gems = s.gems;
-    expect(runCommand(s, { t: 'inteldispatch', a: [c!.id, { ironclad: 5, rifleman: 0, sapper: 0 }, ''] }).ok).toBe(true);
+    expect(runCommand(s, { t: 'inteldispatch', a: [c!.id, { ironclad: 5, rifleman: 0, sapper: 0, rally: 0 }, ''] }).ok).toBe(true);
     expect(s.charge).toBe(charge); expect(s.stamina).toBe(stamina);
     expect(c!.status).toBe('active');
-    expect(runCommand(s, { t: 'inteldispatch', a: [c!.id, { ironclad: 5, rifleman: 0, sapper: 0 }, ''] }).ok).toBe(false);
+    expect(runCommand(s, { t: 'inteldispatch', a: [c!.id, { ironclad: 5, rifleman: 0, sapper: 0, rally: 0 }, ''] }).ok).toBe(false);
     advance(s, s.now + HOUR / 2);
     expect(c!.status).toBe('ready');
     expect(s.marches).toHaveLength(0);

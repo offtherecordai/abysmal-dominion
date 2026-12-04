@@ -38,7 +38,7 @@ describe('first-session pacing curve', () => {
 describe('expanding dome tiers', () => {
   it('maps Obelisk levels to the five named tiers', () => {
     expect([1, 5, 6, 10, 11, 15, 16, 20, 21, 30].map((l) => domeTierFor(l).tier)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
-    expect(DOME_TIERS.map((t) => t.name)).toEqual(['Salvage Bathysphere', 'Pressurized Brass Habitat', 'Sunken Vault Sanctuary', 'Orichalcum Spire Citadel', 'Sovereign Abyssal Metropolis']);
+    expect(DOME_TIERS.map((t) => t.name)).toEqual(['Salvage Bathysphere', 'Pressurized Brass Habitat', 'Sunken Vault Sanctuary', 'Cobalt Spire Citadel', 'Sovereign Abyssal Metropolis']);
   });
   it('each tier grows the dome and unlocks new plots', () => {
     for (let t = 2; t <= 5; t++) {

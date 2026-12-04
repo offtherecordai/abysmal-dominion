@@ -1,13 +1,14 @@
 import {
-  DUPLICATE_SHARDS, GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, MASTERY_PCT_PER_STAR, HEROES, HERO_BY_ID, KEY_ODDS, MAX_SKILL_LEVEL, MAX_STARS,
-  PITY, SHARDS_TO_STAR, SKILL_MANUAL_COST, type GearPiece, type GearSlot, type GearStatKey, type HeroDef, type KeyType, type Rarity,
+  DUPLICATE_SHARDS, GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, MANUAL_XP, MASTERY_PCT_PER_STAR, HEROES, HERO_BY_ID, KEY_ODDS, MAX_SKILL_LEVEL, MAX_STARS,
+  PITY, SHARDS_TO_STAR, SKILL_MANUAL_COST, heroXpNeed, type GearPiece, type GearSlot, type GearStatKey, type HeroDef, type KeyType, type Rarity, type SkillKind,
 } from '../data/heroes';
+import type { FullResourceBag } from '../data/resources';
 import { canAfford, spend } from './economy';
 import { nextRandom } from './rng';
-import { log, type GameState, type HeroState } from './state';
+import { log, uid, type GameState, type HeroState } from './state';
 
 export const isRecruited = (h: HeroState | undefined): boolean => !!h && h.stars > 0;
-const blank = (id: string): HeroState => ({ id, stars: 0, level: 1, shards: 0, skills: [1, 1], gear: {} });
+export const blankHero = (id: string): HeroState => ({ id, stars: 0, level: 1, xp: 0, shards: 0, skills: [1, 1, 1], gear: {} });
 
 export interface RecruitResult { hero: HeroDef; rarity: Rarity; duplicate: boolean; shards: number; pity: boolean }
 
@@ -36,7 +37,7 @@ export function recruit(state: GameState, key: KeyType): RecruitResult | null {
     existing.shards += shards;
     return { hero, rarity, duplicate: true, shards, pity };
   }
-  state.heroes[hero.id] = { ...(existing ?? blank(hero.id)), stars: 1 };
+  state.heroes[hero.id] = { ...(existing ?? blankHero(hero.id)), stars: 1 };
   log(state, `${rarity === 'mythic' ? '✦ MYTHIC ✦ ' : ''}New hero: ${hero.name}, ${hero.title}!`);
   return { hero, rarity, duplicate: false, shards: 0, pity };
 }
@@ -56,34 +57,54 @@ export function starUp(state: GameState, heroId: string): boolean {
 }
 
 export const heroLevelCap = (h: HeroState) => 10 + h.stars * 12;
-export const heroLevelCost = (h: HeroState) => ({ rations: Math.round(250 * Math.pow(1.12, h.level)), orichalcum: Math.round(10 * Math.pow(1.14, h.level)) });
-export function levelUp(state: GameState, heroId: string): boolean {
+/** Combat Manuals needed to reach the next level from the current XP. */
+export function manualsToNext(h: HeroState): number {
+  return Math.max(0, Math.ceil((heroXpNeed(h.level) - (h.xp ?? 0)) / MANUAL_XP));
+}
+/** Manuals to reach the level cap from where the hero is now. */
+export function manualsToCap(h: HeroState): number {
+  let xp = h.xp ?? 0, need = 0;
+  for (let l = h.level; l < heroLevelCap(h); l++) { need += Math.max(0, heroXpNeed(l) - xp); xp = 0; }
+  return Math.ceil(need / MANUAL_XP);
+}
+/** Feed Combat Manuals: `levels` levels (or as many as the manuals cover). Leftover XP carries over. Returns levels gained. */
+export function levelUp(state: GameState, heroId: string, levels = 1): number {
   const h = state.heroes[heroId];
-  if (!h || !isRecruited(h) || h.level >= heroLevelCap(h)) return false;
-  const cost = heroLevelCost(h);
-  if (!canAfford(state, cost)) return false;
-  spend(state, cost); h.level++;
-  return true;
+  if (!h || !isRecruited(h)) return 0;
+  h.xp ??= 0;
+  let gained = 0;
+  while (gained < levels && h.level < heroLevelCap(h)) {
+    const n = manualsToNext(h);
+    if (state.combatManuals < n) break;
+    state.combatManuals -= n; h.xp += n * MANUAL_XP;
+    h.xp -= heroXpNeed(h.level); h.level++; gained++;
+  }
+  if (h.level >= heroLevelCap(h)) h.xp = Math.min(h.xp, heroXpNeed(h.level) - 1);
+  return gained;
 }
 
-export function skillUp(state: GameState, heroId: string, idx: 0 | 1): boolean {
+export function skillUp(state: GameState, heroId: string, idx: 0 | 1 | 2): boolean {
   const h = state.heroes[heroId];
   if (!h || !isRecruited(h)) return false;
-  const lvl = h.skills[idx];
+  const lvl = h.skills[idx] ?? 1;
   if (lvl >= MAX_SKILL_LEVEL || lvl >= h.stars + 1) return false;
   const cost = SKILL_MANUAL_COST[lvl];
   if (state.skillManuals < cost) return false;
-  state.skillManuals -= cost; h.skills[idx]++;
+  state.skillManuals -= cost; h.skills[idx] = lvl + 1;
   return true;
 }
 
-export const GEAR_FORGE_COST = 100;
-/** Orichalcum (salvage ore) to take a piece from `level` to `level + 1`. */
-export const gearEnhanceCost = (level: number) => Math.round(50 * Math.pow(1.05, level));
+// ---------------- Gear ----------------
+/** Forging a new piece. */
+export const GEAR_FORGE_COST: FullResourceBag = { obsidian: 1500, ventgas: 1000, rations: 0, orichalcum: 150 };
+/** Abyssal Ore, Hydrothermal Gas and Abyssal Alloy to take a piece from `level` to `level + 1`. */
+export function gearEnhanceCost(level: number): FullResourceBag {
+  return { obsidian: Math.round(220 * Math.pow(1.05, level)), ventgas: Math.round(160 * Math.pow(1.05, level)), rations: 0, orichalcum: Math.round(24 * Math.pow(1.045, level)) };
+}
 /** Essence Stones for the next Mastery star, and the enhancement level it needs. */
 export const gearStarCost = (stars: number) => ({ essence: [20, 50, 120, 280, 600][stars] ?? Infinity, needLevel: (stars + 1) * 20 });
 
-/** Every stat a piece gives at its level, multiplied by its Mastery stars. */
+/** Every stat a piece gives at its level (all percentages), multiplied by its Mastery stars. */
 export function gearStats(slot: GearSlot, g: GearPiece): Partial<Record<GearStatKey, number>> {
   const out: Partial<Record<GearStatKey, number>> = {};
   if (!g || g.level < 1) return out;
@@ -93,7 +114,7 @@ export function gearStats(slot: GearSlot, g: GearPiece): Partial<Record<GearStat
 }
 
 /**
- * Enhance a piece up to `times` levels (forging an empty slot counts as the first). Stops when out of Orichalcum.
+ * Enhance a piece up to `times` levels (forging an empty slot counts as the first). Stops when the bill can't be paid.
  * Returns how many levels were gained.
  */
 export function enhanceGear(state: GameState, heroId: string, slot: GearSlot, times = 1): number {
@@ -103,13 +124,13 @@ export function enhanceGear(state: GameState, heroId: string, slot: GearSlot, ti
   for (let i = 0; i < times; i++) {
     const g = h.gear[slot];
     if (!g) {
-      if (state.resources.orichalcum < GEAR_FORGE_COST) break;
-      state.resources.orichalcum -= GEAR_FORGE_COST; h.gear[slot] = { level: 1, stars: 0 };
+      if (!canAfford(state, GEAR_FORGE_COST)) break;
+      spend(state, GEAR_FORGE_COST); h.gear[slot] = { level: 1, stars: 0 };
     } else {
       if (g.level >= GEAR_MAX_LEVEL) break;
       const c = gearEnhanceCost(g.level);
-      if (state.resources.orichalcum < c) break;
-      state.resources.orichalcum -= c; g.level++;
+      if (!canAfford(state, c)) break;
+      spend(state, c); g.level++;
     }
     done++; state.stats.gearUpgrades++;
   }
@@ -128,34 +149,82 @@ export function masterGear(state: GameState, heroId: string, slot: GearSlot): st
   return null;
 }
 
+export const ARMORY_MAX = 40;
+/** Take a piece off a hero into the Armory. */
+export function unequipGear(state: GameState, heroId: string, slot: GearSlot): string | null {
+  const h = state.heroes[heroId], g = h?.gear[slot];
+  if (!h || !g) return 'Nothing equipped there';
+  if (state.armory.length >= ARMORY_MAX) return 'The Armory is full';
+  state.armory.push({ id: uid('g'), slot, level: g.level, stars: g.stars });
+  delete h.gear[slot];
+  return null;
+}
+/** Equip an Armory piece; whatever the hero wore in that slot goes back to the Armory. */
+export function equipGear(state: GameState, heroId: string, itemId: string): string | null {
+  const h = state.heroes[heroId];
+  if (!h || !isRecruited(h)) return 'Hero not recruited';
+  const i = state.armory.findIndex((x) => x.id === itemId);
+  if (i < 0) return 'Piece not found';
+  const item = state.armory[i];
+  const cur = h.gear[item.slot];
+  state.armory.splice(i, 1);
+  if (cur) state.armory.push({ id: uid('g'), slot: item.slot, level: cur.level, stars: cur.stars });
+  h.gear[item.slot] = { level: item.level, stars: item.stars };
+  return null;
+}
+
 /** All gear on a hero, summed. */
 export function heroGearStats(h: HeroState): Record<GearStatKey, number> {
-  const t: Record<GearStatKey, number> = { attack: 0, defense: 0, lethality: 0, piercing: 0, health: 0, armor: 0, capacity: 0 };
-  for (const [slot, g] of Object.entries(h.gear)) {
+  const t: Record<GearStatKey, number> = { attack: 0, armor: 0, speed: 0, expedition: 0 };
+  for (const [slot, g] of Object.entries(h.gear ?? {})) {
     if (!g || !(slot in GEAR_DEFS)) continue;
-    for (const [k, v] of Object.entries(gearStats(slot as GearSlot, g))) t[k as GearStatKey] += v ?? 0;
+    for (const [k, v] of Object.entries(gearStats(slot as GearSlot, g))) if (k in t) t[k as GearStatKey] += v ?? 0;
   }
   return t;
 }
 
-/** `gear` holds the percentage stats from gear, applied army-wide while this hero leads. */
-export interface HeroStats { attack: number; defense: number; specialty: { attack: number; defense: number; hp: number }; gear: { attackPct: number; hpPct: number; capacityPct: number } }
+/** A skill's strength: % per level × level, scaled by stars. */
+export const skillPct = (h: HeroState, i: 0 | 1 | 2) => {
+  const sk = HERO_BY_ID[h.id]?.skills[i];
+  return sk ? Math.round(sk.pctPerLevel * (h.skills[i] ?? 1) * (1 + 0.2 * (h.stars - 1)) * 10) / 10 : 0;
+};
+
+/** `gear` holds the gear percentages (fleet-wide while the hero sails); `trait` is the Expedition skill. */
+export interface HeroStats {
+  attack: number; defense: number;
+  specialty: { attack: number; defense: number; hp: number };
+  gear: Record<GearStatKey, number>;
+  trait: { kind: SkillKind; pct: number };
+}
 
 export function heroStats(h: HeroState): HeroStats {
   const def = HERO_BY_ID[h.id];
   const lvl = 1 + 0.07 * (h.level - 1);
   const star = 1 + 0.25 * (h.stars - 1);
-  let attack = def.baseAttack * lvl * star, defense = def.baseDefense * lvl * star;
+  const attack = def.baseAttack * lvl * star, defense = def.baseDefense * lvl * star;
   const gs = heroGearStats(h);
-  attack += gs.attack; defense += gs.defense + gs.armor;
   const specialty = { attack: 0, defense: 0, hp: 0 };
-  def.skills.forEach((sk, i) => { specialty[sk.kind] += sk.pctPerLevel * h.skills[i] * (1 + 0.2 * (h.stars - 1)); });
+  const passive = def.skills[1];
+  if (passive.kind === 'attack' || passive.kind === 'defense' || passive.kind === 'hp') specialty[passive.kind] += skillPct(h, 1);
   const r1 = (v: number) => Math.round(v * 10) / 10;
-  return { attack: Math.round(attack), defense: Math.round(defense), specialty, gear: { attackPct: r1(gs.lethality + gs.piercing), hpPct: r1(gs.health), capacityPct: r1(gs.capacity) } };
+  return {
+    attack: Math.round(attack), defense: Math.round(defense), specialty,
+    gear: { attack: r1(gs.attack), armor: r1(gs.armor), speed: r1(gs.speed), expedition: r1(gs.expedition) },
+    trait: { kind: def.skills[2].kind, pct: skillPct(h, 2) },
+  };
+}
+
+/** % a hero adds to one of the fleet-wide sailing bonuses (gear plus the Expedition skill). */
+export function heroBonus(h: HeroState | null | undefined, kind: 'expedition' | 'march' | 'gather' | 'salvage'): number {
+  if (!h || !isRecruited(h) || !HERO_BY_ID[h.id]) return 0;
+  const hs = heroStats(h);
+  const gear = kind === 'expedition' ? hs.gear.expedition : kind === 'march' ? hs.gear.speed : 0;
+  return gear + (hs.trait.kind === kind ? hs.trait.pct : 0);
 }
 
 export function heroPower(h: HeroState): number {
-  if (!isRecruited(h)) return 0;
+  if (!isRecruited(h) || !HERO_BY_ID[h.id]) return 0;
   const s = heroStats(h);
-  return Math.round((s.attack + s.defense) * 12 + (s.specialty.attack + s.specialty.defense + s.specialty.hp + s.gear.attackPct + s.gear.hpPct + s.gear.capacityPct) * 60);
+  const g = s.gear.attack + s.gear.armor + s.gear.speed + s.gear.expedition;
+  return Math.round((s.attack + s.defense) * 12 + (s.specialty.attack + s.specialty.defense + s.specialty.hp + skillPct(h, 0) + s.trait.pct + g) * 60);
 }

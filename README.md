@@ -29,7 +29,7 @@ The settlement lives inside a pressurised glass-and-brass dome. It grows and cha
 | Tier | Obelisk | Dome | Unlocks |
 |---|---|---|---|
 | 1 | Lv 1–5 | **Salvage Bathysphere**: riveted iron, patched glass, amber lamps | Obelisk, Furnace, Habitat, Barracks + 4 open plots |
-| 2 | Lv 6–10 | **Pressurized Brass Habitat**: ribbed frame, twin airlocks, lantern ring | Tide Archive, Relic Beacon, Vault + 3 plots |
+| 2 | Lv 6–10 | **Pressurized Brass Habitat**: ribbed frame, twin airlocks, lantern ring | Research Archive, Relic Beacon, Vault + 3 plots |
 | 3 | Lv 11–15 | **Sunken Vault Sanctuary**: temple ruins, stone walkways, submersible berth | Ancient Temple Arch, Brass Submersible Dock, Alliance Hall + 3 plots |
 | 4 | Lv 16–20 | **Orichalcum Spire Citadel**: concentric geodesic domes, mirror arrays | Thermal Mirror Array + 3 plots |
 | 5 | Lv 21–30+ | **Sovereign Abyssal Metropolis**: golden palace dome with spires | 4 plots, prestige look on the world map |

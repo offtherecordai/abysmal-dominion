@@ -6,10 +6,10 @@ export type Lang = 'en' | 'es' | 'pt' | 'de';
 export const LANGS: { id: Lang; name: string }[] = [{ id: 'en', name: 'English' }, { id: 'es', name: 'Español' }, { id: 'pt', name: 'Português' }, { id: 'de', name: 'Deutsch' }];
 
 const en = {
-  'tab.base': 'Dominion', 'tab.quests': 'Quests', 'tab.events': 'Events', 'tab.expedition': 'Expedition', 'tab.heroes': 'Heroes', 'tab.barracks': 'Barracks',
+  'tab.base': 'Dominion', 'tab.quests': 'Quests', 'tab.events': 'Events', 'tab.expedition': 'Expedition', 'tab.heroes': 'Heroes', 'tab.barracks': 'Drydock',
   'tab.research': 'Archive', 'tab.map': 'Trench Map', 'tab.raids': 'Raids', 'tab.alliance': 'Covenant & Ranks', 'tab.store': 'Store',
   'settings.title': 'Settings', 'settings.sfx': 'Sound effects', 'settings.music': 'Ambient abyss drone', 'settings.notify': 'Timer notifications',
-  'settings.notifyHelp': 'Builds, training, full stamina, surges and raids. Fires while the game or installed app is open in the background.',
+  'settings.notifyHelp': 'Builds, commissioning, repairs, a full Searchlight, surges and raids. Fires while the game or installed app is open in the background.',
   'settings.lang': 'Language', 'settings.install': 'Install app', 'settings.installed': 'Installable from your browser menu (Add to Home Screen).',
   'intro.begin': 'Light the Magma Core', 'common.close': 'Close',
 };
@@ -20,7 +20,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     'tab.base': 'Dominio', 'tab.quests': 'Misiones', 'tab.events': 'Eventos', 'tab.expedition': 'Expedición', 'tab.heroes': 'Héroes', 'tab.barracks': 'Cuartel',
     'tab.research': 'Archivo', 'tab.map': 'Mapa de la fosa', 'tab.raids': 'Asaltos', 'tab.alliance': 'Pacto y rangos', 'tab.store': 'Tienda',
     'settings.title': 'Ajustes', 'settings.sfx': 'Efectos de sonido', 'settings.music': 'Ambiente abisal', 'settings.notify': 'Avisos de temporizadores',
-    'settings.notifyHelp': 'Construcciones, entrenamiento, estamina llena, oleadas y asaltos.', 'settings.lang': 'Idioma', 'settings.install': 'Instalar app',
+    'settings.notifyHelp': 'Construcciones, submarinos, reparaciones, reflector cargado, oleadas y asaltos.', 'settings.lang': 'Idioma', 'settings.install': 'Instalar app',
     'intro.begin': 'Encender el Obelisco', 'common.close': 'Cerrar',
   },
   pt: {

@@ -15,7 +15,7 @@ describe('command validation (untrusted input)', () => {
   it('rejects negative, fractional and NaN troop counts in marches', () => {
     const s = newGame(T0);
     const before = { ...s.troops };
-    for (const bad of [{ ironclad: -1000, rifleman: 1100, sapper: 0 }, { ironclad: 1.5, rifleman: 0, sapper: 0 }, { ironclad: 'x', rifleman: 0, sapper: 0 }, null]) {
+    for (const bad of [{ ironclad: -1000, rifleman: 1100, sapper: 0, rally: 0 }, { ironclad: 1.5, rifleman: 0, sapper: 0, rally: 0 }, { ironclad: 'x', rifleman: 0, sapper: 0, rally: 0 }, null]) {
       expect(runCommand(s, { t: 'march', a: ['monster', 'b1', bad, ''] })).toMatchObject({ ok: false, reason: 'Invalid request' });
     }
     expect(s.troops).toEqual(before);

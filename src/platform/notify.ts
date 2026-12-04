@@ -4,7 +4,7 @@
  * Server push (Web Push / APNs / FCM) needs the backend from issue #2; `upcoming()` is the payload it would send.
  */
 import { BUILDINGS } from '../data/buildings';
-import { staminaCap, nextSurgeStart } from '../core/economy';
+import { CHARGE_REGEN_SEC, chargeCap, nextSurgeStart } from '../core/economy';
 import type { GameState } from '../core/state';
 
 const PREF_KEY = 'abysmal-dominion.notify';
@@ -18,10 +18,11 @@ export interface Reminder { at: number; title: string; body: string; tag: string
 export function upcoming(s: GameState): Reminder[] {
   const out: Reminder[] = [];
   for (const q of s.queues.build) out.push({ at: q.endAt, title: 'Construction complete', body: `${BUILDINGS[q.building!].name} reached Lv ${q.amount}.`, tag: `b-${q.id}` });
-  if (s.queues.research) out.push({ at: s.queues.research.endAt, title: 'Research complete', body: 'The Tide Archive has new findings.', tag: 'research' });
-  if (s.queues.train) out.push({ at: s.queues.train.endAt, title: 'Troops ready', body: `${s.queues.train.amount} troops finished training.`, tag: 'train' });
-  const missing = staminaCap(s) - s.stamina;
-  if (missing > 0) out.push({ at: s.now + missing * 180_000, title: 'Stamina full', body: 'Your hunters are rested. Leviathans await.', tag: 'stamina' });
+  if (s.queues.research) out.push({ at: s.queues.research.endAt, title: 'Trench Engineering complete', body: 'The Research Archive finished a project.', tag: 'research' });
+  if (s.queues.train) out.push({ at: s.queues.train.endAt, title: 'Subs commissioned', body: `${s.queues.train.amount} submarines left the Drydock.`, tag: 'train' });
+  if (s.queues.repair) out.push({ at: s.queues.repair.endAt, title: 'Repairs complete', body: `${s.queues.repair.amount} subs are back in service.`, tag: 'repair' });
+  const missing = chargeCap(s) - s.charge;
+  if (missing > 0) out.push({ at: s.now + missing * CHARGE_REGEN_SEC * 1000, title: 'Searchlight charged', body: 'Your Searchlight is full. Leviathans await.', tag: 'stamina' });
   out.push({ at: nextSurgeStart(s) - 20 * 60_000, title: 'Abyssal Surge incoming', body: 'A cold current hits in 20 minutes. Check your heat.', tag: 'surge' });
   if (s.chests.supplyReadyAt > s.now) out.push({ at: s.chests.supplyReadyAt, title: 'Free supply drop', body: 'A free chest is waiting.', tag: 'supply' });
   if (s.pvp.incoming) out.push({ at: s.now, title: 'Incoming raid!', body: `${s.pvp.incoming.attacker} is marching on your dome.`, tag: 'raid' });

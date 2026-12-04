@@ -1,7 +1,9 @@
 import { SAVE_VERSION, log, newGame, type GameState, type HeroState } from './state';
 import { PLOTS, PLOT_BY_ID, domeTierFor } from '../data/dome';
-import { RESOURCE_IDS } from '../data/resources';
-import { buildingCost } from './economy';
+import { RESEARCH, RESEARCH_BY_ID } from '../data/research';
+import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
+import { buildingCost, scaled } from './economy';
+import { fullSquad } from '../data/troops';
 import { GEAR_MAX_LEVEL, GEAR_SLOTS, HERO_BY_ID, LEGACY_GEAR_SLOT, RETIRED_HEROES, STARTER_HERO, type GearPiece, type GearSlot } from '../data/heroes';
 
 const KEY = 'abysmal-dominion.save';
@@ -35,7 +37,7 @@ function mergeHero(a: HeroState, b: HeroState, id: string): HeroState {
     const other = gear[slot as keyof typeof gear];
     if (!other || !piece || piece.level > other.level || (piece.level === other.level && piece.stars >= other.stars)) gear[slot as keyof typeof gear] = piece;
   }
-  return { ...win, id, shards: win.shards + lose.shards, skills: [Math.max(win.skills[0], lose.skills[0]), Math.max(win.skills[1], lose.skills[1])], gear };
+  return { ...win, id, shards: win.shards + lose.shards, skills: [Math.max(win.skills[0], lose.skills[0]), Math.max(win.skills[1], lose.skills[1]), Math.max(win.skills[2] ?? 1, lose.skills[2] ?? 1)], gear };
 }
 
 /**
@@ -63,7 +65,8 @@ export function migrateHeroes(s: GameState): GameState {
   for (const [oldId, h] of Object.entries(s.heroes ?? {})) {
     const id = HERO_BY_ID[oldId] ? oldId : RETIRED_HEROES[oldId];
     if (!id || !HERO_BY_ID[id]) continue;
-    const moved = { ...h, id, gear: migrateGear(h.gear as Record<string, unknown>) };
+    const sk = (h.skills ?? []) as number[];
+    const moved: HeroState = { ...h, id, xp: h.xp ?? 0, skills: [sk[0] ?? 1, sk[1] ?? 1, sk[2] ?? 1], gear: migrateGear(h.gear as Record<string, unknown>) };
     heroes[id] = heroes[id] ? mergeHero(heroes[id], moved, id) : moved;
   }
   if (!Object.values(heroes).some((h) => h.stars > 0)) heroes[STARTER_HERO] = { ...newGame(s.createdAt).heroes[STARTER_HERO], ...heroes[STARTER_HERO], stars: 1 };
@@ -139,11 +142,67 @@ function migratePlots(s: GameState): GameState {
   return out;
 }
 
+/** Base costs of the research topics the Tide Archive offered before Trench Engineering replaced them. */
+const LEGACY_RESEARCH: Record<string, ResourceBag> = {
+  thermal_tapping: { obsidian: 400, ventgas: 400 }, caisson_masonry: { obsidian: 600, orichalcum: 40 }, glyph_decoding: { ventgas: 500, orichalcum: 60 },
+  pressure_vaults: { obsidian: 700 }, thermal_weave: { rations: 500, ventgas: 400 }, pressure_ballast: { obsidian: 600, orichalcum: 50 },
+  clean_burn: { ventgas: 800, orichalcum: 60 }, drill_regimen: { rations: 600, ventgas: 300 }, harpoon_rifling: { ventgas: 700, orichalcum: 80 },
+  brass_plating: { obsidian: 700, orichalcum: 80 }, ballast_lungs: { rations: 900, orichalcum: 80 }, cargo_ballast: { ventgas: 600, rations: 300 },
+  deep_harvest: { obsidian: 2400, ventgas: 2400, orichalcum: 200 }, orichalcum_alloys: { obsidian: 3000, orichalcum: 300 }, vault_seals: { obsidian: 2600, ventgas: 1200 },
+  geothermal_lattice: { ventgas: 2800, orichalcum: 250 }, hull_resonance: { obsidian: 2800, orichalcum: 260 }, siege_doctrine: { ventgas: 3200, orichalcum: 360 },
+  counter_sonar: { obsidian: 3200, orichalcum: 360 }, abyssal_medicine: { rations: 3600, orichalcum: 360 }, tidal_logistics: { rations: 2800, ventgas: 1600 },
+};
+
+/**
+ * Trench Engineering replaced the old Tide Archive topics: every level already researched (and a project still
+ * running) is refunded in full, and the new tree starts at rank 0.
+ */
+export function migrateResearch(s: GameState): GameState {
+  const resources = { ...s.resources };
+  const research: Record<string, number> = Object.fromEntries(RESEARCH.map((r) => [r.id, 0]));
+  let levels = 0;
+  const refund = (base: ResourceBag | undefined, lv: number) => { if (!base) return; const c = scaled(base, lv + 2); for (const r of RESOURCE_IDS) resources[r] += c[r] ?? 0; };
+  for (const [id, lv] of Object.entries(s.research ?? {})) {
+    if (RESEARCH_BY_ID[id]) { research[id] = Math.min(lv, RESEARCH_BY_ID[id].maxLevel); continue; }
+    for (let l = 1; l <= lv; l++) refund(LEGACY_RESEARCH[id], l);
+    levels += lv;
+  }
+  let queue = s.queues.research;
+  if (queue && !RESEARCH_BY_ID[queue.target]) { refund(LEGACY_RESEARCH[queue.target], queue.amount); queue = null; levels++; }
+  const out = { ...s, research, resources, queues: { ...s.queues, research: queue } };
+  if (levels) log(out, `The Research Archive was refitted for Trench Engineering: ${levels} old research level${levels === 1 ? '' : 's'} refunded in full.`);
+  return out;
+}
+
+/**
+ * Saves from before the fleet, Medbay, gathering, Covenant and report systems: every squad gets a Rally Vessel count,
+ * the repair bay and Armory appear, older marches get their hero list, and players who were already sailing with the
+ * default Covenant stay in it. Combat Manuals are seeded so existing heroes can level with the new XP system.
+ */
+export function migrateFleet(s: GameState, fresh: boolean): GameState {
+  const marches = (s.marches ?? []).map((m) => ({ ...m, squad: fullSquad(m.squad), heroIds: m.heroIds ?? (m.heroId ? [m.heroId] : []) }));
+  const out: GameState = {
+    ...s, troops: fullSquad(s.troops), wounded: fullSquad(s.wounded), marches,
+    queues: { ...s.queues, repair: s.queues.repair ?? null },
+    expedition: { ...s.expedition, heroes: s.expedition?.heroes ?? [] },
+  };
+  if (fresh) {
+    out.combatManuals = (s.combatManuals ?? 0) + 60;
+    if (!s.covenant?.id) {
+      const pa = s.world?.playerAlliance;
+      out.covenant = { ...out.covenant, id: 'brt', name: pa?.name ?? 'Brass Tide', tag: pa?.tag ?? 'BRT', color: pa?.color ?? '#19d3ff', joinedAt: s.now, lastTick: s.now };
+    }
+    log(out, 'Fleet refit: your crews now sail four submarine classes. The Trench Medbay repairs damaged hulls, and +60 Combat Manuals arrived for your heroes.');
+  }
+  return out;
+}
+
 /** Fill any fields added after a save was written. */
 function migrate(old: GameState): GameState {
   const s = migrateCharge(migrateWorldLook(migrateSeaMonsters(old)));
   const base = newGame(s.createdAt);
-  return migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, plots: { ...base.plots, ...s.plots }, research: { ...base.research, ...s.research }, stats: { ...base.stats, ...s.stats } });
+  const fresh = !(s as Partial<GameState>).covenant;
+  return migrateFleet(migrateResearch(migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, plots: { ...base.plots, ...s.plots }, research: { ...s.research }, stats: { ...base.stats, ...s.stats } })), fresh);
 }
 
 export function load(store: SaveStore | null, key = KEY): GameState | null {

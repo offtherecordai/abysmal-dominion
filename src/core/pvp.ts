@@ -9,7 +9,7 @@ import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops
 import { maybeTrigger } from '../monetization/offers';
 import { armyMods, bestHero, heroBusy, marchCapacity, marchSlots, type ActionResult } from './actions';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
-import { addWounded, canAfford, grantResources, level, obeliskLevel, shortfall, spend, vaultProtected } from './economy';
+import { addWounded, canAfford, grantResources, level, marchTravel, obeliskLevel, shortfall, spend, vaultProtected } from './economy';
 import { award, passXp } from './progress';
 import { nextRandom } from './rng';
 import { rivals } from './social';
@@ -44,7 +44,7 @@ export function pvpTargets(s: GameState): PvpTarget[] {
     const tier = Math.min(5, Math.max(1, Math.ceil(r.obelisk / 6)));
     const troops = Math.max(30, Math.round(r.power / (18 + tier * 6)));
     const mix = [0.38 + (h % 7) / 50, 0.32 + ((h >>> 3) % 7) / 50];
-    const squad: Squad = { ironclad: Math.round(troops * mix[0]), rifleman: Math.round(troops * mix[1]), sapper: 0 };
+    const squad: Squad = { ironclad: Math.round(troops * mix[0]), rifleman: Math.round(troops * mix[1]), sapper: 0, rally: 0 };
     squad.sapper = Math.max(0, troops - squad.ironclad - squad.rifleman);
     const sinceRaid = s.now - (s.pvp.raidedAt[`pl${i}`] ?? 0);
     const refill = Math.min(1, sinceRaid / (6 * HOUR));
@@ -71,7 +71,7 @@ export function scout(s: GameState, id: string): ActionResult {
   if (!canAfford(s, cost)) return { ok: false, reason: 'Not enough resources', short: shortfall(s, cost) };
   spend(s, cost);
   s.pvp.scouted[id] = s.now;
-  log(s, `Sonar scouts report on ${t.name}: ${squadSize(t.squad)} troops, power ${Math.round(armyPower(t.squad, t.defense))}.`);
+  log(s, `Sonar scouts report on ${t.name}: ${squadSize(t.squad)} subs, power ${Math.round(armyPower(t.squad, t.defense))}.`);
   return { ok: true };
 }
 
@@ -81,7 +81,7 @@ export function launchRaid(s: GameState, id: string, squad: Squad, heroId: strin
   if (t.shielded) return { ok: false, reason: `${t.name} is under a dome shield` };
   if (s.marches.filter((m) => m.returnAt > s.now).length >= marchSlots(s)) return { ok: false, reason: 'No free march queues' };
   const size = squadSize(squad);
-  if (size <= 0) return { ok: false, reason: 'Assign troops' };
+  if (size <= 0) return { ok: false, reason: 'Assign some subs' };
   if (size > marchCapacity(s, heroId)) return { ok: false, reason: `March capacity ${marchCapacity(s, heroId)}` };
   for (const c of TROOP_CLASSES) if (squad[c] > s.troops[c]) return { ok: false, reason: 'Not enough troops at home' };
   if (heroId && heroBusy(s, heroId)) return { ok: false, reason: 'Hero unavailable' };
@@ -90,7 +90,7 @@ export function launchRaid(s: GameState, id: string, squad: Squad, heroId: strin
   s.pvp.peaceUntil = Math.min(s.pvp.peaceUntil, s.now);
   if (s.pvp.nextIncomingAt < s.now + 2 * HOUR) s.pvp.nextIncomingAt = s.now + 2 * HOUR;
   for (const c of TROOP_CLASSES) s.troops[c] -= squad[c];
-  const travel = raidTravelSeconds(s, t);
+  const travel = marchTravel(s, raidTravelSeconds(s, t));
   s.marches.push({ id: uid('m'), target: { type: 'player', id }, squad: { ...squad }, heroId, departAt: s.now, arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000, resolved: false });
   log(s, `Raid launched on ${t.name} [${t.alliance}]${broke ? ' — your shield and peace protection are gone.' : '.'}`);
   return { ok: true };
@@ -145,10 +145,10 @@ export function processPvp(s: GameState) {
     const r = pool[Math.floor(nextRandom(s) * pool.length)];
     const strength = Math.max(800, home * (0.7 + nextRandom(s) * 0.6));
     const tier = Math.min(5, domeTierFor(obeliskLevel(s)).tier);
-    const per = armyPower({ ironclad: 1, rifleman: 1, sapper: 1 }, { tier, attackPct: 0, defensePct: 0, hpPct: 0 }) / 3;
+    const per = armyPower({ ironclad: 1, rifleman: 1, sapper: 1, rally: 0 }, { tier, attackPct: 0, defensePct: 0, hpPct: 0 }) / 3;
     const n = Math.max(20, Math.round(strength / per));
     const a = 0.25 + nextRandom(s) * 0.25, b = 0.25 + nextRandom(s) * 0.25;
-    const squad: Squad = { ironclad: Math.round(n * a), rifleman: Math.round(n * b), sapper: Math.max(0, n - Math.round(n * a) - Math.round(n * b)) };
+    const squad: Squad = { ironclad: Math.round(n * a), rifleman: Math.round(n * b), sapper: Math.max(0, n - Math.round(n * a) - Math.round(n * b)), rally: 0 };
     p.incoming = { attacker: r.name, alliance: r.alliance, squad, tier, arriveAt: Math.max(s.now, p.nextIncomingAt) };
     log(s, `⚠ ${r.name} [${r.alliance}] is marching on your dome!`);
   }
@@ -173,7 +173,7 @@ function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
     const prot = vaultProtected(s);
     for (const r of RESOURCE_IDS) { loot[r] = Math.floor(Math.max(0, s.resources[r] - prot) * RAID_LOOT_PCT); s.resources[r] -= loot[r]!; }
     s.pvp.shieldUntil = Math.max(s.pvp.shieldUntil, s.now + DEFEAT_SHIELD_MIN * MIN);
-    log(s, `Your dome was raided by ${inc.attacker}. ${dead} troops lost. A ${DEFEAT_SHIELD_MIN}-minute emergency shield is up.`);
+    log(s, `Your dome was raided by ${inc.attacker}. ${dead} subs lost. A ${DEFEAT_SHIELD_MIN}-minute emergency shield is up.`);
     maybeTrigger(s, 'battle_lost', { enemyPower: rep.attackerPower });
   } else {
     grantResources(s, { orichalcum: 20 * obeliskLevel(s) });

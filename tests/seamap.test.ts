@@ -56,7 +56,7 @@ describe('Beasts → Sea Monsters save migration', () => {
     old.stats.beastsKilled = 7; delete old.stats.monstersKilled;
     old.daily.base.beastsKilled = 5; delete old.daily.base.monstersKilled;
     old.daily.claimed = ['d_beast'];
-    old.marches = [{ id: 'm1', target: { type: 'beast', id: 'eel1' }, squad: { ironclad: 1, rifleman: 0, sapper: 0 }, heroId: null, departAt: 0, arriveAt: 1, returnAt: 2, resolved: false } as unknown as March];
+    old.marches = [{ id: 'm1', target: { type: 'beast', id: 'eel1' }, squad: { ironclad: 1, rifleman: 0, sapper: 0, rally: 0 }, heroId: null, departAt: 0, arriveAt: 1, returnAt: 2, resolved: false } as unknown as March];
     const back = deserialize(JSON.stringify(old))!;
     expect(back.stats.monstersKilled).toBe(7);
     expect('beastsKilled' in back.stats).toBe(false);
@@ -66,7 +66,7 @@ describe('Beasts → Sea Monsters save migration', () => {
   });
   it("still accepts the old 'beast' march command from cached clients", () => {
     const s = newGame(1_000);
-    const res = runCommand(s, { t: 'march', a: ['beast', 'eel1', { ironclad: 5, rifleman: 5, sapper: 5 }, ''] });
+    const res = runCommand(s, { t: 'march', a: ['beast', 'eel1', { ironclad: 5, rifleman: 5, sapper: 5, rally: 0 }, ''] });
     expect(res).not.toMatchObject({ reason: 'Invalid request' });
   });
 });

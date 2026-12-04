@@ -5,7 +5,7 @@
  */
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import type { EventId } from '../data/content';
-import { SERVER_EVENTS } from '../data/content';
+import { SEA_MONSTERS, SERVER_EVENTS } from '../data/content';
 import { GEAR_SLOTS, LEGACY_GEAR_SLOT, type GearSlot } from '../data/heroes';
 import { TROOP_CLASSES, type Squad, type TroopClass } from '../data/troops';
 import { purchaseSoft } from '../monetization/store';
@@ -13,7 +13,9 @@ import { claimMail } from '../platform/liveops';
 import * as A from './actions';
 import * as I from './intel';
 import { validName } from './moderation';
-import { enhanceGear, isRecruited, levelUp, masterGear, recruit, skillUp, starUp, type RecruitResult } from './heroes';
+import { enhanceGear, equipGear, isRecruited, levelUp, masterGear, recruit, skillUp, starUp, unequipGear, type RecruitResult } from './heroes';
+import * as C from './covenant';
+import { markReportsRead } from './reports';
 import * as P from './progress';
 import * as V from './pvp';
 import type { GameState } from './state';
@@ -21,7 +23,7 @@ import { advance } from './tick';
 
 export interface Command { t: string; a?: unknown[] }
 export interface CommandResult { ok: boolean; reason?: string; won?: boolean; recruits?: RecruitSummary[]; name?: string }
-export interface RecruitSummary { name: string; rarity: RecruitResult['rarity']; dup: boolean; shards: number; pity: boolean; sprite: string }
+export interface RecruitSummary { name: string; rarity: RecruitResult['rarity']; dup: boolean; shards: number; pity: boolean; sprite: string; id?: string }
 
 class BadArgs extends Error {}
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
@@ -48,7 +50,8 @@ function squad(a: unknown[], i: number): Squad {
   if (!v || typeof v !== 'object') throw new BadArgs();
   const out = {} as Squad;
   for (const c of TROOP_CLASSES) {
-    const n = v[c];
+    // Older clients send no Rally Vessel count.
+    const n = c === 'rally' && v[c] === undefined ? 0 : v[c];
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 1e7) throw new BadArgs();
     out[c] = n;
   }
@@ -66,6 +69,13 @@ function hero(s: GameState, a: unknown[], i: number): string | null {
   if (!id) return null;
   if (!Object.prototype.hasOwnProperty.call(s.heroes, id) || !isRecruited(s.heroes[id])) throw new BadArgs();
   return id;
+}
+/** Up to three recruited heroes: an array of ids, or a single id / '' from older clients. */
+function heroes(s: GameState, a: unknown[], i: number): string[] {
+  const v = a[i];
+  if (!Array.isArray(v)) { const one = hero(s, a, i); return one ? [one] : []; }
+  if (v.length > 3) throw new BadArgs();
+  return v.map((_, j) => hero(s, v, j)).filter((x): x is string => !!x);
 }
 
 const ok = (msg?: string): CommandResult => ({ ok: true, name: msg });
@@ -102,16 +112,19 @@ export const COMMANDS: Record<string, Handler> = {
     for (let i = 0; i < n; i++) {
       const r = recruit(s, key);
       if (!r) break;
-      recruits.push({ name: r.hero.name, rarity: r.rarity, dup: r.duplicate, shards: r.shards, pity: r.pity, sprite: r.hero.sprite });
+      recruits.push({ name: r.hero.name, rarity: r.rarity, dup: r.duplicate, shards: r.shards, pity: r.pity, sprite: r.hero.sprite ?? '', id: r.hero.id });
     }
     return recruits.length ? { ok: true, recruits } : no(`No ${key} keys`);
   },
   beaconfree: (s) => bool(P.claimBeaconFree(s), 'Nothing to claim'),
   herostar: (s, a) => bool(starUp(s, str(a, 0)), 'Not enough shards'),
-  herolevel: (s, a) => bool(levelUp(s, str(a, 0)), 'Cannot level up'),
-  skillup: (s, a) => bool(skillUp(s, str(a, 0), int(a, 1, 0, 1) as 0 | 1), 'Cannot upgrade skill'),
+  // Feed Combat Manuals: one level, or up to `n` levels (999 = as far as the manuals and the cap allow).
+  herolevel: (s, a) => { const n = a[1] === undefined ? 1 : int(a, 1, 1, 999); const d = levelUp(s, str(a, 0), n); return d ? ok(`+${d}`) : no('Not enough Combat Manuals (or the level cap is reached)'); },
+  skillup: (s, a) => bool(skillUp(s, str(a, 0), int(a, 1, 0, 2) as 0 | 1 | 2), 'Cannot upgrade skill'),
+  gearunequip: (s, a) => { const r = unequipGear(s, str(a, 0), gearSlot(a, 1)); return r ? no(r) : ok(); },
+  gearequip: (s, a) => { const r = equipGear(s, str(a, 0), str(a, 1)); return r ? no(r) : ok(); },
   // Enhancement: +1 level per step (an empty slot is forged first), up to 10 steps per command.
-  gear: (s, a) => { const n = a[2] === undefined ? 1 : int(a, 2, 1, 10); const d = enhanceGear(s, str(a, 0), gearSlot(a, 1), n); return d ? ok(`+${d}`) : no('Not enough Orichalcum (or already +100)'); },
+  gear: (s, a) => { const n = a[2] === undefined ? 1 : int(a, 2, 1, 10); const d = enhanceGear(s, str(a, 0), gearSlot(a, 1), n); return d ? ok(`+${d}`) : no('Not enough Ore, Gas or Alloy (or already +100)'); },
   // Mastery: reforge a star with Essence Stones.
   gearstar: (s, a) => { const r = masterGear(s, str(a, 0), gearSlot(a, 1)); return r ? no(r) : ok(); },
   claimquest: (s, a) => bool(P.claimQuest(s, str(a, 0)), 'Quest not complete'),
@@ -123,15 +136,32 @@ export const COMMANDS: Record<string, Handler> = {
   supply: (s) => bool(P.claimSupplyChest(s), 'Supply drop not ready'),
   eventclaim: (s, a) => bool(P.claimEventTier(s, oneOf(a, 0, EVENT_IDS), int(a, 1, 0, 50)), 'Tier not reached'),
   bounty: (s, a) => { const r = A.doBounty(s, str(a, 0)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
-  expfight: (s) => { const r = A.expeditionBattle(s); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
+  expfight: (s) => { const r = A.expeditionBattle(s); return r.ok ? { ok: true, won: r.won, name: r.report } : no(r.reason); },
+  vanguard: (s, a) => res(A.setVanguard(s, heroes(s, a, 0))),
   claimidle: (s) => { A.claimIdle(s); return ok(); },
   arena: (s, a) => { const r = A.arenaFight(s, int(a, 0, 0, A.arenaOpponents(s).length - 1)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
   // 'beast' is what clients cached before the Sea Monster rename still send.
-  march: (s, a) => { const t = oneOf(a, 0, ['monster', 'beast', 'tile'] as const); return res(A.sendMarch(s, { type: t === 'beast' ? 'monster' : t, id: str(a, 1) }, squad(a, 2), hero(s, a, 3))); },
+  march: (s, a) => {
+    const t = oneOf(a, 0, ['monster', 'beast', 'tile'] as const), id = str(a, 1), type = t === 'beast' ? 'monster' : t;
+    // Trench Krakens are rallied (5-minute gathering window, Rally Vessel required).
+    if (type === 'monster' && SEA_MONSTERS.find((m) => m.id === id)?.rally) return res(C.startRally(s, { type: 'monster', id }, squad(a, 2), heroes(s, a, 3)));
+    return res(A.sendMarch(s, { type, id }, squad(a, 2), heroes(s, a, 3)));
+  },
+  gather: (s, a) => res(A.sendGather(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
+  repair: (s, a) => res(A.startRepair(s, squad(a, 0))),
+  instantrepair: (s, a) => res(A.instantRepair(s, squad(a, 0))),
+  reportsread: (s) => { markReportsRead(s); return ok(); },
+  covjoin: (s, a) => res(C.joinCovenant(s, str(a, 0))),
+  covfound: (s, a) => res(C.foundCovenant(s, str(a, 0), str(a, 1))),
+  covleave: (s) => res(C.leaveCovenant(s)),
+  assistall: (s) => { const r = C.assistAll(s, A.totalPower(s)); return r.ok ? ok(`${r.helped}:${Math.round((r.shavedMs ?? 0) / 1000)}`) : no(r.reason); },
+  donate: (s, a) => res(C.donate(s, str(a, 0), str(a, 1))),
+  rallyjoin: (s, a) => res(C.joinRally(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
+  rallycancel: (s, a) => res(C.cancelRally(s, str(a, 0))),
   searchlight: (s, a) => res(A.useSearchlight(s, oneOf(a, 0, ['scan', 'sweep'] as const))),
   usebattery: (s, a) => res(A.useBattery(s, a[0] === undefined ? 'pack' : oneOf(a, 0, ['cell', 'pack'] as const))),
   crystalrefill: (s) => res(A.crystalRefill(s)),
-  inteldispatch: (s, a) => res(I.dispatchIntel(s, str(a, 0), squad(a, 1), hero(s, a, 2))),
+  inteldispatch: (s, a) => res(I.dispatchIntel(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
   intelclaim: (s, a) => res(I.claimIntel(s, str(a, 0))),
   intelrefresh: (s) => res(I.forceRefresh(s)),
   intelseen: (s) => { I.markIntelSeen(s); return ok(); },
@@ -163,6 +193,6 @@ export function runCommand(s: GameState, cmd: Command): CommandResult {
 /** Squad helper for UI callers: clamp to troops at home and march capacity. */
 export function sanitizeSquad(s: GameState, want: Partial<Record<TroopClass, number>>): Squad {
   const out = {} as Squad;
-  for (const c of TROOP_CLASSES) out[c] = Math.max(0, Math.min(s.troops[c], Math.floor(Number(want[c]) || 0)));
+  for (const c of TROOP_CLASSES) out[c] = Math.max(0, Math.min(s.troops[c] ?? 0, Math.floor(Number(want[c]) || 0)));
   return out;
 }

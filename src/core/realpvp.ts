@@ -79,7 +79,7 @@ export function canRaidReal(att: GameState, def: GameState, squad: Squad, heroId
   if ((def.pvp.realIncoming ?? []).some((r) => att.marches.some((m) => m.raidId === r.raidId && !m.resolved))) return fail('You already have a raid on the way there');
   if (att.marches.filter((m) => m.returnAt > att.now || (m.target.type === 'realplayer' && !m.resolved)).length >= marchSlots(att)) return fail('No free march queues');
   const size = squadSize(squad);
-  if (size <= 0) return fail('Assign troops');
+  if (size <= 0) return fail('Assign some subs');
   if (size > marchCapacity(att, heroId)) return fail(`March capacity ${marchCapacity(att, heroId)}`);
   for (const c of TROOP_CLASSES) if (squad[c] > att.troops[c]) return fail('Not enough troops at home');
   if (heroId && (!isRecruited(att.heroes[heroId]) || heroBusy(att, heroId))) return fail('Hero unavailable');
@@ -96,7 +96,7 @@ export function launchRealRaid(att: GameState, attId: string, attName: string, d
   att.marches.push({ id: raidId, raidId, targetName: defName, target: { type: 'realplayer', id: defId }, squad: { ...squad }, heroId, departAt: att.now, arriveAt: att.now + travel * 1000, returnAt: att.now + travel * 2000, resolved: false });
   log(att, `Raid launched on ${defName}${broke ? ' — your shield and peace protection are gone.' : '.'}`);
   (def.pvp.realIncoming ??= []).push({ raidId, attackerId: attId, attackerName: attName, troops: squadSize(squad), arriveAt: att.now + travel * 1000 });
-  log(def, `⚠ ${attName} is marching on your dome with ${squadSize(squad)} troops! Arrives in ${Math.round(travel / 60)} min — raise a shield or reinforce.`);
+  log(def, `⚠ ${attName} is marching on your dome with ${squadSize(squad)} subs! Arrives in ${Math.round(travel / 60)} min — raise a shield or reinforce.`);
 }
 
 export interface RealRaidOutcome { attackerWon: boolean; bounced: boolean; loot: ResourceBag }
@@ -107,7 +107,7 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
   def.pvp.realIncoming = (def.pvp.realIncoming ?? []).filter((r) => r.raidId !== m.raidId);
   const loot: ResourceBag = {};
   if (protectedNow(def)) {
-    log(att, `Your raid on ${defName} broke against a dome shield. Troops are returning.`);
+    log(att, `Your raid on ${defName} broke against a dome shield. The fleet is returning.`);
     log(def, `${attName}'s raid broke against your dome shield.`);
     return { attackerWon: false, bounced: true, loot };
   }
@@ -140,7 +140,7 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
     passXp(att, 40);
     const sum = RESOURCE_IDS.reduce((a, r) => a + (loot[r] ?? 0), 0).toLocaleString();
     log(att, `Raid on ${defName} succeeded — hauling ${sum} resources home.`);
-    log(def, `Your dome was raided by ${attName}. ${defDead} troops lost, ${sum} resources taken. A ${DEFEAT_SHIELD_MIN}-minute emergency shield is up.`);
+    log(def, `Your dome was raided by ${attName}. ${defDead} subs lost, ${sum} resources taken. A ${DEFEAT_SHIELD_MIN}-minute emergency shield is up.`);
     maybeTrigger(def, 'battle_lost', { enemyPower: rep.attackerPower });
   } else {
     log(att, `Raid on ${defName} was repelled.`);

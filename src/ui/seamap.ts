@@ -4,6 +4,8 @@ import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '..
 import { fmtClock, fmtEta } from '../core/format';
 import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
 import type { IntelContact } from '../core/intel';
+import { NODE_NAME, type ResourceNode } from '../core/gather';
+import { BEACON_ART, KRAKEN_ART, hasArt, monsterArt, nodeSvg } from './art';
 import { esc, sprite } from './html';
 
 /**
@@ -99,9 +101,25 @@ export function locateIntel(s: GameState, id: string) {
   pendingFocus = p;
   if (viewport() && cam.ready) { focus(p.x, p.y); pendingFocus = null; }
 }
-const INTEL_ART = (c: IntelContact) => {
-  if (c.monsterId) return SEA_MONSTERS.find((m) => m.id === c.monsterId)?.sprite ?? 'beast_eel';
-  if (c.kind === 'rescue') return 'map_sub_salvage';
+/** Where a resource node sits: beside its trench tile, on the opposite side from intel contacts. */
+export function nodePos(w: WorldState, n: ResourceNode): { x: number; y: number } | null {
+  const t = tileById(w, n.tileId); if (!t) return null;
+  const p = tilePos(t), a = hash01(n.id, 41) * Math.PI * 2;
+  return { x: p.x + Math.cos(a) * CELL * 0.3, y: p.y + Math.sin(a) * CELL * 0.26 };
+}
+/** From the gathering list: pan to a node and keep it lit. */
+export function locateNode(s: GameState, id: string) {
+  const n = s.gather?.nodes.find((x) => x.id === id); if (!n) return;
+  const p = nodePos(s.world, n); if (!p) return;
+  located.add(`node:${id}`); beam.used = true;
+  pendingFocus = p;
+  if (viewport() && cam.ready) { focus(p.x, p.y); pendingFocus = null; }
+}
+/** Art for a sonar contact (painted drop-in art when present); shared with the radar modal. */
+export const INTEL_ART = (c: IntelContact) => {
+  if (c.kind === 'kraken' && hasArt(KRAKEN_ART)) return KRAKEN_ART;
+  if (c.monsterId) { const m = SEA_MONSTERS.find((x) => x.id === c.monsterId); return m ? monsterArt(m) : 'beast_eel'; }
+  if (c.kind === 'rescue') return hasArt(BEACON_ART) ? BEACON_ART : 'map_sub_salvage';
   return c.rarity === 'epic' ? 'map_vent' : 'map_ruin';
 };
 
@@ -448,6 +466,7 @@ interface SubPlan { id: string; sub: keyof typeof SUBS; x: number; y: number; fl
 
 function marchTarget(s: GameState, m: March, home: { x: number; y: number }) {
   if (m.target.type === 'intel') { const c = s.intel.contacts.find((x) => x.id === m.target.id); const p = c && intelPos(s.world, c); if (p) return p; }
+  if (m.target.type === 'node') { const n = s.gather?.nodes.find((x) => x.id === m.target.id); const p = n && nodePos(s.world, n); if (p) return p; }
   if (m.target.type === 'tile') { const t = s.world.tiles.find((x) => x.id === m.target.id); if (t) return tilePos(t); }
   if (m.target.type === 'monster') {
     const d = (b: MonsterSpawn) => Math.hypot(b.x - home.x, b.y - home.y);
@@ -461,10 +480,11 @@ function subPlan(s: GameState, m: March, now: number): SubPlan {
   const home = tilePos(homeTile(s.world));
   const target = marchTarget(s, m, home);
   const out = now < m.arriveAt;
-  const [a, b, t0, t1] = out ? [home, target, m.departAt, m.arriveAt] : [target, home, m.arriveAt, m.returnAt];
+  // A rally waits at home until it launches; a gathering fleet holds at its node until its cargo holds are full.
+  const [a, b, t0, t1] = out ? [home, target, m.departAt, m.arriveAt] : [target, home, m.holdUntil ?? m.arriveAt, m.returnAt];
   const raw = Math.min(1, Math.max(0, (now - t0) / Math.max(1, t1 - t0)));
   const k = raw * raw * (3 - 2 * raw); // ease out of the dock and into the target
-  const sub: keyof typeof SUBS = !out ? 'salvage' : m.target.type === 'monster' ? 'recon' : 'breach';
+  const sub: keyof typeof SUBS = !out ? 'salvage' : m.target.type === 'monster' || m.target.type === 'node' ? 'recon' : 'breach';
   const goingRight = b.x >= a.x;
   return { id: m.id, sub, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, flip: goingRight !== (SUBS[sub].face === 1), from: { x: a.x, y: a.y }, to: { x: b.x, y: b.y }, out };
 }
@@ -605,21 +625,31 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <span class="sea-tag">${label ? `<b>${esc(label)}</b>` : ''}${t.kind === 'home' ? 'Home Dome' : `${t.level ? `<em>Lv ${t.level}</em>` : ''}${esc(t.name)}`}</span></button>` };
   });
   const monsters = monsterSpawns(w).map((b) => {
-    const width = b.def.kind === 'guardian' ? 150 : 84 + b.def.level * 6;
+    const kraken = b.def.rally && hasArt(KRAKEN_ART);
+    const width = kraken ? 200 : b.def.kind === 'guardian' ? 150 : 84 + b.def.level * 6;
     const name = `Lv ${b.def.level} ${b.def.name}`;
     return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)};--bob:-${(hash01(b.key, 12) * 3).toFixed(2)}s">
-      <span class="sea-target" aria-hidden="true"></span><img src="${sprite(b.def.sprite)}" alt="" draggable="false">
+      <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(b.def))}" alt="" draggable="false">
       <span class="sea-tag"><em>Lv ${b.def.level}</em>${esc(b.def.name)}</span></button>` };
   });
   const intel = s.intel.contacts.filter((c) => c.status !== 'done').flatMap((c) => {
     const p = intelPos(w, c); if (!p) return [];
-    const key = `intel:${c.id}`, width = c.kind === 'kraken' ? 140 : c.kind === 'hunt' ? 84 + c.level * 6 : 96;
+    const key = `intel:${c.id}`, width = c.kind === 'kraken' ? (hasArt(KRAKEN_ART) ? 190 : 140) : c.kind === 'hunt' ? 84 + c.level * 6 : 96;
     const lit = located.has(c.id) || c.status !== 'new' ? ' located' : '';
     return [{ y: p.y, html: `<button class="sea-obj intel r-${c.rarity} k-${c.kind}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(c.name)}" ${at(p.x, p.y, c.name)}width:${width}px;z-index:${Math.round(p.y)}">
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(INTEL_ART(c))}" alt="" draggable="false">
       <span class="sea-tag"><em>${c.kind === 'hunt' || c.kind === 'kraken' ? `Lv ${c.level}` : 'Intel'}</em>${esc(c.name)}</span></button>` }];
   });
-  const objects = [...locations, ...monsters, ...intel].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
+  const nodes = (s.gather?.nodes ?? []).flatMap((n) => {
+    const p = nodePos(w, n); if (!p) return [];
+    const key = `node:${n.id}`, working = s.marches.some((m) => m.gather?.nodeId === n.id && m.returnAt > s.now);
+    const lit = located.has(key) || working ? ' located' : known(p.x, p.y);
+    const name = `Lv ${n.level} ${NODE_NAME[n.kind]}`;
+    return [{ y: p.y, html: `<button class="sea-obj node k-${n.kind}${n.amount <= 0 ? ' drained' : ''}${working ? ' working' : ''}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${at(p.x, p.y, name)}width:${74 + n.level * 4}px;z-index:${Math.round(p.y)}">
+      <span class="sea-target" aria-hidden="true"></span>${nodeSvg(n.kind)}<span class="node-fill"><i style="width:${Math.round((n.amount / Math.max(1, n.max)) * 100)}%"></i></span>
+      <span class="sea-tag"><em>Lv ${n.level}</em>${esc(NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''))}</span></button>` }];
+  });
+  const objects = [...locations, ...monsters, ...intel, ...nodes].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
 
   const sel = o.selectedTile ? w.tiles.find((t) => t.id === o.selectedTile) : undefined;
   const pin = sel && !ART[sel.kind] ? (() => { const p = tilePos(sel); return `<div class="sea-pin" style="left:${p.x}px;top:${p.y}px"></div>`; })() : '';

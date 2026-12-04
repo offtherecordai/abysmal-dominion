@@ -11,7 +11,7 @@ const T0 = 1_700_000_000_000;
 
 describe('notifications', () => {
   it('lists upcoming timers soonest-first, including builds and surges', () => {
-    const s = newGame(T0); startBuild(s, 'p_obelisk'); s.stamina = 0;
+    const s = newGame(T0); startBuild(s, 'p_obelisk'); s.charge = 0;
     const r = upcoming(s);
     expect(r[0].title).toBe('Construction complete');
     expect(r.map((x) => x.tag)).toEqual(expect.arrayContaining(['stamina', 'surge']));

@@ -7,7 +7,7 @@ import { homeTile } from '../src/core/world';
 import { StoreService } from '../src/monetization/store';
 
 const T0 = 1_700_000_000_000;
-const army = (s: ReturnType<typeof newGame>, n: number) => { s.troops = { ironclad: n, rifleman: n, sapper: n }; };
+const army = (s: ReturnType<typeof newGame>, n: number) => { s.troops = { ironclad: n, rifleman: n, sapper: n, rally: 0 }; };
 
 describe('newcomer peace & shields', () => {
   it('new players start protected for 3 days and are never raided in that time', () => {
@@ -20,7 +20,7 @@ describe('newcomer peace & shields', () => {
   it('attacking another commander ends peace and drops shields', () => {
     const s = newGame(T0); army(s, 50);
     const t = V.pvpTargets(s).find((x) => !x.shielded)!;
-    expect(V.launchRaid(s, t.id, { ironclad: 30, rifleman: 30, sapper: 30 }, null).ok).toBe(true);
+    expect(V.launchRaid(s, t.id, { ironclad: 30, rifleman: 30, sapper: 30, rally: 0 }, null).ok).toBe(true);
     expect(V.protectedNow(s)).toBe(false);
   });
   it('gem shields block incoming raids', async () => {
@@ -49,7 +49,7 @@ describe('raiding', () => {
     const s = newGame(T0); army(s, 400); s.plots.p_barracks.level = 10;
     const t = V.pvpTargets(s).find((x) => !x.shielded)!;
     const before = s.resources.obsidian;
-    expect(V.launchRaid(s, t.id, { ironclad: 170, rifleman: 170, sapper: 170 }, null).ok).toBe(true);
+    expect(V.launchRaid(s, t.id, { ironclad: 170, rifleman: 170, sapper: 170, rally: 0 }, null).ok).toBe(true);
     advance(s, s.marches[0].returnAt);
     expect(s.pvp.history[0]).toMatchObject({ dir: 'out', won: true });
     expect(s.resources.obsidian).toBeGreaterThan(before);
@@ -59,7 +59,7 @@ describe('raiding', () => {
   });
   it('shielded targets cannot be raided', () => {
     let s = newGame(T0), found = false;
-    for (let h = 0; h < 200 && !found; h += 8) { s.now = T0 + h * HOUR; const t = V.pvpTargets(s).find((x) => x.shielded); if (t) { army(s, 50); expect(V.launchRaid(s, t.id, { ironclad: 10, rifleman: 0, sapper: 0 }, null).ok).toBe(false); found = true; } }
+    for (let h = 0; h < 200 && !found; h += 8) { s.now = T0 + h * HOUR; const t = V.pvpTargets(s).find((x) => x.shielded); if (t) { army(s, 50); expect(V.launchRaid(s, t.id, { ironclad: 10, rifleman: 0, sapper: 0, rally: 0 }, null).ok).toBe(false); found = true; } }
     expect(found).toBe(true);
     s = newGame(T0);
   });
@@ -68,7 +68,7 @@ describe('raiding', () => {
 describe('being raided', () => {
   it('warns ahead, then a lost defense loses only unprotected resources and grants an emergency shield', () => {
     const s = newGame(T0);
-    s.pvp.peaceUntil = s.now; s.troops = { ironclad: 0, rifleman: 0, sapper: 0 };
+    s.pvp.peaceUntil = s.now; s.troops = { ironclad: 0, rifleman: 0, sapper: 0, rally: 0 };
     s.resources.obsidian = vaultProtected(s) + 10000;
     s.pvp.nextIncomingAt = s.now + 20 * MIN;
     advance(s, s.now + 6 * MIN);

@@ -77,7 +77,7 @@ function compose(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx, usd: numb
       else g.push({ type: 'relicEssence', amount: round(budget * 0.15 / GEM_VALUE.relicEssence) });
       return { title: `${t.name} Celebration Pack`, subtitle: `Your dome has grown into the ${t.name}. Fill your new plots fast.`, grants: g };
     }
-    case 'stamina_empty': return { title: 'Stamina Surge', subtitle: 'Out of stamina? Keep hunting.', grants: [{ type: 'stamina', amount: round(budget * 0.6 / GEM_VALUE.stamina) }, gems(budget * 0.4)] };
+    case 'stamina_empty': return { title: 'Searchlight Surge', subtitle: 'Out of Charge? Keep hunting.', grants: [{ type: 'stamina', amount: round(budget * 0.6 / GEM_VALUE.stamina) }, gems(budget * 0.4)] };
     default: return { title: 'Special Offer', subtitle: '', grants: [gems(budget)] };
   }
   void usd;

@@ -14,7 +14,7 @@ const T0 = 1_700_000_000_000;
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 const A = 'aaaaaaaa-0000-4000-8000-000000000001', B = 'bbbbbbbb-0000-4000-8000-000000000002', C = 'cccccccc-0000-4000-8000-000000000003';
 const exposed = (s: GameState) => { s.pvp.peaceUntil = 0; s.pvp.shieldUntil = 0; return s; };
-const squad = { ironclad: 30, rifleman: 25, sapper: 10 };
+const squad = { ironclad: 30, rifleman: 25, sapper: 10, rally: 0 };
 
 describe('moderation', () => {
   it('rejects bad names and masks chat, including spaced-out words', () => {
@@ -51,15 +51,15 @@ describe('real raids (core rules)', () => {
     def.plots.p_obelisk.level = 1 + REAL_RAID_LEVEL_RANGE + 1;
     expect((canRaidReal(att, def, squad, null, false) as { reason?: string }).reason).toMatch(/Magma Core levels/);
     def.plots.p_obelisk.level = 1;
-    expect(canRaidReal(att, def, { ironclad: 99999, rifleman: 0, sapper: 0 }, null, false).ok).toBe(false);
+    expect(canRaidReal(att, def, { ironclad: 99999, rifleman: 0, sapper: 0, rally: 0 }, null, false).ok).toBe(false);
     expect(canRaidReal(att, def, squad, null, false).ok).toBe(true);
   });
   it('a winning raid moves loot, wounds troops and shields the defender', () => {
     const att = exposed(newGame(T0)), def = exposed(newGame(T0));
-    att.troops = { ironclad: 300, rifleman: 300, sapper: 300 };
-    def.troops = { ironclad: 5, rifleman: 5, sapper: 5 };
+    att.troops = { ironclad: 300, rifleman: 300, sapper: 300, rally: 0 };
+    def.troops = { ironclad: 5, rifleman: 5, sapper: 5, rally: 0 };
     for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) def.resources[r] = 50_000;
-    launchRealRaid(att, A, 'Vex', def, B, 'Moor', { ironclad: 100, rifleman: 100, sapper: 100 }, null, 'raid_1');
+    launchRealRaid(att, A, 'Vex', def, B, 'Moor', { ironclad: 100, rifleman: 100, sapper: 100, rally: 0 }, null, 'raid_1');
     expect(def.pvp.realIncoming).toHaveLength(1);
     expect(att.troops.ironclad).toBe(200);
     const m = att.marches[0];
@@ -113,7 +113,7 @@ describe('multiplayer server handlers', () => {
     expect(targets.map((x) => x.id)).toEqual(expect.arrayContaining([B, C]));
     expect(targets.find((x) => x.id === C)!.protected).toBe(true);
     expect(handleScout(ctxFor(A), nk, JSON.stringify({ target: B }), now).intel).toBeDefined();
-    const raid = handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad: { ironclad: 50, rifleman: 40, sapper: 30 }, hero: '' }), now);
+    const raid = handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad: { ironclad: 50, rifleman: 40, sapper: 30, rally: 0 }, hero: '' }), now);
     expect(raid.result).toEqual({ ok: true });
     expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: C, squad, hero: '' }), now).result.reason).toMatch(/shield/);
     tick(10 * 60_000);
@@ -127,7 +127,7 @@ describe('multiplayer server handlers', () => {
   it('rejects malformed raid requests', () => {
     const { nk, now } = setup();
     expect(() => handleRaid(ctxFor(A), nk, JSON.stringify({ target: A, squad }), now)).toThrow();
-    expect(() => handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad: { ironclad: -5, rifleman: 0, sapper: 0 } }), now)).toThrow(/Invalid troops/);
+    expect(() => handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad: { ironclad: -5, rifleman: 0, sapper: 0, rally: 0 } }), now)).toThrow(/Invalid troops/);
     expect(() => handleRaid(ctxFor(A), nk, JSON.stringify({ target: 'not-a-user', squad }), now)).toThrow();
   });
 

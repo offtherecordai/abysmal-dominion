@@ -1,0 +1,110 @@
+/**
+ * Submarine Drydock and Trench Medbay: zero-scroll fleet overlays inside the locked 100dvh viewport.
+ * The Drydock commissions the four submarine classes in batches; the Medbay repairs damaged and flooded hulls.
+ */
+import { TROOPS, TROOP_CLASSES, squadSize, type Squad, type TroopClass } from '../data/troops';
+import * as A from '../core/actions';
+import * as E from '../core/economy';
+import { fmtNum, fmtTime } from '../core/format';
+import type { GameState, QueueItem } from '../core/state';
+import { inCovenant } from '../core/covenant';
+import { vipPerks } from '../monetization/vip';
+import { CLASS_COLOR, subSvg } from './art';
+import { CRY, costHtml, esc } from './html';
+
+export interface FleetUi { view: 'drydock' | 'medbay'; cls: TroopClass }
+
+/** The Medbay batch: the slider's value, clamped to what is damaged right now. */
+export const repairCount = (s: GameState, want: number | undefined) => Math.max(0, Math.min(squadSize(s.wounded), Math.floor(want ?? squadSize(s.wounded))));
+
+/** Live strip for a running Drydock or Medbay batch: countdown, bar, free finish, help, speed-up and crystal finish. */
+function queueStrip(s: GameState, q: QueueItem | null, label: string, sub: string, idle: string, cls?: TroopClass): string {
+  if (!q) return `<div class="fl-strip idle"><span class="fl-strip-ico" aria-hidden="true">⚓</span><div class="grow"><b>${esc(idle)}</b><small>${esc(sub)}</small></div></div>`;
+  const left = Math.max(0, q.endAt - s.now), gems = A.gemsToFinish(left / 1000);
+  const help = q.kind !== 'train' && inCovenant(s) ? (q.helpRequested ? `<span class="fl-helps">${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>` : `<button class="btn sm fl-help" data-act="help" data-v="${q.id}">Help</button>`) : '';
+  return `<div class="fl-strip">${cls ? subSvg(cls, 'fl-strip-sub') : '<span class="fl-strip-ico run" aria-hidden="true">✚</span>'}
+    <div class="grow"><div class="row"><b>${esc(label)}</b><span class="fl-time" data-until="${q.endAt}">${fmtTime(left / 1000)}</span></div>
+      <div class="fl-bar"><div data-bar="${q.startAt},${q.endAt}" style="width:${Math.min(100, ((s.now - q.startAt) / Math.max(1, q.endAt - q.startAt)) * 100)}%"></div></div></div>
+    <div class="fl-strip-acts">${A.canFreeFinish(s, q) ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free</button>` : ''}${help}
+      <button class="btn sm ghost" data-act="speedup" data-v="${q.id}" data-min="60" ${s.speedupMinutes ? '' : 'disabled'}>−1h</button>
+      <button class="btn sm fl-gem" data-act="gemfinish" data-v="${q.id}" ${s.gems >= gems ? '' : 'disabled'} title="Finish now with Crystals">${CRY}${gems}</button></div></div>`;
+}
+
+const head = (title: string, sub: string, plot: string) => `<header class="fl-head">
+    <div class="grow"><h2>${title}</h2><p class="sub">${sub}</p></div>
+    <button class="btn sm ghost" data-act="fleetupgrade" data-v="${plot}" title="Upgrade this building">▲ Upgrade</button>
+    <button class="fl-x" data-act="fleetclose" aria-label="Close">✕</button></header>`;
+
+/** Stat bar against the strongest class's value. */
+const STAT_MAX = { attack: 17, defense: 16, hp: 80, speed: 1.35, cargo: 60 };
+function statBar(label: string, v: number, max: number, text: string) {
+  return `<div class="fl-stat"><span>${label}</span><div class="fl-sbar"><i style="width:${Math.min(100, (v / max) * 100).toFixed(0)}%"></i></div><b>${text}</b></div>`;
+}
+
+export function drydockOverlay(s: GameState, fl: FleetUi, trainCount: Record<string, number>): string {
+  const lvl = E.level(s, 'barracks'), tier = E.troopTier(s), max = E.maxTrainBatch(s);
+  const q = s.queues.train;
+  const cls = fl.cls, t = TROOPS[cls], locked = lvl < t.unlock;
+  const n = Math.max(1, Math.min(max, Math.floor(trainCount[cls] ?? 10)));
+  const speed = E.researchBonus(s, 'trainSpeed'), vip = vipPerks(s).trainSpeedPct, doc = E.covenantBonus(s, 'drydock');
+  const mult = tier.costMult;
+  const tabs = TROOP_CLASSES.map((c) => {
+    const d = TROOPS[c], lk = lvl < d.unlock;
+    return `<button class="fl-tab${c === cls ? ' on' : ''}${lk ? ' locked' : ''}" style="--sc:${CLASS_COLOR[c]}" data-act="fleetcls" data-v="${c}" aria-pressed="${c === cls}">
+      ${subSvg(c)}<b>${esc(d.short)}</b><small>${lk ? `🔒 Lv ${d.unlock}` : `${fmtNum(s.troops[c])} docked`}</small></button>`;
+  }).join('');
+  const qLabel = q ? `${q.amount}× ${TROOPS[q.target as TroopClass]?.name ?? 'subs'}` : '';
+  const notes = [speed ? `Trench Engineering −${Math.round((1 - 1 / (1 + speed / 100)) * 100)}%` : 'Trench Engineering: research Torpedo Lathes to cut this', vip ? `VIP +${vip}%` : '', doc ? `Rapid Drydock +${doc}%` : ''].filter(Boolean).join(' · ');
+  const strong = t.strongVs ? `Strong vs <b style="color:${CLASS_COLOR[t.strongVs]}">${esc(TROOPS[t.strongVs].short)}</b>` : `+${A.RALLY_CAPACITY} fleet capacity per vessel · no counter bonus`;
+  const busy = !!q;
+  return `<div class="fl fl-dock" role="dialog" aria-label="Submarine Drydock">
+    ${head('Submarine Drydock', `Lv ${lvl} · Hull Tier ${tier.tier} · batch up to ${max}`, 'p_barracks')}
+    ${queueStrip(s, q, qLabel, `Commission up to ${max} hulls per batch`, 'Drydock idle', q?.target as TroopClass | undefined)}
+    <div class="fl-tabs">${tabs}</div>
+    <div class="fl-body" data-keep="fleet">
+      <section class="fl-card" style="--sc:${CLASS_COLOR[cls]}">
+        <div class="fl-hero">${subSvg(cls, 'fl-big')}
+          <div class="grow"><h3>${esc(t.name)}</h3><div class="fl-role">${esc(t.role)}</div><p class="fl-blurb">${esc(t.blurb)}</p><div class="fl-vs">${strong}</div></div></div>
+        <div class="fl-stats">
+          ${statBar('Attack', t.attack, STAT_MAX.attack, fmtNum(Math.round(t.attack * mult)))}
+          ${statBar('Hull Armor', t.defense, STAT_MAX.defense, fmtNum(Math.round(t.defense * mult)))}
+          ${statBar('Hull HP', t.hp, STAT_MAX.hp, fmtNum(Math.round(t.hp * mult)))}
+          ${statBar('Speed', t.speed, STAT_MAX.speed, `×${t.speed.toFixed(2)}`)}
+          ${statBar('Cargo', t.cargo, STAT_MAX.cargo, fmtNum(t.cargo))}
+        </div>
+        ${locked ? `<div class="fl-lock">🔒 Unlocks at Submarine Drydock Lv ${t.unlock} (now Lv ${lvl})</div>` : `
+        <div class="fl-slider"><span>Batch</span><input type="range" min="1" max="${max}" value="${n}" data-input="train" data-v="${cls}" aria-label="Batch size"><b>${n}</b></div>
+        <div class="fl-cost">${costHtml(s, E.trainCost(s, cls, n))}<span class="fl-dur">⏱ ${fmtTime(E.trainTime(s, cls, n))}</span></div>
+        <div class="fl-note">${esc(notes)}</div>`}
+        <button class="btn fl-go" data-act="train" data-v="${cls}" ${locked || busy ? 'disabled' : ''}>${busy ? 'Drydock busy' : `Commission ${n} ${esc(t.short)}${n === 1 ? '' : 's'}`}</button>
+      </section>
+    </div></div>`;
+}
+
+export function medbayOverlay(s: GameState, want: number | undefined): string {
+  const lvl = E.level(s, 'dome'), cap = E.hospitalCap(s), dmg = squadSize(s.wounded), q = s.queues.repair;
+  const inBay = q?.squad ? squadSize(q.squad) : 0;
+  const n = repairCount(s, want);
+  const batch: Squad = A.repairBatch(s.wounded, n);
+  const pct = Math.min(100, ((dmg + inBay) / Math.max(1, cap)) * 100);
+  const gems = n ? A.instantRepairGems(s, batch) : 0;
+  const rows = TROOP_CLASSES.map((c) => `<div class="mb-row" style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'mb-sub')}<span class="grow"><b>${esc(TROOPS[c].short)}</b><small>${fmtNum(s.troops[c])} in service</small></span>
+      <span class="mb-dmg${s.wounded[c] ? ' on' : ''}">${fmtNum(s.wounded[c])}<small>damaged</small></span><span class="mb-take">${batch[c] ? `+${fmtNum(batch[c])}` : ''}</span></div>`).join('');
+  const qLabel = q ? `Repairing ${fmtNum(q.amount)} hull${q.amount === 1 ? '' : 's'}` : '';
+  return `<div class="fl fl-med" role="dialog" aria-label="Trench Medbay">
+    ${head('Trench Medbay', `Lv ${lvl} · repair speed +${E.repairSpeedPct(s)}%`, 'p_dome')}
+    ${queueStrip(s, q, qLabel, 'Damaged subs wait here; overflow beyond capacity sinks', 'Repair bay idle')}
+    <div class="fl-body" data-keep="fleet">
+      <section class="fl-card mb-card">
+        <div class="mb-cap"><div class="row"><span>Triage capacity</span><b>${fmtNum(dmg + inBay)} / ${fmtNum(cap)}</b></div>
+          <div class="fl-bar cap${pct >= 90 ? ' full' : ''}"><div style="width:${pct.toFixed(1)}%"></div></div>
+          <small>Each Medbay level adds 160 berths and +3% repair speed. Hyperbaric Triage research expands it further.</small></div>
+        <div class="mb-list">${rows}</div>
+        ${dmg ? `<div class="fl-slider"><span>Repair</span><input type="range" min="1" max="${dmg}" value="${Math.max(1, n)}" data-input="repair" aria-label="Subs to repair"><b>${n}</b></div>
+        <div class="fl-cost">${costHtml(s, E.healCost(s, n))}<span class="fl-dur">⏱ ${fmtTime(E.repairTime(s, batch))}</span></div>
+        <div class="fl-acts"><button class="btn fl-go" data-act="repair" ${q || !n ? 'disabled' : ''}>${q ? 'Bay busy' : `Repair ${n}`}</button>
+          <button class="btn fl-gem big" data-act="instantrepair" ${n && s.gems >= gems ? '' : 'disabled'}>Instant ${CRY}${gems}</button></div>`
+          : `<div class="mb-empty">No damaged subs. Hulls damaged in battle dock here for repair.</div>`}
+      </section>
+    </div></div>`;
+}
