@@ -21,7 +21,7 @@ import { PASS_LEVELS, PASS_TRACK, XP_PER_LEVEL, passLevel } from '../monetizatio
 import { purchasesRemaining, skuGrants, type StoreService } from '../monetization/store';
 import { valuePct } from '../monetization/valuation';
 import { VIP_TIERS, nextVipTier, vipLevel, vipPerks } from '../monetization/vip';
-import { artThumb, domeScene } from './dome';
+import { artThumb, buildingArt, buildingIcon, domeScene } from './dome';
 import { seaMapHtml } from './seamap';
 import * as V from '../core/pvp';
 import * as I from '../core/intel';
@@ -110,7 +110,7 @@ export function hudTop(s: GameState, ui: UiState): string {
   const net = ui.net ? ` net-${ui.net.status}` : '';
   return `<header class="hud-top">
     <button class="hp-power" data-act="tab" data-v="alliance" title="Total power · VIP ${vipLevel(s.vipPoints)}${prot ? ' · protected' : ''}">
-      <span class="hp-ava"><img src="${sprite('obelisk')}" alt=""><i>V${vipLevel(s.vipPoints)}</i>${prot ? '<em class="hp-shield" aria-label="Protected">🛡</em>' : ''}</span>
+      <span class="hp-ava"><span class="hp-core" style="${artThumb('p_obelisk')}" aria-hidden="true"></span><i>V${vipLevel(s.vipPoints)}</i>${prot ? '<em class="hp-shield" aria-label="Protected">🛡</em>' : ''}</span>
       <span class="hp-num"><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span></button>
     <div class="hr cry-hr" title="Crystals: ${fmtNum(s.gems)}"><i class="cry-res"></i><b>${fmtCompact(s.gems)}</b></div>
     ${res}
@@ -127,6 +127,10 @@ export function alertRail(s: GameState, ui: UiState): string {
   if (sg) out.push(`<button class="al-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_furnace" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'} · heat ${th.heat} vs demand ${th.demand}${th.balance < 0 ? ' · integrity dropping: upgrade the Magma Core or Magma Furnace' : ''}">
     <span class="al-ico" aria-hidden="true">❄</span><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b><small>${sg.active ? 'Surge' : 'Cold'}</small></button>`);
   else if (s.thermal.gasOut) out.push(`<button class="al-chip danger" data-act="selplotgo" data-v="o2" title="Vent-Gas depleted: the Magma Core runs at 25% heat. Upgrade the Vent-Gas Rig."><span class="al-ico" aria-hidden="true">⚠</span><b>GAS</b><small>Empty</small></button>`);
+  else if (th.balance < 0 || s.thermal.integrity < 70) {
+    const integ = Math.round(s.thermal.integrity);
+    out.push(`<button class="al-chip ${integ < 40 ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_obelisk" title="Heat ${th.heat} vs. cold/pressure demand ${th.demand} · Dome integrity ${integ}% · burning ${fmtNum(th.gasBurn)} GAS/h"><span class="al-ico" aria-hidden="true">❄</span><b>${th.balance < 0 ? `${th.heat}/${th.demand}` : `${integ}%`}</b><small>${th.balance < 0 ? 'Heat' : 'Hull'}</small></button>`);
+  }
   const inc = s.pvp.incoming;
   if (inc && inc.arriveAt > s.now) out.push(`<button class="al-chip danger" data-act="tab" data-v="raids" title="Incoming raid: ${esc(inc.attacker)} [${esc(inc.alliance)}] · est. power ${fmtNum(armyPower(inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))} vs garrison ${fmtNum(A.homePower(s))}"><span class="al-ico" aria-hidden="true">⚔</span><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b><small>Raid</small></button>`);
   for (const r of s.pvp.realIncoming ?? []) {
@@ -196,7 +200,7 @@ export function queuesDrawer(s: GameState, ui: UiState): string {
   const { busy, total } = queueCounts(s);
   const idle = s.queues.build.length < A.builderSlots(s);
   const fab = `<button class="q-fab${ui.queuesOpen ? ' on' : ''}" data-act="queues" title="Builders, research, training and marches"><span class="q-ico" aria-hidden="true">⚒</span><span>Queues</span><b>(${busy}/${total})</b>${idle ? '<i class="q-idle" title="A builder is idle"></i>' : ''}</button>`;
-  if (!ui.queuesOpen) { drawerShown = false; return fab; }
+  if (!ui.queuesOpen) { drawerShown = false; return busy ? fab : ''; }
   const enter = drawerShown ? '' : ' enter';
   drawerShown = true;
   const builds = s.queues.build.map((q) => queueBox(s, q, `🔨 ${BUILDINGS[q.building!].name} → ${q.amount}`));
@@ -253,26 +257,30 @@ function buildingSheet(s: GameState, ui: UiState): string {
   if (!b) {
     const choices = A.openPlotChoices(s);
     head = `<div class="bs-ico pad">＋</div><div class="bs-title"><h3>Open plot</h3><span class="meta">Choose a structure for this plot</span></div>`;
-    body = `<div class="bs-choices">${choices.map((c) => { const chk = A.buildCheck(s, pl.id, c); return `<div class="bs-choice"><img src="${sprite(BUILDINGS[c].sprite)}" alt=""><b>${esc(BUILDINGS[c].name)}</b>${costHtml(s, E.buildingCost(c, 1))}
+    body = `<div class="bs-choices">${choices.map((c) => { const chk = A.buildCheck(s, pl.id, c); return `<div class="bs-choice">${buildingArt(c) ? `<img class="bs-art" src="${buildingArt(c)}" alt="" draggable="false">` : ''}<b>${esc(BUILDINGS[c].name)}</b>${costHtml(s, E.buildingCost(c, 1))}
       <button class="btn sm" data-act="buildnew" data-v="${pl.id}" data-b="${c}" ${chk.ok || chk.short ? '' : 'disabled'}>Build</button></div>`; }).join('')}</div>`;
   } else {
     const d = BUILDINGS[b], next = st.level + 1, chk = A.buildCheck(s, pl.id);
-    const lv = Math.max(1, st.level);
     const stats: string[] = [];
-    if (d.produces) stats.push(`<span><small>Output</small><b>${fmtNum(d.produces.perHour * lv * (1 + 0.1 * (lv - 1)))} ${RESOURCES[d.produces.resource].short}/h</b></span>`);
-    if (d.heatPerLevel) stats.push(`<span><small>Heat</small><b>+${d.heatPerLevel * st.level}</b></span><span><small>Gas burn</small><b>${d.gasBurnPerLevel! * st.level}/h</b></span>`);
-    if (d.storagePerLevel) stats.push(`<span><small>Storage</small><b>+${fmtNum(d.storagePerLevel * st.level)}</b></span>`);
+    const canUp = next <= d.maxLevel;
+    /** Current value, plus the next level's in cyan when an upgrade is available. */
+    const stat = (label: string, at: (l: number) => string) => stats.push(`<span><small>${label}</small><b>${at(st.level)}${canUp ? ` <em class="bs-next">→ ${at(next)}</em>` : ''}</b></span>`);
+    const out = (l: number) => d.produces!.perHour * l * (1 + 0.1 * (l - 1));
+    if (d.produces) stat('Output', (l) => `${fmtNum(out(l))}${l === st.level ? ` ${RESOURCES[d.produces!.resource].short}/h` : ''}`);
+    if (d.heatPerLevel) stat('Heat', (l) => `+${d.heatPerLevel! * l}`);
+    if (d.storagePerLevel) stat('Storage', (l) => `+${fmtCompact(d.storagePerLevel! * l)}`);
+    if (d.gasBurnPerLevel) stats.push(`<span><small>Gas burn</small><b>${d.gasBurnPerLevel * st.level}/h</b></span>`);
     if (next <= d.maxLevel) stats.push(`<span><small>Upgrade</small><b>${fmtTime(E.buildingTime(s, b, next))}</b></span>`);
     const busy = s.queues.build.find((q) => q.target === pl.id);
     const scr = BUILDING_SCREEN[b];
     const pv = b === 'obelisk' ? A.tierPreview(s) : null;
-    const thumb = artThumb(pl.id);
-    head = `${thumb ? `<span class="bs-ico art" style="${thumb}" aria-hidden="true"></span>` : `<img class="bs-ico holo-ico" src="${sprite(d.sprite)}" alt="">`}<div class="bs-title"><h3>${esc(d.name)}</h3><span class="meta">Level ${st.level} / ${d.maxLevel}${busy ? ` · upgrading <b data-until="${busy.endAt}">${fmtTime((busy.endAt - s.now) / 1000)}</b>` : ''}</span></div>`;
+    const art = buildingArt(b), thumb = artThumb(pl.id);
+    head = `${art ? `<img class="bs-ico sprite" src="${art}" alt="" draggable="false">` : thumb ? `<span class="bs-ico art" style="${thumb}" aria-hidden="true"></span>` : ''}<div class="bs-title"><h3>${esc(d.name)}</h3><span class="meta">Level ${st.level} / ${d.maxLevel}${busy ? ` · upgrading <b data-until="${busy.endAt}">${fmtTime((busy.endAt - s.now) / 1000)}</b>` : ''}</span></div>`;
     body = `<p class="bs-desc">${esc(d.description)}</p>
       ${stats.length ? `<div class="bs-stats">${stats.join('')}</div>` : ''}
       ${next <= d.maxLevel ? `<div class="bs-cost">${costHtml(s, E.buildingCost(b, next))}</div>` : ''}
       <div class="bs-acts">
-        ${next <= d.maxLevel ? `<button class="btn${tutClass(ui, s, `build-${pl.id}`)}" data-act="build" data-v="${pl.id}" ${chk.ok || chk.short || chk.reason === 'All builders busy' ? '' : 'disabled'}>${st.level ? `Upgrade to Lv ${next}` : 'Construct'}</button>` : '<span class="meta">Max level</span>'}
+        ${canUp ? `<button class="btn upg${tutClass(ui, s, `build-${pl.id}`)}" data-act="build" data-v="${pl.id}" ${chk.ok || chk.short || chk.reason === 'All builders busy' ? '' : 'disabled'}>${st.level ? `▲ Upgrade · Lv ${next}` : 'Construct'}</button>` : '<span class="meta">Max level</span>'}
         ${scr && st.level ? `<button class="btn sapphire" data-act="tab" data-v="${scr.tab}">${scr.label}</button>` : ''}
         ${pv?.next ? `<button class="btn ghost" data-act="preview" title="Next tier: ${esc(pv.next.name)} at Lv ${pv.next.minObelisk}">✦ Tier Preview</button>` : ''}
       </div>
@@ -288,17 +296,14 @@ export function baseView(s: GameState, ui: UiState, badges: Record<string, numbe
   const upgradable = new Set(A.unlockedPlots(s).filter((p) => s.plots[p.id].building && A.buildCheck(s, p.id).ok).map((p) => p.id));
   const tut = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.target : undefined;
   const scene = domeScene(s, { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: tut, queueTargets, upgradable });
-  const th = E.thermal(s), integ = Math.round(s.thermal.integrity);
-  const side = ([['store', '🛒', 'Store'], ['expedition', '⚔', 'Expedition'], ['raids', '🗡', 'Raids'], ['barracks', '⚓', 'Barracks'], ['research', '📜', 'Archive']] as const)
-    .map(([tab, ico, label]) => `<button class="city-btn${!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.tab === tab ? ' tut-target' : ''}" data-act="tab" data-v="${tab}"><span aria-hidden="true">${ico}</span><small>${label}</small>${dot(badges[tab] ?? 0)}</button>`).join('');
+  // A slim row on the empty dome glass, top-left: only the shortcuts with no building of their own in the city
+  // (Barracks and Archive open from their buildings), clear of the structures along the right edge.
+  const side = ([['store', '🛒', 'Store'], ['expedition', '⚔', 'Expedition'], ['raids', '🗡', 'Raids']] as const)
+    .map(([tab, ico, label]) => `<button class="city-btn${!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.tab === tab ? ' tut-target' : ''}" data-act="tab" data-v="${tab}" title="${label}${badges[tab] ? ` · ${badges[tab]} new` : ''}"><span aria-hidden="true">${ico}</span><small>${label}</small>${badges[tab] ? '<i class="pip" aria-hidden="true"></i>' : ''}</button>`).join('');
   return `<div class="city-screen">
     <div class="city-blur" style="background-image:url('${sprite('dome_interior.jpg')}')" aria-hidden="true"></div>
     <div class="city" data-keep="city">${scene}</div>
-    <div class="city-hud tl">
-      <button class="city-chip tier" data-act="preview" title="${esc(tier.description)}"><b>T${tier.tier}</b><span>${esc(tier.name)}</span><i aria-hidden="true">✦</i></button>
-      <div class="city-chip thermo${th.balance < 0 ? ' cold' : ''}" title="Heat vs. cold/pressure demand · Dome integrity ${integ}% · burning ${fmtNum(th.gasBurn)} GAS/h"><span aria-hidden="true">🔥</span><b>${th.heat}/${th.demand}</b><span class="ibar"><span style="width:${integ}%;background:${integ > 70 ? 'var(--ok)' : integ > 40 ? 'var(--warn)' : 'var(--danger)'}"></span></span><small>${integ}%</small></div>
-    </div>
-    <div class="city-hud r">${side}</div>
+    <nav class="city-hud tl" aria-label="Shortcuts">${side}</nav>
     ${buildingSheet(s, ui)}
   </div>`;
 }
@@ -312,7 +317,8 @@ export function previewModal(s: GameState): string {
   return `<h2>Next Dome Tier: ${esc(n.name)}</h2><p class="sub">${esc(n.description)}</p>
     <div class="preview-grid"><div><div class="meta">NOW · Tier ${pv.current.tier}</div>${cur}</div><div><div class="meta" style="color:var(--glow)">AT MAGMA CORE LV ${n.minObelisk} · Tier ${n.tier}</div>${scene}</div></div>
     <div class="row-flex mt"><div class="grow"><div class="chips">${n.features.map((f) => `<span>${esc(f)}</span>`).join('')}</div>
-      <div class="meta mt">Unlocks ${pv.newPlots} plots${pv.newBuildings.length ? `, including: ${pv.newBuildings.map((b) => BUILDINGS[b].name).join(', ')}` : ''}. ${pv.levelsToGo} Magma Core level${pv.levelsToGo === 1 ? '' : 's'} to go.</div></div>
+      ${pv.newBuildings.length ? `<div class="pv-new">${pv.newBuildings.map((b) => `<span class="pv-b">${buildingIcon(b, 'pv-ico')}<b>${esc(BUILDINGS[b].name)}</b></span>`).join('')}</div>` : ''}
+      <div class="meta mt">Unlocks ${pv.newPlots} plots${pv.newBuildings.length ? ', including the structures above' : ''}. ${pv.levelsToGo} Magma Core level${pv.levelsToGo === 1 ? '' : 's'} to go.</div></div>
       <button class="btn" data-act="closemodal-selob">Upgrade Magma Core</button></div>`;
 }
 
@@ -847,7 +853,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'beacon') body = beaconModal(s, ui);
   else if (m.kind === 'recruit') body = `<h2>Recruitment</h2><div class="recruit-results">${m.results.map((r) => `<div class="rr rar-${r.rarity}"><img src="${sprite(r.sprite)}" alt=""><b>${esc(r.name)}</b><span>${r.rarity.toUpperCase()}${r.pity ? ' · PITY' : ''}</span><span class="meta">${r.dup ? `+${r.shards} shards` : 'NEW!'}</span></div>`).join('')}</div><button class="btn big mt" data-act="beacon">📡 Back to the Beacon</button>`;
   else if (m.kind === 'report' && s.lastReport) body = `<h2>${esc(s.lastReport.title)}</h2>${reportTable(s.lastReport)}`;
-  else if (m.kind === 'intro') body = `<div class="intro"><img src="${sprite('obelisk')}" alt=""><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big glow" data-act="closemodal">${t('intro.begin')}</button></div>`;
+  else if (m.kind === 'intro') body = `<div class="intro"><span class="intro-core" style="${artThumb('p_obelisk')}" aria-hidden="true"></span><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big glow" data-act="closemodal">${t('intro.begin')}</button></div>`;
   else if (m.kind === 'settings') {
     const a = audioPrefs();
     const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;

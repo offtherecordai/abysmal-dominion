@@ -1,4 +1,7 @@
-import { SAVE_VERSION, newGame, type GameState, type HeroState } from './state';
+import { SAVE_VERSION, log, newGame, type GameState, type HeroState } from './state';
+import { PLOTS, PLOT_BY_ID, domeTierFor } from '../data/dome';
+import { RESOURCE_IDS } from '../data/resources';
+import { buildingCost } from './economy';
 import { GEAR_MAX_LEVEL, GEAR_SLOTS, HERO_BY_ID, LEGACY_GEAR_SLOT, RETIRED_HEROES, STARTER_HERO, type GearPiece, type GearSlot } from '../data/heroes';
 
 const KEY = 'abysmal-dominion.save';
@@ -101,11 +104,46 @@ function migrateCharge(s: GameState): GameState {
   return typeof o.charge === 'number' ? (rest as GameState) : ({ ...rest, charge: Math.max(0, Math.min(120, Math.round(battery * 2))) } as GameState);
 }
 
+/**
+ * The Dominion went from 17 open plots to 10 (7 floor pads), and some pads moved to later tiers.
+ * A building on a retired pad, or on a pad that now unlocks at a later tier than the player has reached, moves to a free
+ * unlocked open plot (its build timer follows it). A building on a retired pad with no free plot is refunded in full.
+ */
+function migratePlots(s: GameState): GameState {
+  const plots = { ...s.plots };
+  const retired = Object.keys(plots).filter((id) => !PLOT_BY_ID[id]);
+  const tier = domeTierFor(plots.p_obelisk?.level ?? 1).tier;
+  const lateOpen = PLOTS.filter((p) => !p.fixed && p.tier > tier && plots[p.id]?.building).map((p) => p.id);
+  if (!retired.length && !lateOpen.length) return s;
+  let build = [...s.queues.build];
+  const busy = (id: string) => build.some((q) => q.target === id);
+  const free = PLOTS.filter((p) => !p.fixed && p.tier <= tier && !plots[p.id]?.building && !busy(p.id)).map((p) => p.id);
+  const resources = { ...s.resources };
+  let moved = 0, refunded = 0;
+  for (const id of [...retired, ...lateOpen]) {
+    const st = plots[id];
+    const to = st?.building ? free.shift() : undefined;
+    if (st?.building && to) {
+      plots[to] = st; moved++;
+      build = build.map((q) => (q.target === id ? { ...q, target: to } : q));
+    } else if (PLOT_BY_ID[id]) continue; // a later-tier pad with no room yet: it reappears when that tier unlocks
+    else if (st?.building) {
+      for (let l = 1; l <= st.level; l++) { const c = buildingCost(st.building, l); for (const r of RESOURCE_IDS) resources[r] += c[r] ?? 0; }
+      refunded++;
+    }
+    if (!PLOT_BY_ID[id]) { build = build.filter((q) => q.target !== id); delete plots[id]; }
+    else plots[id] = { building: null, level: 0 };
+  }
+  const out = { ...s, plots, resources, queues: { ...s.queues, build } };
+  if (moved || refunded) log(out, `Dominion floor reorganized: ${moved} building${moved === 1 ? '' : 's'} moved to new plots${refunded ? `, ${refunded} refunded in full` : ''}.`);
+  return out;
+}
+
 /** Fill any fields added after a save was written. */
 function migrate(old: GameState): GameState {
   const s = migrateCharge(migrateWorldLook(migrateSeaMonsters(old)));
   const base = newGame(s.createdAt);
-  return { ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, plots: { ...base.plots, ...s.plots }, research: { ...base.research, ...s.research }, stats: { ...base.stats, ...s.stats } };
+  return migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, plots: { ...base.plots, ...s.plots }, research: { ...base.research, ...s.research }, stats: { ...base.stats, ...s.stats } });
 }
 
 export function load(store: SaveStore | null, key = KEY): GameState | null {

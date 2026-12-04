@@ -24,19 +24,19 @@ export const DOME_TIERS: DomeTierDef[] = [
     palette: { frame: '#4a4740', frameHi: '#8a8274', glass: '#5fa3a8', glassOpacity: 0.16, light: '#47c2ff', floor: '#3b342a', accent: '#2893c8' } },
   { tier: 2, name: 'Pressurized Brass Habitat', minObelisk: 6, maxObelisk: 10, radius: 300,
     description: 'A wider ribbed glass-and-brass dome with twin airlock gates and warm lanterns.',
-    features: ['Ribbed brass frame', 'Twin airlock gates', 'Warm lantern ring', '+6 plots'],
+    features: ['Ribbed brass frame', 'Twin airlock gates', 'Warm lantern ring', '+5 plots'],
     palette: { frame: '#25769f', frameHi: '#7bcbf3', glass: '#7fd3e6', glassOpacity: 0.18, light: '#70cfff', floor: '#2d414b', accent: '#57b0dc' } },
   { tier: 3, name: 'Sunken Vault Sanctuary', minObelisk: 11, maxObelisk: 15, radius: 380,
     description: 'The perimeter pushes outward to enclose carved sandstone temple ruins, raised stone walkways and a submersible berth.',
-    features: ['Encloses temple ruins', 'Elevated stone walkways', 'Submersible berth', '+6 plots'],
+    features: ['Encloses temple ruins', 'Elevated stone walkways', 'Submersible berth', '+5 plots'],
     palette: { frame: '#508caa', frameHi: '#9ed3ee', glass: '#8fe0ea', glassOpacity: 0.17, light: '#90daff', floor: '#314d5b', accent: '#92c9e4' } },
   { tier: 4, name: 'Orichalcum Spire Citadel', minObelisk: 16, maxObelisk: 20, radius: 450,
     description: 'Concentric geodesic glass-and-gold domes, glowing thermal mirror arrays and radiant golden light.',
-    features: ['Concentric geodesic domes', 'Thermal mirror arrays', 'Radiant gold interior', '+4 plots'],
+    features: ['Concentric geodesic domes', 'Thermal mirror arrays', 'Radiant gold interior', '+2 plots'],
     palette: { frame: '#389bcd', frameHi: '#b8e7ff', glass: '#a8f0ff', glassOpacity: 0.15, light: '#8ad8ff', floor: '#2b4e5f', accent: '#4dc4ff' } },
   { tier: 5, name: 'Sovereign Abyssal Metropolis', minObelisk: 21, maxObelisk: 30, radius: 520,
     description: 'A colossal golden-and-sandstone palace dome — the crown of the trench, visible across the world map.',
-    features: ['Palace dome & spires', 'Customizable Dome Skins', 'World-map landmark', '+4 plots'],
+    features: ['Palace dome & spires', 'Customizable Dome Skins', 'World-map landmark', '+1 plot'],
     palette: { frame: '#46afe4', frameHi: '#d0efff', glass: '#b8f6ff', glassOpacity: 0.14, light: '#b0e5ff', floor: '#35596b', accent: '#7ad3ff' } },
 ];
 
@@ -54,6 +54,7 @@ export interface PlotDef {
   fixed?: BuildingId;
 }
 
+/** 21 slots at full size: 14 structures painted into the chamber art plus 7 floor pads on clear tiles (1–2 per tier). */
 export const PLOTS: PlotDef[] = [
   // Tier 1 — Salvage Bathysphere
   { id: 'p_obelisk', tier: 1, x: 0, z: -20, fixed: 'obelisk' },
@@ -70,24 +71,17 @@ export const PLOTS: PlotDef[] = [
   { id: 'p_vault', tier: 2, x: -235, z: 58, fixed: 'vault' },
   { id: 'o5', tier: 2, x: 235, z: 58 },
   { id: 'o6', tier: 2, x: -120, z: 150 },
-  { id: 'o7', tier: 2, x: 120, z: 150 },
   // Tier 3 — Sunken Vault Sanctuary
   { id: 'p_temple', tier: 3, x: 0, z: -190, fixed: 'temple' },
   { id: 'p_subdock', tier: 3, x: 318, z: -10, fixed: 'subdock' },
   { id: 'p_hall', tier: 3, x: -318, z: -10, fixed: 'hall' },
+  { id: 'o7', tier: 3, x: 245, z: 160 },
   { id: 'o8', tier: 3, x: -245, z: 160 },
-  { id: 'o9', tier: 3, x: 245, z: 160 },
-  { id: 'o10', tier: 3, x: 0, z: 196 },
   // Tier 4 — Orichalcum Spire Citadel
   { id: 'p_mirror', tier: 4, x: -340, z: -140, fixed: 'mirror' },
-  { id: 'o11', tier: 4, x: 340, z: -140 },
-  { id: 'o12', tier: 4, x: -380, z: 110 },
-  { id: 'o13', tier: 4, x: 380, z: 110 },
+  { id: 'o9', tier: 4, x: 0, z: 196 },
   // Tier 5 — Sovereign Abyssal Metropolis
-  { id: 'o14', tier: 5, x: -440, z: -40 },
-  { id: 'o15', tier: 5, x: 440, z: -40 },
-  { id: 'o16', tier: 5, x: -210, z: 250 },
-  { id: 'o17', tier: 5, x: 210, z: 250 },
+  { id: 'o10', tier: 5, x: 380, z: 110 },
 ];
 export const PLOT_BY_ID = Object.fromEntries(PLOTS.map((p) => [p.id, p])) as Record<string, PlotDef>;
 export const plotsForTier = (tier: number) => PLOTS.filter((p) => p.tier <= tier);

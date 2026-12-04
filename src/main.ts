@@ -169,12 +169,19 @@ const forgetPaneScroll = () => { scrollMemo.delete('pane'); scrollMemo.delete('s
 let centerCityOn: string | null = null;
 let cityDragged = false;
 
+/** Plot whose building sheet the city was last panned for, so the sheet only pans once per selection. */
+let sheetFitFor: string | null = null;
 function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
   const btn = city.querySelector<HTMLElement>(`[data-act="selplot"][data-v="${plotId}"]`);
   if (!btn) return;
   const r = btn.getBoundingClientRect(), c = city.getBoundingClientRect();
+  // With the building sheet up, centre the structure in the strip of city still visible above the sheet
+  // (its resting height: it may still be sliding in). A pad's sprite stands above the pad, so aim a little higher.
+  const sheet = app.querySelector<HTMLElement>('.bsheet');
+  const visible = sheet ? Math.max(80, city.clientHeight - sheet.offsetHeight) : city.clientHeight;
+  const aim = r.top + r.height / 2 - (btn.classList.contains('pad') && btn.classList.contains('built') ? r.height * 0.6 : 0);
   const left = city.scrollLeft + r.left - c.left + r.width / 2 - city.clientWidth / 2;
-  const top = city.scrollTop + r.top - c.top + r.height / 2 - city.clientHeight * 0.45;
+  const top = city.scrollTop + aim - c.top - (sheet ? visible / 2 : city.clientHeight * 0.45);
   city.scrollTo({ left, top, behavior: smooth ? 'smooth' : 'auto' });
 }
 
@@ -207,6 +214,10 @@ function render() {
       ${alertRail(state, ui)}${ui.sheet && ui.tab === 'base' ? '' : questPill(state, ui)}${withQueues ? queuesDrawer(state, ui) : ''}</div>
     ${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
   tintWarmEmoji(app);
+  // Building sheet: leave room to pan the city's bottom row clear of it (set before scroll positions are restored).
+  const city = ui.tab === 'base' ? app.querySelector<HTMLElement>('.city') : null;
+  const sheetEl = city && ui.sheet ? app.querySelector<HTMLElement>('.bsheet') : null;
+  if (city && sheetEl) city.style.setProperty('--sheet-h', `${sheetEl.offsetHeight}px`);
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => {
     const m = scrollMemo.get(el.dataset.keep!);
     if (el.dataset.keep === 'city') {
@@ -214,6 +225,9 @@ function render() {
     }
     if (m) { el.scrollLeft = m.l; el.scrollTop = m.t; }
   });
+  // Pan the tapped structure into view above the sheet, once per selection.
+  if (city && sheetEl) { if (sheetFitFor !== ui.selectedPlot) { sheetFitFor = ui.selectedPlot; centerCity(city, ui.selectedPlot, true); } }
+  else sheetFitFor = null;
   const strip = app.querySelector<HTMLElement>('.hs-strip');
   if (strip) {
     if (stripX != null) strip.scrollLeft = stripX;
