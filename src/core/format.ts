@@ -13,3 +13,16 @@ export function fmtTime(sec: number): string {
   if (m) return `${m}m ${s.toString().padStart(2, '0')}s`;
   return `${s}s`;
 }
+/** Countdown clock: "4:07", or "1:04:07" past an hour. */
+export function fmtClock(sec: number): string {
+  sec = Math.max(0, Math.ceil(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+}
+/** Short ETA: "3h 20m", "45m", "under 1m". */
+export function fmtEta(sec: number): string {
+  const m = Math.ceil(Math.max(0, sec) / 60);
+  if (m <= 0) return 'now';
+  const h = Math.floor(m / 60), r = m % 60;
+  return h ? `${h}h${r ? ` ${r}m` : ''}` : `${r}m`;
+}

@@ -42,7 +42,7 @@ check('build queued on the server', act.body.state?.queues?.build?.length === 1)
 const reload = await rpc(t1, 'ad_load');
 check('progress is saved', reload.body.state?.queues?.build?.length === 1);
 
-const cheat = await rpc(t1, 'ad_act', { cmds: [{ t: 'march', a: ['beast', 'b1', { ironclad: -5000, rifleman: 5100, sapper: 0 }, ''] }, { t: 'grantGems', a: [1e9] }] });
+const cheat = await rpc(t1, 'ad_act', { cmds: [{ t: 'march', a: ['monster', 'b1', { ironclad: -5000, rifleman: 5100, sapper: 0 }, ''] }, { t: 'grantGems', a: [1e9] }] });
 check('negative-troop cheat refused', cheat.body.results?.[0]?.reason === 'Invalid request');
 check('unknown command refused', cheat.body.results?.[1]?.reason === 'Unknown command');
 const sameTroops = (a, b) => ['ironclad', 'rifleman', 'sapper'].every((c) => a?.[c] === b?.[c]);

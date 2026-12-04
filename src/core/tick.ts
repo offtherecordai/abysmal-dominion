@@ -1,5 +1,5 @@
 import { BUILDINGS, type BuildingId } from '../data/buildings';
-import { BEASTS } from '../data/content';
+import { SEA_MONSTERS } from '../data/content';
 import { domeTierFor } from '../data/dome';
 import { RESEARCH_BY_ID } from '../data/research';
 import { TROOPS, TROOP_CLASSES, emptySquad, squadSize, type TroopClass } from '../data/troops';
@@ -9,6 +9,7 @@ import { armyMods, processHelps, vipLogin } from './actions';
 import { simulateBattle, armyPower } from './combat';
 import { accrue, addWounded, surgeAt } from './economy';
 import { processPvp, resolveRaid } from './pvp';
+import { contactById, refreshIntel, settleIntel } from './intel';
 import { applyGrants } from './grants';
 import { advanceTutorial, award, passXp, rolloverDaily } from './progress';
 import { nextRandom } from './rng';
@@ -37,6 +38,7 @@ export function advance(state: GameState, now: number): number {
     e.run();
   }
   stepAccrue(state, now);
+  refreshIntel(state);
   rolloverDaily(state);
   vipLogin(state);
   surgeLog(state);
@@ -114,8 +116,9 @@ function resolveMarch(state: GameState, m: March) {
   const mods = armyMods(state, m.heroId);
   const lead = m.heroId ? ` under ${HERO_BY_ID[m.heroId].name}` : '';
   if (m.target.type === 'player') { resolveRaid(state, m); return; }
-  if (m.target.type === 'beast') {
-    const b = BEASTS.find((x) => x.id === m.target.id)!;
+  if (m.target.type === 'intel') { resolveIntel(state, m, mods); return; }
+  if (m.target.type === 'monster') {
+    const b = SEA_MONSTERS.find((x) => x.id === m.target.id)!;
     // Rally: simulated allies add their own squads (each ~80% of yours).
     const army = { ...m.squad };
     if (m.allies) for (const c of TROOP_CLASSES) army[c] += Math.round(m.squad[c] * 0.8 * m.allies);
@@ -130,8 +133,8 @@ function resolveMarch(state: GameState, m: March) {
     }
     if (rep.winner === 'attacker') {
       m.loot = b.reward;
-      state.stats.beastsKilled++;
-      award(state, b.rally ? 'rally' : 'beast', 1); award(state, 'kill', squadSize(b.enemy));
+      state.stats.monstersKilled++;
+      award(state, b.rally ? 'rally' : 'monster', 1); award(state, 'kill', squadSize(b.enemy));
       if (b.rally) state.stats.rallies++;
       passXp(state, b.rally ? 60 : 20);
       log(state, b.rally ? `Rally victory over ${b.name}! Loot shared with ${m.allies} allies.` : `${b.name} slain${lead}.`);
@@ -161,6 +164,31 @@ function resolveMarch(state: GameState, m: March) {
     maybeTrigger(state, 'battle_lost', {});
   }
   m.squad = survivors;
+}
+
+/** A Sonar Radar dispatch arrived: rescue and salvage just succeed; hunts fight, and Kraken rallies fight with 4 allies. */
+function resolveIntel(state: GameState, m: March, mods: ReturnType<typeof armyMods>) {
+  const c = contactById(state, m.target.id);
+  if (!c) return;
+  if (c.kind === 'rescue' || c.kind === 'salvage') { settleIntel(state, m, true); return; }
+  const army = { ...m.squad };
+  if (m.allies) for (const k of TROOP_CLASSES) army[k] += Math.round(m.squad[k] * 0.8 * m.allies);
+  const rep = simulateBattle(state, army, mods, c.enemy, { tier: c.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+  state.lastReport = { ...rep, title: `${c.kind === 'kraken' ? 'Covenant Rally' : 'Intel Hunt'}: ${c.name}` };
+  const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(army));
+  for (const k of TROOP_CLASSES) {
+    const survivors = Math.round(m.squad[k] * ratio);
+    addWounded(state, k, (m.squad[k] - survivors) * 0.7);
+    m.squad[k] = survivors;
+  }
+  const won = rep.winner === 'attacker';
+  if (won) {
+    state.stats.monstersKilled++;
+    award(state, c.kind === 'kraken' ? 'rally' : 'monster', 1); award(state, 'kill', squadSize(c.enemy));
+    if (c.kind === 'kraken') state.stats.rallies++;
+    passXp(state, c.kind === 'kraken' ? 60 : 20);
+  }
+  settleIntel(state, m, won);
 }
 
 function returnMarch(state: GameState, m: March) {

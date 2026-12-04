@@ -9,6 +9,8 @@ import { PERMANENT, log, type GameState } from './state';
 export function applyGrant(state: GameState, g: Grant) {
   switch (g.type) {
     case 'gems': state.gems += g.amount; break;
+    case 'batteryPacks': state.batteryPacks += g.amount; break;
+    case 'batteryCells': state.batteryCells += g.amount; break;
     case 'resources': grantResources(state, g.bag); break;
     case 'speedupMinutes': state.speedupMinutes += g.amount; break;
     case 'silverKeys': state.silverKeys += g.amount; break;
@@ -27,8 +29,8 @@ export function applyGrant(state: GameState, g: Grant) {
     case 'gear': {
       const h = (state.heroes[g.heroId] ??= { id: g.heroId, stars: 0, level: 1, shards: 0, skills: [1, 1], gear: {} });
       const cur = h.gear[g.slot];
-      if (!cur || cur.grade < g.grade) h.gear[g.slot] = { grade: g.grade, level: cur?.level ?? 0 };
-      else state.relicEssence += 20 * (g.grade + 1);
+      if (!cur || cur.level < g.level) h.gear[g.slot] = { level: g.level, stars: Math.max(cur?.stars ?? 0, g.stars ?? 0) };
+      else state.relicEssence += Math.round(g.level / 2); // duplicate: refunded as Essence Stones
       break;
     }
     case 'stamina': state.stamina += g.amount; break;

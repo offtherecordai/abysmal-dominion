@@ -3,7 +3,13 @@ import { fmtNum } from '../core/format';
 import type { GameState } from '../core/state';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-export const sprite = (key: string) => `${import.meta.env.BASE_URL}sprites/${key}.png`;
+/** Art in public/sprites. Keys without an extension are .png; photos carry their own (e.g. "hero_rory_shaw.jpg"). */
+/** The Crystals currency icon (a glowing cyan crystal). */
+export const CRY = '<i class="cry" aria-hidden="true"></i>';
+/** A store price as HTML: Crystal prices get the crystal icon. */
+export const priceHtml = (text: string) => text.replace(/^(\d[\d,]*) Crystals$/, `${CRY}$1`);
+
+export const sprite = (key: string) => `${import.meta.env.BASE_URL}sprites/${key.includes(".") ? key : `${key}.png`}`;
 
 export function costHtml(state: GameState, cost: ResourceBag): string {
   const parts = RESOURCE_IDS.filter((r) => (cost[r] ?? 0) > 0).map((r) => {
@@ -15,4 +21,29 @@ export function costHtml(state: GameState, cost: ResourceBag): string {
 
 export function stars(n: number, max = 6) {
   return `<span class="stars">${'★'.repeat(n)}<span class="off">${'★'.repeat(Math.max(0, max - n))}</span></span>`;
+}
+
+/**
+ * The UI has no yellow, gold or amber, but emoji such as lightning, flame, lock and trident render warm.
+ * Wrap those in <i class="emo">, which a CSS filter tints ocean blue. Runs on text nodes only, after a render.
+ */
+const WARM_EMOJI = '⚡|🔥|📣|🔒|🔓|⭐|🌟|✨|🏆|💰|🪙|🔦|🎁|⏳|⌛|⏱|👑|🎖|💡|🔔|📜|🗝|🔑|💛|🧡|🟡|🟠|🥇|🎉|🎊|💥|🔱|🔋|🍞|🌾|☀|🕯|🏅|📯|🧈|🍺|🎺|🪔|🦺';
+const WARM_TEST = new RegExp(`(?:${WARM_EMOJI})`, 'u');
+const WARM_SPLIT = new RegExp(`((?:${WARM_EMOJI})\uFE0F?)`, 'u');
+export function tintWarmEmoji(root: ParentNode) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits: Text[] = [];
+  while (walker.nextNode()) {
+    const n = walker.currentNode as Text;
+    if (WARM_TEST.test(n.data) && !n.parentElement?.closest('.emo, script, style, textarea, option')) hits.push(n);
+  }
+  for (const n of hits) {
+    const frag = document.createDocumentFragment();
+    for (const part of n.data.split(WARM_SPLIT)) {
+      if (!part) continue;
+      if (WARM_TEST.test(part)) { const i = document.createElement('i'); i.className = 'emo'; i.textContent = part; frag.appendChild(i); }
+      else frag.appendChild(document.createTextNode(part));
+    }
+    n.replaceWith(frag);
+  }
 }

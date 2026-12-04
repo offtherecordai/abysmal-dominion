@@ -72,7 +72,7 @@ export function realRaidsAgainst(def: GameState): number {
 }
 
 export function canRaidReal(att: GameState, def: GameState, squad: Squad, heroId: string | null, sameAlliance: boolean): ActionResult {
-  if (sameAlliance) return fail('You cannot raid an alliance member');
+  if (sameAlliance) return fail('You cannot raid a covenant member');
   if (Math.abs(obeliskLevel(def) - obeliskLevel(att)) > REAL_RAID_LEVEL_RANGE) return fail(`Only commanders within ${REAL_RAID_LEVEL_RANGE} Obelisk levels can be raided`);
   if (protectedNow(def)) return fail('That dome is protected by a shield');
   if (realRaidsAgainst(def) >= REAL_RAIDS_PER_DAY) return fail('That commander has been raided enough today');
@@ -80,7 +80,7 @@ export function canRaidReal(att: GameState, def: GameState, squad: Squad, heroId
   if (att.marches.filter((m) => m.returnAt > att.now || (m.target.type === 'realplayer' && !m.resolved)).length >= marchSlots(att)) return fail('No free march queues');
   const size = squadSize(squad);
   if (size <= 0) return fail('Assign troops');
-  if (size > marchCapacity(att)) return fail(`March capacity ${marchCapacity(att)}`);
+  if (size > marchCapacity(att, heroId)) return fail(`March capacity ${marchCapacity(att, heroId)}`);
   for (const c of TROOP_CLASSES) if (squad[c] > att.troops[c]) return fail('Not enough troops at home');
   if (heroId && (!isRecruited(att.heroes[heroId]) || heroBusy(att, heroId))) return fail('Hero unavailable');
   return { ok: true };

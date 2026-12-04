@@ -57,8 +57,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     description: 'Restored sandstone ruin inside the dome. Boosts hero XP and orichalcum output.', baseCost: { obsidian: 600, orichalcum: 150 } },
   subdock: { id: 'subdock', name: 'Brass Submersible Dock', maxLevel: 30, timeScale: 0.55, obeliskReq: 11, sprite: 'subdock',
     description: 'Submersible berth. Adds march queues and march capacity.', baseCost: { obsidian: 500, ventgas: 420 } },
-  hall: { id: 'hall', name: 'Alliance Sonar Hall', maxLevel: 30, timeScale: 0.5, obeliskReq: 11, sprite: 'hall',
-    description: 'More Alliance Help per timer and bigger rally capacity.', baseCost: { obsidian: 450, ventgas: 300, orichalcum: 60 } },
+  hall: { id: 'hall', name: 'Covenant Sonar Hall', maxLevel: 30, timeScale: 0.5, obeliskReq: 11, sprite: 'hall',
+    description: 'More Covenant Help per timer and bigger rally capacity.', baseCost: { obsidian: 450, ventgas: 300, orichalcum: 60 } },
   mirror: { id: 'mirror', name: 'Thermal Mirror Array', maxLevel: 30, timeScale: 0.6, obeliskReq: 16, sprite: 'mirror',
     description: 'Golden mirrors focus Obelisk heat across the citadel.', baseCost: { obsidian: 900, orichalcum: 300 }, heatPerLevel: 14 },
 };

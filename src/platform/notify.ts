@@ -21,7 +21,7 @@ export function upcoming(s: GameState): Reminder[] {
   if (s.queues.research) out.push({ at: s.queues.research.endAt, title: 'Research complete', body: 'The Tide Archive has new findings.', tag: 'research' });
   if (s.queues.train) out.push({ at: s.queues.train.endAt, title: 'Troops ready', body: `${s.queues.train.amount} troops finished training.`, tag: 'train' });
   const missing = staminaCap(s) - s.stamina;
-  if (missing > 0) out.push({ at: s.now + missing * 180_000, title: 'Stamina full', body: 'Your hunters are rested. Beasts await.', tag: 'stamina' });
+  if (missing > 0) out.push({ at: s.now + missing * 180_000, title: 'Stamina full', body: 'Your hunters are rested. Leviathans await.', tag: 'stamina' });
   out.push({ at: nextSurgeStart(s) - 20 * 60_000, title: 'Abyssal Surge incoming', body: 'A cold current hits in 20 minutes. Check your heat.', tag: 'surge' });
   if (s.chests.supplyReadyAt > s.now) out.push({ at: s.chests.supplyReadyAt, title: 'Free supply drop', body: 'A free chest is waiting.', tag: 'supply' });
   if (s.pvp.incoming) out.push({ at: s.now, title: 'Incoming raid!', body: `${s.pvp.incoming.attacker} is marching on your dome.`, tag: 'raid' });

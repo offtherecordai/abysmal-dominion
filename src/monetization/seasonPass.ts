@@ -11,10 +11,10 @@ export const PASS_TRACK: PassLevel[] = Array.from({ length: PASS_LEVELS }, (_, i
   const milestone = level % 5 === 0;
   const free: Grant[] = milestone ? [{ type: 'silverKeys', amount: 2 }] : [{ type: 'resources', bag: { obsidian: 1200 * level, ventgas: 900 * level } }];
   let premium: Grant[] = milestone
-    ? [{ type: 'goldKeys', amount: 1 }, { type: 'heroShards', heroId: 'varga', amount: 10 }, { type: 'gems', amount: 300 }]
+    ? [{ type: 'goldKeys', amount: 1 }, { type: 'heroShards', heroId: 'gideon', amount: 10 }, { type: 'gems', amount: 300 }]
     : [{ type: 'speedupMinutes', amount: 45 }, { type: 'resources', bag: { orichalcum: 150 * level } }, { type: 'relicEssence', amount: 3 }];
   if (level === 15) premium = [{ type: 'skin', skinId: 'obelisk_eclipse' }, { type: 'goldKeys', amount: 2 }];
-  if (level === 30) premium = [{ type: 'skin', skinId: 'sovereign_gold' }, { type: 'goldKeys', amount: 3 }, { type: 'heroShards', heroId: 'varga', amount: 40 }];
+  if (level === 30) premium = [{ type: 'skin', skinId: 'sovereign_gold' }, { type: 'goldKeys', amount: 3 }, { type: 'heroShards', heroId: 'gideon', amount: 40 }];
   return { level, free, premium };
 });
 

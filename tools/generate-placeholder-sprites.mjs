@@ -177,7 +177,7 @@ const SPRITES = {
 
 // Hero portraits: shared diving-helm bust, distinct accent colours.
 const HERO_ACCENTS = { thalassa: '#1fb8b0', varga: '#c4553d', isolde: '#3d8fc4', okoro: '#4fae7a', tamsin: '#d2803a', corvin: '#5a4fb0', brack: '#8a7f6a', nell: '#2f8f8a', hask: '#7a8a3a', sigrun: '#6a7f96', kaelen: '#b0402a', rhoswen: '#c26a1f', dax: '#7d5a3a', pim: '#4f9a4a', oona: '#3a7f9a' };
-const MYTHIC = new Set(['thalassa', 'varga', 'isolde', 'sigrun', 'kaelen']);
+const MYTHIC = new Set(['caspian', 'korrath', 'gideon']);
 for (const [id, accent] of Object.entries(HERO_ACCENTS)) {
   SPRITES[`hero_${id}`] = `
     <path d="M30,250 Q30,170 128,166 Q226,170 226,250 Z" fill="${accent}" stroke="#1a1410" stroke-width="5"/>

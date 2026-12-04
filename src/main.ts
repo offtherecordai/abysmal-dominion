@@ -1,3 +1,10 @@
+import '@fontsource/oswald/latin-500.css';
+import '@fontsource/oswald/latin-600.css';
+import '@fontsource/oswald/latin-700.css';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
+import '@fontsource/inter/latin-800.css';
 import './ui/styles.css';
 import { PLOT_BY_ID } from './data/dome';
 import { TROOP_CLASSES, type TroopClass } from './data/troops';
@@ -6,6 +13,7 @@ import { GameServer, serverConfig } from './net/server';
 import { SyncEngine } from './net/sync';
 import * as A from './core/actions';
 import { armyPower } from './core/combat';
+import * as E from './core/economy';
 import { expeditionStage } from './data/content';
 import { fmtNum, fmtTime } from './core/format';
 import { isRecruited, starUpCost } from './core/heroes';
@@ -21,6 +29,9 @@ import { advance } from './core/tick';
 import { SKU_BY_ID, type StoreCategory } from './monetization/catalog';
 import { StoreService } from './monetization/store';
 import type { Board } from './core/social';
+import { tintWarmEmoji } from './ui/html';
+import type { GearSlot } from './data/heroes';
+import { bindSeaMap, locateIntel, mountSeaMap, refreshSeaMap } from './ui/seamap';
 import {
   allianceView, banners, raidsView, barracksView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView, researchView,
   side, storeView, tabs, topbar, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
@@ -45,7 +56,7 @@ const shop = new StoreService();
 shop.onEvent((e) => { if (import.meta.env.DEV) console.debug('[store]', e); });
 
 const ui: UiState = {
-  tab: (params.get('tab') as Tab) ?? 'base', selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'brack', storeCat: 'all',
+  tab: (params.get('tab') as Tab) ?? 'base', selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'rory', storeCat: 'all',
   march: { ironclad: 20, rifleman: 15, sapper: 10 }, marchHero: '', selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10 }, board: 'power',
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
   net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, alliances: null, chat: { channel: 'world', messages: [] } } : null,
@@ -60,6 +71,7 @@ function toast(msg: string, err = false) {
   const el = document.createElement('div');
   el.className = `toast ${err ? 'err' : ''}`;
   el.textContent = msg;
+  tintWarmEmoji(el);
   document.body.appendChild(el);
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el.remove(), 2600);
@@ -101,7 +113,7 @@ type AlliRes = Res & { mine: NonNullable<NetUi['alliances']>['mine']; open: NonN
 async function loadTargets() { const r = await net<{ targets: RealTarget[] }>('ad_targets'); if (r && ui.net) { ui.net.targets = r.targets; render(); } }
 async function loadAlliances() { const r = await net<AlliRes>('ad_alliances'); if (r && ui.net) { ui.net.alliances = { mine: r.mine, open: r.open }; if (!r.mine && ui.net.chat.channel === 'alliance') ui.net.chat.channel = 'world'; render(); } }
 async function loadChat() {
-  if (!ui.net || (ui.net.chat.channel === 'alliance' && !ui.net.alliances?.mine)) return;
+  if (!ui.net || ui.net.chat.channel === 'system' || (ui.net.chat.channel === 'alliance' && !ui.net.alliances?.mine)) return;
   const r = await net<{ messages: ChatMsg[] }>('ad_chat_list', { channel: ui.net.chat.channel });
   if (r && ui.net) { ui.net.chat.messages = r.messages; render(); }
 }
@@ -114,7 +126,7 @@ async function alliAction(id: string, payload: unknown, okMsg: string) {
   void loadChat();
 }
 async function sendChat() {
-  if (!ui.net || !ui.forms.chat.trim()) return;
+  if (!ui.net || ui.net.chat.channel === 'system' || !ui.forms.chat.trim()) return;
   const r = await net<{ messages: ChatMsg[] }>('ad_chat_send', { channel: ui.net.chat.channel, text: ui.forms.chat });
   if (r && ui.net) { ui.net.chat.messages = r.messages; ui.forms.chat = ''; }
   render();
@@ -149,6 +161,7 @@ function popQueuedOffer() {
 
 function render() {
   const scrollY = window.scrollY;
+  const stripX = app.querySelector('.hs-strip')?.scrollLeft;
   popQueuedOffer();
   let main = '';
   switch (ui.tab) {
@@ -168,13 +181,21 @@ function render() {
   const focused = document.activeElement as HTMLInputElement | null;
   const focusKey = focused?.dataset?.input && focused.type === 'text' ? focused.dataset.input : null;
   const caret = focusKey ? [focused!.selectionStart, focused!.selectionEnd] as const : null;
-  app.innerHTML = `${topbar(state, ui)}${banners(state, ui)}${tabs(state, ui, badgeCounts())}<div class="layout"><main class="main">${main}</main>${side(state)}</div>${modalHtml(state, ui, shop)}`;
+  app.innerHTML = `${topbar(state, ui)}${banners(state, ui)}${tabs(state, ui, badgeCounts())}<div class="layout${ui.tab === 'heroes' ? ' full' : ''}"><main class="main">${main}</main>${ui.tab === 'heroes' ? '' : side(state)}</div>${modalHtml(state, ui, shop)}`;
+  tintWarmEmoji(app);
   window.scrollTo(0, scrollY);
+  const strip = app.querySelector<HTMLElement>('.hs-strip');
+  if (strip) {
+    if (stripX != null) strip.scrollLeft = stripX;
+    const sel = strip.querySelector<HTMLElement>('.sel');
+    if (sel && (sel.offsetLeft < strip.scrollLeft || sel.offsetLeft + sel.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollTo({ left: sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2, behavior: 'smooth' });
+  }
   if (focusKey) {
     const el = app.querySelector<HTMLInputElement>(`[data-input="${focusKey}"]`);
     if (el) { el.focus(); if (caret) el.setSelectionRange(caret[0], caret[1]); }
   }
   const log = app.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
+  mountSeaMap(state);
 }
 
 function refreshLive() {
@@ -185,6 +206,7 @@ function refreshLive() {
     const [a, b] = el.dataset.bar!.split(',').map(Number);
     el.style.width = `${Math.min(100, Math.max(0, ((state.now - a) / (b - a)) * 100))}%`;
   });
+  refreshSeaMap(state);
 }
 
 function persist() {
@@ -192,13 +214,13 @@ function persist() {
   try { store?.set(WALL_KEY, String(Date.now())); } catch { /* ignore */ }
 }
 
-async function launch(target: { type: 'beast' | 'tile'; id: string }) {
+async function launch(target: { type: 'monster' | 'tile'; id: string }) {
   const r = await exec('march', target.type, target.id, sanitizeSquad(state, clampSquad(state, ui.march)), ui.marchHero || '');
   result(r, 'March launched');
   if (r.ok) ui.marchHero = '';
 }
 const battle = (r: CommandResult) => { if (!r.ok) toast(r.reason ?? 'Not possible', true); else { ui.modal = { kind: 'report' }; play(r.won ? 'win' : 'lose'); } };
-const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { if (r.ok) play('coin'); toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${(r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok; };
+const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { if (r.ok) play('coin'); toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${r.reason === 'insufficient_gems' ? 'not enough Crystals' : (r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok; };
 
 app.addEventListener('click', async (ev) => {
   const target = ev.target as HTMLElement;
@@ -225,14 +247,28 @@ app.addEventListener('click', async (ev) => {
     case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_obelisk'; break;
     case 'openoffer': ui.modal = { kind: 'offer', id: v }; break;
     case 'odds': ui.modal = { kind: 'odds' }; break;
+    case 'beacon': ui.modal = { kind: 'beacon' }; break;
     case 'research': result(await exec('research', v)); break;
     case 'train': result(await exec('train', v, Math.floor(ui.trainCount[v] ?? 10))); break;
     case 'heal': result(await exec('heal')); break;
     case 'speedup': result(await exec('speedup', v, Math.floor(Number(el.dataset.min)))); break;
     case 'gemfinish': result(await exec('gemfinish', v)); break;
     case 'freefinish': result(await exec('freefinish', v)); break;
-    case 'help': result(await exec('help', v), 'Alliance help requested'); break;
-    case 'gotostore': ui.tab = 'store'; ui.storeCat = v as StoreCategory; break;
+    case 'help': result(await exec('help', v), 'Covenant help requested'); break;
+    case 'gotostore': ui.modal = null; ui.tab = 'store'; ui.storeCat = v as StoreCategory; break;
+    case 'batteryprompt': ui.modal = { kind: 'battery' }; break;
+    // Sonar Radar: opening it marks the contacts as seen (the NEW labels show on this first view).
+    case 'radar': ui.modal = { kind: 'radar' }; render(); void exec('intelseen'); return;
+    case 'intellocate': ui.modal = null; ui.tab = 'map'; ui.selectedTile = `intel:${v}`; locateIntel(state, v); break;
+    case 'inteldispatch': { const r = await exec('inteldispatch', v, sanitizeSquad(state, clampSquad(state, ui.march)), ui.marchHero || ''); result(r, 'Dispatched: the sub is on its way'); if (r.ok) ui.marchHero = ''; break; }
+    case 'intelclaim': {
+      const before = state.intel.level, r = await exec('intelclaim', v);
+      result(r, state.intel.level > before ? `📡 Intel reward claimed · Radar Array Lv. ${state.intel.level}! +1 Sonar Beacon` : '📡 Intel reward claimed');
+      break;
+    }
+    case 'intelrefresh': result(await exec('intelrefresh'), '📡 Fresh Sonar Contacts on the scope'); break;
+    case 'usebattery': { const r = await exec('usebattery', v || 'pack'); result(r, `🔋 +${v === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE} Searchlight Charge`); break; }
+    case 'crystalrefill': result(await exec('crystalrefill'), `⚡ +${E.REFILL_CHARGE} Searchlight Charge`); break;
     case 'storecat': ui.storeCat = v as StoreCategory | 'all'; break;
     case 'buy': purchased(await buy(v)); break;
     case 'buyoffer': if (purchased(await buy(v))) ui.modal = null; break;
@@ -250,7 +286,9 @@ app.addEventListener('click', async (ev) => {
     case 'herostar': result(await exec('herostar', v)); break;
     case 'herolevel': result(await exec('herolevel', v)); break;
     case 'skillup': result(await exec('skillup', v, Number(el.dataset.i))); break;
-    case 'gear': { const r = await exec('gear', v, el.dataset.slot); toast(r.ok ? r.name ?? 'Gear upgraded' : r.reason ?? 'Not enough materials', !r.ok); break; }
+    case 'gearopen': ui.modal = { kind: 'gear', heroId: v, slot: el.dataset.slot as GearSlot }; break;
+    case 'gear': { const r = await exec('gear', v, el.dataset.slot, Number(el.dataset.n || 1)); toast(r.ok ? `Enhanced ${r.name ?? ''}`.trim() : r.reason ?? 'Not enough Orichalcum', !r.ok); break; }
+    case 'gearstar': { const r = await exec('gearstar', v, el.dataset.slot); toast(r.ok ? '★ Mastery star reforged' : r.reason ?? 'Not enough Essence Stones', !r.ok); break; }
     case 'claimquest': if ((await exec('claimquest', v)).ok) toast('Quest reward claimed'); break;
     case 'chapterchest': if ((await exec('chapterchest')).ok) toast('Chapter chest opened!'); break;
     case 'claimmail': if ((await exec('claimmail', v)).ok) toast('Mail claimed'); break;
@@ -265,7 +303,7 @@ app.addEventListener('click', async (ev) => {
     case 'arena': battle(await exec('arena', Number(v))); break;
     case 'board': ui.board = v as Board; void refreshBoard(); break;
     case 'seltile': ui.selectedTile = v; break;
-    case 'beast': await launch({ type: 'beast', id: v }); break;
+    case 'monster': await launch({ type: 'monster', id: v }); break;
     case 'attacktile': await launch({ type: 'tile', id: v }); break;
     case 'seltarget': ui.selectedTarget = v; break;
     case 'scout': result(await exec('scout', v), 'Scout report in'); break;
@@ -281,10 +319,10 @@ app.addEventListener('click', async (ev) => {
       if (r?.result?.ok) { toast('Raid launched — they have been warned'); ui.marchHero = ''; play('alarm'); void loadTargets(); } else if (r) toast(r.result?.reason ?? 'Raid failed', true);
       break;
     }
-    case 'allicreate': await alliAction('ad_alliance_create', { name: ui.forms.alliName, tag: ui.forms.alliTag }, 'Alliance founded!'); break;
-    case 'allijoin': await alliAction('ad_alliance_join', { id: v }, 'Welcome to the alliance!'); break;
-    case 'allileave': if (confirm('Leave your alliance?')) await alliAction('ad_alliance_leave', {}, 'You left the alliance'); break;
-    case 'chatchan': if (ui.net) { ui.net.chat.channel = v as 'world' | 'alliance'; ui.net.chat.messages = []; void loadChat(); } break;
+    case 'allicreate': await alliAction('ad_alliance_create', { name: ui.forms.alliName, tag: ui.forms.alliTag }, 'Covenant founded!'); break;
+    case 'allijoin': await alliAction('ad_alliance_join', { id: v }, 'Welcome to the covenant!'); break;
+    case 'allileave': if (confirm('Leave your covenant?')) await alliAction('ad_alliance_leave', {}, 'You left the covenant'); break;
+    case 'chatchan': if (ui.net) { ui.net.chat.channel = v as 'world' | 'alliance' | 'system'; ui.net.chat.messages = []; void loadChat(); } break;
     case 'chatsend': await sendChat(); break;
     case 'chatreport': {
       const m = ui.net?.chat.messages.find((x) => x.id === v);
@@ -295,7 +333,7 @@ app.addEventListener('click', async (ev) => {
     case 'rename': { const r = await exec('rename', ui.forms.rename || state.commander); result(r, `You are now ${state.commander}`); if (r.ok) ui.forms.rename = ''; break; }
     case 'relocate': result(await exec('relocate', v || ''), 'Dome relocated'); break;
     case 'marchauto': {
-      const cap = A.marchCapacity(state); const total = TROOP_CLASSES.reduce((a, c) => a + state.troops[c], 0) || 1;
+      const cap = A.marchCapacity(state, ui.marchHero || null); const total = TROOP_CLASSES.reduce((a, c) => a + state.troops[c], 0) || 1;
       for (const c of TROOP_CLASSES) ui.march[c] = Math.floor((state.troops[c] / total) * Math.min(cap, total));
       ui.marchHero = A.bestHero(state) && !A.heroBusy(state, A.bestHero(state)!) ? A.bestHero(state)! : '';
       break;
@@ -358,6 +396,14 @@ document.addEventListener('visibilitychange', () => { persist(); scheduleNotific
 let installPrompt: (Event & { prompt: () => Promise<void> }) | null = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e as typeof installPrompt; });
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* non-fatal */ });
+bindSeaMap(app, () => state, () => ui.timeScale, {
+  // Scan / SWEEP spend a fixed amount of Charge; no re-render, so the map keeps running smoothly.
+  spend: async (kind) => {
+    const r = await exec('searchlight', kind);
+    if (!r.ok) { toast(`🔋 ${r.reason ?? 'Not enough Charge'}. +1 every 5 min, or tap ＋ to recharge.`, true); return false; }
+    return true;
+  },
+});
 render();
 requestAnimationFrame(loop);
 void loadLiveOps(state).then((ok) => { if (ok) render(); });

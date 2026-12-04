@@ -23,9 +23,9 @@ export function eventWindow(s: GameState, def: ServerEventDef): EventWindow {
 }
 export const eventWindows = (s: GameState) => SERVER_EVENTS.map((d) => eventWindow(s, d));
 
-type AwardKind = 'kill' | 'beast' | 'build' | 'research' | 'train' | 'capture' | 'rally';
+type AwardKind = 'kill' | 'monster' | 'build' | 'research' | 'train' | 'capture' | 'rally';
 const SCORING: Record<AwardKind, [EventId, number][]> = {
-  kill: [['trench_kill', 1]], beast: [['trench_kill', 10]], build: [['mobilization', 20]], research: [['mobilization', 25]],
+  kill: [['trench_kill', 1]], monster: [['trench_kill', 10]], build: [['mobilization', 20]], research: [['mobilization', 25]],
   train: [['mobilization', 0.2]], capture: [['throne_clash', 100]], rally: [['throne_clash', 60], ['trench_kill', 10]],
 };
 /** Live-ops multipliers per server event (e.g. a double-points weekend). 0 disables an event's scoring. */

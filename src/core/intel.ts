@@ -1,0 +1,226 @@
+/**
+ * Sonar Radar Intel: a batch of 5-6 Sonar Contacts every 6 hours (Whiteout-style Lighthouse missions).
+ * Locating a contact costs no Searchlight Charge; the player dispatches a sub straight to it.
+ *
+ *  - Leviathan Hunt (combat)      → Skill Manuals, Orichalcum salvage ore, Essence Stones
+ *  - Distress Beacon (rescue)     → Hero Shards, crew recruits (troops), speed-ups
+ *  - Abyssal Salvage (cache)      → Crystals, Small Battery Cells, base resources
+ *  - Trench Kraken Sighting (rally, Mythic) → a Covenant Rally on a Trench Kraken
+ *
+ * Rescue and salvage need no battle: the sub arrives, the job is done and the reward waits to be claimed.
+ * Every claimed dispatch adds Radar XP; the Radar Array levels itself from Lv 1 to Lv 20, which raises
+ * contact count, rarity and rewards. Generation uses the save's seeded RNG so the game server agrees.
+ */
+import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
+import { HERO_BY_ID } from '../data/heroes';
+import { TROOP_CLASSES, squadSize, type Squad } from '../data/troops';
+import type { Grant } from '../monetization/catalog';
+import { heroBusy, marchCapacity, marchSlots, type ActionResult } from './actions';
+import { isRecruited } from './heroes';
+import { applyGrants } from './grants';
+import { nextRandom } from './rng';
+import { HOUR, log, uid, type GameState, type March } from './state';
+import { homeTile, tileById, travelSeconds, type Tile } from './world';
+
+export type IntelKind = 'hunt' | 'rescue' | 'salvage' | 'kraken';
+export type IntelRarity = 'common' | 'rare' | 'epic' | 'mythic';
+export type IntelStatus = 'new' | 'active' | 'ready' | 'done';
+export interface IntelContact {
+  id: string; kind: IntelKind; rarity: IntelRarity; name: string; blurb: string;
+  /** The open-trench tile it sits on (the map draws it there). */
+  tileId: string;
+  /** Hunts and Kraken sightings: the Leviathan / Trench Kraken it is. */
+  monsterId?: string;
+  level: number; enemy: Squad; tier: number; reward: Grant[];
+  status: IntelStatus; marchId?: string; seen: boolean;
+}
+export interface IntelState {
+  level: number; xp: number; done: number;
+  /** Index of the 6-hour window the current batch belongs to. */
+  batch: number; serial: number; contacts: IntelContact[];
+  /** Spare Sonar Beacons (force a fresh batch for free), and Crystal force-refreshes used today. */
+  beacons: number; forced: { day: number; count: number };
+}
+
+export const INTEL_MAX_LEVEL = 20;
+export const INTEL_REFRESH_MS = 6 * HOUR;
+export const INTEL_REFRESH_GEMS = [100, 150, 200, 300, 400] as const; // Crystal force-refresh price, rising each time in a UTC day
+export const intelXpNeed = (level: number) => 3 + level; // dispatches to the next Radar Array level
+export const RARITY_NAME: Record<IntelRarity, string> = { common: 'Standard Ping', rare: 'Deep Echo', epic: 'Abyssal Anomaly', mythic: 'Trench Signature' };
+export const KIND_NAME: Record<IntelKind, string> = { hunt: 'Leviathan Hunt', rescue: 'Distress Beacon', salvage: 'Abyssal Salvage', kraken: 'Trench Kraken Sighting' };
+
+export const newIntel = (): IntelState => ({ level: 1, xp: 0, done: 0, batch: -1, serial: 0, contacts: [], beacons: 1, forced: { day: 0, count: 0 } });
+export const intelWindow = (now: number) => Math.floor(now / INTEL_REFRESH_MS);
+export const nextIntelRefresh = (s: GameState) => (intelWindow(s.now) + 1) * INTEL_REFRESH_MS;
+export function forceRefreshCost(s: GameState): { beacon: boolean; gems: number | null } {
+  if (s.intel.beacons > 0) return { beacon: true, gems: null };
+  const used = s.intel.forced.day === Math.floor(s.now / 86_400_000) ? s.intel.forced.count : 0;
+  return { beacon: false, gems: used < INTEL_REFRESH_GEMS.length ? INTEL_REFRESH_GEMS[used] : null };
+}
+/** Contacts worth a red dot: not yet looked at, or rewards waiting. */
+export const intelAlerts = (s: GameState) => s.intel.contacts.filter((c) => (c.status === 'new' && !c.seen) || c.status === 'ready').length;
+
+// ---------------- Generation ----------------
+const pick = <T>(s: GameState, xs: readonly T[]): T => xs[Math.floor(nextRandom(s) * xs.length) % xs.length];
+const MON = (id: string) => SEA_MONSTERS.find((m) => m.id === id)!;
+const HUNT_POOL: Record<Exclude<IntelRarity, 'mythic'>, string[]> = { common: ['eel1', 'crab3'], rare: ['angler4', 'wyrm5'], epic: ['lev6'] };
+const RESCUE_NAMES = ['Stranded Hard-Suit Divers', 'Sunken Escape Pod', 'Flooded Bathysphere', 'Drifting Rescue Bell'];
+const SALVAGE_NAMES = { common: ['Pressurized Cargo Wreck', 'Collapsed Salvage Rig'], rare: ['Sunken Freighter Hold', 'Abandoned Ore Barge'], epic: ['Hydrothermal Fissure Cache', 'Black-Smoker Treasure Vent'] };
+const SHARD_HEROES = { common: ['rory', 'orin', 'bram'], rare: ['mara', 'silas', 'soren'], epic: ['gideon', 'mara', 'caspian', 'korrath'] };
+const TIER_IX: Record<Exclude<IntelRarity, 'mythic'>, number> = { common: 0, rare: 1, epic: 2 };
+
+function rollRarity(s: GameState, lv: number): IntelRarity {
+  const r = nextRandom(s) * 100;
+  const mythic = lv >= 3 ? 3 + lv * 0.5 : 0, epic = 8 + lv * 1.2, rare = 28 + lv * 0.6;
+  if (r < mythic) return 'mythic';
+  if (r < mythic + epic) return 'epic';
+  if (r < mythic + epic + rare) return 'rare';
+  return 'common';
+}
+/** Add universal shards to a reward list, topping up an existing universal-shard grant instead of listing it twice. */
+function withShards(gs: Grant[], n: number): Grant[] {
+  const i = gs.findIndex((g) => g.type === 'heroShards' && g.heroId === 'universal');
+  if (i < 0) return [...gs, { type: 'heroShards', heroId: 'universal', amount: n }];
+  return gs.map((g, j) => (j === i && g.type === 'heroShards' ? { ...g, amount: g.amount + n } : g));
+}
+const scaleSquad = (q: Squad, k: number): Squad => ({ ironclad: Math.round(q.ironclad * k), rifleman: Math.round(q.rifleman * k), sapper: Math.round(q.sapper * k) });
+const NONE: Squad = { ironclad: 0, rifleman: 0, sapper: 0 };
+
+function makeContact(s: GameState, tile: Tile, lv: number): IntelContact {
+  const rarity = rollRarity(s, lv), id = `intel_${s.intel.batch}_${s.intel.serial++}`;
+  const k = 1 + 0.08 * (lv - 1); // rewards and foes grow with the Radar Array
+  const base = { id, rarity, tileId: tile.id, status: 'new' as const, seen: false, tier: 1, enemy: NONE };
+  if (rarity === 'mythic') {
+    const m = MON(lv >= 10 ? 'colossus' : 'sentinel');
+    return { ...base, kind: 'kraken', name: m.name, blurb: 'A Trench Kraken surfaced on long-range sonar. Launch a Covenant Rally with your Rally Vessel before it sinks back into the deep.',
+      monsterId: m.id, level: m.level, enemy: scaleSquad(m.enemy, k), tier: m.tier,
+      reward: withShards([...m.reward, { type: 'gems', amount: 100 }], 10) };
+  }
+  const t = TIER_IX[rarity], roll = nextRandom(s);
+  if (roll < 0.45) {
+    const m: SeaMonsterDef = MON(pick(s, HUNT_POOL[rarity]));
+    return { ...base, kind: 'hunt', name: m.name, blurb: 'A rogue Leviathan is circling the trench. Track it down and finish it.',
+      monsterId: m.id, level: m.level, enemy: scaleSquad(m.enemy, k), tier: m.tier,
+      reward: [{ type: 'skillManuals', amount: [1, 2, 4][t] }, { type: 'resources', bag: { orichalcum: Math.round([250, 600, 1400][t] * k) } }, { type: 'relicEssence', amount: Math.round([3, 6, 12][t] * k) }] };
+  }
+  if (roll < 0.75) {
+    const hero = pick(s, SHARD_HEROES[rarity]);
+    const crew = Math.round([10, 20, 40][t] * k);
+    return { ...base, kind: 'rescue', name: pick(s, RESCUE_NAMES), blurb: `A distress beacon is pinging from the deep. Rescue the crew and recover ${HERO_BY_ID[hero]?.name.replace(/ ".*"/, '') ?? 'a hero'}'s shards.`,
+      level: lv,
+      reward: [{ type: 'heroShards', heroId: rarity === 'common' && nextRandom(s) < 0.5 ? 'universal' : hero, amount: [2, 4, 7][t] },
+        { type: 'troops', squad: { ironclad: Math.round(crew * 0.4), rifleman: Math.round(crew * 0.35), sapper: Math.round(crew * 0.25) } }, { type: 'speedupMinutes', amount: [15, 30, 60][t] }] };
+  }
+  const bag = { obsidian: Math.round([3000, 6000, 12000][t] * k), ventgas: Math.round([2500, 5000, 10000][t] * k), rations: Math.round([2500, 5000, 10000][t] * k) };
+  return { ...base, kind: 'salvage', name: pick(s, SALVAGE_NAMES[rarity]), blurb: 'Pressurized loot waits in the dark. Send a crew to haul it up.',
+    level: lv, reward: [{ type: 'gems', amount: [20, 50, 120][t] }, { type: 'batteryCells', amount: [1, 2, 3][t] }, { type: 'resources', bag }] };
+}
+
+/** Open-trench tiles 1.5-7 cells from home that no other contact is using. */
+function spots(s: GameState, taken: Set<string>): Tile[] {
+  const h = homeTile(s.world);
+  return s.world.tiles.filter((t) => t.kind === 'trench' && !taken.has(t.id) && Math.hypot(t.x - h.x, t.y - h.y) >= 1.5 && Math.hypot(t.x - h.x, t.y - h.y) <= 7);
+}
+
+/** Replace every contact not in progress with a fresh batch (5 contacts, 6 from Radar Lv 5). */
+function rollBatch(s: GameState) {
+  const keep = s.intel.contacts.filter((c) => c.status === 'active' || c.status === 'ready');
+  const want = Math.max(0, (s.intel.level >= 5 ? 6 : 5) - keep.length);
+  const taken = new Set(keep.map((c) => c.tileId));
+  const out = [...keep];
+  for (let i = 0; i < want; i++) {
+    const pool = spots(s, taken); if (!pool.length) break;
+    const t = pool[Math.floor(nextRandom(s) * pool.length) % pool.length];
+    taken.add(t.id);
+    out.push(makeContact(s, t, s.intel.level));
+  }
+  s.intel.contacts = out;
+}
+
+/** Called from advance(): a new 6-hour window brings a new batch. */
+export function refreshIntel(s: GameState) {
+  const w = intelWindow(s.now);
+  if (s.intel.batch === w) return;
+  s.intel.batch = w;
+  rollBatch(s);
+}
+
+/** Force a fresh batch now: a Sonar Beacon, or Crystals (the price climbs with each force-refresh in a UTC day). */
+export function forceRefresh(s: GameState): ActionResult {
+  const c = forceRefreshCost(s);
+  if (c.beacon) s.intel.beacons--;
+  else if (c.gems == null) return { ok: false, reason: 'No more force-refreshes today' };
+  else if (s.gems < c.gems) return { ok: false, reason: `Need ${c.gems} Crystals` };
+  else {
+    s.gems -= c.gems;
+    const day = Math.floor(s.now / 86_400_000);
+    s.intel.forced = { day, count: (s.intel.forced.day === day ? s.intel.forced.count : 0) + 1 };
+  }
+  rollBatch(s);
+  log(s, 'Sonar Radar swept the trench: fresh contacts logged.');
+  return { ok: true };
+}
+
+export function markIntelSeen(s: GameState) { for (const c of s.intel.contacts) c.seen = true; }
+
+// ---------------- Dispatch, result, claim ----------------
+export const contactById = (s: GameState, id: string) => s.intel.contacts.find((c) => c.id === id);
+/** Seconds one way: hunts like a Leviathan march, rallies a little longer, rescue and salvage by distance. */
+export function intelTravel(s: GameState, c: IntelContact): number {
+  if (c.kind === 'hunt') return 20 + c.level * 6;
+  if (c.kind === 'kraken') return 60 + c.level * 5;
+  const t = tileById(s.world, c.tileId);
+  return Math.round(t ? travelSeconds(s.world, t) : 60);
+}
+
+/** Send a sub (or, for a Kraken sighting, a Covenant Rally) to a contact. Costs no Searchlight Charge and no stamina. */
+export function dispatchIntel(s: GameState, id: string, squad: Squad, heroId: string | null): ActionResult {
+  const c = contactById(s, id);
+  if (!c) return { ok: false, reason: 'That contact has faded from the radar' };
+  if (c.status !== 'new') return { ok: false, reason: 'Already dispatched' };
+  if (s.marches.filter((m) => m.returnAt > s.now).length >= marchSlots(s)) return { ok: false, reason: 'No free march queues' };
+  const size = squadSize(squad);
+  if (size <= 0) return { ok: false, reason: 'Assign troops' };
+  if (size > marchCapacity(s, heroId)) return { ok: false, reason: `March capacity ${marchCapacity(s, heroId)}` };
+  for (const k of TROOP_CLASSES) if (squad[k] > s.troops[k]) return { ok: false, reason: 'Not enough troops at home' };
+  if (heroId && (!isRecruited(s.heroes[heroId]) || heroBusy(s, heroId))) return { ok: false, reason: 'Hero unavailable' };
+  const travel = intelTravel(s, c);
+  for (const k of TROOP_CLASSES) s.troops[k] -= squad[k];
+  const m: March = { id: uid('m'), target: { type: 'intel', id: c.id }, squad: { ...squad }, heroId, allies: c.kind === 'kraken' ? 4 : 0,
+    departAt: s.now, arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000, resolved: false, targetName: c.name };
+  s.marches.push(m);
+  c.status = 'active'; c.marchId = m.id; c.seen = true;
+  log(s, c.kind === 'kraken' ? `Covenant Rally launched on ${c.name} with 4 allies.` : `${KIND_NAME[c.kind]} dispatched: ${c.name}.`);
+  return { ok: true };
+}
+
+/**
+ * The sub reached the contact. Rescue and salvage simply succeed; hunts and rallies fight (the battle is run by
+ * the caller, which owns the combat rules) and `won` says how it went. A lost fight puts the contact back up.
+ */
+export function settleIntel(s: GameState, m: March, won: boolean) {
+  const c = contactById(s, m.target.id); if (!c) return;
+  c.marchId = undefined;
+  if (won) { c.status = 'ready'; log(s, `Intel complete: ${c.name}. Claim the reward on the Sonar Radar.`); }
+  else { c.status = 'new'; log(s, `${c.name} drove off your dispatch. It is still on the radar.`); }
+}
+
+/** Claim a finished contact: rewards, Radar XP, and an automatic Radar Array level-up (+1 Sonar Beacon each). */
+export function claimIntel(s: GameState, id: string): ActionResult & { levelUp?: number } {
+  const c = contactById(s, id);
+  if (!c || c.status !== 'ready') return { ok: false, reason: 'Nothing to claim' };
+  applyGrants(s, c.reward);
+  c.status = 'done';
+  const it = s.intel;
+  it.done++;
+  let levelUp: number | undefined;
+  if (it.level < INTEL_MAX_LEVEL) {
+    it.xp += c.rarity === 'mythic' ? 3 : c.rarity === 'epic' ? 2 : 1;
+    while (it.level < INTEL_MAX_LEVEL && it.xp >= intelXpNeed(it.level)) {
+      it.xp -= intelXpNeed(it.level); it.level++; it.beacons++; levelUp = it.level;
+      log(s, `Radar Array upgraded to Lv ${it.level}. +1 Sonar Beacon.`);
+    }
+    if (it.level >= INTEL_MAX_LEVEL) it.xp = 0;
+  }
+  return { ok: true, levelUp };
+}

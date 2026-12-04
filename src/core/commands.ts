@@ -6,13 +6,14 @@
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import type { EventId } from '../data/content';
 import { SERVER_EVENTS } from '../data/content';
-import { GEAR_SLOTS } from '../data/heroes';
+import { GEAR_SLOTS, LEGACY_GEAR_SLOT, type GearSlot } from '../data/heroes';
 import { TROOP_CLASSES, type Squad, type TroopClass } from '../data/troops';
 import { purchaseSoft } from '../monetization/store';
 import { claimMail } from '../platform/liveops';
 import * as A from './actions';
+import * as I from './intel';
 import { validName } from './moderation';
-import { isRecruited, levelUp, recruit, skillUp, starUp, upgradeGear, type RecruitResult } from './heroes';
+import { enhanceGear, isRecruited, levelUp, masterGear, recruit, skillUp, starUp, type RecruitResult } from './heroes';
 import * as P from './progress';
 import * as V from './pvp';
 import type { GameState } from './state';
@@ -52,6 +53,13 @@ function squad(a: unknown[], i: number): Squad {
     out[c] = n;
   }
   return out;
+}
+/** A gear slot, accepting the pre-rename names (cuirass, sigil) older clients still send. */
+function gearSlot(a: unknown[], i: number): GearSlot {
+  const v = str(a, i);
+  const slot = (LEGACY_GEAR_SLOT[v] ?? v) as GearSlot;
+  if (!GEAR_SLOTS.includes(slot)) throw new BadArgs();
+  return slot;
 }
 function hero(s: GameState, a: unknown[], i: number): string | null {
   const id = str(a, i, true);
@@ -102,7 +110,10 @@ export const COMMANDS: Record<string, Handler> = {
   herostar: (s, a) => bool(starUp(s, str(a, 0)), 'Not enough shards'),
   herolevel: (s, a) => bool(levelUp(s, str(a, 0)), 'Cannot level up'),
   skillup: (s, a) => bool(skillUp(s, str(a, 0), int(a, 1, 0, 1) as 0 | 1), 'Cannot upgrade skill'),
-  gear: (s, a) => { const r = upgradeGear(s, str(a, 0), oneOf(a, 1, GEAR_SLOTS)); return r ? ok(`Gear ${r}`) : no('Not enough materials'); },
+  // Enhancement: +1 level per step (an empty slot is forged first), up to 10 steps per command.
+  gear: (s, a) => { const n = a[2] === undefined ? 1 : int(a, 2, 1, 10); const d = enhanceGear(s, str(a, 0), gearSlot(a, 1), n); return d ? ok(`+${d}`) : no('Not enough Orichalcum (or already +100)'); },
+  // Mastery: reforge a star with Essence Stones.
+  gearstar: (s, a) => { const r = masterGear(s, str(a, 0), gearSlot(a, 1)); return r ? no(r) : ok(); },
   claimquest: (s, a) => bool(P.claimQuest(s, str(a, 0)), 'Quest not complete'),
   chapterchest: (s) => bool(P.claimChapterChest(s), 'Chapter not complete'),
   claimmail: (s, a) => bool(claimMail(s, str(a, 0)), 'Mail unavailable'),
@@ -115,7 +126,15 @@ export const COMMANDS: Record<string, Handler> = {
   expfight: (s) => { const r = A.expeditionBattle(s); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
   claimidle: (s) => { A.claimIdle(s); return ok(); },
   arena: (s, a) => { const r = A.arenaFight(s, int(a, 0, 0, A.arenaOpponents(s).length - 1)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
-  march: (s, a) => res(A.sendMarch(s, { type: oneOf(a, 0, ['beast', 'tile'] as const), id: str(a, 1) }, squad(a, 2), hero(s, a, 3))),
+  // 'beast' is what clients cached before the Sea Monster rename still send.
+  march: (s, a) => { const t = oneOf(a, 0, ['monster', 'beast', 'tile'] as const); return res(A.sendMarch(s, { type: t === 'beast' ? 'monster' : t, id: str(a, 1) }, squad(a, 2), hero(s, a, 3))); },
+  searchlight: (s, a) => res(A.useSearchlight(s, oneOf(a, 0, ['scan', 'sweep'] as const))),
+  usebattery: (s, a) => res(A.useBattery(s, a[0] === undefined ? 'pack' : oneOf(a, 0, ['cell', 'pack'] as const))),
+  crystalrefill: (s) => res(A.crystalRefill(s)),
+  inteldispatch: (s, a) => res(I.dispatchIntel(s, str(a, 0), squad(a, 1), hero(s, a, 2))),
+  intelclaim: (s, a) => res(I.claimIntel(s, str(a, 0))),
+  intelrefresh: (s) => res(I.forceRefresh(s)),
+  intelseen: (s) => { I.markIntelSeen(s); return ok(); },
   scout: (s, a) => res(V.scout(s, str(a, 0))),
   raid: (s, a) => res(V.launchRaid(s, str(a, 0), squad(a, 1), hero(s, a, 2))),
   relocate: (s, a) => res(V.relocate(s, str(a, 0, true) || undefined)),
@@ -126,7 +145,7 @@ export const COMMANDS: Record<string, Handler> = {
 };
 
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
-export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'arena', 'relocate']);
+export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'arena', 'relocate', 'intelrefresh']);
 
 export function runCommand(s: GameState, cmd: Command): CommandResult {
   if (!cmd || typeof cmd.t !== 'string' || !Object.prototype.hasOwnProperty.call(COMMANDS, cmd.t)) return no('Unknown command');

@@ -2,7 +2,7 @@
   "name": "abysmal-dominion",
   "version": "0.1.0",
   "private": true,
-  "description": "Abysmal Dominion \u2014 abyssal-trench 4X/SLG strategy: base building, research, squad combat, heroes, PvE expeditions and alliance territory war.",
+  "description": "Abysmal Dominion — abyssal-trench 4X/SLG strategy: base building, research, squad combat, heroes, PvE expeditions and alliance territory war.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -29,5 +29,9 @@
     "typescript": "5.6.3",
     "vite": "5.4.21",
     "vitest": "2.1.9"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/oswald": "^5.3.0"
   }
 }

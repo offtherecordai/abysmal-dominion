@@ -198,6 +198,36 @@ export function accrue(state: GameState, dtSec: number) {
   // Stamina: 1 per 3 minutes up to cap (6h from empty → brings players back 3-4×/day).
   const cap2 = staminaCap(state);
   if (state.stamina < cap2) state.stamina = Math.min(cap2, state.stamina + dtSec / 180);
+  // Searchlight Charge: +1 every 5 minutes, only while below the cap (items can push it past the cap).
+  const cap3 = chargeCap(state);
+  if (state.charge < cap3) state.charge = Math.min(cap3, state.charge + dtSec / CHARGE_REGEN_SEC);
+}
+
+// ---------------- Searchlight Charge ----------------
+/** Charge pool at Obelisk 1; each Obelisk level adds 2 more. */
+export const CHARGE_BASE_CAP = 120;
+export const CHARGE_REGEN_SEC = 300; // +1 Charge every 5 minutes
+export const SCAN_COST = 10; // focused beam for an aiming window
+export const SWEEP_COST = 20; // 360° pulse ring
+export const SCAN_SECONDS = 18; // how long one Scan keeps the beam on
+export const CELL_CHARGE = 30; // Small Battery Cell
+export const HEAVY_CHARGE = 100; // Heavy Battery Pack
+export const REFILL_CHARGE = 100; // Instant Crystal Refill
+/** Crystal price of each Instant Refill in one UTC day: it climbs with every refill, and resets at midnight UTC. */
+export const REFILL_COSTS = [60, 90, 120, 180, 240, 300, 400, 500, 650, 800] as const;
+export const chargeCap = (s: GameState) => CHARGE_BASE_CAP + 2 * Math.max(0, obeliskLevel(s) - 1);
+export const utcDay = (ms: number) => Math.floor(ms / 86_400_000);
+/** Refills used today, and what the next one costs (null when today's refills are used up). */
+export function refillInfo(s: GameState): { used: number; cost: number | null } {
+  const used = s.chargeRefills.day === utcDay(s.now) ? s.chargeRefills.count : 0;
+  return { used, cost: used < REFILL_COSTS.length ? REFILL_COSTS[used] : null };
+}
+/** Seconds until the next +1 and until the pool is full again (0 when at or above the cap). */
+export function chargeTimers(s: GameState, charge = s.charge): { next: number; full: number } {
+  const cap = chargeCap(s);
+  if (charge >= cap) return { next: 0, full: 0 };
+  const frac = charge - Math.floor(charge);
+  return { next: Math.ceil((1 - frac) * CHARGE_REGEN_SEC), full: Math.ceil((cap - charge) * CHARGE_REGEN_SEC) };
 }
 
 export const staminaCap = (s: GameState) => 120 + vipPerks(s).staminaCapBonus;

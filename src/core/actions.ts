@@ -1,5 +1,5 @@
 import { BUILDINGS, OPEN_PLOT_BUILDINGS, type BuildingId } from '../data/buildings';
-import { BEASTS, IDLE_CAP_HOURS, bountiesFor, expeditionStage } from '../data/content';
+import { SEA_MONSTERS, IDLE_CAP_HOURS, bountiesFor, expeditionStage } from '../data/content';
 import { DOME_TIERS, PLOT_BY_ID, domeTierFor, newPlotsAtTier, plotsForTier, type DomeTierDef } from '../data/dome';
 import { HEROES, HERO_BY_ID } from '../data/heroes';
 import { RESEARCH_BY_ID } from '../data/research';
@@ -11,9 +11,10 @@ import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
 import {
   addWounded, buildingCost, buildingTime, canAfford, domeTier, level, maxTrainBatch, obeliskLevel, researchBonus, researchCost, researchTime,
   shortfall, spend, staminaCap, trainCost, trainTime, troopTier,
+  CELL_CHARGE, HEAVY_CHARGE, REFILL_CHARGE, SCAN_COST, SWEEP_COST, refillInfo, utcDay,
 } from './economy';
 import { applyGrants } from './grants';
-import { heroPower, isRecruited } from './heroes';
+import { heroPower, heroStats, isRecruited } from './heroes';
 import { award, passXp } from './progress';
 import { maybeTrigger } from '../monetization/offers';
 import { DAY, HOUR, PERMANENT, dayIndex, log, uid, type GameState, type QueueItem } from './state';
@@ -126,6 +127,35 @@ export function startTraining(s: GameState, cls: TroopClass, count: number): Act
 export function findQueue(s: GameState, id: string): QueueItem | null {
   return s.queues.build.find((q) => q.id === id) ?? (s.queues.research?.id === id ? s.queues.research : null) ?? (s.queues.train?.id === id ? s.queues.train : null);
 }
+// ---------------- Searchlight Charge ----------------
+/** Spend Charge on the Searchlight: a Scan (focused beam for an aiming window) or a SWEEP (360° pulse). Fixed cost, no drain. */
+export function useSearchlight(s: GameState, kind: 'scan' | 'sweep'): ActionResult {
+  const cost = kind === 'scan' ? SCAN_COST : SWEEP_COST;
+  if (s.charge < cost) return fail(`Not enough Charge (${kind === 'scan' ? 'Scan' : 'SWEEP'} needs ${cost})`);
+  s.charge -= cost;
+  return { ok: true };
+}
+/** Snap in a Small Battery Cell (+30) or a Heavy Battery Pack (+100). Charge from items may go past the cap. */
+export function useBattery(s: GameState, kind: 'cell' | 'pack'): ActionResult {
+  if (kind === 'cell') {
+    if (s.batteryCells <= 0) return fail('No Small Battery Cells left');
+    s.batteryCells--; s.charge += CELL_CHARGE;
+  } else {
+    if (s.batteryPacks <= 0) return fail('No Heavy Battery Packs left');
+    s.batteryPacks--; s.charge += HEAVY_CHARGE;
+  }
+  return { ok: true };
+}
+/** Instant Crystal Refill: +100 Charge. The price climbs with each refill in a UTC day. */
+export function crystalRefill(s: GameState): ActionResult {
+  const { used, cost } = refillInfo(s);
+  if (cost == null) return fail('No Instant Refills left today');
+  if (s.gems < cost) return fail(`Not enough Crystals (${cost} needed)`);
+  s.gems -= cost; s.charge += REFILL_CHARGE;
+  s.chargeRefills = { day: utcDay(s.now), count: used + 1 };
+  return { ok: true };
+}
+
 export function gemsToFinish(sec: number): number { const m = sec / 60; return Math.max(1, Math.ceil(m <= 60 ? m : 60 + (m - 60) * 0.6)); }
 export function useSpeedup(s: GameState, qid: string, minutes: number): ActionResult {
   const q = findQueue(s, qid);
@@ -139,7 +169,7 @@ export function finishWithGems(s: GameState, qid: string): ActionResult {
   const q = findQueue(s, qid);
   if (!q) return fail('Queue not found');
   const cost = gemsToFinish((q.endAt - s.now) / 1000);
-  if (s.gems < cost) return fail('Not enough Tide Gems');
+  if (s.gems < cost) return fail('Not enough Crystals');
   s.gems -= cost; q.endAt = s.now;
   return OK;
 }
@@ -159,7 +189,7 @@ export function requestHelp(s: GameState, qid: string): ActionResult {
   if (q.helpRequested) return fail('Help already requested');
   q.helpRequested = true; q.helpsReceived = 0;
   s.stats.helpsRequested++;
-  log(s, 'Alliance Help requested — Brass Tide members are responding.');
+  log(s, 'Covenant Help requested — Brass Tide members are responding.');
   return OK;
 }
 /** Applies pending ally helps; called by the tick. One help arrives every 8s of game time. */
@@ -197,7 +227,11 @@ export function totalPower(s: GameState): number {
   return Math.round(p);
 }
 export const marchSlots = (s: GameState) => 1 + (level(s, 'subdock') > 0 ? 1 + Math.floor(level(s, 'subdock') / 6) : 0) + vipPerks(s).extraMarches;
-export const marchCapacity = (s: GameState) => Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + researchBonus(s, 'marchCapacity') / 100));
+/** Troops one march can carry; a leading hero's Rebreather adds Expedition Capacity. */
+export const marchCapacity = (s: GameState, heroId?: string | null) => {
+  const h = heroId ? s.heroes[heroId] : null, gear = h && isRecruited(h) ? heroStats(h).gear.capacityPct : 0;
+  return Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + (researchBonus(s, 'marchCapacity') + gear) / 100));
+};
 export const heroBusy = (s: GameState, id: string) => s.marches.some((m) => m.heroId === id && m.returnAt > s.now);
 
 export function spendStamina(s: GameState, n: number): ActionResult {
@@ -206,16 +240,16 @@ export function spendStamina(s: GameState, n: number): ActionResult {
   return OK;
 }
 
-export function sendMarch(s: GameState, target: { type: 'beast' | 'tile'; id: string }, squad: Squad, heroId: string | null): ActionResult {
+export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: string }, squad: Squad, heroId: string | null): ActionResult {
   if (s.marches.filter((m) => m.returnAt > s.now).length >= marchSlots(s)) return fail('No free march queues');
   const size = squadSize(squad);
   if (size <= 0) return fail('Assign troops');
-  if (size > marchCapacity(s)) return fail(`March capacity ${marchCapacity(s)}`);
+  if (size > marchCapacity(s, heroId)) return fail(`March capacity ${marchCapacity(s, heroId)}`);
   for (const c of TROOP_CLASSES) if (squad[c] > s.troops[c]) return fail('Not enough troops at home');
   if (heroId && (!isRecruited(s.heroes[heroId]) || heroBusy(s, heroId))) return fail('Hero unavailable');
   let travel: number, allies = 0;
-  if (target.type === 'beast') {
-    const b = BEASTS.find((x) => x.id === target.id);
+  if (target.type === 'monster') {
+    const b = SEA_MONSTERS.find((x) => x.id === target.id);
     if (!b) return fail('Unknown target');
     const st = spendStamina(s, b.stamina);
     if (!st.ok) return st;
@@ -281,9 +315,9 @@ export function doBounty(s: GameState, id: string): ActionResult & { won?: boole
   s.lastReport = { ...rep, title: `Bounty: ${b.name}` };
   for (const c of TROOP_CLASSES) { const lost = Math.floor((rep.attackerStart[c] - rep.attackerEnd[c]) * 0.25); s.troops[c] -= lost; addWounded(s, c, lost); }
   if (rep.winner === 'attacker') {
-    s.bounties.done.push(id); s.stats.bountiesDone++; s.stats.beastsKilled++;
+    s.bounties.done.push(id); s.stats.bountiesDone++; s.stats.monstersKilled++;
     applyGrants(s, b.reward);
-    award(s, 'beast', 1); award(s, 'kill', squadSize(b.enemy));
+    award(s, 'monster', 1); award(s, 'kill', squadSize(b.enemy));
     passXp(s, 25);
     return { ok: true, won: true };
   }

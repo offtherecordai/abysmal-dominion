@@ -9,6 +9,7 @@ import { DEFAULT_COMPLIANCE, type ComplianceConfig } from '../monetization/compl
 import type { Grant } from '../monetization/catalog';
 import { createWorld, type WorldState } from './world';
 import type { BattleReport } from './combat';
+import type { IntelState } from './intel';
 
 export const SAVE_VERSION = 3;
 export const PERMANENT = 8.64e15;
@@ -34,7 +35,7 @@ export interface PlotState { building: BuildingId | null; level: number }
 
 export interface March {
   /** 'player' = simulated rival; 'realplayer' = another account on the game server (id = their user id). */
-  id: string; target: { type: 'beast' | 'tile' | 'player' | 'realplayer'; id: string }; squad: Squad; heroId: string | null;
+  id: string; target: { type: 'monster' | 'tile' | 'player' | 'realplayer' | 'intel'; id: string }; squad: Squad; heroId: string | null;
   allies?: number; departAt: number; arriveAt: number; returnAt: number; resolved: boolean; loot?: Grant[];
   /** Real raids only: shared id on both players' saves, and the defender's display name. */
   raidId?: string; targetName?: string;
@@ -79,6 +80,13 @@ export interface GameState {
   blocked?: string[];
   version: number; createdAt: number; now: number; rngSeed: number; commander: string;
   resources: FullResourceBag; gems: number; stamina: number;
+  /**
+   * Searchlight Charge (like stamina: +1 every 5 minutes up to the cap; items may push it past the cap),
+   * Small Battery Cells (+30) and Heavy Battery Packs (+100), and today's Instant Crystal Refills.
+   */
+  charge: number; batteryCells: number; batteryPacks: number; chargeRefills: { day: number; count: number };
+  /** Sonar Radar Intel contacts and the Radar Array level (core/intel.ts). */
+  intel: IntelState;
   plots: Record<string, PlotState>;
   research: Record<string, number>;
   troops: Squad; wounded: Squad;
@@ -122,7 +130,7 @@ export interface GameState {
   lastReport?: BattleReport & { title: string };
 }
 
-export const STAT_KEYS: StatKey[] = ['troopsTrained', 'beastsKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'tilesCaptured', 'arenaWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon'];
+export const STAT_KEYS: StatKey[] = ['troopsTrained', 'monstersKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'tilesCaptured', 'arenaWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon'];
 const zeroStats = () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) as Record<StatKey, number>;
 export const dayIndex = (ms: number) => Math.floor(ms / DAY);
 
@@ -133,11 +141,12 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
   put('o1', 'quarry', 1); put('o2', 'ventrig', 1); put('o3', 'kelpfarm', 1);
   return {
     version: SAVE_VERSION, createdAt: now, now, rngSeed: seed, commander: 'Commander',
-    resources: { obsidian: 1800, ventgas: 1500, rations: 1800, orichalcum: 150 }, gems: 300, stamina: 120,
+    resources: { obsidian: 1800, ventgas: 1500, rations: 1800, orichalcum: 150 }, gems: 300, stamina: 120, charge: 120, batteryCells: 2, batteryPacks: 1, chargeRefills: { day: 0, count: 0 },
+    intel: { level: 1, xp: 0, done: 0, batch: -1, serial: 0, contacts: [], beacons: 1, forced: { day: 0, count: 0 } },
     plots, research: Object.fromEntries(RESEARCH.map((r) => [r.id, 0])),
     troops: { ironclad: 40, rifleman: 30, sapper: 15 }, wounded: emptySquad(),
     queues: { build: [], research: null, train: null }, builderDroneUntil: 0,
-    heroes: { brack: { id: 'brack', stars: 1, level: 1, shards: 0, skills: [1, 1], gear: {} } },
+    heroes: { rory: { id: 'rory', stars: 1, level: 1, shards: 0, skills: [1, 1], gear: {} } },
     silverKeys: 1, goldKeys: 0, universalShards: 0, skillManuals: 0, relicEssence: 0, pity: { silverEpic: 0, goldMythic: 0 },
     speedupMinutes: 30, vipPoints: 0,
     thermal: { integrity: 100, gasOut: false },

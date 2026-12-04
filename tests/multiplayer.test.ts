@@ -47,7 +47,7 @@ describe('real raids (core rules)', () => {
     const att = exposed(newGame(T0)), def = newGame(T0);
     expect((canRaidReal(att, def, squad, null, false) as { reason?: string }).reason).toMatch(/shield/);
     exposed(def);
-    expect((canRaidReal(att, def, squad, null, true) as { reason?: string }).reason).toMatch(/alliance/);
+    expect((canRaidReal(att, def, squad, null, true) as { reason?: string }).reason).toMatch(/covenant/);
     def.plots.p_obelisk.level = 1 + REAL_RAID_LEVEL_RANGE + 1;
     expect((canRaidReal(att, def, squad, null, false) as { reason?: string }).reason).toMatch(/Obelisk levels/);
     def.plots.p_obelisk.level = 1;
@@ -131,9 +131,9 @@ describe('multiplayer server handlers', () => {
     expect(() => handleRaid(ctxFor(A), nk, JSON.stringify({ target: 'not-a-user', squad }), now)).toThrow();
   });
 
-  it('alliances: found (costs gems), join, chat, no friendly raids, leadership hand-off', () => {
+  it('alliances: found (costs Crystals), join, chat, no friendly raids, leadership hand-off', () => {
     const { nk, now, dev } = setup();
-    expect(handleAllianceCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now).result.reason).toMatch(/500 gems/);
+    expect(handleAllianceCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now).result.reason).toMatch(/500 Crystals/);
     handleDev(ctxFor(A, dev), nk, JSON.stringify({ gems: 1000 }), now);
     expect(handleAllianceCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now).result.ok).toBe(true);
     const a = handleLoad(ctxFor(A), nk, now).state;
@@ -144,10 +144,10 @@ describe('multiplayer server handlers', () => {
     expect(handleAllianceJoin(ctxFor(B), nk, JSON.stringify({ id: gid }), now).mine?.roster).toHaveLength(2);
     handleChatSend(ctxFor(A), nk, JSON.stringify({ channel: 'alliance', text: 'Rally at the vent' }), now);
     expect(handleChatList(ctxFor(B), nk, JSON.stringify({ channel: 'alliance' }), now).messages.at(-1)).toMatchObject({ text: 'Rally at the vent', tag: 'BW' });
-    expect(() => handleChatList(ctxFor(C), nk, JSON.stringify({ channel: 'alliance' }), now)).toThrow(/Join an alliance/);
+    expect(() => handleChatList(ctxFor(C), nk, JSON.stringify({ channel: 'alliance' }), now)).toThrow(/Join a covenant/);
     handleDev(ctxFor(A, dev), nk, JSON.stringify({ endPeace: true }), now);
     handleDev(ctxFor(B, dev), nk, JSON.stringify({ endPeace: true }), now);
-    expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad, hero: '' }), now).result.reason).toMatch(/alliance member/);
+    expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad, hero: '' }), now).result.reason).toMatch(/covenant member/);
     // Leader leaves: B inherits leadership instead of the alliance becoming leaderless.
     handleAllianceLeave(ctxFor(A), nk, now);
     expect(handleAlliances(ctxFor(B), nk, now).mine?.roster[0]).toMatchObject({ role: 'leader', you: true });

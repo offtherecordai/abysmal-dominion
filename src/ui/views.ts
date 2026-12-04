@@ -1,15 +1,15 @@
 import { BUILDINGS } from '../data/buildings';
-import { BEASTS, INTRO_LORE, DAILY_MILESTONES, DAILY_QUESTS, IDLE_CAP_HOURS, LOGIN_REWARDS, expeditionStage } from '../data/content';
+import { SEA_MONSTERS, INTRO_LORE, DAILY_MILESTONES, DAILY_QUESTS, IDLE_CAP_HOURS, LOGIN_REWARDS, expeditionStage } from '../data/content';
 import { DOME_SKINS, PLOT_BY_ID, SKIN_BY_ID } from '../data/dome';
-import { GEAR_GRADES, GEAR_MAX_LEVEL, GEAR_SLOTS, HEROES, HERO_BY_ID, KEY_ODDS, MAX_SKILL_LEVEL, MAX_STARS, PITY, SKILL_MANUAL_COST } from '../data/heroes';
+import { GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, GEAR_PCT_STATS, GEAR_SLOTS, GEAR_STAT_LABEL, GEAR_TIERS, MASTERY_PCT_PER_STAR, gearTier, type GearSlot, type GearStatKey, HEROES, HERO_BY_ID, KEY_ODDS, MAX_SKILL_LEVEL, MAX_STARS, PITY, SKILL_MANUAL_COST } from '../data/heroes';
 import { RESEARCH } from '../data/research';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, TROOP_TIERS, squadSize, type Squad } from '../data/troops';
 import * as A from '../core/actions';
 import { armyPower, type BattleReport } from '../core/combat';
 import * as E from '../core/economy';
-import { fmtNum, fmtTime } from '../core/format';
-import { gearPromoteCost, gearUpgradeCost, heroLevelCap, heroLevelCost, heroPower, heroStats, isRecruited, starUpCost } from '../core/heroes';
+import { fmtClock, fmtEta, fmtNum, fmtTime } from '../core/format';
+import { GEAR_FORGE_COST, gearEnhanceCost, gearStarCost, gearStats, heroLevelCap, heroLevelCost, heroPower, heroStats, isRecruited, starUpCost } from '../core/heroes';
 import * as P from '../core/progress';
 import { leaderboard, type Board } from '../core/social';
 import { dayIndex, type ActiveOffer, type GameState, type QueueItem } from '../core/state';
@@ -22,23 +22,25 @@ import { purchasesRemaining, skuGrants, type StoreService } from '../monetizatio
 import { valuePct } from '../monetization/valuation';
 import { VIP_TIERS, nextVipTier, vipLevel, vipPerks } from '../monetization/vip';
 import { domeScene } from './dome';
+import { seaMapHtml } from './seamap';
 import * as V from '../core/pvp';
+import * as I from '../core/intel';
 import { LANGS, getLang, t } from '../platform/i18n';
 import { audioPrefs } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
 import { activeMotd, pendingMail } from '../platform/liveops';
-import { costHtml, esc, sprite, stars } from './html';
+import { CRY, costHtml, esc, priceHtml, sprite, stars } from './html';
 
 export type Tab = 'base' | 'quests' | 'events' | 'expedition' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'alliance' | 'store';
 export const TABS: { id: Tab; label: string }[] = [
   { id: 'base', label: 'Dominion' }, { id: 'quests', label: 'Quests' }, { id: 'events', label: 'Events' }, { id: 'expedition', label: 'Expedition' },
   { id: 'heroes', label: 'Heroes' }, { id: 'barracks', label: 'Barracks' }, { id: 'research', label: 'Archive' }, { id: 'map', label: 'Trench Map' }, { id: 'raids', label: 'Raids' },
-  { id: 'alliance', label: 'Alliance & Ranks' }, { id: 'store', label: 'Store' },
+  { id: 'alliance', label: 'Covenant & Ranks' }, { id: 'store', label: 'Store' },
 ];
 
 export type Modal =
   | { kind: 'offer'; id: string } | { kind: 'preview' } | { kind: 'report' } | { kind: 'recruit'; results: { name: string; rarity: string; dup: boolean; shards: number; pity: boolean; sprite: string }[] }
-  | { kind: 'odds' } | { kind: 'intro' } | { kind: 'settings'; canInstall: boolean } | null;
+  | { kind: 'odds' } | { kind: 'beacon' } | { kind: 'intro' } | { kind: 'settings'; canInstall: boolean } | { kind: 'battery' } | { kind: 'radar' } | { kind: 'gear'; heroId: string; slot: GearSlot } | null;
 
 export interface UiState {
   tab: Tab; selectedPlot: string; selectedTile: string | null; selectedHero: string; storeCat: StoreCategory | 'all';
@@ -58,23 +60,25 @@ export interface NetUi {
   boards: Partial<Record<Board, { rows: LiveRow[]; you: LiveRow | null }>>;
   targets: RealTarget[] | null; intel: Record<string, Intel>;
   alliances: { mine: (AllianceInfo & { roster: { id: string; name: string; power: number; obelisk: number; role: string; you: boolean }[] }) | null; open: AllianceInfo[] } | null;
-  chat: { channel: 'world' | 'alliance'; messages: ChatMsg[] };
+  chat: { channel: 'world' | 'alliance' | 'system'; messages: ChatMsg[] };
 }
 
 const grantLabel = (g: Grant): string => {
   switch (g.type) {
-    case 'gems': return `${fmtNum(g.amount)} ◆`;
+    case 'gems': return `${CRY}${fmtNum(g.amount)} Crystals`;
+    case 'batteryPacks': return `🔋 ${g.amount} Heavy Battery Pack${g.amount > 1 ? 's' : ''}`;
+    case 'batteryCells': return `🔋 ${g.amount} Small Battery Cell${g.amount > 1 ? 's' : ''}`;
     case 'resources': return RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`).join(' · ');
     case 'speedupMinutes': return `${fmtTime(g.amount * 60)} speed-ups`;
     case 'silverKeys': return `${g.amount} Silver Key${g.amount > 1 ? 's' : ''}`;
     case 'goldKeys': return `${g.amount} Gold Key${g.amount > 1 ? 's' : ''}`;
     case 'heroShards': return `${g.amount} ${g.heroId === 'universal' ? 'universal' : HERO_BY_ID[g.heroId].name.split(' ')[0]} shards`;
     case 'heroUnlock': return `${HERO_BY_ID[g.heroId].rarity.toUpperCase()} hero ${HERO_BY_ID[g.heroId].name}`;
-    case 'gear': return `${GEAR_GRADES[g.grade]} ${g.slot}`;
+    case 'gear': return `${GEAR_TIERS[gearTier(g.level) - 1].name} ${GEAR_DEFS[g.slot].label} +${g.level}${g.stars ? ` ${g.stars}★` : ''}`;
     case 'stamina': return `${g.amount} stamina`;
     case 'skillManuals': return `${g.amount} skill manuals`;
-    case 'relicEssence': return `${g.amount} relic essence`;
-    case 'troops': return `${fmtNum(Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0))} instant troops`;
+    case 'relicEssence': return `${g.amount} Essence Stones`;
+    case 'troops': return `${fmtNum(Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0))} crew recruits`;
     case 'vipPoints': return `${g.amount} VIP pts`;
     case 'builderDrone': return g.days === 'permanent' ? 'Permanent Builder Drone' : `Builder Drone ${g.days}d`;
     case 'monthlyCard': return `${g.days}-day ${g.tier === 'elite' ? 'Elite ' : ''}Supply Card`;
@@ -96,7 +100,7 @@ export function topbar(s: GameState, ui: UiState): string {
   return `<header class="topbar">
     <div class="brand"><img src="${sprite('obelisk')}" alt=""><div>Abysmal Dominion<small>${esc(E.domeTier(s).name)}</small></div></div>
     <div class="res-row">${res}
-      <div class="res" title="Tide Gems"><i style="background:var(--gems)"></i><b>${fmtNum(s.gems)}</b></div>
+      <div class="res" title="Crystals"><i class="cry-res"></i><b>${fmtNum(s.gems)}</b></div>
       <div class="res" title="Stamina — 1 per 3 min"><span>⚡</span><b data-stamina>${Math.floor(s.stamina)}</b><span class="rate">/${E.staminaCap(s)}</span></div>
       <div class="res" title="Universal speed-ups"><span>⏱</span><b>${fmtTime(s.speedupMinutes * 60)}</b></div>
       <div class="res thermo ${th.balance < 0 ? 'cold' : ''}" title="Heat vs. cold/pressure demand · Dome integrity">
@@ -123,11 +127,11 @@ export function banners(s: GameState, ui: UiState): string {
   if (motd) out.push(`<div class="banner motd"><b>📣</b> ${esc(motd)}</div>`);
   const inc = s.pvp.incoming;
   if (inc && inc.arriveAt > s.now) out.push(`<div class="banner danger"><b>⚔ Incoming raid</b> ${esc(inc.attacker)} [${esc(inc.alliance)}] arrives in <b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b> · est. power ${fmtNum(armyPower(inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))} vs your garrison ${fmtNum(A.homePower(s))}.
-    <span class="grow"></span>${V.protectedNow(s) ? '<span>🛡 Shield up</span>' : '<button class="btn sm" data-act="buy" data-v="shield_8h">🛡 Shield 8h (400 ◆)</button><button class="btn sm ghost" data-act="tab" data-v="raids">Defend</button>'}</div>`);
+    <span class="grow"></span>${V.protectedNow(s) ? '<span>🛡 Shield up</span>' : '<button class="btn sm" data-act="buy" data-v="shield_8h">🛡 Shield 8h (400 <i class="cry" aria-hidden="true"></i>)</button><button class="btn sm ghost" data-act="tab" data-v="raids">Defend</button>'}</div>`);
   for (const r of s.pvp.realIncoming ?? []) {
     if (r.arriveAt <= s.now) continue;
     out.push(`<div class="banner danger"><b>⚔ Player raid incoming</b> ${esc(r.attackerName)} · ${fmtNum(r.troops)} troops · arrives in <b data-until="${r.arriveAt}">${fmtTime((r.arriveAt - s.now) / 1000)}</b> vs your garrison ${fmtNum(A.homePower(s))}.
-    <span class="grow"></span>${V.protectedNow(s) ? '<span>🛡 Shield up</span>' : '<button class="btn sm" data-act="buy" data-v="shield_8h">🛡 Shield 8h (400 ◆)</button><button class="btn sm ghost" data-act="tab" data-v="raids">Defend</button>'}</div>`);
+    <span class="grow"></span>${V.protectedNow(s) ? '<span>🛡 Shield up</span>' : '<button class="btn sm" data-act="buy" data-v="shield_8h">🛡 Shield 8h (400 <i class="cry" aria-hidden="true"></i>)</button><button class="btn sm ghost" data-act="tab" data-v="raids">Defend</button>'}</div>`);
   }
   const offers = activeOffers(s);
   if (offers.length) out.push(`<div class="offer-strip">${offers.slice(-4).map((o) => `<button class="offer-chip" data-act="openoffer" data-v="${o.id}"><span class="val">${o.valuePct}%</span>${esc(o.title)}<b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></button>`).join('')}</div>`);
@@ -150,7 +154,7 @@ function queueBox(s: GameState, q: QueueItem, label: string) {
     <div class="acts">${free ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free finish</button>` : ''}
       ${q.kind !== 'train' && !q.helpRequested ? `<button class="btn sm ally" data-act="help" data-v="${q.id}">🤝 Help</button>` : q.helpRequested ? `<span class="meta">🤝 ${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>` : ''}
       <button class="btn sm ghost" data-act="speedup" data-v="${q.id}" data-min="60" ${s.speedupMinutes ? '' : 'disabled'}>-1h</button>
-      <button class="btn sm" data-act="gemfinish" data-v="${q.id}">◆ ${A.gemsToFinish(left / 1000)}</button></div></div>`;
+      <button class="btn sm" data-act="gemfinish" data-v="${q.id}"><i class="cry" aria-hidden="true"></i> ${A.gemsToFinish(left / 1000)}</button></div></div>`;
 }
 
 export function side(s: GameState): string {
@@ -161,9 +165,11 @@ export function side(s: GameState): string {
   const rq = s.queues.research ? queueBox(s, s.queues.research, `📜 ${RESEARCH.find((r) => r.id === s.queues.research!.target)!.name} ${s.queues.research.amount}`) : `<div class="slot-empty">Archive idle</div>`;
   const tq = s.queues.train ? queueBox(s, s.queues.train, `⚓ ${s.queues.train.amount}× ${TROOPS[s.queues.train.target as keyof typeof TROOPS].name}`) : `<div class="slot-empty">Barracks idle</div>`;
   const marches = s.marches.map((m) => {
-    const name = m.target.type === 'beast' ? BEASTS.find((b) => b.id === m.target.id)!.name : m.target.type === 'player' ? `Raid: ${V.targetById(s, m.target.id)?.name ?? 'commander'}` : m.target.type === 'realplayer' ? `Raid: ${m.targetName ?? 'commander'}${!m.resolved && m.arriveAt <= s.now ? ' (battle…)' : ''}` : tileById(s.world, m.target.id)?.name ?? 'March';
+    const name = m.target.type === 'intel' ? `Intel: ${m.targetName ?? 'contact'}` : m.target.type === 'monster' ? SEA_MONSTERS.find((b) => b.id === m.target.id)!.name : m.target.type === 'player' ? `Raid: ${V.targetById(s, m.target.id)?.name ?? 'commander'}` : m.target.type === 'realplayer' ? `Raid: ${m.targetName ?? 'commander'}${!m.resolved && m.arriveAt <= s.now ? ' (battle…)' : ''}` : tileById(s.world, m.target.id)?.name ?? 'March';
     const out = s.now < m.arriveAt, at = out ? m.arriveAt : m.returnAt;
-    return `<div class="queue"><div class="row"><span>${out ? '➜' : '⟲'} ${esc(name)}</span><b data-until="${at}">${fmtTime((at - s.now) / 1000)}</b></div><div class="bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div></div>`;
+    // Outbound attacks use the breach sub, outbound hunts the recon sub; every march hauls loot home in the salvage sub.
+    const sub = !out ? 'map_sub_salvage' : m.target.type === 'monster' ? 'map_sub_recon' : 'map_sub_breach';
+    return `<div class="queue"><div class="row"><span class="march-name"><img class="march-sub" src="${sprite(sub)}" alt="">${out ? '' : '⟲ '}${esc(name)}</span><b data-until="${at}">${fmtTime((at - s.now) / 1000)}</b></div><div class="bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div></div>`;
   }).join('') || `<div class="slot-empty">No marches (${A.marchSlots(s)} queues)</div>`;
   return `<aside class="side">
     <div class="card"><h3>Builders ${s.queues.build.length}/${slots}</h3>${builds.join('')}</div>
@@ -317,41 +323,185 @@ function reportTable(r: BattleReport) {
 }
 
 // ---------------- Heroes ----------------
+const GEAR_ICON: Record<GearSlot, string> = { helm: '🪖', harpoon: '🔱', exosuit: '🦺', rebreather: '🤿' };
+const SKILL_ICON: Record<string, string> = { attack: '⚔️', defense: '🛡️', hp: '❤️' };
+const ROLE_ICON: Record<string, string> = { rifleman: '🎯', sapper: '💥', ironclad: '⚓' };
+/** Last hero drawn on the showcase: the entrance animation only plays when the hero changes, not on every re-render. */
+let shownHero = '';
+
+/** Red dot on the Sonar Beacon button: a free key is waiting, or there are keys to spend. */
+export const beaconReady = (s: GameState) => P.beaconFreeReady(s) || s.silverKeys > 0 || s.goldKeys > 0;
+
+const ROLE_WORD: Record<string, string> = { rifleman: 'Marksman', sapper: 'Siegebreaker', ironclad: 'Defender' };
+type HeroSave = NonNullable<GameState['heroes'][string]>;
+/** What the next Enhancement costs; `rank` orders slots cheapest first for EQUIP UPGRADE. */
+function gearInfo(st: HeroSave, slot: GearSlot) {
+  const g = st.gear[slot];
+  if (!g) return { cost: `${GEAR_FORGE_COST} ORI`, verb: 'Forge', max: false, rank: GEAR_FORGE_COST };
+  if (g.level >= GEAR_MAX_LEVEL) return { cost: 'MAX', verb: 'Maxed', max: true, rank: Infinity };
+  const c = gearEnhanceCost(g.level);
+  return { cost: `${fmtNum(c)} ORI`, verb: 'Enhance', max: false, rank: c };
+}
+const gearStarsHtml = (n: number) => `<span class="g-stars" aria-label="${n} of ${GEAR_MAX_STARS} mastery stars">${Array.from({ length: GEAR_MAX_STARS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+const fmtGearStat = (k: GearStatKey, v: number) => (GEAR_PCT_STATS.has(k) ? `+${v.toFixed(1)}%` : `+${fmtNum(Math.round(v))}`);
+
+/** One of the four tier-framed gear boxes flanking the hero. The frame shows the tier; its glow grows every 10 levels. */
+function gearSlot(heroId: string, st: HeroSave, slot: GearSlot) {
+  const g = st.gear[slot], d = GEAR_DEFS[slot];
+  const tier = g ? gearTier(g.level) : 0, glow = g ? Math.floor(g.level / 10) : 0;
+  return `<button class="gbox t${tier}${g ? '' : ' empty'}" style="--glow:${(glow / 10).toFixed(1)}" data-act="gearopen" data-v="${heroId}" data-slot="${slot}" title="${esc(d.name)}${g ? ` · ${GEAR_TIERS[tier - 1].name} +${g.level}` : ' · empty'}">
+    <span class="gbox-ico">${GEAR_ICON[slot]}</span>${g ? `<span class="gbox-lv">+${g.level}</span>` : ''}
+    <span class="gbox-name">${d.label}</span>${g ? gearStarsHtml(g.stars) : `<span class="gbox-tier">Forge · ${GEAR_FORGE_COST} ORI</span>`}
+    ${g ? `<span class="gbox-tier">${GEAR_TIERS[tier - 1].name}</span>` : ''}</button>`;
+}
+
+/** Gear detail: both upgrade tracks for one piece. */
+function gearModal(s: GameState, heroId: string, slot: GearSlot) {
+  const st = s.heroes[heroId]; if (!st) return '';
+  const g = st.gear[slot], d = GEAR_DEFS[slot], level = g?.level ?? 0, stars = g?.stars ?? 0;
+  const tier = g ? gearTier(level) : 0;
+  const now = g ? gearStats(slot, g) : {}, next = level < GEAR_MAX_LEVEL ? gearStats(slot, { level: level + 1, stars }) : null;
+  const rows = d.stats.map(([k]) => `<div class="gm-stat"><span>${GEAR_STAT_LABEL[k]}</span><b>${now[k] != null ? fmtGearStat(k, now[k]!) : '—'}</b>${next && next[k] != null ? `<em>→ ${fmtGearStat(k, next[k]!)}</em>` : ''}</div>`).join('');
+  // Enhancement
+  const ori = s.resources.orichalcum;
+  let ten = 0, tenLv = 0;
+  for (let l = level, i = 0; i < 10 && l < GEAR_MAX_LEVEL; i++, l++) { ten += l === 0 ? GEAR_FORGE_COST : gearEnhanceCost(l); tenLv++; }
+  const one = level === 0 ? GEAR_FORGE_COST : gearEnhanceCost(level);
+  const nextTier = GEAR_TIERS.find((t) => t.from > level);
+  const sc = gearStarCost(stars), canStar = !!g && stars < GEAR_MAX_STARS && level >= sc.needLevel && s.relicEssence >= sc.essence;
+  return `<div class="gear-modal">
+    <div class="gm-head">
+      <div class="gbox big t${tier}${g ? '' : ' empty'}" style="--glow:${(Math.floor(level / 10) / 10).toFixed(1)}"><span class="gbox-ico">${GEAR_ICON[slot]}</span>${g ? `<span class="gbox-lv">+${level}</span>` : ''}</div>
+      <div><h2>${esc(d.name)}</h2><div class="gm-tier">${g ? `Tier ${tier} · ${GEAR_TIERS[tier - 1].name}` : 'Not forged yet'}</div>${gearStarsHtml(stars)}</div>
+    </div>
+    <div class="gm-stats">${rows}</div>
+    <div class="gm-track">
+      <h3>Enhancement <small>+${level} / +${GEAR_MAX_LEVEL}</small></h3>
+      <div class="bar"><div style="width:${level}%"></div></div>
+      <p class="meta">Raises raw stats with Orichalcum salvage ore. The frame glows brighter every 10 levels${nextTier ? `; at +${nextTier.from} it becomes <b>${nextTier.name}</b>` : ''}.</p>
+      <div class="gm-btns">
+        <button class="btn" data-act="gear" data-v="${heroId}" data-slot="${slot}" data-n="1" ${level >= GEAR_MAX_LEVEL || ori < one ? 'disabled' : ''}><span>${level ? 'Enhance +1' : 'Forge'}</span><small>${fmtNum(one)} ORI</small></button>
+        <button class="btn" data-act="gear" data-v="${heroId}" data-slot="${slot}" data-n="10" ${level >= GEAR_MAX_LEVEL || ori < one ? 'disabled' : ''}><span>Enhance +${tenLv}</span><small>${fmtNum(ten)} ORI</small></button>
+      </div><p class="meta">You have ${fmtNum(ori)} ORI.</p>
+    </div>
+    <div class="gm-track">
+      <h3>Mastery <small>${stars}★ / ${GEAR_MAX_STARS}★ · +${stars * MASTERY_PCT_PER_STAR}% to this piece's stats</small></h3>
+      <p class="meta">Reforge with Essence Stones, dropped by Leviathans and Trench Krakens. Each star multiplies this piece's stats by a further +${MASTERY_PCT_PER_STAR}%.</p>
+      ${stars >= GEAR_MAX_STARS ? '<p class="gm-max">Mastery complete</p>' : `<button class="btn glow" data-act="gearstar" data-v="${heroId}" data-slot="${slot}" ${canStar ? '' : 'disabled'}><span>Reforge ${stars + 1}★</span><small>${sc.essence} Essence Stones${level < sc.needLevel ? ` · needs +${sc.needLevel}` : ''}</small></button>`}
+      <p class="meta">You have ${fmtNum(s.relicEssence)} Essence Stones.</p>
+    </div></div>`;
+}
+
+/** Recharge Searchlight: battery items from inventory, the Instant Crystal Refill, and the supply-pack shortcut. */
+function batteryModal(s: GameState): string {
+  const cap = E.chargeCap(s), c = Math.floor(s.charge), tm = E.chargeTimers(s), ref = E.refillInfo(s);
+  const pct = Math.min(100, (s.charge / cap) * 100);
+  const item = (ico: string, name: string, gain: string, owned: string, btn: string) => `<div class="cp-item"><span class="cp-ico" aria-hidden="true">${ico}</span>
+    <span class="cp-txt"><b>${name}</b><small>${gain}</small><em>${owned}</em></span>${btn}</div>`;
+  const use = (kind: 'cell' | 'pack', n: number) => `<button class="btn" data-act="usebattery" data-v="${kind}" ${n > 0 ? '' : 'disabled'}>Use</button>`;
+  const refillBtn = ref.cost == null
+    ? '<button class="btn" disabled>Used up</button>'
+    : `<button class="btn glow" data-act="crystalrefill" ${s.gems >= ref.cost ? '' : 'disabled'}>${CRY}${ref.cost}</button>`;
+  return `<div class="batt-prompt charge">
+    <div class="cp-head"><div class="bp-cell" aria-hidden="true"><i style="height:${pct.toFixed(0)}%"></i></div>
+      <div><h2>Recharge Searchlight</h2><div class="cp-amount"><b>${c}</b>/${cap} <span>Charge</span></div>
+      <div class="cp-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+      <p class="cp-timer">${s.charge > cap ? `Over the cap · +1 regen resumes below ${cap}` : s.charge >= cap ? 'Fully charged' : `+1 in <b>${fmtClock(tm.next)}</b> · Full in <b>${fmtEta(tm.full)}</b>`}</p></div></div>
+    <p class="cp-costs">Scan <b>${E.SCAN_COST}</b> · SWEEP <b>${E.SWEEP_COST}</b> · +1 Charge every ${E.CHARGE_REGEN_SEC / 60} min</p>
+    <div class="cp-list">
+      ${item('🔋', 'Small Battery Cell', `+${E.CELL_CHARGE} Charge`, `Owned ×${s.batteryCells}`, use('cell', s.batteryCells))}
+      ${item('<span class="cp-heavy">🔋</span>', 'Heavy Battery Pack', `+${E.HEAVY_CHARGE} Charge`, `Owned ×${s.batteryPacks}`, use('pack', s.batteryPacks))}
+      ${item(`<span class="cp-cry">${CRY}</span>`, 'Instant Crystal Refill', `+${E.REFILL_CHARGE} Charge`, `Refills today ${ref.used}/${E.REFILL_COSTS.length}${ref.cost != null && ref.used ? ' · price rises each refill' : ' · resets 00:00 UTC'}`, refillBtn)}
+    </div>
+    <button class="btn ghost mt cp-store" data-act="gotostore" data-v="batteries">Battery Supply Packs</button></div>`;
+}
+
 export function heroesView(s: GameState, ui: UiState): string {
-  const list = HEROES.map((h) => {
-    const st = s.heroes[h.id], rec = isRecruited(st);
-    const can = rec && starUpCost(st!) != null && st!.shards + s.universalShards >= starUpCost(st!)!;
-    return `<button class="hero-card rar-${h.rarity} ${ui.selectedHero === h.id ? 'sel' : ''} ${rec ? '' : 'locked'}" data-act="selhero" data-v="${h.id}">
-      <img src="${sprite(h.sprite)}" alt=""><div><b>${esc(h.name)}</b><div class="meta">${h.rarity.toUpperCase()} · ${TROOPS[h.specialty].role}</div>${rec ? stars(st!.stars, MAX_STARS) : `<span class="meta">${st?.shards ?? 0}/10 shards</span>`}
-      ${rec ? `<div class="meta">⚔ ${fmtNum(heroPower(st!))}</div>` : ''}</div>${can ? dot(1) : ''}</button>`;
+  const h = HERO_BY_ID[ui.selectedHero] ?? HEROES[0], st = s.heroes[h.id], rec = isRecruited(st);
+  const enter = shownHero !== h.id ? ' enter' : '';
+  shownHero = h.id;
+
+  const strip = HEROES.map((x) => {
+    const xs = s.heroes[x.id], xr = isRecruited(xs);
+    const can = xr && starUpCost(xs!) != null && xs!.shards + s.universalShards >= starUpCost(xs!)!;
+    return `<button class="hs-card rar-${x.rarity}${x.id === h.id ? ' sel' : ''}${xr ? '' : ' locked'}" data-act="selhero" data-v="${x.id}" title="${esc(x.name)}">
+      <img src="${sprite(x.sprite)}" alt="" loading="lazy"><span class="hs-card-lv">${xr ? `Lv ${xs!.level}` : '🔒'}</span>
+      <span class="hs-card-stars">${xr ? stars(xs!.stars, MAX_STARS) : `${xs?.shards ?? 0}/10`}</span>${can ? dot(1) : ''}</button>`;
   }).join('');
-  const h = HERO_BY_ID[ui.selectedHero], st = s.heroes[h.id];
-  let detail = `<div class="card"><div class="row-flex"><img src="${sprite(h.sprite)}" style="width:96px;height:96px;object-fit:contain" alt=""><div><h2>${esc(h.name)}</h2><div class="sub" style="margin:0">${esc(h.title)}</div><div class="meta rar-${h.rarity}">${h.rarity.toUpperCase()} · commands ${TROOPS[h.specialty].name}s</div></div></div>`;
-  if (st && isRecruited(st)) {
-    const hs = heroStats(st), sc = starUpCost(st), lc = heroLevelCost(st);
-    detail += `<dl class="kv mt"><dt>Stars</dt><dd>${stars(st.stars, MAX_STARS)}</dd><dt>Level</dt><dd>${st.level}/${heroLevelCap(st)}</dd><dt>Attack / Defense</dt><dd>${hs.attack} / ${hs.defense}</dd>
-      <dt>Hero power</dt><dd>${fmtNum(heroPower(st))}</dd><dt>Shards</dt><dd>${st.shards} (+${s.universalShards} universal)</dd></dl>
-      <div class="row-flex mt"><button class="btn sm" data-act="herolevel" data-v="${h.id}" ${st.level >= heroLevelCap(st) ? 'disabled' : ''}>Level up</button>${costHtml(s, lc)}
-        <button class="btn sm glow" data-act="herostar" data-v="${h.id}" ${sc != null && st.shards + s.universalShards >= sc ? '' : 'disabled'}>Ascend ★</button><span class="meta">${sc == null ? 'MAX' : `${sc} shards`}</span></div>
-      <h3 class="sect">Skills · ${s.skillManuals} manuals</h3>${h.skills.map((sk, i) => `<div class="quest"><div class="grow"><b>${esc(sk.name)}</b> <span class="meta">Lv ${st.skills[i]}/${MAX_SKILL_LEVEL} · +${sk.pctPerLevel}% ${sk.kind}/lvl</span></div>
-        <button class="btn sm" data-act="skillup" data-v="${h.id}" data-i="${i}" ${st.skills[i] < MAX_SKILL_LEVEL && st.skills[i] <= st.stars && s.skillManuals >= SKILL_MANUAL_COST[st.skills[i]] ? '' : 'disabled'}>${st.skills[i] >= MAX_SKILL_LEVEL ? 'MAX' : `${SKILL_MANUAL_COST[st.skills[i]]} 📘`}</button></div>`).join('')}
-      <h3 class="sect">Relic Gear · ${s.relicEssence} essence</h3><div class="gear-grid">${GEAR_SLOTS.map((slot) => {
-        const g = st.gear[slot];
-        const action = !g ? 'Forge (100 ORI)' : g.level >= GEAR_MAX_LEVEL ? (g.grade >= 4 ? 'MAX' : `Promote (${gearPromoteCost(g.grade).essence} ✧)`) : `+1 (${gearUpgradeCost(g.grade, g.level).orichalcum} ORI · ${gearUpgradeCost(g.grade, g.level).essence} ✧)`;
-        return `<div class="gear g${g?.grade ?? -1}"><b>${slot}</b><span>${g ? `${GEAR_GRADES[g.grade]} +${g.level}` : 'Empty'}</span><button class="btn sm" data-act="gear" data-v="${h.id}" data-slot="${slot}" ${action === 'MAX' ? 'disabled' : ''}>${action}</button></div>`;
-      }).join('')}</div>`;
-  } else detail += `<p class="sub mt">Not recruited. Pull with Relic Keys or collect 10 shards.</p><button class="btn glow" data-act="herostar" data-v="${h.id}" ${(st?.shards ?? 0) + s.universalShards >= 10 ? '' : 'disabled'}>Summon (10 shards)</button>`;
-  detail += '</div>';
+
+  const nameParts = /^(.*?)\s*"([^"]+)"\s*(.*)$/.exec(h.name);
+  const nameHtml = nameParts ? `${esc(nameParts[1])} <em>“${esc(nameParts[2])}”</em> ${esc(nameParts[3])}` : esc(h.name);
+  const roleWord = ROLE_WORD[h.specialty] ?? TROOPS[h.specialty].role;
+
+  // Left rail: role badge, stars, power, then Helm + Harpoon. Right rail: skills, Ascend, then Exosuit + Rebreather. Bottom plate: name, stats, actions.
+  let leftRail = '', rightRail = '', plate = '';
+  if (st && rec) {
+    const hs = heroStats(st), sc = starUpCost(st), lc = heroLevelCost(st), capped = st.level >= heroLevelCap(st);
+    const canStar = sc != null && st.shards + s.universalShards >= sc;
+    const vstars = Array.from({ length: MAX_STARS }, (_, i) => `<i class="${i < st.stars ? 'on' : ''}"></i>`).join('');
+    leftRail = `<div class="hs2-rail left">
+      <div class="hs2-role"><span class="hs2-shield">${ROLE_ICON[h.specialty]}</span><b>${esc(roleWord)}</b></div>
+      <div class="hs2-stars" title="${st.stars}/${MAX_STARS} stars">${vstars}</div>
+      <div class="hs2-power"><small>Power</small><b>${fmtNum(heroPower(st))}</b></div>
+      <div class="gcol">${gearSlot(h.id, st, 'helm')}${gearSlot(h.id, st, 'harpoon')}</div></div>`;
+    const skills = h.skills.map((sk, i) => {
+      const lv = st.skills[i], max = lv >= MAX_SKILL_LEVEL, ok = !max && lv <= st.stars && s.skillManuals >= SKILL_MANUAL_COST[lv];
+      return `<button class="hs2-skill" data-act="skillup" data-v="${h.id}" data-i="${i}" ${ok ? '' : 'disabled'} title="${esc(sk.name)}: +${sk.pctPerLevel * lv}% ${sk.kind} (+${sk.pctPerLevel}% per level) · ${max ? 'MAX' : `upgrade: ${SKILL_MANUAL_COST[lv]} manuals`}">
+        <span class="hs2-skill-ico">${SKILL_ICON[sk.kind]}</span><i>${lv}</i><small>${esc(sk.name)}</small></button>`;
+    }).join('');
+    rightRail = `<div class="hs2-rail right"><div class="hs2-skills">${skills}
+      <button class="hs2-ascend" data-act="herostar" data-v="${h.id}" ${canStar ? '' : 'disabled'} title="Ascend: ${sc == null ? 'max stars' : `${st.shards + s.universalShards}/${sc} shards`}"><span aria-hidden="true">⬆</span><small>${sc == null ? 'MAX' : `${st.shards + s.universalShards}/${sc}`}</small></button></div>
+      <div class="gcol">${gearSlot(h.id, st, 'exosuit')}${gearSlot(h.id, st, 'rebreather')}</div></div>`;
+    // EQUIP UPGRADE improves the cheapest gear slot that can still be improved.
+    const slots = GEAR_SLOTS.map((slot) => ({ slot, ...gearInfo(st, slot) })).filter((g) => !g.max);
+    const next = slots.sort((x, y) => x.rank - y.rank)[0];
+    plate = `<div class="hs2-plate">
+      <span class="hs-rarity">${h.rarity}</span>
+      <h2 class="hs2-name">${nameHtml}</h2>
+      <div class="hs2-title">${esc(h.title)}</div>
+      <div class="hs2-stats"><span><small>ATK</small><b>${fmtNum(hs.attack)}</b></span><span><small>DEF</small><b>${fmtNum(hs.defense)}</b></span><span><small>Level</small><b>${st.level}/${heroLevelCap(st)}</b></span><span><small>Shards</small><b>${st.shards}${s.universalShards ? `+${s.universalShards}` : ''}</b></span><span><small>Manuals</small><b>${s.skillManuals}</b></span></div>
+      <div class="hs2-actions">
+        <button class="btn hs2-big" data-act="herolevel" data-v="${h.id}" ${capped ? 'disabled' : ''}><span>${capped ? 'Level Capped' : 'Level Up'}</span>${capped ? '<small>Ascend to raise the cap</small>' : costHtml(s, lc)}</button>
+        <button class="btn hs2-big sapphire" ${next ? `data-act="gear" data-v="${h.id}" data-slot="${next.slot}"` : 'disabled'}><span>Equip Upgrade</span><small>${next ? `${esc(next.verb)} ${GEAR_DEFS[next.slot].label} · ${next.cost}` : 'All gear at +100'}</small></button>
+      </div></div>`;
+  } else {
+    const have = (st?.shards ?? 0) + s.universalShards;
+    leftRail = `<div class="hs2-rail left"><div class="hs2-role"><span class="hs2-shield">${ROLE_ICON[h.specialty]}</span><b>${esc(roleWord)}</b></div><div class="hs2-power"><small>Locked</small><b>🔒</b></div></div>`;
+    plate = `<div class="hs2-plate">
+      <span class="hs-rarity">${h.rarity}</span><h2 class="hs2-name">${nameHtml}</h2><div class="hs2-title">${esc(h.title)}</div>
+      <p class="hs-locked-text">Not yet recruited. Pull with Relic Keys at the Sonar Beacon, or collect 10 shards.</p>
+      <div class="hs2-actions"><button class="btn hs2-big" data-act="herostar" data-v="${h.id}" ${have >= 10 ? '' : 'disabled'}><span>Summon</span><small>${have}/10 shards</small></button>
+      <button class="btn hs2-big sapphire" data-act="beacon"><span>Sonar Beacon</span><small>Recruit with keys</small></button></div></div>`;
+  }
+
+  return `<section class="hero-show v2 rar-${h.rarity}${rec ? '' : ' is-locked'}">
+    <header class="hs2-head">
+      <button class="hs2-back" data-act="tab" data-v="base" title="Back to your Dominion" aria-label="Back">«</button>
+      <h2>Hero Showcase</h2>
+      <button class="hs2-beacon${tutClass(ui, s, 'recruit-silver')}" data-act="beacon" title="Sonar Beacon: recruit heroes"><span aria-hidden="true">📡</span><b>Beacon</b>${beaconReady(s) ? dot(1) : ''}</button>
+    </header>
+    <div class="hs-stage hs2-stage">
+      <div class="hs-glow" aria-hidden="true"></div>
+      <div class="hs2-bubbles" aria-hidden="true"></div>
+      <img class="hs-art${enter}" src="${sprite(h.sprite)}" alt="${esc(h.name)}" draggable="false">
+      ${leftRail}${rightRail}
+    </div>
+    ${plate}
+    <div class="hs-strip" role="list">${strip}</div>
+  </section>`;
+}
+
+/** Sonar Beacon drawer: the Relic Key recruitment that used to sit on top of the hero screen. */
+function beaconModal(s: GameState, ui: UiState) {
   const odds = (k: 'silver' | 'gold') => `${Math.round(KEY_ODDS[k].rare * 1000) / 10}% Rare · ${Math.round(KEY_ODDS[k].epic * 1000) / 10}% Epic · ${Math.round(KEY_ODDS[k].mythic * 1000) / 10}% Mythic`;
-  return `<h2>Relic Beacon · Hero Recruitment</h2><p class="sub">Recruit commanders with Relic Keys, ascend to 5★ with shards, level skills, and promote gear to Mythic.</p>
+  return `<div class="beacon"><h2>📡 Sonar Beacon</h2><p class="sub">Ping the abyss with Relic Keys to recruit new commanders. Published odds and pity below.</p>
     <div class="recruit-row">
       <div class="card key silver"><h3>Silver Relic Key · ${s.silverKeys}</h3><div class="meta">${odds('silver')}</div><div class="meta">Epic guaranteed every ${PITY.silverEpic} · ${s.pity.silverEpic}/${PITY.silverEpic}</div>
-        <div class="row-flex mt"><button class="btn${tutClass(ui, s, 'recruit-silver')}" data-act="recruit" data-v="silver" data-n="1" ${s.silverKeys ? '' : 'disabled'}>Recruit ×1</button><button class="btn" data-act="recruit" data-v="silver" data-n="10" ${s.silverKeys >= 10 ? '' : 'disabled'}>×10</button>
-        ${P.beaconFreeReady(s) ? '<button class="btn glow" data-act="beaconfree">Free daily key</button>' : ''}</div></div>
+        <div class="row-flex mt"><button class="btn big${tutClass(ui, s, 'recruit-silver')}" data-act="recruit" data-v="silver" data-n="1" ${s.silverKeys ? '' : 'disabled'}>Recruit ×1</button><button class="btn big" data-act="recruit" data-v="silver" data-n="10" ${s.silverKeys >= 10 ? '' : 'disabled'}>×10</button>
+        ${P.beaconFreeReady(s) ? '<button class="btn glow big" data-act="beaconfree">Free daily key</button>' : ''}</div></div>
       <div class="card key gold"><h3>Gold Relic Key · ${s.goldKeys}</h3><div class="meta">${odds('gold')}</div><div class="meta">Mythic guaranteed by pull ${PITY.goldMythic} · ${s.pity.goldMythic}/${PITY.goldMythic}</div>
-        <div class="row-flex mt"><button class="btn glow" data-act="recruit" data-v="gold" data-n="1" ${s.goldKeys ? '' : 'disabled'}>Recruit ×1</button><button class="btn glow" data-act="recruit" data-v="gold" data-n="10" ${s.goldKeys >= 10 ? '' : 'disabled'}>×10</button>
-        <button class="btn ghost" data-act="gotostore" data-v="heroes">Get keys</button></div></div></div>
-    <div class="hero-wrap"><div class="hero-list">${list}</div><div>${detail}</div></div>`;
+        <div class="row-flex mt"><button class="btn glow big" data-act="recruit" data-v="gold" data-n="1" ${s.goldKeys ? '' : 'disabled'}>Recruit ×1</button><button class="btn glow big" data-act="recruit" data-v="gold" data-n="10" ${s.goldKeys >= 10 ? '' : 'disabled'}>×10</button>
+        <button class="btn ghost big" data-act="gotostore" data-v="heroes">Get keys</button></div></div></div></div>`;
 }
 
 // ---------------- Barracks ----------------
@@ -385,46 +535,107 @@ export function researchView(s: GameState): string {
 function marchComposer(s: GameState, ui: UiState, act: string, target: string, disabledReason?: string) {
   const heroes = HEROES.filter((h) => isRecruited(s.heroes[h.id]));
   const q = clampSquad(s, ui.march);
-  return `<div class="card mt"><h3>March · capacity ${A.marchCapacity(s)}</h3>
+  return `<div class="card mt"><h3>March · capacity ${A.marchCapacity(s, ui.marchHero || null)}</h3>
     ${TROOP_CLASSES.map((c) => `<div class="row-flex"><span style="width:76px">${c}</span><input type="range" class="grow" min="0" max="${s.troops[c]}" value="${q[c]}" data-input="march" data-v="${c}"><b style="width:44px;text-align:right">${q[c]}</b></div>`).join('')}
     <div class="row-flex mt"><span>Hero</span><select data-input="marchhero" class="grow"><option value="">— none —</option>${heroes.map((h) => `<option value="${h.id}" ${ui.marchHero === h.id ? 'selected' : ''} ${A.heroBusy(s, h.id) ? 'disabled' : ''}>${esc(h.name)} ${'★'.repeat(s.heroes[h.id].stars)}</option>`).join('')}</select></div>
-    <div class="row-flex mt"><span class="grow">Power <b>${fmtNum(armyPower(q, A.armyMods(s, ui.marchHero || null)))}</b> · ${squadSize(q)}/${A.marchCapacity(s)}</span>
+    <div class="row-flex mt"><span class="grow">Power <b>${fmtNum(armyPower(q, A.armyMods(s, ui.marchHero || null)))}</b> · ${squadSize(q)}/${A.marchCapacity(s, ui.marchHero || null)}</span>
       <button class="btn sm ghost" data-act="marchauto">Auto-fill</button><button class="btn" data-act="${act}" data-v="${target}" ${disabledReason ? 'disabled' : ''}>Launch</button></div>${disabledReason ? `<div class="reason">${esc(disabledReason)}</div>` : ''}</div>`;
 }
 export const clampSquad = (s: GameState, q: Squad): Squad => ({ ironclad: Math.min(q.ironclad, s.troops.ironclad), rifleman: Math.min(q.rifleman, s.troops.rifleman), sapper: Math.min(q.sapper, s.troops.sapper) });
+
+// ---------------- Sonar Radar (Intel) ----------------
+const INTEL_ICON: Record<I.IntelKind, string> = { hunt: '🎯', rescue: '🛟', salvage: '⚓', kraken: '🐙' };
+const intelArt = (c: I.IntelContact) => (c.monsterId ? SEA_MONSTERS.find((m) => m.id === c.monsterId)?.sprite ?? 'beast_eel' : c.kind === 'rescue' ? 'map_sub_salvage' : c.rarity === 'epic' ? 'map_vent' : 'map_ruin');
+const intelPower = (c: I.IntelContact) => armyPower(c.enemy, { tier: c.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+function intelStatus(c: I.IntelContact): { badge: string; cls: string } {
+  if (c.status === 'ready') return { badge: 'CLAIM REWARD', cls: 'ready' };
+  if (c.status === 'done') return { badge: 'COMPLETE', cls: 'done' };
+  if (c.status === 'active') return { badge: 'IN PROGRESS', cls: 'active' };
+  return { badge: c.seen ? 'LOCATED' : 'NEW', cls: c.seen ? 'seen' : 'new' };
+}
+function intelAction(s: GameState, c: I.IntelContact, inModal: boolean): string {
+  const m = c.marchId ? s.marches.find((x) => x.id === c.marchId) : undefined;
+  if (c.status === 'ready') return `<button class="btn intel-claim" data-act="intelclaim" data-v="${c.id}">Claim Reward</button>`;
+  if (c.status === 'done') return '<span class="intel-done">✓ Rewards claimed</span>';
+  if (c.status === 'active') return `<div class="intel-eta">${m ? `Arrives in <b data-until="${m.arriveAt}">${fmtTime((m.arriveAt - s.now) / 1000)}</b>` : 'On the way'}</div>${inModal ? `<button class="btn ghost sm" data-act="intellocate" data-v="${c.id}">Track</button>` : ''}`;
+  return inModal ? `<button class="btn sm" data-act="intellocate" data-v="${c.id}">${c.kind === 'kraken' ? 'Locate · Rally' : 'Locate · Dispatch'}</button>` : '';
+}
+function intelCard(s: GameState, c: I.IntelContact): string {
+  const st = intelStatus(c);
+  const meta = c.kind === 'hunt' || c.kind === 'kraken' ? `Lv ${c.level} · ⚔ ${fmtNum(intelPower(c))}${c.kind === 'kraken' ? ' · 4 allies join' : ''}` : `No battle · ${fmtTime(I.intelTravel(s, c))} away`;
+  return `<div class="intel-card r-${c.rarity} st-${st.cls}">
+    <div class="ic-top"><span class="ic-rarity">${I.RARITY_NAME[c.rarity]}</span><span class="ic-badge ${st.cls}">${st.badge}</span></div>
+    <div class="ic-body"><div class="ic-art"><img src="${sprite(intelArt(c))}" alt="" draggable="false"></div>
+      <div class="ic-txt"><small>${INTEL_ICON[c.kind]} ${I.KIND_NAME[c.kind]}</small><b>${esc(c.name)}</b><span class="meta">${meta}</span></div></div>
+    ${chips(c.reward)}
+    <div class="ic-act">${intelAction(s, c, true)}</div></div>`;
+}
+/** Sonar Radar: Radar Array level, refresh countdown, force refresh, and the contact cards. */
+function radarModal(s: GameState): string {
+  const it = s.intel, need = I.intelXpNeed(it.level), maxed = it.level >= I.INTEL_MAX_LEVEL;
+  const cost = I.forceRefreshCost(s);
+  const refresh = cost.beacon
+    ? `<button class="btn" data-act="intelrefresh">Refresh now · 1 Sonar Beacon <small>(×${it.beacons})</small></button>`
+    : cost.gems == null ? '<button class="btn" disabled>No refreshes left today</button>'
+      : `<button class="btn" data-act="intelrefresh" ${s.gems >= cost.gems ? '' : 'disabled'}>Refresh now · ${CRY}${cost.gems}</button>`;
+  const order: Record<I.IntelStatus, number> = { ready: 0, active: 1, new: 2, done: 3 };
+  const cards = [...it.contacts].sort((a, b) => order[a.status] - order[b.status]).map((c) => intelCard(s, c)).join('');
+  return `<div class="radar-modal">
+    <div class="rm-head"><div class="rm-dish" aria-hidden="true"><i></i></div>
+      <div class="rm-title"><h2>Sonar Radar</h2><div class="rm-level"><span class="rm-lv">Radar Array Lv. ${it.level}</span>${maxed ? '<small>Max level</small>' : `<small>${it.xp}/${need} dispatches to Lv. ${it.level + 1}</small>`}</div>
+        <div class="rm-xp"><i style="width:${maxed ? 100 : (it.xp / need) * 100}%"></i></div></div></div>
+    <div class="rm-refresh"><span>Fresh contacts in <b data-until="${I.nextIntelRefresh(s)}">${fmtTime((I.nextIntelRefresh(s) - s.now) / 1000)}</b></span>${refresh}</div>
+    <p class="rm-note">Locating a contact costs no Searchlight Charge: tap one to pan the map to it and dispatch a sub. ${it.contacts.length} contacts on the scope · ${it.done} dispatches completed.</p>
+    <div class="intel-grid">${cards || '<p class="meta">The scope is quiet. Fresh contacts arrive with the next refresh.</p>'}</div></div>`;
+}
+/** Map side panel for a selected Intel contact. */
+function intelDetail(s: GameState, ui: UiState, c: I.IntelContact): string {
+  const st = intelStatus(c);
+  const combat = c.kind === 'hunt' || c.kind === 'kraken';
+  const head = `<div class="card intel-detail r-${c.rarity}"><div class="ic-top"><span class="ic-rarity">${I.RARITY_NAME[c.rarity]}</span><span class="ic-badge ${st.cls}">${st.badge}</span></div>
+    <div class="row-flex"><img src="${sprite(intelArt(c))}" style="width:72px;height:72px;object-fit:contain" alt=""><div><h3>${esc(c.name)}</h3><div class="meta">${INTEL_ICON[c.kind]} ${I.KIND_NAME[c.kind]}${combat ? ` · Lv ${c.level}` : ''}</div></div></div>
+    <p class="meta">${esc(c.blurb)}</p>
+    <dl class="kv">${combat ? `<dt>Power</dt><dd>⚔ ${fmtNum(intelPower(c))}</dd>` : '<dt>Battle</dt><dd>None</dd>'}<dt>Travel</dt><dd>${fmtTime(I.intelTravel(s, c))}</dd><dt>Charge</dt><dd>0 · radar fix</dd>${c.kind === 'kraken' ? '<dt>Rally</dt><dd>4 covenant allies join your Rally Vessel</dd>' : ''}</dl>
+    ${chips(c.reward)}<div class="ic-act mt">${intelAction(s, c, false)}</div></div>`;
+  return head + (c.status === 'new' ? marchComposer(s, ui, 'inteldispatch', c.id) : '');
+}
 
 export function mapView(s: GameState, ui: UiState): string {
   const w = s.world;
   const skin = SKIN_BY_ID[s.skins.equipped];
   const homeColor = skin?.palette?.accent ?? E.domeTier(s).palette.accent;
   const color = (o: string) => (o === 'player' ? w.playerAlliance.color : w.alliances.find((a) => a.id === o)?.color);
-  const glyph: Record<string, string> = { vent: '♨', ruin: '⌂', sanctum: '✦', home: '◉', rival: '⚑', trench: '' };
-  const cells = w.tiles.map((t) => {
-    const oc = t.owner !== 'neutral' ? color(t.owner) : null;
-    const home = t.kind === 'home';
-    return `<button class="cell ${t.kind} ${ui.selectedTile === t.id ? 'sel' : ''}" data-act="seltile" data-v="${t.id}" title="${esc(t.name)}" ${home ? `style="--home:${homeColor}"` : ''}>
-      ${oc ? `<span class="own" style="--oc:${oc}"></span>` : ''}${home ? `<span class="home-dome t${E.domeTier(s).tier}"></span>` : `<span class="glyph">${glyph[t.kind]}</span>`}${t.level ? `<span>L${t.level}</span>` : ''}</button>`;
-  }).join('');
-  const beasts = BEASTS.map((b) => `<div class="tile-card"><header class="row-flex"><img src="${sprite(b.sprite)}" style="width:52px;height:52px;object-fit:contain" alt=""><div><h4>${esc(b.name)}</h4>
-    <div class="meta">Lv ${b.level} · ⚡${b.stamina} · power ${fmtNum(armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))}${b.rally ? ' · 4 allies join' : ''}</div></div></header>${chips(b.reward)}
-    <button class="btn sm" data-act="beast" data-v="${b.id}">${b.rally ? '📯 Start rally' : '🎯 Hunt'}</button></div>`).join('');
+  const tagOf = (o: string) => (o === 'player' ? w.playerAlliance.tag : w.alliances.find((a) => a.id === o)?.tag ?? '');
+  const sea = seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => `[${tagOf(o)}]`, intelAlerts: I.intelAlerts(s) });
+  const monsters = SEA_MONSTERS.map((b) => `<div class="tile-card"><header class="row-flex"><img src="${sprite(b.sprite)}" style="width:52px;height:52px;object-fit:contain" alt=""><div><h4>${esc(b.name)}</h4>
+    <div class="meta">${b.kind === 'guardian' ? 'Trench Kraken' : 'Leviathan'} · Lv ${b.level} · ⚡${b.stamina} · power ${fmtNum(armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))}${b.rally ? ' · 4 allies join' : ''}</div></div></header>${chips(b.reward)}
+    <button class="btn sm" data-act="monster" data-v="${b.id}">${b.rally ? '📯 Start rally' : '🎯 Hunt'}</button></div>`).join('');
   const t = ui.selectedTile ? tileById(w, ui.selectedTile) : null;
+  const pickedIntel = ui.selectedTile?.startsWith('intel:') ? I.contactById(s, ui.selectedTile.slice(6)) : undefined;
+  const pickedMonster = ui.selectedTile?.startsWith('monster:') ? SEA_MONSTERS.find((b) => b.id === ui.selectedTile!.split(':')[1]) : undefined;
   let detail = `<div class="card"><h3>Territory</h3><p class="meta">Held vents and ruins pay hourly income. ${ownedVents(w).length}/${SANCTUM_REQUIRED_VENTS} needed to assault the Sanctum.</p></div>`;
-  if (t) {
+  if (pickedIntel) detail = intelDetail(s, ui, pickedIntel);
+  else if (pickedMonster) {
+    const b = pickedMonster;
+    detail = `<div class="card"><div class="row-flex"><img src="${sprite(b.sprite)}" style="width:72px;height:72px;object-fit:contain" alt=""><div><h3>${esc(b.name)}</h3><div class="meta">${b.kind === 'guardian' ? 'Trench Kraken · Rally' : 'Leviathan'} · Lv ${b.level} · ⚡${b.stamina}</div></div></div>
+      <dl class="kv"><dt>Power</dt><dd>⚔ ${fmtNum(armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))}</dd>${b.rally ? '<dt>Rally</dt><dd>4 allies join</dd>' : ''}</dl>${chips(b.reward)}
+      <button class="btn mt" data-act="monster" data-v="${b.id}">${b.rally ? '📯 Start rally' : '🎯 Hunt'} · send recon sub</button></div>`;
+  } else if (t) {
     const chk = canAttackTile(w, t);
     const owner = t.owner === 'player' ? `[${w.playerAlliance.tag}] ${w.playerAlliance.name}` : t.owner === 'neutral' ? 'Feral garrison' : `[${w.alliances.find((a) => a.id === t.owner)!.tag}]`;
     detail = `<div class="card"><h3>${esc(t.name)}${t.level ? ` · Lv ${t.level}` : ''}</h3><dl class="kv"><dt>Holder</dt><dd>${esc(owner)}</dd>
       ${t.kind === 'home' ? `<dt>Dome</dt><dd>${esc(E.domeTier(s).name)}</dd><dt>Skin</dt><dd>${esc(skin?.name ?? 'Standard')}</dd>` : `<dt>Garrison</dt><dd>${squadSize(t.garrison)} · ⚔ ${fmtNum(armyPower(t.garrison, { tier: t.garrisonTier, attackPct: 0, defensePct: 0, hpPct: 0 }))}</dd><dt>Travel</dt><dd>${fmtTime(travelSeconds(w, t))}</dd>`}
       ${RESOURCE_IDS.filter((r) => t.income[r]).map((r) => `<dt>${RESOURCES[r].short}</dt><dd>+${fmtNum(t.income[r]!)}/h</dd>`).join('')}</dl></div>
-      ${t.kind === 'trench' ? `<div class="card mt"><h3>Relocate here</h3><p class="meta">Move your dome to (${t.x}, ${t.y}). Shorter marches to nearby vents; raiders lose track of you.</p><button class="btn sm" data-act="relocate" data-v="${t.id}">Targeted relocation · ${V.RELOCATE_TARGETED_GEMS} ◆</button></div>` : ''}
-      ${t.kind === 'home' ? `<div class="card mt"><h3>Relocate</h3><p class="meta">Pick an open trench tile for a targeted move, or jump somewhere random.</p><button class="btn sm ghost" data-act="relocate" data-v="">Random relocation · ${V.RELOCATE_RANDOM_GEMS} ◆</button></div>` : ''}
+      ${t.kind === 'trench' ? `<div class="card mt"><h3>Relocate here</h3><p class="meta">Move your dome to (${t.x}, ${t.y}). Shorter marches to nearby vents; raiders lose track of you.</p><button class="btn sm" data-act="relocate" data-v="${t.id}">Targeted relocation · ${V.RELOCATE_TARGETED_GEMS} <i class="cry" aria-hidden="true"></i></button></div>` : ''}
+      ${t.kind === 'home' ? `<div class="card mt"><h3>Relocate</h3><p class="meta">Pick an open trench tile for a targeted move, or jump somewhere random.</p><button class="btn sm ghost" data-act="relocate" data-v="">Random relocation · ${V.RELOCATE_RANDOM_GEMS} <i class="cry" aria-hidden="true"></i></button></div>` : ''}
       ${t.kind === 'home' || t.kind === 'trench' ? '' : marchComposer(s, ui, 'attacktile', t.id, chk.ok ? undefined : chk.reason)}`;
   }
-  return `<h2>Trench Map</h2><p class="sub">Hunt beasts, rally guardians with your alliance, and capture thermal vents. Your dome (◉) shows its tier and skin to every rival.</p>
-    <div class="map-wrap"><div><div class="map" style="grid-template-columns:repeat(${w.size},1fr)">${cells}</div>
+  const alerts = I.intelAlerts(s);
+  return `<div class="map-head"><h2>Trench Map</h2><button class="btn radar-open" data-act="radar" title="Sonar Radar: Intel contacts"><span class="radar-ico" aria-hidden="true"></span>Sonar Radar${alerts ? `<i class="rd-badge">${alerts}</i>` : ''}</button></div><p class="sub">Hunt Leviathans, rally your covenant against Trench Krakens, and capture thermal vents. The abyss is pitch black: nothing shows until you find it. SCAN (10 Charge) lights an aimable beam for 18s; SWEEP (20) sends a 360° pulse that reveals everything nearby. Tap a target while it is revealed. Drag to move, scroll or pinch to zoom.</p>
+    <div class="map-wrap"><div>${sea}
       <div class="legend">${[{ c: w.playerAlliance.color, n: `[${w.playerAlliance.tag}] you` }, ...w.alliances.map((a) => ({ c: a.color, n: `[${a.tag}] ${a.name}` }))].map((l) => `<span style="--c:${l.c}">${esc(l.n)}</span>`).join('')}</div></div>
     <div>${detail}</div></div>
-    <h3 class="sect">Beasts & Guardian Rallies</h3><div class="grid">${beasts}</div>${marchComposer(s, ui, 'noop', '', 'Pick a beast above to send this march')}${reportCard(s)}`;
+    <h3 class="sect">Leviathans & Trench Kraken Rallies</h3><div class="grid">${monsters}</div>${marchComposer(s, ui, 'noop', '', 'Pick a Leviathan or Kraken above to send this march')}${reportCard(s)}`;
 }
 
 // ---------------- Alliance & leaderboards ----------------
@@ -438,7 +649,7 @@ export function allianceView(s: GameState, ui: UiState): string {
       <div class="meta mt">Live server ranking${live.you ? ` · your rank <b>#${live.you.rank}</b>` : ''}</div>` : '';
   const opps = A.arenaOpponents(s);
   const head = ui.net ? realAlliancePanel(s, ui) : `<p class="sub">[${s.world.playerAlliance.tag}] ${s.world.playerAlliance.name} · ${s.world.playerAlliance.members} members · help timers reduce by 1 min or 1% each (up to ${A.maxHelps(s)} helps).</p>`;
-  return `<h2>Alliance & Rankings</h2>${head}
+  return `<h2>Covenant & Rankings</h2>${head}
     <div class="two-col"><div class="card"><h3>Leaderboards</h3>
       <div class="store-cats">${(['power', 'obelisk', 'arena'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'active' : ''}">${b === 'power' ? 'Global Power' : b === 'obelisk' ? 'Obelisk Level' : 'Arena Rating'}</button>`).join('')}</div>
       ${liveTable || `<table class="board">${rows.map((r) => `<tr class="${(r as { you?: boolean }).you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}</td><td>[${r.alliance}]</td><td>${fmtV(r.value)}</td></tr>`).join('')}</table>
@@ -452,26 +663,28 @@ export function allianceView(s: GameState, ui: UiState): string {
 function realAlliancePanel(s: GameState, ui: UiState): string {
   const net = ui.net!, a = net.alliances;
   let left: string;
-  if (!a) left = '<div class="card"><p class="meta">Loading alliances…</p></div>';
+  if (!a) left = '<div class="card"><p class="meta">Loading covenants…</p></div>';
   else if (a.mine) {
     const m = a.mine;
     left = `<div class="card"><h3>[${esc(m.tag)}] ${esc(m.name)} · ${m.members}/${m.max}</h3>${m.description ? `<p class="meta">${esc(m.description)}</p>` : ''}
       <table class="board">${m.roster.map((r) => `<tr class="${r.you ? 'you' : ''}"><td>${r.role === 'leader' ? '👑' : r.role === 'officer' ? '★' : ''}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td>Lv ${r.obelisk}</td><td>${fmtNum(r.power)}</td></tr>`).join('')}</table>
-      <p class="meta mt">Alliance members can't raid each other. Help timers still come from your crew.</p>
-      <button class="btn sm ghost mt" data-act="allileave">Leave alliance</button></div>`;
+      <p class="meta mt">Covenant members can't raid each other. Help timers still come from your crew.</p>
+      <button class="btn sm ghost mt" data-act="allileave">Leave covenant</button></div>`;
   } else {
-    left = `<div class="card"><h3>Join an alliance</h3>${a.open.map((g) => `<div class="quest"><div class="grow"><b>[${esc(g.tag)}] ${esc(g.name)}</b> <span class="meta">${g.members}/${g.max} members</span>${g.description ? `<div class="meta">${esc(g.description)}</div>` : ''}</div><button class="btn sm" data-act="allijoin" data-v="${g.id}">Join</button></div>`).join('') || '<p class="meta">No open alliances yet — found the first one!</p>'}
-      <h3 class="mt">Found an alliance · 500 ◆</h3>
-      <div class="row-flex"><input class="txt grow" data-input="f-alliname" maxlength="24" placeholder="Alliance name" value="${esc(ui.forms.alliName)}"><input class="txt" style="width:80px" data-input="f-allitag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.alliTag)}"></div>
-      <button class="btn mt" data-act="allicreate" ${s.gems < 500 ? 'disabled' : ''}>Found alliance</button></div>`;
+    left = `<div class="card"><h3>Join a covenant</h3>${a.open.map((g) => `<div class="quest"><div class="grow"><b>[${esc(g.tag)}] ${esc(g.name)}</b> <span class="meta">${g.members}/${g.max} members</span>${g.description ? `<div class="meta">${esc(g.description)}</div>` : ''}</div><button class="btn sm" data-act="allijoin" data-v="${g.id}">Join</button></div>`).join('') || '<p class="meta">No open covenants yet — found the first one!</p>'}
+      <h3 class="mt">Found a covenant · 500 <i class="cry" aria-hidden="true"></i></h3>
+      <div class="row-flex"><input class="txt grow" data-input="f-alliname" maxlength="24" placeholder="Covenant name" value="${esc(ui.forms.alliName)}"><input class="txt" style="width:80px" data-input="f-allitag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.alliTag)}"></div>
+      <button class="btn mt" data-act="allicreate" ${s.gems < 500 ? 'disabled' : ''}>Found covenant</button></div>`;
   }
   const c = net.chat;
   const canAlliance = !!a?.mine;
+  // SYSTEM: game dispatches (raids, battle results, builds) rather than player chat.
+  const sysMsgs = s.log.slice(0, 40).map((l) => `<div class="chat-msg sys"><div class="chat-head"><b>SYSTEM</b> <span class="meta">${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div><div>${esc(l.text)}</div></div>`).join('');
   const msgs = c.messages.map((m) => `<div class="chat-msg ${m.you ? 'you' : ''}"><div class="chat-head"><b>${esc(m.name)}</b>${m.tag ? ` <span class="meta">[${esc(m.tag)}]</span>` : ''} <span class="meta">${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
       ${m.you ? '' : `<span class="grow"></span><button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block">🚫</button>`}</div><div class="chat-text">${esc(m.text)}</div></div>`).join('') || '<p class="meta">No messages yet. Say hello!</p>';
-  const chat = `<div class="card chat"><h3>Chat</h3><div class="store-cats"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'active' : ''}">World</button><button data-act="chatchan" data-v="alliance" class="${c.channel === 'alliance' ? 'active' : ''}" ${canAlliance ? '' : 'disabled'}>Alliance</button></div>
-    <div class="chat-log">${msgs}</div>
-    <div class="row-flex mt"><input class="txt grow" data-input="f-chat" maxlength="200" placeholder="Message (be kind — reports are reviewed)" value="${esc(ui.forms.chat)}"><button class="btn sm" data-act="chatsend">Send</button></div></div>`;
+  const chat = `<div class="card chat"><h3>Chat</h3><div class="store-cats"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'active' : ''}">WORLD</button><button data-act="chatchan" data-v="alliance" class="${c.channel === 'alliance' ? 'active' : ''}" ${canAlliance ? '' : 'disabled'}>COVENANT</button><button data-act="chatchan" data-v="system" class="${c.channel === 'system' ? 'active' : ''}">SYSTEM</button></div>
+    <div class="chat-log">${c.channel === 'system' ? sysMsgs : msgs}</div>
+    ${c.channel === 'system' ? '<p class="meta mt">System dispatches from your dome. Read only.</p>' : `<div class="row-flex mt"><input class="txt grow" data-input="f-chat" maxlength="200" placeholder="Message (be kind — reports are reviewed)" value="${esc(ui.forms.chat)}"><button class="btn sm" data-act="chatsend">Send</button></div>`}</div>`;
   return `<p class="sub">Playing online as <b>${esc(s.commander)}</b>${s.alliance ? ` · [${esc(s.alliance.tag)}] ${esc(s.alliance.name)}` : ''} · change your name in ⚙ Settings.</p><div class="two-col">${left}${chat}</div>`;
 }
 
@@ -490,14 +703,14 @@ function skuCard(s: GameState, sku: Sku, store: StoreService) {
   return `<div class="offer">${sku.badge || vp >= 300 ? `<span class="tag badge">${esc(sku.badge ?? `${vp}% VALUE`)}</span>` : ''}<h4>${esc(sku.name)}</h4><p>${esc(sku.description)}</p>${chips(grants)}
     ${sku.random && s.compliance.showOdds ? '<button class="linkbtn" data-act="odds">View odds</button>' : ''}
     ${sku.limit ? `<div class="meta">${rem}/${sku.limit.count} left (${sku.limit.window})</div>` : ''}
-    <button class="btn ${sku.price.kind !== 'real' ? 'glow' : ''}" data-act="buy" data-v="${sku.sku}" ${rem > 0 ? '' : 'disabled'}>${store.displayPrice(sku)}</button></div>`;
+    <button class="btn ${sku.price.kind !== 'real' ? 'glow' : ''}" data-act="buy" data-v="${sku.sku}" ${rem > 0 ? '' : 'disabled'}>${priceHtml(store.displayPrice(sku))}</button></div>`;
 }
 
 export function storeView(s: GameState, ui: UiState, store: StoreService): string {
   const lvl = vipLevel(s.vipPoints), perks = vipPerks(s), nxt = nextVipTier(s.vipPoints);
   const cats: { id: StoreCategory | 'all'; n: string }[] = [
     { id: 'all', n: 'All' }, { id: 'offers', n: 'Limited' }, { id: 'featured', n: 'Featured' }, { id: 'vip', n: 'VIP' }, { id: 'builder', n: 'Builder' }, { id: 'monthly', n: 'Supply Cards' },
-    { id: 'pass', n: 'Relic Pass' }, { id: 'skins', n: 'Dome Skins' }, { id: 'shields', n: 'Shields' }, { id: 'heroes', n: 'Heroes' }, { id: 'speedups', n: 'Speed-ups' }, { id: 'gems', n: 'Gems' },
+    { id: 'pass', n: 'Relic Pass' }, { id: 'skins', n: 'Dome Skins' }, { id: 'shields', n: 'Shields' }, { id: 'heroes', n: 'Heroes' }, { id: 'speedups', n: 'Speed-ups' }, { id: 'batteries', n: '🔋 Batteries' }, { id: 'gems', n: 'Crystals' },
   ];
   const show = (c: StoreCategory) => ui.storeCat === 'all' || ui.storeCat === c;
   const offers = activeOffers(s);
@@ -542,7 +755,8 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
       <div class="meta mt">Offer ends in <b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></div>
       <button class="btn big mt" data-act="buyoffer" data-v="${o.id}">Buy $${o.usd.toFixed(2)}</button><button class="linkbtn mt" data-act="closemodal">Maybe later</button></div>`;
   } else if (m.kind === 'preview') body = previewModal(s);
-  else if (m.kind === 'recruit') body = `<h2>Recruitment</h2><div class="recruit-results">${m.results.map((r) => `<div class="rr rar-${r.rarity}"><img src="${sprite(r.sprite)}" alt=""><b>${esc(r.name)}</b><span>${r.rarity.toUpperCase()}${r.pity ? ' · PITY' : ''}</span><span class="meta">${r.dup ? `+${r.shards} shards` : 'NEW!'}</span></div>`).join('')}</div>`;
+  else if (m.kind === 'beacon') body = beaconModal(s, ui);
+  else if (m.kind === 'recruit') body = `<h2>Recruitment</h2><div class="recruit-results">${m.results.map((r) => `<div class="rr rar-${r.rarity}"><img src="${sprite(r.sprite)}" alt=""><b>${esc(r.name)}</b><span>${r.rarity.toUpperCase()}${r.pity ? ' · PITY' : ''}</span><span class="meta">${r.dup ? `+${r.shards} shards` : 'NEW!'}</span></div>`).join('')}</div><button class="btn big mt" data-act="beacon">📡 Back to the Beacon</button>`;
   else if (m.kind === 'report' && s.lastReport) body = `<h2>${esc(s.lastReport.title)}</h2>${reportTable(s.lastReport)}`;
   else if (m.kind === 'intro') body = `<div class="intro"><img src="${sprite('obelisk')}" alt=""><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big glow" data-act="closemodal">${t('intro.begin')}</button></div>`;
   else if (m.kind === 'settings') {
@@ -555,6 +769,9 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
       <div class="mt">${m.canInstall ? `<button class="btn glow" data-act="install">${t('settings.install')}</button>` : `<p class="meta">${t('settings.installed')}</p>`}</div>
       <p class="meta mt">Region: ${esc(s.compliance.region)} · Pop-up cap ${s.compliance.popupDailyCap}/day · Save v${s.version}</p>`;
   }
+  else if (m.kind === 'gear') body = gearModal(s, m.heroId, m.slot);
+  else if (m.kind === 'battery') body = batteryModal(s);
+  else if (m.kind === 'radar') body = radarModal(s);
   else if (m.kind === 'odds') body = `<h2>Published Odds</h2><table class="board"><tr><td></td><td>Rare</td><td>Epic</td><td>Mythic</td><td>Pity</td></tr>
     ${(['silver', 'gold'] as const).map((k) => `<tr><td>${k} key</td><td>${(KEY_ODDS[k].rare * 100).toFixed(1)}%</td><td>${(KEY_ODDS[k].epic * 100).toFixed(1)}%</td><td>${(KEY_ODDS[k].mythic * 100).toFixed(1)}%</td><td>${k === 'silver' ? `Epic every ${PITY.silverEpic}` : `Mythic by ${PITY.goldMythic}`}</td></tr>`).join('')}</table>
     <p class="meta mt">Heroes within a rarity are equally likely. Duplicates convert to shards.</p>`;
@@ -575,7 +792,7 @@ export function raidsView(s: GameState, ui: UiState): string {
     <dt>Vault-protected</dt><dd>${fmtNum(E.vaultProtected(s))} of each resource</dd>
     <dt>Infirmary</dt><dd>${squadSize(s.wounded)}/${E.hospitalCap(s)}</dd></dl>
     <p class="meta mt">${peace ? 'Attacking another commander ends newcomer peace immediately.' : 'Losing a defense raises a 30-minute emergency shield. Raiders take 25% of unprotected resources.'}</p>
-    <div class="row-flex mt"><button class="btn sm" data-act="buy" data-v="shield_8h">🛡 8h · 400 ◆</button><button class="btn sm" data-act="buy" data-v="shield_24h">🛡 24h · 1,000 ◆</button><button class="btn sm ghost" data-act="gotostore" data-v="shields">More</button></div></div>`;
+    <div class="row-flex mt"><button class="btn sm" data-act="buy" data-v="shield_8h">🛡 8h · 400 <i class="cry" aria-hidden="true"></i></button><button class="btn sm" data-act="buy" data-v="shield_24h">🛡 24h · 1,000 <i class="cry" aria-hidden="true"></i></button><button class="btn sm ghost" data-act="gotostore" data-v="shields">More</button></div></div>`;
   const list = targets.map((t) => {
     const sc = V.isScouted(s, t.id);
     const ep = armyPower(t.squad, t.defense);

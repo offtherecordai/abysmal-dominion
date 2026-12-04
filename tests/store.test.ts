@@ -52,8 +52,8 @@ describe('headline packs', () => {
     expect(await shop.purchase(s, 'first_topup')).toMatchObject({ ok: false, reason: 'locked' });
     s.tutorial.done = true;
     expect((await shop.purchase(s, 'first_topup')).ok).toBe(true);
-    expect(s.heroes.thalassa?.stars).toBeGreaterThan(0);
-    expect(s.heroes.thalassa?.gear.harpoon?.grade).toBe(4);
+    expect(s.heroes.korrath?.stars).toBeGreaterThan(0);
+    expect(s.heroes.korrath?.gear.harpoon).toEqual({ level: 75, stars: 1 });
   });
   it('monthly supply cards pay out once per day', async () => {
     const s = newGame(T0), shop = new StoreService();
@@ -90,9 +90,9 @@ describe('gacha', () => {
   });
   it('heroes ascend to 5 stars with shards', () => {
     const s = newGame(T0);
-    s.heroes.brack!.shards = SHARDS_TO_STAR.reduce((a, b) => a + b, 0);
-    let n = 0; while (starUp(s, 'brack')) n++;
-    expect(s.heroes.brack!.stars).toBe(MAX_STARS);
+    s.heroes.rory!.shards = SHARDS_TO_STAR.reduce((a, b) => a + b, 0);
+    let n = 0; while (starUp(s, 'rory')) n++;
+    expect(s.heroes.rory!.stars).toBe(MAX_STARS);
     expect(n).toBeGreaterThan(0);
   });
 });
@@ -137,6 +137,6 @@ describe('context-triggered offers', () => {
 describe('value badge cap', () => {
   it('never displays more than 1000%', async () => {
     const { valuePct: vp, VALUE_PCT_DISPLAY_CAP } = await import('../src/monetization/valuation');
-    expect(vp([{ type: 'heroUnlock', heroId: 'thalassa' }], 0.99)).toBe(VALUE_PCT_DISPLAY_CAP);
+    expect(vp([{ type: 'heroUnlock', heroId: 'korrath' }], 0.99)).toBe(VALUE_PCT_DISPLAY_CAP);
   });
 });

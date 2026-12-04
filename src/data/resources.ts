@@ -16,7 +16,7 @@ export const RESOURCES: Record<ResourceId, ResourceDef> = {
     blurb: 'Volcanic glass and fused coral aggregate. The bulk material of domes, walls and docks.',
   },
   ventgas: {
-    id: 'ventgas', name: 'Vent-Gas / Bitumen', short: 'GAS', color: '#d2803a',
+    id: 'ventgas', name: 'Vent-Gas / Bitumen', short: 'GAS', color: '#4f8dff',
     blurb: 'Tapped from hydrothermal fissures. Fuels submersibles, forges and the Obelisk reactor.',
   },
   rations: {
@@ -24,13 +24,13 @@ export const RESOURCES: Record<ResourceId, ResourceDef> = {
     blurb: 'Pressed kelp cakes and pearl-oyster protein. Feeds troops; upkeep scales with army size.',
   },
   orichalcum: {
-    id: 'orichalcum', name: 'Orichalcum / Brass Alloy', short: 'ORI', color: '#d9b45a',
+    id: 'orichalcum', name: 'Orichalcum / Brass Alloy', short: 'ORI', color: '#c9d6e3',
     blurb: 'Relic-grade alloy smelted from ruin salvage. Gates high-tier upgrades, research and gear.',
   },
 };
 
 /** Premium currency granted only by store purchases / rewards. */
-export const PREMIUM = { id: 'tidegems', name: 'Tide Gems' } as const;
+export const PREMIUM = { id: 'tidegems', name: 'Crystals' } as const;
 
 export type ResourceBag = Partial<Record<ResourceId, number>>;
 export type FullResourceBag = Record<ResourceId, number>;

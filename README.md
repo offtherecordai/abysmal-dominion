@@ -35,7 +35,7 @@ The settlement lives inside a pressurised glass-and-brass dome. It grows and cha
 | 5 | Lv 21–30+ | **Sovereign Abyssal Metropolis**: golden palace dome with spires | 4 plots, prestige look on the world map |
 
 - **Next Dome Tier Preview:** a button on the Obelisk panel (and above the scene) opens a side-by-side now/next render. It lists the new features, the newly unlocked plots and buildings, and how many levels to go.
-- **Dome Skins** recolour the dome in the base view *and* on your world-map tile. They are sold in the Store's **Dome Skins** tab (Leviathan Bone $9.99, Abyssal Ember $14.99) or earned on the Relic Pass premium track (Obelisk Eclipse at Lv 15, Sovereign Gilded Crown at Lv 30).
+- **Dome Skins** recolour the dome in the base view *and* on your world-map tile. They are sold in the Store's **Dome Skins** tab (Leviathan Bone $9.99, Abyssal Ember $14.99) or earned on the Relic Pass premium track (Obelisk Eclipse at Lv 15, Sovereign Pearl Crown at Lv 30).
 
 ![Dome tiers 1–5 plus a pass skin](docs/readme/dome-tiers.png)
 
@@ -46,14 +46,18 @@ The settlement lives inside a pressurised glass-and-brass dome. It grows and cha
 | **First-session curve** | `core/economy.ts` `obeliskSeconds` | Obelisk timers run 10s → 1m → 5m → 15m → 1h, then ×1.32 a level to Lv 15 and ×1.22 after. The 5-step tutorial (upgrade, claim, train, expedition, recruit) finishes in under 10 minutes. |
 | **Bottlenecks** | `data/buildings.ts`, `core/actions.ts` | The Obelisk needs the Furnace at L−1. Orichalcum enters costs from Lv 6. Costs step up ×1.62 a level after Lv 8. |
 | **Thermal survival** | `core/economy.ts` `thermal()` | The Obelisk and Furnaces make heat and burn Vent-Gas. Each tier raises cold/pressure demand. Every 6h an Abyssal Surge / Cold Current arrives (20-minute warning) and multiplies demand. A heat deficit wears down dome integrity, and integrity below 70% throttles production. Running out of gas cuts heat to 25%. |
-| **Stamina** | `core/economy.ts` | 120 cap (+VIP), 1 per 3 minutes, so it fills in about 6h. That brings players back 3–4×/day. Spent on beasts, rallies and bounties. |
+| **Searchlight Charge** | `core/economy.ts`, `core/actions.ts`, `ui/seamap.ts` | A stamina-style pool: 120 Charge (+2 per Obelisk level), +1 every 5 minutes, with a live "+1 in m:ss · Full in Xh Ym" countdown. Fixed costs, no drain: **Scan** 10 (aimable beam for 18s), **SWEEP** 20 (360° pulse ring). The ＋ Recharge modal uses Small Battery Cells (+30) and Heavy Battery Packs (+100), which may go past the cap, offers an Instant Crystal Refill (+100; 60 → 800 Crystals, rising with each refill, 10 per UTC day) and links to Battery Supply Packs. |
+| **Darkness & detection** | `ui/seamap.ts` | Targets in the dark are fully hidden. They show inside the Scan beam, or for ~4s after a SWEEP pulse (560 units) reaches them, marked only by a subtle cyan target ring with a compact level/name badge under it (also shown on tap). There are no callouts. The HUD radar keeps the sonar log of contacts you have found. |
+| **Sonar Radar (Intel)** | `core/intel.ts`, `ui/views.ts`, `ui/seamap.ts` | Whiteout-style Lighthouse missions. Open it from the radar widget on the Trench Map or the SONAR RADAR button (cyan badge = new contacts or rewards waiting). 5 Sonar Contacts every 6 hours (6 from Radar Lv 5), with a live countdown; force a fresh batch with a Sonar Beacon or Crystals (100 → 400, 5 per UTC day). Leviathan Hunts (skill manuals, Orichalcum, Essence Stones), Distress Beacons (no battle: Hero Shards, crew recruits, speed-ups), Abyssal Salvage (no battle: Crystals, Battery Cells, resources) and Mythic Trench Kraken Sightings (Covenant Rally with 4 allies). Locate pans the map to the contact and lights its cyan target ring; it costs no Searchlight Charge and no stamina. Rarity: Standard Ping, Deep Echo, Abyssal Anomaly, Trench Signature. Claimed dispatches raise the Radar Array from Lv 1 to Lv 20 (+1 Sonar Beacon per level), which brings more, rarer and richer contacts. |
+| **Relic Gear** | `data/heroes.ts`, `core/heroes.ts` | Helm (Lethality, Attack), Harpoon (Attack, Piercing), Exosuit (Health, Pressure Armor) and Rebreather (Defense, Expedition Capacity). Enhancement goes from +1 to +100 with Orichalcum; the frame tiers are Standard Alloy, Reinforced Cobalt (+25), Deep-Sea Orichalcum (+50) and Abyssal Mythic (+75), glowing brighter every 10 levels. Mastery runs from 1★ to 5★ with Essence Stones (dropped by Leviathans and Trench Krakens), each star adding +20% to the piece's stats. |
+| **Stamina** | `core/economy.ts` | 120 cap (+VIP), 1 per 3 minutes, so it fills in about 6h. That brings players back 3–4×/day. Spent on Leviathans, Trench Kraken rallies and bounties. |
 | **Red dots** | `core/progress.ts` `badges()` | Every tab shows a count for claimable quests, milestones, login, free chests, key pulls, ascensions, card claims and arena attempts. |
 | **Quests** | `data/content.ts` | 10 story chapters, each with lore and a chapter chest. A narrated intro on first launch. 7 daily quests feeding a 5-step activity track, and a 7-day login streak that resets after a missed day. Free supply drop every 4h. |
 | **Events** | `data/content.ts` `SERVER_EVENTS` | Trench Kill Event, Alliance Mobilization and Sanctum Throne Clash rotate with tiered point rewards. 8h and 24h bounty boards rotate on their windows. |
 | **Expedition** | `core/actions.ts` | Endless multi-stage Trench Expedition with a boss every 5 stages and first-clear rewards. Idle loot accrues from the deepest stage (12h cap; VIP 4 auto-collects). |
-| **World map** | `core/world.ts`, `core/tick.ts` | Beast hunts, Guardian rallies (4 simulated allies join, loot is shared), vent/ruin capture and the Sanctum. |
-| **Heroes** | `data/heroes.ts`, `core/heroes.ts` | 15 heroes (5 Mythic) (Rare/Epic/Mythic). Silver and Gold Relic Keys with published odds and pity (Epic every 10 silver pulls, Mythic by 30 gold pulls). 5★ shard ascension, two skills each (manuals), 4 Relic Gear slots that promote Salvage → Mythic. |
-| **PvP raids** | `core/pvp.ts` | Scout rival commanders (10 nearest by Obelisk level), raid for 50% of their lootable stock, limited by carry capacity. Targets refill over 6h. Incoming raids give a 15-minute warning and fight your home garrison, with the Habitat adding a wall bonus. Losing costs 25% of resources above the Vault-protected amount and raises a 30-minute emergency shield. New players get 3 days of peace, which ends when they attack. Gem and paid dome shields. Random or targeted relocation. Casualties beyond the infirmary cap die. |
+| **World map** | `core/world.ts`, `core/tick.ts` | Leviathan hunts, Trench Kraken rallies (4 simulated allies join, loot is shared), vent/ruin capture and the Sanctum. |
+| **Heroes** | `data/heroes.ts`, `core/heroes.ts` | 9 heroes (3 Rare, 3 Epic, 3 Mythic). Silver and Gold Relic Keys with published odds and pity (Epic every 10 silver pulls, Mythic by 30 gold pulls). 5★ shard ascension, two skills each (manuals), 4 Relic Gear slots (see Relic Gear). |
+| **PvP raids** | `core/pvp.ts` | Scout rival commanders (10 nearest by Obelisk level), raid for 50% of their lootable stock, limited by carry capacity. Targets refill over 6h. Incoming raids give a 15-minute warning and fight your home garrison, with the Habitat adding a wall bonus. Losing costs 25% of resources above the Vault-protected amount and raises a 30-minute emergency shield. New players get 3 days of peace, which ends when they attack. Crystal and paid dome shields. Random or targeted relocation. Casualties beyond the infirmary cap die. |
 | **Social** | `core/social.ts`, `core/actions.ts` | Global Power / Obelisk Level / Arena leaderboards against 40 simulated rivals, with the gap to the next rank shown. Arena runs 5 attempts a day. Alliance Help cuts timers by max(1 min, 1%) per help. |
 
 Also: 21 research topics across three branches (archive levels up to 7), and troop tiers T1–T6.
@@ -71,7 +75,7 @@ Also: 21 research topics across three branches (archive levels up to 7), and tro
   - offer value targets, and pop-up caps (it can only tighten them)
   - per-event point multipliers, such as double-points weekends
   - a message-of-the-day banner
-  - compensation mail, which can carry only low-risk grants: gems, resources, keys, stamina, speed-ups and shields
+  - compensation mail, which can carry only low-risk grants: Crystals, resources, keys, stamina, speed-ups and shields
 - **i18n (`i18n.ts`):** string table with English, Spanish, Portuguese and German for the UI chrome, chosen automatically from the browser language. Most panel text is still English; move strings into the table to localize the rest.
 - **Settings (⚙ in the top bar):** sound, music, notifications, language and install. Animations are turned off under `prefers-reduced-motion`.
 
@@ -99,17 +103,17 @@ Without a server configured, the game stays single-player and saves on the devic
 
 ## Monetization architecture (`src/monetization/`)
 
-- **`catalog.ts`** has typed SKUs, each with a price (real money, gems or free), `Grant`s, limits and optional requirements (VIP level, tutorial done). Headline SKUs:
-  - **$0.99 First Top-Up:** Mythic hero Thalassa + Mythic Relic Harpoon. Unlocks once the tutorial is done and pops automatically at that moment.
-  - **Permanent Builder Drone (second build queue):** $4.99 ($2.99 intro offer when the builder is busy), or a gem rental.
-  - **Supply Cards:** $4.99 Basic and $9.99 Elite. Daily gems, stamina and speed-ups, claimed each day.
+- **`catalog.ts`** has typed SKUs, each with a price (real money, Crystals or free), `Grant`s, limits and optional requirements (VIP level, tutorial done). Headline SKUs:
+  - **$0.99 First Top-Up:** Mythic hero Korrath "Trench-Eye" Vane + Mythic Relic Harpoon. Unlocks once the tutorial is done and pops automatically at that moment.
+  - **Permanent Builder Drone (second build queue):** $4.99 ($2.99 intro offer when the builder is busy), or a Crystal rental.
+  - **Supply Cards:** $4.99 Basic and $9.99 Elite. Daily Crystals, stamina and speed-ups, claimed each day.
   - **$19.99 Season Relic Pass:** 30 levels, free and premium tracks, two exclusive dome skins.
-  - **Also:** key packs, hero shard chests, speed-ups, stamina, gem packs from $0.99 to $99.99, and the skins.
+  - **Also:** key packs, hero shard chests, speed-ups, stamina, Crystal packs from $0.99 to $99.99, and the skins.
 - **`vip.ts`**: VIP 1–12. Permanent build/research/train/production/attack buffs, free-finish window, extra march queues, stamina cap, auto-gather from VIP 5, idle auto-collect from VIP 4. VIP packs: free daily, $0.99 daily, $4.99 weekly (VIP 3), $99.99 Sovereign (VIP 8). 100 VIP points per USD.
 - **`offers.ts`**: context-triggered pop-ups. They fire on a resource shortfall, a busy builder, a timer of 2h or more, a lost battle, empty stamina, tutorial completion or a new Obelisk tier.
   - **Price ladder:** $0.99 → $4.99 → $19.99 → $49.99 → $99.99. Non-payers start at $0.99, and payers are offered the rung above their largest purchase.
   - **Contents:** each offer is built to a value target and labelled with its computed value ("600% VALUE!"). The badge is capped at 1000%.
-- **`valuation.ts`**: value badges are computed from gem-equivalent contents, never hand-typed.
+- **`valuation.ts`**: value badges are computed from Crystal-equivalent contents, never hand-typed.
 - **`compliance.ts`**:
   - published odds (an odds modal is on every random item)
   - paid random items hidden for BE/NL

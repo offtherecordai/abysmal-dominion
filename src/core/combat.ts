@@ -23,6 +23,8 @@ export function unitStats(cls: TroopClass, mods: ArmyModifiers): UnitStats {
     // Flat commander aura: every 10 hero attack/defense = +1% army-wide.
     atkPct += hs.attack / 10;
     defPct += hs.defense / 10;
+    // Gear percentages (Lethality, Piercing, Health) apply to the whole army the hero leads.
+    atkPct += hs.gear.attackPct; hpPct += hs.gear.hpPct;
     if (HERO_BY_ID[mods.hero.id].specialty === cls) { atkPct += hs.specialty.attack; defPct += hs.specialty.defense; hpPct += hs.specialty.hp; }
   }
   return {

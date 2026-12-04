@@ -5,7 +5,7 @@ import { esc, sprite } from './html';
 
 /**
  * Interior 2.5D dome settlement scene.
- * Renders dome_interior.png inside the pressurized chamber behind interactive building plots.
+ * Renders dome_interior.jpg inside the pressurized chamber behind interactive building plots.
  */
 export const STAGE = { w: 1000, h: 625, floorY: 435 } as const;
 
@@ -67,7 +67,7 @@ export function domeScene(s: GameState, o: SceneOpts): string {
   }).join('');
 
   return `<div class="stage tier-${o.tier.tier}">
-    <img class="layer dome-bg" src="${sprite('dome_interior.png')}" alt="Dome interior" />
+    <img class="layer dome-bg" src="${sprite('dome_interior.jpg')}" alt="Dome interior" />
     ${items}
     <svg class="layer front" viewBox="0 0 1000 625" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${domeInteriorFront(o.tier, p)}</svg>
     <div class="tier-badge">Tier ${o.tier.tier} · ${esc(o.tier.name)}</div>

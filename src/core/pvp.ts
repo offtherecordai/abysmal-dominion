@@ -82,7 +82,7 @@ export function launchRaid(s: GameState, id: string, squad: Squad, heroId: strin
   if (s.marches.filter((m) => m.returnAt > s.now).length >= marchSlots(s)) return { ok: false, reason: 'No free march queues' };
   const size = squadSize(squad);
   if (size <= 0) return { ok: false, reason: 'Assign troops' };
-  if (size > marchCapacity(s)) return { ok: false, reason: `March capacity ${marchCapacity(s)}` };
+  if (size > marchCapacity(s, heroId)) return { ok: false, reason: `March capacity ${marchCapacity(s, heroId)}` };
   for (const c of TROOP_CLASSES) if (squad[c] > s.troops[c]) return { ok: false, reason: 'Not enough troops at home' };
   if (heroId && heroBusy(s, heroId)) return { ok: false, reason: 'Hero unavailable' };
   const broke = protectedNow(s);
@@ -194,7 +194,7 @@ export function applyShield(s: GameState, hours: number) {
 export function relocate(s: GameState, tileId?: string): ActionResult {
   if (s.marches.some((m) => m.returnAt > s.now)) return { ok: false, reason: 'Recall all marches first' };
   const cost = tileId ? RELOCATE_TARGETED_GEMS : RELOCATE_RANDOM_GEMS;
-  if (s.gems < cost) return { ok: false, reason: `Needs ${cost} gems` };
+  if (s.gems < cost) return { ok: false, reason: `Needs ${cost} Crystals` };
   const open = s.world.tiles.filter((t) => t.kind === 'trench');
   const dest: Tile | undefined = tileId ? open.find((t) => t.id === tileId) : open[Math.floor(nextRandom(s) * open.length)];
   if (!dest) return { ok: false, reason: 'That tile is not open trench' };

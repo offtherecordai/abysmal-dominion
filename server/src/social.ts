@@ -141,18 +141,18 @@ export function handleAllianceCreate(ctx: nkruntime.Context, nk: nkruntime.Nakam
   const tag = validName(typeof req.tag === 'string' ? req.tag.toUpperCase() : req.tag, 2, 4, /^[A-Z0-9]+$/);
   if (!tag.ok) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Tag: use 2–4 letters or numbers' } };
   const desc = cleanChat(req.description) ?? '';
-  if (myGroup(nk, me)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current alliance first' } };
+  if (myGroup(nk, me)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current covenant first' } };
   let failure: string | null = null;
   transact(nk, ctx, now, (s) => {
     failure = null;
-    if (s.gems < ALLIANCE_COST_GEMS) { failure = `Founding an alliance costs ${ALLIANCE_COST_GEMS} gems`; return; }
+    if (s.gems < ALLIANCE_COST_GEMS) { failure = `Founding a covenant costs ${ALLIANCE_COST_GEMS} Crystals`; return; }
     let g: nkruntime.Group;
     const existing = (nk.groupsList(name.value, undefined, undefined, undefined, 1).groups ?? []).find((x) => x.name === name.value);
     if (existing && existing.creatorId === me) g = existing; // retry after a save conflict
-    else if (existing) { failure = 'That alliance name is taken'; return; }
+    else if (existing) { failure = 'That covenant name is taken'; return; }
     else {
       try { g = nk.groupCreate(me, name.value, me, 'en', desc, '', true, { tag: tag.value }, ALLIANCE_MAX_MEMBERS); }
-      catch { failure = 'That alliance name is taken'; return; }
+      catch { failure = 'That covenant name is taken'; return; }
     }
     s.gems -= ALLIANCE_COST_GEMS;
     s.alliance = allianceOf(g);
@@ -163,12 +163,12 @@ export function handleAllianceCreate(ctx: nkruntime.Context, nk: nkruntime.Nakam
 export function handleAllianceJoin(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): AlliancesResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
   const req = parse<{ id?: unknown }>(payload);
-  if (!isUserId(req.id)) throw new GameError('Pick an alliance');
-  if (myGroup(nk, me)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current alliance first' } };
+  if (!isUserId(req.id)) throw new GameError('Pick a covenant');
+  if (myGroup(nk, me)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current covenant first' } };
   const [g] = nk.groupsGetId([req.id]);
-  if (!g) throw new GameError('Alliance not found', NOT_FOUND);
-  if (!g.open) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'That alliance is invite-only' } };
-  if (g.edgeCount >= g.maxCount) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'That alliance is full' } };
+  if (!g) throw new GameError('Covenant not found', NOT_FOUND);
+  if (!g.open) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'That covenant is invite-only' } };
+  if (g.edgeCount >= g.maxCount) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'That covenant is full' } };
   nk.groupUserJoin(g.id, me, ctx.username);
   logger?.info('alliance join %s -> %s', me, g.id);
   return { ...handleAlliances(ctx, nk, now, logger), result: { ok: true } };
@@ -177,7 +177,7 @@ export function handleAllianceJoin(ctx: nkruntime.Context, nk: nkruntime.Nakama,
 export function handleAllianceLeave(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): AlliancesResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
   const g = myGroup(nk, me);
-  if (!g) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'You are not in an alliance' } };
+  if (!g) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'You are not in a covenant' } };
   const members = (nk.groupUsersList(g.group.id, 100).groupUsers ?? []).filter((u) => u.state <= 2);
   const others = members.filter((u) => u.user.userId !== me);
   if (!others.length) nk.groupDelete(g.group.id);
@@ -201,7 +201,7 @@ function channelFor(nk: nkruntime.Nakama, me: string, channel: unknown): string 
   if (channel === 'world') return nk.channelIdBuild(me, 'world', ROOM);
   if (channel === 'alliance') {
     const g = myGroup(nk, me);
-    if (!g) throw new GameError('Join an alliance to use alliance chat', PERMISSION);
+    if (!g) throw new GameError('Join a covenant to use covenant chat', PERMISSION);
     return nk.channelIdBuild(me, g.group.id, GROUP);
   }
   throw new GameError('Unknown channel');

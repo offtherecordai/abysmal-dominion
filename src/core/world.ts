@@ -49,7 +49,7 @@ export function createWorld(seed: number): WorldState {
   const c = Math.floor(size / 2);
   const alliances: Alliance[] = [
     { id: 'ash', name: 'Ashen Covenant', tag: 'ASH', color: '#c4553d', power: 180000 },
-    { id: 'tdl', name: 'Tidal Leviathans', tag: 'TDL', color: '#3d8fc4', power: 140000 },
+    { id: 'tdl', name: 'Tidal Reavers', tag: 'TDL', color: '#3dc48a', power: 140000 },
     { id: 'grm', name: 'Grim Mariners', tag: 'GRM', color: '#8d5bc4', power: 95000 },
   ];
   const tiles: Tile[] = [];
@@ -88,7 +88,7 @@ export function createWorld(seed: number): WorldState {
   }
   return {
     size, tiles, alliances,
-    playerAlliance: { name: 'Brass Tide', tag: 'BRT', members: 24, color: '#e0b54a' },
+    playerAlliance: { name: 'Brass Tide', tag: 'BRT', members: 24, color: '#19d3ff' },
     lastContestAt: 0,
   };
 }

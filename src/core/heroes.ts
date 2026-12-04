@@ -1,6 +1,6 @@
 import {
-  DUPLICATE_SHARDS, GEAR_BASE, GEAR_MAX_LEVEL, GEAR_GRADES, GRADE_MULT, HEROES, HERO_BY_ID, KEY_ODDS, MAX_SKILL_LEVEL, MAX_STARS,
-  PITY, SHARDS_TO_STAR, SKILL_MANUAL_COST, type GearSlot, type HeroDef, type KeyType, type Rarity,
+  DUPLICATE_SHARDS, GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, MASTERY_PCT_PER_STAR, HEROES, HERO_BY_ID, KEY_ODDS, MAX_SKILL_LEVEL, MAX_STARS,
+  PITY, SHARDS_TO_STAR, SKILL_MANUAL_COST, type GearPiece, type GearSlot, type GearStatKey, type HeroDef, type KeyType, type Rarity,
 } from '../data/heroes';
 import { canAfford, spend } from './economy';
 import { nextRandom } from './rng';
@@ -77,51 +77,85 @@ export function skillUp(state: GameState, heroId: string, idx: 0 | 1): boolean {
   return true;
 }
 
-export const gearUpgradeCost = (grade: number, lvl: number) => ({ orichalcum: Math.round(80 * (grade + 1) * Math.pow(1.35, lvl)), essence: Math.round(2 * (grade + 1) * (lvl + 1)) });
-export const gearPromoteCost = (grade: number) => ({ essence: [30, 80, 200, 500][grade] ?? Infinity });
+export const GEAR_FORGE_COST = 100;
+/** Orichalcum (salvage ore) to take a piece from `level` to `level + 1`. */
+export const gearEnhanceCost = (level: number) => Math.round(50 * Math.pow(1.05, level));
+/** Essence Stones for the next Mastery star, and the enhancement level it needs. */
+export const gearStarCost = (stars: number) => ({ essence: [20, 50, 120, 280, 600][stars] ?? Infinity, needLevel: (stars + 1) * 20 });
 
-/** Upgrade (or forge at Salvage grade). At max level, promotes to the next grade. */
-export function upgradeGear(state: GameState, heroId: string, slot: GearSlot): 'forged' | 'upgraded' | 'promoted' | null {
-  const h = state.heroes[heroId];
-  if (!h || !isRecruited(h)) return null;
-  const g = h.gear[slot];
-  if (!g) {
-    if (state.resources.orichalcum < 100) return null;
-    state.resources.orichalcum -= 100; h.gear[slot] = { grade: 0, level: 0 };
-    return 'forged';
-  }
-  if (g.level >= GEAR_MAX_LEVEL) {
-    if (g.grade >= GEAR_GRADES.length - 1) return null;
-    const c = gearPromoteCost(g.grade);
-    if (state.relicEssence < c.essence) return null;
-    state.relicEssence -= c.essence; g.grade++; g.level = 0; state.stats.gearUpgrades++;
-    return 'promoted';
-  }
-  const c = gearUpgradeCost(g.grade, g.level);
-  if (state.resources.orichalcum < c.orichalcum || state.relicEssence < c.essence) return null;
-  state.resources.orichalcum -= c.orichalcum; state.relicEssence -= c.essence; g.level++; state.stats.gearUpgrades++;
-  return 'upgraded';
+/** Every stat a piece gives at its level, multiplied by its Mastery stars. */
+export function gearStats(slot: GearSlot, g: GearPiece): Partial<Record<GearStatKey, number>> {
+  const out: Partial<Record<GearStatKey, number>> = {};
+  if (!g || g.level < 1) return out;
+  const m = 1 + (MASTERY_PCT_PER_STAR * g.stars) / 100;
+  for (const [k, base, per] of GEAR_DEFS[slot].stats) out[k] = (out[k] ?? 0) + (base + per * (g.level - 1)) * m;
+  return out;
 }
 
-export interface HeroStats { attack: number; defense: number; specialty: { attack: number; defense: number; hp: number } }
+/**
+ * Enhance a piece up to `times` levels (forging an empty slot counts as the first). Stops when out of Orichalcum.
+ * Returns how many levels were gained.
+ */
+export function enhanceGear(state: GameState, heroId: string, slot: GearSlot, times = 1): number {
+  const h = state.heroes[heroId];
+  if (!h || !isRecruited(h)) return 0;
+  let done = 0;
+  for (let i = 0; i < times; i++) {
+    const g = h.gear[slot];
+    if (!g) {
+      if (state.resources.orichalcum < GEAR_FORGE_COST) break;
+      state.resources.orichalcum -= GEAR_FORGE_COST; h.gear[slot] = { level: 1, stars: 0 };
+    } else {
+      if (g.level >= GEAR_MAX_LEVEL) break;
+      const c = gearEnhanceCost(g.level);
+      if (state.resources.orichalcum < c) break;
+      state.resources.orichalcum -= c; g.level++;
+    }
+    done++; state.stats.gearUpgrades++;
+  }
+  return done;
+}
+
+/** Reforge a Mastery star with Essence Stones. */
+export function masterGear(state: GameState, heroId: string, slot: GearSlot): string | null {
+  const h = state.heroes[heroId], g = h?.gear[slot];
+  if (!h || !isRecruited(h) || !g) return 'Forge this piece first';
+  if (g.stars >= GEAR_MAX_STARS) return 'Mastery is maxed';
+  const c = gearStarCost(g.stars);
+  if (g.level < c.needLevel) return `Enhance to +${c.needLevel} first`;
+  if (state.relicEssence < c.essence) return `Need ${c.essence} Essence Stones`;
+  state.relicEssence -= c.essence; g.stars++; state.stats.gearUpgrades++;
+  return null;
+}
+
+/** All gear on a hero, summed. */
+export function heroGearStats(h: HeroState): Record<GearStatKey, number> {
+  const t: Record<GearStatKey, number> = { attack: 0, defense: 0, lethality: 0, piercing: 0, health: 0, armor: 0, capacity: 0 };
+  for (const [slot, g] of Object.entries(h.gear)) {
+    if (!g || !(slot in GEAR_DEFS)) continue;
+    for (const [k, v] of Object.entries(gearStats(slot as GearSlot, g))) t[k as GearStatKey] += v ?? 0;
+  }
+  return t;
+}
+
+/** `gear` holds the percentage stats from gear, applied army-wide while this hero leads. */
+export interface HeroStats { attack: number; defense: number; specialty: { attack: number; defense: number; hp: number }; gear: { attackPct: number; hpPct: number; capacityPct: number } }
 
 export function heroStats(h: HeroState): HeroStats {
   const def = HERO_BY_ID[h.id];
   const lvl = 1 + 0.07 * (h.level - 1);
   const star = 1 + 0.25 * (h.stars - 1);
   let attack = def.baseAttack * lvl * star, defense = def.baseDefense * lvl * star;
-  for (const [slot, g] of Object.entries(h.gear)) {
-    if (!g) continue;
-    const b = GEAR_BASE[slot as GearSlot], m = GRADE_MULT[g.grade] * (1 + 0.15 * g.level);
-    attack += b.attack * m; defense += b.defense * m;
-  }
+  const gs = heroGearStats(h);
+  attack += gs.attack; defense += gs.defense + gs.armor;
   const specialty = { attack: 0, defense: 0, hp: 0 };
   def.skills.forEach((sk, i) => { specialty[sk.kind] += sk.pctPerLevel * h.skills[i] * (1 + 0.2 * (h.stars - 1)); });
-  return { attack: Math.round(attack), defense: Math.round(defense), specialty };
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  return { attack: Math.round(attack), defense: Math.round(defense), specialty, gear: { attackPct: r1(gs.lethality + gs.piercing), hpPct: r1(gs.health), capacityPct: r1(gs.capacity) } };
 }
 
 export function heroPower(h: HeroState): number {
   if (!isRecruited(h)) return 0;
   const s = heroStats(h);
-  return Math.round((s.attack + s.defense) * 12 + (s.specialty.attack + s.specialty.defense + s.specialty.hp) * 60);
+  return Math.round((s.attack + s.defense) * 12 + (s.specialty.attack + s.specialty.defense + s.specialty.hp + s.gear.attackPct + s.gear.hpPct + s.gear.capacityPct) * 60);
 }

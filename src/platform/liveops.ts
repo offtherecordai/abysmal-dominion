@@ -22,7 +22,7 @@ export interface LiveOpsConfig {
 let current: LiveOpsConfig = { version: 0 };
 export const liveOps = () => current;
 
-const GRANT_TYPES = new Set(['gems', 'resources', 'speedupMinutes', 'silverKeys', 'goldKeys', 'stamina', 'skillManuals', 'relicEssence', 'shield']);
+const GRANT_TYPES = new Set(['gems', 'resources', 'speedupMinutes', 'silverKeys', 'goldKeys', 'stamina', 'skillManuals', 'relicEssence', 'shield', 'batteryPacks', 'batteryCells']);
 const num = (v: unknown, lo: number, hi: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined);
 
 /** Reject anything malformed; mail can only grant low-risk currencies, never heroes, VIP, skins or passes. */
