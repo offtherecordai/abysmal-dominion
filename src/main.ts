@@ -15,7 +15,7 @@ import * as A from './core/actions';
 import { armyPower } from './core/combat';
 import * as E from './core/economy';
 import { expeditionStage } from './data/content';
-import { fmtNum, fmtTime } from './core/format';
+import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { isRecruited, starUpCost } from './core/heroes';
 import * as P from './core/progress';
 import * as V from './core/pvp';
@@ -33,8 +33,8 @@ import { tintWarmEmoji } from './ui/html';
 import type { GearSlot } from './data/heroes';
 import { bindSeaMap, locateIntel, mountSeaMap, refreshSeaMap } from './ui/seamap';
 import {
-  allianceView, banners, raidsView, barracksView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView, researchView,
-  side, storeView, tabs, topbar, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
+  alertRail, allianceView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, barracksView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView, researchView,
+  storeView, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
 } from './ui/views';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
@@ -159,19 +159,39 @@ function popQueuedOffer() {
   }
 }
 
+/**
+ * Scroll positions of the few regions allowed to scroll (list bodies, the city view, drawers), keyed by their data-keep name.
+ * The page itself never scrolls: #app is a locked 100dvh flex column.
+ */
+const scrollMemo = new Map<string, { l: number; t: number }>();
+const forgetPaneScroll = () => { scrollMemo.delete('pane'); scrollMemo.delete('sheet'); };
+/** Plot the city view should pan to on the next render (tutorial GO, alerts). */
+let centerCityOn: string | null = null;
+let cityDragged = false;
+
+function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
+  const btn = city.querySelector<HTMLElement>(`[data-act="selplot"][data-v="${plotId}"]`);
+  if (!btn) return;
+  const r = btn.getBoundingClientRect(), c = city.getBoundingClientRect();
+  const left = city.scrollLeft + r.left - c.left + r.width / 2 - city.clientWidth / 2;
+  const top = city.scrollTop + r.top - c.top + r.height / 2 - city.clientHeight * 0.45;
+  city.scrollTo({ left, top, behavior: smooth ? 'smooth' : 'auto' });
+}
+
 function render() {
-  const scrollY = window.scrollY;
   const stripX = app.querySelector('.hs-strip')?.scrollLeft;
+  app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => scrollMemo.set(el.dataset.keep!, { l: el.scrollLeft, t: el.scrollTop }));
   popQueuedOffer();
+  const badges = badgeCounts();
   let main = '';
   switch (ui.tab) {
-    case 'base': main = baseView(state, ui); break;
+    case 'base': main = baseView(state, ui, badges); break;
     case 'quests': main = questsView(state, ui); break;
-    case 'events': main = eventsView(state); break;
+    case 'events': main = eventsView(state, ui); break;
     case 'expedition': main = expeditionView(state, ui); break;
     case 'heroes': main = heroesView(state, ui); break;
     case 'barracks': main = barracksView(state, ui); break;
-    case 'research': main = researchView(state); break;
+    case 'research': main = researchView(state, ui); break;
     case 'map': main = mapView(state, ui); break;
     case 'alliance': main = allianceView(state, ui); break;
     case 'raids': main = raidsView(state, ui); break;
@@ -181,9 +201,19 @@ function render() {
   const focused = document.activeElement as HTMLInputElement | null;
   const focusKey = focused?.dataset?.input && focused.type === 'text' ? focused.dataset.input : null;
   const caret = focusKey ? [focused!.selectionStart, focused!.selectionEnd] as const : null;
-  app.innerHTML = `${topbar(state, ui)}${banners(state, ui)}${tabs(state, ui, badgeCounts())}<div class="layout${ui.tab === 'heroes' ? ' full' : ''}"><main class="main">${main}</main>${ui.tab === 'heroes' ? '' : side(state)}</div>${modalHtml(state, ui, shop)}`;
+  const withQueues = ui.tab === 'base' || ui.tab === 'map';
+  app.innerHTML = `${hudTop(state, ui)}
+    <div class="screen-wrap tab-${ui.tab}"><main class="screen screen-${ui.tab}">${main}</main>
+      ${alertRail(state, ui)}${ui.sheet && ui.tab === 'base' ? '' : questPill(state, ui)}${withQueues ? queuesDrawer(state, ui) : ''}</div>
+    ${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
   tintWarmEmoji(app);
-  window.scrollTo(0, scrollY);
+  app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => {
+    const m = scrollMemo.get(el.dataset.keep!);
+    if (el.dataset.keep === 'city') {
+      if (!m || centerCityOn) { centerCity(el, centerCityOn ?? 'p_obelisk', !!m); centerCityOn = null; return; }
+    }
+    if (m) { el.scrollLeft = m.l; el.scrollTop = m.t; }
+  });
   const strip = app.querySelector<HTMLElement>('.hs-strip');
   if (strip) {
     if (stripX != null) strip.scrollLeft = stripX;
@@ -198,9 +228,28 @@ function render() {
   mountSeaMap(state);
 }
 
+// Mouse drag pans the city view (touch already pans it natively); a drag never counts as a tap on a building.
+let cityPan: { x: number; y: number; l: number; t: number; el: HTMLElement } | null = null;
+app.addEventListener('pointerdown', (ev) => {
+  cityDragged = false;
+  const city = (ev.target as HTMLElement).closest<HTMLElement>('.city');
+  if (!city || ev.pointerType !== 'mouse' || ev.button !== 0) return;
+  cityPan = { x: ev.clientX, y: ev.clientY, l: city.scrollLeft, t: city.scrollTop, el: city };
+});
+window.addEventListener('pointermove', (ev) => {
+  if (!cityPan) return;
+  const dx = ev.clientX - cityPan.x, dy = ev.clientY - cityPan.y;
+  if (!cityDragged && Math.hypot(dx, dy) < 6) return;
+  cityDragged = true;
+  cityPan.el.classList.add('dragging');
+  cityPan.el.scrollLeft = cityPan.l - dx; cityPan.el.scrollTop = cityPan.t - dy;
+});
+window.addEventListener('pointerup', () => { cityPan?.el.classList.remove('dragging'); cityPan = null; });
+
 function refreshLive() {
-  document.querySelectorAll<HTMLElement>('[data-res]').forEach((el) => { el.textContent = fmtNum(state.resources[el.dataset.res as keyof GameState['resources']]); });
+  document.querySelectorAll<HTMLElement>('[data-res]').forEach((el) => { const v = state.resources[el.dataset.res as keyof GameState['resources']]; el.textContent = el.dataset.compact != null ? fmtCompact(v) : fmtNum(v); });
   document.querySelectorAll<HTMLElement>('[data-stamina]').forEach((el) => { el.textContent = String(Math.floor(state.stamina)); });
+  document.querySelectorAll<HTMLElement>('[data-charge]').forEach((el) => { el.textContent = String(Math.floor(state.charge)); });
   document.querySelectorAll<HTMLElement>('[data-until]').forEach((el) => { el.textContent = fmtTime(Math.max(0, Number(el.dataset.until) - state.now) / 1000); });
   document.querySelectorAll<HTMLElement>('[data-bar]').forEach((el) => {
     const [a, b] = el.dataset.bar!.split(',').map(Number);
@@ -233,18 +282,27 @@ app.addEventListener('click', async (ev) => {
   const SFX: Record<string, Sfx> = { build: 'build', buildnew: 'build', research: 'build', train: 'build', claimquest: 'claim', chapterchest: 'complete', claimdaily: 'claim', dailymilestone: 'claim', claimlogin: 'claim', supply: 'claim', eventclaim: 'claim', claimidle: 'claim', claimcard: 'claim', passclaim: 'claim', beaconfree: 'claim' };
   play(SFX[act] ?? 'click');
   switch (act) {
-    case 'tab': ui.tab = v as Tab; window.scrollTo(0, 0); if (v === 'alliance') { void refreshBoard(); void loadAlliances().then(loadChat); } if (v === 'raids') void loadTargets(); break;
+    case 'tab': ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'alliance') { void refreshBoard(); void loadAlliances().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
     case 'skip': if (ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
-    case 'selplot': ui.selectedPlot = v; break;
-    case 'selplotgo': ui.tab = 'base'; if (PLOT_BY_ID[v]) ui.selectedPlot = v; break;
+    case 'selplot': if (cityDragged) break; ui.selectedPlot = v; ui.sheet = true; ui.queuesOpen = false; break;
+    case 'selplotgo': ui.tab = 'base'; if (PLOT_BY_ID[v]) { ui.selectedPlot = v; ui.sheet = true; } centerCityOn = PLOT_BY_ID[v] ? v : null; break;
+    case 'closesheet': ui.sheet = false; break;
+    case 'queues': ui.queuesOpen = !ui.queuesOpen; break;
+    case 'motd': ui.motdOpen = !ui.motdOpen; break;
+    case 'mappanel': ui.mapPanel = v === 'hunts' ? 'hunts' : null; if (v) ui.selectedTile = null; break;
+    case 'questgo': {
+      const st = P.TUTORIAL[state.tutorial.step];
+      if (st) { ui.tab = st.tab as Tab; ui.queuesOpen = false; ui.mapPanel = null; forgetPaneScroll(); if (st.target.startsWith('build-')) { ui.selectedPlot = st.target.slice(6); ui.sheet = true; centerCityOn = ui.selectedPlot; } else ui.sheet = false; }
+      break;
+    }
     case 'build': result(await exec('build', v)); break;
     case 'buildnew': result(await exec('buildnew', v, el.dataset.b)); break;
     case 'preview': ui.modal = { kind: 'preview' }; break;
     case 'settings': ui.modal = { kind: 'settings', canInstall: !!installPrompt }; break;
     case 'install': if (installPrompt) { void installPrompt.prompt(); installPrompt = null; ui.modal = null; } break;
     case 'closemodal': if (ui.modal?.kind === 'intro' && sync) void exec('intro'); ui.modal = null; break;
-    case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_obelisk'; break;
+    case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_obelisk'; ui.sheet = true; centerCityOn = 'p_obelisk'; break;
     case 'openoffer': ui.modal = { kind: 'offer', id: v }; break;
     case 'odds': ui.modal = { kind: 'odds' }; break;
     case 'beacon': ui.modal = { kind: 'beacon' }; break;
@@ -302,7 +360,7 @@ app.addEventListener('click', async (ev) => {
     case 'claimidle': if ((await exec('claimidle')).ok) toast('Idle loot collected'); break;
     case 'arena': battle(await exec('arena', Number(v))); break;
     case 'board': ui.board = v as Board; void refreshBoard(); break;
-    case 'seltile': ui.selectedTile = v; break;
+    case 'seltile': ui.selectedTile = v || null; if (v) ui.mapPanel = null; break;
     case 'monster': await launch({ type: 'monster', id: v }); break;
     case 'attacktile': await launch({ type: 'tile', id: v }); break;
     case 'seltarget': ui.selectedTarget = v; break;

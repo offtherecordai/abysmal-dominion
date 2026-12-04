@@ -8,7 +8,7 @@ import { TROOPS, TROOP_CLASSES, TROOP_TIERS, squadSize, type Squad } from '../da
 import * as A from '../core/actions';
 import { armyPower, type BattleReport } from '../core/combat';
 import * as E from '../core/economy';
-import { fmtClock, fmtEta, fmtNum, fmtTime } from '../core/format';
+import { fmtClock, fmtCompact, fmtEta, fmtNum, fmtTime } from '../core/format';
 import { GEAR_FORGE_COST, gearEnhanceCost, gearStarCost, gearStats, heroLevelCap, heroLevelCost, heroPower, heroStats, isRecruited, starUpCost } from '../core/heroes';
 import * as P from '../core/progress';
 import { leaderboard, type Board } from '../core/social';
@@ -21,7 +21,7 @@ import { PASS_LEVELS, PASS_TRACK, XP_PER_LEVEL, passLevel } from '../monetizatio
 import { purchasesRemaining, skuGrants, type StoreService } from '../monetization/store';
 import { valuePct } from '../monetization/valuation';
 import { VIP_TIERS, nextVipTier, vipLevel, vipPerks } from '../monetization/vip';
-import { domeScene } from './dome';
+import { artThumb, domeScene } from './dome';
 import { seaMapHtml } from './seamap';
 import * as V from '../core/pvp';
 import * as I from '../core/intel';
@@ -32,11 +32,6 @@ import { activeMotd, pendingMail } from '../platform/liveops';
 import { CRY, costHtml, esc, priceHtml, sprite, stars } from './html';
 
 export type Tab = 'base' | 'quests' | 'events' | 'expedition' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'alliance' | 'store';
-export const TABS: { id: Tab; label: string }[] = [
-  { id: 'base', label: 'Dominion' }, { id: 'quests', label: 'Quests' }, { id: 'events', label: 'Events' }, { id: 'expedition', label: 'Expedition' },
-  { id: 'heroes', label: 'Heroes' }, { id: 'barracks', label: 'Barracks' }, { id: 'research', label: 'Archive' }, { id: 'map', label: 'Trench Map' }, { id: 'raids', label: 'Raids' },
-  { id: 'alliance', label: 'Covenant & Ranks' }, { id: 'store', label: 'Store' },
-];
 
 export type Modal =
   | { kind: 'offer'; id: string } | { kind: 'preview' } | { kind: 'report' } | { kind: 'recruit'; results: { name: string; rarity: string; dup: boolean; shards: number; pity: boolean; sprite: string }[] }
@@ -49,6 +44,8 @@ export interface UiState {
   net: NetUi | null;
   /** Text-field drafts (commander name, alliance form, chat). */
   forms: { rename: string; alliName: string; alliTag: string; chat: string };
+  /** Locked-viewport overlays: the Queues drawer, the MOTD bubble, the Dominion building sheet and the Trench Map hunts sheet. */
+  queuesOpen?: boolean; motdOpen?: boolean; sheet?: boolean; mapPanel?: 'hunts' | null;
 }
 export interface LiveRow { rank: number; name: string; value: number; you: boolean }
 export interface RealTarget { id: string; name: string; obelisk: number; power: number; protected: boolean; alliance: string | null; inRange: boolean; travelSec: number }
@@ -91,59 +88,87 @@ const chips = (gs: Grant[]) => `<div class="chips">${gs.map((g) => `<span>${gran
 const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
 const tutClass = (ui: UiState, s: GameState, key: string) => (!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.target === key && ui.tab === P.TUTORIAL[s.tutorial.step]?.tab ? ' tut-target' : '');
 
-// ---------------- Chrome ----------------
-export function topbar(s: GameState, ui: UiState): string {
-  const prod = E.productionPerHour(s), cap = E.storageCap(s), th = E.thermal(s);
-  const res = RESOURCE_IDS.map((r) => `<div class="res ${s.resources[r] >= cap ? 'cap' : ''} ${prod[r] < 0 ? 'neg' : ''}" title="${RESOURCES[r].name} — cap ${fmtNum(cap)}">
-    <i style="background:var(--${r})"></i><b data-res="${r}">${fmtNum(s.resources[r])}</b><span class="rate">${prod[r] >= 0 ? '+' : ''}${fmtNum(prod[r])}/h</span></div>`).join('');
-  const integ = Math.round(s.thermal.integrity);
-  return `<header class="topbar">
-    <div class="brand"><img src="${sprite('obelisk')}" alt=""><div>Abysmal Dominion<small>${esc(E.domeTier(s).name)}</small></div></div>
-    <div class="res-row">${res}
-      <div class="res" title="Crystals"><i class="cry-res"></i><b>${fmtNum(s.gems)}</b></div>
-      <div class="res" title="Stamina — 1 per 3 min"><span>⚡</span><b data-stamina>${Math.floor(s.stamina)}</b><span class="rate">/${E.staminaCap(s)}</span></div>
-      <div class="res" title="Universal speed-ups"><span>⏱</span><b>${fmtTime(s.speedupMinutes * 60)}</b></div>
-      <div class="res thermo ${th.balance < 0 ? 'cold' : ''}" title="Heat vs. cold/pressure demand · Dome integrity">
-        <span>🔥</span><b>${th.heat}/${th.demand}</b><span class="ibar"><span style="width:${integ}%;background:${integ > 70 ? 'var(--ok)' : integ > 40 ? 'var(--warn)' : 'var(--danger)'}"></span></span><span class="rate">${integ}%</span></div>
-    </div>
-    ${V.protectedNow(s) ? `<span class="pill shield" title="${V.inPeace(s) && !V.shielded(s) ? 'Newcomer peace' : 'Dome shield'}">🛡 <span data-until="${Math.max(s.pvp.shieldUntil, s.pvp.peaceUntil)}">${fmtTime((Math.max(s.pvp.shieldUntil, s.pvp.peaceUntil) - s.now) / 1000)}</span></span>` : ''}
-    <span class="pill vip" title="VIP level">VIP ${vipLevel(s.vipPoints)}</span>
-    <span class="pill" title="Total power">⚔ ${fmtNum(A.totalPower(s))}</span>
-    ${ui.net ? `<span class="pill net ${ui.net.status}" title="Game server: ${ui.net.status}">${ui.net.status === 'online' ? '● Online' : ui.net.status === 'offline' ? '○ Offline' : '◌ Connecting'}</span>` : ''}
-    <button class="pill gear" data-act="settings" title="Settings" aria-label="Settings">⚙</button>
-    ${ui.dev ? `<div class="devclock">dev ${[1, 60, 600].map((x) => `<button data-act="timescale" data-v="${x}" class="${ui.timeScale === x ? 'on' : ''}">×${x}</button>`).join('')}<button data-act="skip" data-v="3600">+1h</button></div>` : ''}
+// ---------------- Chrome: locked mobile viewport ----------------
+/** The six tabs on the fixed bottom dock. Barracks, Archive, Expedition, Raids and the Store open from the Dominion screen. */
+export const DOCK_TABS: Tab[] = ['base', 'heroes', 'map', 'quests', 'alliance', 'events'];
+const DOCK_ICON: Record<string, string> = {
+  base: '<path d="M3 19h18M5 19v-5a7 7 0 0 1 14 0v5M12 7V4M9 19v-3h6v3"/>',
+  heroes: '<path d="M12 3a5 5 0 0 1 5 5v2H7V8a5 5 0 0 1 5-5zM7 10l1 4h8l1-4M6 21c0-3 3-5 6-5s6 2 6 5"/>',
+  map: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>',
+  quests: '<path d="M7 3h10v18H7z"/><path d="M10 8h4M10 12h4M10 16h2"/><path d="M4 6l1.5 1.5L8 5"/>',
+  alliance: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  events: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+};
+const dockLabel = (tab: Tab) => t(`tab.${tab}` as Parameters<typeof t>[0]).split(/\s(?:&|y|e|und)\s/)[0];
+
+export function hudTop(s: GameState, ui: UiState): string {
+  const prod = E.productionPerHour(s), cap = E.storageCap(s);
+  const order = ['ventgas', 'obsidian', 'orichalcum', 'rations'] as const;
+  const res = order.map((r) => `<div class="hr r-${r}${s.resources[r] >= cap ? ' cap' : ''}${prod[r] < 0 ? ' neg' : ''}" title="${RESOURCES[r].name}: ${prod[r] >= 0 ? '+' : ''}${fmtNum(prod[r])}/h · cap ${fmtNum(cap)}">
+    <i class="hr-dot" style="background:var(--${r})"></i><b data-res="${r}" data-compact>${fmtCompact(s.resources[r])}</b><small>${RESOURCES[r].short}</small></div>`).join('');
+  const prot = V.protectedNow(s);
+  const net = ui.net ? ` net-${ui.net.status}` : '';
+  return `<header class="hud-top">
+    <button class="hp-power" data-act="tab" data-v="alliance" title="Total power · VIP ${vipLevel(s.vipPoints)}${prot ? ' · protected' : ''}">
+      <span class="hp-ava"><img src="${sprite('obelisk')}" alt=""><i>V${vipLevel(s.vipPoints)}</i>${prot ? '<em class="hp-shield" aria-label="Protected">🛡</em>' : ''}</span>
+      <span class="hp-num"><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span></button>
+    <div class="hr cry-hr" title="Crystals: ${fmtNum(s.gems)}"><i class="cry-res"></i><b>${fmtCompact(s.gems)}</b></div>
+    ${res}
+    <button class="hr charge-hr" data-act="batteryprompt" title="Searchlight Charge: +1 every 5 minutes. Tap to recharge."><i class="ch-ico" aria-hidden="true"></i><b data-charge>${Math.floor(s.charge)}</b><small>/${E.chargeCap(s)}</small></button>
+    <div class="hr wide-only" title="Stamina: 1 per 3 min"><span aria-hidden="true">⚡</span><b data-stamina>${Math.floor(s.stamina)}</b><small>/${E.staminaCap(s)}</small></div>
+    <button class="hud-gear${net}" data-act="settings" title="Settings${ui.net ? ` · server ${ui.net.status}` : ''}" aria-label="Settings">⚙</button>
   </header>`;
 }
 
-export function banners(s: GameState, ui: UiState): string {
+/** Compact alert icons on the right edge of the screen: surges, raids and limited offers (these replace the old stacked banners). */
+export function alertRail(s: GameState, ui: UiState): string {
   const out: string[] = [];
   const sg = E.surgeAt(s), th = E.thermal(s);
-  if (sg) out.push(`<div class="banner ${sg.active ? 'danger' : 'warn'}"><b>${sg.active ? '⚠' : '❄'} ${esc(sg.name)}</b>
-    ${sg.active ? `hitting the dome — ends in <b data-until="${sg.endAt}">${fmtTime((sg.endAt - s.now) / 1000)}</b>. Heat ${th.heat} vs demand ${th.demand}.` : `arrives in <b data-until="${sg.startAt}">${fmtTime((sg.startAt - s.now) / 1000)}</b> (demand ×${sg.intensity.toFixed(2)}).`}
-    ${th.balance < 0 ? '<span class="grow">Integrity is dropping — upgrade the Obelisk or Furnace!</span>' : '<span class="grow">Heat is holding.</span>'}
-    <button class="btn sm" data-act="selplotgo" data-v="p_furnace">Boost heat</button></div>`);
-  else if (s.thermal.gasOut) out.push(`<div class="banner danger"><b>Vent-Gas depleted!</b> The Obelisk is sputtering at 25% heat. <span class="grow"></span><button class="btn sm" data-act="selplotgo" data-v="o2">Upgrade Vent-Gas Rig</button></div>`);
-  const motd = activeMotd(s);
-  if (motd) out.push(`<div class="banner motd"><b>📣</b> ${esc(motd)}</div>`);
+  if (sg) out.push(`<button class="al-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_furnace" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'} · heat ${th.heat} vs demand ${th.demand}${th.balance < 0 ? ' · integrity dropping: upgrade the Magma Core or Magma Furnace' : ''}">
+    <span class="al-ico" aria-hidden="true">❄</span><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b><small>${sg.active ? 'Surge' : 'Cold'}</small></button>`);
+  else if (s.thermal.gasOut) out.push(`<button class="al-chip danger" data-act="selplotgo" data-v="o2" title="Vent-Gas depleted: the Magma Core runs at 25% heat. Upgrade the Vent-Gas Rig."><span class="al-ico" aria-hidden="true">⚠</span><b>GAS</b><small>Empty</small></button>`);
   const inc = s.pvp.incoming;
-  if (inc && inc.arriveAt > s.now) out.push(`<div class="banner danger"><b>⚔ Incoming raid</b> ${esc(inc.attacker)} [${esc(inc.alliance)}] arrives in <b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b> · est. power ${fmtNum(armyPower(inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))} vs your garrison ${fmtNum(A.homePower(s))}.
-    <span class="grow"></span>${V.protectedNow(s) ? '<span>🛡 Shield up</span>' : '<button class="btn sm" data-act="buy" data-v="shield_8h">🛡 Shield 8h (400 <i class="cry" aria-hidden="true"></i>)</button><button class="btn sm ghost" data-act="tab" data-v="raids">Defend</button>'}</div>`);
+  if (inc && inc.arriveAt > s.now) out.push(`<button class="al-chip danger" data-act="tab" data-v="raids" title="Incoming raid: ${esc(inc.attacker)} [${esc(inc.alliance)}] · est. power ${fmtNum(armyPower(inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))} vs garrison ${fmtNum(A.homePower(s))}"><span class="al-ico" aria-hidden="true">⚔</span><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b><small>Raid</small></button>`);
   for (const r of s.pvp.realIncoming ?? []) {
     if (r.arriveAt <= s.now) continue;
-    out.push(`<div class="banner danger"><b>⚔ Player raid incoming</b> ${esc(r.attackerName)} · ${fmtNum(r.troops)} troops · arrives in <b data-until="${r.arriveAt}">${fmtTime((r.arriveAt - s.now) / 1000)}</b> vs your garrison ${fmtNum(A.homePower(s))}.
-    <span class="grow"></span>${V.protectedNow(s) ? '<span>🛡 Shield up</span>' : '<button class="btn sm" data-act="buy" data-v="shield_8h">🛡 Shield 8h (400 <i class="cry" aria-hidden="true"></i>)</button><button class="btn sm ghost" data-act="tab" data-v="raids">Defend</button>'}</div>`);
+    out.push(`<button class="al-chip danger" data-act="tab" data-v="raids" title="Player raid: ${esc(r.attackerName)} · ${fmtNum(r.troops)} troops"><span class="al-ico" aria-hidden="true">⚔</span><b data-until="${r.arriveAt}">${fmtTime((r.arriveAt - s.now) / 1000)}</b><small>Raid</small></button>`);
   }
-  const offers = activeOffers(s);
-  if (offers.length) out.push(`<div class="offer-strip">${offers.slice(-4).map((o) => `<button class="offer-chip" data-act="openoffer" data-v="${o.id}"><span class="val">${o.valuePct}%</span>${esc(o.title)}<b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></button>`).join('')}</div>`);
-  if (!s.tutorial.done) {
-    const st = P.TUTORIAL[s.tutorial.step];
-    if (st) out.push(`<div class="banner tut"><b>Step ${s.tutorial.step + 1}/${P.TUTORIAL.length}</b> ${esc(st.text)}<span class="grow"></span>${ui.tab !== st.tab ? `<button class="btn sm glow" data-act="tab" data-v="${st.tab}">Go ➜</button>` : ''}</div>`);
-  }
-  return out.join('');
+  for (const o of activeOffers(s).slice(-3)) out.push(`<button class="al-chip offer" data-act="openoffer" data-v="${o.id}" title="${esc(o.title)}"><span class="al-ico">${o.valuePct}%</span><b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b><small>Offer</small></button>`);
+  const dev = ui.dev ? `<div class="devclock dev-float">${[1, 60, 600].map((x) => `<button data-act="timescale" data-v="${x}" class="${ui.timeScale === x ? 'on' : ''}">×${x}</button>`).join('')}<button data-act="skip" data-v="3600">+1h</button></div>` : '';
+  return (out.length ? `<div class="alert-rail">${out.join('')}</div>` : '') + dev;
 }
 
-export function tabs(s: GameState, ui: UiState, b: Record<string, number>) {
-  return `<nav class="tabs">${TABS.map((tb) => `<button data-act="tab" data-v="${tb.id}" class="${ui.tab === tb.id ? 'active' : ''}${!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.tab === tb.id && ui.tab !== tb.id ? ' tut-target' : ''}">${t(`tab.${tb.id}` as Parameters<typeof t>[0])}${dot(b[tb.id] ?? 0)}</button>`).join('')}</nav>`;
+/** The floating Quest Tracker: the tutorial step, else the next chapter quest. The MOTD folds into its 📣 button. */
+export function questPill(s: GameState, ui: UiState): string {
+  let label = '', text = '', title = '', btn = '';
+  const st = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step] : undefined;
+  if (st) {
+    label = `Step ${s.tutorial.step + 1}/${P.TUTORIAL.length}`; text = st.short; title = st.text;
+    btn = `<button class="qp-go" data-act="questgo">GO <span aria-hidden="true">➜</span></button>`;
+  } else {
+    const ch = P.currentChapter(s);
+    const q = ch?.quests.find((x) => !s.quests.claimed.includes(x.id));
+    if (ch && q) {
+      const [a, b] = P.questProgress(s, q), done = a >= b;
+      label = `Ch ${ch.n}`; text = q.text; title = `${ch.title}: ${q.text} (${fmtNum(Math.min(a, b))}/${fmtNum(b)})`;
+      btn = done ? `<button class="qp-go claim" data-act="claimquest" data-v="${q.id}">CLAIM</button>` : `<button class="qp-go" data-act="tab" data-v="quests">${fmtNum(Math.min(a, b))}/${fmtNum(b)} <span aria-hidden="true">➜</span></button>`;
+    } else if (ch && P.chapterChestReady(s)) {
+      label = `Ch ${ch.n}`; text = 'Chapter Chest ready'; title = text;
+      btn = `<button class="qp-go claim" data-act="chapterchest">OPEN</button>`;
+    }
+  }
+  const motd = activeMotd(s);
+  if (!text && !motd) return '';
+  const bubble = motd && ui.motdOpen ? `<button class="qp-motd-bubble" data-act="motd" title="Close">${esc(motd)}</button>` : '';
+  return `<div class="quest-pill">${bubble}<div class="qp-row">
+    ${motd ? `<button class="qp-motd${ui.motdOpen ? ' on' : ''}" data-act="motd" title="Message of the day" aria-label="Message of the day">📣</button>` : ''}
+    ${text ? `<span class="qp-text" title="${esc(title)}"><b>${label}:</b> ${esc(text)}</span>${btn}` : ''}</div></div>`;
+}
+
+export function bottomDock(s: GameState, ui: UiState, b: Record<string, number>): string {
+  const tut = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.tab : undefined;
+  return `<nav class="dock">${DOCK_TABS.map((tb) => `<button data-act="tab" data-v="${tb}" class="${ui.tab === tb ? 'active' : ''}${tut === tb && ui.tab !== tb ? ' tut-target' : ''}">
+    <svg viewBox="0 0 24 24" aria-hidden="true">${DOCK_ICON[tb]}</svg><span>${esc(dockLabel(tb))}</span>${dot(b[tb] ?? 0)}</button>`).join('')}</nav>`;
 }
 
 function queueBox(s: GameState, q: QueueItem, label: string) {
@@ -157,7 +182,23 @@ function queueBox(s: GameState, q: QueueItem, label: string) {
       <button class="btn sm" data-act="gemfinish" data-v="${q.id}"><i class="cry" aria-hidden="true"></i> ${A.gemsToFinish(left / 1000)}</button></div></div>`;
 }
 
-export function side(s: GameState): string {
+/** Busy / total across builders, the Archive, the Barracks and march queues. */
+export function queueCounts(s: GameState) {
+  const marches = s.marches.filter((m) => m.returnAt > s.now).length;
+  const busy = s.queues.build.length + (s.queues.research ? 1 : 0) + (s.queues.train ? 1 : 0) + marches;
+  return { busy, total: A.builderSlots(s) + 2 + A.marchSlots(s) };
+}
+
+/** The drawer only slides in when it opens, not on every re-render. */
+let drawerShown = false;
+/** Floating "Queues (n/m)" button on the left edge and its slide-out drawer (Dominion and Trench Map only). */
+export function queuesDrawer(s: GameState, ui: UiState): string {
+  const { busy, total } = queueCounts(s);
+  const idle = s.queues.build.length < A.builderSlots(s);
+  const fab = `<button class="q-fab${ui.queuesOpen ? ' on' : ''}" data-act="queues" title="Builders, research, training and marches"><span class="q-ico" aria-hidden="true">⚒</span><span>Queues</span><b>(${busy}/${total})</b>${idle ? '<i class="q-idle" title="A builder is idle"></i>' : ''}</button>`;
+  if (!ui.queuesOpen) { drawerShown = false; return fab; }
+  const enter = drawerShown ? '' : ' enter';
+  drawerShown = true;
   const builds = s.queues.build.map((q) => queueBox(s, q, `🔨 ${BUILDINGS[q.building!].name} → ${q.amount}`));
   const slots = A.builderSlots(s);
   for (let i = builds.length; i < slots; i++) builds.push(`<div class="slot-empty">Builder ${i + 1} idle</div>`);
@@ -171,54 +212,95 @@ export function side(s: GameState): string {
     const sub = !out ? 'map_sub_salvage' : m.target.type === 'monster' ? 'map_sub_recon' : 'map_sub_breach';
     return `<div class="queue"><div class="row"><span class="march-name"><img class="march-sub" src="${sprite(sub)}" alt="">${out ? '' : '⟲ '}${esc(name)}</span><b data-until="${at}">${fmtTime((at - s.now) / 1000)}</b></div><div class="bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div></div>`;
   }).join('') || `<div class="slot-empty">No marches (${A.marchSlots(s)} queues)</div>`;
-  return `<aside class="side">
-    <div class="card"><h3>Builders ${s.queues.build.length}/${slots}</h3>${builds.join('')}</div>
-    <div class="card"><h3>Research</h3>${rq}</div>
-    <div class="card"><h3>Training</h3>${tq}</div>
-    <div class="card"><h3>Marches</h3>${marches}</div>
-    <div class="card"><h3>Dispatches</h3><div class="log">${s.log.slice(0, 18).map((l) => `<div>${esc(l.text)}</div>`).join('')}</div></div>
+  return `${fab}<div class="q-scrim" data-act="queues" aria-hidden="true"></div>
+  <aside class="q-drawer${enter}" aria-label="Queues">
+    <header class="q-head"><b>Queues</b><span class="meta">${busy}/${total} busy</span><button class="q-close" data-act="queues" aria-label="Close">✕</button></header>
+    <div class="q-body" data-keep="queues">
+      <section><h4>Builders ${s.queues.build.length}/${slots}</h4>${builds.join('')}</section>
+      <section><h4>Research</h4>${rq}</section>
+      <section><h4>Training</h4>${tq}</section>
+      <section><h4>Marches</h4>${marches}</section>
+      <section><h4>Dispatches</h4><div class="log">${s.log.slice(0, 12).map((l) => `<div>${esc(l.text)}</div>`).join('')}</div></section>
+    </div>
   </aside>`;
 }
 
+/** Pinned header plus an internally scrolling body: the only thing that scrolls on list screens. */
+function pane(ui: UiState, title: string, sub: string, body: string, extra = ''): string {
+  const back = DOCK_TABS.includes(ui.tab) ? '' : `<button class="ph-back" data-act="tab" data-v="base" title="Back to your Dominion" aria-label="Back">«</button>`;
+  return `<div class="pane"><header class="pane-head">${back}<div class="ph-t"><h2>${title}</h2>${sub ? `<p class="sub" title="${esc(sub.replace(/<[^>]+>/g, ''))}">${sub}</p>` : ''}</div>${extra}</header>
+    <div class="pane-body" data-keep="pane">${body}</div></div>`;
+}
+
 // ---------------- Dominion (dome base) ----------------
-export function baseView(s: GameState, ui: UiState): string {
+/** Buildings that open their own screen from the building sheet. */
+const BUILDING_SCREEN: Partial<Record<string, { tab: Tab; label: string }>> = {
+  barracks: { tab: 'barracks', label: 'Train Troops' }, archive: { tab: 'research', label: 'Open Archive' },
+  subdock: { tab: 'expedition', label: 'Expedition' }, hall: { tab: 'alliance', label: 'Covenant' }, relicbeacon: { tab: 'heroes', label: 'Heroes' },
+};
+/** The building sheet only slides up when it opens or the building changes. */
+let sheetShown = '';
+
+function buildingSheet(s: GameState, ui: UiState): string {
+  if (!ui.sheet) { sheetShown = ''; return ''; }
+  const pl = PLOT_BY_ID[ui.selectedPlot], st = s.plots[ui.selectedPlot];
+  if (!pl || !st) return '';
+  const enter = sheetShown === pl.id ? '' : ' enter';
+  sheetShown = pl.id;
+  const b = st.building ?? pl.fixed;
+  const close = `<button class="bs-close" data-act="closesheet" aria-label="Close">✕</button>`;
+  let head = '', body = '';
+  if (!b) {
+    const choices = A.openPlotChoices(s);
+    head = `<div class="bs-ico pad">＋</div><div class="bs-title"><h3>Open plot</h3><span class="meta">Choose a structure for this plot</span></div>`;
+    body = `<div class="bs-choices">${choices.map((c) => { const chk = A.buildCheck(s, pl.id, c); return `<div class="bs-choice"><img src="${sprite(BUILDINGS[c].sprite)}" alt=""><b>${esc(BUILDINGS[c].name)}</b>${costHtml(s, E.buildingCost(c, 1))}
+      <button class="btn sm" data-act="buildnew" data-v="${pl.id}" data-b="${c}" ${chk.ok || chk.short ? '' : 'disabled'}>Build</button></div>`; }).join('')}</div>`;
+  } else {
+    const d = BUILDINGS[b], next = st.level + 1, chk = A.buildCheck(s, pl.id);
+    const lv = Math.max(1, st.level);
+    const stats: string[] = [];
+    if (d.produces) stats.push(`<span><small>Output</small><b>${fmtNum(d.produces.perHour * lv * (1 + 0.1 * (lv - 1)))} ${RESOURCES[d.produces.resource].short}/h</b></span>`);
+    if (d.heatPerLevel) stats.push(`<span><small>Heat</small><b>+${d.heatPerLevel * st.level}</b></span><span><small>Gas burn</small><b>${d.gasBurnPerLevel! * st.level}/h</b></span>`);
+    if (d.storagePerLevel) stats.push(`<span><small>Storage</small><b>+${fmtNum(d.storagePerLevel * st.level)}</b></span>`);
+    if (next <= d.maxLevel) stats.push(`<span><small>Upgrade</small><b>${fmtTime(E.buildingTime(s, b, next))}</b></span>`);
+    const busy = s.queues.build.find((q) => q.target === pl.id);
+    const scr = BUILDING_SCREEN[b];
+    const pv = b === 'obelisk' ? A.tierPreview(s) : null;
+    const thumb = artThumb(pl.id);
+    head = `${thumb ? `<span class="bs-ico art" style="${thumb}" aria-hidden="true"></span>` : `<img class="bs-ico holo-ico" src="${sprite(d.sprite)}" alt="">`}<div class="bs-title"><h3>${esc(d.name)}</h3><span class="meta">Level ${st.level} / ${d.maxLevel}${busy ? ` · upgrading <b data-until="${busy.endAt}">${fmtTime((busy.endAt - s.now) / 1000)}</b>` : ''}</span></div>`;
+    body = `<p class="bs-desc">${esc(d.description)}</p>
+      ${stats.length ? `<div class="bs-stats">${stats.join('')}</div>` : ''}
+      ${next <= d.maxLevel ? `<div class="bs-cost">${costHtml(s, E.buildingCost(b, next))}</div>` : ''}
+      <div class="bs-acts">
+        ${next <= d.maxLevel ? `<button class="btn${tutClass(ui, s, `build-${pl.id}`)}" data-act="build" data-v="${pl.id}" ${chk.ok || chk.short || chk.reason === 'All builders busy' ? '' : 'disabled'}>${st.level ? `Upgrade to Lv ${next}` : 'Construct'}</button>` : '<span class="meta">Max level</span>'}
+        ${scr && st.level ? `<button class="btn sapphire" data-act="tab" data-v="${scr.tab}">${scr.label}</button>` : ''}
+        ${pv?.next ? `<button class="btn ghost" data-act="preview" title="Next tier: ${esc(pv.next.name)} at Lv ${pv.next.minObelisk}">✦ Tier Preview</button>` : ''}
+      </div>
+      ${next <= d.maxLevel && !chk.ok ? `<div class="reason">${esc(chk.reason)}</div>` : ''}`;
+  }
+  return `<div class="sheet-scrim" data-act="closesheet" aria-hidden="true"></div>
+    <section class="bsheet${enter}" aria-label="Building"><header class="bs-head">${head}${close}</header><div class="bs-body" data-keep="sheet">${body}</div></section>`;
+}
+
+export function baseView(s: GameState, ui: UiState, badges: Record<string, number> = {}): string {
   const tier = E.domeTier(s);
   const queueTargets = new Set(s.queues.build.map((q) => q.target));
   const upgradable = new Set(A.unlockedPlots(s).filter((p) => s.plots[p.id].building && A.buildCheck(s, p.id).ok).map((p) => p.id));
   const tut = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.target : undefined;
-  const scene = domeScene(s, { tier, skin: s.skins.equipped, selectedPlot: ui.selectedPlot, tutTarget: tut, queueTargets, upgradable });
-  const pl = PLOT_BY_ID[ui.selectedPlot], st = s.plots[ui.selectedPlot];
-  const b = st.building ?? pl.fixed;
-  let detail = '';
-  if (!b) {
-    const choices = A.openPlotChoices(s);
-    detail = `<div class="card"><h3>Open plot</h3><p class="sub">Choose a structure. Open plots can hold producers and extra furnaces.</p>
-      ${choices.map((c) => { const chk = A.buildCheck(s, pl.id, c); return `<div class="choice"><img src="${sprite(BUILDINGS[c].sprite)}" alt=""><div class="grow"><b>${esc(BUILDINGS[c].name)}</b><div class="meta">${esc(BUILDINGS[c].description)}</div>${costHtml(s, E.buildingCost(c, 1))}</div>
-        <button class="btn sm" data-act="buildnew" data-v="${pl.id}" data-b="${c}" ${chk.ok || chk.short ? '' : 'disabled'}>Build</button></div>`; }).join('')}</div>`;
-  } else {
-    const d = BUILDINGS[b], next = st.level + 1, chk = A.buildCheck(s, pl.id);
-    const isOb = b === 'obelisk';
-    const prodLine = d.produces ? `<dt>Output</dt><dd>${fmtNum(d.produces.perHour * Math.max(1, st.level) * (1 + 0.1 * (Math.max(1, st.level) - 1)))} ${RESOURCES[d.produces.resource].short}/h</dd>` : '';
-    const heat = d.heatPerLevel ? `<dt>Heat</dt><dd>+${d.heatPerLevel * st.level} (burns ${d.gasBurnPerLevel! * st.level} GAS/h)</dd>` : '';
-    const pv = A.tierPreview(s);
-    detail = `<div class="card">
-      <div class="row-flex"><img src="${sprite(d.sprite)}" alt="" style="width:76px;height:76px;object-fit:contain"><div><h2 style="font-size:17px">${esc(d.name)}</h2><span class="sub">Level ${st.level} / ${d.maxLevel}</span></div></div>
-      <p class="sub" style="margin-top:8px">${esc(d.description)}</p>
-      <dl class="kv">${prodLine}${heat}${d.storagePerLevel ? `<dt>Storage</dt><dd>+${fmtNum(d.storagePerLevel * st.level)}</dd>` : ''}
-        ${next <= d.maxLevel ? `<dt>Upgrade time</dt><dd>${fmtTime(E.buildingTime(s, b, next))}</dd>` : ''}</dl>
-      ${next <= d.maxLevel ? `<div class="mt">${costHtml(s, E.buildingCost(b, next))}</div>
-        <button class="btn mt${tutClass(ui, s, `build-${pl.id}`)}" style="width:100%" data-act="build" data-v="${pl.id}" ${chk.ok || chk.short || chk.reason === 'All builders busy' ? '' : 'disabled'}>${st.level ? `Upgrade to Lv ${next}` : 'Construct'}</button>
-        ${chk.ok ? '' : `<div class="reason">${esc(chk.reason)}</div>`}` : '<p>Max level.</p>'}
-      ${isOb && pv.next ? `<button class="btn glow mt" style="width:100%" data-act="preview">✦ Next Dome Tier Preview: ${esc(pv.next.name)} <span class="meta">(Lv ${pv.next.minObelisk} · ${pv.newPlots} new plots)</span></button>` : ''}
-    </div>`;
-  }
-  const th = E.thermal(s);
-  const thermal = `<div class="card"><h3>Thermal Survival</h3><dl class="kv"><dt>Heat output</dt><dd>${th.heat}</dd><dt>Cold / pressure demand</dt><dd>${th.demand}${th.surge?.active ? ' (surge!)' : ''}</dd>
-    <dt>Vent-Gas burn</dt><dd>${fmtNum(th.gasBurn)}/h</dd><dt>Dome integrity</dt><dd>${Math.round(s.thermal.integrity)}%${s.thermal.integrity < 70 ? ` · production ×${E.integrityMult(s.thermal.integrity).toFixed(2)}` : ''}</dd>
-    <dt>Next surge</dt><dd>${fmtTime((E.nextSurgeStart(s) - s.now) / 1000)}</dd></dl></div>`;
-  return `<div class="row-flex" style="justify-content:space-between"><div><h2>${esc(tier.name)}</h2><p class="sub">${esc(tier.description)}</p></div>
-    <button class="btn ghost" data-act="preview">✦ Dome Tier Preview</button></div>
-    <div class="base-wrap"><div>${scene}</div><div>${detail}${thermal}</div></div>`;
+  const scene = domeScene(s, { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: tut, queueTargets, upgradable });
+  const th = E.thermal(s), integ = Math.round(s.thermal.integrity);
+  const side = ([['store', '🛒', 'Store'], ['expedition', '⚔', 'Expedition'], ['raids', '🗡', 'Raids'], ['barracks', '⚓', 'Barracks'], ['research', '📜', 'Archive']] as const)
+    .map(([tab, ico, label]) => `<button class="city-btn${!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.tab === tab ? ' tut-target' : ''}" data-act="tab" data-v="${tab}"><span aria-hidden="true">${ico}</span><small>${label}</small>${dot(badges[tab] ?? 0)}</button>`).join('');
+  return `<div class="city-screen">
+    <div class="city-blur" style="background-image:url('${sprite('dome_interior.jpg')}')" aria-hidden="true"></div>
+    <div class="city" data-keep="city">${scene}</div>
+    <div class="city-hud tl">
+      <button class="city-chip tier" data-act="preview" title="${esc(tier.description)}"><b>T${tier.tier}</b><span>${esc(tier.name)}</span><i aria-hidden="true">✦</i></button>
+      <div class="city-chip thermo${th.balance < 0 ? ' cold' : ''}" title="Heat vs. cold/pressure demand · Dome integrity ${integ}% · burning ${fmtNum(th.gasBurn)} GAS/h"><span aria-hidden="true">🔥</span><b>${th.heat}/${th.demand}</b><span class="ibar"><span style="width:${integ}%;background:${integ > 70 ? 'var(--ok)' : integ > 40 ? 'var(--warn)' : 'var(--danger)'}"></span></span><small>${integ}%</small></div>
+    </div>
+    <div class="city-hud r">${side}</div>
+    ${buildingSheet(s, ui)}
+  </div>`;
 }
 
 export function previewModal(s: GameState): string {
@@ -228,10 +310,10 @@ export function previewModal(s: GameState): string {
   const scene = domeScene(s, { tier: n, skin: s.skins.equipped, preview: true });
   const cur = domeScene(s, { tier: pv.current, skin: s.skins.equipped, preview: true, markNew: false });
   return `<h2>Next Dome Tier: ${esc(n.name)}</h2><p class="sub">${esc(n.description)}</p>
-    <div class="preview-grid"><div><div class="meta">NOW · Tier ${pv.current.tier}</div>${cur}</div><div><div class="meta" style="color:var(--glow)">AT OBELISK LV ${n.minObelisk} · Tier ${n.tier}</div>${scene}</div></div>
+    <div class="preview-grid"><div><div class="meta">NOW · Tier ${pv.current.tier}</div>${cur}</div><div><div class="meta" style="color:var(--glow)">AT MAGMA CORE LV ${n.minObelisk} · Tier ${n.tier}</div>${scene}</div></div>
     <div class="row-flex mt"><div class="grow"><div class="chips">${n.features.map((f) => `<span>${esc(f)}</span>`).join('')}</div>
-      <div class="meta mt">Unlocks ${pv.newPlots} plots${pv.newBuildings.length ? `, including: ${pv.newBuildings.map((b) => BUILDINGS[b].name).join(', ')}` : ''}. ${pv.levelsToGo} Obelisk level${pv.levelsToGo === 1 ? '' : 's'} to go.</div></div>
-      <button class="btn" data-act="closemodal-selob">Upgrade Obelisk</button></div>`;
+      <div class="meta mt">Unlocks ${pv.newPlots} plots${pv.newBuildings.length ? `, including: ${pv.newBuildings.map((b) => BUILDINGS[b].name).join(', ')}` : ''}. ${pv.levelsToGo} Magma Core level${pv.levelsToGo === 1 ? '' : 's'} to go.</div></div>
+      <button class="btn" data-act="closemodal-selob">Upgrade Magma Core</button></div>`;
 }
 
 // ---------------- Quests ----------------
@@ -259,12 +341,12 @@ export function questsView(s: GameState, ui: UiState): string {
   const chest = `<div class="card"><h3>Free Supply Drop</h3><div class="row-flex"><span class="grow">${chips(P.supplyChestContents(s))}</span>
     ${P.supplyChestReady(s) ? '<button class="btn glow" data-act="supply">Open free chest</button>' : `<span class="meta">Next in <b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b></span>`}</div></div>`;
   const mail = pendingMail(s).map((m) => `<div class="quest ready"><div class="grow"><b>✉ ${esc(m.title)}</b><div class="meta">${esc(m.body)}</div>${chips(m.grants)}</div><button class="btn sm glow" data-act="claimmail" data-v="${esc(m.id)}">Claim</button></div>`).join('');
-  return `${mail ? `<div class="card"><h3>Mailbox</h3>${mail}</div>` : ''}<h2>Quests & Rewards</h2><p class="sub">Always something to claim. Chapters guide your Dominion; daily activity and streaks reward coming back.</p>
-    <div class="two-col"><div>${chapter}${daily}</div><div>${login}${chest}</div></div>`;
+  return pane(ui, 'Quests & Rewards', 'Chapters guide your Dominion; daily activity and streaks reward coming back.', `${mail ? `<div class="card"><h3>Mailbox</h3>${mail}</div>` : ''}
+    <div class="two-col"><div>${chapter}${daily}</div><div>${login}${chest}</div></div>`);
 }
 
 // ---------------- Events ----------------
-export function eventsView(s: GameState): string {
+export function eventsView(s: GameState, ui: UiState): string {
   const evs = P.eventWindows(s).map((w) => {
     const pts = Math.floor(s.events.points[w.key] ?? 0);
     const claimed = s.events.claimed[w.key] ?? [];
@@ -283,10 +365,10 @@ export function eventsView(s: GameState): string {
       <button class="btn sm" data-act="bounty" data-v="${b.id}" ${done ? 'disabled' : ''}>${done ? '✓ Done' : 'Hunt'}</button></div>`;
   }).join('');
   const th = E.thermal(s), sg = E.surgeAt(s);
-  return `<h2>Events</h2><p class="sub">Timed server events, rotating bounties, and the next thermal surge.</p>
-    <div class="card"><h3>Thermal Forecast</h3><div class="meta">${sg ? `${esc(sg.name)} ${sg.active ? 'ACTIVE' : 'incoming'} — demand ×${sg.intensity.toFixed(2)}` : `Next surge in ${fmtTime((E.nextSurgeStart(s) - s.now) / 1000)}`}. Current heat ${th.heat} vs demand ${th.demand}. Surges come every 6h and grow stronger — keep your Obelisk, furnaces and Thermal Weave research ahead of them.</div></div>
+  return pane(ui, `Events`, `Timed server events, rotating bounties, and the next thermal surge.`, `
+    <div class="card"><h3>Thermal Forecast</h3><div class="meta">${sg ? `${esc(sg.name)} ${sg.active ? 'ACTIVE' : 'incoming'} — demand ×${sg.intensity.toFixed(2)}` : `Next surge in ${fmtTime((E.nextSurgeStart(s) - s.now) / 1000)}`}. Current heat ${th.heat} vs demand ${th.demand}. Surges come every 6h and grow stronger — keep your Magma Core, furnaces and Thermal Weave research ahead of them.</div></div>
     <h3 class="sect">Server Events</h3><div class="grid">${evs}</div>
-    <h3 class="sect">Bounty Board · 8h & 24h rotations</h3><div class="grid">${bounties}</div>${reportCard(s)}`;
+    <h3 class="sect">Bounty Board · 8h & 24h rotations</h3><div class="grid">${bounties}</div>${reportCard(s)}`);
 }
 
 // ---------------- Expedition ----------------
@@ -299,7 +381,7 @@ export function expeditionView(s: GameState, ui: UiState): string {
     const st = expeditionStage(n);
     return `<div class="stage-node ${n <= s.expedition.stage ? 'done' : n === s.expedition.stage + 1 ? 'current' : ''} ${st.boss ? 'boss' : ''}"><b>${n}</b><span>${st.boss ? '☠' : ''}</span></div>`;
   }).join('');
-  return `<h2>Trench Expedition</h2><p class="sub">Push stage by stage through the trench. Bosses every 5 stages. Your army earns idle loot from the deepest stage cleared — even offline.</p>
+  return pane(ui, `Trench Expedition`, `Push stage by stage through the trench. Bosses every 5 stages. Your army earns idle loot from the deepest stage cleared — even offline.`, `
     <div class="stage-path">${stages}</div>
     <div class="two-col"><div class="card"><h3>Stage ${next.stage}: ${esc(next.name)}${next.boss ? ' · BOSS' : ''}</h3>
       <dl class="kv"><dt>Enemy power</dt><dd>${fmtNum(ep)}</dd><dt>Your army</dt><dd style="color:${mine >= ep ? 'var(--ok)' : 'var(--danger)'}">${fmtNum(mine)}</dd><dt>Lead hero</dt><dd>${A.bestHero(s) ? HERO_BY_ID[A.bestHero(s)!].name : '—'}</dd></dl>
@@ -308,7 +390,7 @@ export function expeditionView(s: GameState, ui: UiState): string {
     <div class="card"><h3>Idle Loot · ${idle.hours.toFixed(1)}h / ${IDLE_CAP_HOURS}h</h3><div class="bar"><div style="width:${(idle.hours / IDLE_CAP_HOURS) * 100}%"></div></div>
       ${s.expedition.stage ? chips([{ type: 'resources', bag: idle.bag }]) : '<p class="meta">Clear stage 1 to start earning idle loot.</p>'}
       <button class="btn glow mt" data-act="claimidle" ${s.expedition.stage && idle.hours > 0.01 ? '' : 'disabled'}>Collect</button>
-      <div class="meta mt">${vipPerks(s).autoClaimIdle ? 'VIP auto-collect active.' : 'VIP 4 unlocks auto-collect.'}</div></div></div>${reportCard(s)}`;
+      <div class="meta mt">${vipPerks(s).autoClaimIdle ? 'VIP auto-collect active.' : 'VIP 4 unlocks auto-collect.'}</div></div></div>${reportCard(s)}`);
 }
 
 function reportCard(s: GameState) {
@@ -509,7 +591,7 @@ export function barracksView(s: GameState, ui: UiState): string {
   const tier = E.troopTier(s), mods = A.armyMods(s, null), max = E.maxTrainBatch(s);
   const nextTier = TROOP_TIERS.find((t) => t.tier === tier.tier + 1);
   const w = squadSize(s.wounded);
-  return `<h2>Pressure Barracks</h2><p class="sub">Tier ${tier.tier}${nextTier ? ` · Tier ${nextTier.tier} at Barracks Lv ${nextTier.barracksLevel}` : ''} · batch ${max}. 🛡 Ironclads > 🚀 Sappers > 🎯 Riflemen > 🛡 Ironclads (+50%).</p>
+  return pane(ui, `Pressure Barracks`, `Tier ${tier.tier}${nextTier ? ` · Tier ${nextTier.tier} at Barracks Lv ${nextTier.barracksLevel}` : ''} · batch ${max}. 🛡 Ironclads > 🚀 Sappers > 🎯 Riflemen > 🛡 Ironclads (+50%).`, `
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(290px,1fr))">${TROOP_CLASSES.map((c) => {
       const t = TROOPS[c], n = Math.min(ui.trainCount[c] ?? 10, max);
       return `<div class="tile-card"><div class="row-flex"><img src="${sprite(t.sprite)}" style="width:80px;height:80px;object-fit:contain" alt=""><div><h4>${esc(t.name)}</h4><div class="meta">${t.role} · strong vs ${TROOPS[t.strongVs].name.split(' ').pop()}</div>
@@ -518,17 +600,17 @@ export function barracksView(s: GameState, ui: UiState): string {
         ${costHtml(s, E.trainCost(s, c, n))}<div class="meta">⏱ ${fmtTime(E.trainTime(s, c, n))}</div>
         <button class="btn${tutClass(ui, s, `train-${c}`)}" data-act="train" data-v="${c}" ${s.queues.train ? 'disabled' : ''}>Train ${n}</button></div>`;
     }).join('')}</div>
-    <div class="card mt"><div class="row-flex"><span class="grow">🏥 ${w}/${E.hospitalCap(s)} wounded <span class="meta">· overflow casualties die · capacity grows with Barracks & Habitat</span></span>${costHtml(s, { rations: w * 12, orichalcum: Math.ceil(w * 0.4) })}<button class="btn sm" data-act="heal" ${w ? '' : 'disabled'}>Heal all</button></div></div>`;
+    <div class="card mt"><div class="row-flex"><span class="grow">🏥 ${w}/${E.hospitalCap(s)} wounded <span class="meta">· overflow casualties die · capacity grows with Barracks & Habitat</span></span>${costHtml(s, { rations: w * 12, orichalcum: Math.ceil(w * 0.4) })}<button class="btn sm" data-act="heal" ${w ? '' : 'disabled'}>Heal all</button></div></div>`);
 }
 
 // ---------------- Research ----------------
-export function researchView(s: GameState): string {
-  return `<h2>Tide Archive</h2><p class="sub">Archive Lv ${E.level(s, 'archive')}${E.level(s, 'archive') ? '' : ' — unlocks at Dome Tier 2 (Obelisk Lv 6)'}.</p>
+export function researchView(s: GameState, ui: UiState): string {
+  return pane(ui, `Tide Archive`, `Archive Lv ${E.level(s, 'archive')}${E.level(s, 'archive') ? '' : ' — unlocks at Dome Tier 2 (Magma Core Lv 6)'}.`, `
     ${(['Survival', 'Economy', 'Military'] as const).map((b) => `<h3 class="sect">${b}</h3><div class="grid">${RESEARCH.filter((r) => r.branch === b).map((r) => {
       const lvl = s.research[r.id] ?? 0, next = lvl + 1, chk = A.researchCheck(s, r.id);
       return `<div class="tile-card"><h4>${esc(r.name)} <span class="meta">${lvl}/${r.maxLevel}</span></h4><div class="meta">${esc(r.description)}</div><div class="bar"><div style="width:${(lvl / r.maxLevel) * 100}%"></div></div>
         ${next <= r.maxLevel ? `${costHtml(s, E.researchCost(r.id, next))}<div class="meta">⏱ ${fmtTime(E.researchTime(s, r.id, next))}</div><button class="btn sm" data-act="research" data-v="${r.id}" ${chk.ok || chk.short ? '' : 'disabled'}>Research ${next}</button>${chk.ok ? '' : `<div class="reason">${esc(chk.reason)}</div>`}` : '<span class="meta">Mastered</span>'}</div>`;
-    }).join('')}</div>`).join('')}`;
+    }).join('')}</div>`).join('')}`);
 }
 
 // ---------------- World map ----------------
@@ -630,12 +712,19 @@ export function mapView(s: GameState, ui: UiState): string {
       ${t.kind === 'home' ? `<div class="card mt"><h3>Relocate</h3><p class="meta">Pick an open trench tile for a targeted move, or jump somewhere random.</p><button class="btn sm ghost" data-act="relocate" data-v="">Random relocation · ${V.RELOCATE_RANDOM_GEMS} <i class="cry" aria-hidden="true"></i></button></div>` : ''}
       ${t.kind === 'home' || t.kind === 'trench' ? '' : marchComposer(s, ui, 'attacktile', t.id, chk.ok ? undefined : chk.reason)}`;
   }
-  const alerts = I.intelAlerts(s);
-  return `<div class="map-head"><h2>Trench Map</h2><button class="btn radar-open" data-act="radar" title="Sonar Radar: Intel contacts"><span class="radar-ico" aria-hidden="true"></span>Sonar Radar${alerts ? `<i class="rd-badge">${alerts}</i>` : ''}</button></div><p class="sub">Hunt Leviathans, rally your covenant against Trench Krakens, and capture thermal vents. The abyss is pitch black: nothing shows until you find it. SCAN (10 Charge) lights an aimable beam for 18s; SWEEP (20) sends a 360° pulse that reveals everything nearby. Tap a target while it is revealed. Drag to move, scroll or pinch to zoom.</p>
-    <div class="map-wrap"><div>${sea}
-      <div class="legend">${[{ c: w.playerAlliance.color, n: `[${w.playerAlliance.tag}] you` }, ...w.alliances.map((a) => ({ c: a.color, n: `[${a.tag}] ${a.name}` }))].map((l) => `<span style="--c:${l.c}">${esc(l.n)}</span>`).join('')}</div></div>
-    <div>${detail}</div></div>
-    <h3 class="sect">Leviathans & Trench Kraken Rallies</h3><div class="grid">${monsters}</div>${marchComposer(s, ui, 'noop', '', 'Pick a Leviathan or Kraken above to send this march')}${reportCard(s)}`;
+  const close = `<button class="bs-close" data-act="seltile" data-v="" aria-label="Close">✕</button>`;
+  const tileSheet = ui.selectedTile && (t || pickedIntel || pickedMonster)
+    ? `<section class="bsheet map-sheet" aria-label="Target">${close}<div class="bs-body" data-keep="sheet">${detail}</div></section>` : '';
+  const hunts = ui.mapPanel === 'hunts' ? `<div class="sheet-scrim" data-act="mappanel" data-v="" aria-hidden="true"></div>
+    <section class="bsheet map-sheet" aria-label="Leviathans and Krakens"><header class="bs-head"><div class="bs-title"><h3>Leviathans & Kraken Rallies</h3><span class="meta">Pick a target, then send a march</span></div><button class="bs-close" data-act="mappanel" data-v="" aria-label="Close">✕</button></header>
+    <div class="bs-body" data-keep="sheet"><div class="grid">${monsters}</div>${marchComposer(s, ui, 'noop', '', 'Pick a Leviathan or Kraken above to send this march')}</div></section>` : '';
+  return `<div class="map-screen">${sea}
+    <div class="map-float r">
+      <button class="city-btn" data-act="mappanel" data-v="hunts" title="Leviathans & Trench Kraken rallies"><span aria-hidden="true">🐙</span><small>Hunts</small></button>
+      <button class="city-btn" data-act="tab" data-v="raids" title="Raid other commanders"><span aria-hidden="true">🗡</span><small>Raids</small></button>
+    </div>
+    ${tileSheet}${hunts}
+  </div>`;
 }
 
 // ---------------- Alliance & leaderboards ----------------
@@ -649,14 +738,14 @@ export function allianceView(s: GameState, ui: UiState): string {
       <div class="meta mt">Live server ranking${live.you ? ` · your rank <b>#${live.you.rank}</b>` : ''}</div>` : '';
   const opps = A.arenaOpponents(s);
   const head = ui.net ? realAlliancePanel(s, ui) : `<p class="sub">[${s.world.playerAlliance.tag}] ${s.world.playerAlliance.name} · ${s.world.playerAlliance.members} members · help timers reduce by 1 min or 1% each (up to ${A.maxHelps(s)} helps).</p>`;
-  return `<h2>Covenant & Rankings</h2>${head}
+  return pane(ui, 'Covenant & Rankings', '', `${head}
     <div class="two-col"><div class="card"><h3>Leaderboards</h3>
-      <div class="store-cats">${(['power', 'obelisk', 'arena'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'active' : ''}">${b === 'power' ? 'Global Power' : b === 'obelisk' ? 'Obelisk Level' : 'Arena Rating'}</button>`).join('')}</div>
+      <div class="store-cats">${(['power', 'obelisk', 'arena'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'active' : ''}">${b === 'power' ? 'Global Power' : b === 'obelisk' ? 'Magma Core Level' : 'Arena Rating'}</button>`).join('')}</div>
       ${liveTable || `<table class="board">${rows.map((r) => `<tr class="${(r as { you?: boolean }).you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}</td><td>[${r.alliance}]</td><td>${fmtV(r.value)}</td></tr>`).join('')}</table>
       <div class="meta mt">Your rank: <b>#${lb.yourRank}</b>${lb.nextGap ? ` · ${fmtV(lb.nextGap)} more to pass #${lb.yourRank - 1}` : ''}</div>`}</div>
     <div class="card"><h3>Arena · ${A.arenaAttemptsLeft(s)}/${A.ARENA_DAILY} attempts today</h3><p class="meta">Rating ${s.arena.rating}. Attempts reset daily.</p>
       ${opps.map((o, i) => `<div class="quest"><div class="grow"><b>${esc(o.name)}</b> <span class="meta">rating ${o.rating} · power ${fmtNum(o.power)}</span></div><button class="btn sm" data-act="arena" data-v="${i}" ${A.arenaAttemptsLeft(s) ? '' : 'disabled'}>Fight</button></div>`).join('')}
-      ${reportCard(s)}</div></div>`;
+      ${reportCard(s)}</div></div>`);
 }
 
 /** Server mode: your real alliance (or the list to join / form one) and chat. */
@@ -735,12 +824,12 @@ export function storeView(s: GameState, ui: UiState, store: StoreService): strin
       : sk.source === 'pass' ? '<span class="meta">Season Relic Pass reward</span>' : sk.sku ? `<button class="btn sm" data-act="buy" data-v="${sk.sku}">${store.displayPrice(store.listOffers(s).find((x) => x.sku === sk.sku) ?? ({ price: { kind: 'free' } } as Sku))}</button>` : '';
     return `<div class="tile-card skin">${sw}<h4>${esc(sk.name)}</h4><div class="meta">${esc(sk.description)}</div>${sk.bonus ? `<div class="meta">${esc(sk.bonus)}</div>` : ''}${cta}</div>`;
   }).join('')}</div>` : '';
-  return `<h2>Abyssal Exchange</h2><p class="sub">Mock payment provider — no real charges. Real-money purchases grant VIP points (100/USD).${paidRandomAllowed(s.compliance) ? '' : ' Randomized paid items are hidden in your region.'}</p>
+  return pane(ui, `Abyssal Exchange`, `Mock payment provider — no real charges. Real-money purchases grant VIP points (100/USD).${paidRandomAllowed(s.compliance) ? '' : ' Randomized paid items are hidden in your region.'}`, `
     <div class="store-cats">${cats.map((c) => `<button data-act="storecat" data-v="${c.id}" class="${ui.storeCat === c.id ? 'active' : ''}">${c.n}</button>`).join('')}</div>
     ${show('offers') && offers.length ? `<h3 class="sect">⏳ Limited-time offers</h3><div class="grid">${offers.map((o) => offerCard(s, o, store)).join('')}</div>` : ''}
     ${show('vip') || show('monthly') ? `<div class="two-col">${show('vip') ? vipCard : ''}<div>${show('monthly') ? cards : ''}</div></div>` : ''}
     <div class="grid mt">${skus.map((x) => skuCard(s, x, store)).join('') || ''}</div>
-    ${pass}${skins}`;
+    ${pass}${skins}`);
 }
 
 // ---------------- Modals ----------------
@@ -797,13 +886,13 @@ export function raidsView(s: GameState, ui: UiState): string {
     const sc = V.isScouted(s, t.id);
     const ep = armyPower(t.squad, t.defense);
     return `<button class="hero-card target ${sel?.id === t.id ? 'sel' : ''}" data-act="seltarget" data-v="${t.id}"><div class="tgt-dome t${Math.min(5, Math.ceil(t.obelisk / 5.5))}"></div>
-      <div class="grow"><b>${esc(t.name)}</b> <span class="meta">[${t.alliance}]</span><div class="meta">Obelisk Lv ${t.obelisk} · ${fmtTime(V.raidTravelSeconds(s, t))} away</div>
+      <div class="grow"><b>${esc(t.name)}</b> <span class="meta">[${t.alliance}]</span><div class="meta">Magma Core Lv ${t.obelisk} · ${fmtTime(V.raidTravelSeconds(s, t))} away</div>
       <div class="meta">${t.shielded ? '🛡 Shielded' : sc ? `⚔ ${fmtNum(ep)} · loot ~${fmtNum(RESOURCE_IDS.reduce((a, r) => a + (t.loot[r] ?? 0), 0) * V.RAID_LOOT_PCT * 2)}` : '❔ Unscouted'}</div></div></button>`;
   }).join('') || '<p class="meta">No commanders in range.</p>';
   let detail = '<div class="card"><h3>Pick a target</h3><p class="meta">Scout first: raiding blind is how armies die.</p></div>';
   if (sel) {
     const sc = V.isScouted(s, sel.id);
-    detail = `<div class="card"><h3>${esc(sel.name)} [${sel.alliance}]</h3><dl class="kv"><dt>Obelisk</dt><dd>Lv ${sel.obelisk} · ${esc(domeName(sel.obelisk))}</dd>
+    detail = `<div class="card"><h3>${esc(sel.name)} [${sel.alliance}]</h3><dl class="kv"><dt>Magma Core</dt><dd>Lv ${sel.obelisk} · ${esc(domeName(sel.obelisk))}</dd>
       <dt>Commander power</dt><dd>${fmtNum(sel.power)}</dd>
       ${sc ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${sel.squad[c]} ${c}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(armyPower(sel.squad, sel.defense))}</dd>
         ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum((sel.loot[r] ?? 0) * V.RAID_LOOT_PCT * 2)}</dd>`).join('')}` : '<dt>Garrison</dt><dd>Unknown</dd>'}</dl>
@@ -813,9 +902,9 @@ export function raidsView(s: GameState, ui: UiState): string {
   const real = ui.net ? realRaidPanel(s, ui) : null;
   if (real?.detail) detail = real.detail;
   const hist = s.pvp.history.map((h) => `<div class="quest ${h.won ? 'ready' : ''}"><div class="grow"><b>${h.dir === 'out' ? '⚔ Raided' : '🛡 Defended vs'} ${esc(h.name)}</b> <span class="meta">${h.won ? 'WIN' : 'LOSS'}</span></div><span class="meta">${RESOURCE_IDS.reduce((a, r) => a + (h.loot[r] ?? 0), 0) ? `${h.dir === 'out' ? '+' : '−'}${fmtNum(RESOURCE_IDS.reduce((a, r) => a + (h.loot[r] ?? 0), 0))} res` : ''}</span></div>`).join('') || '<p class="meta">No raids yet.</p>';
-  return `<h2>Raids</h2><p class="sub">Strike rival commanders for resources and Trench Kill points — and keep your own dome defended.</p>
+  return pane(ui, `Raids`, `Strike rival commanders for resources and Trench Kill points — and keep your own dome defended.`, `
     <div class="two-col"><div>${status}<div class="card"><h3>Raid history · ${s.pvp.wins} wins</h3>${hist}</div></div>
-    <div>${real?.list ?? ''}<div class="card"><h3>${ui.net ? 'Trench raiders (computer-controlled)' : 'Commanders in range'}</h3><div class="hero-list">${list}</div></div>${detail}</div></div>${reportCard(s)}`;
+    <div>${real?.list ?? ''}<div class="card"><h3>${ui.net ? 'Trench raiders (computer-controlled)' : 'Commanders in range'}</h3><div class="hero-list">${list}</div></div>${detail}</div></div>${reportCard(s)}`);
 }
 
 /** Server mode: real commanders you can scout and raid. */
@@ -823,8 +912,8 @@ function realRaidPanel(s: GameState, ui: UiState): { list: string; detail: strin
   const net = ui.net!;
   const items = net.targets == null ? '<p class="meta">Searching the trench…</p>'
     : net.targets.map((t) => `<button class="hero-card target ${ui.selectedTarget === 'real:' + t.id ? 'sel' : ''}" data-act="seltarget" data-v="real:${t.id}"><div class="tgt-dome t${Math.min(5, Math.ceil(t.obelisk / 5.5))}"></div>
-      <div class="grow"><b>${esc(t.name)}</b> ${t.alliance ? `<span class="meta">[${esc(t.alliance)}]</span>` : ''}<div class="meta">Obelisk Lv ${t.obelisk} · ⚔ ${fmtNum(t.power)} · ${fmtTime(t.travelSec)} away</div>
-      <div class="meta">${t.protected ? '🛡 Protected' : !t.inRange ? 'Out of range (±5 Obelisk levels)' : net.intel[t.id] ? `Scouted · defense ${fmtNum(net.intel[t.id].defensePower)}` : '❔ Unscouted'}</div></div></button>`).join('') || '<p class="meta">No other players yet — invite friends to the trench!</p>';
+      <div class="grow"><b>${esc(t.name)}</b> ${t.alliance ? `<span class="meta">[${esc(t.alliance)}]</span>` : ''}<div class="meta">Magma Core Lv ${t.obelisk} · ⚔ ${fmtNum(t.power)} · ${fmtTime(t.travelSec)} away</div>
+      <div class="meta">${t.protected ? '🛡 Protected' : !t.inRange ? 'Out of range (±5 Magma Core levels)' : net.intel[t.id] ? `Scouted · defense ${fmtNum(net.intel[t.id].defensePower)}` : '❔ Unscouted'}</div></div></button>`).join('') || '<p class="meta">No other players yet — invite friends to the trench!</p>';
   const list = `<div class="card"><h3>Real commanders <button class="btn sm ghost" data-act="refreshtargets" style="float:right">↻</button></h3><div class="hero-list">${items}</div></div>`;
   const id = ui.selectedTarget?.startsWith('real:') ? ui.selectedTarget.slice(5) : null;
   const t = id ? net.targets?.find((x) => x.id === id) : null;
@@ -832,7 +921,7 @@ function realRaidPanel(s: GameState, ui: UiState): { list: string; detail: strin
   const intel = net.intel[t.id];
   const blocked = t.protected ? 'Target is protected by a shield' : !t.inRange ? 'Target is out of range' : undefined;
   const detail = `<div class="card"><h3>${esc(t.name)}${t.alliance ? ` [${esc(t.alliance)}]` : ''} <span class="pill net online" style="font-size:11px">Player</span></h3><dl class="kv">
-      <dt>Obelisk</dt><dd>Lv ${t.obelisk} · ${esc(domeName(t.obelisk))}</dd><dt>Commander power</dt><dd>${fmtNum(t.power)}</dd><dt>Travel</dt><dd>${fmtTime(t.travelSec)} — they will see you coming</dd>
+      <dt>Magma Core</dt><dd>Lv ${t.obelisk} · ${esc(domeName(t.obelisk))}</dd><dt>Commander power</dt><dd>${fmtNum(t.power)}</dd><dt>Travel</dt><dd>${fmtTime(t.travelSec)} — they will see you coming</dd>
       ${intel ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${intel.troops[c]} ${c}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(intel.defensePower)}</dd>
         ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum(intel.lootable[r] ?? 0)}</dd>`).join('')}` : '<dt>Garrison</dt><dd>Unknown — scout first</dd>'}</dl>
       <div class="row-flex mt">${costHtml(s, V.scoutCost(s))}<button class="btn sm ghost" data-act="scoutreal" data-v="${t.id}" ${t.inRange ? '' : 'disabled'}>📡 Scout</button></div></div>

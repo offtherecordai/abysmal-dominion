@@ -167,7 +167,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     purchases: [], purchaseCounters: {}, totalSpendUsd: 0,
     compliance: { ...DEFAULT_COMPLIANCE },
     world: createWorld(seed), marches: [], pvp: newPvp(now),
-    log: [{ at: now, text: 'The Obelisk sputters to life inside a salvaged bathysphere. The cold presses in.' }],
+    log: [{ at: now, text: 'The Magma Core sputters to life inside a salvaged bathysphere. The cold presses in.' }],
   };
 }
 

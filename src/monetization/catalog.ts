@@ -65,7 +65,7 @@ export const CATALOG: Sku[] = [
     description: '980 Crystals now, then daily: 300 Crystals + 60 stamina + 1h speed-ups + 400 Orichalcum for 30 days.',
     price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'gems', amount: 980 }, { type: 'monthlyCard', tier: 'elite', days: 30 }] },
   { sku: 'relic_pass', name: 'Season Relic Pass', category: 'pass', badge: 'EXCLUSIVE SKINS',
-    description: '30-day premium track: Gold Keys, Mythic shards, and the exclusive Obelisk Eclipse + Sovereign Pearl Crown dome skins.',
+    description: '30-day premium track: Gold Keys, Mythic shards, and the exclusive Magma Core Eclipse + Sovereign Pearl Crown dome skins.',
     price: { kind: 'real', usd: 19.99 }, limit: { count: 1, window: 'season' }, grants: [{ type: 'seasonPass' }] },
 
   // ---- Heroes ----

@@ -9,7 +9,7 @@ import { GEM_VALUE, valuePct } from './valuation';
 
 /**
  * Context-triggered offer engine.
- *  - Fires on bottleneck moments (resource shortfall, multi-hour timer, lost battle, new Obelisk tier, ...).
+ *  - Fires on bottleneck moments (resource shortfall, multi-hour timer, lost battle, new Magma Core tier, ...).
  *  - Price climbs a ladder ($0.99 → $4.99 → $19.99 → $49.99 → $99.99) based on the player's spend history.
  *  - Contents are composed to a target value and the "XXX% Value" label is computed from real contents.
  *  - Frequency-capped (per trigger cooldown, global cooldown, daily cap) to avoid pop-up fatigue.

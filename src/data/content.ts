@@ -84,22 +84,22 @@ export interface ChapterDef { n: number; title: string; lore?: string; quests: Q
 
 const q = (id: string, text: string, goal: QuestGoal, reward: Grant[]): QuestDef => ({ id, text, goal, reward });
 export const CHAPTERS: ChapterDef[] = [
-  { n: 1, lore: 'The Obelisk wakes. Without its heat the bathysphere will freeze before the next current.', title: 'Ignition', chest: [{ type: 'gems', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
-    q('c1a', 'Upgrade the Obelisk to Lv 2', { kind: 'obelisk', level: 2 }, [{ type: 'speedupMinutes', amount: 15 }]),
-    q('c1b', 'Upgrade the Thermal Furnace to Lv 2', { kind: 'building', building: 'furnace', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
+  { n: 1, lore: 'The Magma Core wakes. Without its heat the bathysphere will freeze before the next current.', title: 'Ignition', chest: [{ type: 'gems', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
+    q('c1a', 'Upgrade the Magma Core to Lv 2', { kind: 'obelisk', level: 2 }, [{ type: 'speedupMinutes', amount: 15 }]),
+    q('c1b', 'Upgrade the Magma Furnace to Lv 2', { kind: 'building', building: 'furnace', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
     q('c1c', 'Train 40 troops', { kind: 'stat', stat: 'troopsTrained', count: 40 }, [{ type: 'resources', bag: { rations: 1500 } }]),
     q('c1d', 'Clear Expedition stage 2', { kind: 'stage', stage: 2 }, [{ type: 'silverKeys', amount: 1 }]),
     q('c1e', 'Recruit a hero', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'gems', amount: 50 }]),
   ] },
   { n: 2, lore: 'Feral things stir in the trench, drawn by the glow. The dome must hold.', title: 'Holding the Line', chest: [{ type: 'gems', amount: 300 }, { type: 'goldKeys', amount: 1 }, { type: 'speedupMinutes', amount: 120 }], quests: [
-    q('c2a', 'Upgrade the Obelisk to Lv 5', { kind: 'obelisk', level: 5 }, [{ type: 'speedupMinutes', amount: 60 }]),
+    q('c2a', 'Upgrade the Magma Core to Lv 5', { kind: 'obelisk', level: 5 }, [{ type: 'speedupMinutes', amount: 60 }]),
     q('c2b', 'Build an Orichalcum Foundry', { kind: 'building', building: 'foundry', level: 1 }, [{ type: 'resources', bag: { orichalcum: 400 } }]),
     q('c2c', 'Defeat 3 Leviathans', { kind: 'stat', stat: 'monstersKilled', count: 3 }, [{ type: 'stamina', amount: 30 }]),
     q('c2d', 'Clear Expedition stage 5 (boss)', { kind: 'stage', stage: 5 }, [{ type: 'gems', amount: 80 }]),
     q('c2e', 'Request Covenant Help 2 times', { kind: 'stat', stat: 'helpsRequested', count: 2 }, [{ type: 'speedupMinutes', amount: 30 }]),
   ] },
-  { n: 3, lore: 'The salvage holds. Brass ribs rise around you, and the old glyphs on the Obelisk begin to answer.', title: 'Brass Horizon', chest: [{ type: 'gems', amount: 500 }, { type: 'goldKeys', amount: 2 }, { type: 'relicEssence', amount: 20 }], quests: [
-    q('c3a', 'Reach Dome Tier 2 (Obelisk Lv 6)', { kind: 'obelisk', level: 6 }, [{ type: 'speedupMinutes', amount: 120 }]),
+  { n: 3, lore: 'The salvage holds. Brass ribs rise around you, and the old glyphs on the Magma Core begin to answer.', title: 'Brass Horizon', chest: [{ type: 'gems', amount: 500 }, { type: 'goldKeys', amount: 2 }, { type: 'relicEssence', amount: 20 }], quests: [
+    q('c3a', 'Reach Dome Tier 2 (Magma Core Lv 6)', { kind: 'obelisk', level: 6 }, [{ type: 'speedupMinutes', amount: 120 }]),
     q('c3b', 'Build the Tide Archive', { kind: 'building', building: 'archive', level: 1 }, [{ type: 'resources', bag: { orichalcum: 600 } }]),
     q('c3c', 'Complete 3 research', { kind: 'stat', stat: 'researchCompleted', count: 3 }, [{ type: 'skillManuals', amount: 5 }]),
     q('c3d', 'Ascend any hero to 2★', { kind: 'heroStars', stars: 2 }, [{ type: 'heroShards', heroId: 'universal', amount: 10 }]),
@@ -107,7 +107,7 @@ export const CHAPTERS: ChapterDef[] = [
     q('c3f', 'Join a Trench Kraken rally', { kind: 'stat', stat: 'rallies', count: 1 }, [{ type: 'relicEssence', amount: 10 }]),
   ] },
   { n: 4, lore: 'Beyond the dome lie ruins older than the flood. Something sleeps beneath the temple arch.', title: 'Into the Sanctuary', chest: [{ type: 'gems', amount: 800 }, { type: 'goldKeys', amount: 3 }], quests: [
-    q('c4a', 'Upgrade the Obelisk to Lv 11 (Dome Tier 3)', { kind: 'obelisk', level: 11 }, [{ type: 'speedupMinutes', amount: 480 }]),
+    q('c4a', 'Upgrade the Magma Core to Lv 11 (Dome Tier 3)', { kind: 'obelisk', level: 11 }, [{ type: 'speedupMinutes', amount: 480 }]),
     q('c4b', 'Restore the Ancient Temple Arch', { kind: 'building', building: 'temple', level: 1 }, [{ type: 'relicEssence', amount: 30 }]),
     q('c4c', 'Reach 25,000 power', { kind: 'power', power: 25000 }, [{ type: 'gems', amount: 200 }]),
     q('c4d', 'Clear Expedition stage 20', { kind: 'stage', stage: 20 }, [{ type: 'goldKeys', amount: 1 }]),
@@ -115,7 +115,7 @@ export const CHAPTERS: ChapterDef[] = [
   { n: 5, lore: 'Other commanders have seen your light. In the trench, warmth is wealth, and wealth is a target.', title: 'Rivals in the Dark', chest: [{ type: 'gems', amount: 1000 }, { type: 'shield', hours: 8 }, { type: 'goldKeys', amount: 2 }], quests: [
     q('c5a', 'Win 3 raids against rival commanders', { kind: 'stat', stat: 'raidsWon', count: 3 }, [{ type: 'speedupMinutes', amount: 240 }]),
     q('c5b', 'Upgrade the Pressure Vault to Lv 8', { kind: 'building', building: 'vault', level: 8 }, [{ type: 'resources', bag: { obsidian: 20000 } }]),
-    q('c5c', 'Upgrade the Obelisk to Lv 13', { kind: 'obelisk', level: 13 }, [{ type: 'speedupMinutes', amount: 480 }]),
+    q('c5c', 'Upgrade the Magma Core to Lv 13', { kind: 'obelisk', level: 13 }, [{ type: 'speedupMinutes', amount: 480 }]),
     q('c5d', 'Capture 2 vents or ruins', { kind: 'stat', stat: 'tilesCaptured', count: 2 }, [{ type: 'relicEssence', amount: 40 }]),
   ] },
   { n: 6, lore: 'The Covenant Sonar Hall hums. Brass Tide is no longer a crew; it is a banner.', title: 'Banner of the Tide', chest: [{ type: 'gems', amount: 1200 }, { type: 'goldKeys', amount: 3 }], quests: [
@@ -125,7 +125,7 @@ export const CHAPTERS: ChapterDef[] = [
     q('c6d', 'Reach 100,000 power', { kind: 'power', power: 100000 }, [{ type: 'gems', amount: 400 }]),
   ] },
   { n: 7, lore: 'Mirror arrays drink the vent-light and pour it back as gold. The citadel takes shape.', title: 'The Spire Rises', chest: [{ type: 'gems', amount: 1500 }, { type: 'goldKeys', amount: 4 }, { type: 'relicEssence', amount: 80 }], quests: [
-    q('c7a', 'Upgrade the Obelisk to Lv 16 (Dome Tier 4)', { kind: 'obelisk', level: 16 }, [{ type: 'speedupMinutes', amount: 960 }]),
+    q('c7a', 'Upgrade the Magma Core to Lv 16 (Dome Tier 4)', { kind: 'obelisk', level: 16 }, [{ type: 'speedupMinutes', amount: 960 }]),
     q('c7b', 'Build the Thermal Mirror Array', { kind: 'building', building: 'mirror', level: 1 }, [{ type: 'resources', bag: { orichalcum: 4000 } }]),
     q('c7c', 'Ascend any hero to 4★', { kind: 'heroStars', stars: 4 }, [{ type: 'heroShards', heroId: 'universal', amount: 40 }]),
     q('c7d', 'Clear Expedition stage 40', { kind: 'stage', stage: 40 }, [{ type: 'goldKeys', amount: 2 }]),
@@ -137,12 +137,12 @@ export const CHAPTERS: ChapterDef[] = [
     q('c8d', 'Reach 400,000 power', { kind: 'power', power: 400000 }, [{ type: 'relicEssence', amount: 120 }]),
   ] },
   { n: 9, lore: 'The trench bows to the light of your crown. Only the Sanctum remains unclaimed.', title: 'Sovereign Light', chest: [{ type: 'gems', amount: 2500 }, { type: 'goldKeys', amount: 6 }], quests: [
-    q('c9a', 'Upgrade the Obelisk to Lv 21 (Dome Tier 5)', { kind: 'obelisk', level: 21 }, [{ type: 'speedupMinutes', amount: 1440 }]),
+    q('c9a', 'Upgrade the Magma Core to Lv 21 (Dome Tier 5)', { kind: 'obelisk', level: 21 }, [{ type: 'speedupMinutes', amount: 1440 }]),
     q('c9b', 'Capture 6 vents or ruins', { kind: 'stat', stat: 'tilesCaptured', count: 6 }, [{ type: 'relicEssence', amount: 150 }]),
     q('c9c', 'Clear Expedition stage 60', { kind: 'stage', stage: 60 }, [{ type: 'goldKeys', amount: 3 }]),
   ] },
-  { n: 10, lore: 'Beneath the Sanctum the first Obelisk still burns. Whoever holds it holds the trench.', title: 'The First Flame', chest: [{ type: 'gems', amount: 5000 }, { type: 'goldKeys', amount: 10 }], quests: [
-    q('c10a', 'Upgrade the Obelisk to Lv 25', { kind: 'obelisk', level: 25 }, [{ type: 'speedupMinutes', amount: 2880 }]),
+  { n: 10, lore: 'Beneath the Sanctum the first Magma Core still burns. Whoever holds it holds the trench.', title: 'The First Flame', chest: [{ type: 'gems', amount: 5000 }, { type: 'goldKeys', amount: 10 }], quests: [
+    q('c10a', 'Upgrade the Magma Core to Lv 25', { kind: 'obelisk', level: 25 }, [{ type: 'speedupMinutes', amount: 2880 }]),
     q('c10b', 'Reach 1,500,000 power', { kind: 'power', power: 1500000 }, [{ type: 'gems', amount: 1500 }]),
     q('c10c', 'Win 50 raids', { kind: 'stat', stat: 'raidsWon', count: 50 }, [{ type: 'relicEssence', amount: 300 }]),
   ] },
@@ -150,9 +150,9 @@ export const CHAPTERS: ChapterDef[] = [
 
 export const INTRO_LORE = [
   'A thousand fathoms down, the sea forgot the sun.',
-  'Here, on the floor of the Abysmal Trench, the old Obelisks still burn: brass-and-sandstone reactors left by a drowned empire, each one a furnace against the crushing cold.',
+  'Here, on the floor of the Abysmal Trench, the old Magma Cores still burn: brass-and-sandstone reactors left by a drowned empire, each one a furnace against the crushing cold.',
   'You have salvaged one. Around it, a patched bathysphere: barely a home, barely warm.',
-  'Feed the Obelisk. Expand the dome. Raise an army of divers and harpooneers. Other commanders are already rising in the dark, and only one will sit the Sanctum Throne.',
+  'Feed the Magma Core. Expand the dome. Raise an army of divers and harpooneers. Other commanders are already rising in the dark, and only one will sit the Sanctum Throne.',
 ];
 
 // ---------------- Daily quests (activity points) ----------------

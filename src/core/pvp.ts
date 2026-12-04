@@ -35,7 +35,7 @@ export interface PvpTarget {
 
 const hash = (n: number) => { let x = (n ^ 0x9e3779b9) >>> 0; x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0; return (x ^ (x >>> 13)) >>> 0; };
 
-/** The 10 commanders closest to your Obelisk level, with deterministic bases that evolve over time. */
+/** The 10 commanders closest to your Magma Core level, with deterministic bases that evolve over time. */
 export function pvpTargets(s: GameState): PvpTarget[] {
   const me = obeliskLevel(s), size = s.world.size;
   const window8h = Math.floor(s.now / (8 * HOUR));

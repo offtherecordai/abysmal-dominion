@@ -113,7 +113,7 @@ export const DOME_SKINS: DomeSkin[] = [
     palette: { frame: '#1a1420', frameHi: '#ff3d5a', glass: '#ff5a7a', glassOpacity: 0.14, light: '#ff2a4a', accent: '#ff1f4f' }, bonus: '+3% heat output' },
   { id: 'sovereign_gold', name: 'Sovereign Pearl Crown', description: 'Season Relic Pass exclusive. Pearl-white orichalcum lattice and a crown spire.', source: 'pass',
     palette: { frame: '#33bbff', frameHi: '#e0f5ff', glass: '#a8e2ff', glassOpacity: 0.16, light: '#b0e5ff', accent: '#00aaff' }, bonus: '+2% march speed' },
-  { id: 'obelisk_eclipse', name: 'Obelisk Eclipse', description: 'Season Relic Pass exclusive Obelisk + Dome set. Midnight glass, cold blue core.', source: 'pass',
+  { id: 'obelisk_eclipse', name: 'Magma Core Eclipse', description: 'Season Relic Pass exclusive Magma Core + Dome set. Midnight glass, cold blue core.', source: 'pass',
     palette: { frame: '#1d2a4a', frameHi: '#8fb8ff', glass: '#4a6aff', glassOpacity: 0.16, light: '#9fc4ff', accent: '#6fa0ff' }, bonus: '+2% research speed' },
 ];
 export const SKIN_BY_ID = Object.fromEntries(DOME_SKINS.map((s) => [s.id, s])) as Record<string, DomeSkin>;

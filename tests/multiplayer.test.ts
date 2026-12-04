@@ -49,7 +49,7 @@ describe('real raids (core rules)', () => {
     exposed(def);
     expect((canRaidReal(att, def, squad, null, true) as { reason?: string }).reason).toMatch(/covenant/);
     def.plots.p_obelisk.level = 1 + REAL_RAID_LEVEL_RANGE + 1;
-    expect((canRaidReal(att, def, squad, null, false) as { reason?: string }).reason).toMatch(/Obelisk levels/);
+    expect((canRaidReal(att, def, squad, null, false) as { reason?: string }).reason).toMatch(/Magma Core levels/);
     def.plots.p_obelisk.level = 1;
     expect(canRaidReal(att, def, { ironclad: 99999, rifleman: 0, sapper: 0 }, null, false).ok).toBe(false);
     expect(canRaidReal(att, def, squad, null, false).ok).toBe(true);

@@ -52,9 +52,9 @@ export function buildCheck(s: GameState, plotId: string, building?: BuildingId):
   const next = plot.level + 1;
   const bd = BUILDINGS[b];
   if (next > bd.maxLevel) return fail('Max level');
-  if (b !== 'obelisk' && next > obeliskLevel(s)) return fail(`Requires Obelisk Lv ${next}`);
-  if (obeliskLevel(s) < bd.obeliskReq) return fail(`Requires Obelisk Lv ${bd.obeliskReq}`);
-  if (b === 'obelisk' && next > 1 && level(s, 'furnace') < Math.min(next - 1, 25)) return fail(`Requires Thermal Furnace Lv ${next - 1}`);
+  if (b !== 'obelisk' && next > obeliskLevel(s)) return fail(`Requires Magma Core Lv ${next}`);
+  if (obeliskLevel(s) < bd.obeliskReq) return fail(`Requires Magma Core Lv ${bd.obeliskReq}`);
+  if (b === 'obelisk' && next > 1 && level(s, 'furnace') < Math.min(next - 1, 25)) return fail(`Requires Magma Furnace Lv ${next - 1}`);
   if (s.queues.build.length >= builderSlots(s)) return fail('All builders busy');
   const cost = buildingCost(b, next);
   if (!canAfford(s, cost)) return fail('Not enough resources', shortfall(s, cost));

@@ -11,7 +11,7 @@ export interface BuildingDef {
   maxLevel: number;
   /** Cost at level 1 — scaled by the shared bottleneck curve (see economy.costCurve). */
   baseCost: ResourceBag;
-  /** Build time as a fraction of the Obelisk's time at the same level. */
+  /** Build time as a fraction of the Magma Core's time at the same level. */
   timeScale: number;
   produces?: { resource: ResourceId; perHour: number };
   storagePerLevel?: number;
@@ -21,16 +21,16 @@ export interface BuildingDef {
   gasBurnPerLevel?: number;
   /** Can be built on open plots (multiple instances allowed). */
   openPlot?: boolean;
-  /** Minimum Obelisk level to construct. */
+  /** Minimum Magma Core level to construct. */
   obeliskReq: number;
   sprite: string;
 }
 
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
-  obelisk: { id: 'obelisk', name: 'Abyssal Relic Obelisk', maxLevel: 30, timeScale: 1, obeliskReq: 0, sprite: 'obelisk',
+  obelisk: { id: 'obelisk', name: 'Magma Core', maxLevel: 30, timeScale: 1, obeliskReq: 0, sprite: 'obelisk',
     description: 'Brass-and-sandstone thermal reactor. Burns Vent-Gas to hold back the crushing cold, caps every structure, and expands the dome.',
     baseCost: { obsidian: 220, ventgas: 160, orichalcum: 40 }, storagePerLevel: 3000, heatPerLevel: 12, gasBurnPerLevel: 30 },
-  furnace: { id: 'furnace', name: 'Thermal Furnace', maxLevel: 30, timeScale: 0.45, obeliskReq: 1, sprite: 'furnace', openPlot: true,
+  furnace: { id: 'furnace', name: 'Magma Furnace', maxLevel: 30, timeScale: 0.45, obeliskReq: 1, sprite: 'furnace', openPlot: true,
     description: 'Vent-fired boiler that radiates heat into the dome. Burns extra gas.',
     baseCost: { obsidian: 120, ventgas: 60, orichalcum: 10 }, heatPerLevel: 7, gasBurnPerLevel: 14 },
   dome: { id: 'dome', name: 'Pressurized Dome', maxLevel: 30, timeScale: 0.4, obeliskReq: 1, sprite: 'dome',
@@ -60,7 +60,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   hall: { id: 'hall', name: 'Covenant Sonar Hall', maxLevel: 30, timeScale: 0.5, obeliskReq: 11, sprite: 'hall',
     description: 'More Covenant Help per timer and bigger rally capacity.', baseCost: { obsidian: 450, ventgas: 300, orichalcum: 60 } },
   mirror: { id: 'mirror', name: 'Thermal Mirror Array', maxLevel: 30, timeScale: 0.6, obeliskReq: 16, sprite: 'mirror',
-    description: 'Golden mirrors focus Obelisk heat across the citadel.', baseCost: { obsidian: 900, orichalcum: 300 }, heatPerLevel: 14 },
+    description: 'Golden mirrors focus Magma Core heat across the citadel.', baseCost: { obsidian: 900, orichalcum: 300 }, heatPerLevel: 14 },
 };
 
 export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];

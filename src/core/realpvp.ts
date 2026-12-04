@@ -13,7 +13,7 @@ import { award, passXp } from './progress';
 import { CARRY_PER_TROOP, DEFEAT_SHIELD_MIN, RAID_LOOT_PCT, protectedNow, scoutCost } from './pvp';
 import { HOUR, MIN, log, type GameState, type March } from './state';
 
-/** Raids are only allowed between commanders within this many Obelisk levels (no farming new players). */
+/** Raids are only allowed between commanders within this many Magma Core levels (no farming new players). */
 export const REAL_RAID_LEVEL_RANGE = 5;
 export const REAL_RAID_MIN_SEC = 90;
 export const REAL_RAID_MAX_SEC = 300;
@@ -73,7 +73,7 @@ export function realRaidsAgainst(def: GameState): number {
 
 export function canRaidReal(att: GameState, def: GameState, squad: Squad, heroId: string | null, sameAlliance: boolean): ActionResult {
   if (sameAlliance) return fail('You cannot raid a covenant member');
-  if (Math.abs(obeliskLevel(def) - obeliskLevel(att)) > REAL_RAID_LEVEL_RANGE) return fail(`Only commanders within ${REAL_RAID_LEVEL_RANGE} Obelisk levels can be raided`);
+  if (Math.abs(obeliskLevel(def) - obeliskLevel(att)) > REAL_RAID_LEVEL_RANGE) return fail(`Only commanders within ${REAL_RAID_LEVEL_RANGE} Magma Core levels can be raided`);
   if (protectedNow(def)) return fail('That dome is protected by a shield');
   if (realRaidsAgainst(def) >= REAL_RAIDS_PER_DAY) return fail('That commander has been raided enough today');
   if ((def.pvp.realIncoming ?? []).some((r) => att.marches.some((m) => m.raidId === r.raidId && !m.resolved))) return fail('You already have a raid on the way there');

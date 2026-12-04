@@ -26,3 +26,12 @@ export function fmtEta(sec: number): string {
   const h = Math.floor(m / 60), r = m % 60;
   return h ? `${h}h${r ? ` ${r}m` : ''}` : `${r}m`;
 }
+/** Short form for the top resource bar: 1,500 → 1.5K, 12,345 → 12.3K, 123,456 → 123K. */
+export function fmtCompact(n: number): string {
+  const a = Math.abs(n);
+  const unit = (d: number, u: string) => { const v = n / d; return (Math.abs(v) >= 100 ? Math.floor(v).toString() : (Math.floor(v * 10) / 10).toString()) + u; };
+  if (a >= 1e9) return unit(1e9, 'B');
+  if (a >= 1e6) return unit(1e6, 'M');
+  if (a >= 1e3) return unit(1e3, 'K');
+  return Math.floor(n).toString();
+}

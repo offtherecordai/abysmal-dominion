@@ -11,7 +11,7 @@ const en = {
   'settings.title': 'Settings', 'settings.sfx': 'Sound effects', 'settings.music': 'Ambient abyss drone', 'settings.notify': 'Timer notifications',
   'settings.notifyHelp': 'Builds, training, full stamina, surges and raids. Fires while the game or installed app is open in the background.',
   'settings.lang': 'Language', 'settings.install': 'Install app', 'settings.installed': 'Installable from your browser menu (Add to Home Screen).',
-  'intro.begin': 'Light the Obelisk', 'common.close': 'Close',
+  'intro.begin': 'Light the Magma Core', 'common.close': 'Close',
 };
 type Key = keyof typeof en;
 const dict: Record<Lang, Partial<Record<Key, string>>> = {
@@ -33,7 +33,7 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     'tab.base': 'Dominion', 'tab.quests': 'Aufträge', 'tab.events': 'Events', 'tab.expedition': 'Expedition', 'tab.heroes': 'Helden', 'tab.barracks': 'Kaserne',
     'tab.research': 'Archiv', 'tab.map': 'Grabenkarte', 'tab.raids': 'Überfälle', 'tab.alliance': 'Bund & Ränge', 'tab.store': 'Shop',
     'settings.title': 'Einstellungen', 'settings.sfx': 'Soundeffekte', 'settings.music': 'Tiefsee-Ambiente', 'settings.notify': 'Timer-Benachrichtigungen',
-    'settings.lang': 'Sprache', 'settings.install': 'App installieren', 'intro.begin': 'Obelisk entzünden', 'common.close': 'Schließen',
+    'settings.lang': 'Sprache', 'settings.install': 'App installieren', 'intro.begin': 'Magma-Kern entzünden', 'common.close': 'Schließen',
   },
 };
 

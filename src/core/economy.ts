@@ -8,7 +8,7 @@ import type { GameState } from './state';
 
 // ---------------- Pacing ----------------
 /**
- * Obelisk upgrade time (seconds) to reach level L. Hand-tuned dopamine curve for the first session:
+ * Magma Core upgrade time (seconds) to reach level L. Hand-tuned dopamine curve for the first session:
  * 10s → 1m → 5m → 15m → 1h, then multi-hour mid-game timers, then multi-day late game.
  */
 export function obeliskSeconds(level: number): number {
@@ -204,7 +204,7 @@ export function accrue(state: GameState, dtSec: number) {
 }
 
 // ---------------- Searchlight Charge ----------------
-/** Charge pool at Obelisk 1; each Obelisk level adds 2 more. */
+/** Charge pool at Magma Core 1; each Magma Core level adds 2 more. */
 export const CHARGE_BASE_CAP = 120;
 export const CHARGE_REGEN_SEC = 300; // +1 Charge every 5 minutes
 export const SCAN_COST = 10; // focused beam for an aiming window

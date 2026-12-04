@@ -17,7 +17,7 @@ export const RESOURCES: Record<ResourceId, ResourceDef> = {
   },
   ventgas: {
     id: 'ventgas', name: 'Vent-Gas / Bitumen', short: 'GAS', color: '#4f8dff',
-    blurb: 'Tapped from hydrothermal fissures. Fuels submersibles, forges and the Obelisk reactor.',
+    blurb: 'Tapped from hydrothermal fissures. Fuels submersibles, forges and the Magma Core reactor.',
   },
   rations: {
     id: 'rations', name: 'Kelp & Pearl Rations', short: 'RAT', color: '#4fae7a',
