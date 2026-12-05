@@ -1,0 +1,58 @@
+import { type GearSlot } from '../data/heroes';
+import { type Squad } from '../data/troops';
+import { type Board } from '../core/social';
+import { type StoreCategory } from '../monetization/catalog';
+import type { EngUi } from './engineering';
+import type { FleetUi } from './fleet';
+import { type CovTab } from './expcov';
+import type { DoctrineId } from '../data/covenant';
+import * as G from '../core/veil';
+
+export type Tab = 'base' | 'quests' | 'events' | 'expedition' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'covenant' | 'store';
+
+export type Modal =
+  | { kind: 'offer'; id: string } | { kind: 'confirmbuy'; ref: string; offer?: boolean } | { kind: 'preview' } | { kind: 'report' } | { kind: 'recruit'; results: { id?: string; name: string; rarity: string; dup: boolean; shards: number; pity: boolean; sprite: string }[] }
+  | { kind: 'odds' } | { kind: 'beacon' } | { kind: 'intro' } | { kind: 'settings'; canInstall: boolean } | { kind: 'battery' } | { kind: 'radar' } | { kind: 'gear'; heroId: string; slot: GearSlot }
+  | { kind: 'reports' } | { kind: 'reportview'; id: string } | { kind: 'playback'; id: string; round: number; speed: number } | { kind: 'vanguard' }
+  /** Ghost Veil: the inventory, the overwrite prompt for a tier, and the shatter warning holding the hostile action it interrupted. */
+  | { kind: 'veil' } | { kind: 'veilconfirm'; tier: G.VeilTier } | { kind: 'veilshatter'; act: string; v: string }
+  | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'profile' } | { kind: 'enforcer' } | { kind: 'enforcerkey' }
+  /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
+  | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string } | null;
+
+export interface UiState {
+  /** Relocation preview mode: every tap on the Trench Map places the Exact Teleport footprint. */
+  relocating: boolean;
+  tab: Tab; selectedPlot: string; selectedTile: string | null; selectedHero: string; storeCat: StoreCategory | 'all';
+  march: Squad; marchHero: string;
+  /** Up to three heroes picked for the next fleet, lead first. */
+  marchHeroes: string[]; selectedTarget: string | null; trainCount: Record<string, number>; board: Board; modal: Modal; timeScale: number; dev: boolean;
+  /** Present only when playing against a game server. */
+  net: NetUi | null;
+  /** Text-field drafts (commander name, Covenant form, chat). */
+  forms: { rename: string; covName: string; covTag: string; chat: string; domeName: string; devKey: string; recover: string };
+  /** Locked-viewport overlays: the Queues drawer, the MOTD bubble, the Dominion building sheet and the Trench Map hunts sheet. */
+  queuesOpen?: boolean; motdOpen?: boolean; sheet?: boolean; mapPanel?: 'hunts' | 'gather' | null;
+  /** Trench Engineering overlay (the Research Archive's tree): open branch and the node whose drawer is up. */
+  eng?: EngUi | null;
+  /** Submarine Drydock / Trench Medbay overlay, and the Medbay batch slider. */
+  fleet?: FleetUi | null; repairN?: number;
+  /** HEROES tab: the roster grid, or one hero's detail view. */
+  heroDetail?: boolean;
+  /** Covenant hub: sub-tab, selected Doctrine and the open rally being joined. */
+  covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null;
+}
+export interface LiveRow { rank: number; name: string; value: number; you: boolean }
+export interface RealTarget { id: string; name: string; obelisk: number; power: number; protected: boolean; veilUntil?: number; alliance: string | null; inRange: boolean; travelSec: number }
+export interface Intel { troops: Squad; defensePower: number; lootable: Partial<Record<string, number>>; at: number }
+export interface CovenantInfo { id: string; name: string; tag: string; description: string; members: number; max: number }
+export interface ChatMsg { id: string; senderId: string; name: string; text: string; at: number; you: boolean; tag: string }
+export interface NetUi {
+  status: 'connecting' | 'online' | 'offline';
+  /** This account's id on the game server (shown in the owner panel only). */
+  userId?: string;
+  boards: Partial<Record<Board, { rows: LiveRow[]; you: LiveRow | null }>>;
+  targets: RealTarget[] | null; intel: Record<string, Intel>;
+  covenants: { mine: (CovenantInfo & { roster: { id: string; name: string; power: number; obelisk: number; role: string; you: boolean }[] }) | null; open: CovenantInfo[] } | null;
+  chat: { channel: 'world' | 'alliance' | 'system'; messages: ChatMsg[] };
+}

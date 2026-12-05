@@ -53,8 +53,8 @@ import { engineeringOverlay } from './ui/engineering';
 import { startCoreFx } from './ui/corefx';
 import { RESEARCH_BY_ID, type BranchId } from './data/research';
 import {
-  DOCK_TABS, alertBar, alertRail, covenantView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView,
-  storeView, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
+  DOCK_TABS, alertBar, alertRail, bottomDock, hudTop, queuesDrawer, questPill, baseView, clampSquad, lazyHtml, loadLazy, mapView, modalHtml, onLazyReady,
+  type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
 } from './ui/views';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
@@ -312,17 +312,21 @@ function render() {
   const badges = badgeCounts();
   if (ui.tab === 'research') openEngineering();
   if (ui.tab === 'barracks') openFleet('drydock');
+  // A tap on the Trench Map that only changes the selection or a panel keeps the world layer (some 1,300 nodes
+  // and 200 pictures) mounted and does not generate it again: only what changed round it is replaced (keepWorld).
+  const liveWorld = softMap && ui.tab === 'map' && !ui.relocating && sea.mod ? app.querySelector<HTMLElement>('.sea-world') : null;
+  softMap = false;
   let main = '';
   switch (ui.tab) {
     case 'base': main = baseView(state, ui, badges); break;
-    case 'quests': main = questsView(state, ui); break;
-    case 'events': main = eventsView(state, ui); break;
-    case 'expedition': main = expeditionView(state, ui); break;
-    case 'heroes': main = heroesView(state, ui); break;
-    case 'map': main = mapView(state, ui); break;
-    case 'covenant': main = covenantView(state, ui); break;
-    case 'raids': main = raidsView(state, ui); break;
-    case 'store': main = storeView(state, ui, shop); break;
+    case 'quests': main = lazyHtml('screens', (M) => M.questsView(state, ui)); break;
+    case 'events': main = lazyHtml('screens', (M) => M.eventsView(state, ui)); break;
+    case 'expedition': main = lazyHtml('screens', (M) => M.expeditionView(state, ui)); break;
+    case 'heroes': main = lazyHtml('screens', (M) => M.heroesView(state, ui)); break;
+    case 'map': main = mapView(state, ui, !!liveWorld); break;
+    case 'covenant': main = lazyHtml('screens', (M) => M.covenantView(state, ui)); break;
+    case 'raids': main = lazyHtml('screens', (M) => M.raidsView(state, ui)); break;
+    case 'store': main = lazyHtml('store', (M) => M.storeView(state, ui, shop)); break;
   }
   // Keep keyboard focus (and the caret) in text fields across re-renders, e.g. while chat refreshes.
   const focused = document.activeElement as HTMLInputElement | null;
@@ -333,11 +337,10 @@ function render() {
     <div class="screen-wrap tab-${ui.tab}"><main class="screen screen-${ui.tab}">${main}</main>
       ${alertRail(state, ui)}${withQueues && !(ui.tab === 'base' && (ui.sheet || ui.eng || ui.fleet)) ? questPill(state, ui) : ''}${withQueues && !ui.fleet ? queuesDrawer(state, ui) : ''}${ui.tab === 'base' ? engineeringOverlay(state, ui.eng) : ''}${ui.tab === 'base' && ui.fleet ? (ui.fleet.view === 'drydock' ? drydockOverlay(state, ui.fleet, ui.trainCount) : medbayOverlay(state, ui.repairN)) : ''}</div>
     ${withQueues || ui.tab === 'quests' ? '' : questPill(state, ui, true)}${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
-  // A tap on the Trench Map that only changes the selection or a panel keeps the world layer (some 1,300 nodes
-  // and 200 pictures) mounted: everything round it is replaced, and the selection is carried across.
-  const liveWorld = softMap && ui.tab === 'map' && !ui.relocating ? app.querySelector<HTMLElement>('.sea-world') : null;
-  softMap = false;
-  if (liveWorld && !keepWorld(html, liveWorld)) app.innerHTML = html; else if (!liveWorld) app.innerHTML = html;
+  // Soft map render: the selection is carried across to the live world. If the trees do not line up, the soft
+  // HTML has no map contents to fall back on, so render again in full.
+  if (liveWorld) { if (!keepWorld(html, liveWorld)) { render(); return; } }
+  else app.innerHTML = html;
   tintWarmEmoji(app);
   markPending();
   // Building sheet: leave room to pan the city's bottom row clear of it (set before scroll positions are restored).
@@ -368,7 +371,7 @@ function render() {
   const log = app.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
   if (scrollAfter) { app.querySelector(scrollAfter)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); scrollAfter = null; }
   installVeilArt();
-  if (ui.tab === 'map' && !sea.mod) void loadSea(); else sea.mod?.mountSeaMap(state);
+  if (ui.tab === 'map' && !sea.mod) void loadSea(); else sea.mod?.mountSeaMap(state, !!liveWorld);
   mountKillCam(state);
 }
 
@@ -582,9 +585,25 @@ const SOFT_MAP_ACTS = new Set(['seltile', 'mappanel', 'closesheet', 'marchhero',
  * the app root to the world; at each level it replaces every sibling of the element on that path with the fresh
  * ones and brings the path element's own attributes up to date. False if the two trees do not line up.
  */
+/**
+ * Make one run of siblings match the fresh ones, leaving in place every node that is already identical: an
+ * untouched node costs the browser no restyle, layout or repaint, and its animations keep running. Most of the
+ * screen (top bar, map controls, drifting snow, dock) is identical from one map tap to the next.
+ */
+function patchRun(parent: Node, live: ChildNode[], fresh: ChildNode[], end: ChildNode | null) {
+  let i = 0;
+  for (const f of fresh) {
+    let j = i;
+    while (j < live.length && !live[j].isEqualNode(f)) j++;
+    if (j < live.length) { for (; i < j; i++) live[i].remove(); i++; }
+    else parent.insertBefore(f, live[i] ?? end);
+  }
+  for (; i < live.length; i++) live[i].remove();
+}
 function keepWorld(html: string, world: HTMLElement): boolean {
   const t = document.createElement('template');
   t.innerHTML = html;
+  tintWarmEmoji(t.content); // as render() does to the live tree, so identical nodes compare equal
   const fresh = t.content.querySelector<HTMLElement>('.sea-world');
   if (!fresh) return false;
   const live: HTMLElement[] = [], next: HTMLElement[] = [];
@@ -599,9 +618,9 @@ function keepWorld(html: string, world: HTMLElement): boolean {
   if (spot) ((spotHome && world.querySelector(`.${spotHome}`)) || world).appendChild(spot);
   live.forEach((keep, i) => {
     const parent = keep.parentElement!, src = next[i], srcParent: ParentNode = src.parentNode!;
-    const kids = [...srcParent.childNodes], at = kids.indexOf(src);
-    for (const n of [...parent.childNodes]) if (n !== keep) n.remove();
-    keep.before(...kids.slice(0, at)); keep.after(...kids.slice(at + 1));
+    const kids = [...srcParent.childNodes], at = kids.indexOf(src), old = [...parent.childNodes], oldAt = old.indexOf(keep);
+    patchRun(parent, old.slice(0, oldAt), kids.slice(0, at), keep);
+    patchRun(parent, old.slice(oldAt + 1), kids.slice(at + 1), null);
     // The map viewport and the world carry classes and styles the map code sets itself (zoom, strategic view): leave them.
     if (i >= live.length - 2) return;
     for (const a of [...keep.attributes]) if (!src.hasAttribute(a.name)) keep.removeAttribute(a.name);
@@ -679,6 +698,7 @@ async function handleClick(ev: MouseEvent) {
     case 'engarchive': ui.eng = null; ui.tab = 'base'; ui.selectedPlot = 'p_archive'; ui.sheet = true; centerCityOn = 'p_archive'; break;
     case 'selplotgo': ui.eng = null; ui.tab = 'base'; if (PLOT_BY_ID[v]) { ui.selectedPlot = v; ui.sheet = true; } centerCityOn = PLOT_BY_ID[v] ? v : null; break;
     case 'closesheet': ui.sheet = false; break;
+    case 'lazyretry': void loadLazy(v as 'store' | 'screens', true); break;
     case 'openfleet': openFleet(v === 'medbay' ? 'medbay' : 'drydock'); break;
     case 'openmedbay': openFleet('medbay'); break;
     case 'fleetclose': ui.fleet = null; break;
@@ -1084,7 +1104,11 @@ let installPrompt: (Event & { prompt: () => Promise<void> }) | null = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e as typeof installPrompt; });
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* non-fatal */ });
 // Fetch the Trench Map's code once the first screen is up, so opening the map later does not wait on the network.
-if (ui.tab === 'map') void loadSea(); else if (typeof requestIdleCallback === 'function') requestIdleCallback(() => void loadSea(), { timeout: 4000 }); else setTimeout(() => void loadSea(), 1500);
+// The other screens and the Store follow the same way; a screen opened before its code lands shows a loading panel.
+onLazyReady(render);
+const warm = () => { void loadSea().catch(() => undefined); void loadLazy('screens'); void loadLazy('store'); };
+if (ui.tab === 'map') void loadSea();
+if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 4000 }); else setTimeout(warm, 1500);
 probeArt(render);
 render();
 requestAnimationFrame(loop);

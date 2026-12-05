@@ -971,7 +971,8 @@ function deadZone(size: number): string {
 }
 
 // ---------------- HTML ----------------
-export interface SeaMapOpts { selectedTile: string | null; homeColor: string; ownerColor: (owner: string) => string | undefined; ownerTag: (owner: string) => string; intelAlerts?: number; /** Relocation preview mode (Exact Teleport). */ relocating?: boolean }
+export interface SeaMapOpts { selectedTile: string | null; homeColor: string; ownerColor: (owner: string) => string | undefined; ownerTag: (owner: string) => string; intelAlerts?: number; /** Relocation preview mode (Exact Teleport). */ relocating?: boolean;
+  /** Selection-only render: the world layer comes back holding just the selection (the picked target's stub and the spot marker), for a caller that keeps the mounted world and only needs what is round it. */ soft?: boolean }
 /** Relocation preview mode: taps on anything on the map place the dome footprint there. */
 let placing = false;
 
@@ -1032,6 +1033,8 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   /** World-map pin and badge (shown only in the strategic overview): fixed size on screen at any zoom. */
   const pin = (img: string, x: number, y: number, body: string) => `<span class="sea-pin2" aria-hidden="true"><img src="${img}" alt="" draggable="false"></span><span class="sea-badge">${body}${homeAt.x === x && homeAt.y === y ? '' : `<em>${meters(x, y)}</em>`}</span>`;
 
+  // A soft render (see SeaMapOpts.soft) skips everything inside the world: the caller keeps the live one.
+  const objects = o.soft ? '' : (() => {
   const reign = s.citadel?.reign ?? null;
   // Commander & Dome customization: your nameplate frame and dome skin; the anti-bully flags on you and on rivals.
   const np = nameplateAttrs(s), skin = equippedSkin(s), myName = domeName(s), youPred = Wd.isPredator(s);
@@ -1118,10 +1121,11 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(ART.home!.key)}" alt="" draggable="false">${pin(sprite(ART.home!.key), p.x, p.y, `${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}`)}
       <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span></button>` };
   });
-  const objects = [...locations, ...monsters, ...intel, ...nodes, ...wardens, ...sector].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
+  return [...locations, ...monsters, ...intel, ...nodes, ...wardens, ...sector].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
+  })();
 
   // Covenant domes that have teleported onto the Dead Zone to stage for the battle.
-  const staged = stagedDomes(s).map((d) => `<div class="sea-stage" style="left:${d.x.toFixed(0)}px;top:${d.y.toFixed(0)}px;z-index:${Math.round(d.y)};--oc:${d.color}" aria-hidden="true">
+  const staged = o.soft ? '' : stagedDomes(s).map((d) => `<div class="sea-stage" style="left:${d.x.toFixed(0)}px;top:${d.y.toFixed(0)}px;z-index:${Math.round(d.y)};--oc:${d.color}" aria-hidden="true">
       <img src="${sprite(d.covenant === 'player' ? ART.home!.key : ART.rival!.key)}" alt="" draggable="false"><span class="st-tag"><b>[${esc(d.tag)}]</b>${esc(d.commander)}</span></div>`).join('');
   // The picked spot of open seabed: the footprint your dome would take there.
   const spot = parseSpot(o.selectedTile);
@@ -1131,7 +1135,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const selPin = spot ? (() => { const p = fromCoord(spot.X, spot.Y), ok = landingCheck(s, spot.X, spot.Y);
     return `<div class="sea-spot ${ok.ok ? 'clear' : 'blocked'}${placing ? ' placing' : ''}" style="left:${p.x}px;top:${p.y}px" role="status"><i></i>${placing ? `<img class="ss-ghost" src="${sprite(ART.home!.key)}" alt="" draggable="false">` : ''}<b>(${spot.X}, ${spot.Y})</b>${ok.ok ? '' : `<em class="ss-why">${esc(ok.reason ?? 'Blocked')}</em>`}</div>`; })() : '';
 
-  const plans = s.marches.map((m) => subPlan(s, m, s.now));
+  const plans = o.soft ? [] : s.marches.map((m) => subPlan(s, m, s.now));
   const routes = plans.map((p) => `<line x1="${p.from.x.toFixed(0)}" y1="${p.from.y.toFixed(0)}" x2="${p.to.x.toFixed(0)}" y2="${p.to.y.toFixed(0)}" class="${p.out ? 'out' : 'back'}"/>`).join('');
   const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${p.flip ? ' flip' : ''}${p.left ? ' left' : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p, subRot.get(p.id) ?? easedRot(p.id, p.rot, true))}"><span class="sub-hit" aria-hidden="true"></span><i class="sub-wake" aria-hidden="true"></i><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
   const popMarch = subPop ? s.marches.find((m) => m.id === subPop && m.returnAt > s.now) : undefined;
@@ -1146,8 +1150,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const span = (f.n + 2) * FOG, px = Math.round(span * RES);
   const layer = (cls: string) => `<canvas class="${cls}" width="${px}" height="${px}" style="left:${-FOG}px;top:${-FOG}px;width:${span}px;height:${span}px" aria-hidden="true"></canvas>`;
 
-  return `<div class="seamap${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
-    <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}"><div class="sea-edge" aria-hidden="true">${['n', 's', 'w', 'e'].map((side) => [8, 29, 50, 71, 92].map((at) => `<b class="${side}" style="--at:${at}%">Edge of the charted trench</b>`).join('')).join('')}</div>
+  const worldHtml = () => `<div class="sea-edge" aria-hidden="true">${['n', 's', 'w', 'e'].map((side) => [8, 29, 50, 71, 92].map((at) => `<b class="${side}" style="--at:${at}%">Edge of the charted trench</b>`).join('')).join('')}</div>
       ${terrainHtml()}
       <svg class="sea-floor" viewBox="0 0 ${size} ${size}" aria-hidden="true">${deadZone(size)}</svg>
       ${staged}${selPin}${pingHtml()}${objects}
@@ -1156,7 +1159,10 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}</svg>
       ${layer('sea-light')}
       ${subs}
-      ${beam.on ? scanZoneHtml() : ''}
+      ${beam.on ? scanZoneHtml() : ''}`;
+
+  return `<div class="seamap${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
+    <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">${o.soft ? `${selPin}${o.selectedTile && !spot ? `<button class="sea-obj sel" data-v="${esc(o.selectedTile)}"></button>` : ''}` : worldHtml()}
     </div>
     <div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div><div class="sea-topfade" aria-hidden="true"></div>
     <div class="sea-snow" aria-hidden="true">${snow}</div>
@@ -1184,11 +1190,10 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
 }
 
 /** Call after every render: positions the camera (first visit: your dome), lights the map and starts the animation. */
-export function mountSeaMap(s: GameState) {
+export function mountSeaMap(s: GameState, soft = false) {
   const vp = viewport(); if (!vp) return;
-  ensureFog(s);
-  computeLights(s);
-  indexObjects(vp);
+  // Soft: the world layer was kept as it stood (SeaMapOpts.soft), so its fog, lights and object index still hold.
+  if (!soft) { ensureFog(s); computeLights(s); indexObjects(vp); }
   if (!cam.ready) {
     cam.z = vp.clientWidth < 600 ? 0.5 : 0.62;
     cam.ready = true;
@@ -1209,9 +1214,9 @@ export function mountSeaMap(s: GameState) {
     }
   }
   syncCoord(vp);
-  buildBase();
+  if (!soft) { buildBase(); lastKey = ''; }
   refreshSeaMap(s);
-  lastKey = ''; chargeShown = '';
+  chargeShown = '';
   updateExplored(); updateCharge(vp);
   if (!frame) frame = requestAnimationFrame(animate);
 }

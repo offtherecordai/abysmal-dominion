@@ -28,7 +28,7 @@ import { ARENA_BG, LIGHT_POOLS, arenaFx, arenaImage, arenaPainted, causticUrl, c
 import { KRAKEN_ART, hasArt, heroPortrait, heroShort, monsterArt, subSvg } from './art';
 import { esc, sprite } from './html';
 import { thermalBreach } from './thermal';
-import { chips } from './views';
+import { chips } from './common';
 import { battleOpen, closeBattle, scene, sceneOf, watchable } from './battlestate';
 
 export interface BattleHooks {

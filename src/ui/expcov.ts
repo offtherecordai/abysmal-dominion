@@ -20,7 +20,7 @@ import { marchComposer, type ComposerUi } from './command';
 import { CRY, esc, sprite } from './html';
 import { reignStrip } from './citadel';
 import { crownIcon } from './icons';
-import { chips } from './views';
+import { chips } from './common';
 
 export const SECTOR_SIZE = 10;
 export const sectorOf = (stage: number) => Math.floor((Math.max(1, stage) - 1) / SECTOR_SIZE) + 1;

@@ -17,7 +17,7 @@ import type { GameState } from '../core/state';
 import { travelSeconds } from '../core/world';
 import { CLASS_COLOR, RARITY_COLOR, heroPortrait, nodeSvg, subSvg } from './art';
 import { esc } from './html';
-import { chips } from './views';
+import { chips } from './common';
 import { watchable } from './battlestate';
 import { hangarHtml, kcFolded, killCamHtml, timelineHtml } from './killcam';
 

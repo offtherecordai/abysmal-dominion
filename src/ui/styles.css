@@ -3354,3 +3354,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .mc-fc.great { border-color: #34d399aa; color: #a7f3d0; } .mc-fc.good { border-color: #38bdf8aa; color: #bae6fd; } .mc-fc.even { border-color: #fbbf24aa; color: #fde68a; } .mc-fc.bad { border-color: #f87171aa; color: #fecaca; }
 /* G9: shown for a moment if the Trench Map is opened before its code has arrived. */
 .seamap.map-loading { display: flex; align-items: center; justify-content: center; gap: 10px; flex: 1 1 auto; height: auto; color: #9fdcff; font-family: var(--font-display); letter-spacing: .12em; text-transform: uppercase; cursor: default; }
+
+/* A screen whose code is still arriving (ui/lazy.ts). */
+.lazy-wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 180px; height: 100%; padding: 24px; color: var(--muted, #9fb4c8); text-align: center; }
+.lazy-wait b { color: var(--text, #e8f1fa); }
