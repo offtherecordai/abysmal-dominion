@@ -69,9 +69,10 @@ export function setDomeName(s: GameState, raw: unknown): ProfileResult {
 /** The dome's name as shown everywhere (older saves have none). */
 export const domeName = (s: GameState) => s.domeName || DEFAULT_DOME_NAME;
 /** Your Covenant tag, as it reads on the nameplate. */
-export const playerTag = (s: GameState) => (s.alliance?.tag ?? (s.covenant?.id ? s.covenant.tag : s.world.playerAlliance.tag));
+/** The Covenant tag you wear: none until you join or found a Covenant. */
+export const playerTag = (s: GameState) => (s.alliance?.tag ?? (s.covenant?.id ? s.covenant.tag : ''));
 /** `[TAG] Dome Name`, as plain text (reports, logs). */
-export const domeLabel = (s: GameState) => `[${playerTag(s)}] ${domeName(s)}`;
+export const domeLabel = (s: GameState) => `${playerTag(s) ? `[${playerTag(s)}] ` : ''}${domeName(s)}`;
 
 // ---------------- Badge frames ----------------
 /** A frame is yours when it is a starter, when its Magma Core level is reached, or once it was bought or granted. */

@@ -6,8 +6,9 @@
   --glow: #7ff3ff; --text: #eef8ff; --muted: #8fb0c8; --danger: #ff5f57; --ok: #4fe3a0;
   --warn: #ff5c7a; --obsidian: #9a8cc4; --ventgas: #4f8dff; --rations: #6fcf96; --orichalcum: #c9d6e3; --gems: #3ee0ff;
   --radius: 10px;
-  --font-display: 'Oswald', 'Arial Narrow', 'Segoe UI', sans-serif;
-  --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /* Fallbacks stand in if the web fonts cannot load (offline before they were cached): condensed faces for the display font, the system UI face for body text. */
+  --font-display: 'Oswald', 'Roboto Condensed', 'Arial Narrow', 'Helvetica Neue Condensed', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-family: var(--font-body); font-size: 16px; line-height: 1.4;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
   color: var(--text);
@@ -220,7 +221,7 @@ select { background: #0008; color: var(--text); border: 1px solid #ffffff22; bor
 
 /* ---------- Leaderboards ---------- */
 table.board { width: 100%; border-collapse: collapse; font-size: 15px; }
-table.board td { padding: 5px 6px; border-bottom: 1px solid #ffffff10; font-variant-numeric: tabular-nums; }
+table.board td { overflow-wrap: anywhere; padding: 5px 6px; border-bottom: 1px solid #ffffff10; font-variant-numeric: tabular-nums; }
 table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700; }
 
 /* ---------- Store extras ---------- */
@@ -280,7 +281,9 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
 .chat-msg.sys { background: #071b30; border-left: 3px solid #00c8ff; }
 .chat-msg.sys .chat-head b { color: #7fe6ff; letter-spacing: .08em; }
 .chat-head { display: flex; align-items: center; gap: 6px; font-size: 15px; }
-.chat-text { margin-top: 2px; word-break: break-word; }
+.chat-text { margin-top: 2px; word-break: break-word; overflow-wrap: anywhere; min-width: 0; }
+.chat-msg, .chat-log { min-width: 0; max-width: 100%; }
+.chat-head { flex-wrap: wrap; min-width: 0; } .chat-head b { overflow-wrap: anywhere; min-width: 0; }
 .link { background: none; border: 0; color: #8fb3c4; cursor: pointer; padding: 0 2px; font-size: 15px; }
 .link:hover { color: #fff; }
 
@@ -3254,3 +3257,40 @@ body { margin: 0; padding: 0; }
    showing as a sliver cut off by the bar's edge. */
 .sea-topfade { position: absolute; left: 0; right: 0; top: 0; height: 132px; z-index: 3; pointer-events: none;
   background: linear-gradient(180deg, #04101ff5 0, #04101ff0 76px, #04101f99 96px, #04101f00 132px); }
+
+/* ---- Alert slot on list screens: always present and always the same height, so alerts never move the page ---- */
+.alert-bar { flex: 0 0 auto; height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; background: #061523; border-bottom: 1px solid #12344a; }
+.alert-bar::-webkit-scrollbar { display: none; }
+.ab-clear { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #5f8299; }
+.ab-chip { flex: 0 0 auto; height: 26px; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; border-radius: 999px; border: 1.5px solid #38bdf8; background: #0b2536; color: #e0f7ff; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.ab-chip small { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #9fdcff; }
+.ab-chip b { font-variant-numeric: tabular-nums; font-size: 12px; }
+.ab-chip.warn { border-color: #7dd3fc; }
+.ab-chip.danger { border-color: #f87171; background: #2a0f16; color: #ffe4e6; } .ab-chip.danger small { color: #fecaca; }
+.ab-chip.offer { border-color: #a78bfa; background: #1a1438; } .ab-chip.offer small { color: #ddd6fe; }
+
+/* ---- Buttons waiting on the server ---- */
+.is-pending { cursor: progress; opacity: .85; }
+.is-pending[aria-busy] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-spin { width: 14px; height: 14px; flex: 0 0 auto; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: btnSpin .7s linear infinite; }
+@keyframes btnSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn-spin { animation-duration: 2s; } }
+
+/* ---- Purchase confirmation ---- */
+.modal.confirmbuy { width: min(440px, 100%); }
+.confirm-buy .cb-eyebrow { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #9fdcff; margin-bottom: 4px; }
+.confirm-buy h2 { margin: 0 34px 4px 0; overflow-wrap: anywhere; }
+.confirm-buy h4 { margin: 14px 0 6px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #9fdcff; }
+.cb-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 38vh; overflow-y: auto; }
+.cb-items li { padding: 7px 10px; border-radius: 8px; background: #0b2331; border: 1px solid #ffffff14; font-size: 14px; overflow-wrap: anywhere; }
+.cb-price { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #071a26; border: 1px solid #1d4a5f; }
+.cb-price span { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #9fdcff; } .cb-price b { font-size: 20px; }
+.cb-acts { display: flex; gap: 8px; margin-top: 14px; } .cb-acts .btn { min-height: 46px; } .cb-acts .btn.big { flex: 1; margin: 0; }
+
+/* ---- A picture that could not load ---- */
+img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
+
+/* ---- Battle Log fleet ledger: five columns always fit the card ---- */
+.rv-table { table-layout: fixed; }
+.rv-table th:first-child, .rv-table td:first-child { width: 30%; }
+.rv-table th { white-space: normal; overflow-wrap: anywhere; }

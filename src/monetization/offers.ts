@@ -63,7 +63,7 @@ function compose(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx, usd: numb
   switch (trigger) {
     case 'resource_shortfall': {
       const r = (RESOURCE_IDS.find((x) => (ctx.short?.[x] ?? 0) > 0) ?? 'orichalcum') as ResourceId;
-      return { title: `${RESOURCES[r].name.split(' / ')[0]} Emergency Supply`, subtitle: 'Your construction is stalled — refill now and keep building.',
+      return { title: `${RESOURCES[r].name.split(' / ')[0]} Emergency Supply`, subtitle: 'You are running short — refill now and keep going.',
         grants: [res(r, budget * 0.55), speed(budget * 0.25), gems(budget * 0.2)] };
     }
     case 'long_timer': return { title: 'Time Warp Cache', subtitle: 'Skip the wait — finish that upgrade now.', grants: [speed(budget * 0.7), gems(budget * 0.3)] };

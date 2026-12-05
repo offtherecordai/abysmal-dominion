@@ -420,7 +420,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
         <div><dt>Rounds</dt><dd>${rounds.length}</dd></div><div><dt>${r.noLosses ? 'Subs lost' : 'Subs to Medbay'}</dt><dd>${r.noLosses ? 'None' : `${fmtNum(dmgSubs)}${lostSubs ? ` · ${fmtNum(lostSubs)} sunk` : ''}`}</dd></div></dl>
       ${r.loot.length ? `<div class="bt-loot"><small>${mode === 'beacon' ? 'Beacon reward (claim on the Sonar Radar)' : mode === 'siege' ? 'Raid haul' : mode === 'boss' ? 'Boss loot' : 'Rewards'}</small>${chips(r.loot)}</div>` : r.won ? '' : '<p class="bt-tip">Level heroes, enhance gear and commission more subs, then try again.</p>'}
       <div class="bt-acts"><button class="bt-btn ghost" data-bt="report">Full report</button>
-        ${mode === 'expedition' ? (r.won && hooks.next ? '<button class="bt-btn" data-bt="next">Next Stage ▸</button>' : '<button class="bt-btn" data-bt="close">Back to Expedition</button>') : '<button class="bt-btn" data-bt="map">Return to Trench Map</button>'}</div></div>`;
+        ${mode === 'expedition' ? (r.won && hooks.next ? '<button class="bt-btn ghost" data-bt="close">Back to Expedition</button><button class="bt-btn" data-bt="next">Next Stage ▸</button>' : '<button class="bt-btn" data-bt="close">Back to Expedition</button>') : '<button class="bt-btn" data-bt="map">Return to Trench Map</button>'}</div></div>`;
     res.querySelector<HTMLElement>('.bt-acts .bt-btn:last-child')?.focus();
   }
 

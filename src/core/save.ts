@@ -239,9 +239,19 @@ function migrate(old: GameState): GameState {
   return migrateVeil(migrateFleet(migrateResearch(migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, veils: { ...base.veils, ...((s as Partial<GameState>).veils ?? {}) }, breach: { ...base.breach, ...((s as Partial<GameState>).breach ?? {}) }, plots: { ...base.plots, ...s.plots }, research: { ...s.research }, stats: { ...base.stats, ...s.stats } })), fresh));
 }
 
+/** True when the last load() found a save it could not read (damaged, or from an unknown version). */
+export let loadFailed = false;
+/**
+ * Read the save. One that cannot be read is never silently dropped: its text is kept under `<key>.bak`, so a new
+ * game can start without destroying the only copy.
+ */
 export function load(store: SaveStore | null, key = KEY): GameState | null {
   const raw = store?.get(key);
-  return raw ? deserialize(raw) : null;
+  loadFailed = false;
+  if (!raw) return null;
+  const s = deserialize(raw);
+  if (!s) { loadFailed = true; try { store?.set(`${key}.bak`, raw); } catch { /* quota: nothing more to do */ } }
+  return s;
 }
 export function save(store: SaveStore | null, state: GameState, key = KEY) {
   try { store?.set(key, serialize(state)); } catch { /* quota / private mode — keep playing */ }

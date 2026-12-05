@@ -17,7 +17,7 @@ import { inCovenant } from '../core/covenant';
 import { NODE_NAME, nodeById } from '../core/gather';
 import { dayIndex, type ActiveOffer, type GameState, type QueueItem } from '../core/state';
 import { canAttackTile, tileById, travelSeconds } from '../core/world';
-import { type Grant, type Sku, type StoreCategory } from '../monetization/catalog';
+import { SKU_BY_ID, type Grant, type Sku, type StoreCategory } from '../monetization/catalog';
 import { paidRandomAllowed } from '../monetization/compliance';
 import { activeOffers } from '../monetization/offers';
 import { PASS_LEVELS, PASS_TRACK, XP_PER_LEVEL, passLevel } from '../monetization/seasonPass';
@@ -56,7 +56,7 @@ export { beaconReady, clampSquad };
 export type Tab = 'base' | 'quests' | 'events' | 'expedition' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'covenant' | 'store';
 
 export type Modal =
-  | { kind: 'offer'; id: string } | { kind: 'preview' } | { kind: 'report' } | { kind: 'recruit'; results: { id?: string; name: string; rarity: string; dup: boolean; shards: number; pity: boolean; sprite: string }[] }
+  | { kind: 'offer'; id: string } | { kind: 'confirmbuy'; ref: string; offer?: boolean } | { kind: 'preview' } | { kind: 'report' } | { kind: 'recruit'; results: { id?: string; name: string; rarity: string; dup: boolean; shards: number; pity: boolean; sprite: string }[] }
   | { kind: 'odds' } | { kind: 'beacon' } | { kind: 'intro' } | { kind: 'settings'; canInstall: boolean } | { kind: 'battery' } | { kind: 'radar' } | { kind: 'gear'; heroId: string; slot: GearSlot }
   | { kind: 'reports' } | { kind: 'reportview'; id: string } | { kind: 'playback'; id: string; round: number; speed: number } | { kind: 'vanguard' }
   /** Ghost Veil: the inventory, the overwrite prompt for a tier, and the shatter warning holding the hostile action it interrupted. */
@@ -167,6 +167,8 @@ export function hudTop(s: GameState, ui: UiState): string {
 /** Compact alert icons on the right edge of the screen: surges, raids and limited offers (these replace the old stacked banners). */
 export function alertRail(s: GameState, ui: UiState): string {
   const out: string[] = [];
+  // The rail floats over the two HUD screens only. On list screens it sat on top of tabs, values and buttons and took their taps.
+  const hud = ui.tab === 'base' || ui.tab === 'map';
   // The Ghost Veil buff rides the rail on the two HUD screens; menu panes carry it on the avatar badge instead.
   const gv = ui.tab === 'base' || ui.tab === 'map' ? veilChip(s) : ''; if (gv) out.push(gv);
   // A burning dome: the burn timer and hull reading, on the same two screens.
@@ -188,7 +190,31 @@ export function alertRail(s: GameState, ui: UiState): string {
   }
   for (const o of activeOffers(s).slice(-3)) out.push(`<button class="al-chip offer" data-act="openoffer" data-v="${o.id}" title="${esc(o.title)}"><span class="al-ico">${o.valuePct}%</span><b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b><small>Offer</small></button>`);
   const dev = ui.dev ? `<div class="devclock dev-float">${[1, 60, 600].map((x) => `<button data-act="timescale" data-v="${x}" class="${ui.timeScale === x ? 'on' : ''}">×${x}</button>`).join('')}<button data-act="skip" data-v="3600">+1h</button></div>` : '';
+  if (!hud) return dev;
   return (out.length ? `<div class="alert-rail">${out.join('')}</div>` : '') + dev;
+}
+
+/**
+ * The alert slot of every list screen: a strip of fixed height under the HUD that is always there, so a raid warning,
+ * a surge or an offer can appear and clear without moving the screen below it. (The Dominion and the Trench Map
+ * float the same alerts over the scene instead.)
+ */
+export function alertBar(s: GameState, ui: UiState): string {
+  if (ui.tab === 'base' || ui.tab === 'map') return '';
+  const out: string[] = [];
+  const inc = s.pvp.incoming;
+  if (inc && inc.arriveAt > s.now) out.push(`<button class="ab-chip danger" data-act="tab" data-v="raids" title="Incoming raid: ${esc(inc.attacker)} [${esc(inc.alliance)}]"><span aria-hidden="true">⚔</span><small>Raid</small><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b></button>`);
+  for (const r of s.pvp.realIncoming ?? []) {
+    if (r.arriveAt <= s.now) continue;
+    out.push(`<button class="ab-chip danger" data-act="tab" data-v="raids" title="Player raid: ${esc(r.attackerName)}"><span aria-hidden="true">⚔</span><small>Raid</small><b data-until="${r.arriveAt}">${fmtTime((r.arriveAt - s.now) / 1000)}</b></button>`);
+  }
+  const tb = breachChip(s);
+  if (tb) out.push(`<button class="ab-chip danger" data-act="breach" title="Thermal Breach"><span aria-hidden="true">🔥</span><small>Breach</small></button>`);
+  const sg = E.surgeAt(s);
+  if (sg) out.push(`<button class="ab-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_furnace" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'}"><span aria-hidden="true">❄</span><small>${sg.active ? 'Surge' : 'Cold'}</small><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b></button>`);
+  else if (s.thermal.gasOut) out.push(`<button class="ab-chip danger" data-act="selplotgo" data-v="o2" title="Hydrothermal Gas depleted"><span aria-hidden="true">⚠</span><small>Gas empty</small></button>`);
+  for (const o of activeOffers(s).slice(-2)) out.push(`<button class="ab-chip offer" data-act="openoffer" data-v="${o.id}" title="${esc(o.title)}"><span>${o.valuePct}%</span><small>Offer</small><b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></button>`);
+  return `<div class="alert-bar" role="status" aria-label="Alerts">${out.join('') || '<span class="ab-clear">No active alerts</span>'}</div>`;
 }
 
 /** The floating Quest Tracker: the tutorial step, else the next chapter quest. The MOTD folds into its 📣 button. */
@@ -563,8 +589,8 @@ export function mapView(s: GameState, ui: UiState): string {
   const skin = SKIN_BY_ID[s.skins.equipped];
   const homeColor = skin?.palette?.accent ?? E.domeTier(s).palette.accent;
   const color = (o: string) => (o === 'player' ? w.playerAlliance.color : w.alliances.find((a) => a.id === o)?.color);
-  const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : w.playerAlliance.tag) : w.alliances.find((a) => a.id === o)?.tag ?? '');
-  const sea = seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => `[${tagOf(o)}]`, intelAlerts: I.intelAlerts(s), relocating: ui.relocating });
+  const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : '') : w.alliances.find((a) => a.id === o)?.tag ?? '');
+  const sea = seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAlerts(s), relocating: ui.relocating });
   const placeBar = ui.relocating ? `<div class="tp-banner" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
   const monsters = SEA_MONSTERS.map((b) => `<button class="hunt-row${b.rally ? ' kraken' : ''}" data-act="locatemonster" data-v="${b.id}"><img src="${sprite(monsterArt(b))}" alt="">
     <span class="grow"><b>${esc(b.name)}</b><small>${b.rally ? 'Kraken rally' : 'Leviathan'} · Lv ${b.level} · ⚔ ${fmtNum(monsterPower(b))}</small></span><span class="hunt-cost">⚡${b.stamina}</span></button>`).join('');
@@ -587,7 +613,7 @@ export function mapView(s: GameState, ui: UiState): string {
     const at = toCoord(tilePos(t).x, tilePos(t).y);
     const tv = t.kind === 'rival' ? G.tileVeil(s, t) : null;
     const chk = tv ? { ok: false, reason: G.VEIL_BOUNCE } : canAttackTile(w, t);
-    const owner = t.owner === 'player' ? `[${tagOf('player')}] ${s.covenant?.id ? s.covenant.name : w.playerAlliance.name}` : t.owner === 'neutral' ? 'Feral garrison' : `[${w.alliances.find((a) => a.id === t.owner)!.tag}]`;
+    const owner = t.owner === 'player' ? (s.covenant?.id ? `[${tagOf('player')}] ${s.covenant.name}` : 'You · no Covenant') : t.owner === 'neutral' ? 'Feral garrison' : `[${w.alliances.find((a) => a.id === t.owner)!.tag}]`;
     detail = `<div class="card">${t.kind === 'home' ? `<h3 class="home-h">${nameplateHtml(s)}<button class="btn sm ghost" data-act="profile">Customize</button></h3>${Wd.isPredator(s) ? `<p class="wd-state pred">${predatorIcon}<span><b>${Wd.PREDATOR_TITLE}</b><small>You raided far weaker domes three times in 72 hours. Wardens hunt you harder until the flag fades.</small></span></p>` : ''}` : `<h3>${esc(t.name)}${t.level ? ` · Lv ${t.level}` : ''}</h3>`}${t.kind === 'home' ? lordTitleHtml(s) : ''}<dl class="kv"><dt>Coordinates</dt><dd>(${at.X}, ${at.Y})</dd><dt>Holder</dt><dd>${esc(owner)}</dd>
       ${t.kind === 'home' ? `<dt>Commander</dt><dd>${esc(s.commander)}</dd><dt>Dome</dt><dd>${esc(E.domeTier(s).name)}</dd><dt>Skin</dt><dd>${esc(skin?.name ?? 'Standard')}</dd>` : `<dt>Garrison</dt><dd>${squadSize(t.garrison)} · ⚔ ${fmtNum(armyPower(t.garrison, { tier: t.garrisonTier, attackPct: 0, defensePct: 0, hpPct: 0 }))}</dd>`}
       ${RESOURCE_IDS.filter((r) => t.income[r]).map((r) => `<dt>${RESOURCES[r].short}</dt><dd>+${fmtNum(t.income[r]!)}/h</dd>`).join('')}</dl>${tv ? veilRivalRow(s, tv.until) : ''}</div>
@@ -627,7 +653,7 @@ function rankingsHtml(s: GameState, ui: UiState): string {
   const opps = A.arenaOpponents(s);
   return `<div class="two-col"><div class="card"><h3>Leaderboards</h3>
       <div class="store-cats">${(['power', 'obelisk', 'arena'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'active' : ''}">${b === 'power' ? 'Global Power' : b === 'obelisk' ? 'Magma Core Level' : 'Arena Rating'}</button>`).join('')}</div>
-      ${liveTable || `<table class="board">${rows.map((r) => `<tr class="${(r as { you?: boolean }).you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}</td><td>[${r.covenant}]</td><td>${fmtV(r.value)}</td></tr>`).join('')}</table>
+      ${liveTable || `<table class="board">${rows.map((r) => `<tr class="${(r as { you?: boolean }).you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}</td><td>${r.covenant ? `[${r.covenant}]` : ''}</td><td>${fmtV(r.value)}</td></tr>`).join('')}</table>
       <div class="meta mt">Your rank: <b>#${lb.yourRank}</b>${lb.nextGap ? ` · ${fmtV(lb.nextGap)} more to pass #${lb.yourRank - 1}` : ''}</div>`}</div>
     <div class="card"><h3>Arena · ${A.arenaAttemptsLeft(s)}/${A.ARENA_DAILY} attempts today</h3><p class="meta">Rating ${s.arena.rating}. Attempts reset daily.</p>
       ${opps.map((o, i) => `<div class="quest"><div class="grow"><b>${esc(o.name)}</b> <span class="meta">rating ${o.rating} · power ${fmtNum(o.power)}</span></div><button class="btn sm" data-act="arena" data-v="${i}" ${A.arenaAttemptsLeft(s) ? '' : 'disabled'}>Fight</button></div>`).join('')}
@@ -741,6 +767,17 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
     body = `<div class="popup"><div class="burst">${o.valuePct}%<small>VALUE!</small></div><h2>${esc(o.title)}</h2><p class="sub">${esc(o.subtitle)}</p>${chips(o.grants)}
       <div class="meta mt">Offer ends in <b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></div>
       <button class="btn big mt" data-act="buyoffer" data-v="${o.id}">Buy $${o.usd.toFixed(2)}</button><button class="linkbtn mt" data-act="closemodal">Maybe later</button></div>`;
+  } else if (m.kind === 'confirmbuy') {
+    const o = m.offer ? s.offers.find((x) => x.id === m.ref) : undefined;
+    const sku = o ? undefined : SKU_BY_ID[m.ref.startsWith('sku:') ? m.ref.slice(4) : m.ref];
+    if (!o && !sku) return '';
+    const name = o ? o.title : sku!.name, grants = o ? o.grants : sku!.grants;
+    const price = o ? `$${o.usd.toFixed(2)}` : priceHtml(store.displayPrice(sku!));
+    const note = o ? o.subtitle : sku!.description;
+    body = `<div class="confirm-buy"><small class="cb-eyebrow">Confirm purchase</small><h2>${esc(name)}</h2>${note ? `<p class="sub">${esc(note)}</p>` : ''}
+      <h4>You receive</h4><ul class="cb-items">${grants.map((g) => `<li>${grantLabel(g)}</li>`).join('')}</ul>
+      <div class="cb-price"><span>Price</span><b>${price}</b></div>
+      <div class="cb-acts"><button class="btn ghost" data-act="closemodal">Cancel</button><button class="btn big glow" data-act="confirmbuy" data-v="${esc(m.ref)}">Confirm Purchase</button></div></div>`;
   } else if (m.kind === 'preview') body = previewModal(s);
   else if (m.kind === 'beacon') body = beaconModal(s, ui);
   else if (m.kind === 'recruit') body = `<h2>Recruitment</h2><div class="recruit-results">${m.results.map((r) => `<div class="rr rar-${r.rarity}">${r.id ? heroPortrait(r.id, 'rr-img') : `<img src="${sprite(r.sprite)}" alt="">`}<b>${esc(r.name)}</b><span>${r.rarity.toUpperCase()}${r.pity ? ' · PITY' : ''}</span><span class="meta">${r.dup ? `+${r.shards} shards` : 'NEW!'}</span></div>`).join('')}</div><button class="btn big mt" data-act="beacon">📡 Back to the Beacon</button>`;
@@ -855,7 +892,7 @@ function realRaidPanel(s: GameState, ui: UiState): { list: string; detail: strin
   const blocked = t.protected ? G.VEIL_BOUNCE : !t.inRange ? 'Target is out of range' : undefined;
   const detail = `<div class="card"><h3>${esc(t.name)}${t.alliance ? ` [${esc(t.alliance)}]` : ''} <span class="pill net online" style="font-size:11px">Player</span></h3><dl class="kv">
       <dt>Magma Core</dt><dd>Lv ${t.obelisk} · ${esc(domeName(t.obelisk))}</dd><dt>Commander power</dt><dd>${fmtNum(t.power)}</dd><dt>Travel</dt><dd>${fmtTime(t.travelSec)} — they will see you coming</dd>
-      ${intel ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${intel.troops[c]} ${c}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(intel.defensePower)}</dd>
+      ${intel ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${fmtNum(intel.troops[c] ?? 0)} ${TROOPS[c].name}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(intel.defensePower)}</dd>
         ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum(intel.lootable[r] ?? 0)}</dd>`).join('')}` : '<dt>Garrison</dt><dd>Unknown — scout first</dd>'}</dl>
       <div class="row-flex mt">${costHtml(s, V.scoutCost(s))}<button class="btn sm ghost" data-act="scoutreal" data-v="${t.id}" ${t.inRange && !t.protected ? '' : 'disabled'}>📡 Scout</button></div>${t.protected ? veilRivalRow(s, t.veilUntil ?? 0) : ''}</div>
     <div class="card mt">${marchComposer(s, ui, { act: 'raidreal', target: t.id, reason: blocked, label: 'Raid' })}</div>`;

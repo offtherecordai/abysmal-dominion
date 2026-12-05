@@ -124,6 +124,8 @@ export function reportsList(s: GameState): string {
 export function reportView(s: GameState, r: CombatReport): string {
   const b = r.battle;
   const fleetRow = (label: string, start: Squad, end: Squad, dmg?: Squad, lost?: Squad) => TROOP_CLASSES.filter((c) => (start[c] ?? 0) > 0).map((c) => `<tr style="--sc:${CLASS_COLOR[c]}"><td>${subSvg(c, 'rv-sub')}<span>${esc(TROOPS[c].short)}</span></td><td>${fmtNum(start[c])}</td><td>${fmtNum(end[c] ?? 0)}</td>${dmg ? `<td class="dm">${dmg[c] ? fmtNum(dmg[c]) : '–'}</td><td class="ls">${lost?.[c] ? fmtNum(lost[c]) : '–'}</td>` : `<td class="ls">${fmtNum(Math.max(0, start[c] - (end[c] ?? 0)))}</td><td></td>`}</tr>`).join('') || `<tr><td colspan="5" class="meta">${label}: none</td></tr>`;
+  // Simulated battles (Expedition, Arena) cost nothing: subs knocked out in the fight all return, so the row says so.
+  const simRow = TROOP_CLASSES.filter((c) => (b.attackerStart[c] ?? 0) > 0).map((c) => `<tr style="--sc:${CLASS_COLOR[c]}"><td>${subSvg(c, 'rv-sub')}<span>${esc(TROOPS[c].short)}</span></td><td>${fmtNum(b.attackerStart[c])}</td><td class="dm">${fmtNum(Math.max(0, b.attackerStart[c] - (b.attackerEnd[c] ?? 0)))}</td><td>${fmtNum(b.attackerStart[c])}</td><td class="ls">0</td></tr>`).join('');
   const dmgN = squadSize(r.damaged), lostN = squadSize(r.lost);
   const watch = watchable(r) ? `<button class="kc-watch" data-act="watchbattle" data-v="${r.id}">▶ Full battle</button>` : '';
   const ledger = kcFolded('ledger');
@@ -135,7 +137,7 @@ export function reportView(s: GameState, r: CombatReport): string {
     <div class="rv-note">${r.noLosses ? 'Expedition battles are simulations: no subs are lost.' : dmgN || lostN ? `${dmgN ? `<b>${fmtNum(dmgN)}</b> damaged subs docked at the Trench Medbay for repair. ` : ''}${lostN ? `<b>${fmtNum(lostN)}</b> sank (Medbay full or hull breached).` : ''} ${dmgN ? '<button class="btn sm" data-act="openmedbay">Open Medbay</button>' : ''}` : 'No subs damaged.'}</div>
     <section class="kc-sec${ledger ? ' shut' : ''}"><button class="kc-sech" data-act="kcfold" data-v="ledger" aria-expanded="${!ledger}"><b>Fleet Ledger</b><small>${fmtNum(b.attackerPower)} vs ${fmtNum(b.defenderPower)} power</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       ${ledger ? '' : `<div class="rv-power"><span><small>Your fleet</small><b>${fmtNum(b.attackerPower)}</b></span><i>vs</i><span><small>Enemy</small><b>${fmtNum(b.defenderPower)}</b></span></div>
-      <table class="rv-table"><thead><tr><th>Your subs</th><th>Sent</th><th>Afloat</th><th>Damaged</th><th>Lost</th></tr></thead><tbody>${fleetRow('Your subs', b.attackerStart, b.attackerEnd, r.damaged, r.lost)}</tbody></table>
+      <table class="rv-table"><thead>${r.noLosses ? '<tr><th>Your subs</th><th>Sent</th><th>Downed</th><th>Back</th><th>Lost</th></tr>' : '<tr><th>Your subs</th><th>Sent</th><th>Afloat</th><th>Damaged</th><th>Lost</th></tr>'}</thead><tbody>${r.noLosses ? simRow : fleetRow('Your subs', b.attackerStart, b.attackerEnd, r.damaged, r.lost)}</tbody></table>
       <table class="rv-table enemy"><thead><tr><th>Enemy</th><th>Start</th><th>Left</th><th>Sunk</th><th></th></tr></thead><tbody>${fleetRow('Enemy', b.defenderStart, b.defenderEnd)}</tbody></table>`}</section>
     ${r.loot.length ? `<h3>Spoils</h3>${chips(r.loot)}` : ''}
     <button class="linkbtn mt" data-act="reports">‹ All reports</button></div>`;

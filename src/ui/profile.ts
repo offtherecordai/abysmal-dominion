@@ -35,7 +35,7 @@ export const predatorIcon = '<svg class="ic-pred" viewBox="0 0 24 24" aria-hidde
 const plateVars = (b: BadgeFrame) => `--np-edge:${b.edge};--np-a:${b.fill[0]};--np-b:${b.fill[1]};--np-ink:${b.ink};--np-tag:${b.tag};--np-glow:${b.glow}`;
 /** A `[TAG] Name` plate in a given frame. */
 export function plateHtml(b: BadgeFrame, tag: string, name: string, cls = ''): string {
-  return `<span class="np np-${b.id}${cls ? ` ${cls}` : ''}" style="${plateVars(b)}">${b.crest ? wardenIcon : ''}<b>[${esc(tag)}]</b><span>${esc(name)}</span></span>`;
+  return `<span class="np np-${b.id}${cls ? ` ${cls}` : ''}" style="${plateVars(b)}">${b.crest ? wardenIcon : ''}${tag ? `<b>[${esc(tag)}]</b>` : ''}<span>${esc(name)}</span></span>`;
 }
 /** Your dome's nameplate in the frame you wear. */
 export const nameplateHtml = (s: GameState, cls = '') => plateHtml(equippedBadge(s), playerTag(s), domeName(s), cls);
