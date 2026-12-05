@@ -2,6 +2,7 @@
  * Fleet command on the Trench Map: the march composer (up to 3 heroes plus a submarine composition),
  * resource node sheets for gathering, and readable combat reports.
  */
+import { SURGE_NODE, SURGE_NODE_NAME, isSurgeNode } from '../core/storm';
 import { linkCoords } from './coords';
 import { nameplateHtml } from './profile';
 import { HEROES } from '../data/heroes';
@@ -95,7 +96,7 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
 export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
   const n = nodeById(s, id); if (!n) return '<div class="card"><p class="meta">That node has drifted out of range.</p></div>';
   const t = nodeTile(s, n), res = NODE_RES[n.kind], m = nodeMarch(s, n);
-  const pct = Math.round((n.amount / Math.max(1, n.max)) * 100);
+  const pct = Math.round((n.amount / Math.max(1, n.max)) * 100), surge = isSurgeNode(s, n);
   let status = '';
   if (m) {
     const phase = s.now < m.arriveAt ? ['En route', m.arriveAt] : s.now < (m.holdUntil ?? m.arriveAt) ? ['Gathering', m.holdUntil!] : ['Returning', m.returnAt];
@@ -103,7 +104,7 @@ export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
       <div class="fl-bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div><small>${fmtNum(m.gather?.amount ?? 0)} ${RESOURCES[res].short} in the holds · ${squadSize(m.squad)} subs</small></div>`;
   }
   return `<div class="nd k-${n.kind}">
-    <div class="nd-head"><span class="nd-art">${nodeSvg(n.kind)}</span><div class="grow"><h3>${esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)} · ${fmtNum(Math.round(gatherRate(n.level) * (1 + E.gatherBonus(s, fleetHeroes(s, ui.marchHeroes)) / 100) * 60))}/min</div></div></div>
+    <div class="nd-head"><span class="nd-art">${nodeSvg(n.kind)}</span><div class="grow"><h3>${surge ? `<span class="tag surge">SURGE</span> ${SURGE_NODE_NAME[n.kind as 'gas' | 'kelp']}` : esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)}${surge ? ` · +${SURGE_NODE.yieldPct}% yield` : ''} · ${fmtNum(Math.round(gatherRate(n.level) * (1 + E.gatherBonus(s, fleetHeroes(s, ui.marchHeroes)) / 100) * (surge ? 1 + SURGE_NODE.speedPct / 100 : 1) * 60))}/min</div></div></div>
     <div class="nd-fill"><div class="row"><span>${n.amount > 0 ? 'Reserves' : `Regrows in <b data-until="${n.respawnAt}">${fmtTime((n.respawnAt - s.now) / 1000)}</b>`}</span><b>${fmtNum(n.amount)} / ${fmtNum(n.max)}</b></div><div class="fl-bar"><div style="width:${pct}%"></div></div></div>
     <p class="meta">No battle and no Searchlight Charge. Divers carry the most cargo; Deep Harvest doctrine, Dredge Hydraulics and hero gathering skills speed it up.${n.kind === 'ore' && n.level >= 4 ? ' Lv 4+ veins also yield Abyssal Alloy.' : ''}</p>
     ${status || (n.amount > 0 ? marchComposer(s, ui, { act: 'gather', target: n.id, travel: t ? travelSeconds(s.world, t) : 0, label: 'Gather', node: n }) : '')}</div>`;

@@ -1,4 +1,5 @@
 /** Screens reached from the dock or the Dominion, loaded on first use (ui/lazy.ts): Quests, Events, Expedition, Heroes, Covenant and Raids. */
+import { stormCard } from './stormui';
 import { linkCoords } from './coords';
 import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS } from '../data/content';
 import { KEY_ODDS, PITY } from '../data/heroes';
@@ -67,6 +68,7 @@ export function eventsView(s: GameState, ui: UiState): string {
       ${w.def.tiers.map((t, i) => `<div class="quest ${claimed.includes(i) ? 'claimed' : pts >= t.points ? 'ready' : ''}"><div class="grow"><b>${fmtNum(t.points)} pts</b>${chips(t.reward)}</div>
         <button class="btn sm" data-act="eventclaim" data-v="${w.def.id}" data-i="${i}" ${w.active && pts >= t.points && !claimed.includes(i) ? '' : 'disabled'}>${claimed.includes(i) ? '✓' : 'Claim'}</button></div>`).join('')}</div>`;
   }).join('');
+  const storm = stormCard(s);
   const bounties = A.activeBounties(s).map((b) => {
     const done = s.bounties.done.includes(b.id);
     const ep = armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
@@ -77,6 +79,7 @@ export function eventsView(s: GameState, ui: UiState): string {
   }).join('');
   const th = E.thermal(s), sg = E.surgeAt(s);
   return pane(ui, `Events`, `Timed events, bounties and the next surge.`, `
+    ${storm}
     <div class="card"><h3>Thermal Forecast</h3><div class="meta">${sg ? `${esc(sg.name)} ${sg.active ? 'ACTIVE' : 'incoming'} — demand ×${sg.intensity.toFixed(2)}` : `Next surge in ${fmtTime((E.nextSurgeStart(s) - s.now) / 1000)}`}. Current heat ${th.heat} vs demand ${th.demand}. Surges come every 6h and grow stronger — keep your Magma Core, Thermal Exchangers and Thermal Weave research ahead of them.</div></div>
     <h3 class="sect">Server Events</h3><div class="grid">${battleCard(s)}${evs}</div>
     <h3 class="sect">Bounty Board · 8h & 24h rotations</h3><div class="grid">${bounties}</div>${reportCard(s)}`);

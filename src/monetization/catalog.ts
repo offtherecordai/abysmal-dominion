@@ -19,6 +19,8 @@ export type Grant =
   | { type: 'skillManuals'; amount: number }
   | { type: 'combatManuals'; amount: number }
   | { type: 'relicEssence'; amount: number }
+  /** Core Fuel Cells: each lights Core Overdrive once during an Abyssal Pressure Storm (core/storm.ts). */
+  | { type: 'fuelCells'; amount: number }
   | { type: 'troops'; squad: Partial<Squad> }
   | { type: 'vipPoints'; amount: number }
   | { type: 'builderDrone'; days: number | 'permanent' }
@@ -32,7 +34,7 @@ export type Grant =
   /** Legacy: hours of dome protection from before the Ghost Veil. Granted as the matching Ghost Veil item; new content uses `veil`. */
   | { type: 'shield'; hours: number };
 
-export type StoreCategory = 'featured' | 'offers' | 'vip' | 'builder' | 'monthly' | 'pass' | 'heroes' | 'speedups' | 'batteries' | 'gems' | 'skins' | 'veils';
+export type StoreCategory = 'featured' | 'offers' | 'vip' | 'builder' | 'monthly' | 'pass' | 'heroes' | 'speedups' | 'batteries' | 'gems' | 'skins' | 'veils' | 'storm';
 
 export interface Sku {
   sku: string;
@@ -50,6 +52,13 @@ export interface Sku {
 }
 
 export const CATALOG: Sku[] = [
+  // ---- Surge Supply (Abyssal Pressure Storm): convenience only, never shown after a defeat. Claiming one lights the Covenant Supply Beacon. ----
+  { sku: 'surge_overdrive_kit', name: 'Surge Overdrive Kit', category: 'storm', badge: 'STORM',
+    description: 'Core Fuel Cells for Core Overdrive, Searchlight batteries and a march speed-up. Every member of your Covenant gets a free Supply Crate.',
+    price: { kind: 'real', usd: 1.99 }, grants: [{ type: 'fuelCells', amount: 2 }, { type: 'batteryCells', amount: 2 }, { type: 'speedupMinutes', amount: 60 }], limit: { count: 3, window: 'weekly' } },
+  { sku: 'abyssal_fleet_supply', name: 'Abyssal Fleet Supply', category: 'storm', badge: 'STORM',
+    description: 'A storm\'s worth of supplies: Core Fuel Cells, Searchlight batteries and submarine speed-ups. Every member of your Covenant gets a free Supply Crate.',
+    price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'fuelCells', amount: 5 }, { type: 'batteryPacks', amount: 2 }, { type: 'batteryCells', amount: 3 }, { type: 'speedupMinutes', amount: 240 }], limit: { count: 3, window: 'weekly' } },
   // ---- Instant conversion ----
   { sku: 'first_topup', name: 'First Top-Up: Herald\'s Awakening', category: 'featured', badge: 'ONE-TIME',
     description: 'Mythic hero Korrath "Trench-Eye" Vane + his Mythic Relic Harpoon, 300 Crystals and 2h of speed-ups.',

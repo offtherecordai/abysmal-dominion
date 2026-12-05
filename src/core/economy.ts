@@ -1,3 +1,4 @@
+import { OVERDRIVE, STORM_GAS_PCT, conservationMult, overdriveOn, stormActive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { domeTierFor } from '../data/dome';
 import { RESEARCH, RESEARCH_BY_ID, type EffectKind } from '../data/research';
@@ -62,7 +63,7 @@ export function covenantBonus(state: GameState, id: DoctrineId): number {
  */
 export function marchTravel(state: GameState, seconds: number, squad?: Partial<Squad>, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'march') * (i === 0 ? 1 : 0.5), 0);
-  const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct;
+  const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + (overdriveOn(state) ? OVERDRIVE.marchPct : 0);
   const hull = squad && squadSize(squad) > 0 ? squadSpeed(squad) : 1;
   return Math.max(5, Math.round(seconds / ((1 + pct / 100) * hull)));
 }
@@ -87,7 +88,7 @@ export function buildingCost(id: BuildingId, toLevel: number) { return scaled(BU
 export function buildingTime(state: GameState, id: BuildingId, toLevel: number): number {
   const raw = obeliskSeconds(toLevel) * BUILDINGS[id].timeScale;
   const speed = researchBonus(state, 'buildSpeed') + vipPerks(state).buildSpeedPct;
-  return Math.max(3, Math.round(raw / (1 + speed / 100)));
+  return Math.max(3, Math.round((raw / (1 + speed / 100)) * conservationMult(state)));
 }
 
 export function researchCost(id: string, toLevel: number) { return scaled(RESEARCH_BY_ID[id].baseCost, toLevel + 2); }
@@ -171,6 +172,8 @@ export function thermal(state: GameState): ThermalStatus {
   }
   heat *= 1 + (researchBonus(state, 'heat') + (state.skins.equipped === 'abyssal_ember' ? 3 : 0)) / 100;
   gasBurn *= Math.max(0.3, 1 - researchBonus(state, 'gasEfficiency') / 100);
+  // An Abyssal Pressure Storm strains the core: it burns a little more gas, and nothing else.
+  if (stormActive(state)) gasBurn *= 1 + STORM_GAS_PCT / 100;
   if (state.thermal.gasOut) heat *= 0.25;
   const tier = domeTier(state).tier;
   const surge = surgeAt(state);
@@ -241,7 +244,7 @@ export function accrue(state: GameState, dtSec: number) {
   if (state.stamina < cap2) state.stamina = Math.min(cap2, state.stamina + dtSec / 180);
   // Searchlight Charge: +1 every 5 minutes, only while below the cap (items can push it past the cap).
   const cap3 = chargeCap(state);
-  if (state.charge < cap3) state.charge = Math.min(cap3, state.charge + dtSec / CHARGE_REGEN_SEC);
+  if (state.charge < cap3) state.charge = Math.min(cap3, state.charge + (dtSec / CHARGE_REGEN_SEC) * (overdriveOn(state) ? OVERDRIVE.chargeMult : 1));
 }
 
 // ---------------- Searchlight Charge ----------------
@@ -290,7 +293,7 @@ export function trainCost(state: GameState, cls: TroopClass, count: number): Ful
 }
 export function trainTime(state: GameState, cls: TroopClass, count: number): number {
   const speed = researchBonus(state, 'trainSpeed') + vipPerks(state).trainSpeedPct + covenantBonus(state, 'drydock');
-  return Math.max(2, Math.round((TROOPS[cls].trainTime * troopTier(state).costMult * count) / (1 + speed / 100)));
+  return Math.max(2, Math.round(((TROOPS[cls].trainTime * troopTier(state).costMult * count) / (1 + speed / 100)) * conservationMult(state)));
 }
 export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
 

@@ -1,4 +1,6 @@
 /** The Trench Map screen round the map itself: target sheets, hunt and gather panels, Sonar Radar and recharge. */
+import { isSurgeSpawn, stormActive } from '../core/storm';
+import { stormGauge } from './stormui';
 import { SEA_MONSTERS } from '../data/content';
 import { SKIN_BY_ID } from '../data/dome';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
@@ -112,20 +114,20 @@ function intelDetail(s: GameState, ui: UiState, c: I.IntelContact): string {
 const monsterPower = (b: (typeof SEA_MONSTERS)[number]) => armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
 /** Leviathan / Kraken sheet: a hunt costs its Searchlight Charge; a Kraken is a 5-minute covenant rally. */
 function monsterDetail(s: GameState, ui: UiState, b: (typeof SEA_MONSTERS)[number], spawnId?: string): string {
-  const travel = b.rally ? 60 + b.level * 5 : 30 + b.level * 8;
-  return `<div class="card md-head"><div class="row-flex"><img class="md-art" src="${sprite(monsterArt(b))}" alt=""><div><h3>${esc(b.name)}</h3><div class="meta">${b.rally ? 'Trench Kraken · Covenant rally' : 'Trench Leviathan'} · Lv ${b.level}</div></div></div>
-    <dl class="kv"><dt>Power</dt><dd>⚔ ${fmtNum(monsterPower(b))}</dd><dt>Charge</dt><dd>⚡ ${b.stamina}</dd>${b.rally ? '<dt>Rally</dt><dd>Gathers 5:00 · members join with Goliaths</dd>' : ''}</dl>${chips(b.reward)}</div>
+  const travel = b.rally ? 60 + b.level * 5 : 30 + b.level * 8, surge = isSurgeSpawn(s, spawnId);
+  return `<div class="card md-head"><div class="row-flex"><img class="md-art" src="${sprite(monsterArt(b))}" alt=""><div><h3>${surge ? '<span class="tag surge">SURGE</span> ' : ''}${esc(b.name)}</h3><div class="meta">${b.rally ? 'Trench Kraken · Covenant rally' : 'Trench Leviathan'} · Lv ${b.level}</div></div></div>
+    <dl class="kv"><dt>Power</dt><dd>⚔ ${fmtNum(monsterPower(b))}</dd><dt>Charge</dt><dd>⚡ ${b.stamina}</dd>${b.rally ? '<dt>Rally</dt><dd>Gathers 5:00 · members join with Goliaths</dd>' : ''}</dl>${chips(b.reward)}${surge ? `<p class="meta surge-note">Pressure Storm bonus: +${b.rally ? 5 : 2} Essence Stones · +${b.rally ? 30 : 10} Combat Manuals · +1 Core Fuel Cell</p>` : ''}</div>
     <div class="card mt">${marchComposer(s, ui, { act: 'monster', target: spawnId ? `${b.id}:${spawnId}` : b.id, charge: b.stamina, travel, label: b.rally ? '📯 Start Rally' : '🎯 Hunt', rally: b.rally, enemyPower: b.rally ? undefined : monsterPower(b), reason: b.rally && !inCovenant(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>`;
 }
 
 /** `soft`: the caller keeps the mounted world layer, so the map's contents are not generated again (seamap's SeaMapOpts.soft). */
 export function mapView(s: GameState, ui: UiState, soft = false): string {
-  const w = s.world;
+  const w = s.world, storm = stormActive(s);
   const skin = SKIN_BY_ID[s.skins.equipped];
   const homeColor = skin?.palette?.accent ?? E.domeTier(s).palette.accent;
   const color = (o: string) => (o === 'player' ? w.playerAlliance.color : w.alliances.find((a) => a.id === o)?.color);
   const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : '') : w.alliances.find((a) => a.id === o)?.tag ?? '');
-  const sea = !seaGate.mod ? '<div class="seamap map-loading" role="status"><span class="btn-spin" aria-hidden="true"></span>Charting the trench…</div>' : seaGate.mod.seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAlerts(s), relocating: ui.relocating, soft });
+  const sea = !seaGate.mod ? '<div class="seamap map-loading" role="status"><span class="btn-spin" aria-hidden="true"></span>Charting the trench…</div>' : seaGate.mod.seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAlerts(s), relocating: ui.relocating, soft, storm });
   const placeBar = ui.relocating ? `<div class="tp-banner" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
   const monsters = SEA_MONSTERS.map((b) => `<button class="hunt-row${b.rally ? ' kraken' : ''}" data-act="locatemonster" data-v="${b.id}"><img src="${sprite(monsterArt(b))}" alt="">
     <span class="grow"><b>${esc(b.name)}</b><small>${b.rally ? 'Kraken rally' : 'Leviathan'} · Lv ${b.level} · ⚔ ${fmtNum(monsterPower(b))}</small></span><span class="hunt-cost">⚡${b.stamina}</span></button>`).join('');
@@ -164,7 +166,7 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const panels = ui.mapPanel === 'hunts' ? panel('Leviathans & Kraken Rallies', `Hunts cost Searchlight Charge · you have ⚡${Math.floor(s.charge)}`, `<div class="hunt-list">${monsters}</div>`)
     : ui.mapPanel === 'gather' ? panel('Resource Nodes', 'Kelp Groves, Gas Vents and Ore Veins · no battle, no Charge', nodeList(s)) : '';
   const unread = unreadReports(s);
-  return `<div class="map-screen">${sea}
+  return `<div class="map-screen${storm ? ' storm' : ''}">${sea}${stormGauge(s)}
     <div class="map-float r">
       <button class="city-btn" data-act="mappanel" data-v="gather" title="Resource nodes: gather Kelp, Gas and Ore"><span aria-hidden="true">⛏</span><small>Gather</small></button>
       <button class="city-btn" data-act="mappanel" data-v="hunts" title="Leviathans & Trench Kraken rallies"><span aria-hidden="true">🐙</span><small>Hunts</small></button>

@@ -1,4 +1,5 @@
 /** Every pop-up: picks the body for the open modal and wraps it in the shared frame. */
+import { stormModal } from './stormui';
 import { INTRO_LORE } from '../data/content';
 import { KEY_ODDS, PITY } from '../data/heroes';
 import { type GameState } from '../core/state';
@@ -86,6 +87,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'profile') body = profileModal(s, ui);
   else if (m.kind === 'enforcer') body = enforcerModal(s, ui.net?.userId ?? null);
   else if (m.kind === 'enforcerkey') body = enforcerKeyModal(ui);
+  else if (m.kind === 'storm') body = stormModal(s, store, !!ui.dev);
   else if (m.kind === 'odds') body = `<h2>Published Odds</h2><table class="board"><tr><td></td><td>Rare</td><td>Epic</td><td>Mythic</td><td>Pity</td></tr>
     ${(['silver', 'gold'] as const).map((k) => `<tr><td>${k} key</td><td>${(KEY_ODDS[k].rare * 100).toFixed(1)}%</td><td>${(KEY_ODDS[k].epic * 100).toFixed(1)}%</td><td>${(KEY_ODDS[k].mythic * 100).toFixed(1)}%</td><td>${k === 'silver' ? `Epic every ${PITY.silverEpic}` : `Mythic by ${PITY.goldMythic}`}</td></tr>`).join('')}</table>
     <p class="meta mt">Heroes within a rarity are equally likely. Duplicates convert to shards.</p>`;

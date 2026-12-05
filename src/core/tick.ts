@@ -1,3 +1,4 @@
+import { OVERDRIVE, isSurgeSpawn, overdriveOn, scoreSurge, tickStorm } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { SEA_MONSTERS } from '../data/content';
 import { domeTierFor } from '../data/dome';
@@ -55,6 +56,7 @@ export function advance(state: GameState, now: number): number {
   tickCitadel(state);
   tickWarden(state);
   tickCovenant(state);
+  const stormEvents = tickStorm(state) ? 1 : 0;
   rolloverDaily(state);
   vipLogin(state);
   surgeLog(state);
@@ -67,7 +69,7 @@ export function advance(state: GameState, now: number): number {
   if (settleBreach(state)) breachEvents++;
   if (thermalBreachActive(state) !== burning) breachEvents++;
   if (advanceTutorial(state) && state.tutorial.done) maybeTrigger(state, 'tutorial_done', {});
-  return due.length + (faded ? 1 : 0) + breachEvents;
+  return due.length + (faded ? 1 : 0) + breachEvents + stormEvents;
 }
 
 /**
@@ -183,6 +185,7 @@ function resolveMarch(state: GameState, m: March) {
     // Rally: the Covenant members who answered add their own fleets (each ~80% of yours).
     const army = fullSquad(m.squad);
     if (m.allies) for (const c of TROOP_CLASSES) army[c] += Math.round(m.squad[c] * 0.8 * m.allies);
+    const surging = isSurgeSpawn(state, m.spawn);
     const rep = simulateBattle(state, army, mods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0, fortified: true });
     const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(army));
     const won = rep.winner === 'attacker';
@@ -198,7 +201,11 @@ function resolveMarch(state: GameState, m: March) {
       if (b.rally) state.stats.rallies++;
       passXp(state, b.rally ? 60 : 20);
       m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }];
-      log(state, b.rally ? `Rally victory over ${b.name}! Loot shared with ${m.allies} Covenant members.` : `${b.name} slain${lead}.`);
+      // Core Overdrive: +20% on the resources a hunt brings home.
+      if (overdriveOn(state)) m.loot = m.loot.map((g) => (g.type === 'resources' ? { ...g, bag: Object.fromEntries(Object.entries(g.bag).map(([r, n]) => [r, Math.round((n ?? 0) * (1 + OVERDRIVE.yieldPct / 100))])) } : g));
+      // A surging Leviathan or Kraken (Abyssal Pressure Storm) drops Essence Stones, hero XP and a Core Fuel Cell.
+      if (surging) { m.loot.push({ type: 'relicEssence', amount: b.rally ? 5 : 2 }, { type: 'combatManuals', amount: b.rally ? 30 : 10 }, { type: 'fuelCells', amount: 1 }); scoreSurge(state); }
+      log(state, b.rally ? `Rally victory over ${surging ? 'Surge ' : ''}${b.name}! Loot shared with ${m.allies} Covenant members.` : `${surging ? 'Surge ' : ''}${b.name} slain${lead}.`);
     } else {
       log(state, `Defeated by ${b.name}${lead}. Damaged subs limp home to the Trench Medbay.`);
       maybeTrigger(state, 'battle_lost', { enemyPower: armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 }) });

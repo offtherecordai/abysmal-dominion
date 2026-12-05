@@ -1,3 +1,4 @@
+import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
 import type { GameState, March } from '../core/state';
 import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '../core/economy';
@@ -972,6 +973,7 @@ function deadZone(size: number): string {
 
 // ---------------- HTML ----------------
 export interface SeaMapOpts { selectedTile: string | null; homeColor: string; ownerColor: (owner: string) => string | undefined; ownerTag: (owner: string) => string; intelAlerts?: number; /** Relocation preview mode (Exact Teleport). */ relocating?: boolean;
+  /** An Abyssal Pressure Storm is overhead: darker current sweeps and sonar static over the map (under the controls). */ storm?: boolean;
   /** Selection-only render: the world layer comes back holding just the selection (the picked target's stub and the spot marker), for a caller that keeps the mounted world and only needs what is round it. */ soft?: boolean }
 /** Relocation preview mode: taps on anything on the map place the dome footprint there. */
 let placing = false;
@@ -1081,8 +1083,9 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   });
   const monsters = monsterSpawns(s).map((b) => {
     const width = monsterWidth(b.def);
-    const name = `Lv ${b.def.level} ${b.def.name}`, boss = b.def.rally || b.def.kind === 'guardian';
-    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)};--bob:-${(hash01(b.key, 12) * 3).toFixed(2)}s;${roam(b.key)}">
+    const surge = isSurgeSpawn(s, b.id);
+    const name = `Lv ${b.def.level} ${surge ? 'Surge ' : ''}${b.def.name}`, boss = b.def.rally || b.def.kind === 'guardian';
+    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)};--bob:-${(hash01(b.key, 12) * 3).toFixed(2)}s;${roam(b.key)}">
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(b.def))}" alt="" draggable="false">${boss ? pin(sprite(monsterArt(b.def)), b.x, b.y, `Lv ${b.def.level} ${esc(b.def.name.split(' ').pop()!)}`) : ''}
       <span class="sea-tag"><em>Lv ${b.def.level}</em>${esc(b.def.name)}</span></button>` };
   });
@@ -1098,8 +1101,9 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const p = nodePos(w, n); if (!p) return [];
     const key = `node:${n.id}`, working = s.marches.some((m) => m.gather?.nodeId === n.id && m.returnAt > s.now);
     const lit = located.has(key) || working ? ' located' : known(p.x, p.y);
-    const name = `Lv ${n.level} ${NODE_NAME[n.kind]}`;
-    return [{ y: p.y, html: `<button class="sea-obj node k-${n.kind}${n.amount <= 0 ? ' drained' : ''}${working ? ' working' : ''}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('node', 'Node', NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''), n.level)}${at(p.x, p.y, name)}width:${74 + n.level * 4}px;z-index:${Math.round(p.y)}">
+    const surge = isSurgeNode(s, n);
+    const name = `Lv ${n.level} ${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind]}`;
+    return [{ y: p.y, html: `<button class="sea-obj node k-${n.kind}${surge ? ' surge' : ''}${n.amount <= 0 ? ' drained' : ''}${working ? ' working' : ''}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('node', 'Node', NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''), n.level)}${at(p.x, p.y, name)}width:${74 + n.level * 4}px;z-index:${Math.round(p.y)}">
       <span class="sea-target" aria-hidden="true"></span>${nodeSvg(n.kind)}<span class="node-fill"><i style="width:${Math.round((n.amount / Math.max(1, n.max)) * 100)}%"></i></span>
       <span class="sea-tag"><em>Lv ${n.level}</em>${esc(NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''))}</span></button>` }];
   });
@@ -1161,10 +1165,10 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       ${subs}
       ${beam.on ? scanZoneHtml() : ''}`;
 
-  return `<div class="seamap${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
+  return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
     <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">${o.soft ? `${selPin}${o.selectedTile && !spot ? `<button class="sea-obj sel" data-v="${esc(o.selectedTile)}"></button>` : ''}` : worldHtml()}
     </div>
-    <div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div><div class="sea-topfade" aria-hidden="true"></div>
+    ${o.storm ? '<div class="sea-storm" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>' : ''}<div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div><div class="sea-topfade" aria-hidden="true"></div>
     <div class="sea-snow" aria-hidden="true">${snow}</div>
     ${popMarch ? subPopHtml(s, popMarch, s.now) : ''}
     ${hintHtml()}

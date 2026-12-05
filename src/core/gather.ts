@@ -3,6 +3,7 @@
  * (Hydrothermal Gas) and Abyssal Ore Veins (Abyssal Ore, plus Abyssal Alloy from deep veins). A fleet sails out,
  * fills its cargo holds (Divers carry the most), and auto-returns with the haul. A drained node regrows.
  */
+import { OVERDRIVE, SURGE_NODE, SURGE_NODE_NAME, isSurgeNode, overdriveOn, scoreSurge } from './storm';
 import type { ResourceId } from '../data/resources';
 import type { Grant } from '../monetization/catalog';
 import { HOUR, log, type GameState, type March } from './state';
@@ -76,9 +77,13 @@ export function settleGather(s: GameState, m: March) {
   const amount = Math.min(m.gather.amount, n.amount);
   n.amount -= amount;
   if (n.amount <= 0) { n.amount = 0; n.respawnAt = s.now + NODE_RESPAWN_MS; }
-  m.gather.amount = amount;
-  const bag: Partial<Record<ResourceId, number>> = { [m.gather.res]: amount };
+  // Storm and Overdrive bonuses come on top of what the node gives up (the node only loses the base haul).
+  const surge = isSurgeNode(s, n), bonusPct = (surge ? SURGE_NODE.yieldPct : 0) + (overdriveOn(s) ? OVERDRIVE.yieldPct : 0);
+  if (surge) scoreSurge(s);
+  const hauled = Math.round(amount * (1 + bonusPct / 100));
+  m.gather.amount = hauled;
+  const bag: Partial<Record<ResourceId, number>> = { [m.gather.res]: hauled };
   if (n.kind === 'ore' && n.level >= 4) bag.orichalcum = Math.round(amount * ALLOY_SHARE);
   m.loot = [{ type: 'resources', bag } as Grant];
-  log(s, `Fleet reached the ${NODE_NAME[n.kind]} (Lv ${n.level}): filling the cargo holds.`);
+  log(s, `Fleet reached the ${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind]} (Lv ${n.level}): filling the cargo holds${bonusPct ? ` (+${bonusPct}% yield)` : ''}.`);
 }

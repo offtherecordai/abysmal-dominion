@@ -1,3 +1,4 @@
+import { SURGE_NODE, isSurgeNode } from './storm';
 import { BUILDINGS, OPEN_PLOT_BUILDINGS, type BuildingId } from '../data/buildings';
 import { huntTarget } from './spawns';
 import { SEA_MONSTERS, IDLE_CAP_HOURS, bountiesFor, expeditionStage } from '../data/content';
@@ -381,7 +382,7 @@ export function gatherPlan(s: GameState, nodeId: string, squad: Partial<Squad>, 
   const n = nodeById(s, nodeId), t = n && nodeTile(s, n);
   if (!n || !t) return null;
   const amount = Math.min(n.amount, Math.floor(squadCargo(squad)));
-  const rate = gatherRate(n.level) * (1 + gatherBonus(s, heroIds) / 100);
+  const rate = gatherRate(n.level) * (1 + gatherBonus(s, heroIds) / 100) * (isSurgeNode(s, n) ? 1 + SURGE_NODE.speedPct / 100 : 1);
   return { amount, seconds: Math.max(5, Math.ceil(amount / rate)), travel: marchTravel(s, travelSeconds(s.world, t), squad, heroIds) };
 }
 /** Send a fleet to a Kelp Grove, Gas Vent or Ore Vein. No battle and no Searchlight Charge; it returns by itself. */

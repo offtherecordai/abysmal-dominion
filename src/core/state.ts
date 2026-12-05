@@ -18,6 +18,7 @@ import type { CovenantState, GatherState } from './fresh';
 import type { CombatReport } from './reports';
 import type { VeilKind, VeilTier } from './veil';
 import type { WardenState } from './warden';
+import type { StormState } from './storm';
 
 export const SAVE_VERSION = 3;
 export const PERMANENT = 8.64e15;
@@ -208,6 +209,8 @@ export interface GameState {
   sieges?: Record<string, { at: number; breached: boolean }>;
   /** The Sunken Citadel: the running Battle Of The Abyss and the reigning Lord Abyss (core/citadel.ts). */
   citadel?: CitadelState;
+  /** Abyssal Pressure Storm: Core Fuel Cells, Core Overdrive and this storm's score (core/storm.ts). */
+  storm?: StormState;
   /** The offline Covenant (server mode keeps the real one in `alliance`). */
   covenant: CovenantState;
   /** Readable combat reports, newest first. */

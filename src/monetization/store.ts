@@ -1,3 +1,4 @@
+import { SURGE_PACKS } from '../core/storm';
 import { applyGrants } from '../core/grants';
 import { vipChestGrants } from '../core/progress';
 import { DAY, PERMANENT, dayIndex, log, type ActiveOffer, type GameState } from '../core/state';
@@ -103,6 +104,8 @@ export function deliverPaid(s: GameState, plan: PaidPlan, receiptId: string, pro
   s.purchases.push({ sku: plan.id, at: s.now, receiptId, provider, usd: plan.usd });
   plan.commit();
   log(s, `Store: ${plan.name} delivered.`);
+  // Covenant Supply Beacon: the simulated Covenant gets its crates here; real members are served by the game server.
+  if (SURGE_PACKS.includes(plan.id) && s.covenant?.id) log(s, `Covenant Supply Beacon lit: every member of [${s.covenant.tag}] ${s.covenant.name} received a free Covenant Supply Crate from your ${plan.name}.`);
   return { ok: true, name: plan.name };
 }
 

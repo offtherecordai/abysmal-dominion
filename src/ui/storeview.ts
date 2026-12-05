@@ -37,7 +37,7 @@ function skuCard(s: GameState, sku: Sku, store: StoreService) {
 export function storeView(s: GameState, ui: UiState, store: StoreService): string {
   const lvl = vipLevel(s.vipPoints), perks = vipPerks(s), nxt = nextVipTier(s.vipPoints);
   const cats: { id: StoreCategory | 'all'; n: string }[] = [
-    { id: 'featured', n: 'Featured' }, { id: 'offers', n: 'Limited' }, { id: 'vip', n: 'VIP' }, { id: 'builder', n: 'Builder' }, { id: 'monthly', n: 'Supply Cards' },
+    { id: 'featured', n: 'Featured' }, { id: 'offers', n: 'Limited' }, { id: 'storm', n: 'Surge Supply' }, { id: 'vip', n: 'VIP' }, { id: 'builder', n: 'Builder' }, { id: 'monthly', n: 'Supply Cards' },
     { id: 'pass', n: 'Relic Pass' }, { id: 'skins', n: 'Dome Skins' }, { id: 'veils', n: 'Ghost Veil' }, { id: 'heroes', n: 'Heroes' }, { id: 'speedups', n: 'Speed-ups' }, { id: 'batteries', n: '🔋 Batteries' }, { id: 'gems', n: 'Crystals' }, { id: 'all', n: 'All' },
   ];
   const show = (c: StoreCategory) => ui.storeCat === 'all' || ui.storeCat === c;

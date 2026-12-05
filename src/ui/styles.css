@@ -3369,3 +3369,44 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .modal.intro .btn.intro-cta { background: linear-gradient(180deg, #7c3aed 0%, #5b21b6 55%, #3b0764 100%); border: 1.5px solid #c084fc; box-shadow: 0 0 16px rgba(168, 85, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25); color: #f8fafc; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); transition: transform 120ms ease, filter 120ms ease, box-shadow 120ms ease; animation: none; }
 .modal.intro .btn.intro-cta:hover, .modal.intro .btn.intro-cta:focus-visible { filter: brightness(1.08); box-shadow: 0 0 22px rgba(192, 132, 252, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
 .modal.intro .btn.intro-cta:active { transform: scale(0.98); filter: brightness(0.96); }
+
+/* ---- Abyssal Pressure Storm (ui/stormui.ts): navy, cobalt, cyan and violet only ---- */
+.st-ico { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.ab-chip.storm { border-color: #7c5cff; background: #14123a; color: #e9e5ff; } .ab-chip.storm small { color: #c4b5fd; }
+.ab-chip.storm.ph-active { border-color: #c084fc; background: linear-gradient(180deg, #3b1a78, #1d0f47); box-shadow: 0 0 10px #a855f766; animation: stormPulse 2.4s ease-in-out infinite; }
+.ab-chip.storm.ph-cooldown { border-color: #33507a; background: #0b1a30; color: #a9c1e0; } .ab-chip.storm.ph-cooldown small { color: #8fa9cc; }
+.ab-chip.storm .st-od { font: 800 9px/1 Inter, sans-serif; font-style: normal; padding: 2px 4px; border-radius: 4px; background: #22d3ee; color: #04121e; }
+@keyframes stormPulse { 50% { box-shadow: 0 0 16px #c084fc99; } }
+.modal.storm { width: min(520px, 100%); background: linear-gradient(180deg, #121037, #070b1c 70%); border-color: #5b3fd6; }
+.storm-sheet h2 { margin: 0 0 8px; } .storm-sheet h4 { margin: 14px 0 6px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #a5b4fc; }
+.sm-status { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 10px 12px; border-radius: 10px; border: 1.5px solid #4c3fb8; background: #171446; }
+.sm-status b { font: 700 15px/1.2 Oswald, Inter, sans-serif; letter-spacing: .06em; color: #e9e5ff; font-variant-numeric: tabular-nums; } .sm-status span { font-size: 12.5px; color: #b9c4e6; }
+.sm-status.ph-active { border-color: #c084fc; background: linear-gradient(180deg, #34186e, #1a0e42); } .sm-status.ph-cooldown { border-color: #2b4a75; background: #0c1b33; }
+.sm-rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.45; color: #d5def5; }
+.sm-od-box { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1.5px solid #22b8d6; background: #06243a; }
+.sm-od-box.on { box-shadow: 0 0 14px #22d3ee55; } .sm-od-box .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .sm-od-box small { font-size: 12px; color: #a9d8ea; }
+.sm-packs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sm-pack { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; border: 1px solid #3b3a8a; background: #101238; }
+.sm-pack .chips { flex: 1; } .sm-dev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed #3b3a8a; } .sm-dev small { color: #8fa9cc; }
+.storm-card { border-color: #5b3fd6; background: linear-gradient(180deg, #15133f, #0a0f26); margin-bottom: 10px; } .storm-card .st-ico { width: 28px; height: 28px; color: #c4b5fd; }
+.storm-card.ph-active { border-color: #c084fc; box-shadow: 0 0 14px #a855f744; } .storm-card h3 { margin: 0 0 2px; } .storm-card b[data-fmt] { font-variant-numeric: tabular-nums; color: #e9e5ff; }
+.tag.surge { background: #7c3aed; color: #f5f3ff; border-color: #c084fc; } .surge-note { color: #c4b5fd; margin: 6px 0 0; }
+/* Trench Map: turbulence sits under the controls (HUD z-index 10) so every button stays crisp. */
+.sea-storm { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; background: radial-gradient(ellipse 120% 90% at 50% 40%, #1a0f4a26, #05041acc 100%); }
+.sea-storm i { position: absolute; inset: -30%; }
+.sea-storm .s1 { background: repeating-linear-gradient(112deg, #0000 0 90px, #02061fb3 130px 190px, #0000 240px 330px); animation: stormSweep 14s linear infinite; }
+.sea-storm .s2 { background: repeating-linear-gradient(68deg, #0000 0 140px, #4c1d9533 180px 230px, #0000 280px 420px); animation: stormSweep 22s linear infinite reverse; }
+.sea-storm .s3 { inset: 0; opacity: .1; background-image: repeating-linear-gradient(0deg, #a5f3fc 0 1px, #0000 1px 3px); animation: stormStatic .28s steps(3) infinite; }
+@keyframes stormSweep { from { transform: translate3d(-12%, -6%, 0); } to { transform: translate3d(12%, 6%, 0); } }
+@keyframes stormStatic { 0% { transform: translateY(0); } 100% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .sea-storm i, .ab-chip.storm.ph-active { animation: none; } }
+.storm-gauge { position: absolute; z-index: 20; left: 50%; top: 104px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; border: 1.5px solid #c084fc; background: #1a0f42ee; color: #f1edff; font: inherit; cursor: pointer; box-shadow: 0 0 12px #a855f755; white-space: nowrap; }
+.storm-gauge span { display: flex; flex-direction: column; line-height: 1.1; text-align: left; } .storm-gauge small { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: #c4b5fd; } .storm-gauge b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.storm-gauge em { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 6px; background: #22d3ee; color: #04121e; } .storm-gauge.low em { background: #818cf8; color: #0b0f2a; }
+.sea-obj.surge img { filter: drop-shadow(0 0 10px #c084fc) drop-shadow(0 0 3px #22d3ee); }
+.sea-obj.surge::before { content: 'SURGE'; position: absolute; left: 50%; top: -14px; transform: translateX(-50%) scale(var(--iz, 1)); transform-origin: 50% 100%; font: 800 10px/1 Inter, sans-serif; letter-spacing: .1em; padding: 3px 6px; border-radius: 6px; background: #7c3aed; color: #f5f3ff; border: 1px solid #c084fc; z-index: 2; pointer-events: none; }
+.al-chip.storm { border-color: #7c5cff; background: linear-gradient(180deg, #1b1650f2, #0e0c30f2); color: #e9e5ff; } .al-chip.storm small { color: #c4b5fd; } .al-chip.storm .st-ico { width: 18px; height: 18px; }
+.al-chip.storm.ph-active { border-color: #c084fc; box-shadow: 0 0 12px #a855f777; animation: stormPulse 2.4s ease-in-out infinite; }
+.al-chip.storm.ph-cooldown { border-color: #33507a; background: #0b1a30e6; color: #a9c1e0; opacity: .85; } .al-chip.storm.ph-cooldown small { color: #8fa9cc; }
+.sm-od-box { flex-wrap: wrap; } .sm-od-box .grow { flex: 1 1 100%; } .sm-od-box .btn { flex: 1 1 100%; }
+.storm-gauge { top: 158px; }
+.storm-gauge.ph-forecast { border-color: #7c5cff; background: #14123aee; box-shadow: none; }

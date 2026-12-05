@@ -10,6 +10,8 @@ import {
   ALLIANCE_COST_GEMS, handleAllianceCreate, handleAllianceJoin, handleAllianceLeave, handleAlliances, handleChatList, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
 } from '../server/src/social';
 import { FakeNakama, ctxFor } from './fakeNakama';
+import { handlePurchaseWithBeacon } from '../server/src/social';
+import { COVENANT_CRATE } from '../src/core/storm';
 
 const T0 = 1_700_000_000_000;
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
@@ -163,6 +165,25 @@ describe('multiplayer server handlers', () => {
     expect(() => handleRaid(ctxFor(A), nk, JSON.stringify({ target: A, squad }), now)).toThrow();
     expect(() => handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad: { ironclad: -5, rifleman: 0, sapper: 0, rally: 0 } }), now)).toThrow(/Invalid troops/);
     expect(() => handleRaid(ctxFor(A), nk, JSON.stringify({ target: 'not-a-user', squad }), now)).toThrow();
+  });
+
+  it('Covenant Supply Beacon: a Surge Supply pack sends every other member a crate and a chat line', () => {
+    const { nk, now, dev } = setup();
+    handleDev(ctxFor(A, dev), nk, JSON.stringify({ gems: 1000 }), now);
+    handleAllianceCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now);
+    handleAllianceJoin(ctxFor(B), nk, JSON.stringify({ id: handleAlliances(ctxFor(B), nk, now).open[0].id }), now);
+    const before = { b: handleLoad(ctxFor(B), nk, now).state, c: handleLoad(ctxFor(C), nk, now).state };
+    const out = handlePurchaseWithBeacon(ctxFor(A, { ALLOW_MOCK_PAYMENTS: 'true' }), nk, JSON.stringify({ ref: 'surge_overdrive_kit', provider: 'mock', receipt: 'mock-surge-1' }), now);
+    expect(out.purchase).toMatchObject({ ok: true });
+    expect(out.crates).toBe(1);
+    expect(out.state.storm?.fuelCells).toBeGreaterThanOrEqual(2);
+    const b = handleLoad(ctxFor(B), nk, now).state, c = handleLoad(ctxFor(C), nk, now).state;
+    expect(b.resources.ventgas - before.b.resources.ventgas).toBeGreaterThanOrEqual(COVENANT_CRATE.ventgas - 1);
+    expect(b.storm?.crates).toBe(1);
+    expect(c.storm?.crates ?? 0).toBe(0); // not a member
+    expect(handleChatList(ctxFor(B), nk, JSON.stringify({ channel: 'alliance' }), now).messages.at(-1)?.text).toMatch(/Covenant Supply Beacon/);
+    // An ordinary purchase lights nothing.
+    expect(handlePurchaseWithBeacon(ctxFor(A, { ALLOW_MOCK_PAYMENTS: 'true' }), nk, JSON.stringify({ ref: 'gem_pack_s', provider: 'mock', receipt: 'mock-gems-1' }), now).crates).toBeUndefined();
   });
 
   it('Covenants: found (costs Crystals), join, chat, no friendly raids, leadership hand-off', () => {

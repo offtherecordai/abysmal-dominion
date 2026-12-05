@@ -1,4 +1,5 @@
 /** The fixed chrome round every screen: top bar, alert slots, quest tracker, bottom dock and the queues drawer. */
+import { stormChip, stormRailChip } from './stormui';
 import { linkCoords } from './coords';
 import { BUILDINGS } from '../data/buildings';
 import { SEA_MONSTERS } from '../data/content';
@@ -77,6 +78,8 @@ export function alertRail(s: GameState, ui: UiState): string {
     // Heat trouble points at the Magma Core; a hull that is merely damaged (after a breach) opens the repair screen.
     out.push(`<button class="al-chip ${integ < 40 ? 'danger' : 'warn'}" ${th.balance < 0 ? 'data-act="selplotgo" data-v="p_obelisk"' : 'data-act="breach"'} title="Heat ${th.heat} vs. cold/pressure demand ${th.demand} · Dome integrity ${integ}% · burning ${fmtNum(th.gasBurn)} GAS/h"><span class="al-ico" aria-hidden="true">❄</span><b>${th.balance < 0 ? `${th.heat}/${th.demand}` : `${integ}%`}</b><small>${th.balance < 0 ? 'Heat' : 'Hull'}</small></button>`);
   }
+  // On the Trench Map the storm has its own gauge under the coordinates, clear of the map buttons.
+  if (s.tutorial.done && ui.tab === 'base') out.push(stormRailChip(s));
   const inc = s.pvp.incoming;
   if (inc && inc.arriveAt > s.now) out.push(`<button class="al-chip danger" data-act="tab" data-v="raids" title="Incoming raid: ${esc(inc.attacker)} [${esc(inc.alliance)}] · est. power ${fmtNum(armyPower(inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))} vs garrison ${fmtNum(A.homePower(s))}"><span class="al-ico" aria-hidden="true">⚔</span><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b><small>Raid</small></button>`);
   for (const r of s.pvp.realIncoming ?? []) {
@@ -108,6 +111,7 @@ export function alertBar(s: GameState, ui: UiState): string {
   const sg = E.surgeAt(s);
   if (sg) out.push(`<button class="ab-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_exchanger" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'}"><span aria-hidden="true">❄</span><small>${sg.active ? 'Surge' : 'Cold'}</small><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b></button>`);
   else if (s.thermal.gasOut) out.push(`<button class="ab-chip danger" data-act="selplotgo" data-v="o2" title="Hydrothermal Gas depleted"><span aria-hidden="true">⚠</span><small>Gas empty</small></button>`);
+  if (s.tutorial.done) out.push(stormChip(s));
   for (const o of activeOffers(s).slice(-2)) out.push(`<button class="ab-chip offer" data-act="openoffer" data-v="${o.id}" title="${esc(o.title)}"><span>${o.valuePct}%</span><small>Offer</small><b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></button>`);
   return `<div class="alert-bar" role="status" aria-label="Alerts">${out.join('') || '<span class="ab-clear">No active alerts</span>'}</div>`;
 }

@@ -27,6 +27,7 @@ export const grantLabel = (g: Grant): string => {
     case 'stamina': return `${g.amount} Searchlight Charge`;
     case 'skillManuals': return `${g.amount} skill manuals`;
     case 'combatManuals': return `${g.amount} Combat Manuals`;
+    case 'fuelCells': return `${g.amount} Core Fuel Cell${g.amount === 1 ? '' : 's'}`;
     case 'relicEssence': return `${g.amount} Essence Stone${g.amount === 1 ? '' : 's'}`;
     case 'troops': return `${fmtNum(Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0))} rescued subs`;
     case 'vipPoints': return `${g.amount} VIP pts`;

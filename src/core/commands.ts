@@ -3,6 +3,7 @@
  * feedback; the game server runs the *same* functions authoritatively. Arguments arrive as untrusted JSON,
  * so every handler validates types and ranges before touching state.
  */
+import { activateOverdrive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import type { EventId } from '../data/content';
 import { SEA_MONSTERS, SERVER_EVENTS } from '../data/content';
@@ -160,6 +161,7 @@ export const COMMANDS: Record<string, Handler> = {
     // a[4]: a veiled commander's go-ahead to shatter the Ghost Veil (only a march on The Sunken Citadel or a rival dome asks for it).
     return res(A.sendMarch(s, { type, id }, squad(a, 2), heroes(s, a, 3), spawn, a[4] === true));
   },
+  overdrive: (s) => res(activateOverdrive(s)),
   gather: (s, a) => res(A.sendGather(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
   recall: (s, a) => res(A.recallMarch(s, str(a, 0))),
   repair: (s, a) => res(A.startRepair(s, squad(a, 0))),

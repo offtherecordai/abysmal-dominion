@@ -1,3 +1,5 @@
+import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
+import { stormClock } from './ui/stormui';
 import { listenForMoves } from './net/socket';
 import { IS_DEV_BUILD, checkDevKey, enforcerAvailable, lockOwner, secretTapCounter, secretTriggerEnabled, unlockOwner } from './utils/devEnforcer';
 import '@fontsource/oswald/latin-500.css';
@@ -443,7 +445,7 @@ function refreshLive() {
   document.querySelectorAll<HTMLElement>('[data-res]').forEach((el) => { const v = state.resources[el.dataset.res as keyof GameState['resources']]; el.textContent = el.dataset.compact != null ? fmtCompact(v) : fmtNum(v); });
   document.querySelectorAll<HTMLElement>('[data-stamina]').forEach((el) => { el.textContent = String(Math.floor(state.stamina)); });
   document.querySelectorAll<HTMLElement>('[data-charge]').forEach((el) => { el.textContent = String(Math.floor(state.charge)); });
-  document.querySelectorAll<HTMLElement>('[data-until]').forEach((el) => { el.textContent = fmtTime(Math.max(0, Number(el.dataset.until) - state.now) / 1000); });
+  document.querySelectorAll<HTMLElement>('[data-until]').forEach((el) => { const left = Math.max(0, Number(el.dataset.until) - state.now); el.textContent = el.dataset.fmt === 'hm' ? stormClock(left) : fmtTime(left / 1000); });
   // Ghost Veil countdowns: HH:MM:SS, or DDd HHh beyond a day.
   document.querySelectorAll<HTMLElement>('[data-veil]').forEach((el) => { el.textContent = G.veilClock(Number(el.dataset.veil) - state.now); });
   // Thermal Breach: burn clocks, hull gauges and the Extinguish / Repair prices.
@@ -760,6 +762,10 @@ async function handleClick(ev: MouseEvent) {
     case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_obelisk'; ui.sheet = true; centerCityOn = 'p_obelisk'; break;
     case 'openoffer': ui.modal = { kind: 'offer', id: v }; break;
     case 'odds': ui.modal = { kind: 'odds' }; break;
+    case 'storm': ui.modal = { kind: 'storm' }; break;
+    case 'overdrive': result(await exec('overdrive'), 'Core Overdrive lit for 2 hours'); break;
+    // Playtest only: jump the storm schedule (local saves; the game server keeps its own clock).
+    case 'stormdebug': if (!ui.dev) break; if (sync) { toast('Storm playtest controls work on local saves only', true); break; } if (v === 'cell') addFuelCells(state, 1); else stormDebugSet(state, v as StormPhase); persist(); break;
     case 'beacon': ui.modal = { kind: 'beacon' }; break;
     case 'research': result(await exec('research', v)); break;
     case 'train': result(await exec('train', v, Math.floor(ui.trainCount[v] ?? 10))); break;

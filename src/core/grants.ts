@@ -5,6 +5,7 @@ import type { Grant } from '../monetization/catalog';
 import { grantResources } from './economy';
 import { blankHero } from './heroes';
 import { PERMANENT, log, type GameState } from './state';
+import { addFuelCells } from './storm';
 
 /** Single entry point for giving players anything. */
 export function applyGrant(state: GameState, g: Grant) {
@@ -39,6 +40,7 @@ export function applyGrant(state: GameState, g: Grant) {
     case 'skillManuals': state.skillManuals += g.amount; break;
     case 'combatManuals': state.combatManuals += g.amount; break;
     case 'relicEssence': state.relicEssence += g.amount; break;
+    case 'fuelCells': addFuelCells(state, g.amount); break;
     case 'troops': for (const c of TROOP_CLASSES) state.troops[c] = (state.troops[c] ?? 0) + (g.squad[c] ?? 0); break;
     case 'vipPoints': state.vipPoints += g.amount; break;
     case 'builderDrone':
