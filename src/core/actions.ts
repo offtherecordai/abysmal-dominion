@@ -291,7 +291,10 @@ export const bestHeroes = (s: GameState, n = 3): string[] => byPower(s).filter((
 export const homePower = (s: GameState) => armyPower(s.troops, armyMods(s, bestHeroes(s)));
 export const fleetPower = (s: GameState, squad: Partial<Squad>, heroIds: HeroArg) => armyPower(squad, armyMods(s, heroIds));
 export function totalPower(s: GameState): number {
-  let p = homePower(s);
+  // Fleets at sea still belong to the Dominion: sending one out must not read as a loss.
+  const all: Squad = { ...s.troops };
+  for (const m of s.marches) for (const c of TROOP_CLASSES) all[c] = (all[c] ?? 0) + (m.squad[c] ?? 0);
+  let p = armyPower(all, armyMods(s, bestHeroes(s)));
   for (const pl of Object.values(s.plots)) p += pl.level * pl.level * 30;
   for (const h of Object.values(s.heroes)) p += heroPower(h);
   for (const lv of Object.values(s.research)) p += lv * 250;

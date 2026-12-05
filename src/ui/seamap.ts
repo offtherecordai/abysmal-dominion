@@ -148,8 +148,9 @@ const scanAlpha = (now: number) => Math.max(0, Math.min(1, (beam.until - now) / 
 // ---------------- Nearby Radar: every target the last pulses reached ----------------
 type RGroup = 'city' | 'monster' | 'node';
 interface RadarHit { key: string; grp: RGroup; sub: string; name: string; lv: number; icon: string; x: number; y: number }
-const radar = { hits: [] as RadarHit[], open: true, filter: 'all' as 'all' | RGroup };
-const GROUPS: [RGroup | 'all', string][] = [['all', 'All'], ['city', 'Cities'], ['monster', 'Monsters'], ['node', 'Nodes']];
+/** `closed`: the player folded the drawer away; later scans add to the list without springing it back open. */
+const radar = { hits: [] as RadarHit[], open: true, closed: false, filter: 'all' as 'all' | RGroup };
+const GROUPS: [RGroup | 'all', string][] = [['all', 'All'], ['city', 'Domes'], ['monster', 'Monsters'], ['node', 'Nodes']];
 let homeAt = { x: 0, y: 0 };
 let selKey: string | null = null;
 /** Sailing distance from your Home Dome, as shown on badges and in the radar list. */
@@ -162,7 +163,7 @@ function collectHits(x: number, y: number, r: number, merge: boolean) {
   for (const h of found) byKey.set(h.key, h);
   const d = (h: RadarHit) => Math.hypot(h.x - homeAt.x, h.y - homeAt.y);
   radar.hits = [...byKey.values()].sort((a, b) => d(a) - d(b));
-  radar.open = true;
+  radar.open = !radar.closed;
   return found.length;
 }
 
@@ -217,7 +218,7 @@ const scanZoneHtml = () => `<div class="sea-scan-zone" style="left:${beam.x.toFi
 
 /** SCAN: spend 10 Charge on a circular pulse that lights a wide area round the centre of the view and lists what is in it. */
 async function scan(vp: HTMLElement) {
-  if (beam.on) { radar.open = true; syncRadar(vp); return; } // already lit: just bring the list back
+  if (beam.on) { radar.open = !radar.closed; syncRadar(vp); return; } // already lit: just bring the list back
   if (spending) return;
   if (charge() < SCAN_COST) shake(vp, '[data-sea="scan"]');
   spending = true;
@@ -492,10 +493,10 @@ const Z_MIN = 0.1, Z_MAX = 1.4;
 const HINT_KEY = 'ad.map.hint.off';
 let hintOff = (() => { try { return globalThis.localStorage?.getItem(HINT_KEY) === '1'; } catch { return false; } })();
 /** The guide's words (also read by tests). The zoom line names the controls the map really has. */
-export const MAP_HINT = { zoom: 'Pinch to zoom, or use － / ＋.' };
+export const MAP_HINT = { zoom: 'Pinch to zoom, or use － / ＋.', zoomPointer: 'Scroll to zoom, or use － / ＋.' };
 function hintHtml(): string {
   if (hintOff) return '';
-  return `<div class="sea-hint${beam.used ? ' gone' : ''}" role="note"><p>Targets lurk unseen in the murk. <b>SCAN</b> (${SCAN_COST} Charge) lights a wide circle round the view and lists every target in it; <b>SWEEP</b> (${SWEEP_COST}) pings much farther. ${MAP_HINT.zoom}</p><button class="sh-x" data-sea="hint" aria-label="Close this guide" title="Close">✕</button></div>`;
+  return `<div class="sea-hint${beam.used ? ' gone' : ''}" role="note"><p>Targets lurk unseen in the murk. <b>SCAN</b> (${SCAN_COST} Charge) lights a wide circle round the view and lists every target in it; <b>SWEEP</b> (${SWEEP_COST}) pings much farther. <span class="sh-touch">${MAP_HINT.zoom}</span><span class="sh-pointer">${MAP_HINT.zoomPointer}</span></p><button class="sh-x" data-sea="hint" aria-label="Close this guide" title="Close">✕</button></div>`;
 }
 /** Below this zoom the map switches to the strategic Trench World Map overview. */
 export const STRAT_Z = 0.3;
@@ -598,11 +599,14 @@ function pingHtml(): string {
   return `<div class="sea-cping" style="left:${p.x}px;top:${p.y}px;--age:${Math.round(-age)}ms" aria-hidden="true"><i></i><i></i><i></i><b></b></div>`;
 }
 let coordShown = '';
+/** World position of the selected target (its card is open), and the selection the camera last made room for. */
+let selPos: { x: number; y: number } | null = null, liftedFor: string | null = null;
 const viewCoord = (vp: HTMLElement) => toCoord((vp.clientWidth / 2 - cam.x) / cam.z, (vp.clientHeight / 2 - cam.y) / cam.z);
 /** Refresh the readout chip with the coordinate and depth ring at the centre of the view. */
 function syncCoord(vp: HTMLElement) {
   const chip = vp.querySelector<HTMLElement>('.sea-coord'); if (!chip) return;
-  const c = viewCoord(vp), key = `${c.X},${c.Y}`;
+  // With a target card open the chip names that target's coordinate; otherwise the centre of the view.
+  const c = selPos ? toCoord(selPos.x, selPos.y) : viewCoord(vp), key = `${c.X},${c.Y}`;
   if (key === coordShown && chip.dataset.k === key) return;
   coordShown = key; chip.dataset.k = key;
   const p = fromCoord(c.X, c.Y), place = placeName(p.x, p.y);
@@ -1154,7 +1158,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const layer = (cls: string) => `<canvas class="${cls}" width="${px}" height="${px}" style="left:${-FOG}px;top:${-FOG}px;width:${span}px;height:${span}px" aria-hidden="true"></canvas>`;
 
   return `<div class="seamap${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
-    <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">
+    <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}"><div class="sea-edge" aria-hidden="true">${['n', 's', 'w', 'e'].map((side) => [8, 29, 50, 71, 92].map((at) => `<b class="${side}" style="--at:${at}%">Edge of the charted trench</b>`).join('')).join('')}</div>
       ${terrainHtml()}
       <svg class="sea-floor" viewBox="0 0 ${size} ${size}" aria-hidden="true">${deadZone(size)}</svg>
       ${staged}${selPin}${pingHtml()}${objects}
@@ -1202,6 +1206,20 @@ export function mountSeaMap(s: GameState) {
     const h = tilePos(homeTile(s.world)); focus(h.x, h.y);
   } else applyCam();
   if (pendingFocus) { focus(pendingFocus.x, pendingFocus.y); pendingFocus = null; }
+  // A selected target: remember where it is (for the coordinate chip) and, once per selection, glide it clear of
+  // its own card if the card would cover it.
+  const selObj = selKey ? objs.find((o) => o.key === selKey) : null, spot = parseSpot(selKey);
+  selPos = selObj ? { x: selObj.x, y: selObj.y } : spot ? fromCoord(spot.X, spot.Y) : null;
+  if (!selKey) liftedFor = null;
+  else if (selPos && liftedFor !== selKey) {
+    liftedFor = selKey;
+    const sheet = vp.closest('.screen')?.querySelector<HTMLElement>('.map-sheet');
+    if (sheet) {
+      const top = vp.getBoundingClientRect().top, vh = vp.clientHeight, clear = Math.max(160, sheet.getBoundingClientRect().top - top), sy = selPos.y * cam.z + cam.y;
+      if (sy > clear - 70 || sy < 130) camTo(selPos.x, selPos.y, cam.z, Math.min(0.5, (130 + (clear - 130) * 0.55) / vh), 360);
+    }
+  }
+  syncCoord(vp);
   buildBase();
   refreshSeaMap(s);
   lastKey = ''; chargeShown = '';
@@ -1387,7 +1405,7 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
     if (rb) {
       e.stopPropagation();
       const vp = viewport(); if (!vp) return;
-      if (rb.dataset.radar === 'toggle') radar.open = !radar.open;
+      if (rb.dataset.radar === 'toggle') { radar.open = !radar.open; radar.closed = !radar.open; }
       else radar.filter = (rb.dataset.v as RGroup | 'all') ?? 'all';
       syncRadar(vp);
       return;

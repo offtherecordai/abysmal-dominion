@@ -38,9 +38,14 @@ export function covMembers(s: GameState, yourPower: number): CovMember[] {
   const n = def ? def.members - 1 : 11;
   const mult = def?.powerMult ?? 0.8;
   const hourSlot = Math.floor(s.now / HOUR);
+  const used = new Set<string>();
   return Array.from({ length: n }, (_, i) => {
     const k = `${c.id}:${i}`;
-    const name = `${FIRST[hash(k) % FIRST.length]} ${LAST[hash(`${k}l`) % LAST.length]}`;
+    // No two members share a name: on a clash, step to the next surname (then first name) until it is free.
+    const f = hash(k) % FIRST.length, l = hash(`${k}l`) % LAST.length;
+    let name = `${FIRST[f]} ${LAST[l]}`;
+    for (let j = 1; used.has(name) && j < FIRST.length * LAST.length; j++) name = `${FIRST[(f + Math.floor(j / LAST.length)) % FIRST.length]} ${LAST[(l + j) % LAST.length]}`;
+    used.add(name);
     const role: CovMember['role'] = c.founded ? (i < 2 ? 'R4' : i < 6 ? 'R3' : 'R2') : i === 0 ? 'R5' : i < 4 ? 'R4' : i < 12 ? 'R3' : 'R2';
     return { id: k, name, role, power: Math.round(Math.max(800, yourPower) * mult * (0.35 + h01(`${k}p`) * 1.6)), online: h01(`${k}o${hourSlot}`) < 0.45 };
   }).sort((a, b) => (a.role === b.role ? b.power - a.power : a.role < b.role ? 1 : -1));

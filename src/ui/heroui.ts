@@ -102,7 +102,7 @@ function heroDetail(s: GameState, id: string): string {
   const need = heroXpNeed(x.level), toNext = manualsToNext(x), toCap = manualsToCap(x);
   const sc = starUpCost(x), canStar = sc != null && x.shards + s.universalShards >= sc;
   const gearCan = (slot: GearSlot) => { const g = x.gear[slot]; return !g ? canPay(s, GEAR_FORGE_COST) : g.level < GEAR_MAX_LEVEL && canPay(s, gearEnhanceCost(g.level)); };
-  const SHORT: Record<GearStatKey, string> = { attack: 'Sub ATK', armor: 'Hull Armor', speed: 'March Spd', expedition: 'Expedition' };
+  const SHORT: Record<GearStatKey, string> = { attack: 'Sub ATK', armor: 'Hull', speed: 'Speed', expedition: 'Exped.' };
   const bonuses = GEAR_STAT_KEYS.map((k) => `<span title="${GEAR_STAT_LABEL[k]} (from gear, fleet-wide)"><small>${SHORT[k]}</small><b>${pct(hs.gear[k])}</b></span>`).join('');
   return `<section class="hd-screen">${head}<div class="hd-body" data-keep="herodetail">
     <div class="hd-top">${portrait}

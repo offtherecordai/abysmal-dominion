@@ -81,7 +81,7 @@ function startTab(raw: string | null): Tab {
   return (['base', 'quests', 'events', 'expedition', 'heroes', 'barracks', 'research', 'map', 'raids', 'covenant', 'store'] as Tab[]).find((x) => x === t) ?? 'base';
 }
 const ui: UiState = {
-  tab: startTab(params.get('tab')), selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'rory', storeCat: 'all',
+  tab: startTab(params.get('tab')), selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'rory', storeCat: 'featured',
   march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10, rally: 1 }, board: 'power',
   covTab: 'assist', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
@@ -204,6 +204,8 @@ function badgeCounts() {
   const bountiesOpen = A.activeBounties(state).filter((b) => !state.bounties.done.includes(b.id)).length;
   const b = { ...P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, expeditionReady, arenaLeft: A.arenaAttemptsLeft(state), bountiesOpen }), raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
   b.quests += pendingMail(state).length;
+  // During the tutorial the highlighted next step is the only prompt: no red dots competing with it.
+  if (!state.tutorial.done) for (const k of Object.keys(b) as (keyof typeof b)[]) b[k] = 0;
   return b;
 }
 
@@ -283,8 +285,8 @@ function render() {
   const withQueues = ui.tab === 'base' || ui.tab === 'map';
   app.innerHTML = `${hudTop(state, ui)}${alertBar(state, ui)}
     <div class="screen-wrap tab-${ui.tab}"><main class="screen screen-${ui.tab}">${main}</main>
-      ${alertRail(state, ui)}${(ui.sheet || ui.eng || ui.fleet) && ui.tab === 'base' ? '' : questPill(state, ui)}${withQueues && !ui.fleet ? queuesDrawer(state, ui) : ''}${ui.tab === 'base' ? engineeringOverlay(state, ui.eng) : ''}${ui.tab === 'base' && ui.fleet ? (ui.fleet.view === 'drydock' ? drydockOverlay(state, ui.fleet, ui.trainCount) : medbayOverlay(state, ui.repairN)) : ''}</div>
-    ${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
+      ${alertRail(state, ui)}${withQueues && !(ui.tab === 'base' && (ui.sheet || ui.eng || ui.fleet)) ? questPill(state, ui) : ''}${withQueues && !ui.fleet ? queuesDrawer(state, ui) : ''}${ui.tab === 'base' ? engineeringOverlay(state, ui.eng) : ''}${ui.tab === 'base' && ui.fleet ? (ui.fleet.view === 'drydock' ? drydockOverlay(state, ui.fleet, ui.trainCount) : medbayOverlay(state, ui.repairN)) : ''}</div>
+    ${withQueues || ui.tab === 'quests' ? '' : questPill(state, ui, true)}${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
   tintWarmEmoji(app);
   markPending();
   // Building sheet: leave room to pan the city's bottom row clear of it (set before scroll positions are restored).
@@ -313,6 +315,7 @@ function render() {
     if (el) { el.focus(); if (caret) el.setSelectionRange(caret[0], caret[1]); }
   }
   const log = app.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
+  if (scrollAfter) { app.querySelector(scrollAfter)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); scrollAfter = null; }
   installVeilArt();
   mountSeaMap(state);
   mountKillCam(state);
@@ -322,10 +325,10 @@ function render() {
 const CITY_ZOOM_MIN = 0.45, CITY_ZOOM_MAX = 1.6, CITY_ZOOM_KEY = 'ad.city.zoom';
 const CITY_ART_RATIO = 2816 / 1536;
 let cityZoom = (() => { try { const v = Number(localStorage.getItem(CITY_ZOOM_KEY)); return v >= CITY_ZOOM_MIN && v <= CITY_ZOOM_MAX ? v : 1; } catch { return 1; } })();
-/** The furthest the city may zoom out on this screen: never so far that the painting is narrower than the view. */
+/** The furthest the city may zoom out on this screen: the painting always covers the view, in both directions. */
 function cityZoomFloor(city: HTMLElement): number {
   const base = Math.max(1.12 * city.clientHeight, 0.546 * city.clientWidth);
-  return Math.min(1, Math.max(CITY_ZOOM_MIN, city.clientWidth / (base * CITY_ART_RATIO)));
+  return Math.min(1, Math.max(CITY_ZOOM_MIN, city.clientWidth / (base * CITY_ART_RATIO), city.clientHeight / base));
 }
 function applyCityZoom(city: HTMLElement) {
   cityZoom = Math.min(CITY_ZOOM_MAX, Math.max(cityZoomFloor(city), cityZoom));
@@ -503,6 +506,8 @@ const PENDING_LABEL: Record<string, string> = {
 };
 /** A little longer than the request timeout (net/server.ts), so the server's own failure message normally arrives first. */
 const PENDING_TIMEOUT_MS = REQUEST_TIMEOUT_MS + 1000;
+/** After the next render, bring this element into view (e.g. the panel a tap just opened further down a list). */
+let scrollAfter: string | null = null;
 let pendingAct: { act: string; v: string; n: string; label: string } | null = null;
 const pendingWas = new WeakMap<HTMLElement, string>();
 /** Dress the pending action's button(s); called after every render, which rebuilds them. */
@@ -551,6 +556,7 @@ async function handleClick(ev: MouseEvent) {
     case 'tab': if (v !== 'map') ui.relocating = false; if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'covenant') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
     case 'skip': if (DEV_TOOLS && ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
+    case 'lockedplot': if (!cityDragged) toast(`Unlocks at Dome Tier ${v}: upgrade the Magma Core`); return;
     case 'selplot': {
       if (cityDragged) break;
       // A built Research Archive opens Trench Engineering directly; its upgrade sheet is one tap away (▲ Archive).
@@ -722,7 +728,7 @@ async function handleClick(ev: MouseEvent) {
       ui.modal = { kind: 'veil' };
       break;
     }
-    case 'seltarget': ui.selectedTarget = v; break;
+    case 'seltarget': ui.selectedTarget = v; scrollAfter = '#raid-detail'; break;
     case 'refreshtargets': await loadTargets(); break;
     case 'netcovcreate': await covAction('ad_alliance_create', { name: ui.forms.covName, tag: ui.forms.covTag }, 'Covenant founded!'); break;
     case 'netcovjoin': await covAction('ad_alliance_join', { id: v }, 'Welcome to the Covenant!'); break;
@@ -866,6 +872,14 @@ app.addEventListener('change', (ev) => { if ((ev.target as HTMLInputElement).typ
 app.addEventListener('keydown', (ev) => {
   const el = ev.target as HTMLInputElement;
   if (ev.key === 'Enter' && el.dataset.input === 'f-chat') { ev.preventDefault(); void sendChat(); }
+});
+
+// Escape closes the top layer: a modal first, then an open sheet or overlay.
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape') return;
+  const back = app.querySelector<HTMLElement>('.modal-back');
+  if (back) { back.click(); return; }
+  if (ui.sheet || ui.eng || ui.fleet || ui.selectedTile || ui.mapPanel) { ui.sheet = false; ui.eng = null; ui.fleet = null; ui.selectedTile = null; ui.mapPanel = null; render(); }
 });
 
 let last = performance.now(), lastWall = Date.now(), lastSave = 0, lastRender = 0, lastHeardLog = state.now, lastChatPoll = 0, lastTargetsPoll = 0;

@@ -28,7 +28,7 @@ export interface BuildingDef {
 
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   obelisk: { id: 'obelisk', name: 'Magma Core', maxLevel: 30, timeScale: 1, obeliskReq: 0, sprite: 'obelisk',
-    description: 'Brass-and-sandstone thermal reactor. Burns Hydrothermal Gas to hold back the crushing cold, caps every structure, and expands the dome.',
+    description: 'Steel-and-plasma thermal reactor. Burns Hydrothermal Gas to hold back the crushing cold, caps every structure, and expands the dome.',
     baseCost: { obsidian: 220, ventgas: 160, orichalcum: 40 }, storagePerLevel: 3000, heatPerLevel: 12, gasBurnPerLevel: 30 },
   furnace: { id: 'furnace', name: 'Magma Furnace', maxLevel: 30, timeScale: 0.45, obeliskReq: 1, sprite: 'furnace', openPlot: true,
     description: 'Vent-fired boiler that radiates heat into the dome. Burns extra gas.',
@@ -54,7 +54,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   vault: { id: 'vault', name: 'Pressure Vault', maxLevel: 30, timeScale: 0.45, obeliskReq: 6, sprite: 'vault',
     description: 'Raises storage and protects stock from raids.', baseCost: { obsidian: 240, ventgas: 100 }, storagePerLevel: 7000 },
   temple: { id: 'temple', name: 'Ancient Temple Arch', maxLevel: 30, timeScale: 0.6, obeliskReq: 11, sprite: 'temple_arch',
-    description: 'Restored sandstone ruin inside the dome. Boosts hero XP and orichalcum output.', baseCost: { obsidian: 600, orichalcum: 150 } },
+    description: 'Restored pre-flood ruin inside the dome. Boosts hero XP and orichalcum output.', baseCost: { obsidian: 600, orichalcum: 150 } },
   subdock: { id: 'subdock', name: 'Fleet Command Berth', maxLevel: 30, timeScale: 0.55, obeliskReq: 11, sprite: 'subdock',
     description: 'Launch berths for your fleet. Adds march queues and fleet capacity.', baseCost: { obsidian: 500, ventgas: 420 } },
   hall: { id: 'hall', name: 'Sonar Radar Array', maxLevel: 30, timeScale: 0.5, obeliskReq: 11, sprite: 'hall',

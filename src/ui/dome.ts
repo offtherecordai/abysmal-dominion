@@ -94,12 +94,12 @@ export function domeScene(s: GameState, o: SceneOpts): string {
     const b = st.building ?? pl.fixed;
     const sel = o.selectedPlot === pl.id ? ' sel' : '';
     const tut = o.tutTarget === `build-${pl.id}` ? ' tut-target' : '';
-    const act = o.preview || locked ? 'disabled' : `data-act="selplot" data-v="${pl.id}"`;
+    const act = o.preview ? 'disabled' : locked ? `data-act="lockedplot" data-v="${pl.tier}"` : `data-act="selplot" data-v="${pl.id}"`;
     const busy = o.queueTargets?.has(pl.id), up = o.upgradable?.has(pl.id);
     const name = b ? BUILDINGS[b].name : 'Open plot';
-    // Future-tier structures stay dimmed with no pill, so the floor only carries pills the player can act on.
+    // Future-tier structures stay dimmed under a small padlock; tapping one says which Dome Tier opens it.
     const plate = locked
-      ? (isNew ? '<span class="lv new">NEW</span>' : '')
+      ? (isNew ? '<span class="lv new">NEW</span>' : o.preview ? '' : `<span class="lv lock" aria-hidden="true">🔒 T${pl.tier}</span>`)
       : o.preview ? (isNew ? '<span class="lv new">NEW</span>' : '')
       : b ? `<span class="lv${busy ? ' busy' : up ? ' up' : st.level ? '' : ' build'}">${st.level ? `Lv ${st.level}` : 'Build'}${busy ? ' ⚙' : up ? ' ▲' : ''}</span>` : '';
     const box = ART_BOX[pl.id];

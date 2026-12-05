@@ -150,9 +150,9 @@ export const CHAPTERS: ChapterDef[] = [
 
 export const INTRO_LORE = [
   'A thousand fathoms down, the sea forgot the sun.',
-  'Here, on the floor of the Abysmal Trench, the old Magma Cores still burn: brass-and-sandstone reactors left by a drowned empire, each one a furnace against the crushing cold.',
+  'Here, on the floor of the Abysmal Trench, the old Magma Cores still burn: steel-and-plasma reactors left by a drowned empire, each one a furnace against the crushing cold.',
   'You have salvaged one. Around it, a patched bathysphere: barely a home, barely warm.',
-  'Feed the Magma Core. Expand the dome. Raise an army of divers and harpooneers. Other commanders are already rising in the dark, and only one will be crowned Lord Abyss.',
+  'Feed the Magma Core. Expand the dome. Commission a fleet of submarines. Other commanders are already rising in the dark, and only one will be crowned Lord Abyss.',
 ];
 
 // ---------------- Daily quests (activity points) ----------------
@@ -161,7 +161,7 @@ export const DAILY_QUESTS: DailyDef[] = [
   { id: 'd_build', text: 'Complete 2 constructions', stat: 'buildsCompleted', count: 2, points: 20 },
   { id: 'd_train', text: 'Commission 50 submarines', stat: 'troopsTrained', count: 50, points: 20 },
   { id: 'd_monster', text: 'Defeat 2 Leviathans', stat: 'monstersKilled', count: 2, points: 20 },
-  { id: 'd_stamina', text: 'Spend 40 stamina', stat: 'staminaSpent', count: 40, points: 20 },
+  { id: 'd_stamina', text: 'Spend 40 Searchlight Charge', stat: 'staminaSpent', count: 40, points: 20 },
   { id: 'd_recruit', text: 'Recruit 1 hero', stat: 'recruits', count: 1, points: 10 },
   { id: 'd_bounty', text: 'Complete 1 bounty', stat: 'bountiesDone', count: 1, points: 10 },
   { id: 'd_help', text: 'Request Covenant Help', stat: 'helpsRequested', count: 1, points: 10 },

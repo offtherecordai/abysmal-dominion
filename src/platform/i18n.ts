@@ -37,12 +37,18 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
   },
 };
 
+/**
+ * Languages complete enough to offer to players. The others translate only the dock and a few Settings lines, so
+ * they are not auto-selected from the browser and appear in Settings only with the dev tools on.
+ */
+export const READY_LANGS: Lang[] = ['en'];
 const KEY = 'abysmal-dominion.lang';
 let lang: Lang = 'en';
 try {
   const saved = localStorage.getItem(KEY) as Lang | null;
   const nav = (typeof navigator !== 'undefined' ? navigator.language : 'en').slice(0, 2) as Lang;
-  lang = saved && dict[saved] ? saved : dict[nav] ? nav : 'en';
+  const ok = (l: Lang | null): l is Lang => !!l && !!dict[l] && READY_LANGS.includes(l);
+  lang = ok(saved) ? saved : ok(nav) ? nav : 'en';
 } catch { /* ignore */ }
 
 export const getLang = () => lang;

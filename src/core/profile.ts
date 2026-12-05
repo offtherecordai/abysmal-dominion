@@ -9,6 +9,8 @@ import { validName } from './moderation';
 import { log, type GameState } from './state';
 
 export const NAME_MIN = 3, NAME_MAX = 18;
+/** The naming rule, worded once for every place a name can be edited. */
+export const NAME_RULE = `${NAME_MIN}–${NAME_MAX} characters: letters, numbers and spaces`;
 export const DEFAULT_DOME_NAME = 'Home Dome';
 
 export type ProfileResult = { ok: true; name?: string } | { ok: false; reason: string };

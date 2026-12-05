@@ -295,7 +295,7 @@ export function landingCheck(s: GameState, X: number, Y: number): { ok: boolean;
   for (const n of s.gather?.nodes ?? []) { const p = nodePos(s.world, n); if (p && Math.hypot(p.x - x, p.y - y) < 120) return { ok: false, reason: 'A resource node is in the way' }; }
   for (const m of liveMonsters(s)) {
     const d = SEA_MONSTERS.find((q) => q.id === m.def);
-    if (d && Math.hypot(m.x - x, m.y - y) < (DOME_W + monsterWidth(d)) * 0.55) return { ok: false, reason: `A ${d.name} holds that water` };
+    if (d && Math.hypot(m.x - x, m.y - y) < (DOME_W + monsterWidth(d)) * 0.55) return { ok: false, reason: `${/^[AEIOU]/i.test(d.name) ? 'An' : 'A'} ${d.name} holds that water` };
   }
   return { ok: true };
 }
