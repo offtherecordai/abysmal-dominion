@@ -8,6 +8,7 @@ import * as E from '../core/economy';
 import { fmtNum, fmtTime } from '../core/format';
 import type { GameState, QueueItem } from '../core/state';
 import { inCovenant } from '../core/covenant';
+import { TUTORIAL } from '../core/progress';
 import { vipPerks } from '../monetization/vip';
 import { CLASS_COLOR, subSvg } from './art';
 import { CRY, costHtml, esc } from './html';
@@ -76,7 +77,7 @@ export function drydockOverlay(s: GameState, fl: FleetUi, trainCount: Record<str
         <div class="fl-slider"><span>Batch</span><input type="range" min="1" max="${max}" value="${n}" data-input="train" data-v="${cls}" aria-label="Batch size"><b>${n}</b></div>
         <div class="fl-cost">${costHtml(s, E.trainCost(s, cls, n))}<span class="fl-dur">⏱ ${fmtTime(E.trainTime(s, cls, n))}</span></div>
         <div class="fl-note">${esc(notes)}</div>`}
-        <button class="btn fl-go" data-act="train" data-v="${cls}" ${locked || busy ? 'disabled' : ''}>${busy ? 'Drydock busy' : `Commission ${n} ${esc(t.short)}${n === 1 ? '' : 's'}`}</button>
+        <button class="btn fl-go${!s.tutorial.done && TUTORIAL[s.tutorial.step]?.target === 'train' && !locked && !busy ? ' tut-target' : ''}" data-act="train" data-v="${cls}" ${locked || busy ? 'disabled' : ''}>${busy ? 'Drydock busy' : `Commission ${n} ${esc(t.short)}${n === 1 ? '' : 's'}`}</button>
       </section>
     </div></div>`;
 }

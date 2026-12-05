@@ -18,7 +18,7 @@ import { travelSeconds } from '../core/world';
 import { CLASS_COLOR, RARITY_COLOR, heroPortrait, nodeSvg, subSvg } from './art';
 import { esc } from './html';
 import { chips } from './views';
-import { watchable } from './battle';
+import { watchable } from './battlestate';
 import { hangarHtml, kcFolded, killCamHtml, timelineHtml } from './killcam';
 
 export interface ComposerUi { march: Squad; marchHeroes: string[] }
@@ -34,6 +34,19 @@ export interface ComposerOpts {
   rally?: boolean;
   /** Gathering: show the cargo haul and time at the node. */
   node?: ResourceNode;
+  /** Known power of the defender: adds a forecast line (omit when it is unknown, e.g. an unscouted dome). */
+  enemyPower?: number;
+}
+/**
+ * A plain-words forecast from the two power figures. It is a guide, not a promise: the battle itself also turns
+ * on class counters. The first band matches core/tick.ts EASY_HUNT_RATIO (no hulls sink).
+ */
+export function forecast(mine: number, theirs: number): { cls: string; text: string } {
+  const k = theirs > 0 ? mine / theirs : 9;
+  if (k >= 2) return { cls: 'great', text: 'Overwhelming: an easy win, damaged subs only' };
+  if (k >= 1.25) return { cls: 'good', text: 'Favourable: likely win, light losses' };
+  if (k >= 0.9) return { cls: 'even', text: 'Even fight: could go either way, heavy losses' };
+  return { cls: 'bad', text: 'Outmatched: likely defeat. Add subs or heroes' };
 }
 
 /** The squad the sliders ask for, clamped to the subs docked at home. */
@@ -52,7 +65,7 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
   const heroChips = roster.map((h) => {
     const i = heroes.indexOf(h.id), busy = A.heroBusy(s, h.id);
     return `<button class="mc-hero${i >= 0 ? ' on' : ''}${busy ? ' busy' : ''}" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="marchhero" data-v="${h.id}" ${busy ? 'disabled' : ''} title="${esc(h.name)}${busy ? ' · at sea' : ''}">
-      ${heroPortrait(h.id, 'mc-img')}${i >= 0 ? `<i class="mc-ord">${i === 0 ? 'Lead' : i + 1}</i>` : ''}${busy ? '<i class="mc-busy">At sea</i>' : ''}</button>`;
+      ${heroPortrait(h.id, 'mc-img')}<small class="mc-hname">${esc(h.name.replace(/ ".*"/, '').split(' ').filter((w) => !/^(Lord|Lady|Captain|Dr\.?|Sir|Admiral|Commander)$/.test(w))[0] ?? h.name)}</small>${i >= 0 ? `<i class="mc-ord">${i === 0 ? 'Lead' : i + 1}</i>` : ''}${busy ? '<i class="mc-busy">At sea</i>' : ''}</button>`;
   }).join('') || '<span class="meta">No heroes recruited yet</span>';
   const sliders = TROOP_CLASSES.map((c) => `<div class="mc-row" style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'mc-sub')}<span class="mc-name">${esc(TROOPS[c].short)}</span>
       <input type="range" min="0" max="${s.troops[c]}" value="${q[c]}" data-input="march" data-v="${c}" ${s.troops[c] ? '' : 'disabled'} aria-label="${esc(TROOPS[c].name)}"><b>${fmtNum(q[c])}</b></div>`).join('');
@@ -65,14 +78,16 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
     const plan = A.gatherPlan(s, o.node.id, q, heroes);
     if (plan) gather = `<span><small>Haul</small><b>${fmtNum(plan.amount)} ${RESOURCES[NODE_RES[o.node.kind]].short}</b></span><span><small>At node</small><b>${fmtTime(plan.seconds)}</b></span>`;
   }
+  const fc = o.enemyPower != null && n > 0 ? forecast(A.fleetPower(s, q, heroes), o.enemyPower) : null;
   return `<div class="mc">
-    <div class="mc-heroes"><span class="mc-lbl">Heroes <small>${heroes.length}/3 · lead full, supports half</small></span><div class="mc-hlist">${heroChips}</div></div>
+    <div class="mc-heroes"><span class="mc-lbl">Heroes <small>${heroes.length}/3 · the Lead gives full bonuses, the other two give half</small></span><div class="mc-hlist">${heroChips}</div></div>
     <div class="mc-subs">${sliders}</div>
     <div class="mc-sum"><span><small>Fleet</small><b class="${over ? 'bad' : ''}">${fmtNum(n)}/${fmtNum(cap)}</b></span><span><small>Power</small><b>${fmtNum(A.fleetPower(s, q, heroes))}</b></span>
       ${o.node ? gather : `<span><small>Cargo</small><b>${fmtNum(squadCargo(q))}</b></span>`}${travel != null ? `<span><small>Travel</small><b>${fmtTime(travel)}</b></span>` : ''}
       ${o.charge ? `<span><small>Charge</small><b class="${chargeShort ? 'bad' : ''}">⚡${o.charge}</b></span>` : ''}</div>
     <div class="mc-acts"><button class="btn sm ghost" data-act="marchauto" data-v="${o.rally ? 'rally' : ''}">Auto-fill</button>
       <button class="btn mc-go" data-act="${o.act}" data-v="${esc(o.target)}" ${reason ? 'disabled' : ''}>${esc(o.label ?? 'Launch')}</button></div>
+    ${fc ? `<div class="mc-fc ${fc.cls}"><small>Forecast</small><span>${fc.text}</span></div>` : ''}
     ${reason ? `<div class="reason">${esc(reason)}</div>` : ''}</div>`;
 }
 

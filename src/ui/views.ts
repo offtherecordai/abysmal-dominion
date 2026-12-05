@@ -25,7 +25,9 @@ import { purchasesRemaining, skuGrants, type StoreService } from '../monetizatio
 import { valuePct } from '../monetization/valuation';
 import { VIP_TIERS, nextVipTier, vipLevel, vipPerks } from '../monetization/vip';
 import { artThumb, buildingArt, buildingIcon, domeScene } from './dome';
-import { INTEL_ART as intelArt, parseSpot, seaMapHtml } from './seamap';
+import { INTEL_ART as intelArt } from './art';
+import { parseSpot } from './coords';
+import { sea as seaGate } from './mapgate';
 import { battleCard, citadelDrawer, lordTitleHtml, profileCard, spotCard, teleportCard } from './citadel';
 import { youAreLordAbyss } from '../core/reign';
 import { tilePos, toCoord } from '../core/mapgeo';
@@ -217,6 +219,13 @@ export function alertBar(s: GameState, ui: UiState): string {
   return `<div class="alert-bar" role="status" aria-label="Alerts">${out.join('') || '<span class="ab-clear">No active alerts</span>'}</div>`;
 }
 
+/** An incoming or active surge whose heat demand the dome does not meet yet (null when it is covered). */
+export function surgeShort(s: GameState): { name: string; active: boolean; heat: number; need: number } | null {
+  const th = E.thermal(s), sg = th.surge;
+  if (!sg) return null;
+  const need = sg.active ? th.demand : Math.round(th.demand * sg.intensity);
+  return th.heat < need ? { name: sg.name, active: sg.active, heat: th.heat, need } : null;
+}
 /** The floating Quest Tracker: the tutorial step, else the next chapter quest. The MOTD folds into its 📣 button. */
 export function questPill(s: GameState, ui: UiState, bar = false): string {
   let label = '', text = '', title = '', btn = '';
@@ -224,6 +233,12 @@ export function questPill(s: GameState, ui: UiState, bar = false): string {
   if (st) {
     label = `Step ${s.tutorial.step + 1}/${P.TUTORIAL.length}`; text = st.short; title = st.text;
     btn = `<button class="qp-go" data-act="questgo">GO <span aria-hidden="true">➜</span></button>`;
+  } else if (surgeShort(s)) {
+    // A surge the dome cannot yet hold outranks the chapter quest: send the player to the Magma Furnace first.
+    const w = surgeShort(s)!;
+    label = w.active ? 'Surge' : 'Surge soon'; text = `Heat ${w.heat}/${w.need}: upgrade the Magma Furnace`;
+    title = `${w.name} ${w.active ? 'is hitting the dome' : 'is coming'}: it needs ${w.need} heat and the dome makes ${w.heat}. Upgrade the Magma Furnace (or the Magma Core) before integrity drops.`;
+    btn = `<button class="qp-go claim" data-act="selplotgo" data-v="p_furnace">GO <span aria-hidden="true">➜</span></button>`;
   } else {
     const ch = P.currentChapter(s);
     const q = ch?.quests.find((x) => !s.quests.claimed.includes(x.id));
@@ -581,7 +596,7 @@ function monsterDetail(s: GameState, ui: UiState, b: (typeof SEA_MONSTERS)[numbe
   const travel = b.rally ? 60 + b.level * 5 : 30 + b.level * 8;
   return `<div class="card md-head"><div class="row-flex"><img class="md-art" src="${sprite(monsterArt(b))}" alt=""><div><h3>${esc(b.name)}</h3><div class="meta">${b.rally ? 'Trench Kraken · Covenant rally' : 'Trench Leviathan'} · Lv ${b.level}</div></div></div>
     <dl class="kv"><dt>Power</dt><dd>⚔ ${fmtNum(monsterPower(b))}</dd><dt>Charge</dt><dd>⚡ ${b.stamina}</dd>${b.rally ? '<dt>Rally</dt><dd>Gathers 5:00 · members join with Rally Vessels</dd>' : ''}</dl>${chips(b.reward)}</div>
-    <div class="card mt">${marchComposer(s, ui, { act: 'monster', target: spawnId ? `${b.id}:${spawnId}` : b.id, charge: b.stamina, travel, label: b.rally ? '📯 Start Rally' : '🎯 Hunt', rally: b.rally, reason: b.rally && !inCovenant(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>`;
+    <div class="card mt">${marchComposer(s, ui, { act: 'monster', target: spawnId ? `${b.id}:${spawnId}` : b.id, charge: b.stamina, travel, label: b.rally ? '📯 Start Rally' : '🎯 Hunt', rally: b.rally, enemyPower: b.rally ? undefined : monsterPower(b), reason: b.rally && !inCovenant(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>`;
 }
 
 export function mapView(s: GameState, ui: UiState): string {
@@ -590,7 +605,7 @@ export function mapView(s: GameState, ui: UiState): string {
   const homeColor = skin?.palette?.accent ?? E.domeTier(s).palette.accent;
   const color = (o: string) => (o === 'player' ? w.playerAlliance.color : w.alliances.find((a) => a.id === o)?.color);
   const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : '') : w.alliances.find((a) => a.id === o)?.tag ?? '');
-  const sea = seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAlerts(s), relocating: ui.relocating });
+  const sea = !seaGate.mod ? '<div class="seamap map-loading" role="status"><span class="btn-spin" aria-hidden="true"></span>Charting the trench…</div>' : seaGate.mod.seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAlerts(s), relocating: ui.relocating });
   const placeBar = ui.relocating ? `<div class="tp-banner" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
   const monsters = SEA_MONSTERS.map((b) => `<button class="hunt-row${b.rally ? ' kraken' : ''}" data-act="locatemonster" data-v="${b.id}"><img src="${sprite(monsterArt(b))}" alt="">
     <span class="grow"><b>${esc(b.name)}</b><small>${b.rally ? 'Kraken rally' : 'Leviathan'} · Lv ${b.level} · ⚔ ${fmtNum(monsterPower(b))}</small></span><span class="hunt-cost">⚡${b.stamina}</span></button>`).join('');
@@ -868,7 +883,7 @@ export function raidsView(s: GameState, ui: UiState): string {
       ${sc ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${sel.squad[c]} ${c}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(armyPower(sel.squad, sel.defense))}</dd>
         ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum((sel.loot[r] ?? 0) * V.RAID_LOOT_PCT * 2)}</dd>`).join('')}` : '<dt>Garrison</dt><dd>Unknown</dd>'}</dl>
       ${sel.veiled ? veilRivalRow(s, sel.veilUntil) : `<div class="row-flex mt">${costHtml(s, V.scoutCost(s))}<button class="btn sm ghost" data-act="scout" data-v="${sel.id}">📡 Scout</button></div>`}</div>
-      <div class="card mt">${marchComposer(s, ui, { act: 'raid', target: sel.id, reason: sel.veiled ? G.VEIL_BOUNCE : undefined, label: 'Raid' })}</div>`;
+      <div class="card mt">${marchComposer(s, ui, { act: 'raid', target: sel.id, reason: sel.veiled ? G.VEIL_BOUNCE : undefined, label: 'Raid', enemyPower: sc ? armyPower(sel.squad, sel.defense) : undefined })}</div>`;
   }
   const real = ui.net ? realRaidPanel(s, ui) : null;
   if (real?.detail) detail = real.detail;

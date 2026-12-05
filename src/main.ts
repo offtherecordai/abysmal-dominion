@@ -12,7 +12,7 @@ import { PLOT_BY_ID } from './data/dome';
 import { TROOP_CLASSES, type TroopClass } from './data/troops';
 import { RANDOM_COMMANDS, runCommand, sanitizeSquad, type CommandResult } from './core/commands';
 import { GameServer, REQUEST_TIMEOUT_MS, serverConfig } from './net/server';
-import { SyncEngine } from './net/sync';
+import { OFFLINE_REASON, SyncEngine } from './net/sync';
 import * as A from './core/actions';
 import { armyPower } from './core/combat';
 import * as E from './core/economy';
@@ -35,15 +35,15 @@ import { tintWarmEmoji } from './ui/html';
 import type { GearSlot } from './data/heroes';
 import { kcAuto, kcFold, kcReplay, kcSelect, kcStep, mountKillCam } from './ui/killcam';
 import { inGrid } from './ui/coords';
-import { bindSeaMap, closeJump, seaMapBusy, locateCoord, pingCoord, locateIntel, locateMonster, locateNode, mountSeaMap, refreshSeaMap, revealArrival } from './ui/seamap';
+import { sea } from './ui/mapgate';
 import { citadelTile } from './core/citadel';
 import { GRID, tilePos, toCoord } from './core/mapgeo';
 import { homeTile } from './core/world';
-import { battleOpen, closeBattle, openBattle, watchable } from './ui/battle';
+import { battleOpen, closeBattle, watchable } from './ui/battlestate';
 import { installVeilArt } from './ui/veilfx';
 import { hullPct } from './core/breach';
 import { refreshBreach } from './ui/breach';
-import type { CombatReport } from './core/reports';
+import { unreadReports, type CombatReport } from './core/reports';
 import { drydockOverlay, medbayOverlay, repairCount } from './ui/fleet';
 import { probeArt } from './ui/art';
 import { fleetHeroes } from './ui/command';
@@ -53,7 +53,7 @@ import { engineeringOverlay } from './ui/engineering';
 import { startCoreFx } from './ui/corefx';
 import { RESEARCH_BY_ID, type BranchId } from './data/research';
 import {
-  alertBar, alertRail, covenantView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView,
+  DOCK_TABS, alertBar, alertRail, covenantView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView,
   storeView, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
 } from './ui/views';
 
@@ -107,7 +107,7 @@ if (ui.tab === 'research') openEngineering();
 if ((ui.tab as string) === 'barracks') openFleet('drydock');
 const app = document.getElementById('app')!;
 let toastTimer = 0;
-function toast(msg: string, err = false) {
+function toast(msg: string, err = false, plain = false) {
   document.querySelector('.toast')?.remove();
   const el = document.createElement('div');
   el.className = `toast ${err ? 'err' : ''}`;
@@ -116,6 +116,26 @@ function toast(msg: string, err = false) {
   document.body.appendChild(el);
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el.remove(), 2600);
+  // Offline refusals come with something to press.
+  if (!plain && msg === OFFLINE_REASON && sync) offlineNotice();
+}
+function offlineNotice() {
+  notice(OFFLINE_REASON, 'Retry now', () => {
+    toast('Reconnecting…');
+    void sync!.retryNow().then((ok) => { if (ok) toast('Back online: try that again'); else offlineNotice(); });
+  });
+}
+/** A toast with one button (e.g. "Watch" for a battle that just ended elsewhere); it stays a little longer. */
+function notice(msg: string, label: string, run: () => void) {
+  toast(msg, false, true);
+  const el = document.querySelector<HTMLElement>('.toast'); if (!el) return;
+  el.classList.add('act');
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = label;
+  b.addEventListener('click', () => { el.remove(); run(); });
+  el.appendChild(b);
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el.remove(), 7000);
 }
 const result = (r: { ok: boolean; reason?: string }, okMsg?: string) => { if (!r.ok) toast(r.reason ?? 'Not possible', true); else if (okMsg) toast(okMsg); };
 
@@ -129,12 +149,36 @@ const sync = gameServer ? new SyncEngine(gameServer, {
   onRejected: (_c, reason) => toast(`Server: ${reason}`, true),
 }) : null;
 
+/**
+ * The Trench Map is a separate chunk (ui/mapgate.ts). `loadSea` fetches and binds it once; `withSea` runs a map
+ * call now if it is loaded, else as soon as it arrives.
+ */
+type Sea = typeof import('./ui/seamap');
+let seaLoading: Promise<Sea> | null = null;
+function loadSea(): Promise<Sea> {
+  return seaLoading ??= import('./ui/seamap').then((M) => {
+    M.bindSeaMap(app, () => state, () => ui.timeScale, {
+      // Scan / SWEEP spend a fixed amount of Charge; no re-render, so the map keeps running smoothly.
+      spend: async (kind) => {
+        const r = await exec('searchlight', kind);
+        if (!r.ok) { toast(`🔋 ${r.reason ?? 'Not enough Charge'}. +1 every 5 min, or tap ＋ to recharge.`, true); return false; }
+        return true;
+      },
+    });
+    sea.mod = M;
+    if (ui.tab === 'map') render();
+    return M;
+  }).catch((e) => { seaLoading = null; if (ui.tab === 'map') toast('The Trench Map could not load. Check your connection.', true); throw e; });
+}
+function withSea(f: (M: Sea) => void) {
+  if (sea.mod) { f(sea.mod); return; }
+  void loadSea().then((M) => { f(M); render(); }).catch(() => undefined);
+}
 /** The dome has landed: leave preview mode, centre the map on it and light the water in radar range. */
 function arrived() {
   ui.relocating = false; ui.selectedTile = null;
   const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y);
-  locateCoord(c.X, c.Y, false);
-  if (ui.tab === 'map') { render(); revealArrival(state); }
+  withSea((M) => { M.locateCoord(c.X, c.Y, false); if (ui.tab === 'map') { render(); M.revealArrival(state); } });
 }
 const crestTaps = secretTapCounter();
 function openEnforcer() {
@@ -204,6 +248,7 @@ function badgeCounts() {
   const bountiesOpen = A.activeBounties(state).filter((b) => !state.bounties.done.includes(b.id)).length;
   const b = { ...P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, expeditionReady, arenaLeft: A.arenaAttemptsLeft(state), bountiesOpen }), raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
   b.quests += pendingMail(state).length;
+  b.map += unreadReports(state);
   // During the tutorial the highlighted next step is the only prompt: no red dots competing with it.
   if (!state.tutorial.done) for (const k of Object.keys(b) as (keyof typeof b)[]) b[k] = 0;
   return b;
@@ -261,6 +306,7 @@ function render() {
   trackTab();
   const stripX = app.querySelector('.hs-strip')?.scrollLeft;
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => scrollMemo.set(el.dataset.keep!, { l: el.scrollLeft, t: el.scrollTop }));
+  if (state.tutorial.done && !tutDoneSeen) { tutDoneSeen = true; toast('Tutorial complete! Stipend: 100 Crystals · 200 ALLOY · 15m speed-ups'); }
   popBreachNotice();
   popQueuedOffer();
   const badges = badgeCounts();
@@ -283,10 +329,15 @@ function render() {
   const focusKey = focused?.dataset?.input && focused.type === 'text' ? focused.dataset.input : null;
   const caret = focusKey ? [focused!.selectionStart, focused!.selectionEnd] as const : null;
   const withQueues = ui.tab === 'base' || ui.tab === 'map';
-  app.innerHTML = `${hudTop(state, ui)}${alertBar(state, ui)}
+  const html = `${hudTop(state, ui)}${alertBar(state, ui)}
     <div class="screen-wrap tab-${ui.tab}"><main class="screen screen-${ui.tab}">${main}</main>
       ${alertRail(state, ui)}${withQueues && !(ui.tab === 'base' && (ui.sheet || ui.eng || ui.fleet)) ? questPill(state, ui) : ''}${withQueues && !ui.fleet ? queuesDrawer(state, ui) : ''}${ui.tab === 'base' ? engineeringOverlay(state, ui.eng) : ''}${ui.tab === 'base' && ui.fleet ? (ui.fleet.view === 'drydock' ? drydockOverlay(state, ui.fleet, ui.trainCount) : medbayOverlay(state, ui.repairN)) : ''}</div>
     ${withQueues || ui.tab === 'quests' ? '' : questPill(state, ui, true)}${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
+  // A tap on the Trench Map that only changes the selection or a panel keeps the world layer (some 1,300 nodes
+  // and 200 pictures) mounted: everything round it is replaced, and the selection is carried across.
+  const liveWorld = softMap && ui.tab === 'map' && !ui.relocating ? app.querySelector<HTMLElement>('.sea-world') : null;
+  softMap = false;
+  if (liveWorld && !keepWorld(html, liveWorld)) app.innerHTML = html; else if (!liveWorld) app.innerHTML = html;
   tintWarmEmoji(app);
   markPending();
   // Building sheet: leave room to pan the city's bottom row clear of it (set before scroll positions are restored).
@@ -317,7 +368,7 @@ function render() {
   const log = app.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
   if (scrollAfter) { app.querySelector(scrollAfter)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); scrollAfter = null; }
   installVeilArt();
-  mountSeaMap(state);
+  if (ui.tab === 'map' && !sea.mod) void loadSea(); else sea.mod?.mountSeaMap(state);
   mountKillCam(state);
 }
 
@@ -398,7 +449,7 @@ function refreshLive() {
     const [a, b] = el.dataset.bar!.split(',').map(Number);
     el.style.width = `${Math.min(100, Math.max(0, ((state.now - a) / (b - a)) * 100))}%`;
   });
-  refreshSeaMap(state);
+  sea.mod?.refreshSeaMap(state);
 }
 
 function persist() {
@@ -462,16 +513,23 @@ const battle = (r: CommandResult) => {
 const seenReports = new Set((state.reports ?? []).map((r) => r.id));
 const battleQueue: string[] = [];
 function showBattle(r: CombatReport, next?: () => void) {
+  // A battle watched from another screen closes back onto that screen; only one opened on the map returns to it.
+  const onMap = ui.tab === 'map';
   ui.modal = null; render();
-  openBattle(r, {
-    toMap: () => { ui.modal = null; ui.eng = null; ui.fleet = null; ui.sheet = false; ui.tab = 'map'; render(); },
+  // The scene's code is its own chunk, fetched the first time a battle is watched (and precached by the service
+  // worker). If it cannot be fetched (offline before it was ever cached) the written report opens instead.
+  battleLoading = true;
+  void import('./ui/battle').then(({ openBattle }) => { battleLoading = false; openBattle(r, {
+    toMap: () => { ui.modal = null; if (onMap) { ui.eng = null; ui.fleet = null; ui.sheet = false; ui.tab = 'map'; } render(); },
+    closeLabel: onMap ? 'Return to Trench Map' : 'Close',
     next,
     report: (id) => { ui.modal = { kind: 'reportview', id }; render(); },
     closed: () => { render(); window.setTimeout(nextQueuedBattle, 400); },
-  });
+  }); }).catch(() => { battleLoading = false; ui.modal = { kind: 'reportview', id: r.id }; render(); });
 }
+let battleLoading = false;
 function nextQueuedBattle() {
-  if (battleOpen() || document.hidden) return;
+  if (battleOpen() || battleLoading || document.hidden) return;
   while (battleQueue.length) {
     const r = state.reports.find((x) => x.id === battleQueue.shift());
     if (r) { showBattle(r); return; }
@@ -483,6 +541,15 @@ function watchNewReports() {
   if (!fresh.length) return;
   fresh.forEach((r) => seenReports.add(r.id));
   const show = fresh.filter((r) => r.scene && watchable(r) && r.kind !== 'expedition' && r.kind !== 'bounty' && state.now - r.at < 120_000).reverse().slice(-3);
+  if (!show.length) return;
+  // Off the map, or in the middle of something: do not take over the screen. A notice offers the replay, and the
+  // report waits (unread) under Reports.
+  if (ui.tab !== 'map' || ui.modal || ui.sheet || ui.eng || ui.fleet) {
+    const last = show[show.length - 1];
+    notice(show.length > 1 ? `${show.length} battle reports are in` : `${last.title}: ${last.won ? 'victory' : 'defeat'}`, 'Watch', () => showBattle(last));
+    render();
+    return;
+  }
   battleQueue.push(...show.map((r) => r.id));
   nextQueuedBattle();
 }
@@ -506,8 +573,46 @@ const PENDING_LABEL: Record<string, string> = {
 };
 /** A little longer than the request timeout (net/server.ts), so the server's own failure message normally arrives first. */
 const PENDING_TIMEOUT_MS = REQUEST_TIMEOUT_MS + 1000;
+/** Set by a map tap that cannot change what is in the world (select, open a panel, edit a fleet): see render(). */
+let softMap = false;
+const SOFT_MAP_ACTS = new Set(['seltile', 'mappanel', 'closesheet', 'marchhero', 'marchauto', 'queues', 'motd']);
+/**
+ * Swap in freshly rendered HTML but leave the live `.sea-world` where it is, still attached: detaching it would
+ * make the browser lay the whole map out again, which is most of what a full render costs. So this walks down from
+ * the app root to the world; at each level it replaces every sibling of the element on that path with the fresh
+ * ones and brings the path element's own attributes up to date. False if the two trees do not line up.
+ */
+function keepWorld(html: string, world: HTMLElement): boolean {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  const fresh = t.content.querySelector<HTMLElement>('.sea-world');
+  if (!fresh) return false;
+  const live: HTMLElement[] = [], next: HTMLElement[] = [];
+  for (let n: HTMLElement | null = world; n && n !== app; n = n.parentElement) live.unshift(n);
+  for (let n: HTMLElement | null = fresh; n; n = n.parentElement) next.unshift(n);
+  if (live.length !== next.length || live.some((n, i) => n.tagName !== next[i].tagName)) return false;
+  // Selection: the highlighted target, and the footprint marker of a picked spot of open seabed.
+  world.querySelectorAll('.sea-obj.sel').forEach((el) => el.classList.remove('sel'));
+  world.querySelectorAll('.sea-spot').forEach((el) => el.remove());
+  for (const el of fresh.querySelectorAll<HTMLElement>('.sea-obj.sel')) for (const o of world.querySelectorAll<HTMLElement>('.sea-obj')) if (o.dataset.v === el.dataset.v) o.classList.add('sel');
+  const spot = fresh.querySelector<HTMLElement>('.sea-spot'), spotHome = spot?.parentElement === fresh ? null : spot?.parentElement?.classList[0];
+  if (spot) ((spotHome && world.querySelector(`.${spotHome}`)) || world).appendChild(spot);
+  live.forEach((keep, i) => {
+    const parent = keep.parentElement!, src = next[i], srcParent: ParentNode = src.parentNode!;
+    const kids = [...srcParent.childNodes], at = kids.indexOf(src);
+    for (const n of [...parent.childNodes]) if (n !== keep) n.remove();
+    keep.before(...kids.slice(0, at)); keep.after(...kids.slice(at + 1));
+    // The map viewport and the world carry classes and styles the map code sets itself (zoom, strategic view): leave them.
+    if (i >= live.length - 2) return;
+    for (const a of [...keep.attributes]) if (!src.hasAttribute(a.name)) keep.removeAttribute(a.name);
+    for (const a of [...src.attributes]) if (keep.getAttribute(a.name) !== a.value) keep.setAttribute(a.name, a.value);
+  });
+  return true;
+}
 /** After the next render, bring this element into view (e.g. the panel a tap just opened further down a list). */
 let scrollAfter: string | null = null;
+/** False until the tutorial's completion has been announced (true from the start for a finished save). */
+let tutDoneSeen = state.tutorial.done;
 let pendingAct: { act: string; v: string; n: string; label: string } | null = null;
 const pendingWas = new WeakMap<HTMLElement, string>();
 /** Dress the pending action's button(s); called after every render, which rebuilds them. */
@@ -550,6 +655,7 @@ async function handleClick(ev: MouseEvent) {
   const v = el.dataset.v ?? '';
   unlockAudio();
   const act = el.dataset.act!;
+  if (ui.tab === 'map' && SOFT_MAP_ACTS.has(act)) softMap = true;
   const SFX: Record<string, Sfx> = { build: 'build', buildnew: 'build', research: 'build', train: 'build', claimquest: 'claim', chapterchest: 'complete', claimdaily: 'claim', dailymilestone: 'claim', claimlogin: 'claim', supply: 'claim', eventclaim: 'claim', claimidle: 'claim', claimcard: 'claim', passclaim: 'claim', beaconfree: 'claim' };
   play(SFX[act] ?? 'click');
   switch (act) {
@@ -587,8 +693,8 @@ async function handleClick(ev: MouseEvent) {
       if (i >= 0) ui.marchHeroes.splice(i, 1); else if (ui.marchHeroes.length < 3) ui.marchHeroes.push(v); else toast('A fleet sails with up to 3 heroes', true);
       break;
     }
-    case 'locatenode': ui.mapPanel = null; ui.selectedTile = `node:${v}`; locateNode(state, v); break;
-    case 'locatemonster': ui.mapPanel = null; ui.selectedTile = locateMonster(state, v) ?? `monster:${v}`; break;
+    case 'locatenode': ui.mapPanel = null; ui.selectedTile = `node:${v}`; withSea((M) => M.locateNode(state, v)); break;
+    case 'locatemonster': ui.mapPanel = null; ui.selectedTile = `monster:${v}`; withSea((M) => { ui.selectedTile = M.locateMonster(state, v) ?? `monster:${v}`; }); break;
     case 'recall': result(await exec('recall', v), '⟲ Fleet recalled'); break;
     case 'gather': { const r = await exec('gather', v, ...fleetArgs()); result(r, '⛏ Gathering fleet sent'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
     case 'herogrid': ui.heroDetail = false; break;
@@ -646,7 +752,7 @@ async function handleClick(ev: MouseEvent) {
     case 'batteryprompt': ui.modal = { kind: 'battery' }; break;
     // Sonar Radar: opening it marks the contacts as seen (the NEW labels show on this first view).
     case 'radar': ui.modal = { kind: 'radar' }; render(); void exec('intelseen'); return;
-    case 'intellocate': ui.modal = null; ui.tab = 'map'; ui.selectedTile = `intel:${v}`; locateIntel(state, v); break;
+    case 'intellocate': ui.modal = null; ui.tab = 'map'; ui.selectedTile = `intel:${v}`; withSea((M) => M.locateIntel(state, v)); break;
     case 'inteldispatch': { const r = await exec('inteldispatch', v, ...fleetArgs()); result(r, 'Dispatched: the fleet is on its way'); if (r.ok) ui.marchHeroes = []; break; }
     case 'intelclaim': {
       const before = state.intel.level, r = await exec('intelclaim', v);
@@ -700,7 +806,7 @@ async function handleClick(ev: MouseEvent) {
     case 'board': ui.board = v as Board; void refreshBoard(); break;
     case 'seltile': ui.selectedTile = v || null; if (v) ui.mapPanel = null; break;
     // A coordinate tapped in chat, a dispatch or a report: open the Trench Map there and ping the spot.
-    case 'gocoord': { const [X, Y] = v.split(',').map(Number); if (!inGrid(X) || !inGrid(Y)) break; ui.modal = null; ui.queuesOpen = false; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = null; locateCoord(X, Y, false); pingCoord(X, Y); break; }
+    case 'gocoord': { const [X, Y] = v.split(',').map(Number); if (!inGrid(X) || !inGrid(Y)) break; ui.modal = null; ui.queuesOpen = false; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = null; withSea((M) => { M.locateCoord(X, Y, false); M.pingCoord(X, Y); }); break; }
     case 'monster': await launch({ type: 'monster', id: v }); break;
     // Hostile acts go through the Ghost Veil check: a veiled Commander gets the shatter warning first.
     case 'attacktile': case 'scout': case 'raid': case 'scoutreal': case 'raidreal': await hostile(act, v); break;
@@ -712,7 +818,7 @@ async function handleClick(ev: MouseEvent) {
     case 'repairhull': { const r = await exec('repairhull'); result(r, `Hull repaired to ${hullPct(state)}%`); break; }
     case 'breachdome': ui.modal = null; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = homeTile(state.world).id; break;
     case 'breachack': await exec('breachack'); ui.modal = null; break;
-    case 'breachgo': { await exec('breachack'); ui.modal = null; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = null; const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y); locateCoord(c.X, c.Y, false); break; }
+    case 'breachgo': { await exec('breachack'); ui.modal = null; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = null; const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y); withSea((M) => M.locateCoord(c.X, c.Y, false)); break; }
     case 'veiluse': {
       if (!G.isVeilTier(v)) break;
       // Raising one over an active veil overwrites its timer: ask first.
@@ -830,8 +936,8 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'tribute': result(await exec('tribute'), 'Citadel Tribute collected'); break;
-    case 'gocitadel': { ui.modal = null; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = citadelTile(state)?.id ?? null; locateCoord(GRID / 2, GRID / 2); break; }
-    case 'jumphome': { ui.selectedTile = null; const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y); locateCoord(c.X, c.Y, false); break; }
+    case 'gocitadel': { ui.modal = null; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = citadelTile(state)?.id ?? null; withSea((M) => M.locateCoord(GRID / 2, GRID / 2)); break; }
+    case 'jumphome': { ui.selectedTile = null; const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y); withSea((M) => M.locateCoord(c.X, c.Y, false)); break; }
     case 'marchauto': {
       ui.marchHeroes = A.bestHeroes(state, 3);
       const rallyNeed = v === 'rally' && state.troops.rally > 0 ? 1 : 0;
@@ -853,7 +959,7 @@ app.addEventListener('input', (ev) => {
   const kind = el.dataset.input;
   if (!kind) return;
   if (kind === 'train') ui.trainCount[el.dataset.v!] = Number(el.value);
-  if (kind === 'march') ui.march[el.dataset.v as TroopClass] = Number(el.value);
+  if (kind === 'march') { ui.march[el.dataset.v as TroopClass] = Number(el.value); if (ui.tab === 'map') softMap = true; }
   if (kind === 'repair') ui.repairN = Number(el.value);
   if (kind === 'sfx') setAudio({ sfx: (el as HTMLInputElement).checked });
   if (kind === 'music') setAudio({ music: (el as HTMLInputElement).checked });
@@ -909,7 +1015,7 @@ function loop(now: number) {
   const interacting = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT';
   // A re-render rebuilds the whole Trench Map. While the player is dragging or zooming it, that is a dropped
   // frame and a flash of unpainted seabed, so the render waits for the gesture to finish.
-  const mapBusy = ui.tab === 'map' && seaMapBusy();
+  const mapBusy = ui.tab === 'map' && !!sea.mod?.seaMapBusy();
   if (events > 0 || changed || now - lastRender > 15000) renderOwed = true;
   if (renderOwed && !interacting && !mapBusy) { renderOwed = false; render(); lastRender = now; } else refreshLive();
   if (now - lastSave > 5000) { persist(); lastSave = now; }
@@ -934,7 +1040,7 @@ const pressAct = (act: string, v = '') => { const b = document.createElement('bu
 function goBack(): boolean {
   if (battleOpen()) { closeBattle(); return true; }
   if (ui.modal) { pressAct('closemodal'); return true; }
-  if (ui.tab === 'map' && closeJump()) return true;
+  if (ui.tab === 'map' && sea.mod?.closeJump()) return true;
   if (ui.queuesOpen) { ui.queuesOpen = false; render(); return true; }
   if (ui.motdOpen) { ui.motdOpen = false; render(); return true; }
   if (ui.eng?.node) { ui.eng = { ...ui.eng, node: null }; render(); return true; }
@@ -943,8 +1049,11 @@ function goBack(): boolean {
   if (ui.tab === 'map' && (ui.selectedTile || ui.mapPanel || ui.relocating)) { ui.selectedTile = null; ui.mapPanel = null; ui.relocating = false; render(); return true; }
   if (ui.tab === 'base' && ui.sheet) { ui.sheet = false; render(); return true; }
   if (ui.tab === 'heroes' && ui.heroDetail) { ui.heroDetail = false; render(); return true; }
+  // Back never replays the whole visit history. A sub-screen (Store, Raids, Expedition…) steps once to the dock
+  // screen it was opened from; everything else goes to the Dominion, and from there Back offers to exit.
   const prev = tabTrail.pop();
-  if (prev && prev !== ui.tab) { steppingBack = true; try { pressAct('tab', prev); } finally { steppingBack = false; } return true; }
+  tabTrail.length = 0;
+  if (prev && prev !== ui.tab && prev !== 'base' && !DOCK_TABS.includes(ui.tab) && DOCK_TABS.includes(prev)) { steppingBack = true; try { pressAct('tab', prev); } finally { steppingBack = false; } return true; }
   if (ui.tab !== 'base') { steppingBack = true; try { pressAct('tab', 'base'); } finally { steppingBack = false; } return true; }
   return false;
 }
@@ -974,14 +1083,8 @@ document.addEventListener('error', (e) => {
 let installPrompt: (Event & { prompt: () => Promise<void> }) | null = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e as typeof installPrompt; });
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* non-fatal */ });
-bindSeaMap(app, () => state, () => ui.timeScale, {
-  // Scan / SWEEP spend a fixed amount of Charge; no re-render, so the map keeps running smoothly.
-  spend: async (kind) => {
-    const r = await exec('searchlight', kind);
-    if (!r.ok) { toast(`🔋 ${r.reason ?? 'Not enough Charge'}. +1 every 5 min, or tap ＋ to recharge.`, true); return false; }
-    return true;
-  },
-});
+// Fetch the Trench Map's code once the first screen is up, so opening the map later does not wait on the network.
+if (ui.tab === 'map') void loadSea(); else if (typeof requestIdleCallback === 'function') requestIdleCallback(() => void loadSea(), { timeout: 4000 }); else setTimeout(() => void loadSea(), 1500);
 probeArt(render);
 render();
 requestAnimationFrame(loop);

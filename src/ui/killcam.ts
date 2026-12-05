@@ -28,9 +28,9 @@ import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
 import { play } from '../platform/audio';
 import { CLASS_COLOR, CLASS_ICON, heroPortrait, heroShort, subSvg } from './art';
-import { battleOpen, sceneOf } from './battle';
+import { battleOpen, sceneOf } from './battlestate';
 import { esc } from './html';
-import { kcScene, type ClipSpec, type KcKind, type KcModel, type KcScene } from './killcamfx';
+import type { ClipSpec, KcKind, KcModel, KcScene } from './killcamfx';
 
 // ---------------- Timeline ----------------
 export interface KcEvent {
@@ -139,13 +139,14 @@ let stage: HTMLElement | null = null, canvas: HTMLCanvasElement, video: HTMLVide
 let raf = 0, lastFrame = 0, autoTimer = 0, videoGuard = 0;
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+let fx: typeof import('./killcamfx') | null = null, fxWanted = false, fxState: GameState | null = null;
 function ensureStage() {
   if (stage) return;
   stage = document.createElement('span');
   stage.className = 'kc-stage';
   stage.innerHTML = '<canvas class="kc-canvas" role="img" aria-label="Kill Cam replay"></canvas><video class="kc-video" muted playsinline preload="auto" disablepictureinpicture tabindex="-1"></video><span class="kc-hero"></span><i class="kc-scan"></i>';
   canvas = stage.querySelector('canvas')!; video = stage.querySelector('video')!; heroTag = stage.querySelector<HTMLElement>('.kc-hero')!;
-  scene = kcScene(canvas);
+  scene = fx!.kcScene(canvas);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => scene.resize()).observe(stage);
 }
 
@@ -154,6 +155,12 @@ export function mountKillCam(s: GameState) {
   const slot = document.querySelector<HTMLElement>('[data-killcam]');
   const r = slot ? (s.reports ?? []).find((x) => x.id === slot.dataset.killcam) : undefined;
   if (!slot || !r) { unmount(); return; }
+  // The replay renderer is its own chunk, fetched the first time a Battle Log is opened.
+  if (!fx) {
+    fxState = s;
+    if (!fxWanted) { fxWanted = true; void import('./killcamfx').then((m) => { fx = m; if (fxState) mountKillCam(fxState); }).catch(() => { fxWanted = false; }); }
+    return;
+  }
   ensureStage();
   const fresh = kc.report?.id !== r.id;
   kc.report = r; kc.tl = timelineOf(r);

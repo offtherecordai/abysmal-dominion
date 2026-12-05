@@ -29,10 +29,13 @@ import { KRAKEN_ART, hasArt, heroPortrait, heroShort, monsterArt, subSvg } from 
 import { esc, sprite } from './html';
 import { thermalBreach } from './thermal';
 import { chips } from './views';
+import { battleOpen, closeBattle, scene, sceneOf, watchable } from './battlestate';
 
 export interface BattleHooks {
-  /** Close the scene and show the Trench Map. */
+  /** Close the scene (and show the Trench Map, when the battle was opened from it). */
   toMap(): void;
+  /** Label for that button: the scene closes in place when it was opened from another screen. */
+  closeLabel?: string;
   /** Expedition: fight the next stage (only offered after a win). */
   next?(): void;
   /** Open the full written report. */
@@ -48,16 +51,7 @@ const HP_PER_SUB = 100;
 const SPEED_KEY = 'abysmal-dominion.battle-speed';
 const SECTOR_HUE = [186, 196, 218, 262, 232, 276, 204, 248]; // teal, cyan, cobalt, violet, indigo, amethyst, azure, deep violet
 
-/** The scene from the report (older reports carry none: shown as a plain hunt named after the report). */
-export function sceneOf(r: CombatReport): BattleScene {
-  if (r.scene) return r.scene;
-  const mode: BattleMode = r.kind === 'rally' ? 'boss' : r.kind === 'assault' || r.kind === 'raid' ? 'siege' : r.kind === 'expedition' ? 'expedition' : 'hunt';
-  return { mode, name: r.title.replace(/^[^:]+:\s*/, '') };
-}
-
-let open: { root: HTMLElement; stop: () => void } | null = null;
-export const battleOpen = () => !!open;
-export function closeBattle() { open?.stop(); }
+export { battleOpen, closeBattle, sceneOf, watchable };
 
 // ---------------- Art ----------------
 const EX_POOL = ['beast_eel', 'map/beast_crab.png', 'map/beast_angler.png', 'map/beast_wyrm.png', 'beast_leviathan'];
@@ -106,7 +100,7 @@ function backdrop(mode: BattleMode, hue: number): string {
 
 // ---------------- Scene ----------------
 export function openBattle(r: CombatReport, hooks: BattleHooks) {
-  open?.stop();
+  scene.open?.stop();
   const sc = sceneOf(r), mode = sc.mode, b = r.battle;
   const rounds = b.rounds, n = Math.max(1, rounds.length);
   const youStart = squadSize(b.attackerStart) * HP_PER_SUB, foeStart = squadSize(b.defenderStart) * HP_PER_SUB;
@@ -420,7 +414,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
         <div><dt>Rounds</dt><dd>${rounds.length}</dd></div><div><dt>${r.noLosses ? 'Subs lost' : 'Subs to Medbay'}</dt><dd>${r.noLosses ? 'None' : `${fmtNum(dmgSubs)}${lostSubs ? ` · ${fmtNum(lostSubs)} sunk` : ''}`}</dd></div></dl>
       ${r.loot.length ? `<div class="bt-loot"><small>${mode === 'beacon' ? 'Beacon reward (claim on the Sonar Radar)' : mode === 'siege' ? 'Raid haul' : mode === 'boss' ? 'Boss loot' : 'Rewards'}</small>${chips(r.loot)}</div>` : r.won ? '' : '<p class="bt-tip">Level heroes, enhance gear and commission more subs, then try again.</p>'}
       <div class="bt-acts"><button class="bt-btn ghost" data-bt="report">Full report</button>
-        ${mode === 'expedition' ? (r.won && hooks.next ? '<button class="bt-btn ghost" data-bt="close">Back to Expedition</button><button class="bt-btn" data-bt="next">Next Stage ▸</button>' : '<button class="bt-btn" data-bt="close">Back to Expedition</button>') : '<button class="bt-btn" data-bt="map">Return to Trench Map</button>'}</div></div>`;
+        ${mode === 'expedition' ? (r.won && hooks.next ? '<button class="bt-btn ghost" data-bt="close">Back to Expedition</button><button class="bt-btn" data-bt="next">Next Stage ▸</button>' : '<button class="bt-btn" data-bt="close">Back to Expedition</button>') : `<button class="bt-btn" data-bt="map">${hooks.closeLabel ?? 'Return to Trench Map'}</button>`}</div></div>`;
     res.querySelector<HTMLElement>('.bt-acts .bt-btn:last-child')?.focus();
   }
 
@@ -443,7 +437,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   function stop() {
     if (!alive) return;
     alive = false; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); window.clearTimeout(relayout); root.remove();
-    if (open?.root === root) open = null;
+    if (scene.open?.root === root) scene.open = null;
     hooks.closed?.();
   }
   function onKey(e: KeyboardEvent) { if (e.key === 'Escape') { e.preventDefault(); if (!ended) finish(); else stop(); } }
@@ -460,10 +454,9 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   document.addEventListener('keydown', onKey);
   root.querySelector('.bt-speed')?.classList.toggle('fast', speed > 1);
   setBars(); foeState(true);
-  open = { root, stop };
+  scene.open = { root, stop };
   raf = requestAnimationFrame(frame);
 }
 
 /** Shared by the report view: does this report have a fight worth replaying? */
-export const watchable = (r: CombatReport) => r.battle.rounds.length > 0 && r.kind !== 'gather' && r.kind !== 'arena';
 export type { Squad };

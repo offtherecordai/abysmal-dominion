@@ -3,7 +3,6 @@ import type { GameState, March } from '../core/state';
 import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '../core/economy';
 import { fmtClock, fmtEta } from '../core/format';
 import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
-import type { IntelContact } from '../core/intel';
 import { NODE_NAME } from '../core/gather';
 import { syncTerrain, terrainHtml } from './terrain';
 import { CENTER, GRID, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, worldSize } from '../core/mapgeo';
@@ -13,9 +12,11 @@ import { VEIL_FIT, veilDome, veilIcon } from './veilfx';
 import { youAreLordAbyss } from '../core/reign';
 import { fmtTime } from '../core/format';
 import { liveMonsters, monsterWidth, spawnById } from '../core/spawns';
-import { BEACON_ART, KRAKEN_ART, hasArt, monsterArt, nodeSvg } from './art';
+import { INTEL_ART, KRAKEN_ART, hasArt, monsterArt, nodeSvg } from './art';
+export { INTEL_ART };
 import { esc, sprite } from './html';
-import { coordText, inGrid, parseCoords } from './coords';
+import { coordText, inGrid, parseCoords, parseSpot } from './coords';
+export { parseSpot };
 import { domeSiege } from '../core/siege';
 import { plumeIcon, thermalBreach } from './thermal';
 import { tileBreach } from '../core/breach';
@@ -102,13 +103,6 @@ export function locateTile(s: GameState, id: string) {
   pendingFocus = p;
   if (viewport() && cam.ready) { focus(p.x, p.y); pendingFocus = null; }
 }
-/** Art for a sonar contact (painted drop-in art when present); shared with the radar modal. */
-export const INTEL_ART = (c: IntelContact) => {
-  if (c.kind === 'kraken' && hasArt(KRAKEN_ART)) return KRAKEN_ART;
-  if (c.monsterId) { const m = SEA_MONSTERS.find((x) => x.id === c.monsterId); return m ? monsterArt(m) : 'beast_eel'; }
-  if (c.kind === 'rescue') return hasArt(BEACON_ART) ? BEACON_ART : 'map_sub_salvage';
-  return c.rarity === 'epic' ? 'map_vent' : 'map_ruin';
-};
 
 /** Raids on other commanders are not map locations: their subs head for a stable spot out in open water. */
 function offMapPos(w: WorldState, id: string, from: { x: number; y: number }) {
@@ -987,11 +981,6 @@ const roam = (key: string) => {
   return `--rx:${(Math.cos(a) * r).toFixed(1)}px;--ry:${(Math.sin(a) * r).toFixed(1)}px;--rd:${d.toFixed(1)}s;--rdl:-${(hash01(key, 64) * d).toFixed(1)}s`;
 };
 
-/** A picked spot of open seabed is selected as `spot:X,Y`. */
-export function parseSpot(key: string | null | undefined): { X: number; Y: number } | null {
-  const m = /^spot:(\d{1,3}),(\d{1,3})$/.exec(key ?? '');
-  return m ? { X: Math.min(GRID - 1, Number(m[1])), Y: Math.min(GRID - 1, Number(m[2])) } : null;
-}
 
 /**
  * Depth rings, drawn over the fog so they read at any zoom: the Dead Zone and its no-teleport core ring, and the

@@ -27,6 +27,8 @@ export interface SyncHooks {
   onRejected?(cmd: Command, reason: string): void;
 }
 
+/** Why a server-decided action (battles, recruiting, purchases) was refused while the connection is down. */
+export const OFFLINE_REASON = 'Offline: this needs the game server';
 export class SyncEngine {
   status: NetStatus = 'connecting';
   private pending: Waiter[] = [];
@@ -64,7 +66,7 @@ export class SyncEngine {
 
   /** Authoritative path: the result comes from the server (falls back to local play when offline). */
   authoritative(cmd: Command): Promise<CommandResult> {
-    if (this.status === 'offline') return Promise.resolve({ ok: false, reason: 'Offline — reconnect to do this' });
+    if (this.status === 'offline') return Promise.resolve({ ok: false, reason: OFFLINE_REASON });
     return new Promise((resolve) => { const w = { cmd, resolve }; RANDOM_WAITS.add(w); this.pending.push(w); this.schedule(0); });
   }
 
@@ -97,6 +99,13 @@ export class SyncEngine {
     if (this.status === 'online' && !this.inflight && !this.pending.length && now - this.lastSync > every) this.schedule(0);
   }
   /** Sync now (something changed on the server: another commander's dome moved). */
+  /** Try the server right now instead of waiting out the backoff (the player pressed "Retry now"). */
+  async retryNow(): Promise<boolean> {
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    this.retryMs = 2000;
+    await this.flush();
+    return this.status === 'online';
+  }
   poke() { if (this.status === 'online' && !this.inflight && !this.pending.length) this.schedule(0); }
 
   private schedule(ms: number) {

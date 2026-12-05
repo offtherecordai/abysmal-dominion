@@ -146,15 +146,17 @@ export interface TutorialStep { text: string; short: string; tab: string; target
 export const TUTORIAL: TutorialStep[] = [
   { text: 'The cold is creeping in. Tap the Magma Core and upgrade it — it only takes 10 seconds.', short: 'Upgrade the Magma Core', tab: 'base', target: 'build-p_obelisk', done: (s) => obeliskLevel(s) >= 2 },
   { text: 'Quest complete! Open Quests and claim your reward.', short: 'Claim your first quest reward', tab: 'quests', target: 'quest-c1a', done: (s) => s.quests.claimed.includes('c1a') },
-  { text: 'Commission submarines in the Submarine Drydock to defend the dome.', short: 'Commission submarines', tab: 'barracks', target: 'train-ironclad', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
+  { text: 'Commission submarines in the Submarine Drydock to defend the dome.', short: 'Commission submarines', tab: 'barracks', target: 'train', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
   { text: 'Launch your first Trench Expedition battle.', short: 'Win your first Expedition battle', tab: 'expedition', target: 'exp-fight', done: (s) => s.expedition.stage >= 1 },
   { text: 'Use your free Silver Relic Key to recruit a hero.', short: 'Recruit a hero with your Silver Key', tab: 'heroes', target: 'recruit-silver', done: (s) => s.stats.recruits >= 1 },
 ];
+/** Paid once when the last step is done: enough ALLOY to forge a first piece of hero gear, plus a little to spend. */
+export const TUTORIAL_REWARD: Grant[] = [{ type: 'gems', amount: 100 }, { type: 'resources', bag: { orichalcum: 200 } }, { type: 'speedupMinutes', amount: 15 }];
 export function advanceTutorial(s: GameState): boolean {
   if (s.tutorial.done) return false;
   let changed = false;
   while (s.tutorial.step < TUTORIAL.length && TUTORIAL[s.tutorial.step].done(s)) { s.tutorial.step++; changed = true; }
-  if (s.tutorial.step >= TUTORIAL.length) { s.tutorial.done = true; log(s, 'Tutorial complete. The trench is yours to conquer.'); return true; }
+  if (s.tutorial.step >= TUTORIAL.length) { s.tutorial.done = true; applyGrants(s, TUTORIAL_REWARD); log(s, 'Tutorial complete. The trench is yours to conquer. A commander\'s stipend has been added to your stores.'); return true; }
   return changed;
 }
 

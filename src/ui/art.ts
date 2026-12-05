@@ -10,6 +10,8 @@ import { HERO_BY_ID, HEROES, heroPortraitPath, type GearSlot, type HeroDef, type
 import type { TroopClass } from '../data/troops';
 import type { NodeKind } from '../core/gather';
 import { esc, sprite } from './html';
+import { SEA_MONSTERS } from '../data/content';
+import type { IntelContact } from '../core/intel';
 
 // ---------------- Submarines ----------------
 export const CLASS_COLOR: Record<TroopClass, string> = { sapper: '#34f5a4', rifleman: '#38d6ff', ironclad: '#60a5fa', rally: '#b794ff' };
@@ -167,3 +169,11 @@ export function nodeSvg(kind: NodeKind): string {
   if (artFound.has(art)) return `<img class="node-svg node-art k-${kind}" src="${sprite(art)}" style="--nc:${NODE_COLOR[kind]}" alt="" draggable="false">`;
   return `<svg class="node-svg k-${kind}" viewBox="0 0 100 96" style="--nc:${NODE_COLOR[kind]}" aria-hidden="true">${NODE_PARTS[kind]}</svg>`;
 }
+
+/** Art for a sonar contact (painted drop-in art when present); shared with the radar modal. */
+export const INTEL_ART = (c: IntelContact) => {
+  if (c.kind === 'kraken' && hasArt(KRAKEN_ART)) return KRAKEN_ART;
+  if (c.monsterId) { const m = SEA_MONSTERS.find((x) => x.id === c.monsterId); return m ? monsterArt(m) : 'beast_eel'; }
+  if (c.kind === 'rescue') return hasArt(BEACON_ART) ? BEACON_ART : 'map_sub_salvage';
+  return c.rarity === 'epic' ? 'map_vent' : 'map_ruin';
+};

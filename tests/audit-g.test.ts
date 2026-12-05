@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { squadSize } from '../src/data/troops';
+import { sendMarch } from '../src/core/actions';
+import { TUTORIAL, TUTORIAL_REWARD, advanceTutorial } from '../src/core/progress';
+import { newGame } from '../src/core/state';
+import { advance } from '../src/core/tick';
+import { landingCheck } from '../src/core/citadel';
+import { forecast } from '../src/ui/command';
+
+describe('audit gameplay fixes', () => {
+  it('a first, overwhelming hunt sinks no subs: every sub knocked out goes to the Medbay', () => {
+    const s = newGame(11);
+    s.troops = { ironclad: 400, rifleman: 300, sapper: 300, rally: 0 };
+    s.plots.p_dome.level = 10; // a Medbay with room for the damaged
+    const before = squadSize(s.troops);
+    expect(sendMarch(s, { type: 'monster', id: 'eel1' }, { ironclad: 60, rifleman: 50, sapper: 40, rally: 0 }, null).ok).toBe(true);
+    advance(s, s.now + 3_600_000);
+    const rep = s.reports[0];
+    expect(rep.won).toBe(true);
+    expect(squadSize(rep.lost)).toBe(0);
+    expect(squadSize(s.troops) + squadSize(s.wounded)).toBe(before);
+  });
+
+  it('pays a stipend once when the tutorial ends, and its Drydock step accepts any class', () => {
+    const s = newGame(12), gems = s.gems, alloy = s.resources.orichalcum;
+    expect(TUTORIAL.find((t) => t.tab === 'barracks')!.target).toBe('train');
+    for (const st of TUTORIAL) st.done = () => true;
+    expect(advanceTutorial(s)).toBe(true);
+    expect(s.tutorial.done).toBe(true);
+    expect(s.gems - gems).toBe(100);
+    expect(s.resources.orichalcum - alloy).toBe(200);
+    expect(TUTORIAL_REWARD.length).toBe(3);
+    expect(advanceTutorial(s)).toBe(false);
+    expect(s.gems - gems).toBe(100);
+  });
+
+  it('never names what blocks a landing spot', () => {
+    const s = newGame(13);
+    for (let X = 0; X < 300; X += 3) for (let Y = 0; Y < 300; Y += 3) {
+      const r = landingCheck(s, X, Y);
+      if (!r.ok && /holds that water/.test(r.reason ?? '')) { expect(r.reason).toBe('Something large holds that water'); return; }
+    }
+  });
+
+  it('forecasts in four bands', () => {
+    expect(forecast(2000, 1000).cls).toBe('great');
+    expect(forecast(1300, 1000).cls).toBe('good');
+    expect(forecast(950, 1000).cls).toBe('even');
+    expect(forecast(500, 1000).cls).toBe('bad');
+  });
+});

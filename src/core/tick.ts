@@ -148,6 +148,8 @@ function completeRepair(state: GameState) {
   log(state, `Trench Medbay: ${q.amount} sub${q.amount === 1 ? '' : 's'} repaired and back in service.`);
 }
 
+/** A hunting fleet this many times stronger than its Leviathan loses no hulls outright. */
+export const EASY_HUNT_RATIO = 2;
 /** Survivors of a fleet that fought alongside allies, plus who was damaged (to the Medbay) and who sank. */
 function casualtiesFor(state: GameState, m: March, ratio: number, woundShare: number): { damaged: Squad; lost: Squad } {
   const damaged = emptySquad(), lost = emptySquad();
@@ -183,8 +185,12 @@ function resolveMarch(state: GameState, m: March) {
     if (m.allies) for (const c of TROOP_CLASSES) army[c] += Math.round(m.squad[c] * 0.8 * m.allies);
     const rep = simulateBattle(state, army, mods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
     const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(army));
-    const cas = casualtiesFor(state, m, ratio, 0.7);
     const won = rep.winner === 'attacker';
+    // A first hunt, or a win over a far weaker Leviathan, costs repairs but no hulls: every sub knocked out is
+    // towed to the Medbay (only a full Medbay can still sink one).
+    const enemyPower = armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+    const easy = won && !b.rally && (state.stats.monstersKilled === 0 || armyPower(army, mods) >= enemyPower * EASY_HUNT_RATIO);
+    const cas = casualtiesFor(state, m, ratio, easy ? 1 : 0.7);
     if (won) {
       state.stats.monstersKilled++;
       defeatSpawn(state, m.spawn);
