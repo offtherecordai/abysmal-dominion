@@ -11,6 +11,8 @@ import { esc, sprite } from './html';
  * sprite (public/sprites/buildings), blended into the floor with a soft radial mask.
  */
 export const ART = { w: 2816, h: 1536 } as const;
+/** The glass vessel of the painted Magma Core, in image pixels: where the turning plasma is drawn. */
+export const CORE_GLASS = [1318, 352, 1492, 612] as const;
 
 /** Painted structure for each plot: [x0, y0, x1, y1] in image pixels, then where its level plate sits across the box (default the middle). */
 const ART_BOX: Record<string, [number, number, number, number, number?]> = {
@@ -117,8 +119,12 @@ export function domeScene(s: GameState, o: SceneOpts): string {
   const html = items.filter((i): i is string => typeof i === 'string').join('')
     + items.filter((i): i is { y: number; html: string } => typeof i === 'object').sort((a, b) => a.y - b.y).map((i) => i.html).join('');
 
-  return `<div class="stage art tier-${o.tier.tier}${o.preview ? ' preview' : ''}">
+  // The plasma canvas sits over the glass of the painted core (corefx.ts turns it).
+  const [gx0, gy0, gx1, gy1] = CORE_GLASS;
+  const plasma = `<canvas class="core-plasma" aria-hidden="true" style="left:${pct(gx0, ART.w)};top:${pct(gy0, ART.h)};width:${pct(gx1 - gx0, ART.w)};height:${pct(gy1 - gy0, ART.h)}"></canvas>`;
+  return `<div class="stage art tier-${o.tier.tier}${o.preview ? ' preview' : ''}" style="--dome-art:url('${sprite('dome_interior.jpg')}')">
     <img class="layer dome-bg" src="${sprite('dome_interior.jpg')}" alt="Dome interior" draggable="false" />
+    ${plasma}
     ${html}
     ${o.preview ? `<div class="tier-badge">Tier ${o.tier.tier} · ${esc(o.tier.name)}</div>` : ''}
   </div>`;

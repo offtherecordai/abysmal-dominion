@@ -99,13 +99,13 @@ export function profileModal(s: GameState, ui: ProfileUi): string {
         <small>Power ${fmtNum(A.totalPower(s))} · (${hc.X}, ${hc.Y}) ${esc(placeName(hp.x, hp.y))}</small></div>
     </header>
     ${chips ? `<div class="pf-chips">${chips}</div>` : ''}
+    ${owner}
     <h3 class="sect">Names</h3>
     <div class="pf-fields">${field('Commander', 'rename', ui.forms.rename || s.commander, 'rename')}${field('Dome', 'domeName', ui.forms.domeName || domeName(s), 'domename')}</div>
     <p class="meta">${NAME_MIN}–${NAME_MAX} characters: letters, numbers and spaces. Change them any time.</p>
     <h3 class="sect">Nameplate frames</h3><div class="pf-grid">${frames}</div>
     <h3 class="sect">Dome skins</h3><div class="pf-grid">${skins}</div>
     <p class="meta">Skins change the dome inside your Dominion and on the Trench Map. Wearing: <b>${esc(skin.name)}</b> with the <b>${esc(worn.name)}</b> frame.</p>
-    ${owner}
   </div>`;
 }
 

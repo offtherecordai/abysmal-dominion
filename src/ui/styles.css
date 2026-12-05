@@ -3163,3 +3163,13 @@ body { margin: 0; padding: 0; }
 .legal-links { margin: 14px 0 0; font-size: 12px; line-height: 1.6; color: #93c5fd; text-align: center; }
 .legal-links span { display: block; margin-bottom: 2px; }
 .legal-links a { color: #67e8f9; text-decoration: underline; text-underline-offset: 2px; padding: 4px 1px; display: inline-block; }
+
+/* ---- City view: turning core plasma, and painted room to pan above and below the scene ---- */
+.core-plasma { position: absolute; z-index: 1; pointer-events: none; mix-blend-mode: screen; }
+.preview-grid .core-plasma { display: none; }
+/* The painting carries on, mirrored and fading into the deep, where the view pans past its top and bottom edge. */
+.city .stage.art { overflow: visible; margin-top: 24cqh; }
+.city .stage.art::before, .city .stage.art::after { content: ''; position: absolute; left: 0; right: 0; pointer-events: none; transform: scaleY(-1); background-repeat: no-repeat; background-size: 100% auto; }
+.city .stage.art::before { bottom: calc(100% - 1px); height: 24cqh; background-image: linear-gradient(180deg, #02061733 0%, #020617d9 55%, #020617 100%), var(--dome-art); background-position: center, center top; background-size: 100% 100%, 100% auto; }
+.city .stage.art::after { top: calc(100% - 1px); height: calc(66px + var(--sheet-h, 0px)); background-image: linear-gradient(0deg, #02061733 0%, #020617cc 60%, #020617 100%), var(--dome-art); background-position: center, center bottom; background-size: 100% 100%, 100% auto; }
+.city-screen, .city { background-color: #020617; }

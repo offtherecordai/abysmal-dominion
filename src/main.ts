@@ -49,6 +49,7 @@ import { fleetHeroes } from './ui/command';
 import type { CovTab } from './ui/expcov';
 import type { DoctrineId } from './data/covenant';
 import { engineeringOverlay } from './ui/engineering';
+import { startCoreFx } from './ui/corefx';
 import { RESEARCH_BY_ID, type BranchId } from './data/research';
 import {
   alertRail, covenantView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView,
@@ -759,6 +760,7 @@ bindSeaMap(app, () => state, () => ui.timeScale, {
 probeArt(render);
 render();
 requestAnimationFrame(loop);
+startCoreFx();
 void loadLiveOps(state).then((ok) => { if (ok) render(); });
 if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.tab === 'map') toast(`${m.tag ? `[${m.tag}] ` : ''}${m.name} teleported to (${m.to.X}, ${m.to.Y})`); });
 if (sync) void sync.start().then((ok) => {
