@@ -5,7 +5,8 @@
 set -e
 cd "$(dirname "$0")/.."
 LIVE="${LIVE:-/opt/abysmal-dominion}"
-. "$LIVE/server/.env"
+# Read the one value needed; the file is written for docker compose and is not always valid shell.
+NAKAMA_SERVER_KEY=$(sed -n 's/^NAKAMA_SERVER_KEY=//p' "$LIVE/server/.env" | head -n 1 | tr -d '"\r ')
 if [ -z "$NAKAMA_SERVER_KEY" ]; then echo "No NAKAMA_SERVER_KEY in $LIVE/server/.env - nothing was changed."; exit 1; fi
 npm ci
 VITE_SERVER_URL=/ VITE_SERVER_KEY="$NAKAMA_SERVER_KEY" npx vite build
