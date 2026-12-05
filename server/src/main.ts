@@ -5,6 +5,7 @@
 import { GameError, ownerIds, handleAct, handleLeaderboard, handleLoad, handleReset, setupLeaderboards } from './game';
 import {
   handleAllianceCreate, handleAllianceJoin, handleAllianceLeave, handleAlliances, handleChatList, handleChatReport, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
+  handlePurchaseWithBeacon,
 } from './social';
 
 const now = () => Date.now();
