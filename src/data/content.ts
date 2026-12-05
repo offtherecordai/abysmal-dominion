@@ -84,9 +84,9 @@ export interface ChapterDef { n: number; title: string; lore?: string; quests: Q
 
 const q = (id: string, text: string, goal: QuestGoal, reward: Grant[]): QuestDef => ({ id, text, goal, reward });
 export const CHAPTERS: ChapterDef[] = [
-  { n: 1, lore: 'The Magma Core wakes. Without its heat the bathysphere will freeze before the next current.', title: 'Ignition', chest: [{ type: 'gems', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
+  { n: 1, lore: 'The Magma Core wakes. Without its heat the dome will freeze before the next current.', title: 'Ignition', chest: [{ type: 'gems', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
     q('c1a', 'Upgrade the Magma Core to Lv 2', { kind: 'obelisk', level: 2 }, [{ type: 'speedupMinutes', amount: 15 }]),
-    q('c1b', 'Upgrade the Magma Furnace to Lv 2', { kind: 'building', building: 'furnace', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
+    q('c1b', 'Upgrade the Thermal Exchanger to Lv 2', { kind: 'building', building: 'exchanger', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
     q('c1c', 'Commission 40 submarines', { kind: 'stat', stat: 'troopsTrained', count: 40 }, [{ type: 'resources', bag: { rations: 1500 } }]),
     q('c1d', 'Clear Expedition stage 2', { kind: 'stage', stage: 2 }, [{ type: 'silverKeys', amount: 1 }]),
     q('c1e', 'Recruit a hero', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'gems', amount: 50 }]),
@@ -149,10 +149,10 @@ export const CHAPTERS: ChapterDef[] = [
 ];
 
 export const INTRO_LORE = [
-  'A thousand fathoms down, the sea forgot the sun.',
-  'Here, on the floor of the Abysmal Trench, the old Magma Cores still burn: steel-and-plasma reactors left by a drowned empire, each one a furnace against the crushing cold.',
-  'You have salvaged one. Around it, a patched bathysphere: barely a home, barely warm.',
-  'Feed the Magma Core. Expand the dome. Commission a fleet of submarines. Other commanders are already rising in the dark, and only one will be crowned Lord Abyss.',
+  'A thousand fathoms down, the sun is a myth.',
+  'Across the Abysmal Trench, old Magma Cores still blaze through the crushing cold—left behind by a fallen empire.',
+  'You have salvaged one and sealed a patched pressure dome around it—barely a shelter, barely warm.',
+  'Fuel the core. Expand the dome. Launch your submarines and rally your divers and harpooners. Rivals are stirring in the dark, and only one will rise as Lord Abyss.',
 ];
 
 // ---------------- Daily quests (activity points) ----------------

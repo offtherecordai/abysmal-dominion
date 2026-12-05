@@ -3364,3 +3364,8 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .fl-tab.locked .fl-tab-art { filter: grayscale(.7) brightness(.6); }
 .fl-portrait { width: 104px; height: 104px; flex: none; border-radius: 12px; object-fit: cover; border: 2px solid color-mix(in srgb, var(--sc) 75%, #0b1b2e); box-shadow: 0 0 18px color-mix(in srgb, var(--sc) 35%, transparent), inset 0 0 0 1px #0008; background: #06101c; }
 .fl-subname { font: 600 11px/1.2 Oswald, Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--sc); margin: 1px 0 3px; }
+
+/* Intro pop-up: the "Light the Magma Core" button wears the deep violet of the Sweep and Searchlight panels. */
+.modal.intro .btn.intro-cta { background: linear-gradient(180deg, #7c3aed 0%, #5b21b6 55%, #3b0764 100%); border: 1.5px solid #c084fc; box-shadow: 0 0 16px rgba(168, 85, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25); color: #f8fafc; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); transition: transform 120ms ease, filter 120ms ease, box-shadow 120ms ease; animation: none; }
+.modal.intro .btn.intro-cta:hover, .modal.intro .btn.intro-cta:focus-visible { filter: brightness(1.08); box-shadow: 0 0 22px rgba(192, 132, 252, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.modal.intro .btn.intro-cta:active { transform: scale(0.98); filter: brightness(0.96); }

@@ -65,7 +65,7 @@ export const intelAlerts = (s: GameState) => s.intel.contacts.filter((c) => (c.s
 const pick = <T>(s: GameState, xs: readonly T[]): T => xs[Math.floor(nextRandom(s) * xs.length) % xs.length];
 const MON = (id: string) => SEA_MONSTERS.find((m) => m.id === id)!;
 const HUNT_POOL: Record<Exclude<IntelRarity, 'mythic'>, string[]> = { common: ['eel1', 'crab3'], rare: ['angler4', 'wyrm5'], epic: ['lev6'] };
-const RESCUE_NAMES = ['Stranded Hard-Suit Divers', 'Sunken Escape Pod', 'Flooded Bathysphere', 'Drifting Rescue Bell'];
+const RESCUE_NAMES = ['Stranded Hard-Suit Divers', 'Sunken Escape Pod', 'Flooded Survey Pod', 'Drifting Rescue Bell'];
 const SALVAGE_NAMES = { common: ['Pressurized Cargo Wreck', 'Collapsed Salvage Rig'], rare: ['Sunken Freighter Hold', 'Abandoned Ore Barge'], epic: ['Hydrothermal Fissure Cache', 'Black-Smoker Treasure Vent'] };
 const SHARD_HEROES = { common: ['rory', 'orin', 'bram'], rare: ['mara', 'silas', 'soren'], epic: ['gideon', 'mara', 'caspian', 'korrath'] };
 const TIER_IX: Record<Exclude<IntelRarity, 'mythic'>, number> = { common: 0, rare: 1, epic: 2 };

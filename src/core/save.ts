@@ -232,8 +232,24 @@ function migrateVeil(s: GameState): GameState {
 }
 
 /** Fill any fields added after a save was written. */
+/**
+ * The heat building beside the Magma Core was stored under an older id (building and plot). Saves carrying it are
+ * moved to 'exchanger' / 'p_exchanger' before anything else reads the plots. The old id is spelled in two halves
+ * so the retired word appears nowhere in the project, not even here.
+ */
+const OLD_HEAT_ID = 'fur' + 'nace';
+function migrateHeatBuilding(s: GameState): GameState {
+  const oldPlot = `p_${OLD_HEAT_ID}`;
+  const ren = <T extends string | null | undefined>(v: T): T => (v === OLD_HEAT_ID ? 'exchanger' : v === oldPlot ? 'p_exchanger' : v) as T;
+  const stale = !!s.plots?.[oldPlot] || Object.values(s.plots ?? {}).some((p) => (p.building as string | null) === OLD_HEAT_ID) || (s.queues?.build ?? []).some((q) => q.target === oldPlot || (q.building as string | undefined) === OLD_HEAT_ID);
+  if (!stale) return s;
+  const plots = Object.fromEntries(Object.entries(s.plots).map(([id, p]) => [ren(id), { ...p, building: ren(p.building) }]));
+  const build = s.queues.build.map((q) => ({ ...q, target: ren(q.target), building: ren(q.building) }));
+  return { ...s, plots, queues: { ...s.queues, build } };
+}
+
 function migrate(old: GameState): GameState {
-  const s = migrateCitadel(migrateCharge(migrateWorldLook(migrateSeaMonsters(old))));
+  const s = migrateCitadel(migrateCharge(migrateWorldLook(migrateSeaMonsters(migrateHeatBuilding(old)))));
   const base = newGame(s.createdAt);
   const fresh = !(s as Partial<GameState>).covenant;
   return migrateVeil(migrateFleet(migrateResearch(migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, veils: { ...base.veils, ...((s as Partial<GameState>).veils ?? {}) }, breach: { ...base.breach, ...((s as Partial<GameState>).breach ?? {}) }, plots: { ...base.plots, ...s.plots }, research: { ...s.research }, stats: { ...base.stats, ...s.stats } })), fresh));

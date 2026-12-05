@@ -10,7 +10,7 @@ export type ResearchEffect =
   | { kind: 'production'; pct: number } // every resource's hourly output
   | { kind: 'storage'; pct: number } // Supply Vault / storage capacity
   | { kind: 'tileYield'; pct: number } // Trench Map gathering: income from held vents and ruins
-  | { kind: 'gasEfficiency'; pct: number } // less Vent-Gas burned by the Magma Core and furnaces
+  | { kind: 'gasEfficiency'; pct: number } // less Vent-Gas burned by the Magma Core and Thermal Exchangers
   | { kind: 'buildSpeed'; pct: number } | { kind: 'researchSpeed'; pct: number } | { kind: 'trainSpeed'; pct: number }
   | { kind: 'hospitalCap'; pct: number } | { kind: 'healCost'; pct: number } // Trench Medbay triage
   | { kind: 'integrity'; pct: number } | { kind: 'heat'; pct: number } // hull resilience and heat retention

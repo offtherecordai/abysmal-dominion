@@ -105,7 +105,7 @@ const SPRITES = {
     <path d="M128,178 L108,80 L148,80 Z" fill="url(#steel)" stroke="#111" stroke-width="3"/>
     <circle cx="128" cy="68" r="18" fill="url(#brass)" stroke="#3a2a14" stroke-width="4"/><circle cx="128" cy="68" r="8" fill="#7ff3ff"/>
     <path d="M90,40 Q128,14 166,40 M74,26 Q128,-8 182,26" stroke="#7ff3ff" stroke-width="5" fill="none" opacity=".8" stroke-linecap="round"/>`,
-  furnace: `${base(190)}${block(52, 150, 152, 58, 'url(#obs)')}
+  exchanger: `${base(190)}${block(52, 150, 152, 58, 'url(#obs)')}
     <path d="M78,150 L88,70 L168,70 L178,150 Z" fill="url(#brass)" stroke="#3a2a14" stroke-width="4"/>
     <rect x="104" y="30" width="22" height="46" fill="url(#steel)" stroke="#111" stroke-width="3"/><rect x="134" y="40" width="18" height="36" fill="url(#steel)" stroke="#111" stroke-width="3"/>
     <path d="M100,186 L100,164 Q128,140 156,164 L156,186 Z" fill="url(#core)" stroke="#3a2a14" stroke-width="4"/>

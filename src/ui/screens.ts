@@ -77,7 +77,7 @@ export function eventsView(s: GameState, ui: UiState): string {
   }).join('');
   const th = E.thermal(s), sg = E.surgeAt(s);
   return pane(ui, `Events`, `Timed events, bounties and the next surge.`, `
-    <div class="card"><h3>Thermal Forecast</h3><div class="meta">${sg ? `${esc(sg.name)} ${sg.active ? 'ACTIVE' : 'incoming'} — demand ×${sg.intensity.toFixed(2)}` : `Next surge in ${fmtTime((E.nextSurgeStart(s) - s.now) / 1000)}`}. Current heat ${th.heat} vs demand ${th.demand}. Surges come every 6h and grow stronger — keep your Magma Core, furnaces and Thermal Weave research ahead of them.</div></div>
+    <div class="card"><h3>Thermal Forecast</h3><div class="meta">${sg ? `${esc(sg.name)} ${sg.active ? 'ACTIVE' : 'incoming'} — demand ×${sg.intensity.toFixed(2)}` : `Next surge in ${fmtTime((E.nextSurgeStart(s) - s.now) / 1000)}`}. Current heat ${th.heat} vs demand ${th.demand}. Surges come every 6h and grow stronger — keep your Magma Core, Thermal Exchangers and Thermal Weave research ahead of them.</div></div>
     <h3 class="sect">Server Events</h3><div class="grid">${battleCard(s)}${evs}</div>
     <h3 class="sect">Bounty Board · 8h & 24h rotations</h3><div class="grid">${bounties}</div>${reportCard(s)}`);
 }
@@ -224,7 +224,7 @@ function realRaidPanel(s: GameState, ui: UiState): { list: string; detail: strin
     <div class="card mt">${marchComposer(s, ui, { act: 'raidreal', target: t.id, reason: blocked, label: 'Raid' })}</div>`;
   return { list, detail };
 }
-const domeName = (o: number) => ['Salvage Bathysphere', 'Pressurized Brass Habitat', 'Sunken Vault Sanctuary', 'Cobalt Spire Citadel', 'Sovereign Abyssal Metropolis'][Math.min(4, Math.max(0, o <= 5 ? 0 : o <= 10 ? 1 : o <= 15 ? 2 : o <= 20 ? 3 : 4))];
+const domeName = (o: number) => ['Salvage Pressure Dome', 'Pressurized Brass Habitat', 'Sunken Vault Sanctuary', 'Cobalt Spire Citadel', 'Sovereign Abyssal Metropolis'][Math.min(4, Math.max(0, o <= 5 ? 0 : o <= 10 ? 1 : o <= 15 ? 2 : o <= 20 ? 3 : 4))];
 
 export { gearModal } from './heroui';
 export { playbackModal, vanguardModal } from './expcov';

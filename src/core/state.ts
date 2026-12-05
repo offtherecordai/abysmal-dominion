@@ -224,7 +224,7 @@ export const dayIndex = (ms: number) => Math.floor(ms / DAY);
 export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
   const plots: Record<string, PlotState> = Object.fromEntries(PLOTS.map((p) => [p.id, { building: null, level: 0 }]));
   const put = (id: string, b: BuildingId, lvl: number) => { plots[id] = { building: b, level: lvl }; };
-  put('p_obelisk', 'obelisk', 1); put('p_furnace', 'furnace', 1); put('p_dome', 'dome', 1); put('p_barracks', 'barracks', 1);
+  put('p_obelisk', 'obelisk', 1); put('p_exchanger', 'exchanger', 1); put('p_dome', 'dome', 1); put('p_barracks', 'barracks', 1);
   put('o1', 'quarry', 1); put('o2', 'ventrig', 1); put('o3', 'kelpfarm', 1);
   return {
     version: SAVE_VERSION, createdAt: now, now, rngSeed: seed, commander: 'Commander', domeName: 'Home Dome',
@@ -257,7 +257,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     purchases: [], purchaseCounters: {}, totalSpendUsd: 0,
     compliance: { ...DEFAULT_COMPLIANCE },
     world: createWorld(seed), marches: [], gather: newGather(), covenant: newCovenant(), reports: [], pvp: newPvp(now),
-    log: [{ at: now, text: 'The Magma Core sputters to life inside a salvaged bathysphere. The cold presses in.' }],
+    log: [{ at: now, text: 'The Magma Core sputters to life inside a patched pressure dome. The cold presses in.' }],
   };
 }
 

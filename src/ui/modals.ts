@@ -42,7 +42,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'reportview') { const r = s.reports?.find((x) => x.id === m.id); body = r ? reportView(s, r) : reportsList(s); }
   else if (m.kind === 'playback') { const r = s.reports?.find((x) => x.id === m.id), round = m.round, speed = m.speed; body = r ? lazyHtml('screens', (M) => M.playbackModal(s, r, round, speed)) : ''; }
   else if (m.kind === 'vanguard') body = lazyHtml('screens', (M) => M.vanguardModal(s));
-  else if (m.kind === 'intro') body = `<div class="intro"><span class="intro-core" style="${artThumb('p_obelisk')}" aria-hidden="true"></span><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big glow" data-act="closemodal">${t('intro.begin')}</button>${legalLinks('By playing you agree to our')}</div>`;
+  else if (m.kind === 'intro') body = `<div class="intro"><span class="intro-core" style="${artThumb('p_obelisk')}" aria-hidden="true"></span><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big intro-cta" data-act="closemodal">${t('intro.begin')}</button>${legalLinks('By playing you agree to our')}</div>`;
   else if (m.kind === 'settings') {
     const a = audioPrefs();
     const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;

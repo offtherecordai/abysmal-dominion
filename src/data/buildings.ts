@@ -1,7 +1,7 @@
 import type { ResourceBag, ResourceId } from './resources';
 
 export type BuildingId =
-  | 'obelisk' | 'furnace' | 'dome' | 'barracks' | 'quarry' | 'ventrig' | 'kelpfarm' | 'foundry'
+  | 'obelisk' | 'exchanger' | 'dome' | 'barracks' | 'quarry' | 'ventrig' | 'kelpfarm' | 'foundry'
   | 'archive' | 'relicbeacon' | 'vault' | 'temple' | 'subdock' | 'hall' | 'mirror';
 
 export interface BuildingDef {
@@ -30,7 +30,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   obelisk: { id: 'obelisk', name: 'Magma Core', maxLevel: 30, timeScale: 1, obeliskReq: 0, sprite: 'obelisk',
     description: 'Steel-and-plasma thermal reactor. Burns Hydrothermal Gas to hold back the crushing cold, caps every structure, and expands the dome.',
     baseCost: { obsidian: 220, ventgas: 160, orichalcum: 40 }, storagePerLevel: 3000, heatPerLevel: 12, gasBurnPerLevel: 30 },
-  furnace: { id: 'furnace', name: 'Magma Furnace', maxLevel: 30, timeScale: 0.45, obeliskReq: 1, sprite: 'furnace', openPlot: true,
+  exchanger: { id: 'exchanger', name: 'Thermal Exchanger', maxLevel: 30, timeScale: 0.45, obeliskReq: 1, sprite: 'exchanger', openPlot: true,
     description: 'Vent-fired boiler that radiates heat into the dome. Burns extra gas.',
     baseCost: { obsidian: 120, ventgas: 60, orichalcum: 10 }, heatPerLevel: 7, gasBurnPerLevel: 14 },
   dome: { id: 'dome', name: 'Trench Medbay', maxLevel: 30, timeScale: 0.4, obeliskReq: 1, sprite: 'dome',

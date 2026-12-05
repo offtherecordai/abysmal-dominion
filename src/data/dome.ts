@@ -18,7 +18,7 @@ export interface DomeTierDef {
 export interface DomePalette { frame: string; frameHi: string; glass: string; glassOpacity: number; light: string; floor: string; accent: string }
 
 export const DOME_TIERS: DomeTierDef[] = [
-  { tier: 1, name: 'Salvage Bathysphere', minObelisk: 1, maxObelisk: 5, radius: 220,
+  { tier: 1, name: 'Salvage Pressure Dome', minObelisk: 1, maxObelisk: 5, radius: 220,
     description: 'A cramped riveted-iron sphere of patched glass, lit by dim amber lamps.',
     features: ['Riveted iron ribs', 'Patched glass panels', 'Dim amber lighting', '8 inner plots'],
     palette: { frame: '#4a4740', frameHi: '#8a8274', glass: '#5fa3a8', glassOpacity: 0.16, light: '#47c2ff', floor: '#3b342a', accent: '#2893c8' } },
@@ -56,10 +56,10 @@ export interface PlotDef {
 
 /** 21 slots at full size: 14 structures painted into the chamber art plus 7 floor pads on clear tiles (1–2 per tier). */
 export const PLOTS: PlotDef[] = [
-  // Tier 1 — Salvage Bathysphere
+  // Tier 1 — Salvage Pressure Dome
   { id: 'p_obelisk', tier: 1, x: 0, z: -20, fixed: 'obelisk' },
   { id: 'p_barracks', tier: 1, x: -125, z: -70, fixed: 'barracks' },
-  { id: 'p_furnace', tier: 1, x: -82, z: 62, fixed: 'furnace' },
+  { id: 'p_exchanger', tier: 1, x: -82, z: 62, fixed: 'exchanger' },
   { id: 'p_dome', tier: 1, x: 85, z: 62, fixed: 'dome' },
   { id: 'o1', tier: 1, x: 125, z: -70 },
   { id: 'o2', tier: 1, x: -168, z: 12 },

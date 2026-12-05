@@ -65,3 +65,18 @@ describe('troop roster', () => {
     expect(siege.rounds[0].defenderLosses.ironclad).toBeGreaterThan(open.rounds[0].defenderLosses.ironclad);
   });
 });
+
+describe('retired heat-building id', () => {
+  it('an older save keeps its building, level and queued upgrade under the new id', async () => {
+    const { deserialize, serialize } = await import('../src/core/save');
+    const old = 'fur' + 'nace';
+    const s = newGame(1_700_000_000_000);
+    const raw = JSON.parse(serialize(s));
+    raw.plots[`p_${old}`] = { building: old, level: 7 }; delete raw.plots.p_exchanger;
+    raw.queues.build = [{ id: 'q1', kind: 'build', target: `p_${old}`, building: old, amount: 8, startAt: raw.now, endAt: raw.now + 60000 }];
+    const back = deserialize(JSON.stringify(raw))!;
+    expect(back.plots.p_exchanger).toEqual({ building: 'exchanger', level: 7 });
+    expect(back.plots[`p_${old}`]).toBeUndefined();
+    expect(back.queues.build[0]).toMatchObject({ target: 'p_exchanger', building: 'exchanger' });
+  });
+});

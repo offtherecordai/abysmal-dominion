@@ -69,7 +69,7 @@ export function alertRail(s: GameState, ui: UiState): string {
   // A burning dome: the burn timer and hull reading, on the same two screens.
   const tb = ui.tab === 'base' || ui.tab === 'map' ? breachChip(s) : ''; if (tb) out.push(tb);
   const sg = E.surgeAt(s), th = E.thermal(s);
-  if (sg) out.push(`<button class="al-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_furnace" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'} · heat ${th.heat} vs demand ${th.demand}${th.balance < 0 ? ' · integrity dropping: upgrade the Magma Core or Magma Furnace' : ''}">
+  if (sg) out.push(`<button class="al-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_exchanger" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'} · heat ${th.heat} vs demand ${th.demand}${th.balance < 0 ? ' · integrity dropping: upgrade the Magma Core or Thermal Exchanger' : ''}">
     <span class="al-ico" aria-hidden="true">❄</span><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b><small>${sg.active ? 'Surge' : 'Cold'}</small></button>`);
   else if (s.thermal.gasOut) out.push(`<button class="al-chip danger" data-act="selplotgo" data-v="o2" title="Hydrothermal Gas depleted: the Magma Core runs at 25% heat. Upgrade the Hydrothermal Gas Extractor."><span class="al-ico" aria-hidden="true">⚠</span><b>GAS</b><small>Empty</small></button>`);
   else if (th.balance < 0 || (s.thermal.integrity < 70 && !tb)) {
@@ -106,7 +106,7 @@ export function alertBar(s: GameState, ui: UiState): string {
   const tb = breachChip(s);
   if (tb) out.push(`<button class="ab-chip danger" data-act="breach" title="Thermal Breach"><span aria-hidden="true">🔥</span><small>Breach</small></button>`);
   const sg = E.surgeAt(s);
-  if (sg) out.push(`<button class="ab-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_furnace" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'}"><span aria-hidden="true">❄</span><small>${sg.active ? 'Surge' : 'Cold'}</small><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b></button>`);
+  if (sg) out.push(`<button class="ab-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_exchanger" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'}"><span aria-hidden="true">❄</span><small>${sg.active ? 'Surge' : 'Cold'}</small><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b></button>`);
   else if (s.thermal.gasOut) out.push(`<button class="ab-chip danger" data-act="selplotgo" data-v="o2" title="Hydrothermal Gas depleted"><span aria-hidden="true">⚠</span><small>Gas empty</small></button>`);
   for (const o of activeOffers(s).slice(-2)) out.push(`<button class="ab-chip offer" data-act="openoffer" data-v="${o.id}" title="${esc(o.title)}"><span>${o.valuePct}%</span><small>Offer</small><b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></button>`);
   return `<div class="alert-bar" role="status" aria-label="Alerts">${out.join('') || '<span class="ab-clear">No active alerts</span>'}</div>`;
@@ -127,11 +127,11 @@ export function questPill(s: GameState, ui: UiState, bar = false): string {
     label = `Step ${s.tutorial.step + 1}/${P.TUTORIAL.length}`; text = st.short; title = st.text;
     btn = `<button class="qp-go" data-act="questgo">GO <span aria-hidden="true">➜</span></button>`;
   } else if (surgeShort(s)) {
-    // A surge the dome cannot yet hold outranks the chapter quest: send the player to the Magma Furnace first.
+    // A surge the dome cannot yet hold outranks the chapter quest: send the player to the Thermal Exchanger first.
     const w = surgeShort(s)!;
-    label = w.active ? 'Surge' : 'Surge soon'; text = `Heat ${w.heat}/${w.need}: upgrade the Magma Furnace`;
-    title = `${w.name} ${w.active ? 'is hitting the dome' : 'is coming'}: it needs ${w.need} heat and the dome makes ${w.heat}. Upgrade the Magma Furnace (or the Magma Core) before integrity drops.`;
-    btn = `<button class="qp-go claim" data-act="selplotgo" data-v="p_furnace">GO <span aria-hidden="true">➜</span></button>`;
+    label = w.active ? 'Surge' : 'Surge soon'; text = `Heat ${w.heat}/${w.need}: upgrade the Thermal Exchanger`;
+    title = `${w.name} ${w.active ? 'is hitting the dome' : 'is coming'}: it needs ${w.need} heat and the dome makes ${w.heat}. Upgrade the Thermal Exchanger (or the Magma Core) before integrity drops.`;
+    btn = `<button class="qp-go claim" data-act="selplotgo" data-v="p_exchanger">GO <span aria-hidden="true">➜</span></button>`;
   } else {
     const ch = P.currentChapter(s);
     const q = ch?.quests.find((x) => !s.quests.claimed.includes(x.id));
