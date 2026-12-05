@@ -515,7 +515,7 @@ app.addEventListener('click', async (ev) => {
     case 'build': result(await exec('build', v)); break;
     case 'buildnew': result(await exec('buildnew', v, el.dataset.b)); break;
     case 'preview': ui.modal = { kind: 'preview' }; break;
-    case 'settings': ui.modal = { kind: 'settings', canInstall: !!installPrompt }; break;
+    case 'settings': if (ui.net && gameServer) ui.net.userId = gameServer.userId; ui.modal = { kind: 'settings', canInstall: !!installPrompt }; break;
     case 'install': if (installPrompt) { void installPrompt.prompt(); installPrompt = null; ui.modal = null; } break;
     case 'closemodal': if (ui.modal?.kind === 'intro' && sync) void exec('intro'); if (ui.modal?.kind === 'breachnotice') await exec('breachack'); ui.modal = null; break;
     case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_obelisk'; ui.sheet = true; centerCityOn = 'p_obelisk'; break;
