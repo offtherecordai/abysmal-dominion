@@ -17,10 +17,12 @@ import { emptySquad, squadSize, TROOP_CLASSES, type Squad } from '../data/troops
 import { simulateBattle } from './combat';
 import { covMembers, inCovenant } from './covenant';
 import { applyGrants } from './grants';
-import { CENTER, GRID, R_CITADEL_CORE, R_DEAD, TILE_WIDTH, centerDist, fromCoord, hash01, inDeadZone, nodePos, placeName, tilePos, toCoord, worldSize } from './mapgeo';
+import { CENTER, GRID, R_CITADEL_CORE, R_DEAD, R_MID as R_OUTER_SHELF, TILE_WIDTH, centerDist, fromCoord, hash01, inDeadZone, nodePos, placeName, tilePos, toCoord, worldSize } from './mapgeo';
 import { newCitadel, yourCovenantReigns, youAreLordAbyss, type CitadelState, type LiveBattle } from './reign';
 import { liveMonsters, monsterWidth, rehomeMonsters } from './spawns';
 import { DAY, HOUR, MIN, dayIndex, log, type GameState } from './state';
+import { nextRandom } from './rng';
+import { footprintOverAbyss } from './seabed';
 import { CITADEL_NAME, homeTile, type Tile } from './world';
 import { SEA_MONSTERS } from '../data/content';
 
@@ -221,23 +223,62 @@ export function claimTribute(s: GameState): { ok: boolean; reason?: string } {
   return { ok: true };
 }
 
-// ---------------- Dome teleport ----------------
-/** A targeted teleport anywhere in the trench (the same price as a targeted relocation always had). */
-export const TELEPORT_COST_GEMS = 1500;
+// ---------------- Dome teleport: Random Teleport and Exact Teleport ----------------
+/**
+ * Two inventory items move the dome:
+ *  - Random Teleport: the dome jumps to random clear seabed on the open map.
+ *  - Exact Teleport: the commander picks the coordinate (tap the map in relocation mode, or type X, Y).
+ * Both use `landingCheck` below, and so does the server (the same command table runs there), so a tampered
+ * request cannot put a dome on an occupied or blocked spot. The item is spent only once the dome has moved.
+ * Fleets: a dome cannot teleport while any fleet is at sea (the commander recalls them first). Nothing is
+ * recalled automatically, so no march is ever cut short by a teleport.
+ * Staging onto the Dead Zone for the Battle Of The Abyss stays a cheap Crystal jump and needs no item.
+ */
+export type TeleportKind = 'random' | 'exact';
+export const TELEPORT_KINDS: readonly TeleportKind[] = ['random', 'exact'];
+export const TELEPORT_ITEMS: Record<TeleportKind, { name: string; description: string; gems: number }> = {
+  random: { name: 'Random Teleport', description: 'Jumps your dome to random clear seabed somewhere on the open Trench Map.', gems: 200 },
+  exact: { name: 'Exact Teleport', description: 'Moves your dome to the exact coordinate you choose.', gems: 1500 },
+};
+/** A targeted teleport anywhere in the trench: the Crystal price of one Exact Teleport. */
+export const TELEPORT_COST_GEMS = TELEPORT_ITEMS.exact.gems;
 /** A staging jump onto the Dead Zone, so every Covenant member can reach the battle. */
 export const STAGING_COST_GEMS = 60;
-export const teleportCost = (X: number, Y: number) => { const p = fromCoord(X, Y); return inDeadZone(p.x, p.y) ? STAGING_COST_GEMS : TELEPORT_COST_GEMS; };
+export const isStagingJump = (X: number, Y: number) => { const p = fromCoord(X, Y); return inDeadZone(p.x, p.y); };
+export const teleportCost = (X: number, Y: number) => (isStagingJump(X, Y) ? STAGING_COST_GEMS : TELEPORT_COST_GEMS);
+export const teleportCount = (s: GameState, kind: TeleportKind) => Math.max(0, Math.floor(s.teleports?.[kind] ?? 0));
+export function grantTeleport(s: GameState, kind: TeleportKind, n = 1) {
+  s.teleports ??= { random: 0, exact: 0 };
+  s.teleports[kind] = Math.min(9999, teleportCount(s, kind) + Math.max(0, Math.floor(n)));
+}
+/** Buy one teleport item with Crystals. */
+export function buyTeleport(s: GameState, kind: TeleportKind): { ok: boolean; reason?: string; name?: string } {
+  const it = TELEPORT_ITEMS[kind];
+  if (s.gems < it.gems) return { ok: false, reason: `${it.name} costs ${it.gems.toLocaleString('en-US')} Crystals` };
+  s.gems -= it.gems;
+  grantTeleport(s, kind, 1);
+  log(s, `Bought 1 ${it.name}.`);
+  return { ok: true, name: it.name };
+}
+export const fleetsOut = (s: GameState) => s.marches.filter((m) => m.returnAt > s.now).length;
+const FLEETS_OUT = 'Recall your fleets before teleporting';
+
 const DOME_W = TILE_WIDTH.home ?? 160;
+/** How close two domes may stand, centre to centre. */
+export const DOME_GAP = DOME_W + 20;
 /**
- * Is (X, Y) open water a dome can stand on? Anywhere clear of other domes, outposts, resource nodes and sea
- * monsters, including the Dead Zone, but never the Citadel's core ring. Shared by the paid teleport and the
- * forced one after a Thermal Breach (core/breach.ts).
+ * Is (X, Y) clear seabed a dome can stand on? Refused: off the grid or on the map border, the abyss drop-off,
+ * The Sunken Citadel's core ring, any other dome (rival strongholds, Covenant domes staged on the Dead Zone,
+ * allied and raider domes, and other commanders' domes the server knows of), outposts and vents, resource nodes,
+ * and live sea monsters (Leviathans and Trench Krakens). The Dead Zone itself is open.
+ * Shared by both teleport items, the staging jump and the forced teleport after a Thermal Breach (core/breach.ts).
  */
 export function landingCheck(s: GameState, X: number, Y: number): { ok: boolean; reason?: string } {
-  if (!Number.isInteger(X) || !Number.isInteger(Y) || X < 0 || Y < 0 || X >= GRID || Y >= GRID) return { ok: false, reason: `Coordinates run from 0 to ${GRID - 1}` };
+  if (!Number.isInteger(X) || !Number.isInteger(Y) || X < 0 || Y < 0 || X >= GRID || Y >= GRID) return { ok: false, reason: `Out of bounds: coordinates run from 0 to ${GRID - 1}` };
   const { x, y } = fromCoord(X, Y), size = worldSize(s.world);
   if (x < 90 || y < 110 || x > size - 90 || y > size - 60) return { ok: false, reason: 'Too close to the edge of the trench' };
   if (centerDist(x, y) < R_CITADEL_CORE) return { ok: false, reason: `The Citadel's core ring blocks teleports: land on the Dead Zone round it` };
+  if (footprintOverAbyss(X, Y)) return { ok: false, reason: 'The seabed falls away into the abyss here' };
   const home = homeTile(s.world), hp = tilePos(home);
   if (Math.hypot(hp.x - x, hp.y - y) < 20) return { ok: false, reason: 'Your dome already stands here' };
   for (const t of s.world.tiles) {
@@ -246,6 +287,11 @@ export function landingCheck(s: GameState, X: number, Y: number): { ok: boolean;
     const p = tilePos(t);
     if (Math.hypot(p.x - x, p.y - y) < (DOME_W + w) / 2 + 20) return { ok: false, reason: `Too close to ${t.name}` };
   }
+  for (const d of s.warden?.domes ?? []) { const p = fromCoord(d.X, d.Y); if (Math.hypot(p.x - x, p.y - y) < DOME_GAP) return { ok: false, reason: `Too close to [${d.tag}] ${d.name}` }; }
+  for (const d of stagedDomes(s, false)) if (Math.hypot(d.x - x, d.y - y) < DOME_GAP - 30) return { ok: false, reason: `[${d.tag}] ${d.commander}'s dome is staged here` };
+  // Other commanders' domes (online): the server stamps the ones near you and near where you are going.
+  for (const d of s.sector?.domes ?? []) { const p = fromCoord(d.X, d.Y); if (Math.hypot(p.x - x, p.y - y) < DOME_GAP) return { ok: false, reason: `Commander ${d.name}'s dome stands here` }; }
+  for (const c of s.sector?.taken ?? []) { const p = fromCoord(c[0], c[1]); if (Math.hypot(p.x - x, p.y - y) < DOME_GAP) return { ok: false, reason: `Another commander's dome stands here` }; }
   for (const n of s.gather?.nodes ?? []) { const p = nodePos(s.world, n); if (p && Math.hypot(p.x - x, p.y - y) < 120) return { ok: false, reason: 'A resource node is in the way' }; }
   for (const m of liveMonsters(s)) {
     const d = SEA_MONSTERS.find((q) => q.id === m.def);
@@ -253,26 +299,89 @@ export function landingCheck(s: GameState, X: number, Y: number): { ok: boolean;
   }
   return { ok: true };
 }
-/** Is (X, Y) a spot your dome can teleport to right now? Open water, every fleet home, and the Crystals to pay for it. */
+/**
+ * Can your dome make an Exact Teleport to (X, Y) right now? Clear seabed, every fleet home, and either an Exact
+ * Teleport in the inventory or, on the Dead Zone, the Crystals for a staging jump.
+ */
 export function teleportCheck(s: GameState, X: number, Y: number): { ok: boolean; reason?: string } {
   const open = landingCheck(s, X, Y);
   if (!open.ok) return open;
-  if (s.marches.some((m) => m.returnAt > s.now)) return { ok: false, reason: 'Recall your fleets before teleporting' };
-  const cost = teleportCost(X, Y);
-  if (s.gems < cost) return { ok: false, reason: `Teleporting here costs ${cost.toLocaleString('en-US')} Crystals` };
+  if (fleetsOut(s)) return { ok: false, reason: FLEETS_OUT };
+  if (isStagingJump(X, Y)) return s.gems >= STAGING_COST_GEMS || teleportCount(s, 'exact') > 0 ? { ok: true } : { ok: false, reason: `A staging jump costs ${STAGING_COST_GEMS} Crystals` };
+  if (teleportCount(s, 'exact') < 1) return { ok: false, reason: 'You have no Exact Teleport' };
   return { ok: true };
 }
-export function teleportDome(s: GameState, X: number, Y: number): { ok: boolean; reason?: string; name?: string } {
-  const chk = teleportCheck(s, X, Y);
-  if (!chk.ok) return chk;
+/** The dome lands on (X, Y): monsters regroup round it and everyone sailing on the old coordinate loses it. */
+function moveDome(s: GameState, X: number, Y: number): string {
   const at = fromCoord(X, Y);
-  s.gems -= teleportCost(X, Y);
   homeTile(s.world).at = at;
   rehomeMonsters(s);
   if (s.pvp.incoming) { s.pvp.incoming = null; s.pvp.nextIncomingAt = s.now + 3 * HOUR; log(s, 'The incoming raiders lost track of your dome.'); }
-  const place = placeName(at.x, at.y);
-  log(s, `Dome teleported to (${X}, ${Y}) · ${place}.`);
+  // Real commanders' raids that sailed for the old coordinate arrive at empty water (the server reads `movedAt`).
+  if (s.pvp.realIncoming?.length) { s.pvp.realIncoming = []; log(s, 'Hostile fleets lost your trail.'); }
+  s.breach.movedAt = s.now;
+  return placeName(at.x, at.y);
+}
+/** Exact Teleport: move the dome to (X, Y), then spend the item (or the staging Crystals on the Dead Zone). */
+export function teleportDome(s: GameState, X: number, Y: number): { ok: boolean; reason?: string; name?: string } {
+  const chk = teleportCheck(s, X, Y);
+  if (!chk.ok) return chk;
+  const staging = isStagingJump(X, Y) && s.gems >= STAGING_COST_GEMS;
+  const place = moveDome(s, X, Y);
+  if (staging) s.gems -= STAGING_COST_GEMS; else s.teleports.exact = teleportCount(s, 'exact') - 1;
+  log(s, `${staging ? 'Staging jump' : 'Exact Teleport'}: dome moved to (${X}, ${Y}) · ${place}.`);
   return { ok: true, name: place };
+}
+/** Does another commander's dome (as the server stamped them) stand on top of yours? */
+export function domeOverlapped(s: GameState): boolean {
+  const h = tilePos(homeTile(s.world));
+  const hit = (X: number, Y: number) => { const p = fromCoord(X, Y); return Math.hypot(p.x - h.x, p.y - h.y) < DOME_GAP; };
+  return (s.sector?.domes ?? []).some((d) => hit(d.X, d.Y)) || (s.sector?.taken ?? []).some((c) => hit(c[0], c[1]));
+}
+/**
+ * Online only: every new commander's dome starts on the same coordinate of their own map, so the server moves a
+ * newcomer (or a dome a forced teleport dropped onto someone) to free seabed on the Outer Shelf. No item is spent.
+ */
+export function settleOverlap(s: GameState): { X: number; Y: number } | null {
+  if (!domeOverlapped(s)) return null;
+  let to: { X: number; Y: number } | null = null;
+  for (let i = 0; i < 400 && !to; i++) {
+    const X = Math.floor(nextRandom(s) * GRID), Y = Math.floor(nextRandom(s) * GRID), p = fromCoord(X, Y);
+    if (centerDist(p.x, p.y) >= R_OUTER_SHELF && landingCheck(s, X, Y).ok) to = { X, Y };
+  }
+  to ??= randomLanding(s);
+  if (!to) return null;
+  const place = moveDome(s, to.X, to.Y);
+  log(s, `Your dome was anchored at (${to.X}, ${to.Y}) · ${place}: its first coordinate was already taken by another commander.`);
+  return to;
+}
+/** Random clear seabed on the open map (never the Dead Zone or the Citadel's core). */
+export function randomLanding(s: GameState): { X: number; Y: number } | null {
+  const fits = (X: number, Y: number) => { const p = fromCoord(X, Y); return !inDeadZone(p.x, p.y) && landingCheck(s, X, Y).ok; };
+  for (let i = 0; i < 300; i++) {
+    const X = Math.floor(nextRandom(s) * GRID), Y = Math.floor(nextRandom(s) * GRID);
+    if (fits(X, Y)) return { X, Y };
+  }
+  // Crowded water: sweep the grid from a random corner.
+  const ox = Math.floor(nextRandom(s) * 5), oy = Math.floor(nextRandom(s) * 5);
+  for (let Y = oy; Y < GRID; Y += 5) for (let X = ox; X < GRID; X += 5) if (fits(X, Y)) return { X, Y };
+  return null;
+}
+export function randomTeleportCheck(s: GameState): { ok: boolean; reason?: string } {
+  if (fleetsOut(s)) return { ok: false, reason: FLEETS_OUT };
+  if (teleportCount(s, 'random') < 1) return { ok: false, reason: 'You have no Random Teleport' };
+  return { ok: true };
+}
+/** Random Teleport: jump to random clear seabed, then spend the item. Nothing is spent if no spot is free. */
+export function randomTeleport(s: GameState): { ok: boolean; reason?: string; name?: string; X?: number; Y?: number } {
+  const chk = randomTeleportCheck(s);
+  if (!chk.ok) return chk;
+  const to = randomLanding(s);
+  if (!to) return { ok: false, reason: 'No clear seabed is free right now' };
+  const place = moveDome(s, to.X, to.Y);
+  s.teleports.random = teleportCount(s, 'random') - 1;
+  log(s, `Random Teleport: dome moved to (${to.X}, ${to.Y}) · ${place}.`);
+  return { ok: true, name: place, X: to.X, Y: to.Y };
 }
 /** A free landing spot on the Dead Zone's perimeter (for "teleport to the Citadel"), nearest your side of the map. */
 export function stagingSpot(s: GameState): { X: number; Y: number } | null {
@@ -282,7 +391,7 @@ export function stagingSpot(s: GameState): { X: number; Y: number } | null {
     const c = toCoord(CENTER + Math.cos(a) * r, CENTER + Math.sin(a) * r), p = fromCoord(c.X, c.Y);
     if (staged.some((d) => Math.hypot(d.x - p.x, d.y - p.y) < 150)) continue;
     const chk = teleportCheck(s, c.X, c.Y);
-    if (chk.ok || /Crystals|fleets/.test(chk.reason ?? '')) return c;
+    if (chk.ok || /Crystals|fleets|Exact Teleport/.test(chk.reason ?? '')) return c;
   }
   return null;
 }

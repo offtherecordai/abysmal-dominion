@@ -289,10 +289,14 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
 .march-sub { width: 38px; height: 30px; object-fit: contain; border-radius: 6px; border: 1px solid var(--brass-lo); background: linear-gradient(#0b3a4c, #06202b); padding: 2px; }
 
 /* ---------- Open-ocean Trench Map (src/ui/seamap.ts) ---------- */
-.seamap { position: relative; height: min(72vh, 680px); min-height: 360px; overflow: hidden; border-radius: 14px; border: 2px solid var(--brass-lo); background: #010407; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: inset 0 0 80px #000; }
+.seamap { position: relative; height: min(72vh, 680px); min-height: 360px; overflow: hidden; border-radius: 14px; border: 2px solid var(--brass-lo); background: #010407; cursor: grab; touch-action: none; overscroll-behavior: none; contain: layout paint; user-select: none; -webkit-user-select: none; box-shadow: inset 0 0 80px #000; }
 .seamap.dragging { cursor: grabbing; }
 .seamap.dragging .sea-world { transition: none; }
-.sea-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+/* The whole world rides one composited layer: `translate3d() scale()` from the camera. The layer is promoted by the
+   3D transform. `will-change: transform` is left off on purpose: with it the browser keeps the layer rastered at full
+   size however far the map is zoomed out, which on a phone is several hundred megabytes on the World Map and makes
+   it drop tiles (blank bands across the map and the HUD). */
+.sea-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; }
 .sea-floor, .sea-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sea-routes { z-index: 5100; pointer-events: none; overflow: visible; }
 .sea-dark, .sea-light { position: absolute; pointer-events: none; }
@@ -600,10 +604,15 @@ h2, .card h3, .sect { color: var(--ice); text-shadow: 0 0 14px #00c8ff40; }
 .sea-obj.sonar { visibility: visible; z-index: 5050 !important; pointer-events: auto; transition: visibility 0s; animation: sonarFade 2.6s ease-in forwards; }
 @keyframes sonarFade { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 
-/* Hint sits in the middle of the view, clear of the HUD */
-.sea-hint { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 9; width: min(86%, 440px); padding: 10px 16px; border-radius: 12px; background: #0a2540e6; border: 1px solid #38bdf8aa;
-  color: #e6f8ff; font-size: 15px; font-weight: 600; text-align: center; pointer-events: none; transition: opacity .6s; }
-.sea-hint.gone { opacity: 0; }
+/* The guide card: tucked low on the left, clear of the dome, the pins round it and the button column. It closes for
+   good on ✕ and steps aside while the map is being dragged or pinched. */
+.sea-hint { position: absolute; left: 8px; right: 54px; top: auto; bottom: 132px; transform: none; z-index: 9; max-width: 440px; display: flex; align-items: flex-start; gap: 6px; padding: 7px 6px 7px 12px; border-radius: 12px; background: #0a2540e6; border: 1px solid #38bdf8aa;
+  color: #e6f8ff; font-size: 13px; line-height: 1.35; font-weight: 600; text-align: left; pointer-events: none; transition: opacity .25s; }
+.sea-hint p { margin: 0; flex: 1 1 auto; min-width: 0; }
+.sea-hint .sh-x { flex: 0 0 auto; width: 32px; height: 32px; margin: -3px -2px 0 0; display: grid; place-items: center; border-radius: 9px; border: 1px solid #38bdf866; background: #082038; color: #bae6fd; font-size: 14px; line-height: 1; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.sea-hint .sh-x:active { background: #0c3152; }
+.sea-hint.gone, .seamap.dragging .sea-hint { opacity: 0; } .sea-hint.gone .sh-x { pointer-events: none; }
+@media (min-width: 641px) { .sea-hint { left: 50%; right: auto; width: min(86%, 440px); transform: translateX(-50%); } }
 
 @media (max-width: 640px) {
   .sea-hud.top { gap: 6px; top: 8px; left: 8px; right: 8px; }
@@ -616,7 +625,7 @@ h2, .card h3, .sect { color: var(--ice); text-shadow: 0 0 14px #00c8ff40; }
   .sl-top { font-size: 16px; } .sl-pct { font-size: 18px; } .sl-sub { font-size: 11px; }
   .hud-btn { height: 46px; font-size: 15px; gap: 8px; padding: 0 10px; } .hud-btn.home { height: 50px; font-size: 16px; }
   .sea-hud.bottom { grid-template-columns: 52px 1fr 1fr 52px; gap: 6px; bottom: 8px; }
-  .sea-hint { font-size: 13px; }
+  .sea-hint { font-size: 12.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .sonar-ico, .hud-btn.on .hb-ico.sweep { animation: none; } .sea-sonar-ring { animation-duration: .01s; } }
 
@@ -2185,8 +2194,10 @@ body { margin: 0; padding: 0; }
 /* Fog: three soft teal/cyan haze layers drifting at different speeds over a depth gradient (screen space, under the HUD). */
 .sea-mist { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden;
   background: linear-gradient(180deg, #0000 0%, #0000 72%, #05173038 100%); }
-.sea-mist i { position: absolute; inset: -35%; will-change: transform; }
-.sea-mist .m1 { background: radial-gradient(38% 26% at 30% 40%, #38bdf814, #0000 70%), radial-gradient(30% 22% at 72% 64%, #22d3ee10, #0000 70%); animation: mistA 46s ease-in-out infinite alternate; }
+/* One drifting layer carries every mist patch (three separate layers cost three screens of GPU memory on a phone). */
+.sea-mist i { position: absolute; inset: -18%; }
+.sea-mist .m2, .sea-mist .m3 { display: none; }
+.sea-mist .m1 { background: radial-gradient(38% 26% at 30% 40%, #38bdf814, #0000 70%), radial-gradient(30% 22% at 72% 64%, #22d3ee10, #0000 70%), radial-gradient(34% 24% at 62% 30%, #67e8f910, #0000 70%), radial-gradient(42% 28% at 22% 72%, #3b82f612, #0000 70%), radial-gradient(50% 30% at 50% 55%, #60a5fa0c, #0000 70%); animation: mistA 46s ease-in-out infinite alternate; }
 .sea-mist .m2 { background: radial-gradient(34% 24% at 62% 30%, #67e8f910, #0000 70%), radial-gradient(42% 28% at 22% 72%, #3b82f612, #0000 70%); animation: mistB 63s ease-in-out infinite alternate; }
 .sea-mist .m3 { background: radial-gradient(50% 30% at 50% 55%, #60a5fa0c, #0000 70%), radial-gradient(26% 18% at 84% 22%, #7dd3fc0c, #0000 70%); animation: mistA 88s ease-in-out infinite alternate-reverse; }
 @keyframes mistA { from { transform: translate(-6%, 2%); } to { transform: translate(7%, -3%); } }
@@ -3007,3 +3018,148 @@ body { margin: 0; padding: 0; }
   .tab-map .alert-rail { right: 52px; flex-direction: row-reverse; flex-wrap: wrap; align-items: flex-start; max-width: calc(100% - 58px); }
   .tab-map:has(.seamap.strategic) .alert-rail { top: 208px; }
 }
+
+/* ================= Commander & Dome customization · Enforcer tools · Guard Fleets and predators =================
+   Cool palette only: steel, cobalt, cyan, violet. Text is drawn plain (no blur, no heavy shadow) so it stays crisp. */
+/* ---- Nameplate: [TAG] Dome Name in the commander's Badge Frame ---- */
+.np { display: inline-flex; align-items: center; gap: .38em; max-width: 100%; padding: 3px 10px; border-radius: 8px; border: 1.5px solid var(--np-edge); background: linear-gradient(180deg, var(--np-a), var(--np-b));
+  color: var(--np-ink); font-size: 13px; font-weight: 700; line-height: 1.3; letter-spacing: .02em; white-space: nowrap; text-transform: none; box-shadow: 0 0 10px var(--np-glow), inset 0 1px 0 #ffffff26; }
+.np > b { color: var(--np-tag); font: inherit; font-weight: 800; letter-spacing: .04em; margin: 0; text-shadow: none; }
+.np > span { overflow: hidden; text-overflow: ellipsis; font: inherit; font-weight: 700; }
+.np .ic-warden { width: 1.1em; height: 1.1em; flex: none; color: var(--np-tag); }
+.np-cyan, .np-violet, .np-warden { border-width: 2px; }
+.np-warden { border-radius: 4px 12px 4px 12px; }
+.ic-warden, .ic-guard, .ic-pred { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.18em; }
+/* On the Trench Map the plate takes the frame's colours and keeps the map's own sizing. */
+.sea-obj .sea-tag.np { display: inline-flex; gap: .3em; border-color: var(--np-edge); background: linear-gradient(180deg, var(--np-a), var(--np-b)); color: var(--np-ink); box-shadow: 0 0 calc(8px * var(--iz, 1)) var(--np-glow);
+  font-size: calc(12px * var(--iz, 1)); padding: calc(1px * var(--iz, 1)) calc(7px * var(--iz, 1)); border-width: calc(1.5px * var(--iz, 1)); max-width: calc(210px * var(--iz, 1)); }
+.sea-obj .sea-tag.np b { color: var(--np-tag); margin: 0; }
+.rv-banner .np.rv-plate { margin: 4px 0 2px; font-size: 12px; } .rv-banner .np.rv-plate b { font-family: inherit; font-size: inherit; letter-spacing: .04em; color: var(--np-tag); text-shadow: none; }
+.gv-owner { margin: 0 0 8px; text-align: center; }
+.prof .np.prof-plate { margin: 3px 0; font-size: 12px; }
+.home-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; text-transform: none; }
+
+/* ---- Dome skins on the map and in previews ---- */
+.sk-crest { position: absolute; left: -12%; top: -12%; width: 124%; height: 124%; pointer-events: none; overflow: visible; }
+.sea-obj > .sk-crest { z-index: 1; animation: skGlow 3.6s ease-in-out infinite; }
+@keyframes skGlow { 50% { opacity: .68; } }
+.sk-prev { position: relative; display: block; width: 84px; height: 84px; margin: 0 auto; }
+.sk-prev img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* ---- Commander Profile ---- */
+.modal.profile, .modal.enforcer, .modal.enforcerkey { width: min(520px, 100%); max-height: calc(100dvh - 24px); padding: 16px 14px 14px; overscroll-behavior: contain; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+.modal.enforcerkey { width: min(380px, 100%); }
+.pf-head { display: flex; align-items: center; gap: 12px; padding: 12px 40px 12px 12px; border-radius: 12px; border: 1px solid #1f5a8a; background: linear-gradient(180deg, #0b2a4a, #061628); }
+.pf-crest { flex: none; width: 62px; height: 62px; padding: 0; border-radius: 50%; border: 2px solid #38bdf8; background: #041226; overflow: hidden; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.pf-crest span { display: block; width: 100%; height: 100%; background-size: cover; background-position: center; }
+.pf-crest:active { transform: scale(.96); }
+.pf-id { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pf-name { font-family: var(--font-display); font-size: 19px; letter-spacing: .04em; color: #f0f9ff; overflow-wrap: anywhere; }
+.pf-id small { color: #a9c8e6; font-size: 12px; }
+.pf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pf-chip { display: inline-flex; align-items: center; gap: .35em; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid #38bdf8aa; background: #06213a; color: #bae6fd; }
+.pf-chip svg { width: 1.1em; height: 1.1em; }
+.pf-chip.lord, .pf-chip.od { border-color: #a78bfa; background: #1b1147; color: #ddd6fe; }
+.pf-chip.pred { border-color: #c084fc; background: #2a0f52; color: #ddd6fe; animation: predPulse 1.3s ease-in-out infinite; }
+.pf-chip.honor { border-color: #22d3ee; color: #a5f3fc; }
+.pf-fields { display: grid; gap: 8px; }
+.pf-field { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.pf-field > span { color: #a9c8e6; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.pf-field .txt { width: 100%; font-size: 16px; padding: 8px 10px; background: #041226; border-color: #1f5a8a; color: #f0f9ff; }
+.pf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 8px; }
+.pf-card { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 10px 8px; border-radius: 12px; border: 1px solid #1c4468; background: linear-gradient(180deg, #0a2038, #051222); text-align: center; }
+.pf-card.on { border-color: #22d3ee; box-shadow: 0 0 0 1px #22d3ee55, 0 0 14px #22d3ee33; }
+.pf-card.locked .np, .pf-card.locked .sk-prev { opacity: .78; }
+.pf-card h4 { margin: 2px 0 0; font-size: 13px; color: #e0f2fe; text-transform: none; letter-spacing: .02em; }
+.pf-card small { color: #93b4d4; font-size: 11.5px; line-height: 1.3; flex: 1; }
+.pf-card .np.pf-sample { font-size: 11.5px; padding: 2px 7px; }
+.pf-card .btn.sm { min-height: 32px; min-width: 84px; }
+.pf-lock { font-size: 11.5px; font-weight: 700; color: #a5b4fc; padding: 6px 4px; }
+.pf-enf { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid #8b5cf6; background: linear-gradient(180deg, #1b1147, #0a1230); color: #ddd6fe; text-align: left; }
+.pf-enf svg { width: 26px; height: 26px; } .pf-enf span { display: flex; flex-direction: column; } .pf-enf small { color: #a5b4fc; font-size: 12px; }
+
+/* ---- Enforcer (owner) tools ---- */
+.enf-title { display: flex; align-items: center; gap: 8px; margin: 0 34px 6px 0; font-family: var(--font-display); font-size: 19px; letter-spacing: .08em; color: #ddd6fe; }
+.enf-title svg { width: 24px; height: 24px; color: #a78bfa; }
+.enf code { font-size: 11.5px; color: #a5f3fc; overflow-wrap: anywhere; }
+.enf-warn { margin: 6px 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #a78bfa; background: #1b1147; color: #ddd6fe; font-size: 12.5px; }
+.enf-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; margin-top: 6px; padding: 8px 12px; border-radius: 12px; border: 1px solid #1f5a8a; background: linear-gradient(180deg, #0b2a4a, #061628); color: #e0f2fe; text-align: left; }
+.enf-row span { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .enf-row b { font-size: 14px; } .enf-row small { color: #93b4d4; font-size: 12px; line-height: 1.3; }
+.enf-row i { font-style: normal; font-size: 20px; color: #38bdf8; }
+.enf-row.on { border-color: #a78bfa; background: linear-gradient(180deg, #2a1668, #120a36); box-shadow: 0 0 14px #7c3aed55; }
+.enf-row:active { transform: translateY(1px); }
+.enf-lock { width: 100%; margin-top: 12px; }
+
+/* ---- Guarded domes and predators: sheet cards ---- */
+.wd-card h3 { display: flex; align-items: center; gap: 6px; text-transform: none; }
+.wd-card.small h3 svg { color: #22d3ee; } .wd-card.bully h3 svg { color: #c084fc; }
+.wd-state { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #22d3ee; background: #062a3f; color: #cffafe; }
+.wd-state svg { width: 26px; height: 26px; flex: none; } .wd-state span { display: flex; flex-direction: column; min-width: 0; } .wd-state small { color: #a9c8e6; font-size: 12px; line-height: 1.35; }
+.wd-state.guard { border-color: #22d3ee; background: linear-gradient(90deg, #06324a, #1b1147); }
+.wd-state.safe { border-color: #6366f1; background: #111a4a; color: #c7d2fe; }
+.wd-state.pred { border-color: #c084fc; background: #2a0f52; color: #ede9fe; }
+.wd-weak { color: #c4b5fd; font-weight: 700; }
+.rogue-tag { display: inline-flex; align-items: center; gap: .25em; margin-left: 6px; padding: 0 7px; border-radius: 999px; border: 1px solid #c084fc; background: #2a0f52; color: #ddd6fe; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; animation: predPulse 1.3s ease-in-out infinite; }
+@keyframes predPulse { 50% { box-shadow: 0 0 0 3px #c084fc33, 0 0 14px #a855f7; } }
+
+/* ---- Guarded domes and predators: Trench Map ---- */
+.sea-pred, .sea-guard { position: absolute; left: 50%; top: 0; translate: -50% -110%; z-index: 3; display: inline-flex; align-items: center; gap: .32em; white-space: nowrap; pointer-events: none;
+  padding: calc(1px * var(--iz, 1)) calc(8px * var(--iz, 1)); border-radius: 999px; font-size: calc(11px * var(--iz, 1)); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.sea-pred { border: calc(1.5px * var(--iz, 1)) solid #c084fc; background: #2a0f52ee; color: #ede9fe; animation: seaPred 1.2s ease-in-out infinite; }
+.sea-guard { border: calc(1.5px * var(--iz, 1)) solid #22d3ee; background: linear-gradient(90deg, #06324aee, #1b1147ee); color: #cffafe; box-shadow: 0 0 calc(8px * var(--iz, 1)) #22d3ee88; }
+.sea-pred b, .sea-guard b { font-weight: 800; }
+@keyframes seaPred { 50% { box-shadow: 0 0 calc(16px * var(--iz, 1)) #a855f7, 0 0 calc(4px * var(--iz, 1)) #c084fc; } }
+.sea-obj.lord .sea-pred, .sea-obj.veiled .sea-pred { translate: -50% -250%; }
+.sea-obj.lord.veiled .sea-pred { translate: -50% -390%; }
+.sea-obj.sieged .sea-pred { translate: -50% -230%; }
+.sea-obj.rogue > .sea-ring { border-color: #c084fc; }
+.sea-obj.wdome .sea-tag { opacity: 1; visibility: visible; }
+.sea-obj.wdome.bully .sea-tag { border-color: #c084fcaa; color: #ede9fe; } .sea-obj.wdome.bully .sea-tag b { color: #c084fc; }
+.sea-obj.wdome.small .sea-tag { border-color: #38bdf8aa; }
+.sea-obj.wdome.bully > img { filter: hue-rotate(245deg) saturate(1.15) drop-shadow(0 0 10px #a855f7aa); }
+.sea-obj.wdome.small > img { filter: saturate(.85) brightness(.96); }
+.wd-shield { position: absolute; left: -9%; top: -14%; width: 118%; height: 118%; border-radius: 50%; pointer-events: none; z-index: 2;
+  border: calc(2px * var(--iz, 1)) solid #22d3ee; background: radial-gradient(circle at 50% 38%, #22d3ee22, #8b5cf622 62%, transparent 72%); box-shadow: 0 0 18px #22d3ee88, inset 0 0 18px #8b5cf688; animation: wdShield 2.4s ease-in-out infinite; }
+@keyframes wdShield { 50% { border-color: #a78bfa; box-shadow: 0 0 24px #a78bfaaa, inset 0 0 22px #22d3ee88; } }
+.seamap.strategic .sea-pred, .seamap.strategic .sea-guard, .seamap.strategic .wd-shield, .seamap.strategic .sea-obj > .sk-crest { visibility: hidden; }
+.pin-pred, .pin-guard { display: inline-flex; align-items: center; gap: .2em; font-style: normal; font-weight: 800; letter-spacing: .06em; }
+.pin-pred { color: #ddd6fe; } .pin-guard { color: #67e8f9; }
+.pin-pred svg, .pin-guard svg { width: 1.2em; height: 1.2em; }
+.seamap.strategic .sea-obj.rogue .sea-badge { border-color: #c084fc; animation: seaPred 1.2s ease-in-out infinite; }
+.seamap.strategic .sea-obj.guarded .sea-badge { border-color: #22d3ee; box-shadow: 0 0 10px #22d3ee88; }
+@media (prefers-reduced-motion: reduce) { .sea-pred, .rogue-tag, .pf-chip.pred, .wd-shield, .sea-obj > .sk-crest { animation: none; } }
+/* Allied domes and raiders are public knowledge: the murk never hides them. */
+.sea-obj.wdome { opacity: 1; visibility: visible; pointer-events: auto; }
+
+/* ================= Dome teleports: Random Teleport, Exact Teleport and the placement preview =================
+   The footprint is cyan where a dome fits and red where it does not. Red is used here only, as the invalid-spot signal. */
+.sea-spot.clear i { border-style: solid; border-color: #22d3ee; background: #22d3ee33; box-shadow: 0 0 20px #22d3eeaa, inset 0 0 14px #67e8f955; }
+.sea-spot.blocked i { border-style: solid; border-color: #f43f5e; background: #f43f5e33; box-shadow: 0 0 20px #f43f5eaa, inset 0 0 14px #fb718555; animation: none; }
+.sea-spot.blocked b { border-color: #f43f5e; color: #ffe4e6; }
+.sea-spot .ss-ghost { position: absolute; left: 50%; bottom: 22%; width: 100%; translate: -50% 0; opacity: .72; pointer-events: none; filter: drop-shadow(0 0 10px #22d3ee); }
+.sea-spot.blocked .ss-ghost { opacity: .5; filter: grayscale(.6) drop-shadow(0 0 10px #f43f5e); }
+.sea-spot .ss-why { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; margin-bottom: calc(58px * var(--iz, 1)); width: max-content; max-width: calc(230px * var(--iz, 1)); padding: calc(3px * var(--iz, 1)) calc(8px * var(--iz, 1));
+  border-radius: calc(7px * var(--iz, 1)); border: calc(1.5px * var(--iz, 1)) solid #f43f5e; background: #1a0610f2; color: #ffe4e6; font-style: normal; font-size: calc(11.5px * var(--iz, 1)); font-weight: 700; line-height: 1.3; text-align: center; white-space: normal; }
+.sea-spot:not(.placing) .ss-why { margin-bottom: calc(6px * var(--iz, 1)); }
+.tp-banner { position: absolute; z-index: 30; left: 8px; right: 64px; top: 196px; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1.5px solid #22d3ee; background: #041a2ef2; color: #e0f2fe; box-shadow: 0 0 16px #22d3ee55; }
+.tp-banner span { display: flex; flex-direction: column; min-width: 0; flex: 1; } .tp-banner b { font-size: 13.5px; letter-spacing: .04em; } .tp-banner small { color: #a9c8e6; font-size: 12px; line-height: 1.3; }
+.tp-card .tp-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #1c4468; }
+.tp-card .tp-row:first-of-type { border-top: 0; }
+.tp-row .grow { display: flex; flex-direction: column; min-width: 0; } .tp-row b { font-size: 14px; color: #e0f2fe; } .tp-row em { font-style: normal; color: #67e8f9; margin-left: 4px; } .tp-row small { color: #93b4d4; font-size: 12px; line-height: 1.3; }
+.tp-btns { display: flex; flex-direction: column; gap: 5px; flex: none; } .tp-btns .btn.sm { min-width: 104px; min-height: 30px; }
+.tp-ico { flex: none; width: 34px; height: 34px; border-radius: 10px; border: 1.5px solid #38bdf8; background: radial-gradient(circle at 50% 60%, #22d3ee55, #06213a 70%); position: relative; }
+.tp-ico::before { content: ''; position: absolute; left: 7px; right: 7px; bottom: 8px; height: 9px; border-radius: 9px 9px 0 0; background: #7dd3fc; }
+.tp-ico::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 1.5px dashed #a5f3fc; }
+.tp-ico.exact { border-color: #a78bfa; background: radial-gradient(circle at 50% 60%, #8b5cf655, #120a36 70%); } .tp-ico.exact::after { border-style: solid; border-color: #c4b5fd; inset: 9px; }
+.tp-verdict { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px 10px; border-radius: 10px; border: 1.5px solid #22d3ee; background: #062a3f; color: #cffafe; }
+.tp-verdict span { display: flex; flex-direction: column; min-width: 0; } .tp-verdict small { font-size: 12.5px; line-height: 1.35; }
+.tp-verdict.bad { border-color: #f43f5e; background: #2a0a16; color: #ffe4e6; } .tp-verdict.bad small { color: #fecdd3; }
+.tp-foot { width: 34px; height: 22px; flex: none; } .tp-foot.ok { color: #22d3ee; } .tp-foot.bad { color: #f43f5e; }
+/* Other commanders' domes (online) are public: the murk never hides them. */
+.sea-obj.rdome { opacity: 1; visibility: visible; pointer-events: auto; }
+.sea-obj.rdome .sea-tag { opacity: 1; visibility: visible; border-color: #818cf8aa; } .sea-obj.rdome > img { filter: hue-rotate(40deg) saturate(.9); }
+
+/* ---- Legal links (Settings, Abyssal Exchange, intro) ---- */
+.legal-links { margin: 14px 0 0; font-size: 12px; line-height: 1.6; color: #93c5fd; text-align: center; }
+.legal-links span { display: block; margin-bottom: 2px; }
+.legal-links a { color: #67e8f9; text-decoration: underline; text-underline-offset: 2px; padding: 4px 1px; display: inline-block; }

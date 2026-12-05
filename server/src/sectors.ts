@@ -1,0 +1,89 @@
+/**
+ * The shared dome registry: where every commander's dome stands on the 300 x 300 Trench Map.
+ *
+ * Each player has their own save, so this one small object is what makes domes real to each other:
+ *  - Validation. Before a teleport command runs, the server stamps the other domes onto the player's state
+ *    (`state.sector`), and the shared placement rule (core/citadel.ts `landingCheck`) refuses any spot one of
+ *    them occupies. The registry is written in the same atomic, version-checked storage call as the player's
+ *    save, so two commanders racing for one spot cannot both land on it: the second write fails and is retried
+ *    against the fresh registry.
+ *  - Broadcast. When a dome moves, every commander whose dome is in the old or the new sector gets a
+ *    notification (code DOME_MOVED) with the old and new coordinates, and their next sync carries the updated
+ *    sector, so the dome leaves its old spot and appears on its new one on their maps.
+ *
+ * One object holds the whole world, which is right for a single realm of a few thousand commanders; split it by
+ * sector before going far past that.
+ */
+import { tilePos, toCoord } from '../../src/core/mapgeo';
+import type { GameState, SectorDome } from '../../src/core/state';
+import { homeTile } from '../../src/core/world';
+import { playerTag } from '../../src/core/profile';
+
+export const WORLD_COLLECTION = 'world';
+export const DOMES_KEY = 'domes';
+/** Nakama's system owner: an object no player account owns. */
+export const SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
+/** A sector is the water within this many cells of a dome: what a commander sees of other players. */
+export const SECTOR_CELLS = 60;
+/** Notification code for "a dome moved" (positive codes are free for the game's own use). */
+export const DOME_MOVED = 101;
+/** The registry never grows past this many domes in one object. */
+export const MAX_DOMES = 5000;
+
+export interface Entry { X: number; Y: number; name: string; tag: string; at: number }
+export interface Registry { domes: Record<string, Entry>; version: string }
+
+export function readRegistry(nk: nkruntime.Nakama): Registry {
+  const [obj] = nk.storageRead([{ collection: WORLD_COLLECTION, key: DOMES_KEY, userId: SYSTEM_USER }]);
+  const domes = (obj?.value?.domes ?? {}) as Record<string, Entry>;
+  return { domes: domes && typeof domes === 'object' ? domes : {}, version: obj ? obj.version : '*' };
+}
+export const registryWrite = (reg: Registry): nkruntime.StorageWriteRequest =>
+  ({ collection: WORLD_COLLECTION, key: DOMES_KEY, userId: SYSTEM_USER, value: { domes: reg.domes }, version: reg.version, permissionRead: 0, permissionWrite: 0 });
+
+export const coordOf = (s: GameState) => { const p = tilePos(homeTile(s.world)); return toCoord(p.x, p.y); };
+const cells = (a: { X: number; Y: number }, b: { X: number; Y: number }) => Math.max(Math.abs(a.X - b.X), Math.abs(a.Y - b.Y));
+const near = (a: { X: number; Y: number }, b: { X: number; Y: number }) => cells(a, b) <= SECTOR_CELLS;
+
+/** Other commanders' domes near any of the given points. */
+export function sectorDomes(reg: Registry, userId: string, points: { X: number; Y: number }[]): SectorDome[] {
+  const out: SectorDome[] = [];
+  for (const id of Object.keys(reg.domes)) {
+    if (id === userId) continue;
+    const e = reg.domes[id];
+    if (points.some((p) => near(p, e))) out.push({ id, name: e.name, tag: e.tag, X: e.X, Y: e.Y });
+  }
+  return out;
+}
+/**
+ * Put the other commanders' domes on a player's state before their commands run: the ones near their dome and
+ * near any coordinate they are trying to teleport to and, for a Random Teleport, every occupied coordinate.
+ */
+export function stampSector(s: GameState, reg: Registry, userId: string, now: number, want: { points?: { X: number; Y: number }[]; all?: boolean } = {}) {
+  s.sector = { at: now, domes: sectorDomes(reg, userId, [coordOf(s), ...(want.points ?? [])]) };
+  if (want.all) s.sector.taken = Object.keys(reg.domes).filter((id) => id !== userId).map((id) => [reg.domes[id].X, reg.domes[id].Y] as [number, number]);
+}
+/** After the commands ran: trim the stamp back to the player's own sector (the save keeps only that). */
+export function trimSector(s: GameState, reg: Registry, userId: string, now: number) {
+  s.sector = { at: now, domes: sectorDomes(reg, userId, [coordOf(s)]) };
+}
+
+export interface Move { from: { X: number; Y: number } | null; to: { X: number; Y: number }; name: string; tag: string }
+/** Record where this player's dome stands now. Returns the move when the coordinate changed, else null. */
+export function registerDome(reg: Registry, userId: string, s: GameState, now: number): { changed: boolean; move: Move | null } {
+  const at = coordOf(s), name = `${s.commander}`.slice(0, 24), tag = playerTag(s), had = reg.domes[userId];
+  if (had && had.X === at.X && had.Y === at.Y && had.name === name && had.tag === tag) return { changed: false, move: null };
+  if (!had && Object.keys(reg.domes).length >= MAX_DOMES) return { changed: false, move: null };
+  reg.domes[userId] = { X: at.X, Y: at.Y, name, tag, at: now };
+  const moved = !had || had.X !== at.X || had.Y !== at.Y;
+  return { changed: true, move: moved ? { from: had ? { X: had.X, Y: had.Y } : null, to: at, name, tag } : null };
+}
+/** Tell every commander in the old or the new sector that a dome left one coordinate and appeared on another. */
+export function broadcastMove(nk: nkruntime.Nakama, reg: Registry, userId: string, m: Move, logger?: nkruntime.Logger): number {
+  const to = Object.keys(reg.domes).filter((id) => id !== userId && (near(reg.domes[id], m.to) || (!!m.from && near(reg.domes[id], m.from))));
+  if (!to.length) return 0;
+  try {
+    nk.notificationsSend(to.slice(0, 200).map((id) => ({ userId: id, subject: 'dome_moved', content: { id: userId, name: m.name, tag: m.tag, from: m.from, to: m.to }, code: DOME_MOVED, persistent: false })));
+  } catch (e) { logger?.warn('dome broadcast failed: %v', String(e)); }
+  return to.length;
+}

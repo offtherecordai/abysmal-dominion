@@ -271,12 +271,16 @@ export function processHelps(s: GameState, dtMs: number) {
 // ---------------- Armies ----------------
 type HeroArg = string | null | undefined | (string | null | undefined)[];
 const heroList = (h: HeroArg): string[] => (Array.isArray(h) ? h : [h]).filter((x): x is string => !!x).slice(0, 3);
+/** Enforcer Overdrive (owner tools): every sub and hero fights at this many percent over normal. */
+export const OVERDRIVE_PCT = 400;
+export const overdriveOn = (s: GameState) => !!s.isDeveloperOwner && !!s.enforcer?.overdrive;
 export function armyMods(s: GameState, heroIds: HeroArg): ArmyModifiers {
+  const od = overdriveOn(s) ? OVERDRIVE_PCT : 0;
   return {
     tier: troopTier(s).tier,
-    attackPct: researchBonus(s, 'troopAttack') + vipPerks(s).troopAttackPct + covenantBonus(s, 'torpedo') + reignPct(s, 'attack'),
-    defensePct: researchBonus(s, 'troopDefense'),
-    hpPct: researchBonus(s, 'troopHp') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull') + reignPct(s, 'hp'),
+    attackPct: researchBonus(s, 'troopAttack') + vipPerks(s).troopAttackPct + covenantBonus(s, 'torpedo') + reignPct(s, 'attack') + od,
+    defensePct: researchBonus(s, 'troopDefense') + od,
+    hpPct: researchBonus(s, 'troopHp') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull') + reignPct(s, 'hp') + od,
     heroes: heroList(heroIds).map((id) => s.heroes[id]),
   };
 }
@@ -424,6 +428,8 @@ export function recallMarch(s: GameState, id: string): ActionResult {
     log(s, 'Fleet recalled: turning back for the Home Dome.');
     return OK;
   }
+  // A Guard Fleet on station simply sails home.
+  if (m.guard) { const leg = Math.max(1000, m.arriveAt - m.departAt); m.holdUntil = undefined; m.returnAt = s.now + leg; log(s, 'Guard Fleet recalled: the dome it watched is no longer Guarded.'); return OK; }
   const g = m.gather!, hold = m.holdUntil!;
   const share = Math.min(1, Math.max(0, (s.now - m.arriveAt) / Math.max(1, hold - m.arriveAt)));
   const keep = Math.floor(g.amount * share), n = nodeById(s, g.nodeId);

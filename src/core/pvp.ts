@@ -18,16 +18,14 @@ import { rivals } from './social';
 import { HOUR, MIN, log, uid, type GameState, type March, type PvpState } from './state';
 export { newPvp, NEWCOMER_VEIL_DAYS } from './state';
 import { EMERGENCY_VEIL_MIN, VEIL_BOUNCE, emergencyVeil, shatterVeil, veilGate, veiled } from './veil';
-import { homeTile, type Tile } from './world';
-import { rehomeMonsters } from './spawns';
+import { homeTile } from './world';
 import { igniteBreach } from './breach';
-import { tilePos, toCoord } from './mapgeo';
+import { PREDATOR_HUNT_MULT, isBullying, isPredator, lootScale, noteRogue, recordStrike } from './warden';
+import { totalPower } from './actions';
 
 export const RAID_LOOT_PCT = 0.25;
 export const RAID_WARNING_MIN = 15;
 export const CARRY_PER_TROOP = 40;
-export const RELOCATE_RANDOM_GEMS = 200;
-export const RELOCATE_TARGETED_GEMS = 1500;
 
 export interface PvpTarget {
   id: string; name: string; covenant: string; obelisk: number; power: number; x: number; y: number;
@@ -128,7 +126,10 @@ export function resolveRaid(s: GameState, m: March) {
     let carry = squadSize(m.squad) * CARRY_PER_TROOP * (1 + level(s, 'subdock') * 0.05);
     const avail = RESOURCE_IDS.reduce((a, r) => a + (t.loot[r] ?? 0) * RAID_LOOT_PCT * 2, 0);
     const ratio = avail > 0 ? Math.min(1, carry / avail) : 0;
-    for (const r of RESOURCE_IDS) { loot[r] = Math.floor((t.loot[r] ?? 0) * RAID_LOOT_PCT * 2 * ratio); carry -= loot[r]!; }
+    // Anti-bully: a raid on a dome more than 2.5x weaker than you hauls a fraction of the plunder and counts as a predator strike.
+    const mine = totalPower(s), k = lootScale(mine, t.power);
+    for (const r of RESOURCE_IDS) { loot[r] = Math.floor((t.loot[r] ?? 0) * RAID_LOOT_PCT * 2 * ratio * k); carry -= loot[r]!; }
+    if (isBullying(mine, t.power)) { log(s, `${t.name} is far weaker than you: plunder cut to ${Math.round(k * 100)}%.`); recordStrike(s); }
     m.loot = [{ type: 'resources', bag: loot }];
     s.pvp.raidedAt[t.id] = s.now;
     s.pvp.wins++; s.stats.raidsWon++;
@@ -164,14 +165,16 @@ export function processPvp(s: GameState) {
     const home = armyPower(s.troops, armyMods(s, bestHero(s)));
     const pool = rivals(s);
     const r = pool[Math.floor(nextRandom(s) * pool.length)];
-    const strength = Math.max(800, home * (0.7 + nextRandom(s) * 0.6));
+    // Wardens hunt a flagged Abyssal Predator harder.
+    const hunted = isPredator(s);
+    const strength = Math.max(800, home * (0.7 + nextRandom(s) * 0.6)) * (hunted ? PREDATOR_HUNT_MULT : 1);
     const tier = Math.min(5, domeTierFor(obeliskLevel(s)).tier);
     const per = armyPower({ ironclad: 1, rifleman: 1, sapper: 1, rally: 0 }, { tier, attackPct: 0, defensePct: 0, hpPct: 0 }) / 3;
     const n = Math.max(20, Math.round(strength / per));
     const a = 0.25 + nextRandom(s) * 0.25, b = 0.25 + nextRandom(s) * 0.25;
     const squad: Squad = { ironclad: Math.round(n * a), rifleman: Math.round(n * b), sapper: Math.max(0, n - Math.round(n * a) - Math.round(n * b)), rally: 0 };
-    p.incoming = { attacker: r.name, alliance: r.covenant, squad, tier, arriveAt: Math.max(s.now, p.nextIncomingAt) };
-    log(s, `⚠ ${r.name} [${r.covenant}] is marching on your dome!`);
+    p.incoming = { attacker: r.name, alliance: r.covenant, squad, tier, arriveAt: Math.max(s.now, p.nextIncomingAt), power: r.power };
+    log(s, hunted ? `⚠ Warden ${r.name} [${r.covenant}] is hunting you, Abyssal Predator: a reinforced fleet is marching on your dome!` : `⚠ ${r.name} [${r.covenant}] is marching on your dome!`);
   }
 }
 
@@ -192,8 +195,11 @@ function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
   const won = rep.winner === 'defender';
   if (!won) {
     const prot = vaultProtected(s);
-    for (const r of RESOURCE_IDS) { loot[r] = Math.floor(Math.max(0, s.resources[r] - prot) * RAID_LOOT_PCT); s.resources[r] -= loot[r]!; }
-    log(s, `Your dome was raided by ${inc.attacker}. ${dead} subs lost. A ${EMERGENCY_VEIL_MIN}-minute Emergency Ghost Veil is up.`);
+    // Anti-bully: an attacker more than 2.5x your power takes a fraction of the plunder, and is noted as a rogue.
+    const mine = totalPower(s), k = lootScale(inc.power ?? 0, mine);
+    if (isBullying(inc.power ?? 0, mine)) noteRogue(s, inc.attacker);
+    for (const r of RESOURCE_IDS) { loot[r] = Math.floor(Math.max(0, s.resources[r] - prot) * RAID_LOOT_PCT * k); s.resources[r] -= loot[r]!; }
+    log(s, `Your dome was raided by ${inc.attacker}.${k < 1 ? ` They are far stronger than you, so the plunder was cut to ${Math.round(k * 100)}%.` : ''} ${dead} subs lost. A ${EMERGENCY_VEIL_MIN}-minute Emergency Ghost Veil is up.`);
     // No Ghost Veil stood in the way, so the hull is breached: it burns for 30 minutes (core/breach.ts).
     igniteBreach(s, inc.attacker);
     emergencyVeil(s);
@@ -207,22 +213,3 @@ function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
   s.pvp.history.length = Math.min(s.pvp.history.length, 20);
 }
 
-/** Move your dome. Random relocation is cheap; targeted relocation picks any open trench tile. */
-export function relocate(s: GameState, tileId?: string): ActionResult {
-  if (s.marches.some((m) => m.returnAt > s.now)) return { ok: false, reason: 'Recall all marches first' };
-  const cost = tileId ? RELOCATE_TARGETED_GEMS : RELOCATE_RANDOM_GEMS;
-  if (s.gems < cost) return { ok: false, reason: `Needs ${cost} Crystals` };
-  const open = s.world.tiles.filter((t) => t.kind === 'trench');
-  const dest: Tile | undefined = tileId ? open.find((t) => t.id === tileId) : open[Math.floor(nextRandom(s) * open.length)];
-  if (!dest) return { ok: false, reason: 'That tile is not open trench' };
-  const home = homeTile(s.world);
-  s.gems -= cost;
-  const keep = { kind: home.kind, name: home.name, owner: home.owner };
-  home.kind = 'trench'; home.name = 'Open Trench'; home.owner = 'neutral'; delete home.at; // a teleported dome goes back onto the grid
-  dest.kind = keep.kind; dest.name = keep.name; dest.owner = keep.owner; delete dest.at;
-  rehomeMonsters(s);
-  if (s.pvp.incoming) { s.pvp.incoming = null; s.pvp.nextIncomingAt = s.now + 3 * HOUR; log(s, 'The incoming raiders lost track of your dome.'); }
-  const at = toCoord(tilePos(dest).x, tilePos(dest).y);
-  log(s, `Dome relocated to (${at.X}, ${at.Y}).`);
-  return { ok: true };
-}

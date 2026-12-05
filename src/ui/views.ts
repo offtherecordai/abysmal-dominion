@@ -25,7 +25,7 @@ import { valuePct } from '../monetization/valuation';
 import { VIP_TIERS, nextVipTier, vipLevel, vipPerks } from '../monetization/vip';
 import { artThumb, buildingArt, buildingIcon, domeScene } from './dome';
 import { INTEL_ART as intelArt, parseSpot, seaMapHtml } from './seamap';
-import { battleCard, citadelDrawer, lordTitleHtml, profileCard, spotCard } from './citadel';
+import { battleCard, citadelDrawer, lordTitleHtml, profileCard, spotCard, teleportCard } from './citadel';
 import { youAreLordAbyss } from '../core/reign';
 import { tilePos, toCoord } from '../core/mapgeo';
 import { crownIcon } from './icons';
@@ -47,6 +47,9 @@ import { audioPrefs } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
 import { activeMotd, pendingMail } from '../platform/liveops';
 import { CRY, costHtml, esc, priceHtml, sprite } from './html';
+import * as Pf from '../core/profile';
+import * as Wd from '../core/warden';
+import { enforcerKeyModal, enforcerModal, nameplateHtml, predatorIcon, profileModal, wardenDomeCard } from './profile';
 export { beaconReady, clampSquad };
 
 export type Tab = 'base' | 'quests' | 'events' | 'expedition' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'covenant' | 'store';
@@ -57,9 +60,11 @@ export type Modal =
   | { kind: 'reports' } | { kind: 'reportview'; id: string } | { kind: 'playback'; id: string; round: number; speed: number } | { kind: 'vanguard' }
   /** Ghost Veil: the inventory, the overwrite prompt for a tier, and the shatter warning holding the hostile action it interrupted. */
   | { kind: 'veil' } | { kind: 'veilconfirm'; tier: G.VeilTier } | { kind: 'veilshatter'; act: string; v: string }
-  | { kind: 'breach' } | { kind: 'breachnotice' } | null;
+  | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'profile' } | { kind: 'enforcer' } | { kind: 'enforcerkey' } | null;
 
 export interface UiState {
+  /** Relocation preview mode: every tap on the Trench Map places the Exact Teleport footprint. */
+  relocating: boolean;
   tab: Tab; selectedPlot: string; selectedTile: string | null; selectedHero: string; storeCat: StoreCategory | 'all';
   march: Squad; marchHero: string;
   /** Up to three heroes picked for the next fleet, lead first. */
@@ -67,7 +72,7 @@ export interface UiState {
   /** Present only when playing against a game server. */
   net: NetUi | null;
   /** Text-field drafts (commander name, Covenant form, chat). */
-  forms: { rename: string; covName: string; covTag: string; chat: string };
+  forms: { rename: string; covName: string; covTag: string; chat: string; domeName: string; devKey: string };
   /** Locked-viewport overlays: the Queues drawer, the MOTD bubble, the Dominion building sheet and the Trench Map hunts sheet. */
   queuesOpen?: boolean; motdOpen?: boolean; sheet?: boolean; mapPanel?: 'hunts' | 'gather' | null;
   /** Trench Engineering overlay (the Research Archive's tree): open branch and the node whose drawer is up. */
@@ -86,6 +91,8 @@ export interface CovenantInfo { id: string; name: string; tag: string; descripti
 export interface ChatMsg { id: string; senderId: string; name: string; text: string; at: number; you: boolean; tag: string }
 export interface NetUi {
   status: 'connecting' | 'online' | 'offline';
+  /** This account's id on the game server (shown in the owner panel only). */
+  userId?: string;
   boards: Partial<Record<Board, { rows: LiveRow[]; you: LiveRow | null }>>;
   targets: RealTarget[] | null; intel: Record<string, Intel>;
   covenants: { mine: (CovenantInfo & { roster: { id: string; name: string; power: number; obelisk: number; role: string; you: boolean }[] }) | null; open: CovenantInfo[] } | null;
@@ -114,6 +121,7 @@ export const grantLabel = (g: Grant): string => {
     case 'monthlyCard': return `${g.days}-day ${g.tier === 'elite' ? 'Elite ' : ''}Supply Card`;
     case 'seasonPass': return 'Season Relic Pass';
     case 'skin': return `Dome skin: ${SKIN_BY_ID[g.skinId].name}`;
+    case 'teleport': return `${g.amount > 1 ? `${g.amount}× ` : ''}${g.kind === 'exact' ? 'Exact Teleport' : 'Random Teleport'}`;
     case 'veil': return `${g.amount > 1 ? `${g.amount}× ` : ''}${G.VEILS[g.tier]?.name ?? 'Ghost Veil'}`;
     case 'shield': return G.VEILS[G.tierForHours(g.hours)].name;
   }
@@ -143,7 +151,7 @@ export function hudTop(s: GameState, ui: UiState): string {
   const prot = G.veiled(s);
   const net = ui.net ? ` net-${ui.net.status}` : '';
   return `<header class="hud-top">
-    <button class="hp-power" data-act="tab" data-v="covenant" title="Total power · VIP ${vipLevel(s.vipPoints)}${prot ? ' · Ghost Veil active' : ''}">
+    <button class="hp-power" data-act="profile" title="Commander Profile · Total power · VIP ${vipLevel(s.vipPoints)}${prot ? ' · Ghost Veil active' : ''}">
       <span class="hp-ava"><span class="hp-core" style="${artThumb('p_obelisk')}" aria-hidden="true"></span><i>V${vipLevel(s.vipPoints)}</i>${prot ? `<em class="hp-veil" aria-label="Ghost Veil active">${veilIcon()}</em>` : ''}${youAreLordAbyss(s) ? `<u class="hp-crown" title="Lord Abyss">${crownIcon}</u>` : ''}</span>
       <span class="hp-num"><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span></button>
     <div class="hr cry-hr" title="Crystals: ${fmtNum(s.gems)}"><i class="cry-res"></i><b>${fmtCompact(s.gems)}</b></div>
@@ -232,6 +240,7 @@ export function queueCounts(s: GameState) {
 }
 /** What a march is doing, for the queues drawer. */
 function marchLabel(s: GameState, m: GameState['marches'][number]): string {
+  if (m.target.type === 'dome') { const d = Wd.domeById(s, m.target.id); return `${m.guard?.mode === 'strike' ? 'Strike' : m.holdUntil && m.arriveAt <= s.now ? 'Guarding' : 'Guard'}: ${d?.name ?? m.targetName ?? 'dome'}`; }
   if (m.target.type === 'node') { const n = nodeById(s, m.target.id); return `Gathering: ${n ? NODE_NAME[n.kind] : 'node'}`; }
   if (m.rally) return `${m.rally.you ? 'Rally' : 'Joined rally'}: ${m.targetName ?? 'Trench Kraken'}`;
   if (m.target.type === 'intel') return `Intel: ${m.targetName ?? 'contact'}`;
@@ -552,7 +561,8 @@ export function mapView(s: GameState, ui: UiState): string {
   const homeColor = skin?.palette?.accent ?? E.domeTier(s).palette.accent;
   const color = (o: string) => (o === 'player' ? w.playerAlliance.color : w.alliances.find((a) => a.id === o)?.color);
   const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : w.playerAlliance.tag) : w.alliances.find((a) => a.id === o)?.tag ?? '');
-  const sea = seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => `[${tagOf(o)}]`, intelAlerts: I.intelAlerts(s) });
+  const sea = seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => `[${tagOf(o)}]`, intelAlerts: I.intelAlerts(s), relocating: ui.relocating });
+  const placeBar = ui.relocating ? `<div class="tp-banner" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
   const monsters = SEA_MONSTERS.map((b) => `<button class="hunt-row${b.rally ? ' kraken' : ''}" data-act="locatemonster" data-v="${b.id}"><img src="${sprite(monsterArt(b))}" alt="">
     <span class="grow"><b>${esc(b.name)}</b><small>${b.rally ? 'Kraken rally' : 'Leviathan'} · Lv ${b.level} · ⚔ ${fmtNum(monsterPower(b))}</small></span><span class="hunt-cost">⚡${b.stamina}</span></button>`).join('');
   const t = ui.selectedTile ? tileById(w, ui.selectedTile) : null;
@@ -560,22 +570,26 @@ export function mapView(s: GameState, ui: UiState): string {
   const pickedMonster = ui.selectedTile?.startsWith('monster:') ? SEA_MONSTERS.find((b) => b.id === ui.selectedTile!.split(':')[1]) : undefined;
   const pickedNode = ui.selectedTile?.startsWith('node:') ? nodeById(s, ui.selectedTile.slice(5)) : undefined;
   const pickedSpot = parseSpot(ui.selectedTile);
+  const pickedDome = ui.selectedTile?.startsWith('wd:') ? Wd.domeById(s, ui.selectedTile.slice(3)) : undefined;
+  const pickedReal = ui.selectedTile?.startsWith('rd:') ? s.sector?.domes.find((d) => `rd:${d.id}` === ui.selectedTile) : undefined;
   let detail = '';
-  if (pickedIntel) detail = intelDetail(s, ui, pickedIntel);
+  if (pickedReal) detail = `<div class="card"><h3>${pickedReal.tag ? `[${esc(pickedReal.tag)}] ` : ''}${esc(pickedReal.name)}</h3><dl class="kv"><dt>Coordinates</dt><dd>(${pickedReal.X}, ${pickedReal.Y})</dd><dt>Commander</dt><dd>Another commander's dome</dd></dl><p class="meta">Scout or raid commanders from the Raids screen.</p><button class="btn sm ghost" data-act="tab" data-v="raids">Open Raids</button></div>`;
+  else if (pickedDome) detail = wardenDomeCard(s, ui, pickedDome);
+  else if (pickedIntel) detail = intelDetail(s, ui, pickedIntel);
   else if (pickedMonster) detail = monsterDetail(s, ui, pickedMonster, ui.selectedTile!.split(':')[2]);
   else if (pickedNode) detail = nodeDetail(s, ui, pickedNode.id);
-  else if (pickedSpot) detail = spotCard(s, pickedSpot.X, pickedSpot.Y);
+  else if (pickedSpot) detail = spotCard(s, pickedSpot.X, pickedSpot.Y, ui.relocating);
   else if (t?.kind === 'citadel') detail = citadelDrawer(s, ui);
   else if (t) {
     const at = toCoord(tilePos(t).x, tilePos(t).y);
     const tv = t.kind === 'rival' ? G.tileVeil(s, t) : null;
     const chk = tv ? { ok: false, reason: G.VEIL_BOUNCE } : canAttackTile(w, t);
     const owner = t.owner === 'player' ? `[${tagOf('player')}] ${s.covenant?.id ? s.covenant.name : w.playerAlliance.name}` : t.owner === 'neutral' ? 'Feral garrison' : `[${w.alliances.find((a) => a.id === t.owner)!.tag}]`;
-    detail = `<div class="card"><h3>${esc(t.name)}${t.level ? ` · Lv ${t.level}` : ''}</h3>${t.kind === 'home' ? lordTitleHtml(s) : ''}<dl class="kv"><dt>Coordinates</dt><dd>(${at.X}, ${at.Y})</dd><dt>Holder</dt><dd>${esc(owner)}</dd>
-      ${t.kind === 'home' ? `<dt>Dome</dt><dd>${esc(E.domeTier(s).name)}</dd><dt>Skin</dt><dd>${esc(skin?.name ?? 'Standard')}</dd>` : `<dt>Garrison</dt><dd>${squadSize(t.garrison)} · ⚔ ${fmtNum(armyPower(t.garrison, { tier: t.garrisonTier, attackPct: 0, defensePct: 0, hpPct: 0 }))}</dd>`}
+    detail = `<div class="card">${t.kind === 'home' ? `<h3 class="home-h">${nameplateHtml(s)}<button class="btn sm ghost" data-act="profile">Customize</button></h3>${Wd.isPredator(s) ? `<p class="wd-state pred">${predatorIcon}<span><b>${Wd.PREDATOR_TITLE}</b><small>You raided far weaker domes three times in 72 hours. Wardens hunt you harder until the flag fades.</small></span></p>` : ''}` : `<h3>${esc(t.name)}${t.level ? ` · Lv ${t.level}` : ''}</h3>`}${t.kind === 'home' ? lordTitleHtml(s) : ''}<dl class="kv"><dt>Coordinates</dt><dd>(${at.X}, ${at.Y})</dd><dt>Holder</dt><dd>${esc(owner)}</dd>
+      ${t.kind === 'home' ? `<dt>Commander</dt><dd>${esc(s.commander)}</dd><dt>Dome</dt><dd>${esc(E.domeTier(s).name)}</dd><dt>Skin</dt><dd>${esc(skin?.name ?? 'Standard')}</dd>` : `<dt>Garrison</dt><dd>${squadSize(t.garrison)} · ⚔ ${fmtNum(armyPower(t.garrison, { tier: t.garrisonTier, attackPct: 0, defensePct: 0, hpPct: 0 }))}</dd>`}
       ${RESOURCE_IDS.filter((r) => t.income[r]).map((r) => `<dt>${RESOURCES[r].short}</dt><dd>+${fmtNum(t.income[r]!)}/h</dd>`).join('')}</dl>${tv ? veilRivalRow(s, tv.until) : ''}</div>
       ${t.kind === 'home' ? breachHomeCard(s) : ''}${t.kind === 'home' ? veilHomeCard(s) : ''}
-      ${t.kind === 'home' ? `<div class="card mt"><h3>Teleport your dome</h3><p class="meta">Tap any open seabed (or tap the coordinate chip and enter X, Y) to teleport to that exact spot, or jump somewhere random. Staging on the Dead Zone round The Sunken Citadel costs far less.</p><button class="btn sm ghost" data-act="relocate" data-v="">Random relocation · ${V.RELOCATE_RANDOM_GEMS} <i class="cry" aria-hidden="true"></i></button> <button class="btn sm ghost" data-act="gocitadel">View the Citadel</button></div>` : ''}
+      ${t.kind === 'home' ? teleportCard(s, ui.relocating) : ''}
       ${t.kind === 'home' || t.kind === 'trench' ? '' : `<div class="card mt">${marchComposer(s, ui, { act: 'attacktile', target: t.id, reason: chk.ok ? undefined : chk.reason, charge: A.ASSAULT_CHARGE, travel: travelSeconds(w, t), label: '⚔ Assault' })}</div>`}`;
   }
   const close = `<button class="bs-close" data-act="seltile" data-v="" aria-label="Close">✕</button>`;
@@ -593,7 +607,7 @@ export function mapView(s: GameState, ui: UiState): string {
       <button class="city-btn" data-act="reports" title="Combat reports"><span aria-hidden="true">📜</span><small>Reports</small>${unread ? `<i class="dot">${unread > 9 ? '9+' : unread}</i>` : ''}</button>
       <button class="city-btn" data-act="tab" data-v="raids" title="Raid other commanders"><span aria-hidden="true">🗡</span><small>Raids</small></button>
     </div>
-    ${tileSheet}${panels}
+    ${placeBar}${tileSheet}${panels}
   </div>`;
 }
 
@@ -668,6 +682,12 @@ function skuCard(s: GameState, sku: Sku, store: StoreService) {
     <button class="btn ${sku.price.kind !== 'real' ? 'glow' : ''}" data-act="buy" data-v="${sku.sku}" ${rem > 0 ? '' : 'disabled'}>${priceHtml(store.displayPrice(sku))}</button></div>`;
 }
 
+/** Links to the legal pages (static files in public/legal). They open outside the game so play is not interrupted. */
+export function legalLinks(lead = ''): string {
+  const a = (file: string, label: string) => `<a href="/legal/${file}" target="_blank" rel="noopener">${label}</a>`;
+  return `<p class="legal-links">${lead ? `<span>${lead}</span> ` : ''}${a('terms.html', 'Terms of Service')} · ${a('purchases.html', 'Purchases and Refunds')} · ${a('privacy.html', 'Privacy Policy')} · ${a('conduct.html', 'Community Rules')}</p>`;
+}
+
 export function storeView(s: GameState, ui: UiState, store: StoreService): string {
   const lvl = vipLevel(s.vipPoints), perks = vipPerks(s), nxt = nextVipTier(s.vipPoints);
   const cats: { id: StoreCategory | 'all'; n: string }[] = [
@@ -689,12 +709,12 @@ export function storeView(s: GameState, ui: UiState, store: StoreService): strin
     <div class="pass-track mt">${PASS_TRACK.map((p) => { const r = pl >= p.level, cf = s.seasonPass.claimedFree.includes(p.level), cp = s.seasonPass.claimedPremium.includes(p.level); const skin = p.premium.some((g) => g.type === 'skin');
       return `<div class="pass-lv ${r ? 'reached' : ''} ${skin ? 'skin' : ''}"><b>Lv ${p.level}</b><span>${p.free.map(grantLabel).join(', ')}</span><button class="btn sm ghost" data-act="passclaim" data-v="${p.level}" data-track="free" ${r && !cf ? '' : 'disabled'}>${cf ? '✓' : 'Free'}</button>
         <span class="prem">${p.premium.map(grantLabel).join(', ')}</span><button class="btn sm" data-act="passclaim" data-v="${p.level}" data-track="premium" ${r && !cp && s.seasonPass.premium ? '' : 'disabled'}>${cp ? '✓' : s.seasonPass.premium ? 'Claim' : 'Locked'}</button></div>`; }).join('')}</div></div>` : '';
-  const skins = show('skins') ? `<h3 class="sect">Dome Skins · visible in base & on the world map</h3><div class="grid">${DOME_SKINS.map((sk) => {
+  const skins = show('skins') ? `<h3 class="sect">Dome Skins · visible in base & on the world map</h3><div class="grid">${DOME_SKINS.filter((sk) => sk.source !== 'exclusive' || s.skins.owned.includes(sk.id)).map((sk) => {
     const owned = s.skins.owned.includes(sk.id), eq = s.skins.equipped === sk.id;
     const pal = { ...E.domeTier(s).palette, ...(sk.palette ?? {}) };
     const sw = `<div class="swatch" style="--f:${pal.frame};--fh:${pal.frameHi};--g:${pal.glass};--l:${pal.light}"><span></span></div>`;
     const cta = owned ? `<button class="btn sm ${eq ? 'ghost' : 'glow'}" data-act="equipskin" data-v="${sk.id}" ${eq ? 'disabled' : ''}>${eq ? 'Equipped' : 'Equip'}</button>`
-      : sk.source === 'pass' ? '<span class="meta">Season Relic Pass reward</span>' : sk.sku ? `<button class="btn sm" data-act="buy" data-v="${sk.sku}">${store.displayPrice(store.listOffers(s).find((x) => x.sku === sk.sku) ?? ({ price: { kind: 'free' } } as Sku))}</button>` : '';
+      : sk.source === 'pass' ? '<span class="meta">Season Relic Pass reward</span>' : sk.source === 'crystals' && sk.gems ? `<button class="btn sm" data-act="skinunlock" data-v="${sk.id}" ${s.gems < sk.gems ? 'disabled' : ''}>${CRY}${fmtNum(sk.gems)}</button>` : sk.sku ? `<button class="btn sm" data-act="buy" data-v="${sk.sku}">${store.displayPrice(store.listOffers(s).find((x) => x.sku === sk.sku) ?? ({ price: { kind: 'free' } } as Sku))}</button>` : '';
     return `<div class="tile-card skin">${sw}<h4>${esc(sk.name)}</h4><div class="meta">${esc(sk.description)}</div>${sk.bonus ? `<div class="meta">${esc(sk.bonus)}</div>` : ''}${cta}</div>`;
   }).join('')}</div>` : '';
   return pane(ui, `Abyssal Exchange`, `Mock payment provider — no real charges. Real-money purchases grant VIP points (100/USD).${paidRandomAllowed(s.compliance) ? '' : ' Randomized paid items are hidden in your region.'}`, `
@@ -703,7 +723,8 @@ export function storeView(s: GameState, ui: UiState, store: StoreService): strin
     ${show('vip') || show('monthly') ? `<div class="two-col">${show('vip') ? vipCard : ''}<div>${show('monthly') ? cards : ''}</div></div>` : ''}
     ${show('veils') ? veilStore(s, store) : ''}
     <div class="grid mt">${skus.map((x) => skuCard(s, x, store)).join('') || ''}</div>
-    ${pass}${skins}`);
+    ${pass}${skins}
+    ${legalLinks('Purchases are final once delivered, except where the law or your app store gives you a refund right. Crystals and items have no cash value.')}`);
 }
 
 // ---------------- Modals ----------------
@@ -725,16 +746,17 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'reportview') { const r = s.reports?.find((x) => x.id === m.id); body = r ? reportView(s, r) : reportsList(s); }
   else if (m.kind === 'playback') { const r = s.reports?.find((x) => x.id === m.id); body = r ? playbackModal(s, r, m.round, m.speed) : ''; }
   else if (m.kind === 'vanguard') body = vanguardModal(s);
-  else if (m.kind === 'intro') body = `<div class="intro"><span class="intro-core" style="${artThumb('p_obelisk')}" aria-hidden="true"></span><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big glow" data-act="closemodal">${t('intro.begin')}</button></div>`;
+  else if (m.kind === 'intro') body = `<div class="intro"><span class="intro-core" style="${artThumb('p_obelisk')}" aria-hidden="true"></span><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big glow" data-act="closemodal">${t('intro.begin')}</button>${legalLinks('By playing you agree to our')}</div>`;
   else if (m.kind === 'settings') {
     const a = audioPrefs();
     const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;
     body = `<h2>${t('settings.title')}</h2>${profileCard(s)}
       ${tog('sfx', a.sfx, t('settings.sfx'))}${tog('music', a.music, t('settings.music'))}${tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
-      <label class="toggle"><span><b>Commander name</b><small>3–16 letters or numbers</small></span><input class="txt" data-input="f-rename" maxlength="16" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>
+      <label class="toggle"><span><b>Commander name</b><small>${Pf.NAME_MIN}–${Pf.NAME_MAX} letters or numbers</small></span><input class="txt" data-input="f-rename" maxlength="${Pf.NAME_MAX}" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>
       <label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${LANGS.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>
       <div class="mt">${m.canInstall ? `<button class="btn glow" data-act="install">${t('settings.install')}</button>` : `<p class="meta">${t('settings.installed')}</p>`}</div>
-      <p class="meta mt">Region: ${esc(s.compliance.region)} · Pop-up cap ${s.compliance.popupDailyCap}/day · Save v${s.version}</p>`;
+      <p class="meta mt">Region: ${esc(s.compliance.region)} · Pop-up cap ${s.compliance.popupDailyCap}/day · Save v${s.version}${ui.net?.userId ? ` · Player ID ${esc(ui.net.userId)}` : ''}</p>
+      ${legalLinks()}`;
   }
   else if (m.kind === 'gear') body = gearModal(s, m.heroId, m.slot);
   else if (m.kind === 'battery') body = batteryModal(s);
@@ -744,6 +766,9 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'veilshatter') body = veilShatterModal();
   else if (m.kind === 'breach') body = breachModal(s);
   else if (m.kind === 'breachnotice') body = breachNoticeModal(s);
+  else if (m.kind === 'profile') body = profileModal(s, ui);
+  else if (m.kind === 'enforcer') body = enforcerModal(s, ui.net?.userId ?? null);
+  else if (m.kind === 'enforcerkey') body = enforcerKeyModal(ui);
   else if (m.kind === 'odds') body = `<h2>Published Odds</h2><table class="board"><tr><td></td><td>Rare</td><td>Epic</td><td>Mythic</td><td>Pity</td></tr>
     ${(['silver', 'gold'] as const).map((k) => `<tr><td>${k} key</td><td>${(KEY_ODDS[k].rare * 100).toFixed(1)}%</td><td>${(KEY_ODDS[k].epic * 100).toFixed(1)}%</td><td>${(KEY_ODDS[k].mythic * 100).toFixed(1)}%</td><td>${k === 'silver' ? `Epic every ${PITY.silverEpic}` : `Mythic by ${PITY.goldMythic}`}</td></tr>`).join('')}</table>
     <p class="meta mt">Heroes within a rarity are equally likely. Duplicates convert to shards.</p>`;
@@ -769,7 +794,7 @@ export function raidsView(s: GameState, ui: UiState): string {
     const sc = V.isScouted(s, t.id);
     const ep = armyPower(t.squad, t.defense);
     return `<button class="hero-card target ${sel?.id === t.id ? 'sel' : ''}" data-act="seltarget" data-v="${t.id}"><div class="tgt-dome t${Math.min(5, Math.ceil(t.obelisk / 5.5))}"></div>
-      <div class="grow"><b>${esc(t.name)}</b> <span class="meta">[${t.covenant}]</span><div class="meta">Magma Core Lv ${t.obelisk} · ${fmtTime(E.marchTravel(s, V.raidTravelSeconds(s, t)))} away</div>
+      <div class="grow"><b>${esc(t.name)}</b> <span class="meta">[${t.covenant}]</span>${Wd.isRogue(s, t.name) ? `<span class="rogue-tag">${predatorIcon}Rogue</span>` : ''}<div class="meta">Magma Core Lv ${t.obelisk} · ${fmtTime(E.marchTravel(s, V.raidTravelSeconds(s, t)))} away</div>
       <div class="meta">${t.veiled ? `<span class="gv-tag">${veilIcon()}Ghost Veil · ${veilTimer(s, t.veilUntil)}</span>` : sc ? `⚔ ${fmtNum(ep)} · loot ~${fmtNum(RESOURCE_IDS.reduce((a, r) => a + (t.loot[r] ?? 0), 0) * V.RAID_LOOT_PCT * 2)}` : '❔ Unscouted'}</div></div></button>`;
   }).join('') || '<p class="meta">No commanders in range.</p>';
   let detail = '<div class="card"><h3>Pick a target</h3><p class="meta">Scout first: raiding blind is how armies die.</p></div>';
@@ -777,6 +802,7 @@ export function raidsView(s: GameState, ui: UiState): string {
     const sc = V.isScouted(s, sel.id);
     detail = `<div class="card"><h3>${esc(sel.name)} [${sel.covenant}]</h3><dl class="kv"><dt>Magma Core</dt><dd>Lv ${sel.obelisk} · ${esc(domeName(sel.obelisk))}</dd>
       <dt>Commander power</dt><dd>${fmtNum(sel.power)}</dd>
+      ${Wd.isBullying(A.totalPower(s), sel.power) ? `<dt>Far weaker dome</dt><dd class="wd-weak">Plunder cut to ${Math.round(Wd.lootScale(A.totalPower(s), sel.power) * 100)}% · counts toward ${Wd.PREDATOR_TITLE}</dd>` : ''}
       ${sc ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${sel.squad[c]} ${c}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(armyPower(sel.squad, sel.defense))}</dd>
         ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum((sel.loot[r] ?? 0) * V.RAID_LOOT_PCT * 2)}</dd>`).join('')}` : '<dt>Garrison</dt><dd>Unknown</dd>'}</dl>
       ${sel.veiled ? veilRivalRow(s, sel.veilUntil) : `<div class="row-flex mt">${costHtml(s, V.scoutCost(s))}<button class="btn sm ghost" data-act="scout" data-v="${sel.id}">📡 Scout</button></div>`}</div>

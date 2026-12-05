@@ -2,6 +2,7 @@
  * Raids between real players. The game server loads both saves and calls these functions; they reuse the same
  * battle, loot, Ghost Veil and history rules as raids on simulated rivals (pvp.ts), so balance stays in one place.
  */
+import { isBullying, lootScale, noteRogue, recordStrike } from './warden';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
 import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops';
 import { maybeTrigger } from '../monetization/offers';
@@ -152,7 +153,10 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
     const avail = realLootable(def);
     const total = RESOURCE_IDS.reduce((a, r) => a + (avail[r] ?? 0), 0);
     const ratio = total > 0 ? Math.min(1, carry / total) : 0;
-    for (const r of RESOURCE_IDS) { loot[r] = Math.floor((avail[r] ?? 0) * ratio); def.resources[r] -= loot[r]!; carry -= loot[r]!; }
+    // Anti-bully: more than 2.5x the defender's power means a fraction of the plunder and a predator strike.
+    const pa = totalPower(att), pd = totalPower(def), k = lootScale(pa, pd);
+    if (isBullying(pa, pd)) { recordStrike(att); noteRogue(def, attName); }
+    for (const r of RESOURCE_IDS) { loot[r] = Math.floor((avail[r] ?? 0) * ratio * k); def.resources[r] -= loot[r]!; carry -= loot[r]!; }
     m.loot = [{ type: 'resources', bag: loot }];
     // No Ghost Veil stood in the way, so the defender's hull is breached: it burns for 30 minutes (core/breach.ts).
     igniteBreach(def, attName);

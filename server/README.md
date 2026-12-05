@@ -180,3 +180,9 @@ Open the admin console (see above), then go to **Storage**:
 
 **Not done yet** (next steps once players arrive): live Covenant help and rallies between real members (still simulated),
 push notifications from the server, and account linking (email/Apple/Google sign-in so players keep progress across devices).
+
+## Owner tools
+
+Set `OWNER_USER_IDS` (comma-separated Nakama user ids) in the server environment (`start.sh` and
+`docker-compose.yml` pass it through). The server marks those accounts `isDeveloperOwner` on every request and clears
+the flag for everyone else, so the `enforcer` grant command works only for them whatever a client sends.

@@ -3,6 +3,7 @@
  * and shatter prompts, the dome-popup status card and the store packs. Rules are in core/veil.ts; the map dome is
  * ui/veilfx.ts.
  */
+import { nameplateHtml } from './profile';
 import type { GameState } from '../core/state';
 import { CITADEL_NAME } from '../core/world';
 import {
@@ -60,7 +61,7 @@ function itemCard(s: GameState, d: VeilDef, store: StoreService): string {
 
 /** The Ghost Veil inventory: status, the six tiers, and the way to the store packs. */
 export function veilModal(s: GameState, store: StoreService): string {
-  return `<h2 class="gv-title">${veilIcon()}Ghost Veil</h2>${veilStatus(s)}
+  return `<h2 class="gv-title">${veilIcon()}Ghost Veil</h2><p class="gv-owner">${nameplateHtml(s)}</p>${veilStatus(s)}
     <h3 class="sect">Inventory</h3><div class="gv-grid">${VEIL_TIERS.map((t) => itemCard(s, VEILS[t], store)).join('')}</div>
     <p class="meta gv-foot">Raising a Ghost Veil replaces the one that is up: its timer is overwritten, not extended.</p>
     <h3 class="sect">Rules of the veil</h3>${RULES}

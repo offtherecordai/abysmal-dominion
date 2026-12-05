@@ -20,7 +20,7 @@ import { nextRandom } from './rng';
 import { rehomeMonsters } from './spawns';
 import { HOUR, MIN, log, type GameState } from './state';
 import { RESOURCES, type ResourceBag } from '../data/resources';
-import { veiled } from './veil';
+import { RECOVERY_VEIL_MIN, recoveryVeil, veiled } from './veil';
 import { homeTile, type Tile } from './world';
 
 /** How long a breach burns. */
@@ -143,10 +143,16 @@ export function repairHull(s: GameState): BreachResult {
 /** Random open water on Ring 3 or Ring 4. */
 function landingSpot(s: GameState): { X: number; Y: number } | null {
   const fits = (X: number, Y: number) => { const p = fromCoord(X, Y); return FORCED_TELEPORT_RINGS.includes(ringAt(p.x, p.y)) && landingCheck(s, X, Y).ok; };
+  // The Outer Shelf (Ring 4) first: the safest water. The first fit on Ring 3 is kept in case the shelf is crowded.
+  let inner: { X: number; Y: number } | null = null;
   for (let i = 0; i < 240; i++) {
     const X = Math.floor(nextRandom(s) * GRID), Y = Math.floor(nextRandom(s) * GRID);
-    if (fits(X, Y)) return { X, Y };
+    if (!fits(X, Y)) continue;
+    const p = fromCoord(X, Y);
+    if (ringAt(p.x, p.y) === 4) return { X, Y };
+    inner ??= { X, Y };
   }
+  if (inner) return inner;
   // Crowded water: sweep the outer rings from a random corner.
   const ox = Math.floor(nextRandom(s) * 7), oy = Math.floor(nextRandom(s) * 7);
   for (let Y = oy; Y < GRID; Y += 7) for (let X = ox; X < GRID; X += 7) if (fits(X, Y)) return { X, Y };
@@ -174,8 +180,10 @@ export function forcedTeleport(s: GameState): { X: number; Y: number } | null {
   if (s.pvp.realIncoming) s.pvp.realIncoming = [];
   s.breach.movedAt = s.now;
   const ring = ringAt(at.x, at.y), place = `Ring ${ring} · ${RING_NAME[ring]}`;
+  // Recovery grace: nobody can camp on the new coordinate and zero the dome again straight away.
+  recoveryVeil(s);
   s.breach.notice = { at: s.now, from, to, place };
-  log(s, `⚠ Hull integrity reached 0: your dome was force-teleported from (${from.X}, ${from.Y}) to (${to.X}, ${to.Y}) · ${place}.${lost ? ` ${lost} hostile fleet${lost === 1 ? '' : 's'} lost your trail.` : ''}`);
+  log(s, `⚠ Hull integrity reached 0: your dome was force-teleported from (${from.X}, ${from.Y}) to (${to.X}, ${to.Y}) · ${place}.${lost ? ` ${lost} hostile fleet${lost === 1 ? '' : 's'} lost your trail.` : ''} A ${RECOVERY_VEIL_MIN}-minute Recovery Ghost Veil covers the new site.`);
   return to;
 }
 

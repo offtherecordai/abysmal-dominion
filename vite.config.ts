@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
@@ -16,7 +17,10 @@ export default defineConfig(() => {
     if (key) process.env.VITE_SERVER_KEY = key;
   }
   const nakama = process.env.NAKAMA_DEV_URL ?? 'http://127.0.0.1:7350';
+  // Owner tools: only the hash of VITE_DEV_KEY goes into the bundle (utils/devEnforcer.ts compares against it).
+  const devKey = (process.env.VITE_DEV_KEY ?? '').trim();
   return {
+    define: { __DEV_KEY_HASH__: JSON.stringify(devKey ? createHash('sha256').update(devKey).digest('hex') : '') },
     server: { proxy: { '/v2': { target: nakama, changeOrigin: true } } },
     preview: { proxy: { '/v2': { target: nakama, changeOrigin: true } } },
   };

@@ -11,6 +11,8 @@ import { deserialize } from '../../src/core/save';
 import { log, newGame, type GameState } from '../../src/core/state';
 import { dropOrphanIncoming, resolveRealRaid } from '../../src/core/realpvp';
 import { advance } from '../../src/core/tick';
+import { domeOverlapped, settleOverlap } from '../../src/core/citadel';
+import { broadcastMove, coordOf, readRegistry, registerDome, registryWrite, stampSector, trimSector } from './sectors';
 import { deliverPaid, minorSpendCapHit, planPaid, type PaidPlan } from '../../src/monetization/store';
 import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/liveops';
 
@@ -116,20 +118,45 @@ export function settleRaids(tx: Tx) {
   for (const o of tx.others.values()) advance(o.state, tx.now);
 }
 
+/** The account ids the server treats as the game's owner (OWNER_USER_IDS, comma separated). */
+export const ownerIds = (ctx: nkruntime.Context) => String((ctx.env ?? {}).OWNER_USER_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+export function stampOwner(s: GameState, ctx: nkruntime.Context) {
+  const owner = !!ctx.userId && ownerIds(ctx).includes(ctx.userId);
+  s.isDeveloperOwner = owner;
+  if (!owner && s.enforcer) s.enforcer.overdrive = false;
+}
+
+/** What a request needs to know about other commanders' domes before its commands run. */
+export interface SectorWant { points?: { X: number; Y: number }[]; all?: boolean }
+
 /** Load → settle raids → mutate → save (atomically, with all touched saves), retrying when requests race. */
-export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: () => number, fn: (s: GameState, tx: Tx) => T, logger?: nkruntime.Logger): { state: GameState; out: T } {
+export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: () => number, fn: (s: GameState, tx: Tx) => T, logger?: nkruntime.Logger, want: SectorWant = {}): { state: GameState; out: T } {
   if (!ctx.userId) throw new GameError('Sign in first', PERMISSION);
   for (let attempt = 0; ; attempt++) {
     const t = now();
     const tx = new Tx(nk, ctx.userId, loadState(nk, ctx.userId, t)!, t);
+    // Owner tools: only accounts listed in OWNER_USER_IDS carry the flag, whatever the stored save says.
+    stampOwner(tx.state, ctx);
+    // Other commanders' domes: the placement rule the commands run reads them from the state, so a teleport
+    // cannot land on one. A dome that is new to the registry is checked against every dome.
+    const reg = readRegistry(nk), before = coordOf(tx.state), isNew = !reg.domes[ctx.userId];
+    stampSector(tx.state, reg, ctx.userId, t, { points: want.points, all: want.all || isNew });
+    if (isNew) settleOverlap(tx.state);
     settleRaids(tx);
     const out = fn(tx.state, tx);
+    // A move nobody validated (a forced teleport while the clock advanced) must not leave two domes on one spot.
+    const after = coordOf(tx.state);
+    if (!isNew && (after.X !== before.X || after.Y !== before.Y) && domeOverlapped(tx.state)) { stampSector(tx.state, reg, ctx.userId, t, { all: true }); settleOverlap(tx.state); }
+    const r = registerDome(reg, ctx.userId, tx.state, t);
+    trimSector(tx.state, reg, ctx.userId, t);
     try {
-      nk.storageWrite([writeReq(ctx.userId, tx.me), ...[...tx.others].map(([id, l]) => writeReq(id, l))]);
+      // The registry goes in the same atomic, version-checked write: two domes racing for one spot cannot both win.
+      nk.storageWrite([writeReq(ctx.userId, tx.me), ...[...tx.others].map(([id, l]) => writeReq(id, l)), ...(r.changed ? [registryWrite(reg)] : [])]);
     } catch (e) {
       if (attempt < 3) continue;
       throw new GameError('Your game was busy — try again', ABORTED);
     }
+    if (r.move) broadcastMove(nk, reg, ctx.userId, r.move, logger);
     publishScores(nk, ctx.userId, tx.state, logger);
     for (const [id, l] of tx.others) publishScores(nk, id, l.state, logger);
     return { state: tx.state, out };
@@ -147,7 +174,13 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
   const req = parse<{ cmds?: Command[] }>(payload);
   if (!Array.isArray(req.cmds)) throw new GameError('cmds must be an array');
   if (req.cmds.length > MAX_COMMANDS) throw new GameError(`At most ${MAX_COMMANDS} commands per request`);
-  const { state, out } = transact(nk, ctx, now, (s) => req.cmds!.map((c) => runCommand(s, c)), logger);
+  // Teleports are validated against other commanders' domes: near the chosen coordinate, or everywhere for a random jump.
+  const want: SectorWant = { points: [], all: false };
+  for (const c of req.cmds) {
+    if (c?.t === 'relocate') want.all = true;
+    if (c?.t === 'teleport' && Array.isArray(c.a) && Number.isInteger(c.a[0]) && Number.isInteger(c.a[1])) want.points!.push({ X: c.a[0] as number, Y: c.a[1] as number });
+  }
+  const { state, out } = transact(nk, ctx, now, (s) => req.cmds!.map((c) => runCommand(s, c)), logger, want);
   return { state, serverNow: state.now, results: out };
 }
 

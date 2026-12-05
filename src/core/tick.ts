@@ -20,6 +20,7 @@ import { applyGrants } from './grants';
 import { advanceTutorial, award, passXp, rolloverDaily } from './progress';
 import { nextRandom } from './rng';
 import { log, type GameState, type March } from './state';
+import { resolveDomeMarch, tickWarden } from './warden';
 import { ownedVents, tileById } from './world';
 import { BATTLE_NAME, CITADEL_NAME, occupyCitadel, reinforceCitadel, tickCitadel } from './citadel';
 
@@ -52,6 +53,7 @@ export function advance(state: GameState, now: number): number {
   refreshGather(state);
   refreshMonsters(state);
   tickCitadel(state);
+  tickWarden(state);
   tickCovenant(state);
   rolloverDaily(state);
   vipLogin(state);
@@ -166,6 +168,8 @@ function resolveMarch(state: GameState, m: March) {
   if (m.target.type === 'realplayer') return;
   m.resolved = true;
   m.squad = fullSquad(m.squad);
+  // Guard Fleets and strikes on predators (core/warden.ts).
+  if (m.target.type === 'dome') { resolveDomeMarch(state, m); return; }
   const heroIds = m.heroIds ?? (m.heroId ? [m.heroId] : []);
   const mods = armyMods(state, heroIds);
   const lead = heroIds[0] && HERO_BY_ID[heroIds[0]] ? ` under ${HERO_BY_ID[heroIds[0]].name}` : '';

@@ -13,4 +13,5 @@ exec /nakama/nakama --config /nakama/data/local.yml \
   --console.password "$NAKAMA_CONSOLE_PASSWORD" \
   --console.signing_key "$NAKAMA_CONSOLE_SIGNING_KEY" \
   --runtime.env "ALLOW_MOCK_PAYMENTS=$ALLOW_MOCK_PAYMENTS" \
-  --runtime.env "ALLOW_DEV_RESET=$ALLOW_DEV_RESET"
+  --runtime.env "ALLOW_DEV_RESET=$ALLOW_DEV_RESET" \
+  --runtime.env "OWNER_USER_IDS=${OWNER_USER_IDS:-}"

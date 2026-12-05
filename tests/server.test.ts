@@ -55,7 +55,7 @@ describe('server module', () => {
     expect(a.state.now).toBe(T0);
     expect(a.state.rngSeed).not.toBe(b.state.rngSeed);
     expect(seedFor('aaaa-1111')).toBe(seedFor('aaaa-1111'));
-    expect(nk.storage.size).toBe(2);
+    expect(nk.storage.size).toBe(3); // two saves and the shared dome registry
   });
 
   it('advances time with the server clock, not the client', () => {

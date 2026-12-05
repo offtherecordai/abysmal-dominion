@@ -37,6 +37,8 @@ services:
       NAKAMA_CONSOLE_SIGNING_KEY: ${NAKAMA_CONSOLE_SIGNING_KEY:?set NAKAMA_CONSOLE_SIGNING_KEY in .env}
       ALLOW_MOCK_PAYMENTS: ${ALLOW_MOCK_PAYMENTS:-false}
       ALLOW_DEV_RESET: ${ALLOW_DEV_RESET:-false}
+      # Account ids (comma separated) that may use the owner / Enforcer tools. Empty = nobody.
+      OWNER_USER_IDS: ${OWNER_USER_IDS:-}
     volumes:
       - ./build:/nakama/data/modules:ro
       - ./local.yml:/nakama/data/local.yml:ro

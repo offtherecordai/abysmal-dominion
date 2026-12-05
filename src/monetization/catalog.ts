@@ -27,6 +27,8 @@ export type Grant =
   | { type: 'skin'; skinId: string }
   /** Ghost Veil consumables for the inventory (core/veil.ts). */
   | { type: 'veil'; tier: VeilTier; amount: number }
+  /** Dome teleport items (core/citadel.ts). */
+  | { type: 'teleport'; kind: 'random' | 'exact'; amount: number }
   /** Legacy: hours of dome protection from before the Ghost Veil. Granted as the matching Ghost Veil item; new content uses `veil`. */
   | { type: 'shield'; hours: number };
 

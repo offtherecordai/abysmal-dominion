@@ -1,9 +1,13 @@
+import { totalPower } from '../src/core/actions';
+import { lootScale } from '../src/core/warden';
 import { describe, expect, it } from 'vitest';
 import { newGame, HOUR, DAY, MIN } from '../src/core/state';
 import { advance } from '../src/core/tick';
 import * as V from '../src/core/pvp';
 import { addWounded, hospitalCap, vaultProtected } from '../src/core/economy';
 import { homeTile } from '../src/core/world';
+import { tilePos } from '../src/core/mapgeo';
+import { runCommand } from '../src/core/commands';
 import { StoreService } from '../src/monetization/store';
 import { VEIL_BOUNCE, VEIL_CONFIRM, useVeil, veiled } from '../src/core/veil';
 
@@ -90,10 +94,12 @@ describe('being raided', () => {
     s.pvp.nextIncomingAt = s.now + 20 * MIN;
     advance(s, s.now + 6 * MIN);
     expect(s.pvp.incoming).not.toBeNull();
+    // Anti-bully: the plunder shrinks when the attacker is more than 2.5x the defender's power.
+    const k = lootScale(s.pvp.incoming!.power ?? 0, totalPower(s));
     advance(s, s.pvp.incoming!.arriveAt + 1000);
     const h = s.pvp.history[0];
     expect(h).toMatchObject({ dir: 'in', won: false });
-    expect(h.loot.obsidian).toBe(Math.floor(10000 * V.RAID_LOOT_PCT));
+    expect(h.loot.obsidian).toBe(Math.floor(10000 * V.RAID_LOOT_PCT * k));
     expect(s.resources.obsidian).toBeGreaterThanOrEqual(vaultProtected(s));
     expect(veiled(s)).toBe(true);
     expect(s.pvp.veilKind).toBe('emergency');
@@ -103,11 +109,13 @@ describe('being raided', () => {
     s.pvp.nextIncomingAt = s.now + 10 * MIN;
     advance(s, s.now + MIN);
     expect(s.pvp.incoming).not.toBeNull();
-    const before = homeTile(s.world).id;
-    expect(V.relocate(s).ok).toBe(true);
-    expect(homeTile(s.world).id).not.toBe(before);
+    const before = tilePos(homeTile(s.world)), had = s.teleports.random, gems = s.gems;
+    expect(runCommand(s, { t: 'relocate', a: [] }).ok).toBe(true);
+    const after = tilePos(homeTile(s.world));
+    expect(after.x !== before.x || after.y !== before.y).toBe(true);
     expect(s.pvp.incoming).toBeNull();
-    expect(s.gems).toBe(5000 - V.RELOCATE_RANDOM_GEMS);
+    // A Random Teleport item is spent, not Crystals.
+    expect(s.teleports.random).toBe(had - 1); expect(s.gems).toBe(gems);
   });
 });
 

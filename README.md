@@ -248,7 +248,68 @@ The seabed under the Trench Map is a single picture of the whole world, built fr
 | **Renderer** | `ui/terrain.ts`, `.sea-terrain` in `ui/styles.css` | `terrainHtml()` places the layer in world units as the first child of `.sea-world`, so it moves with the camera like everything else. The quarters are always in the page. `syncTerrain()` runs on every camera change: it loads the sharp tiles in view plus a margin and lets go of the ones left far behind. The zoomed-out World Map shows the quarters only. |
 | **Overlays** | `ui/seamap.ts` `DARK_A` / `DARK_VAR`, `.sea-mist` and the vignette in `ui/styles.css` | The depth fog, drifting mist and vignette are thin, so the sand on screen keeps the reference's colour and light. |
 
+**One layer.** Everything in the world (seabed, depth rings and labels, domes, pins, fog, routes, fleets) is a child of `.sea-world`, which the camera moves with a single `translate3d() scale()` (`camTransform` in `ui/seamap.ts`). `will-change: transform` is deliberately not set on it: with it the browser keeps the whole 3000 × 3000 world rastered at full size on the zoomed-out World Map, and phones drop tiles (blank bands across the map and HUD). `clampCam` keeps the view inside the painted seabed.
+
 **Rebuilding.** `python3 tools/trench-terrain.py assets/art/2135.png public/terrain` (Python with Pillow, numpy, scipy and OpenCV; about three minutes). `TERRAIN_REGION=x0,y0,x1,y1` builds only part of the master while tuning, and `--tiles master.png out_dir` cuts tiles again from a saved master. If the geometry changes, update `TERRAIN` in `src/ui/terrain.ts` to match `terrain.json`; `tests/terrain.test.ts` compares the two and checks that every tile exists.
+
+## Commander Profile, owner tools and the anti-bully rules
+
+**Commander Profile** (`src/core/profile.ts`, `src/data/cosmetics.ts`, `src/ui/profile.ts`). Tap the Power badge (top
+left), or Customize on your dome's map card. Commander and dome names are 3 to 18 clean characters, changed any time
+(`rename`, `domename` commands) and kept in `commander` / `domeName`. Nameplate frames (Standard Steel, Cobalt Trench,
+Bioluminescent Cyan, Abyssal Sovereign Violet, the exclusive Warden Crest) wrap `[TAG] Dome Name` on the Trench Map
+pin, the profile, the Ghost Veil menu and Battle Logs. Dome skins (Abyssal Citadel, Leviathan Bastion, Void Spire, the
+exclusive Warden Aegis) recolour the dome inside your Dominion and tint the map dome with a drawn crest.
+
+**Owner tools** (`src/utils/devEnforcer.ts`, `src/core/enforcer.ts`). Never on a player's HUD. They open in a dev
+build, for a save marked `isDeveloperOwner`, or by tapping the crest on the Commander Profile seven times and entering
+the owner key. Build with `VITE_DEV_KEY=<key>` to enable that trigger: only the key's SHA-256 goes in the bundle
+(`vite.config.ts`), never the key, and a build without it has no trigger. Online, the game server decides: set
+`OWNER_USER_IDS` (comma-separated account ids; the panel shows yours) and the server stamps the owner flag itself on
+every request, so the `enforcer` command is refused for everyone else. Grants: all frames and skins, capped
+resources, +10 of every Ghost Veil tier, a maxed Magma Core with full hull and Searchlight, Enforcer Overdrive
+(+400% fleet stats), and test domes (a bully and a small dome) near your own.
+
+**Anti-bully rules** (`src/core/warden.ts`). An attacker more than 2.5x the defender's power is bullying: the plunder
+is scaled by `(2.5 / gap)^2` (floor 10%), and three such raids in 72 hours flag the commander an **Abyssal Predator**
+(pulsing badge on the pin, harder Warden hunts). Raiders that hit you twice are tagged **Rogue**. Smaller allied domes
+sit on the map: post a **Guard Fleet** on one for 8 hours and it meets any raider first with your subs, heroes and
+research (the dome shows a Guarded shield). A small dome that reaches 0% hull is force-teleported to a safe Outer
+Shelf coordinate with a 2-hour grace period; your own forced teleport now prefers the Outer Shelf and raises a
+2-hour Recovery Ghost Veil. Guard Fleets cover the simulated domes; real-player raids use the loot scale and flags.
+
+## Dome teleports (`src/core/citadel.ts`, `src/core/seabed.ts`, `server/src/sectors.ts`)
+
+Two items move the dome; both run through the shared command table, so the same rules decide offline and on the
+server.
+
+- **Random Teleport** (`relocate`): the server (or the save's seeded RNG offline) picks clear seabed outside the Dead
+  Zone and returns the coordinate. **Exact Teleport** (`teleport X Y`): tap **Choose a spot** on the home dome's card,
+  then tap the seabed or type coordinates. The footprint is cyan when the dome fits and red with the reason when it
+  does not.
+- **One rule set** (`landingCheck`): inside the 300 x 300 grid and off its edge, outside the Citadel's core ring, not
+  over the abyss drop-off, and clear of every dome (simulated, allied, staged and real), held vent, ruin, resource
+  node and live monster. The abyss mask (`src/data/trenchMask.ts`) is generated from the terrain art by
+  `tools/trench-mask.py`.
+- **Fleets:** teleporting is refused while any fleet is at sea ("Recall your fleets before teleporting"). Nothing is
+  recalled automatically.
+- **Cost:** one item, spent only after the dome has landed. New commanders start with 2 Random and 1 Exact; more cost
+  200 / 1,500 Crystals (`tpbuy`). Staging on the Dead Zone rim during the Battle Of The Abyss stays a 60-Crystal jump.
+- **Arrival:** monsters re-home around the new position, inbound raids lose the dome, and the Searchlight lights the
+  new water (`revealArrival`).
+- **Online:** real domes are listed in one registry object (`world/domes`). The server stamps the caller's save with
+  the domes near the target before running the command, so a tampered request onto an occupied or blocked coordinate
+  is refused; the registry is written in the same version-checked write as the save. Commanders within 60 cells of the
+  old or new coordinate get notification code 101; the client listens on Nakama's socket (`src/net/socket.ts`) and
+  re-syncs, with a 15-second sync on the map as the fallback. A new commander whose starting coordinate is taken is
+  anchored on free Outer Shelf seabed.
+
+## Legal pages (`public/legal/`, `docs/legal/README.md`)
+
+Terms of Service and EULA, Purchases and Refund Policy, Privacy Policy and Community Rules are static pages served at
+`/legal/`. They are linked from the intro, Settings and the Abyssal Exchange (`legalLinks()` in `src/ui/views.ts`).
+`docs/legal/README.md` lists the blanks to fill, the store-listing fields that need the URLs, and the points for a
+lawyer to review.
 
 ## Layout
 
@@ -268,6 +329,7 @@ The seabed under the Trench Map is a single picture of the whole world, built fr
 
 - Online play covers accounts, saves, purchases, leaderboards, raids on real players, Covenants and chat. Covenant help and rallies between real members are still simulated.
 - Payments use the mock provider until the App Store / Play products and a native billing adapter exist. The server-side receipt checks are ready.
+- In-app account deletion (required by Apple before submission) and the company details in the legal pages.
 - Balance numbers are first-pass. They need tuning against real retention and conversion data.
 - Offline builds simulate leaderboards locally. Rally allies, Covenant help and PvP opponents are simulated in both modes (`rivals()` in `core/social.ts`).
 - Native app wrappers (Capacitor, or a Unity/Godot port) and server push aren't built yet.

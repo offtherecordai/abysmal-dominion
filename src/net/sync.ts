@@ -90,9 +90,11 @@ export class SyncEngine {
   }
 
   /** Pull fresh server state periodically (incoming raids, offline progress) when nothing is queued. */
-  tick(now: number) {
-    if (this.status === 'online' && !this.inflight && !this.pending.length && now - this.lastSync > 60_000) this.schedule(0);
+  tick(now: number, every = 60_000) {
+    if (this.status === 'online' && !this.inflight && !this.pending.length && now - this.lastSync > every) this.schedule(0);
   }
+  /** Sync now (something changed on the server: another commander's dome moved). */
+  poke() { if (this.status === 'online' && !this.inflight && !this.pending.length) this.schedule(0); }
 
   private schedule(ms: number) {
     if (this.timer) return;

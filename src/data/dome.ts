@@ -92,8 +92,12 @@ export interface DomeSkin {
   id: string;
   name: string;
   description: string;
-  source: 'default' | 'store' | 'pass' | 'event';
+  /** 'crystals' skins are bought once with Crystals (`gems`); 'exclusive' ones are only ever granted (owner / enforcers). */
+  source: 'default' | 'store' | 'pass' | 'event' | 'crystals' | 'exclusive';
   sku?: string;
+  gems?: number;
+  /** How the dome looks on the Trench Map: a tint over the dome sprite, its glow, and the ornament drawn on it. */
+  map?: { filter: string; glow: string; crest: 'ring' | 'fins' | 'spire' | 'aegis' };
   palette?: Partial<DomePalette>;
   /** Extra stat flavor (small, cosmetic-first). */
   bonus?: string;
@@ -109,6 +113,18 @@ export const DOME_SKINS: DomeSkin[] = [
     palette: { frame: '#33bbff', frameHi: '#e0f5ff', glass: '#a8e2ff', glassOpacity: 0.16, light: '#b0e5ff', accent: '#00aaff' }, bonus: '+2% march speed' },
   { id: 'obelisk_eclipse', name: 'Magma Core Eclipse', description: 'Season Relic Pass exclusive Magma Core + Dome set. Midnight glass, cold blue core.', source: 'pass',
     palette: { frame: '#1d2a4a', frameHi: '#8fb8ff', glass: '#4a6aff', glassOpacity: 0.16, light: '#9fc4ff', accent: '#6fa0ff' }, bonus: '+2% research speed' },
+  { id: 'abyssal_citadel', name: 'Abyssal Citadel', description: 'Cobalt battlements and a ring of cold lanterns round the dome.', source: 'crystals', gems: 800,
+    palette: { frame: '#1e3a8a', frameHi: '#93c5fd', glass: '#3b82f6', glassOpacity: 0.18, light: '#60a5fa', accent: '#38bdf8' },
+    map: { filter: 'hue-rotate(32deg) saturate(1.55) brightness(.9)', glow: '#3b82f6', crest: 'ring' } },
+  { id: 'leviathan_bastion', name: 'Leviathan Bastion', description: 'Armoured cyan fins sweep back from the hull like a leviathan at rest.', source: 'crystals', gems: 1500,
+    palette: { frame: '#0e7490', frameHi: '#a5f3fc', glass: '#22d3ee', glassOpacity: 0.2, light: '#67e8f9', accent: '#22d3ee' },
+    map: { filter: 'hue-rotate(-14deg) saturate(1.35) brightness(1.08)', glow: '#22d3ee', crest: 'fins' } },
+  { id: 'void_spire', name: 'Void Spire', description: 'A violet needle rises from black glass, humming with trench current.', source: 'crystals', gems: 2500,
+    palette: { frame: '#2e1065', frameHi: '#c4b5fd', glass: '#8b5cf6', glassOpacity: 0.2, light: '#a78bfa', accent: '#a78bfa' },
+    map: { filter: 'hue-rotate(58deg) saturate(1.3) brightness(0.98)', glow: '#8b5cf6', crest: 'spire' } },
+  { id: 'warden_aegis', name: 'Warden Aegis', description: 'Enforcer exclusive. A cyan and violet aegis that marks a dome under the Wardens\' watch.', source: 'exclusive',
+    palette: { frame: '#172554', frameHi: '#e0f2fe', glass: '#67e8f9', glassOpacity: 0.22, light: '#a5f3fc', accent: '#67e8f9' },
+    map: { filter: 'hue-rotate(30deg) saturate(1.45) brightness(1.1)', glow: '#67e8f9', crest: 'aegis' } },
 ];
 export const SKIN_BY_ID = Object.fromEntries(DOME_SKINS.map((s) => [s.id, s])) as Record<string, DomeSkin>;
 

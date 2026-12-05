@@ -1,3 +1,5 @@
+import { listenForMoves } from './net/socket';
+import { IS_DEV_BUILD, checkDevKey, enforcerAvailable, lockOwner, secretTapCounter, secretTriggerEnabled, unlockOwner } from './utils/devEnforcer';
 import '@fontsource/oswald/latin-500.css';
 import '@fontsource/oswald/latin-600.css';
 import '@fontsource/oswald/latin-700.css';
@@ -32,7 +34,7 @@ import type { Board } from './core/social';
 import { tintWarmEmoji } from './ui/html';
 import type { GearSlot } from './data/heroes';
 import { kcAuto, kcFold, kcReplay, kcSelect, kcStep, mountKillCam } from './ui/killcam';
-import { bindSeaMap, locateCoord, locateIntel, locateMonster, locateNode, mountSeaMap, refreshSeaMap } from './ui/seamap';
+import { bindSeaMap, locateCoord, locateIntel, locateMonster, locateNode, mountSeaMap, refreshSeaMap, revealArrival } from './ui/seamap';
 import { citadelTile } from './core/citadel';
 import { GRID, tilePos, toCoord } from './core/mapgeo';
 import { homeTile } from './core/world';
@@ -77,7 +79,8 @@ const ui: UiState = {
   covTab: 'assist', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
   net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, covenants: null, chat: { channel: 'world', messages: [] } } : null,
-  forms: { rename: '', covName: '', covTag: '', chat: '' },
+  forms: { rename: '', covName: '', covTag: '', chat: '', domeName: '', devKey: '' },
+  relocating: false,
 };
 
 if (!state.introSeen && !netCfg) { ui.modal = { kind: 'intro' }; state.introSeen = true; }
@@ -109,12 +112,26 @@ function toast(msg: string, err = false) {
 }
 const result = (r: { ok: boolean; reason?: string }, okMsg?: string) => { if (!r.ok) toast(r.reason ?? 'Not possible', true); else if (okMsg) toast(okMsg); };
 
-const sync = netCfg ? new SyncEngine(new GameServer(netCfg), {
+const gameServer = netCfg ? new GameServer(netCfg) : null;
+const sync = gameServer ? new SyncEngine(gameServer, {
   getState: () => state,
   setState: (s) => { state = s; },
   onStatus: (st, detail) => { if (ui.net) { const was = ui.net.status; ui.net.status = st; if (st === 'offline' && was !== 'offline') toast(`Offline — ${detail ?? 'retrying'}. Progress will sync when the server is back.`, true); else if (st === 'online' && was === 'offline') toast('Reconnected'); render(); } },
   onRejected: (_c, reason) => toast(`Server: ${reason}`, true),
 }) : null;
+
+/** The dome has landed: leave preview mode, centre the map on it and light the water in radar range. */
+function arrived() {
+  ui.relocating = false; ui.selectedTile = null;
+  const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y);
+  locateCoord(c.X, c.Y, false);
+  if (ui.tab === 'map') { render(); revealArrival(state); }
+}
+const crestTaps = secretTapCounter();
+function openEnforcer() {
+  if (ui.net && gameServer) ui.net.userId = gameServer.userId;
+  ui.modal = { kind: 'enforcer' };
+}
 
 /** Run a game command: locally in offline mode; optimistically or authoritatively through the server otherwise. */
 async function exec(t: string, ...a: unknown[]): Promise<CommandResult> {
@@ -424,7 +441,7 @@ app.addEventListener('click', async (ev) => {
   const SFX: Record<string, Sfx> = { build: 'build', buildnew: 'build', research: 'build', train: 'build', claimquest: 'claim', chapterchest: 'complete', claimdaily: 'claim', dailymilestone: 'claim', claimlogin: 'claim', supply: 'claim', eventclaim: 'claim', claimidle: 'claim', claimcard: 'claim', passclaim: 'claim', beaconfree: 'claim' };
   play(SFX[act] ?? 'click');
   switch (act) {
-    case 'tab': if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'alliance') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
+    case 'tab': if (v !== 'map') ui.relocating = false; if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'alliance') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
     case 'skip': if (ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
     case 'selplot': {
@@ -607,14 +624,53 @@ app.addEventListener('click', async (ev) => {
       break;
     }
     case 'chatblock': if (confirm('Block this player? You will no longer see their messages.')) { await exec('block', v); toast('Player blocked'); void loadChat(); } break;
+    // ---- Commander Profile, cosmetics, owner tools, Guard Fleets ----
+    case 'profile': ui.forms.rename = ''; ui.forms.domeName = ''; ui.modal = { kind: 'profile' }; break;
+    case 'domename': { const r = await exec('domename', ui.forms.domeName || state.domeName); result(r, `Dome renamed: ${state.domeName}`); if (r.ok) ui.forms.domeName = ''; break; }
+    case 'badgeequip': result(await exec('badgeequip', v), 'Nameplate frame equipped'); break;
+    case 'badgeunlock': result(await exec('badgeunlock', v), 'Nameplate frame unlocked'); break;
+    case 'skinunlock': result(await exec('skinunlock', v), 'Dome skin unlocked'); break;
+    // Seven quick taps on the crest ask for the owner key. Nothing happens in a build made without one.
+    case 'profcrest': if (!enforcerAvailable(state) && secretTriggerEnabled() && crestTaps(Date.now())) { ui.forms.devKey = ''; ui.modal = { kind: 'enforcerkey' }; } else return; break;
+    case 'enforcerkey': {
+      const good = await checkDevKey(ui.forms.devKey);
+      ui.forms.devKey = '';
+      if (!good) { toast('That key does not match', true); ui.modal = { kind: 'profile' }; break; }
+      unlockOwner(state); openEnforcer();
+      break;
+    }
+    case 'enforceropen': if (enforcerAvailable(state)) { if (IS_DEV_BUILD) unlockOwner(state); openEnforcer(); } break;
+    case 'enforcerlock': lockOwner(state); ui.modal = { kind: 'profile' }; toast('Owner tools locked'); break;
+    case 'enforcer': { const r = await exec('enforcer', v); result(r, r.name ?? 'Done'); break; }
+    case 'guard': case 'strike': {
+      const [q, hs] = fleetArgs();
+      const r = await exec(act, v, q, hs);
+      result(r, act === 'guard' ? 'Guard Fleet dispatched' : 'Strike fleet launched');
+      if (r.ok) ui.marchHeroes = [];
+      break;
+    }
     case 'rename': { const r = await exec('rename', ui.forms.rename || state.commander); result(r, `You are now ${state.commander}`); if (r.ok) ui.forms.rename = ''; break; }
-    case 'relocate': { const r = await exec('relocate', v || ''); result(r, 'Dome relocated'); if (r.ok) { ui.selectedTile = null; const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y); locateCoord(c.X, c.Y, false); } break; }
-    // Teleport the dome to an exact coordinate (a picked spot, or a staging spot on the Dead Zone).
+    // Random Teleport: the item jumps the dome to random clear seabed; the new water is lit on arrival.
+    case 'relocate': {
+      if (!confirm('Use 1 Random Teleport? Your dome jumps to random clear seabed.')) return;
+      const r = await exec('relocate');
+      result(r, 'Random Teleport complete');
+      if (r.ok) arrived();
+      break;
+    }
+    // Exact Teleport: relocation preview mode on or off, buying an item, and the jump itself.
+    case 'tpmode': {
+      ui.relocating = v === '1';
+      if (ui.relocating) { ui.selectedTile = null; ui.mapPanel = null; ui.tab = 'map'; toast('Tap the seabed to place your dome'); }
+      else if (ui.selectedTile?.startsWith('spot:')) ui.selectedTile = null;
+      break;
+    }
+    case 'tpbuy': { const r = await exec('tpbuy', v); result(r, `${r.name ?? 'Teleport'} added to your inventory`); break; }
     case 'teleport': {
       const [X, Y] = v.split(',').map(Number);
       const r = await exec('teleport', X, Y);
       result(r, `Dome teleported to (${X}, ${Y})${r.name ? ` · ${r.name}` : ''}`);
-      if (r.ok) { ui.selectedTile = null; locateCoord(X, Y, false); }
+      if (r.ok) arrived();
       break;
     }
     case 'tribute': result(await exec('tribute'), 'Citadel Tribute collected'); break;
@@ -648,6 +704,8 @@ app.addEventListener('input', (ev) => {
   if (kind === 'notify') void enableNotifications((el as HTMLInputElement).checked).then((on) => { (el as HTMLInputElement).checked = on; if (!on) toast('Notifications are blocked in this browser', true); });
   if (kind === 'lang') { setLang(el.value as Lang); render(); }
   if (kind === 'f-rename') ui.forms.rename = el.value;
+  if (kind === 'f-domeName') ui.forms.domeName = el.value;
+  if (kind === 'f-devKey') ui.forms.devKey = el.value;
   if (kind === 'f-covname') ui.forms.covName = el.value;
   if (kind === 'f-covtag') ui.forms.covTag = el.value.toUpperCase();
   if (kind === 'f-chat') ui.forms.chat = el.value;
@@ -665,7 +723,8 @@ function loop(now: number) {
   last = now;
   const prev = state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
   const events = advance(state, state.now + dt * ui.timeScale);
-  sync?.tick(Date.now());
+  // On the Trench Map other commanders' domes matter: sync every 15 s there (a socket push syncs at once).
+  sync?.tick(Date.now(), ui.tab === 'map' ? 15_000 : 60_000);
   watchNewReports();
   if (sync?.status === 'online' && ui.tab === 'covenant' && Date.now() - lastChatPoll > 5000) { lastChatPoll = Date.now(); void loadChat(); }
   if (sync?.status === 'online' && ui.tab === 'raids' && Date.now() - lastTargetsPoll > 30000) { lastTargetsPoll = Date.now(); void loadTargets(); }
@@ -701,6 +760,7 @@ probeArt(render);
 render();
 requestAnimationFrame(loop);
 void loadLiveOps(state).then((ok) => { if (ok) render(); });
+if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.tab === 'map') toast(`${m.tag ? `[${m.tag}] ` : ''}${m.name} teleported to (${m.to.X}, ${m.to.Y})`); });
 if (sync) void sync.start().then((ok) => {
   if (ok && !state.introSeen) ui.modal = { kind: 'intro' };
   render();

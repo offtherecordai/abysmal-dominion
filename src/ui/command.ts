@@ -2,6 +2,7 @@
  * Fleet command on the Trench Map: the march composer (up to 3 heroes plus a submarine composition),
  * resource node sheets for gathering, and readable combat reports.
  */
+import { nameplateHtml } from './profile';
 import { HEROES } from '../data/heroes';
 import { RESOURCES } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, squadCargo, squadSize, type Squad } from '../data/troops';
@@ -126,7 +127,7 @@ export function reportView(s: GameState, r: CombatReport): string {
   const watch = watchable(r) ? `<button class="kc-watch" data-act="watchbattle" data-v="${r.id}">▶ Full battle</button>` : '';
   const ledger = kcFolded('ledger');
   return `<div class="rv ${r.won ? 'win' : 'loss'}">
-    <div class="rv-banner"><em>Battle Log</em><b>${r.won ? 'VICTORY' : 'DEFEAT'}</b><span>${esc(r.title)}</span><small>${ago(s, r.at)} · ${b.rounds.length} rounds${r.allies ? ` · ${r.allies} Covenant allies` : ''}</small></div>
+    <div class="rv-banner"><em>Battle Log</em><b>${r.won ? 'VICTORY' : 'DEFEAT'}</b><span>${esc(r.title)}</span>${nameplateHtml(s, 'rv-plate')}<small>${ago(s, r.at)} · ${b.rounds.length} rounds${r.allies ? ` · ${r.allies} Covenant allies` : ''}</small></div>
     ${killCamHtml(r, watch)}
     ${hangarHtml(r)}
     ${timelineHtml(r)}

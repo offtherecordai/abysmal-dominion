@@ -36,6 +36,12 @@ export class GameServer {
   constructor(readonly cfg: ServerConfig, private readonly fetchFn: typeof fetch = (...a) => fetch(...a)) {}
 
   get signedIn() { return !!this.token; }
+  /** The session token, for the realtime socket. */
+  get sessionToken() { return this.token; }
+  /** This account's id, read from the session token. */
+  get userId(): string | undefined {
+    try { const b = this.token.split('.')[1]; return b ? (JSON.parse(atob(b.replace(/-/g, '+').replace(/_/g, '/'))) as { uid?: string }).uid : undefined; } catch { return undefined; }
+  }
 
   private async request(path: string, init: RequestInit): Promise<unknown> {
     let res: Response;

@@ -3,10 +3,12 @@
  * the card for a picked spot of seabed (coordinates, depth ring, dome teleport), the Battle Of The Abyss card
  * on the Events tab, and the Lord Abyss title on the commander's profile.
  */
+import { nameplateHtml } from './profile';
 import * as A from '../core/actions';
 import {
-  BATTLE_DURATION, BATTLE_NAME, BATTLE_PERIOD, CITADEL_NAME, LORD_SHARE, LORD_TITLE, MUSTER, RANK_REWARDS, STAGING_COST_GEMS, TELEPORT_COST_GEMS, TRIBUTE,
-  citadelGate, citadelStatus, citadelTile, contender, stagingSpot, standings, teleportCheck, teleportCost, tributeReady,
+  BATTLE_DURATION, BATTLE_NAME, BATTLE_PERIOD, CITADEL_NAME, LORD_SHARE, LORD_TITLE, MUSTER, RANK_REWARDS, STAGING_COST_GEMS, TRIBUTE,
+  citadelGate, citadelStatus, citadelTile, contender, stagingSpot, standings, teleportCheck, tributeReady,
+  TELEPORT_ITEMS, fleetsOut, isStagingJump, landingCheck, teleportCount, type TeleportKind,
 } from '../core/citadel';
 import { inCovenant } from '../core/covenant';
 import { fmtClock, fmtNum, fmtTime } from '../core/format';
@@ -91,16 +93,42 @@ export function citadelDrawer(s: GameState, ui: ComposerUi): string {
     ${hall}</div>`;
 }
 
-/** A picked spot of open seabed: its coordinates and ring, and a dome teleport. */
-export function spotCard(s: GameState, X: number, Y: number): string {
+/** The dome's footprint drawn as an icon: cyan when the spot is clear, red when it is blocked. */
+const footIcon = (ok: boolean) => `<svg class="tp-foot ${ok ? 'ok' : 'bad'}" viewBox="0 0 32 20" aria-hidden="true"><ellipse cx="16" cy="12" rx="14" ry="6" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/><path d="M9 12a7 7 0 0 1 14 0z" fill="currentColor" fill-opacity=".55"/></svg>`;
+/**
+ * A picked spot of open seabed: its coordinates and ring, the live placement verdict (clear, or blocked and why),
+ * and the Exact Teleport button. `placing` is relocation preview mode.
+ */
+export function spotCard(s: GameState, X: number, Y: number, placing = false): string {
   const p = fromCoord(X, Y), place = placeName(p.x, p.y), zone = zoneAt(p.x, p.y), hp = tilePos(homeTile(s.world));
   const core = centerDist(p.x, p.y) < R_CITADEL_CORE, dead = !core && inDeadZone(p.x, p.y);
   const blurb = core ? `The Citadel's inner ring. Teleports are blocked here: land on the Dead Zone round it.` : dead ? `Flat, barren seabed round ${CITADEL_NAME}, kept clear so Covenants can stage sieges and rallies.` : ZONE_BLURB[zone];
-  const chk = teleportCheck(s, X, Y), cost = teleportCost(X, Y);
-  return `<div class="card spot-card z-${core ? 'lock' : dead ? 'dead' : zone}"><h3><i class="sc-ret" aria-hidden="true"></i>(${X}, ${Y}) <span>${esc(place)}</span></h3><p class="meta">${blurb}</p>
+  const open = landingCheck(s, X, Y), chk = teleportCheck(s, X, Y), have = teleportCount(s, 'exact');
+  const staging = isStagingJump(X, Y) && s.gems >= STAGING_COST_GEMS;
+  const verdict = `<p class="tp-verdict ${open.ok ? 'ok' : 'bad'}" role="status">${footIcon(open.ok)}<span><b>${open.ok ? 'Clear seabed: your dome fits here' : 'Blocked'}</b>${open.ok ? '' : `<small>${esc(open.reason ?? '')}</small>`}</span></p>`;
+  const needItem = open.ok && !chk.ok && /no Exact Teleport/.test(chk.reason ?? '');
+  const cta = needItem
+    ? `<button class="btn" data-act="tpbuy" data-v="exact" ${s.gems >= TELEPORT_ITEMS.exact.gems ? '' : 'disabled'}>Buy Exact Teleport · ${CRY}${fmtNum(TELEPORT_ITEMS.exact.gems)}</button>`
+    : `<button class="btn${chk.ok ? ' glow' : ''}" data-act="teleport" data-v="${X},${Y}" ${chk.ok ? '' : 'disabled'}>Teleport Dome here · ${staging ? `${CRY}${STAGING_COST_GEMS}` : `Exact Teleport ×${have}`}</button>`;
+  const note = !open.ok ? 'Pick another spot: tap the seabed, or enter coordinates.'
+    : !chk.ok ? esc(chk.reason ?? '')
+    : staging ? `Staging jump: ${STAGING_COST_GEMS} Crystals on the Dead Zone, no item needed.` : 'Spends 1 Exact Teleport once the dome has landed. Your monsters move with you; raiders lose track of it.';
+  return `<div class="card spot-card z-${core ? 'lock' : dead ? 'dead' : zone}${placing ? ' placing' : ''}"><h3><i class="sc-ret" aria-hidden="true"></i>(${X}, ${Y}) <span>${esc(place)}</span></h3><p class="meta">${blurb}</p>
     <dl class="kv"><dt>Depth ring</dt><dd>${ZONE_NAME[zone]}</dd><dt>From your dome</dt><dd>${metres(Math.hypot(p.x - hp.x, p.y - hp.y))}</dd><dt>To the Citadel</dt><dd>${metres(Math.hypot(p.x - CENTER, p.y - CENTER))}</dd></dl>
-    <button class="btn" data-act="teleport" data-v="${X},${Y}" ${chk.ok ? '' : 'disabled'}>Teleport Dome here · ${CRY}${fmtNum(cost)}</button>
-    <p class="meta${chk.ok ? '' : ' ct-why'}">${chk.ok ? (dead ? `Staging jump: ${STAGING_COST_GEMS} Crystals on the Dead Zone (${fmtNum(TELEPORT_COST_GEMS)} elsewhere).` : 'Your dome and its monsters move with you; raiders lose track of it.') : esc(chk.reason ?? '')}</p></div>`;
+    ${verdict}${cta}
+    <p class="meta${open.ok && !chk.ok ? ' ct-why' : ''}">${note}</p></div>`;
+}
+
+/** Your dome's card: the two teleport items, how many you hold, and how to use them. */
+export function teleportCard(s: GameState, placing: boolean): string {
+  const out = fleetsOut(s), rnd = teleportCount(s, 'random'), ex = teleportCount(s, 'exact');
+  const buy = (k: TeleportKind) => `<button class="btn sm ghost" data-act="tpbuy" data-v="${k}" ${s.gems >= TELEPORT_ITEMS[k].gems ? '' : 'disabled'}>Buy · ${CRY}${fmtNum(TELEPORT_ITEMS[k].gems)}</button>`;
+  const row = (k: TeleportKind, n: number, use: string) => `<div class="tp-row"><span class="tp-ico ${k}" aria-hidden="true"></span><span class="grow"><b>${TELEPORT_ITEMS[k].name} <em>×${n}</em></b><small>${TELEPORT_ITEMS[k].description}</small></span><span class="tp-btns">${n > 0 ? use : ''}${buy(k)}</span></div>`;
+  return `<div class="card mt tp-card"><h3>Teleport your dome</h3>
+    ${row('random', rnd, `<button class="btn sm" data-act="relocate" ${out ? 'disabled' : ''}>Use</button>`)}
+    ${row('exact', ex, `<button class="btn sm${placing ? ' ghost' : ''}" data-act="tpmode" data-v="${placing ? '' : '1'}">${placing ? 'Cancel' : 'Choose a spot'}</button>`)}
+    <p class="meta${out ? ' ct-why' : ''}">${out ? `${out} fleet${out === 1 ? ' is' : 's are'} at sea: recall ${out === 1 ? 'it' : 'them'} before teleporting.` : 'The item is spent only once your dome has landed. The new water round it is lit on arrival.'}</p>
+    <button class="btn sm ghost" data-act="gocitadel">View the Citadel</button></div>`;
 }
 
 /** The Battle Of The Abyss on the Events tab. */
@@ -126,7 +154,7 @@ export function lordTitleHtml(s: GameState): string {
 export function profileCard(s: GameState): string {
   const c = inCovenant(s) ? contender(s, 'player') : null, title = lordTitleHtml(s), hp = tilePos(homeTile(s.world)), hc = toCoord(hp.x, hp.y);
   return `<div class="prof${youAreLordAbyss(s) ? ' lord' : ''}"><span class="prof-ava" style="${artThumb('p_obelisk')}" aria-hidden="true">${youAreLordAbyss(s) ? `<i>${crownIcon}</i>` : ''}</span>
-    <div class="grow"><b class="prof-name">${esc(s.commander)}</b>${title}
+    <div class="grow"><b class="prof-name">${esc(s.commander)}</b>${nameplateHtml(s, 'prof-plate')}${title}
       <small>${c ? `${tagHtml(c)} ${esc(c.name)}` : 'No Covenant'} · Power ${fmtNum(A.totalPower(s))}</small><small>Dome at (${hc.X}, ${hc.Y}) · ${esc(placeName(hp.x, hp.y))}</small>
       ${yourCovenantReigns(s) ? `<small class="prof-perk">Citadel Perks: +${COVENANT_PERKS.attack}% attack · +${COVENANT_PERKS.hp}% hull · +${COVENANT_PERKS.march}% march · +${COVENANT_PERKS.gather}% gathering</small>` : ''}</div></div>`;
 }

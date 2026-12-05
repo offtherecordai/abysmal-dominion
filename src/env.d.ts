@@ -6,3 +6,5 @@ interface ImportMetaEnv {
   readonly VITE_SERVER_KEY?: string;
   readonly VITE_DEV_TOOLS?: string;
 }
+/** SHA-256 (hex) of the build's VITE_DEV_KEY, or ''. The key itself is never referenced by the app, so it never reaches the bundle. */
+declare const __DEV_KEY_HASH__: string;

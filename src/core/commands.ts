@@ -12,7 +12,6 @@ import { purchaseSoft } from '../monetization/store';
 import { claimMail } from '../platform/liveops';
 import * as A from './actions';
 import * as I from './intel';
-import { validName } from './moderation';
 import { enhanceGear, equipGear, isRecruited, levelUp, masterGear, recruit, skillUp, starUp, unequipGear, type RecruitResult } from './heroes';
 import * as C from './covenant';
 import * as Cit from './citadel';
@@ -21,11 +20,14 @@ import * as P from './progress';
 import * as V from './pvp';
 import { VEIL_TIERS, useVeil } from './veil';
 import * as B from './breach';
+import * as Pf from './profile';
+import * as Wd from './warden';
+import { ENFORCER_ACTIONS, enforcerGrant } from './enforcer';
 import type { GameState } from './state';
 import { advance } from './tick';
 
 export interface Command { t: string; a?: unknown[] }
-export interface CommandResult { ok: boolean; reason?: string; won?: boolean; recruits?: RecruitSummary[]; name?: string }
+export interface CommandResult { ok: boolean; reason?: string; won?: boolean; recruits?: RecruitSummary[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number }
 export interface RecruitSummary { name: string; rarity: RecruitResult['rarity']; dup: boolean; shards: number; pity: boolean; sprite: string; id?: string }
 
 class BadArgs extends Error {}
@@ -94,6 +96,7 @@ const EVENT_IDS = SERVER_EVENTS.map((e) => e.id) as EventId[];
 P.registerPowerFn(A.totalPower);
 
 type Handler = (s: GameState, a: unknown[]) => CommandResult;
+const named = (r: { ok: true; name?: string } | { ok: false; reason: string }): CommandResult => (r.ok ? { ok: true, name: r.name } : { ok: false, reason: r.reason });
 
 export const COMMANDS: Record<string, Handler> = {
   build: (s, a) => res(A.startBuild(s, str(a, 0))),
@@ -186,15 +189,29 @@ export const COMMANDS: Record<string, Handler> = {
   extinguish: (s) => res(B.extinguish(s)),
   repairhull: (s) => res(B.repairHull(s)),
   breachack: (s) => res(B.ackBreachNotice(s)),
-  relocate: (s, a) => res(V.relocate(s, str(a, 0, true) || undefined)),
+  // Random Teleport (item). The destination is rolled on the server, so the client waits for its answer.
+  relocate: (s) => { const r = Cit.randomTeleport(s); return r.ok ? { ok: true, name: r.name, X: r.X, Y: r.Y } : no(r.reason ?? 'Cannot teleport'); },
+  // Buy one teleport item with Crystals.
+  tpbuy: (s, a) => { const r = Cit.buyTeleport(s, oneOf(a, 0, Cit.TELEPORT_KINDS)); return r.ok ? ok(r.name) : no(r.reason ?? 'Cannot buy that'); },
   intro: (s) => { s.introSeen = true; return ok(); },
-  rename: (s, a) => { const v = validName(a[0], 3, 16); if (!v.ok) return no(v.reason); s.commander = v.value; return ok(v.value); },
+  // Commander & Dome customization: names (3-18 characters), nameplate frames and Crystal-priced dome skins.
+  rename: (s, a) => named(Pf.setCommanderName(s, a[0])),
+  domename: (s, a) => named(Pf.setDomeName(s, a[0])),
+  badgeequip: (s, a) => named(Pf.equipBadge(s, str(a, 0))),
+  badgeunlock: (s, a) => named(Pf.unlockBadge(s, str(a, 0))),
+  skinunlock: (s, a) => named(Pf.unlockSkin(s, str(a, 0))),
+  // Anti-bully: post a Guard Fleet on an allied or smaller dome, or strike an Abyssal Predator's dome.
+  guard: (s, a) => res(Wd.sendGuard(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
+  strike: (s, a) => res(Wd.sendStrike(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
+  // Owner tools: refused unless the save carries isDeveloperOwner (which only the server sets, online).
+  enforcer: (s, a) => named(enforcerGrant(s, oneOf(a, 0, ENFORCER_ACTIONS))),
   block: (s, a) => { const id = str(a, 0); const b = (s.blocked ??= []); if (!b.includes(id)) b.push(id); if (b.length > 200) b.shift(); return ok(); },
   unblock: (s, a) => { const id = str(a, 0); s.blocked = (s.blocked ?? []).filter((x) => x !== id); return ok(); },
 };
 
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
-export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'arena', 'relocate', 'intelrefresh']);
+// `teleport` waits too: online, only the server knows where other commanders' domes stand.
+export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'arena', 'relocate', 'teleport', 'intelrefresh']);
 
 export function runCommand(s: GameState, cmd: Command): CommandResult {
   if (!cmd || typeof cmd.t !== 'string' || !Object.prototype.hasOwnProperty.call(COMMANDS, cmd.t)) return no('Unknown command');

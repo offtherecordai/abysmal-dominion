@@ -52,6 +52,7 @@ export function applyGrant(state: GameState, g: Grant) {
     }
     case 'seasonPass': state.seasonPass.premium = true; break;
     case 'veil': grantVeil(state, g.tier, g.amount); break;
+    case 'teleport': state.teleports ??= { random: 0, exact: 0 }; state.teleports[g.kind] = Math.min(9999, (state.teleports[g.kind] ?? 0) + Math.max(0, Math.floor(g.amount))); break;
     // Legacy grant (saved offers, old live-ops mail): hours of protection become the matching Ghost Veil item.
     case 'shield': grantVeil(state, tierForHours(g.hours), 1); break;
     case 'skin': if (!state.skins.owned.includes(g.skinId)) state.skins.owned.push(g.skinId); break;

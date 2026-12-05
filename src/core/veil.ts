@@ -19,7 +19,7 @@ import { DAY, HOUR, MIN, log, type GameState } from './state';
 
 export type VeilTier = '2h' | '8h' | '24h' | '3d' | '7d' | '30d';
 /** What raised the veil that is up: an inventory item, the newcomer grace period, or a lost defense. */
-export type VeilKind = VeilTier | 'newcomer' | 'emergency';
+export type VeilKind = VeilTier | 'newcomer' | 'emergency' | 'recovery';
 
 export interface VeilDef {
   tier: VeilTier; name: string;
@@ -43,6 +43,8 @@ export const VEILS: Record<VeilTier, VeilDef> = {
 export const isVeilTier = (v: unknown): v is VeilTier => typeof v === 'string' && (VEIL_TIERS as readonly string[]).includes(v);
 
 export const EMERGENCY_VEIL_MIN = 30;
+/** After a forced teleport: a grace period on the new coordinate. */
+export const RECOVERY_VEIL_MIN = 120;
 export const VEIL_COOLDOWN_MIN = 15;
 /** The battle / recon log entry when a march or probe meets a veiled dome. */
 export const VEIL_BOUNCE = 'Target Dome Protected by Ghost Veil';
@@ -65,6 +67,7 @@ export const veilsOwned = (s: GameState) => VEIL_TIERS.reduce((a, t) => a + veil
 export function veilName(kind: VeilKind | null | undefined): string {
   if (kind === 'newcomer') return 'Newcomer Ghost Veil';
   if (kind === 'emergency') return 'Emergency Ghost Veil';
+  if (kind === 'recovery') return 'Recovery Ghost Veil';
   return kind && VEILS[kind] ? VEILS[kind].name : 'Ghost Veil';
 }
 
@@ -119,6 +122,12 @@ export function useVeil(s: GameState, tier: VeilTier, overwrite = false): VeilRe
 export function emergencyVeil(s: GameState) {
   const until = s.now + EMERGENCY_VEIL_MIN * MIN;
   if (s.pvp.veilUntil < until) { s.pvp.veilUntil = until; s.pvp.veilKind = 'emergency'; }
+}
+
+/** A forced teleport: two hours of cover on the new coordinate, unless a longer veil is already up. */
+export function recoveryVeil(s: GameState) {
+  const until = s.now + RECOVERY_VEIL_MIN * MIN;
+  if (s.pvp.veilUntil < until) { s.pvp.veilUntil = until; s.pvp.veilKind = 'recovery'; }
 }
 
 /** A hostile act by the veil's holder: the veil is gone and none can be raised for 15 minutes. */

@@ -34,9 +34,11 @@ declare namespace nkruntime {
     channelIdBuild(sender: string, target: string, chanType: number): string;
     channelMessageSend(channelId: string, content?: Record<string, unknown>, senderId?: string, senderUsername?: string, persist?: boolean): { channelId: string; messageId: string };
     channelMessagesList(channelId: string, limit?: number, forward?: boolean, cursor?: string): { messages?: ChannelMessage[]; nextCursor?: string; prevCursor?: string };
+    notificationsSend(notifications: NotificationRequest[]): void;
     purchaseValidateApple(userId: string, receipt: string, persist?: boolean): ValidatePurchaseResponse;
     purchaseValidateGoogle(userId: string, receipt: string, persist?: boolean): ValidatePurchaseResponse;
   }
+  interface NotificationRequest { userId: string; subject: string; content: Record<string, unknown>; code: number; senderId?: string; persistent?: boolean }
   interface Group { id: string; creatorId: string; name: string; description: string; open: boolean; edgeCount: number; maxCount: number; metadata: Record<string, unknown> }
   interface GroupUser { user: { userId: string; username: string }; state: number }
   interface ChannelMessage { channelId?: string; messageId?: string; senderId?: string; username?: string; content?: string; createTime?: number }

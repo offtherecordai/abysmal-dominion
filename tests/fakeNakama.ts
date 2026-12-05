@@ -88,6 +88,10 @@ export class FakeNakama implements nkruntime.Nakama {
     return { messages: (forward ? list : list.reverse()).slice(0, limit) };
   }
 
+  /** Every notification the module sent, in order. */
+  notifications: nkruntime.NotificationRequest[] = [];
+  notificationsSend(list: nkruntime.NotificationRequest[]) { this.notifications.push(...JSON.parse(JSON.stringify(list))); }
+
   purchaseValidateApple() { return this.validate(); }
   purchaseValidateGoogle() { return this.validate(); }
 }

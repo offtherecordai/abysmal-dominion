@@ -36,6 +36,7 @@ export function grantValue(g: Grant): number {
     case 'skin': return GEM_VALUE.skin;
     case 'vipPoints': return 0;
     case 'veil': return (VEILS[g.tier]?.value ?? 0) * g.amount;
+    case 'teleport': return (g.kind === 'exact' ? 1500 : 200) * g.amount;
     case 'shield': return VEILS[tierForHours(g.hours)].value;
   }
 }

@@ -17,6 +17,7 @@ import type { IntelState } from './intel';
 import type { CovenantState, GatherState } from './fresh';
 import type { CombatReport } from './reports';
 import type { VeilKind, VeilTier } from './veil';
+import type { WardenState } from './warden';
 
 export const SAVE_VERSION = 3;
 export const PERMANENT = 8.64e15;
@@ -45,7 +46,7 @@ export interface PlotState { building: BuildingId | null; level: number }
 
 export interface March {
   /** 'player' = simulated rival; 'realplayer' = another account on the game server (id = their user id). */
-  id: string; target: { type: 'monster' | 'tile' | 'player' | 'realplayer' | 'intel' | 'node'; id: string }; squad: Squad;
+  id: string; target: { type: 'monster' | 'tile' | 'player' | 'realplayer' | 'intel' | 'node' | 'dome'; id: string }; squad: Squad;
   /** For a hunt or rally: which monster on the map (MonsterSpawn id) the fleet sails at. */
   spawn?: string;
   /** Lead hero (heroIds[0]); kept for older saves and the game server. */
@@ -61,6 +62,8 @@ export interface March {
   rally?: { leader: string; you: boolean; startAt: number; launchAt: number; joiners: { name: string; power: number; at: number }[] };
   /** Real raids only: shared id on both players' saves, and the defender's display name. */
   raidId?: string; targetName?: string;
+  /** A Guard Fleet standing watch over a smaller dome, or a strike on an Abyssal Predator (core/warden.ts). */
+  guard?: { domeId: string; mode: 'guard' | 'strike'; at?: { x: number; y: number } };
   /** Recalled while sailing out: when it turned round and how far along the outward leg it was (0..1). */
   recall?: { at: number; k: number };
 }
@@ -84,7 +87,7 @@ export interface PvpState {
   /** Last time each target was raided by you (their loot refills over 6h). */
   raidedAt: Record<string, number>;
   nextIncomingAt: number;
-  incoming: { attacker: string; alliance: string; squad: Squad; tier: number; arriveAt: number } | null;
+  incoming: { attacker: string; alliance: string; squad: Squad; tier: number; arriveAt: number; /** The attacker's total power, for the anti-bully loot rule. */ power?: number } | null;
   history: { at: number; dir: 'out' | 'in'; name: string; won: boolean; loot: ResourceBagLite; real?: boolean; veil?: boolean }[];
   wins: number;
   /** Server mode: raids launched by real players against this dome. */
@@ -99,6 +102,8 @@ export function newPvp(now: number): PvpState {
  * Thermal Breach (core/breach.ts): the burn a lost Dome Siege defense leaves on your dome, and the forced
  * teleport that follows when the hull gives out.
  */
+/** Another commander's dome, as the game server publishes it. */
+export interface SectorDome { id: string; name: string; tag: string; X: number; Y: number }
 export interface BreachState {
   /** The burn window. The breach is active while `until` is ahead of the clock; `attacker` lit it. */
   startedAt: number; until: number; attacker: string;
@@ -119,6 +124,27 @@ export interface GameState {
   /** Server mode: user ids whose chat messages are hidden. */
   blocked?: string[];
   version: number; createdAt: number; now: number; rngSeed: number; commander: string;
+  /** The name on the dome's nameplate (Trench Map pin, reports, profile). */
+  domeName: string;
+  /** Nameplate / Badge Frames: the ones unlocked, and the one worn (data/cosmetics.ts). */
+  badges: { owned: string[]; equipped: string };
+  /**
+   * The game's owner. Offline it is set by the hidden unlock (utils/devEnforcer.ts); on the game server only the
+   * server sets it, from its own list of owner accounts, so no client can claim it.
+   */
+  isDeveloperOwner?: boolean;
+  /** Owner tools: the Enforcer Overdrive combat preset. */
+  enforcer?: { overdrive: boolean };
+  /** Anti-bully state: predator strikes, rogue commanders, and the smaller domes and predators on the map (core/warden.ts). */
+  warden: WardenState;
+  /** Dome teleport items in the inventory (core/citadel.ts). */
+  teleports: { random: number; exact: number };
+  /**
+   * Online only: other commanders' domes, stamped by the game server on every sync. `domes` are the ones near
+   * your dome (drawn on the Trench Map); `taken` is every occupied coordinate, present only while the server
+   * validates a teleport.
+   */
+  sector?: { at: number; domes: SectorDome[]; taken?: [number, number][] };
   resources: FullResourceBag; gems: number; stamina: number;
   /**
    * Searchlight Charge (like stamina: +1 every 5 minutes up to the cap; items may push it past the cap),
@@ -201,7 +227,10 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
   put('p_obelisk', 'obelisk', 1); put('p_furnace', 'furnace', 1); put('p_dome', 'dome', 1); put('p_barracks', 'barracks', 1);
   put('o1', 'quarry', 1); put('o2', 'ventrig', 1); put('o3', 'kelpfarm', 1);
   return {
-    version: SAVE_VERSION, createdAt: now, now, rngSeed: seed, commander: 'Commander',
+    version: SAVE_VERSION, createdAt: now, now, rngSeed: seed, commander: 'Commander', domeName: 'Home Dome',
+    badges: { owned: ['steel', 'cobalt'], equipped: 'steel' },
+    warden: { strikes: [], rogues: {}, domes: [], honor: 0, nextPredatorAt: now + 6 * HOUR, serial: 0 },
+    teleports: { random: 2, exact: 1 },
     resources: { obsidian: 1800, ventgas: 1500, rations: 1800, orichalcum: 150 }, gems: 300, stamina: 120, charge: 120, batteryCells: 2, batteryPacks: 1, chargeRefills: { day: 0, count: 0 },
     intel: { level: 1, xp: 0, done: 0, batch: -1, serial: 0, contacts: [], beacons: 1, forced: { day: 0, count: 0 } },
     plots, research: Object.fromEntries(RESEARCH.map((r) => [r.id, 0])),

@@ -196,10 +196,12 @@ describe('Dead Zone staging and dome teleports', () => {
       if (teleportCheck(s, b0.X + dx, b0.Y + dy).ok) { back = { X: b0.X + dx, Y: b0.Y + dy }; break search; }
     }
     // Out on the shelf it is a full targeted teleport.
-    s.gems = 100; expect(teleportCheck(s, back.X, back.Y).reason).toMatch(/1,500 Crystals/);
-    s.gems = 2000;
+    // Out on the shelf it takes an Exact Teleport item (bought for Crystals when the inventory is empty).
+    s.teleports.exact = 0; expect(teleportCheck(s, back.X, back.Y).reason).toMatch(/no Exact Teleport/);
+    s.gems = 2000; expect(runCommand(s, { t: 'tpbuy', a: ['exact'] }).ok).toBe(true);
+    expect(s.gems).toBe(2000 - TELEPORT_COST_GEMS); expect(s.teleports.exact).toBe(1);
     const r2 = runCommand(s, { t: 'teleport', a: [back.X, back.Y] });
-    expect(s.gems).toBe(2000 - TELEPORT_COST_GEMS);
+    expect(s.teleports.exact).toBe(0); expect(s.gems).toBe(2000 - TELEPORT_COST_GEMS);
     expect(r2.ok, r2.reason).toBe(true);
     advance(s, s.now + MIN);
     const h2 = tilePos(homeTile(s.world));
@@ -207,6 +209,7 @@ describe('Dead Zone staging and dome teleports', () => {
   });
   it('refuses a teleport while fleets are out, or without the Crystals', () => {
     const s = game(), spot = stagingSpot(s)!;
+    s.teleports.exact = 0;
     s.gems = 10; expect(teleportCheck(s, spot.X, spot.Y).reason).toMatch(/Crystals/);
     s.gems = 500; s.marches.push({ id: 'm', target: { type: 'node', id: 'x' }, squad: { ironclad: 1, rifleman: 0, sapper: 0, rally: 0 }, heroId: null, departAt: s.now, arriveAt: s.now + MIN, returnAt: s.now + 2 * MIN, resolved: true });
     expect(teleportCheck(s, spot.X, spot.Y).reason).toMatch(/Recall your fleets/);
