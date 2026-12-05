@@ -4,11 +4,11 @@ import { deserialize, serialize } from '../src/core/save';
 import { newGame } from '../src/core/state';
 import type { HeroState, March } from '../src/core/state';
 
-const SPRITES = new Set(Object.keys(import.meta.glob('../public/sprites/*.{png,jpg}')).map((f) => f.split('/').pop()));
+const SPRITES = new Set(Object.keys(import.meta.glob('../public/sprites/*.{webp,jpg}')).map((f) => f.split('/').pop()));
 
 describe('hero roster', () => {
   it('painted portraits exist for the heroes that name one; the rest use SVG silhouettes', () => {
-    for (const h of HEROES) if (h.sprite) expect(SPRITES.has(h.sprite.includes('.') ? h.sprite : `${h.sprite}.png`), h.sprite).toBe(true);
+    for (const h of HEROES) if (h.sprite) expect(SPRITES.has(h.sprite.includes('.') ? h.sprite : `${h.sprite}.webp`), h.sprite).toBe(true);
   });
   it('has 20 heroes with three skills each', () => {
     expect(HEROES).toHaveLength(20);
