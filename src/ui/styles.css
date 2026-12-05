@@ -2196,11 +2196,19 @@ body { margin: 0; padding: 0; }
 .seamap.strategic .sea-terrain .st-hi { display: none; }
 /* Fog: three soft teal/cyan haze layers drifting at different speeds over a depth gradient (screen space, under the HUD). */
 .sea-mist { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden;
-  background: linear-gradient(180deg, #0000 0%, #0000 72%, #05173038 100%); }
-/* One drifting layer carries every mist patch (three separate layers cost three screens of GPU memory on a phone). */
+  /* One layer carries the fade under the top HUD (a pin sliding beneath the Searchlight bar fades out instead of
+     showing as a sliver cut off by its edge), the edge vignette and the low haze: each was a screen-sized layer
+     of its own, and a phone's graphics memory holds only a few of those while the map zooms. */
+  background: linear-gradient(180deg, #04101ff5 0, #04101ff0 76px, #04101f99 96px, #04101f00 132px) top / 100% 132px no-repeat,
+    radial-gradient(ellipse 90% 80% at 50% 45%, transparent 66%, #04122666 100%),
+    linear-gradient(180deg, #0000 0%, #0000 72%, #05173038 100%); }
+.seamap::after, .map-screen .seamap::after { content: none; }
+/* The mist holds still. A drifting mist layer is composited on its own, and every HUD panel, label and pin drawn over
+   it then needs a layer of its own too: on a phone that ran out of graphics memory mid-zoom (blank bands, missing
+   panels). Still, it paints into the map's own layer and costs nothing. */
 .sea-mist i { position: absolute; inset: -18%; }
 .sea-mist .m2, .sea-mist .m3 { display: none; }
-.sea-mist .m1 { background: radial-gradient(38% 26% at 30% 40%, #38bdf814, #0000 70%), radial-gradient(30% 22% at 72% 64%, #22d3ee10, #0000 70%), radial-gradient(34% 24% at 62% 30%, #67e8f910, #0000 70%), radial-gradient(42% 28% at 22% 72%, #3b82f612, #0000 70%), radial-gradient(50% 30% at 50% 55%, #60a5fa0c, #0000 70%); animation: mistA 46s ease-in-out infinite alternate; }
+.sea-mist .m1 { background: radial-gradient(38% 26% at 30% 40%, #38bdf814, #0000 70%), radial-gradient(30% 22% at 72% 64%, #22d3ee10, #0000 70%), radial-gradient(34% 24% at 62% 30%, #67e8f910, #0000 70%), radial-gradient(42% 28% at 22% 72%, #3b82f612, #0000 70%), radial-gradient(50% 30% at 50% 55%, #60a5fa0c, #0000 70%); }
 .sea-mist .m2 { background: radial-gradient(34% 24% at 62% 30%, #67e8f910, #0000 70%), radial-gradient(42% 28% at 22% 72%, #3b82f612, #0000 70%); animation: mistB 63s ease-in-out infinite alternate; }
 .sea-mist .m3 { background: radial-gradient(50% 30% at 50% 55%, #60a5fa0c, #0000 70%), radial-gradient(26% 18% at 84% 22%, #7dd3fc0c, #0000 70%); animation: mistA 88s ease-in-out infinite alternate-reverse; }
 @keyframes mistA { from { transform: translate(-6%, 2%); } to { transform: translate(7%, -3%); } }
@@ -3248,15 +3256,14 @@ body { margin: 0; padding: 0; }
   .map-sheet:has(.mc) .mc { gap: 4px; }
 }
 
-/* Mid-zoom the world is one composited layer that only gets rescaled; it is redrawn sharp when the zoom rests. */
+/* Mid-zoom the world is one composited layer that only gets rescaled; it is redrawn sharp when the zoom rests. The
+   hint pins the layer's resolution at the zoom the gesture began with, so zooming out keeps a larger area rastered
+   at that resolution: seamap.ts redraws it after a short way out (ZOOM_OUT_DRIFT) to keep that within a phone's
+   graphics memory (see the note on .sea-world). */
 .seamap.zooming .sea-world { will-change: transform; }
 .seamap.zooming .sea-obj, .seamap.zooming .sea-obj * { transition: none !important; }
 .seamap.zooming .sea-world *, .seamap.zooming .sea-world *::before, .seamap.zooming .sea-world *::after, .seamap.zooming .sea-mist i { animation-play-state: paused !important; }
 
-/* The water darkens under the top HUD, so a pin or label sliding beneath the Searchlight bar fades out instead of
-   showing as a sliver cut off by the bar's edge. */
-.sea-topfade { position: absolute; left: 0; right: 0; top: 0; height: 132px; z-index: 3; pointer-events: none;
-  background: linear-gradient(180deg, #04101ff5 0, #04101ff0 76px, #04101f99 96px, #04101f00 132px); }
 
 /* ---- Alert slot on list screens: always present and always the same height, so alerts never move the page ---- */
 .alert-bar { flex: 0 0 auto; height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; background: #061523; border-bottom: 1px solid #12344a; }
@@ -3323,6 +3330,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-edge { position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: 4px; box-shadow: 0 0 0 3px #38bdf877, 0 0 0 3000px #0a2238e6; }
 .sea-edge b { position: absolute; font-family: var(--font-display); font-weight: 600; font-size: calc(15px * var(--iz, 1)); letter-spacing: .26em; text-transform: uppercase; color: #7fd0f5cc; white-space: nowrap; }
 .sea-edge b.n { left: var(--at); top: 0; transform: translate(-50%, -180%); } .sea-edge b.s { left: var(--at); bottom: 0; transform: translate(-50%, 180%); }
+.seamap.edge-far .sea-edge b:not(.c) { display: none; }
 .sea-edge b.w { left: 0; top: var(--at); transform-origin: 0 0; transform: rotate(-90deg) translate(-50%, -180%); } .sea-edge b.e { right: 0; top: var(--at); transform-origin: 100% 0; transform: rotate(90deg) translate(50%, -180%); }
 /* V12: the zoom tip matches the device. */
 .sh-pointer { display: none; }
