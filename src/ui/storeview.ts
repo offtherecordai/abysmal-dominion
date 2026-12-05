@@ -12,7 +12,7 @@ import { purchasesRemaining, skuGrants, type StoreService } from '../monetizatio
 import { valuePct } from '../monetization/valuation';
 import { VIP_TIERS, nextVipTier, vipLevel, vipPerks } from '../monetization/vip';
 import { veilStore } from './veil';
-import { CRY, esc, priceHtml } from './html';
+import { CRY, esc, priceHtml, sprite } from './html';
 import { chips, grantLabel, legalLinks, pane } from './common';
 import type { UiState } from './types';
 
@@ -28,7 +28,7 @@ function skuCard(s: GameState, sku: Sku, store: StoreService) {
   const rem = purchasesRemaining(s, sku);
   const grants = skuGrants(s, sku);
   const vp = sku.price.kind === 'real' ? valuePct(grants, sku.price.usd) : 0;
-  return `<div class="offer">${sku.badge || vp >= 300 ? `<span class="tag badge">${esc(sku.badge ?? `${vp}% VALUE`)}</span>` : ''}<h4>${esc(sku.name)}</h4><p>${esc(sku.description)}</p>${chips(grants)}
+  return `<div class="offer">${sku.badge || vp >= 300 ? `<span class="tag badge">${esc(sku.badge ?? `${vp}% VALUE`)}</span>` : ''}${sku.category === 'storm' ? `<img class="offer-art" src="${sprite(`storm/${sku.sku}.webp`)}" alt="" draggable="false">` : ''}<h4>${esc(sku.name)}</h4><p>${esc(sku.description)}</p>${chips(grants)}
     ${sku.random && s.compliance.showOdds ? '<button class="linkbtn" data-act="odds">View odds</button>' : ''}
     ${sku.limit ? `<div class="meta">${rem ? `${rem} of ${sku.limit.count} left` : 'Sold out'} ${({ daily: 'today', weekly: 'this week', season: 'this season', lifetime: '· one-time purchase' } as Record<string, string>)[sku.limit.window] ?? ''}</div>` : ''}
     <button class="btn ${sku.price.kind !== 'real' ? 'glow' : ''}" data-act="buy" data-v="${sku.sku}" ${rem > 0 ? '' : 'disabled'}>${priceHtml(store.displayPrice(sku))}</button></div>`;

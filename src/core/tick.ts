@@ -186,7 +186,10 @@ function resolveMarch(state: GameState, m: March) {
     const army = fullSquad(m.squad);
     if (m.allies) for (const c of TROOP_CLASSES) army[c] += Math.round(m.squad[c] * 0.8 * m.allies);
     const surging = isSurgeSpawn(state, m.spawn);
-    const rep = simulateBattle(state, army, mods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0, fortified: true });
+    // A storm boss's signature ability weakens the attacking fleet for this battle (and may thicken its own hull).
+    const sb = b.storm, db = sb?.debuff;
+    const fleetMods = db ? { ...mods, attackPct: mods.attackPct + (db.attackPct ?? 0), defensePct: mods.defensePct + (db.defensePct ?? 0), hpPct: mods.hpPct + (db.hpPct ?? 0) } : mods;
+    const rep = simulateBattle(state, army, fleetMods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: sb?.selfHpPct ?? 0, fortified: true });
     const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(army));
     const won = rep.winner === 'attacker';
     // A first hunt, or a win over a far weaker Leviathan, costs repairs but no hulls: every sub knocked out is
@@ -203,11 +206,13 @@ function resolveMarch(state: GameState, m: March) {
       m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }];
       // Core Overdrive: +20% on the resources a hunt brings home.
       if (overdriveOn(state)) m.loot = m.loot.map((g) => (g.type === 'resources' ? { ...g, bag: Object.fromEntries(Object.entries(g.bag).map(([r, n]) => [r, Math.round((n ?? 0) * (1 + OVERDRIVE.yieldPct / 100))])) } : g));
-      // A surging Leviathan or Kraken (Abyssal Pressure Storm) drops Essence Stones, hero XP and a Core Fuel Cell.
-      if (surging) { m.loot.push({ type: 'relicEssence', amount: b.rally ? 5 : 2 }, { type: 'combatManuals', amount: b.rally ? 30 : 10 }, { type: 'fuelCells', amount: 1 }); scoreSurge(state); }
-      log(state, b.rally ? `Rally victory over ${surging ? 'Surge ' : ''}${b.name}! Loot shared with ${m.allies} Covenant members.` : `${surging ? 'Surge ' : ''}${b.name} slain${lead}.`);
+      // A storm boss counts toward this storm's recovery rewards (its own drops are in its reward list).
+      if (surging) scoreSurge(state);
+      log(state, b.rally ? `Rally victory over ${b.name}! Loot shared with ${m.allies} Covenant members.` : `${b.name} slain${lead}.`);
     } else {
-      log(state, `Defeated by ${b.name}${lead}. Damaged subs limp home to the Trench Medbay.`);
+      // Snare: the fleet is held in the boss's jaws before it can limp home.
+      if (sb?.snareMs) m.returnAt += sb.snareMs;
+      log(state, `Defeated by ${b.name}${lead}. ${sb?.snareMs ? `${sb.ability}: the fleet is held ${Math.round(sb.snareMs / 60_000)} minutes before it` : 'Damaged subs'} limp${sb?.snareMs ? 's' : ''} home to the Trench Medbay.`);
       maybeTrigger(state, 'battle_lost', { enemyPower: armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 }) });
     }
     fileReport(state, b.rally ? 'rally' : 'hunt', `${b.rally ? 'Kraken Rally' : 'Leviathan Hunt'}: ${b.name}`, rep, { ...cas, loot: m.loot ?? [], allies: m.allies,

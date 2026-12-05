@@ -22,7 +22,7 @@ import * as G from '../core/veil';
 import { veilRivalRow, veilStatus, veilTimer } from './veil';
 import { veilIcon } from './veilfx';
 import { pendingMail } from '../platform/liveops';
-import { costHtml, esc } from './html';
+import { costHtml, esc, withItemIcons } from './html';
 import * as Wd from '../core/warden';
 import { predatorIcon } from './profile';
 import { chips, dot, grantLabel, pane, tutClass } from './common';
@@ -158,9 +158,9 @@ function realCovenantPanel(s: GameState, ui: UiState): string {
   const c = net.chat;
   const canCovenant = !!a?.mine;
   // SYSTEM: game dispatches (raids, battle results, builds) rather than player chat.
-  const sysMsgs = s.log.slice(0, 40).map((l) => `<div class="chat-msg sys"><div class="chat-head"><b>SYSTEM</b> <span class="meta">${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div><div>${linkCoords(l.text)}</div></div>`).join('');
+  const sysMsgs = s.log.slice(0, 40).map((l) => `<div class="chat-msg sys"><div class="chat-head"><b>SYSTEM</b> <span class="meta">${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div><div>${withItemIcons(linkCoords(l.text))}</div></div>`).join('');
   const msgs = c.messages.map((m) => `<div class="chat-msg ${m.you ? 'you' : ''}"><div class="chat-head"><b>${esc(m.name)}</b>${m.tag ? ` <span class="meta">[${esc(m.tag)}]</span>` : ''} <span class="meta">${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-      ${m.you ? '' : `<span class="grow"></span><button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block">🚫</button>`}</div><div class="chat-text">${linkCoords(m.text)}</div></div>`).join('') || '<p class="meta">No messages yet. Say hello!</p>';
+      ${m.you ? '' : `<span class="grow"></span><button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block">🚫</button>`}</div><div class="chat-text">${withItemIcons(linkCoords(m.text))}</div></div>`).join('') || '<p class="meta">No messages yet. Say hello!</p>';
   const chat = `<div class="card chat"><h3>Chat</h3><div class="store-cats"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'active' : ''}">WORLD</button><button data-act="chatchan" data-v="alliance" class="${c.channel === 'alliance' ? 'active' : ''}" ${canCovenant ? '' : 'disabled'}>COVENANT</button><button data-act="chatchan" data-v="system" class="${c.channel === 'system' ? 'active' : ''}">SYSTEM</button></div>
     <div class="chat-log">${c.channel === 'system' ? sysMsgs : msgs}</div>
     ${c.channel === 'system' ? '<p class="meta mt">System dispatches from your dome. Read only.</p>' : `<div class="row-flex mt"><input class="txt grow" data-input="f-chat" maxlength="200" placeholder="Message (be kind — reports are reviewed)" value="${esc(ui.forms.chat)}"><button class="btn sm" data-act="chatsend">Send</button></div>`}</div>`;

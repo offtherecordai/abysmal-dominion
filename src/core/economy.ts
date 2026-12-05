@@ -1,4 +1,4 @@
-import { OVERDRIVE, STORM_GAS_PCT, conservationMult, overdriveOn, stormActive } from './storm';
+import { OVERDRIVE, STORM_GAS_PCT, STORM_MARCH_SLOW_PCT, conservationMult, overdriveOn, stormActive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { domeTierFor } from '../data/dome';
 import { RESEARCH, RESEARCH_BY_ID, type EffectKind } from '../data/research';
@@ -65,7 +65,9 @@ export function marchTravel(state: GameState, seconds: number, squad?: Partial<S
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'march') * (i === 0 ? 1 : 0.5), 0);
   const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + (overdriveOn(state) ? OVERDRIVE.marchPct : 0);
   const hull = squad && squadSize(squad) > 0 ? squadSpeed(squad) : 1;
-  return Math.max(5, Math.round(seconds / ((1 + pct / 100) * hull)));
+  // High winds and violent currents: an Abyssal Pressure Storm slows every march.
+  const storm = stormActive(state) ? 1 - STORM_MARCH_SLOW_PCT / 100 : 1;
+  return Math.max(5, Math.round(seconds / ((1 + pct / 100) * hull * storm)));
 }
 
 // ---------------- Building lookups ----------------

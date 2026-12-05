@@ -30,7 +30,7 @@ describe('Leviathans and Krakens on the open ocean', () => {
   it('scatters the live monsters on their own open-water spots, every kind present', () => {
     const g = newGame(); advance(g, g.now);
     const spawns = monsterSpawns(g);
-    for (const b of SEA_MONSTERS) expect(spawns.some((s) => s.def.id === b.id), b.id).toBe(true);
+    for (const b of SEA_MONSTERS.filter((m) => !m.storm)) expect(spawns.some((s) => s.def.id === b.id), b.id).toBe(true);
     expect(spawns.every((s) => s.key.startsWith('monster:'))).toBe(true);
     expect(new Set(spawns.map((s) => `${Math.round(s.x)},${Math.round(s.y)}`)).size).toBe(spawns.length);
   });

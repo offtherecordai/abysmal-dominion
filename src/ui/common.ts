@@ -9,7 +9,7 @@ import { inCovenant } from '../core/covenant';
 import { type GameState, type QueueItem } from '../core/state';
 import { type Grant } from '../monetization/catalog';
 import * as G from '../core/veil';
-import { CRY, esc } from './html';
+import { CRY, esc, itemIcon } from './html';
 import type { Tab, UiState } from './types';
 
 export const grantLabel = (g: Grant): string => {
@@ -40,7 +40,7 @@ export const grantLabel = (g: Grant): string => {
     case 'shield': return G.VEILS[G.tierForHours(g.hours)].name;
   }
 };
-export const chips = (gs: Grant[]) => `<div class="chips">${gs.map((g) => `<span>${grantLabel(g)}</span>`).join('')}</div>`;
+export const chips = (gs: Grant[]) => `<div class="chips">${gs.map((g) => `<span>${g.type === 'fuelCells' ? itemIcon('fuel_cell') : ''}${grantLabel(g)}</span>`).join('')}</div>`;
 export const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
 export const tutClass = (ui: UiState, s: GameState, key: string) => (!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.target === key && ui.tab === P.TUTORIAL[s.tutorial.step]?.tab ? ' tut-target' : '');
 

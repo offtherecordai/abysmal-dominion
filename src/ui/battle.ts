@@ -86,16 +86,18 @@ const SHIELD_DOME = `<i class="bt-shield"><svg viewBox="0 0 200 150" preserveAsp
   <path class="sh-arc a2" d="M20 139l10-6 9 8 11-9 10 9 12-8 10 9 12-10 11 9 11-8 10 8 11-9 10 7 10-6 9 6 8-5"/></svg></i>`;
 
 /** The arena behind the fight: the seabed (painted file or drawn canvas), drifting caustic light, motes and bubbles. */
-function backdrop(mode: BattleMode, hue: number): string {
+function backdrop(mode: BattleMode, hue: number, storm = false): string {
+  // Storm bosses fight inside the storm: a swirling electrical vortex overhead and a field of tumbling debris.
+  const vortex = storm ? `<div class="bt-vortex" aria-hidden="true"><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="bolt b1"></i><i class="bolt b2"></i></div><div class="bt-debris" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 41 + 7) % 100}%;--y:${8 + ((i * 59) % 80)}%;--s:${5 + (i % 4) * 4}px;--d:${(7 + (i % 5) * 2.3).toFixed(1)}s;--dl:-${(i * 1.1).toFixed(1)}s;--r:${(i * 67) % 360}deg"></i>`).join('')}</div>` : '';
   const pools = LIGHT_POOLS.map(([x, y, rx, ry]) => `radial-gradient(ellipse ${Math.round(rx * 78)}% ${Math.round(ry * 78)}% at ${Math.round(x * 100)}% ${Math.round(y * 100)}%, #000 0, #0009 45%, transparent 100%)`).join(', ');
   const motes = Array.from({ length: 24 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--y:${14 + ((i * 53) % 84)}%;--s:${1 + (i % 3)}px;--dx:${((i * 29) % 70) - 35}px;--dy:${-18 - ((i * 17) % 54)}px;--d:${9 + ((i * 7) % 10)}s;--dl:-${(i * 1.3).toFixed(1)}s"></i>`).join('');
   const VENTS = [[13, 79], [30, 92], [87, 75], [69, 21], [8, 33], [93, 49], [52, 18]]; // rising from the fissures and the stonework
   const bubs = Array.from({ length: 16 }, (_, i) => { const [x, y] = VENTS[i % VENTS.length]; return `<i style="--x:${x + ((i * 7) % 5) - 2}%;--y:${y}%;--s:${3 + ((i * 5) % 5)}px;--sw:${((i % 2) * 2 - 1) * (4 + (i % 3) * 3)}px;--d:${(4.6 + ((i * 1.7) % 4)).toFixed(1)}s;--dl:-${(i * 0.83).toFixed(2)}s"></i>`; }).join('');
-  return `<div class="bt-bg m-${mode}" style="--hue:${hue}">
+  return `<div class="bt-bg m-${mode}${storm ? ' storm' : ''}" style="--hue:${storm ? 262 : hue}">
     <canvas class="bt-floor" aria-hidden="true"></canvas>
     <div class="bt-caus" style="-webkit-mask-image:${pools};mask-image:${pools}"><i class="c1"></i><i class="c2"></i></div>
     <i class="bt-glow g1"></i><i class="bt-glow g2"></i>
-    <div class="bt-motes">${motes}</div><div class="bt-bubs">${bubs}</div><i class="bt-vig"></i></div>`;
+    ${vortex}<div class="bt-motes">${motes}</div><div class="bt-bubs">${bubs}</div><i class="bt-vig"></i></div>`;
 }
 
 // ---------------- Scene ----------------
@@ -149,7 +151,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   const root = document.createElement('div');
   root.className = `bt m-${mode}`;
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', `${LABEL[mode]} battle`);
-  root.innerHTML = `${backdrop(mode, hue)}
+  root.innerHTML = `${backdrop(mode, hue, !!(sc.monster && SEA_MONSTERS.find((m) => m.id === sc.monster)?.storm))}
     <div class="bt-top">
       <div class="bt-row1"><span class="bt-badge">${mode === 'siege' && outpost ? 'Outpost Siege' : LABEL[mode]}</span><span class="bt-sub-t">${sub}</span>
         <span class="bt-ctrl"><button class="bt-speed" data-bt="speed" aria-label="Battle speed">${speed}x</button><button class="bt-skip" data-bt="skip">Skip ⏭</button></span></div>

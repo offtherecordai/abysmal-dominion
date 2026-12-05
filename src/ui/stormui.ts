@@ -1,10 +1,12 @@
 /** Abyssal Pressure Storm: the HUD pill, the Events card, the map gauge and the info sheet (rules, Core Overdrive, Surge Supply). */
-import { COVENANT_CRATE, LOW_FUEL, LOW_HEAT_SLOW_PCT, MAX_FREE_CELLS, OVERDRIVE, STORM_GAS_PCT, SURGE_NODE, SURGE_PACKS, lowHeat, overdriveOn, stormInfo, stormOf, stormReward, type StormInfo } from '../core/storm';
+import { COVENANT_CRATE, LOW_FUEL, LOW_HEAT_SLOW_PCT, MAX_FREE_CELLS, OVERDRIVE, STORM_GAS_PCT, STORM_MARCH_SLOW_PCT, SURGE_NODE, SURGE_PACKS, lowHeat, overdriveOn, stormInfo, stormOf, stormReward, type StormInfo } from '../core/storm';
 import type { GameState } from '../core/state';
 import { SKU_BY_ID } from '../monetization/catalog';
-import { purchasesRemaining, type StoreService } from '../monetization/store';
+import type { StoreService } from '../monetization/store';
+import { SEA_MONSTERS } from '../data/content';
+import { monsterArt, surgeAura } from './art';
 import { chips } from './common';
-import { esc, priceHtml } from './html';
+import { esc, itemIcon, priceHtml, sprite } from './html';
 
 /** HH:MM (or MM:SS inside the last hour), the format the storm banner counts down in. */
 export function stormClock(ms: number): string {
@@ -37,16 +39,17 @@ export function stormGauge(s: GameState): string {
 }
 
 function statusLine(s: GameState, i: StormInfo): string {
-  if (i.phase === 'forecast') return `<p class="sm-status ph-forecast"><b>PRESSURE SURGE IN ${clock(s, i.until)}</b><span>Forecast: the storm lasts 2 hours once it arrives.</span></p>`;
-  if (i.phase === 'active') return `<p class="sm-status ph-active"><b>STORM OVERHEAD · ${clock(s, i.until)} LEFT</b><span>${lowHeat(s) ? `Low-Heat Conservation: new build and training jobs run ${LOW_HEAT_SLOW_PCT}% slower until Gas and Kelp are back above ${LOW_FUEL}.` : 'The Magma Core is holding at normal output.'}</span></p>`;
+  if (i.phase === 'forecast') return `<p class="sm-status ph-forecast"><b>PRESSURE SURGE IN ${clock(s, i.until)}</b><span>Forecast: the storm lasts 2 hours once it arrives. Marches will sail ${STORM_MARCH_SLOW_PCT}% slower.</span></p>`;
+  if (i.phase === 'active') return `<p class="sm-status ph-active"><b>STORM OVERHEAD · ${clock(s, i.until)} LEFT</b><span>${lowHeat(s) ? `Low-Heat Conservation: new build and training jobs run ${LOW_HEAT_SLOW_PCT}% slower until Gas and Kelp are back above ${LOW_FUEL}.` : `The Magma Core is holding. High winds and violent currents: marches sail ${STORM_MARCH_SLOW_PCT}% slower.`}</span></p>`;
   return `<p class="sm-status ph-cooldown"><b>RECOVERY · next forecast in ${clock(s, i.until)}</b><span>The trench is calm. Rewards from the last storm are in your log.</span></p>`;
 }
 
-function packs(s: GameState, store: StoreService): string {
-  return `<div class="sm-packs">${SURGE_PACKS.map((id) => { const k = SKU_BY_ID[id]; const left = purchasesRemaining(s, k);
-    return `<div class="sm-pack"><b>${esc(k.name)}</b>${chips(k.grants)}<button class="btn sm" data-act="buy" data-v="${k.sku}" ${left > 0 ? '' : 'disabled'}>${left > 0 ? priceHtml(store.displayPrice(k)) : 'Sold out this week'}</button></div>`; }).join('')}</div>
-    <p class="meta">Optional. Claiming either pack lights the <b>Covenant Supply Beacon</b>: every member of your Covenant gets a free crate (+${COVENANT_CRATE.ventgas} GAS, +${COVENANT_CRATE.rations} KELP, +${COVENANT_CRATE.charge} Searchlight Charge).</p>`;
+function packs(store: StoreService): string {
+  return `<div class="sm-packs">${SURGE_PACKS.map((id) => { const k = SKU_BY_ID[id];
+    return `<div class="sm-pack"><img class="sm-pack-art" src="${sprite(`storm/${k.sku}.webp`)}" alt="" draggable="false"><b>${esc(k.name)}</b>${chips(k.grants)}<button class="btn sm" data-act="buy" data-v="${k.sku}">${priceHtml(store.displayPrice(k))}</button></div>`; }).join('')}</div>
+    <p class="meta">Optional, with no purchase limits. Buying either pack lights the <b>Covenant Supply Beacon</b>: every other member of your Covenant gets a ${itemIcon('supply_crate')}Covenant Supply Crate (+${COVENANT_CRATE.ventgas} GAS, +${COVENANT_CRATE.rations} KELP, +${COVENANT_CRATE.charge} Searchlight Charge). Crates only come from purchased packs.</p>`;
 }
+const bossList = () => `<div class="sm-bosses">${SEA_MONSTERS.filter((b) => b.storm).map((b) => `<div class="sm-boss"><span class="md-art-wrap"><img src="${sprite(monsterArt(b))}" alt="" draggable="false">${surgeAura(b)}</span><div><b>${esc(b.name)}</b><small>${esc(b.storm!.title)} · Lv ${b.level} · ${b.rally ? 'Covenant rally' : 'solo hunt'}</small><small class="sb-lore">${esc(b.storm!.lore)}</small><small><em>${esc(b.storm!.ability)}:</em> ${esc(b.storm!.note)}</small></div></div>`).join('')}</div>`;
 
 /** Body of the info sheet. `dev` adds the playtest phase buttons. */
 export function stormModal(s: GameState, store: StoreService, dev: boolean): string {
@@ -56,15 +59,17 @@ export function stormModal(s: GameState, store: StoreService, dev: boolean): str
   return `<div class="storm-sheet"><h2>Abyssal Pressure Storm</h2>${statusLine(s, i)}
     <h4>How it works</h4>
     <ul class="sm-rules">
-      <li>Every 72 hours trench pressure surges for <b>2 hours</b>. The Magma Core burns ${STORM_GAS_PCT}% more Hydrothermal Gas while it lasts.</li>
+      <li>Once a week (Saturday 18:00 UTC) trench pressure surges for <b>2 hours</b>. The Magma Core burns ${STORM_GAS_PCT}% more Hydrothermal Gas while it lasts.</li>
+      <li><b>High Winds and Violent Currents:</b> every march sails ${STORM_MARCH_SLOW_PCT}% slower during the storm.</li>
       <li><b>Nothing is ever lost.</b> If Gas or Kelp runs under ${LOW_FUEL}, the dome enters Low-Heat Conservation: new build and training jobs take ${LOW_HEAT_SLOW_PCT}% longer until you restock. No buildings, troops or progress are harmed.</li>
-      <li><b>Surge targets</b> appear on the Trench Map: Surge Leviathans and Krakens drop Essence Stones, hero XP and a Core Fuel Cell; Exposed Thermal Vents and Sunken Salvage Pods gather ${SURGE_NODE.speedPct}% faster for ${SURGE_NODE.yieldPct}% more.</li>
-      <li>When it passes, the recovery log pays Gas and Kelp for every surge target you cleared (3 targets: +${r3.ventgas} GAS, +${r3.rations} KELP, +${r3.essence} Essence Stone, +${r3.cells} Core Fuel Cell).</li>
+      <li><b>Storm bosses</b> surface on the Trench Map only while the storm is overhead, and are gone when it ends. Each drops Essence Stones, hero XP and a Core Fuel Cell. Exposed Thermal Vents and Sunken Salvage Pods gather ${SURGE_NODE.speedPct}% faster for ${SURGE_NODE.yieldPct}% more.</li>
+      <li>When it passes, the recovery log pays Gas and Kelp for every storm boss beaten and surge node gathered (3 targets: +${r3.ventgas} GAS, +${r3.rations} KELP, +${r3.essence} Essence Stone, +${r3.cells} Core Fuel Cell).</li>
     </ul>
+    <h4>Storm bosses</h4>${bossList()}
     <h4>Prepare for free</h4>
     <p class="meta">Keep ${LOW_FUEL}+ Gas and Kelp in store, and have a fleet home. Each forecast issues one free Core Fuel Cell (while you hold fewer than ${MAX_FREE_CELLS}), and surge targets drop more.</p>
-    <div class="sm-od-box${od ? ' on' : ''}"><div class="grow"><b>Core Overdrive</b><small>2 hours: +${OVERDRIVE.marchPct}% march speed · +${OVERDRIVE.yieldPct}% hunt and gather yield · Searchlight recharges ${Math.round((OVERDRIVE.chargeMult - 1) * 100)}% faster</small><small>Core Fuel Cells: <b>${st.fuelCells}</b></small></div>${odBtn}</div>
-    <h4>Surge Supply</h4>${packs(s, store)}
+    <div class="sm-od-box${od ? ' on' : ''}"><div class="grow"><b>Core Overdrive</b><small>2 hours: +${OVERDRIVE.marchPct}% march speed · +${OVERDRIVE.yieldPct}% hunt and gather yield · Searchlight recharges ${Math.round((OVERDRIVE.chargeMult - 1) * 100)}% faster</small><small>${itemIcon('fuel_cell')}Core Fuel Cells: <b>${st.fuelCells}</b></small></div>${odBtn}</div>
+    <h4>Surge Supply</h4>${packs(store)}
     ${dev ? `<div class="sm-dev"><small>Playtest: jump to</small>${(['forecast', 'active', 'cooldown'] as const).map((p) => `<button class="btn sm ghost" data-act="stormdebug" data-v="${p}">${p === 'cooldown' ? 'Recovery' : p === 'active' ? 'Active storm' : 'Forecast'}</button>`).join('')}<button class="btn sm ghost" data-act="stormdebug" data-v="cell">+1 Fuel Cell</button></div>` : ''}</div>`;
 }
 

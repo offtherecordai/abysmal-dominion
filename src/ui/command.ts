@@ -16,7 +16,7 @@ import { NODE_NAME, NODE_RES, gatherRate, nodeById, nodeMarch, nodeTile, type Re
 import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
 import { travelSeconds } from '../core/world';
-import { CLASS_COLOR, RARITY_COLOR, heroPortrait, nodeSvg, subSvg } from './art';
+import { CLASS_COLOR, RARITY_COLOR, heroPortrait, nodeSvg, subSvg, surgeNodeArt } from './art';
 import { esc } from './html';
 import { chips } from './common';
 import { watchable } from './battlestate';
@@ -104,7 +104,7 @@ export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
       <div class="fl-bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div><small>${fmtNum(m.gather?.amount ?? 0)} ${RESOURCES[res].short} in the holds · ${squadSize(m.squad)} subs</small></div>`;
   }
   return `<div class="nd k-${n.kind}">
-    <div class="nd-head"><span class="nd-art">${nodeSvg(n.kind)}</span><div class="grow"><h3>${surge ? `<span class="tag surge">SURGE</span> ${SURGE_NODE_NAME[n.kind as 'gas' | 'kelp']}` : esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)}${surge ? ` · +${SURGE_NODE.yieldPct}% yield` : ''} · ${fmtNum(Math.round(gatherRate(n.level) * (1 + E.gatherBonus(s, fleetHeroes(s, ui.marchHeroes)) / 100) * (surge ? 1 + SURGE_NODE.speedPct / 100 : 1) * 60))}/min</div></div></div>
+    <div class="nd-head"><span class="nd-art">${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}</span><div class="grow"><h3>${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)}${surge ? ` · +${SURGE_NODE.yieldPct}% yield` : ''} · ${fmtNum(Math.round(gatherRate(n.level) * (1 + E.gatherBonus(s, fleetHeroes(s, ui.marchHeroes)) / 100) * (surge ? 1 + SURGE_NODE.speedPct / 100 : 1) * 60))}/min</div></div></div>
     <div class="nd-fill"><div class="row"><span>${n.amount > 0 ? 'Reserves' : `Regrows in <b data-until="${n.respawnAt}">${fmtTime((n.respawnAt - s.now) / 1000)}</b>`}</span><b>${fmtNum(n.amount)} / ${fmtNum(n.max)}</b></div><div class="fl-bar"><div style="width:${pct}%"></div></div></div>
     <p class="meta">No battle and no Searchlight Charge. Divers carry the most cargo; Deep Harvest doctrine, Dredge Hydraulics and hero gathering skills speed it up.${n.kind === 'ore' && n.level >= 4 ? ' Lv 4+ veins also yield Abyssal Alloy.' : ''}</p>
     ${status || (n.amount > 0 ? marchComposer(s, ui, { act: 'gather', target: n.id, travel: t ? travelSeconds(s.world, t) : 0, label: 'Gather', node: n }) : '')}</div>`;

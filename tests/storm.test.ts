@@ -3,19 +3,24 @@ import { runCommand } from '../src/core/commands';
 import * as E from '../src/core/economy';
 import { HOUR, newGame } from '../src/core/state';
 import {
-  LOW_FUEL, OVERDRIVE, STORM_ACTIVE_MS, STORM_CYCLE_MS, STORM_FORECAST_MS, conservationMult, isSurgeSpawn, lowHeat, overdriveOn, scoreSurge,
+  LOW_FUEL, OVERDRIVE, STORM_ACTIVE_MS, STORM_CYCLE_MS, STORM_FORECAST_MS, STORM_MARCH_SLOW_PCT, STORM_OFFSET_MS, conservationMult, isSurgeSpawn, lowHeat, overdriveOn, scoreSurge,
   stormDebugSet, stormInfo, stormOf,
 } from '../src/core/storm';
 import { advance } from '../src/core/tick';
-import { liveMonsters } from '../src/core/spawns';
+import { STORM_BOSS_COUNT, defeatSpawn, liveMonsters } from '../src/core/spawns';
+import { SEA_MONSTERS } from '../src/data/content';
+import * as A from '../src/core/actions';
 import { CATALOG } from '../src/monetization/catalog';
+import { purchasesRemaining } from '../src/monetization/store';
 
 /** A game whose clock sits exactly at the start of a storm cycle. */
-const atStorm = (offset = 0) => { const t = Math.ceil(1_700_000_000_000 / STORM_CYCLE_MS) * STORM_CYCLE_MS + offset; const s = newGame(t - 1000); advance(s, t); return s; };
+const atStorm = (offset = 0) => { const t = Math.ceil(1_700_000_000_000 / STORM_CYCLE_MS) * STORM_CYCLE_MS + STORM_OFFSET_MS + offset; const s = newGame(t - 1000); advance(s, t); return s; };
 
 describe('Abyssal Pressure Storm', () => {
-  it('cycles forecast (24h) → active (2h) → recovery on a 72h clock', () => {
+  it('once a week (Saturday 18:00 UTC): forecast (24h) → active (2h) → recovery', () => {
     const s = atStorm();
+    expect(STORM_CYCLE_MS).toBe(7 * 24 * HOUR);
+    expect([new Date(s.now).getUTCDay(), new Date(s.now).getUTCHours()]).toEqual([6, 18]);
     expect(stormInfo(s)).toMatchObject({ phase: 'active', until: s.now + STORM_ACTIVE_MS });
     expect(stormInfo(s, s.now + STORM_ACTIVE_MS).phase).toBe('cooldown');
     expect(stormInfo(s, s.now + STORM_CYCLE_MS - STORM_FORECAST_MS)).toMatchObject({ phase: 'forecast', until: s.now + STORM_CYCLE_MS });
@@ -31,13 +36,17 @@ describe('Abyssal Pressure Storm', () => {
     const s = atStorm(STORM_CYCLE_MS - STORM_FORECAST_MS);
     expect(stormOf(s).fuelCells).toBe(1);
     expect(runCommand(s, { t: 'overdrive', a: [] }).ok).toBe(false); // only a forecast so far
+    const calm = E.marchTravel(s, 1000);
     advance(s, s.now + STORM_FORECAST_MS);
-    const travel = E.marchTravel(s, 1000), regen = () => { const c = { ...s, charge: 0 } as typeof s; E.accrue(c, 3000); return c.charge; };
+    // High winds and violent currents: every march is 10% slower while the storm is overhead.
+    const travel = E.marchTravel(s, 1000);
+    expect(travel).toBe(Math.round(calm / (1 - STORM_MARCH_SLOW_PCT / 100)));
+    const regen = () => { const c = { ...s, charge: 0 } as typeof s; E.accrue(c, 3000); return c.charge; };
     const slow = regen();
     expect(runCommand(s, { t: 'overdrive', a: [] }).ok).toBe(true);
     expect(stormOf(s).fuelCells).toBe(0);
     expect(overdriveOn(s)).toBe(true);
-    expect(E.marchTravel(s, 1000)).toBe(Math.round(travel / (1 + OVERDRIVE.marchPct / 100)));
+    expect(E.marchTravel(s, 1000)).toBe(Math.round(calm / ((1 + OVERDRIVE.marchPct / 100) * (1 - STORM_MARCH_SLOW_PCT / 100))));
     expect(regen()).toBeCloseTo(slow * OVERDRIVE.chargeMult, 5);
     expect(runCommand(s, { t: 'overdrive', a: [] }).ok).toBe(false); // already running
   });
@@ -55,15 +64,23 @@ describe('Abyssal Pressure Storm', () => {
     expect(lowHeat(s)).toBe(false); // the storm has passed
   });
 
-  it('some Leviathans surge while it lasts, and recovery logs the rewards once', () => {
-    const s = atStorm();
-    const all = liveMonsters(s), surging = all.filter((m) => isSurgeSpawn(s, m.id));
-    expect(surging.length).toBeGreaterThan(0);
-    expect(surging.length).toBeLessThan(all.length / 2);
+  it('storm bosses exist only while the storm is overhead, and recovery logs the rewards once', () => {
+    const calm = atStorm(-HOUR);
+    expect(liveMonsters(calm).some((m) => m.storm !== undefined)).toBe(false);
+    const s = atStorm(), normal = liveMonsters(calm).length;
+    const bosses = () => liveMonsters(s).filter((m) => isSurgeSpawn(s, m.id));
+    expect(bosses().length).toBe(STORM_BOSS_COUNT);
+    expect(new Set(bosses().map((m) => m.def))).toEqual(new Set(SEA_MONSTERS.filter((d) => d.storm).map((d) => d.id)));
+    expect(liveMonsters(s).length).toBe(normal + STORM_BOSS_COUNT); // extra spawns, not ordinary monsters re-marked
+    // A beaten boss resurfaces while the storm lasts.
+    defeatSpawn(s, bosses()[0].id); advance(s, s.now + 60_000);
+    expect(bosses().length).toBe(STORM_BOSS_COUNT);
     scoreSurge(s); scoreSurge(s); scoreSurge(s);
     const gas = s.resources.ventgas, cells = stormOf(s).fuelCells;
-    advance(s, s.now + STORM_ACTIVE_MS + 60_000);
-    expect(all.some((m) => isSurgeSpawn(s, m.id))).toBe(false);
+    advance(s, s.now + STORM_ACTIVE_MS);
+    expect(liveMonsters(s).some((m) => m.storm !== undefined)).toBe(false);
+    expect(liveMonsters(s).length).toBeLessThanOrEqual(normal);
+    expect(A.sendMarch(s, { type: 'monster', id: 'maw' }, { ironclad: 5, rifleman: 5, sapper: 5, rally: 0 }, []).ok).toBe(false);
     expect(s.log.some((l) => /Recovery log: 3 surge targets/.test(l.text))).toBe(true);
     expect(stormOf(s).fuelCells).toBe(cells + 1);
     expect(s.resources.ventgas).toBeGreaterThan(gas);
@@ -72,11 +89,34 @@ describe('Abyssal Pressure Storm', () => {
     expect(s.log.filter((l) => /has passed/.test(l.text)).length).toBe(logged);
   });
 
-  it('Surge Supply packs are small, capped and carry no troops, heroes or stat boosts', () => {
+  it('a storm boss can be hunted during the storm and fights with its ability', () => {
+    const s = atStorm();
+    s.troops = { ironclad: 400, rifleman: 400, sapper: 400, rally: 0 }; s.charge = 100;
+    // A starter fleet (capacity 160) against a thinned-out Anemone, so the win path runs.
+    const def = SEA_MONSTERS.find((d) => d.id === 'anemone')!, enemy = def.enemy;
+    def.enemy = { ironclad: 10, rifleman: 5, sapper: 5, rally: 0 };
+    const cells = stormOf(s).fuelCells;
+    try {
+      expect(A.sendMarch(s, { type: 'monster', id: 'anemone' }, { ironclad: 60, rifleman: 50, sapper: 50, rally: 0 }, [])).toEqual({ ok: true });
+      advance(s, s.now + 20 * 60_000);
+    } finally { def.enemy = enemy; }
+    expect(s.log.some((l) => /The Iron-Trap Anemone slain/.test(l.text))).toBe(true);
+    expect(stormOf(s).fuelCells).toBe(cells + 1);
+    expect(stormOf(s).score).toBe(1);
+    // Snare: a fleet it beats is held before it limps home.
+    const weak = A.sendMarch(s, { type: 'monster', id: 'anemone' }, { ironclad: 2, rifleman: 0, sapper: 0, rally: 0 }, []);
+    expect(weak.ok).toBe(true);
+    advance(s, s.now + 20 * 60_000);
+    expect(s.log.some((l) => /Snare: the fleet is held 5 minutes/.test(l.text))).toBe(true);
+  });
+
+  it('Surge Supply packs have no purchase caps and carry no troops, heroes or stat boosts', () => {
     const packs = CATALOG.filter((k) => k.category === 'storm');
     expect(packs.map((k) => [k.sku, k.price.kind === 'real' ? k.price.usd : 0])).toEqual([['surge_overdrive_kit', 1.99], ['abyssal_fleet_supply', 4.99]]);
     for (const k of packs) {
-      expect(k.limit).toBeTruthy();
+      expect(k.limit).toBeUndefined();
+      const s = newGame(1_700_000_000_000);
+      expect(purchasesRemaining(s, k)).toBe(Infinity);
       expect(k.grants.every((g) => ['fuelCells', 'batteryCells', 'batteryPacks', 'speedupMinutes'].includes(g.type))).toBe(true);
     }
   });

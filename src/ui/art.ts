@@ -123,7 +123,19 @@ export function probeArt(onFound: () => void) {
   }
 }
 /** A Leviathan or Kraken's map art: Kraken rallies use the painted Trench Kraken when it has been delivered. */
-export const monsterArt = (m: { rally: boolean; sprite: string }) => (m.rally && artFound.has(KRAKEN_ART) ? KRAKEN_ART : m.sprite);
+export const monsterArt = (m: { rally: boolean; sprite: string; storm?: unknown }) => (m.rally && !m.storm && artFound.has(KRAKEN_ART) ? KRAKEN_ART : m.sprite);
+/**
+ * The storm aura laid over a storm boss's picture (a transparent overlay): crackling
+ * blue-cyan electricity on the solo (Leviathan-class) bosses, swirling violet bioluminescence on the rallied
+ * (Kraken-class) ones.
+ */
+export const surgeAura = (m: { rally: boolean }) => `<i class="surge-aura ${m.rally ? 'kra' : 'lev'}" style="background-image:url(${sprite(`storm/aura_${m.rally ? 'kraken' : 'leviathan'}.webp`)})" aria-hidden="true"></i>`;
+const SURGE_NODE_FILE = { gas: 'map/surge_vent.png', kelp: 'map/salvage_pod.png' } as const;
+/** A node the storm has laid bare: the Exposed Thermal Vent (erupting plume) or the Sunken Salvage Pod (pulsing viewport). */
+export function surgeNodeArt(kind: 'gas' | 'kelp'): string {
+  const src = sprite(SURGE_NODE_FILE[kind]);
+  return `<span class="node-svg surge-node k-${kind}"><img class="node-art" src="${src}" alt="" draggable="false"><i class="sn-fx"${kind === 'gas' ? ` style="background-image:url(${src})"` : ''} aria-hidden="true"></i>${kind === 'gas' ? '<i class="sn-fx f2" aria-hidden="true"></i>' : ''}</span>`;
+}
 /** A hero's short call-sign: the surname, without the quoted nickname. */
 export const heroShort = (id: string) => (HERO_BY_ID[id]?.name ?? id).replace(/\s*"[^"]+"\s*/, ' ').trim().split(' ').slice(-1)[0];
 /** A hero portrait: drop-in PNG → existing painted art → SVG silhouette. */

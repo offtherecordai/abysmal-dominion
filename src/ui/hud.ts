@@ -26,7 +26,7 @@ import { breachChip } from './breach';
 import { veilIcon } from './veilfx';
 import { t } from '../platform/i18n';
 import { activeMotd } from '../platform/liveops';
-import { esc, sprite } from './html';
+import { esc, sprite, withItemIcons } from './html';
 import * as Wd from '../core/warden';
 import { DOCK_TABS, dot, queueBox } from './common';
 import type { Tab, UiState } from './types';
@@ -213,7 +213,7 @@ export function queuesDrawer(s: GameState, ui: UiState): string {
       <section><h4>Submarine Drydock</h4>${tq}</section>
       <section><h4>Trench Medbay</h4>${hq}</section>
       <section><h4>Marches</h4>${marches}</section>
-      <section><h4>Dispatches</h4><div class="log">${s.log.slice(0, 12).map((l) => `<div>${linkCoords(l.text)}</div>`).join('')}</div></section>
+      <section><h4>Dispatches</h4><div class="log">${s.log.slice(0, 12).map((l) => `<div>${withItemIcons(linkCoords(l.text))}</div>`).join('')}</div></section>
     </div>
   </aside>`;
 }

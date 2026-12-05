@@ -1,9 +1,10 @@
 /**
- * The Abyssal Pressure Storm: a recurring world event on a fixed 72-hour cycle.
+ * The Abyssal Pressure Storm: a recurring world event, once a week (Saturday 18:00 UTC).
  *
  *   Forecast  the 24 hours before a storm: a countdown, the rules, and one free Core Fuel Cell to prepare with.
- *   Active    2 hours: trench pressure strains the Magma Core (it burns a little more Hydrothermal Gas), some
- *             Leviathans, Krakens and resource nodes surge with bonus rewards, and Core Overdrive can be lit.
+ *   Active    2 hours: trench pressure strains the Magma Core (it burns a little more Hydrothermal Gas), high winds
+ *             and violent currents slow every march by 10%, five storm bosses surface (core/spawns.ts; they are
+ *             gone when it ends), some Gas and Kelp nodes surge, and Core Overdrive can be lit.
  *   Recovery  the rest of the cycle: the storm's rewards are logged once and the cycle resets.
  *
  * Nothing here ever destroys buildings, troops or progress. A dome short of fuel during a storm drops into
@@ -16,7 +17,11 @@ import { hash01 } from './mapgeo';
 import { log, type GameState } from './state';
 
 const HOUR = 3_600_000;
-export const STORM_CYCLE_MS = 72 * HOUR, STORM_ACTIVE_MS = 2 * HOUR, STORM_FORECAST_MS = 24 * HOUR;
+export const STORM_CYCLE_MS = 7 * 24 * HOUR, STORM_ACTIVE_MS = 2 * HOUR, STORM_FORECAST_MS = 24 * HOUR;
+/** Where in the week (counted from Thursday 00:00 UTC, the epoch) a storm starts: Saturday 18:00 UTC. */
+export const STORM_OFFSET_MS = (2 * 24 + 18) * HOUR;
+/** High winds and violent currents: every march sails this much slower while the storm is overhead. */
+export const STORM_MARCH_SLOW_PCT = 10;
 export const OVERDRIVE_MS = 2 * HOUR;
 /** Core Overdrive: +25% march speed, +20% hunt and gather yield, Searchlight recharges half again as fast. */
 export const OVERDRIVE = { marchPct: 25, yieldPct: 20, chargeMult: 1.5 } as const;
@@ -24,8 +29,8 @@ export const OVERDRIVE = { marchPct: 25, yieldPct: 20, chargeMult: 1.5 } as cons
 export const STORM_GAS_PCT = 10;
 /** Low-Heat Conservation: under this much Gas or Kelp during a storm, new build and training jobs run this much slower. */
 export const LOW_FUEL = 400, LOW_HEAT_SLOW_PCT = 10;
-/** Share of Leviathans and Krakens, and of Gas and Kelp nodes, that surge during a storm. */
-export const SURGE_MONSTER_SHARE = 0.25, SURGE_NODE_SHARE = 0.3;
+/** Share of Gas and Kelp nodes that surge during a storm. */
+export const SURGE_NODE_SHARE = 0.3;
 /** A surging node gathers this much faster and yields this much more. */
 export const SURGE_NODE = { speedPct: 50, yieldPct: 50 } as const;
 export const MAX_FREE_CELLS = 3;
@@ -62,7 +67,7 @@ export interface StormInfo {
   until: number;
 }
 export function stormInfo(s: GameState, t = s.now): StormInfo {
-  const shift = stormOf(s).shift, T = t + shift, c = Math.floor(T / STORM_CYCLE_MS), pos = T - c * STORM_CYCLE_MS;
+  const shift = stormOf(s).shift - STORM_OFFSET_MS, T = t + shift, c = Math.floor(T / STORM_CYCLE_MS), pos = T - c * STORM_CYCLE_MS;
   const start = (k: number) => k * STORM_CYCLE_MS - shift;
   if (pos < STORM_ACTIVE_MS) return { phase: 'active', id: c, startAt: start(c), endAt: start(c) + STORM_ACTIVE_MS, until: start(c) + STORM_ACTIVE_MS };
   const next = start(c + 1);
@@ -78,7 +83,7 @@ export const conservationMult = (s: GameState) => (lowHeat(s) ? 1 + LOW_HEAT_SLO
 
 /** Playtest: jump the schedule to the start of a phase. Never offered in normal play. */
 export function stormDebugSet(s: GameState, phase: StormPhase) {
-  const st = mut(s), T = s.now + st.shift, pos = T - Math.floor(T / STORM_CYCLE_MS) * STORM_CYCLE_MS;
+  const st = mut(s), T = s.now + st.shift - STORM_OFFSET_MS, pos = T - Math.floor(T / STORM_CYCLE_MS) * STORM_CYCLE_MS;
   const want = phase === 'active' ? 0 : phase === 'cooldown' ? STORM_ACTIVE_MS : STORM_CYCLE_MS - STORM_FORECAST_MS;
   st.shift += ((want - pos) % STORM_CYCLE_MS + STORM_CYCLE_MS) % STORM_CYCLE_MS;
   tickStorm(s);
@@ -96,11 +101,8 @@ export function activateOverdrive(s: GameState): { ok: true } | { ok: false; rea
 }
 
 export const addFuelCells = (s: GameState, n: number) => { mut(s).fuelCells += n; };
-/** A Leviathan or Kraken on the map that is surging right now (bonus drops while the storm lasts). */
-export function isSurgeSpawn(s: GameState, spawnId: string | undefined): boolean {
-  const i = stormInfo(s);
-  return !!spawnId && i.phase === 'active' && hash01(`${s.rngSeed}:storm${i.id}:${spawnId}`, 41) < SURGE_MONSTER_SHARE;
-}
+/** A storm boss on the map (or one a fleet is still sailing at): it surfaced with a storm and leaves with it. */
+export const isSurgeSpawn = (s: GameState, spawnId: string | undefined): boolean => !!spawnId && s.monsters?.spawns.find((x) => x.id === spawnId)?.storm !== undefined;
 /** A Gas or Kelp node the storm has laid bare: faster to gather, richer to haul. */
 export function isSurgeNode(s: GameState, n: { id: string; kind: string } | undefined): n is { id: string; kind: 'gas' | 'kelp' } {
   const i = stormInfo(s);
@@ -133,7 +135,7 @@ export function tickStorm(s: GameState): boolean {
   }
   if (i.phase === 'active' && cur.scoreFor !== i.id) {
     const st = mut(s); st.scoreFor = i.id; st.score = 0;
-    log(s, 'The Abyssal Pressure Storm is overhead for 2 hours. Surge targets are on the Trench Map; Core Overdrive can be lit.');
+    log(s, 'The Abyssal Pressure Storm is overhead for 2 hours. High winds and violent currents slow every march by 10%. Storm bosses have surfaced on the Trench Map; Core Overdrive can be lit.');
     changed = true;
   }
   if (i.phase !== 'active' && cur.scoreFor >= 0 && cur.rewardedFor < cur.scoreFor) {
@@ -148,7 +150,7 @@ export function tickStorm(s: GameState): boolean {
   return changed;
 }
 
-/** A Covenant Supply Crate: a small free gift every member gets when one of them claims a Surge Supply pack. */
+/** A Covenant Supply Crate: a small gift every other member gets when one of them buys a Surge Supply pack. Purchased packs are the only source. */
 export const COVENANT_CRATE = { ventgas: 300, rations: 300, charge: 10 } as const;
 export function receiveCrate(s: GameState, from: string, pack: string) {
   s.resources.ventgas += COVENANT_CRATE.ventgas; s.resources.rations += COVENANT_CRATE.rations; s.charge += COVENANT_CRATE.charge;

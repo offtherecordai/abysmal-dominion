@@ -13,7 +13,7 @@ import { VEIL_FIT, veilDome, veilIcon } from './veilfx';
 import { youAreLordAbyss } from '../core/reign';
 import { fmtTime } from '../core/format';
 import { liveMonsters, monsterWidth, spawnById } from '../core/spawns';
-import { INTEL_ART, KRAKEN_ART, hasArt, monsterArt, nodeSvg } from './art';
+import { INTEL_ART, KRAKEN_ART, hasArt, monsterArt, nodeSvg, surgeAura, surgeNodeArt } from './art';
 export { INTEL_ART };
 import { esc, sprite } from './html';
 import { coordText, inGrid, parseCoords, parseSpot } from './coords';
@@ -1084,9 +1084,9 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const monsters = monsterSpawns(s).map((b) => {
     const width = monsterWidth(b.def);
     const surge = isSurgeSpawn(s, b.id);
-    const name = `Lv ${b.def.level} ${surge ? 'Surge ' : ''}${b.def.name}`, boss = b.def.rally || b.def.kind === 'guardian';
-    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)};--bob:-${(hash01(b.key, 12) * 3).toFixed(2)}s;${roam(b.key)}">
-      <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(b.def))}" alt="" draggable="false">${boss ? pin(sprite(monsterArt(b.def)), b.x, b.y, `Lv ${b.def.level} ${esc(b.def.name.split(' ').pop()!)}`) : ''}
+    const name = `Lv ${b.def.level} ${b.def.name}`, boss = b.def.rally || b.def.kind === 'guardian';
+    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', surge ? 'Storm Boss' : b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)};--bob:-${(hash01(b.key, 12) * 3).toFixed(2)}s;${b.def.storm?.still ? '' : roam(b.key)}">
+      <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(b.def))}" alt="" draggable="false">${surge ? surgeAura(b.def) : ''}${boss ? pin(sprite(monsterArt(b.def)), b.x, b.y, `Lv ${b.def.level} ${esc(b.def.name.split(' ').pop()!)}`) : ''}
       <span class="sea-tag"><em>Lv ${b.def.level}</em>${esc(b.def.name)}</span></button>` };
   });
   const intel = s.intel.contacts.filter((c) => c.status !== 'done').flatMap((c) => {
@@ -1104,8 +1104,8 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const surge = isSurgeNode(s, n);
     const name = `Lv ${n.level} ${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind]}`;
     return [{ y: p.y, html: `<button class="sea-obj node k-${n.kind}${surge ? ' surge' : ''}${n.amount <= 0 ? ' drained' : ''}${working ? ' working' : ''}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('node', 'Node', NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''), n.level)}${at(p.x, p.y, name)}width:${74 + n.level * 4}px;z-index:${Math.round(p.y)}">
-      <span class="sea-target" aria-hidden="true"></span>${nodeSvg(n.kind)}<span class="node-fill"><i style="width:${Math.round((n.amount / Math.max(1, n.max)) * 100)}%"></i></span>
-      <span class="sea-tag"><em>Lv ${n.level}</em>${esc(NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''))}</span></button>` }];
+      <span class="sea-target" aria-hidden="true"></span>${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}<span class="node-fill"><i style="width:${Math.round((n.amount / Math.max(1, n.max)) * 100)}%"></i></span>
+      <span class="sea-tag"><em>Lv ${n.level}</em>${esc(surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''))}</span></button>` }];
   });
   // Anti-bully: smaller allied domes (guard them) and high-power raiders (strike them). Always on the map.
   const wardens = (s.warden?.domes ?? []).map((d) => {

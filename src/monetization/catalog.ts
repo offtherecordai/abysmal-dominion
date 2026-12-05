@@ -52,13 +52,13 @@ export interface Sku {
 }
 
 export const CATALOG: Sku[] = [
-  // ---- Surge Supply (Abyssal Pressure Storm): convenience only, never shown after a defeat. Claiming one lights the Covenant Supply Beacon. ----
+  // ---- Surge Supply (Abyssal Pressure Storm): convenience only, never shown after a defeat, no purchase caps or timers. Buying one lights the Covenant Supply Beacon. ----
   { sku: 'surge_overdrive_kit', name: 'Surge Overdrive Kit', category: 'storm', badge: 'STORM',
     description: 'Core Fuel Cells for Core Overdrive, Searchlight batteries and a march speed-up. Every member of your Covenant gets a free Supply Crate.',
-    price: { kind: 'real', usd: 1.99 }, grants: [{ type: 'fuelCells', amount: 2 }, { type: 'batteryCells', amount: 2 }, { type: 'speedupMinutes', amount: 60 }], limit: { count: 3, window: 'weekly' } },
+    price: { kind: 'real', usd: 1.99 }, grants: [{ type: 'fuelCells', amount: 2 }, { type: 'batteryCells', amount: 2 }, { type: 'speedupMinutes', amount: 60 }] },
   { sku: 'abyssal_fleet_supply', name: 'Abyssal Fleet Supply', category: 'storm', badge: 'STORM',
     description: 'A storm\'s worth of supplies: Core Fuel Cells, Searchlight batteries and submarine speed-ups. Every member of your Covenant gets a free Supply Crate.',
-    price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'fuelCells', amount: 5 }, { type: 'batteryPacks', amount: 2 }, { type: 'batteryCells', amount: 3 }, { type: 'speedupMinutes', amount: 240 }], limit: { count: 3, window: 'weekly' } },
+    price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'fuelCells', amount: 5 }, { type: 'batteryPacks', amount: 2 }, { type: 'batteryCells', amount: 3 }, { type: 'speedupMinutes', amount: 240 }] },
   // ---- Instant conversion ----
   { sku: 'first_topup', name: 'First Top-Up: Herald\'s Awakening', category: 'featured', badge: 'ONE-TIME',
     description: 'Mythic hero Korrath "Trench-Eye" Vane + his Mythic Relic Harpoon, 300 Crystals and 2h of speed-ups.',
