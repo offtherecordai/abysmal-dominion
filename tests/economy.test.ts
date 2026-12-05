@@ -26,19 +26,19 @@ describe('first-session pacing curve', () => {
     advance(s, s.now + 10_000);
     expect(obeliskLevel(s)).toBe(2);
   });
-  it('the Obelisk is gated on the Furnace (bottleneck pacing)', () => {
+  it('the Obelisk is gated on the Thermal Exchanger (bottleneck pacing)', () => {
     const s = newGame(T0); rich(s);
     s.plots.p_obelisk.level = 4;
     const r = buildCheck(s, 'p_obelisk');
     expect(r.ok).toBe(false);
-    expect(r.ok ? '' : r.reason).toMatch(/Furnace/);
+    expect(r.ok ? '' : r.reason).toMatch(/Thermal Exchanger/);
   });
 });
 
 describe('expanding dome tiers', () => {
   it('maps Obelisk levels to the five named tiers', () => {
     expect([1, 5, 6, 10, 11, 15, 16, 20, 21, 30].map((l) => domeTierFor(l).tier)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
-    expect(DOME_TIERS.map((t) => t.name)).toEqual(['Salvage Bathysphere', 'Pressurized Brass Habitat', 'Sunken Vault Sanctuary', 'Cobalt Spire Citadel', 'Sovereign Abyssal Metropolis']);
+    expect(DOME_TIERS.map((t) => t.name)).toEqual(['Salvage Pressure Dome', 'Pressurized Brass Habitat', 'Sunken Vault Sanctuary', 'Cobalt Spire Citadel', 'Sovereign Abyssal Metropolis']);
   });
   it('each tier grows the dome and unlocks new plots', () => {
     for (let t = 2; t <= 5; t++) {
@@ -64,7 +64,7 @@ describe('expanding dome tiers', () => {
   });
   it('reaching a new tier fires the tier-up offer', () => {
     const s = newGame(T0); rich(s);
-    s.plots.p_obelisk.level = 5; s.plots.p_furnace.level = 5;
+    s.plots.p_obelisk.level = 5; s.plots.p_exchanger.level = 5;
     expect(startBuild(s, 'p_obelisk').ok).toBe(true);
     advance(s, s.queues.build[0].endAt);
     expect(domeTier(s).tier).toBe(2);
@@ -84,7 +84,7 @@ describe('thermal survival', () => {
   });
   it('a cold dome loses integrity and production slows', () => {
     const s = newGame(T0);
-    s.plots.p_furnace.level = 0;
+    s.plots.p_exchanger.level = 0;
     s.plots.p_obelisk.level = 1;
     const first = surgeAt(s, T0 + 10 * MIN)!;
     advance(s, first.endAt);

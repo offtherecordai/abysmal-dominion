@@ -24,7 +24,7 @@ const game = (seed?: number) => {
   const s = newGame(T0, seed); advance(s, s.now);
   s.pvp.veilUntil = s.now; s.pvp.veilKind = null;
   s.pvp.nextIncomingAt = s.now + 1000 * 24 * 60 * MIN; // no raid of its own while the test runs
-  s.plots.p_furnace = { ...s.plots.p_furnace, level: 30 }; // heat far above demand: only the breach moves the hull
+  s.plots.p_exchanger = { ...s.plots.p_exchanger, level: 30 }; // heat far above demand: only the breach moves the hull
   return s;
 };
 const HORDE = { ironclad: 5000, rifleman: 5000, sapper: 5000, rally: 0 };

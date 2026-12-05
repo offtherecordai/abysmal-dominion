@@ -26,11 +26,10 @@ import { TROOPS, TROOP_CLASSES, squadSize, type Squad } from '../data/troops';
 import { fmtCompact, fmtNum } from '../core/format';
 import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
-import { play } from '../platform/audio';
 import { CLASS_COLOR, CLASS_ICON, heroPortrait, heroShort, subSvg } from './art';
-import { battleOpen, sceneOf } from './battle';
+import { battleOpen, sceneOf } from './battlestate';
 import { esc } from './html';
-import { kcScene, type ClipSpec, type KcKind, type KcModel, type KcScene } from './killcamfx';
+import type { ClipSpec, KcKind, KcModel, KcScene } from './killcamfx';
 
 // ---------------- Timeline ----------------
 export interface KcEvent {
@@ -139,13 +138,14 @@ let stage: HTMLElement | null = null, canvas: HTMLCanvasElement, video: HTMLVide
 let raf = 0, lastFrame = 0, autoTimer = 0, videoGuard = 0;
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+let fx: typeof import('./killcamfx') | null = null, fxWanted = false, fxState: GameState | null = null;
 function ensureStage() {
   if (stage) return;
   stage = document.createElement('span');
   stage.className = 'kc-stage';
   stage.innerHTML = '<canvas class="kc-canvas" role="img" aria-label="Kill Cam replay"></canvas><video class="kc-video" muted playsinline preload="auto" disablepictureinpicture tabindex="-1"></video><span class="kc-hero"></span><i class="kc-scan"></i>';
   canvas = stage.querySelector('canvas')!; video = stage.querySelector('video')!; heroTag = stage.querySelector<HTMLElement>('.kc-hero')!;
-  scene = kcScene(canvas);
+  scene = fx!.kcScene(canvas);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => scene.resize()).observe(stage);
 }
 
@@ -154,6 +154,12 @@ export function mountKillCam(s: GameState) {
   const slot = document.querySelector<HTMLElement>('[data-killcam]');
   const r = slot ? (s.reports ?? []).find((x) => x.id === slot.dataset.killcam) : undefined;
   if (!slot || !r) { unmount(); return; }
+  // The replay renderer is its own chunk, fetched the first time a Battle Log is opened.
+  if (!fx) {
+    fxState = s;
+    if (!fxWanted) { fxWanted = true; void import('./killcamfx').then((m) => { fx = m; if (fxState) mountKillCam(fxState); }).catch(() => { fxWanted = false; }); }
+    return;
+  }
   ensureStage();
   const fresh = kc.report?.id !== r.id;
   kc.report = r; kc.tl = timelineOf(r);
@@ -227,7 +233,6 @@ function playCanvas(tl: KcTimeline, ev: KcEvent, token: number) {
   scene.play(spec, {
     launch: (n) => { if (token === kc.token) { kc.live.lit = n; sync(); } },
     impact: () => { if (token === kc.token) land(ev); },
-    sfx: (cue) => { if (token === kc.token && stage?.isConnected && !battleOpen()) play(cue); },
   });
   if (calm()) { scene.finish(); ended(token); } else sync();
 }
@@ -343,7 +348,7 @@ function padsHtml(r: CombatReport, ev: KcEvent, live: Live): string {
   const holo = hero ? `<div class="kc-holo${ev.kind === 'skill' ? ' on' : ''}">${heroPortrait(hero, 'kc-himg')}<b>${esc(heroShort(hero))}</b><small>${ev.kind === 'skill' ? 'Skill' : 'Lead'}</small></div>` : '';
   return holo + TROOP_CLASSES.filter((c) => (start[c] ?? 0) > 0).map((c, j) => {
     const left = live.left[c] ?? 0, state = left <= 0 ? 'lost' : left < start[c] ? 'hurt' : 'full';
-    return `<div class="kc-pad ${state}${live.lit >= 0 && j <= live.lit ? ' fire' : ''}${live.hit ? ' hit' : ''}" style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'kc-sub')}<b>${esc(TROOPS[c].short)}</b><small>${fmtNum(left)} / ${fmtNum(start[c])}</small><em>${state === 'full' ? 'Full hull integrity' : state === 'hurt' ? `${fmtNum(start[c] - left)} down` : 'All lost'}</em></div>`;
+    return `<div class="kc-pad ${state}${live.lit >= 0 && j <= live.lit ? ' fire' : ''}${live.hit ? ' hit' : ''}" style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'kc-sub')}<b>${esc(TROOPS[c].short)}</b><small>${fmtNum(left)} / ${fmtNum(start[c])}</small><em>${state === 'full' ? 'At full strength' : state === 'hurt' ? `${fmtNum(start[c] - left)} down` : 'All lost'}</em></div>`;
   }).join('');
 }
 
@@ -378,7 +383,7 @@ const section = (key: string, title: string, note: string, body: string) => `<se
 /** Hangar Bay: the lead hero and each class of sub on its pad, as they stand at the selected moment. */
 export function hangarHtml(r: CombatReport): string {
   const tl = timelineOf(r), v = viewOf(r, tl), start = squadSize(r.battle.attackerStart);
-  return section('hangar', 'Hangar Bay', `${fmtNum(start)} subs sent`, `<div class="kc-hangar" data-kc="hangar">${padsHtml(r, tl.events[v.sel], v.live)}</div>`);
+  return section('hangar', 'Hangar Bay', `${fmtNum(start)} troops sent`, `<div class="kc-hangar" data-kc="hangar">${padsHtml(r, tl.events[v.sel], v.live)}</div>`);
 }
 
 /** Tactical Timeline: one row per moment. Tapping a row plays it in the Kill Cam. */

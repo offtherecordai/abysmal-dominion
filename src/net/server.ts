@@ -9,6 +9,15 @@ export class ServerError extends Error {
 }
 
 const DEVICE_KEY = 'abysmal-dominion.device';
+/** How long one request may take before it counts as a lost connection. */
+export const REQUEST_TIMEOUT_MS = 15_000;
+/** Runs one request with a deadline. */
+async function withTimeout<T>(ms: number, run: (signal?: AbortSignal) => Promise<T>): Promise<T> {
+  if (typeof AbortController === 'undefined') return run();
+  const c = new AbortController();
+  const timer = setTimeout(() => c.abort(), ms);
+  try { return await run(c.signal); } finally { clearTimeout(timer); }
+}
 
 /** Server mode is on when the build sets VITE_SERVER_URL, or a tester opens the game with ?server=<url>. */
 export function serverConfig(params: URLSearchParams, env: { VITE_SERVER_URL?: string; VITE_SERVER_KEY?: string }): ServerConfig | null {
@@ -73,13 +82,16 @@ export class GameServer {
   }
 
   private async request(path: string, init: RequestInit): Promise<unknown> {
-    let res: Response;
+    // A request that never answers would otherwise hold the sync queue for good: give up after a while and let it retry.
+    let res: Response, text: string;
     try {
-      res = await this.fetchFn(this.cfg.url + path, init);
+      [res, text] = await withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
+        const r = await this.fetchFn(this.cfg.url + path, { ...init, signal });
+        return [r, await r.text()] as const;
+      });
     } catch {
       throw new ServerError('Server unreachable', 0, true);
     }
-    const text = await res.text();
     let body: Record<string, unknown> = {};
     try { body = text ? JSON.parse(text) : {}; } catch { /* non-JSON error page */ }
     if (!res.ok) throw new ServerError(String(body.message ?? body.error ?? `HTTP ${res.status}`), res.status, [502, 503, 504].includes(res.status));

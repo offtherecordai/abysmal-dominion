@@ -17,6 +17,9 @@ interface Waiter { cmd: Command; resolve: (r: CommandResult) => void }
 /** Waiters from authoritative() are not retried after a network failure (the player gets a clear error instead). */
 const RANDOM_WAITS = new WeakSet<Waiter>();
 
+/** What the player is told: the server's own message, never a raw script error. */
+const detailOf = (e: unknown) => (e instanceof ServerError ? e.message : 'Server unreachable');
+
 export interface SyncHooks {
   getState(): GameState;
   setState(s: GameState): void;
@@ -24,6 +27,8 @@ export interface SyncHooks {
   onRejected?(cmd: Command, reason: string): void;
 }
 
+/** Why a server-decided action (battles, recruiting, purchases) was refused while the connection is down. */
+export const OFFLINE_REASON = 'Offline: this needs the game server';
 export class SyncEngine {
   status: NetStatus = 'connecting';
   private pending: Waiter[] = [];
@@ -44,7 +49,7 @@ export class SyncEngine {
       this.setStatus('online');
       return true;
     } catch (e) {
-      this.setStatus('offline', e instanceof Error ? e.message : String(e));
+      this.setStatus('offline', detailOf(e));
       this.schedule(this.retryMs);
       return false;
     }
@@ -61,7 +66,7 @@ export class SyncEngine {
 
   /** Authoritative path: the result comes from the server (falls back to local play when offline). */
   authoritative(cmd: Command): Promise<CommandResult> {
-    if (this.status === 'offline') return Promise.resolve({ ok: false, reason: 'Offline — reconnect to do this' });
+    if (this.status === 'offline') return Promise.resolve({ ok: false, reason: OFFLINE_REASON });
     return new Promise((resolve) => { const w = { cmd, resolve }; RANDOM_WAITS.add(w); this.pending.push(w); this.schedule(0); });
   }
 
@@ -94,6 +99,13 @@ export class SyncEngine {
     if (this.status === 'online' && !this.inflight && !this.pending.length && now - this.lastSync > every) this.schedule(0);
   }
   /** Sync now (something changed on the server: another commander's dome moved). */
+  /** Try the server right now instead of waiting out the backoff (the player pressed "Retry now"). */
+  async retryNow(): Promise<boolean> {
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    this.retryMs = 2000;
+    await this.flush();
+    return this.status === 'online';
+  }
   poke() { if (this.status === 'online' && !this.inflight && !this.pending.length) this.schedule(0); }
 
   private schedule(ms: number) {
@@ -132,7 +144,7 @@ export class SyncEngine {
       if (network) {
         this.pending.unshift(...batch.filter((w) => !RANDOM_WAITS.has(w)));
         for (const w of batch) if (RANDOM_WAITS.has(w)) { RANDOM_WAITS.delete(w); w.resolve({ ok: false, reason: 'Server unreachable' }); }
-        this.setStatus('offline', e instanceof Error ? e.message : String(e));
+        this.setStatus('offline', detailOf(e));
         this.retryMs = Math.min(60_000, this.retryMs * 2);
         this.inflight = false;
         this.schedule(this.retryMs);
@@ -140,7 +152,18 @@ export class SyncEngine {
       }
       // The server refused the batch outright (bad request): resync from scratch and report.
       for (const w of batch) { this.hooks.onRejected?.(w.cmd, e instanceof Error ? e.message : 'Rejected'); w.resolve({ ok: false, reason: e instanceof Error ? e.message : 'Rejected' }); }
-      try { this.adopt(await this.server.rpc<SyncResponse>('ad_load'), this.pending.map((w) => w.cmd)); } catch { /* next tick retries */ }
+      try {
+        this.adopt(await this.server.rpc<SyncResponse>('ad_load'), this.pending.map((w) => w.cmd));
+        this.retryMs = 2000;
+        if (this.status !== 'online') this.setStatus('online');
+      } catch (e2) {
+        // Still no usable answer (server error, sign-in refused): keep trying with backoff instead of going quiet.
+        this.setStatus('offline', detailOf(e2));
+        this.retryMs = Math.min(60_000, this.retryMs * 2);
+        this.inflight = false;
+        this.schedule(this.retryMs);
+        return;
+      }
     } finally {
       this.inflight = false;
     }
@@ -149,7 +172,9 @@ export class SyncEngine {
 
   /** Replace local state with the server's and replay commands the server has not seen yet. */
   private adopt(r: SyncResponse, replay: Command[]) {
-    const s = r.state;
+    const s = r?.state;
+    // A reply without a save (an empty body, a proxy's error page) must never replace the game in memory.
+    if (!s || typeof s !== 'object' || !s.resources || !Array.isArray(s.marches)) throw new ServerError('Unexpected reply from the server', 0, true);
     for (const c of replay) runCommand(s, c);
     this.hooks.setState(s);
     this.lastSync = Date.now();

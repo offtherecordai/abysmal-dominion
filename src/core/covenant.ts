@@ -38,9 +38,14 @@ export function covMembers(s: GameState, yourPower: number): CovMember[] {
   const n = def ? def.members - 1 : 11;
   const mult = def?.powerMult ?? 0.8;
   const hourSlot = Math.floor(s.now / HOUR);
+  const used = new Set<string>();
   return Array.from({ length: n }, (_, i) => {
     const k = `${c.id}:${i}`;
-    const name = `${FIRST[hash(k) % FIRST.length]} ${LAST[hash(`${k}l`) % LAST.length]}`;
+    // No two members share a name: on a clash, step to the next surname (then first name) until it is free.
+    const f = hash(k) % FIRST.length, l = hash(`${k}l`) % LAST.length;
+    let name = `${FIRST[f]} ${LAST[l]}`;
+    for (let j = 1; used.has(name) && j < FIRST.length * LAST.length; j++) name = `${FIRST[(f + Math.floor(j / LAST.length)) % FIRST.length]} ${LAST[(l + j) % LAST.length]}`;
+    used.add(name);
     const role: CovMember['role'] = c.founded ? (i < 2 ? 'R4' : i < 6 ? 'R3' : 'R2') : i === 0 ? 'R5' : i < 4 ? 'R4' : i < 12 ? 'R3' : 'R2';
     return { id: k, name, role, power: Math.round(Math.max(800, yourPower) * mult * (0.35 + h01(`${k}p`) * 1.6)), online: h01(`${k}o${hourSlot}`) < 0.45 };
   }).sort((a, b) => (a.role === b.role ? b.power - a.power : a.role < b.role ? 1 : -1));
@@ -215,11 +220,11 @@ const KRAKEN_TRAVEL = (s: GameState, level: number, squad: Squad, heroIds: strin
 
 /**
  * Lead a Trench Kraken rally: a Kraken on the map (Searchlight Charge) or a Sonar Radar Kraken sighting (free).
- * Needs a Covenant and at least one Abyssal Rally Vessel. The fleet waits 5 minutes for members, then launches.
+ * Needs a Covenant and at least one Goliath. The fleet waits 5 minutes for members, then launches.
  */
 export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id: string }, squad: Squad, heroIds: string[], spawnId?: string): ActionResult {
   if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant to lead rallies' };
-  if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'A Trench Kraken rally needs at least 1 Abyssal Rally Vessel' };
+  if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'A Trench Kraken rally needs at least 1 Goliath' };
   const chk = checkFleet(s, squad, heroIds);
   if (!chk.ok) return chk;
   let level: number, name: string, spawn: string | undefined;
@@ -250,13 +255,13 @@ export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id
   return { ok: true };
 }
 
-/** Join a member's rally while it gathers. Needs at least one Abyssal Rally Vessel in your contingent. */
+/** Join a member's rally while it gathers. Needs at least one Goliath in your contingent. */
 export function joinRally(s: GameState, rallyId: string, squad: Squad, heroIds: string[]): ActionResult {
   if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant first' };
   const r = openRallies(s, fleetPower(s, squad, heroIds)).find((x) => x.id === rallyId);
   if (!r) return { ok: false, reason: 'That rally has already launched' };
   if (r.joined) return { ok: false, reason: 'You already joined this rally' };
-  if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'Joining a rally needs at least 1 Abyssal Rally Vessel' };
+  if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'Joining a rally needs at least 1 Goliath' };
   const chk = checkFleet(s, squad, heroIds);
   if (!chk.ok) return chk;
   const b = SEA_MONSTERS.find((x) => x.id === r.bossId)!;

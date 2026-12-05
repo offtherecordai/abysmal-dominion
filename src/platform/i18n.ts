@@ -8,7 +8,7 @@ export const LANGS: { id: Lang; name: string }[] = [{ id: 'en', name: 'English' 
 const en = {
   'tab.base': 'Dominion', 'tab.quests': 'Quests', 'tab.events': 'Events', 'tab.expedition': 'Expedition', 'tab.heroes': 'Heroes', 'tab.barracks': 'Drydock',
   'tab.research': 'Archive', 'tab.map': 'Trench Map', 'tab.raids': 'Raids', 'tab.covenant': 'Covenant & Ranks', 'tab.store': 'Store',
-  'settings.title': 'Settings', 'settings.sfx': 'Sound effects', 'settings.music': 'Ambient abyss drone', 'settings.notify': 'Timer notifications',
+  'settings.title': 'Settings', 'settings.music': 'Music', 'settings.notify': 'Timer notifications',
   'settings.notifyHelp': 'Builds, commissioning, repairs, a full Searchlight, surges and raids. Fires while the game or installed app is open in the background.',
   'settings.lang': 'Language', 'settings.install': 'Install app', 'settings.installed': 'Installable from your browser menu (Add to Home Screen).',
   'intro.begin': 'Light the Magma Core', 'common.close': 'Close',
@@ -19,30 +19,36 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
   es: {
     'tab.base': 'Dominio', 'tab.quests': 'Misiones', 'tab.events': 'Eventos', 'tab.expedition': 'Expedición', 'tab.heroes': 'Héroes', 'tab.barracks': 'Cuartel',
     'tab.research': 'Archivo', 'tab.map': 'Mapa de la fosa', 'tab.raids': 'Asaltos', 'tab.covenant': 'Pacto y rangos', 'tab.store': 'Tienda',
-    'settings.title': 'Ajustes', 'settings.sfx': 'Efectos de sonido', 'settings.music': 'Ambiente abisal', 'settings.notify': 'Avisos de temporizadores',
+    'settings.title': 'Ajustes', 'settings.music': 'Música', 'settings.notify': 'Avisos de temporizadores',
     'settings.notifyHelp': 'Construcciones, submarinos, reparaciones, reflector cargado, oleadas y asaltos.', 'settings.lang': 'Idioma', 'settings.install': 'Instalar app',
     'intro.begin': 'Encender el Obelisco', 'common.close': 'Cerrar',
   },
   pt: {
     'tab.base': 'Domínio', 'tab.quests': 'Missões', 'tab.events': 'Eventos', 'tab.expedition': 'Expedição', 'tab.heroes': 'Heróis', 'tab.barracks': 'Quartel',
     'tab.research': 'Arquivo', 'tab.map': 'Mapa da fossa', 'tab.raids': 'Ataques', 'tab.covenant': 'Pacto e ranking', 'tab.store': 'Loja',
-    'settings.title': 'Configurações', 'settings.sfx': 'Efeitos sonoros', 'settings.music': 'Ambiente abissal', 'settings.notify': 'Notificações de tempo',
+    'settings.title': 'Configurações', 'settings.music': 'Música', 'settings.notify': 'Notificações de tempo',
     'settings.lang': 'Idioma', 'settings.install': 'Instalar app', 'intro.begin': 'Acender o Obelisco', 'common.close': 'Fechar',
   },
   de: {
     'tab.base': 'Dominion', 'tab.quests': 'Aufträge', 'tab.events': 'Events', 'tab.expedition': 'Expedition', 'tab.heroes': 'Helden', 'tab.barracks': 'Kaserne',
     'tab.research': 'Archiv', 'tab.map': 'Grabenkarte', 'tab.raids': 'Überfälle', 'tab.covenant': 'Bund & Ränge', 'tab.store': 'Shop',
-    'settings.title': 'Einstellungen', 'settings.sfx': 'Soundeffekte', 'settings.music': 'Tiefsee-Ambiente', 'settings.notify': 'Timer-Benachrichtigungen',
+    'settings.title': 'Einstellungen', 'settings.music': 'Musik', 'settings.notify': 'Timer-Benachrichtigungen',
     'settings.lang': 'Sprache', 'settings.install': 'App installieren', 'intro.begin': 'Magma-Kern entzünden', 'common.close': 'Schließen',
   },
 };
 
+/**
+ * Languages complete enough to offer to players. The others translate only the dock and a few Settings lines, so
+ * they are not auto-selected from the browser and appear in Settings only with the dev tools on.
+ */
+export const READY_LANGS: Lang[] = ['en'];
 const KEY = 'abysmal-dominion.lang';
 let lang: Lang = 'en';
 try {
   const saved = localStorage.getItem(KEY) as Lang | null;
   const nav = (typeof navigator !== 'undefined' ? navigator.language : 'en').slice(0, 2) as Lang;
-  lang = saved && dict[saved] ? saved : dict[nav] ? nav : 'en';
+  const ok = (l: Lang | null): l is Lang => !!l && !!dict[l] && READY_LANGS.includes(l);
+  lang = ok(saved) ? saved : ok(nav) ? nav : 'en';
 } catch { /* ignore */ }
 
 export const getLang = () => lang;

@@ -10,7 +10,6 @@
  * The viewer (./killcam) owns the frame loop and decides whether this canvas or an .mp4 is on screen.
  * Strictly cool colours: ice, cyan, cobalt and violet on navy.
  */
-import type { Sfx } from '../platform/audio';
 
 export type KcModel = 'kraken' | 'beast' | 'pack' | 'dome' | 'fleet';
 export type KcKind = 'contact' | 'skill' | 'volley' | 'counter';
@@ -27,7 +26,7 @@ export interface ClipSpec {
   escorts: number;
 }
 /** What a clip tells the viewer while it plays: each torpedo leaving its tube, the moment the hit lands, and sounds. */
-export interface ClipHooks { launch(n: number): void; impact(): void; sfx(cue: Sfx): void }
+export interface ClipHooks { launch(n: number): void; impact(): void }
 export interface KcScene {
   resize(): void;
   /** Start a clip from its first frame. */
@@ -196,7 +195,6 @@ export function kcScene(canvas: HTMLCanvasElement): KcScene {
   let cues: Cue[] = [], parts: Part[] = [], torps: Torp[] = [], rays: number[] = [], rnd = rng(7);
 
   const at = (ms: number, run: () => void) => cues.push({ at: ms, run, done: false });
-  const sfx = (cue: Sfx) => { if (!quiet) hooks?.sfx(cue); };
   function burst(p: P, n: number, speed: number, colors: string[], ms: number, dir = 0, spread = Math.PI) {
     if (quiet) return;
     for (let i = 0; i < n; i++) {
@@ -231,36 +229,29 @@ export function kcScene(canvas: HTMLCanvasElement): KcScene {
     rnd = rng(next.seed * 31 + next.kind.length * 7 + 3);
     rays = Array.from({ length: 18 }, (_, i) => (i / 18) * TAU + (rnd() - 0.5) * 0.3);
     const cool = [INK.ice, INK.cyan, INK.violet, INK.sky];
-    if (next.kind === 'contact') at(80, () => sfx('ping'));
     if (next.kind === 'skill') {
-      at(200, () => sfx('burst'));
       at(820, () => burst(BOW, 16, 120, [INK.violet, INK.lilac, INK.cyan], 620, AIM, 0.32));
-      at(1500, () => { hooks?.impact(); sfx('ping'); burst(TGT, 14, 60, [INK.violet, INK.lilac], 700); });
+      at(1500, () => { hooks?.impact(); burst(TGT, 14, 60, [INK.violet, INK.lilac], 700); });
     }
     if (next.kind === 'volley') {
-      at(60, () => sfx('ping'));
       for (let i = 0; i < 4; i++) {
         const t0 = 420 + i * 90, side = [-24, 10, -9, 22][i];
         const c: P = [TGT[0] - AX * 12 + (rnd() - 0.5) * 14, TGT[1] - AY * 12 + (rnd() - 0.5) * 14];
         const a: P = [BOW[0] - AY * (i - 1.5) * 2.4, BOW[1] + AX * (i - 1.5) * 2.4];
         torps.push({ t0, dur: 860 - i * 50, a, b: [(a[0] + c[0]) / 2 - AY * side, (a[1] + c[1]) / 2 + AX * side], c, hit: false });
-        at(t0, () => { hooks?.launch(i); if (i % 2 === 0) sfx('torpedo'); burst(a, 5, 34, [INK.ice, INK.cyan], 360, AIM, 0.5); });
+        at(t0, () => { hooks?.launch(i); burst(a, 5, 34, [INK.ice, INK.cyan], 360, AIM, 0.5); });
       }
       at(V_HIT, () => {
-        hooks?.impact(); sfx(next.blocked ? 'shield' : next.heavy ? 'heavyhit' : 'impact');
-        if (!next.blocked) burst([TGT[0] - AX * 10, TGT[1] - AY * 10], next.heavy ? 54 : 44, 150, cool, 1150);
+        hooks?.impact();         if (!next.blocked) burst([TGT[0] - AX * 10, TGT[1] - AY * 10], next.heavy ? 54 : 44, 150, cool, 1150);
       });
-      if (next.kill) at(V_HIT + 320, () => { sfx('wave'); burst(TGT, 46, 86, cool, 1400); });
+      if (next.kill) at(V_HIT + 320, () => { burst(TGT, 46, 86, cool, 1400); });
     }
     if (next.kind === 'counter') {
-      const lash = next.model === 'kraken' || next.model === 'beast';
-      at(120, () => sfx(lash ? 'roar' : 'turret'));
       at(C_HIT, () => {
-        hooks?.impact(); sfx(next.blocked ? 'shield' : next.heavy ? 'heavyhit' : 'impact');
-        const p = strikePoint(next);
+        hooks?.impact(); const p = strikePoint(next);
         burst(p, next.blocked ? 16 : 26, next.blocked ? 70 : 110, next.blocked ? [INK.cyan, INK.ice] : [INK.violet, INK.lilac, INK.ice], 800, AIM + Math.PI, next.blocked ? 1.2 : Math.PI);
       });
-      if (next.kill) at(C_HIT + 300, () => { sfx('wave'); burst(SUB, 40, 80, [INK.cyan, INK.ice, INK.violet], 1300); });
+      if (next.kill) at(C_HIT + 300, () => { burst(SUB, 40, 80, [INK.cyan, INK.ice, INK.violet], 1300); });
     }
     ground();
   }
@@ -279,7 +270,7 @@ export function kcScene(canvas: HTMLCanvasElement): KcScene {
       t += dt;
       for (const c of cues) if (!c.done && t >= c.at) { c.done = true; c.run(); }
       for (const tp of torps) if (!tp.hit && t >= tp.t0 + tp.dur) { tp.hit = true; burst(tp.c, 7, 60, [INK.ice, INK.cyan], 420); }
-      if (spec.kind === 'contact' && seen < 0 && sweepAngle() >= AIM) { seen = t; sfx('ping'); burst(TGT, 12, 40, [INK.cyan, INK.ice], 700); }
+      if (spec.kind === 'contact' && seen < 0 && sweepAngle() >= AIM) { seen = t; burst(TGT, 12, 40, [INK.cyan, INK.ice], 700); }
       if (t >= DUR[spec.kind]) settle();
     }
     const drag = Math.exp(-dt * 0.0026);

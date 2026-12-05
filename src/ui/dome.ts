@@ -21,7 +21,7 @@ const ART_BOX: Record<string, [number, number, number, number, number?]> = {
   p_archive: [450, 190, 725, 650], // the twin capsule towers
   p_vault: [800, 170, 1015, 500], // the sealed capsule tower behind the walkway
   p_barracks: [140, 960, 570, 1290], // the south-west works yard
-  p_furnace: [470, 800, 850, 1090], // the chimney block
+  p_exchanger: [470, 800, 850, 1090], // the chimney block
   o3: [470, 590, 800, 810],
   p_beacon: [1030, 600, 1135, 810], // the glowing pillar beside the core
   p_subdock: [1040, 980, 1340, 1330], // the stepped command platform
@@ -56,7 +56,7 @@ export function artThumb(plotId: string): string | null {
 const BUILDING_ART: Partial<Record<BuildingId, string>> = {
   hall: 'sonar_spire', archive: 'research_lab', dome: 'trench_medbay', barracks: 'submarine_drydock', foundry: 'torpedo_foundry',
   subdock: 'torpedo_foundry', vault: 'supply_vault', kelpfarm: 'kelp_farm', ventrig: 'gas_extractor', quarry: 'ore_crusher',
-  furnace: 'magma_furnace',
+  exchanger: 'thermal_exchanger',
 };
 /** URL of a building's painted sprite, or null for buildings that exist only in the chamber painting. */
 export function buildingArt(b: BuildingId | string | null | undefined): string | null {
@@ -94,12 +94,12 @@ export function domeScene(s: GameState, o: SceneOpts): string {
     const b = st.building ?? pl.fixed;
     const sel = o.selectedPlot === pl.id ? ' sel' : '';
     const tut = o.tutTarget === `build-${pl.id}` ? ' tut-target' : '';
-    const act = o.preview || locked ? 'disabled' : `data-act="selplot" data-v="${pl.id}"`;
+    const act = o.preview ? 'disabled' : locked ? `data-act="lockedplot" data-v="${pl.tier}"` : `data-act="selplot" data-v="${pl.id}"`;
     const busy = o.queueTargets?.has(pl.id), up = o.upgradable?.has(pl.id);
     const name = b ? BUILDINGS[b].name : 'Open plot';
-    // Future-tier structures stay dimmed with no pill, so the floor only carries pills the player can act on.
+    // Future-tier structures stay dimmed under a small padlock; tapping one says which Dome Tier opens it.
     const plate = locked
-      ? (isNew ? '<span class="lv new">NEW</span>' : '')
+      ? (isNew ? '<span class="lv new">NEW</span>' : o.preview ? '' : `<span class="lv lock" aria-hidden="true">🔒 T${pl.tier}</span>`)
       : o.preview ? (isNew ? '<span class="lv new">NEW</span>' : '')
       : b ? `<span class="lv${busy ? ' busy' : up ? ' up' : st.level ? '' : ' build'}">${st.level ? `Lv ${st.level}` : 'Build'}${busy ? ' ⚙' : up ? ' ▲' : ''}</span>` : '';
     const box = ART_BOX[pl.id];

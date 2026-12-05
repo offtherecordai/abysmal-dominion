@@ -38,7 +38,11 @@ describe('Commander & Dome customization', () => {
     for (const bad of ['ab', 'x'.repeat(19), '<b>hi</b>', '']) { expect(run(s, 'domename', bad).ok, bad).toBe(false); expect(run(s, 'rename', bad).ok, bad).toBe(false); }
     expect(s.domeName).toBe('Nautilus Reach');
     expect(run(s, 'domename', 'A'.repeat(18)).ok).toBe(true);
-    expect(Pf.domeLabel(s)).toBe(`[${Pf.playerTag(s)}] ${'A'.repeat(18)}`);
+    // No Covenant joined: no tag, and no empty brackets on the nameplate.
+    expect(Pf.playerTag(s)).toBe('');
+    expect(Pf.domeLabel(s)).toBe('A'.repeat(18));
+    s.covenant = { ...s.covenant, id: 'brt', tag: 'BRT' } as typeof s.covenant;
+    expect(Pf.domeLabel(s)).toBe(`[BRT] ${'A'.repeat(18)}`);
   });
 
   it('shows the saved name and frame on the map pin, the profile, the Ghost Veil menu and survives a save', () => {

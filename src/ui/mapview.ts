@@ -1,0 +1,183 @@
+/** The Trench Map screen round the map itself: target sheets, hunt and gather panels, Sonar Radar and recharge. */
+import { stormActive } from '../core/storm';
+import { stormGauge } from './stormui';
+import { SEA_MONSTERS } from '../data/content';
+import { SKIN_BY_ID } from '../data/dome';
+import { RESOURCES, RESOURCE_IDS } from '../data/resources';
+import { squadSize } from '../data/troops';
+import * as A from '../core/actions';
+import { armyPower } from '../core/combat';
+import * as E from '../core/economy';
+import { fmtClock, fmtEta, fmtNum, fmtTime } from '../core/format';
+import { unreadReports } from '../core/reports';
+import { inCovenant } from '../core/covenant';
+import { nodeById } from '../core/gather';
+import { type GameState } from '../core/state';
+import { canAttackTile, tileById, travelSeconds } from '../core/world';
+import { INTEL_ART as intelArt, surgeAura } from './art';
+import { parseSpot } from './coords';
+import { sea as seaGate } from './mapgate';
+import { citadelDrawer, lordTitleHtml, spotCard, teleportCard } from './citadel';
+import { tilePos, toCoord } from '../core/mapgeo';
+import { marchComposer, nodeDetail, nodeList } from './command';
+import { monsterArt } from './art';
+import * as G from '../core/veil';
+import { veilHomeCard, veilRivalRow } from './veil';
+import { breachHomeCard } from './breach';
+import * as I from '../core/intel';
+import { CRY, esc, sprite } from './html';
+import * as Wd from '../core/warden';
+import { nameplateHtml, predatorIcon, wardenDomeCard } from './profile';
+import { chips } from './common';
+import type { UiState } from './types';
+
+/** Recharge Searchlight: battery items from inventory, the Instant Crystal Refill, and the supply-pack shortcut. */
+export function batteryModal(s: GameState): string {
+  const cap = E.chargeCap(s), c = Math.floor(s.charge), tm = E.chargeTimers(s), ref = E.refillInfo(s);
+  const pct = Math.min(100, (s.charge / cap) * 100);
+  const item = (ico: string, name: string, gain: string, owned: string, btn: string) => `<div class="cp-item"><span class="cp-ico" aria-hidden="true">${ico}</span>
+    <span class="cp-txt"><b>${name}</b><small>${gain}</small><em>${owned}</em></span>${btn}</div>`;
+  const use = (kind: 'cell' | 'pack', n: number) => `<button class="btn" data-act="usebattery" data-v="${kind}" ${n > 0 ? '' : 'disabled'}>Use</button>`;
+  const refillBtn = ref.cost == null
+    ? '<button class="btn" disabled>Used up</button>'
+    : `<button class="btn glow" data-act="crystalrefill" ${s.gems >= ref.cost ? '' : 'disabled'}>${CRY}${ref.cost}</button>`;
+  return `<div class="batt-prompt charge">
+    <div class="cp-head"><div class="bp-cell" aria-hidden="true"><i style="height:${pct.toFixed(0)}%"></i></div>
+      <div><h2>Recharge Searchlight</h2><div class="cp-amount"><b>${c}</b>/${cap} <span>Charge</span></div>
+      <div class="cp-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+      <p class="cp-timer">${s.charge > cap ? `Over the cap · +1 regen resumes below ${cap}` : s.charge >= cap ? 'Fully charged' : `+1 in <b>${fmtClock(tm.next)}</b> · Full in <b>${fmtEta(tm.full)}</b>`}</p></div></div>
+    <p class="cp-costs">Scan <b>${E.SCAN_COST}</b> · SWEEP <b>${E.SWEEP_COST}</b> · +1 Charge every ${E.CHARGE_REGEN_SEC / 60} min</p>
+    <div class="cp-list">
+      ${item('🔋', 'Small Battery Cell', `+${E.CELL_CHARGE} Charge`, `Owned ×${s.batteryCells}`, use('cell', s.batteryCells))}
+      ${item('<span class="cp-heavy">🔋</span>', 'Heavy Battery Pack', `+${E.HEAVY_CHARGE} Charge`, `Owned ×${s.batteryPacks}`, use('pack', s.batteryPacks))}
+      ${item(`<span class="cp-cry">${CRY}</span>`, 'Instant Crystal Refill', `+${E.REFILL_CHARGE} Charge`, `Refills today ${ref.used}/${E.REFILL_COSTS.length}${ref.cost != null && ref.used ? ' · price rises each refill' : ' · resets 00:00 UTC'}`, refillBtn)}
+    </div>
+    <button class="btn ghost mt cp-store" data-act="gotostore" data-v="batteries">Battery Supply Packs</button></div>`;
+}
+
+// ---------------- Sonar Radar (Intel) ----------------
+const INTEL_ICON: Record<I.IntelKind, string> = { hunt: '🎯', rescue: '🛟', salvage: '⚓', kraken: '🐙' };
+const intelPower = (c: I.IntelContact) => armyPower(c.enemy, { tier: c.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+function intelStatus(c: I.IntelContact): { badge: string; cls: string } {
+  if (c.status === 'ready') return { badge: 'CLAIM REWARD', cls: 'ready' };
+  if (c.status === 'done') return { badge: 'COMPLETE', cls: 'done' };
+  if (c.status === 'active') return { badge: 'IN PROGRESS', cls: 'active' };
+  return { badge: c.seen ? 'LOCATED' : 'NEW', cls: c.seen ? 'seen' : 'new' };
+}
+function intelAction(s: GameState, c: I.IntelContact, inModal: boolean): string {
+  const m = c.marchId ? s.marches.find((x) => x.id === c.marchId) : undefined;
+  if (c.status === 'ready') return `<button class="btn intel-claim" data-act="intelclaim" data-v="${c.id}">Claim Reward</button>`;
+  if (c.status === 'done') return '<span class="intel-done">✓ Rewards claimed</span>';
+  if (c.status === 'active') return `<div class="intel-eta">${m ? `Arrives in <b data-until="${m.arriveAt}">${fmtTime((m.arriveAt - s.now) / 1000)}</b>` : 'On the way'}</div>${inModal ? `<button class="btn ghost sm" data-act="intellocate" data-v="${c.id}">Track</button>` : ''}`;
+  return inModal ? `<button class="btn sm" data-act="intellocate" data-v="${c.id}">${c.kind === 'kraken' ? 'Locate · Rally' : 'Locate · Dispatch'}</button>` : '';
+}
+function intelCard(s: GameState, c: I.IntelContact): string {
+  const st = intelStatus(c);
+  const meta = c.kind === 'hunt' || c.kind === 'kraken' ? `Lv ${c.level} · ⚔ ${fmtNum(intelPower(c))}${c.kind === 'kraken' ? ' · 4 allies join' : ''}` : `No battle · ${fmtTime(I.intelTravel(s, c))} away`;
+  return `<div class="intel-card r-${c.rarity} st-${st.cls}">
+    <div class="ic-top"><span class="ic-rarity">${I.RARITY_NAME[c.rarity]}</span><span class="ic-badge ${st.cls}">${st.badge}</span></div>
+    <div class="ic-body"><div class="ic-art"><img src="${sprite(intelArt(c))}" alt="" draggable="false"></div>
+      <div class="ic-txt"><small>${INTEL_ICON[c.kind]} ${I.KIND_NAME[c.kind]}</small><b>${esc(c.name)}</b><span class="meta">${meta}</span></div></div>
+    ${chips(c.reward)}
+    <div class="ic-act">${intelAction(s, c, true)}</div></div>`;
+}
+/** Sonar Radar: Radar Array level, refresh countdown, force refresh, and the contact cards. */
+export function radarModal(s: GameState): string {
+  const it = s.intel, need = I.intelXpNeed(it.level), maxed = it.level >= I.INTEL_MAX_LEVEL;
+  const cost = I.forceRefreshCost(s);
+  const refresh = cost.beacon
+    ? `<button class="btn" data-act="intelrefresh">Refresh now · 1 Sonar Beacon <small>(×${it.beacons})</small></button>`
+    : cost.gems == null ? '<button class="btn" disabled>No refreshes left today</button>'
+      : `<button class="btn" data-act="intelrefresh" ${s.gems >= cost.gems ? '' : 'disabled'}>Refresh now · ${CRY}${cost.gems}</button>`;
+  const order: Record<I.IntelStatus, number> = { ready: 0, active: 1, new: 2, done: 3 };
+  const cards = [...it.contacts].sort((a, b) => order[a.status] - order[b.status]).map((c) => intelCard(s, c)).join('');
+  return `<div class="radar-modal">
+    <div class="rm-head"><div class="rm-dish" aria-hidden="true"><i></i></div>
+      <div class="rm-title"><h2>Sonar Radar</h2><div class="rm-level"><span class="rm-lv">Radar Array Lv. ${it.level}</span>${maxed ? '<small>Max level</small>' : `<small>${it.xp}/${need} dispatches to Lv. ${it.level + 1}</small>`}</div>
+        <div class="rm-xp"><i style="width:${maxed ? 100 : (it.xp / need) * 100}%"></i></div></div></div>
+    <div class="rm-refresh"><span>Fresh contacts in <b data-until="${I.nextIntelRefresh(s)}">${fmtTime((I.nextIntelRefresh(s) - s.now) / 1000)}</b></span>${refresh}</div>
+    <p class="rm-note">Locating a contact costs no Searchlight Charge: tap one to pan the map to it and dispatch a sub. ${it.contacts.length} contacts on the scope · ${it.done} dispatches completed.</p>
+    <div class="intel-grid">${cards || '<p class="meta">The scope is quiet. Fresh contacts arrive with the next refresh.</p>'}</div></div>`;
+}
+/** Map side panel for a selected Intel contact. */
+function intelDetail(s: GameState, ui: UiState, c: I.IntelContact): string {
+  const st = intelStatus(c);
+  const combat = c.kind === 'hunt' || c.kind === 'kraken';
+  const head = `<div class="card intel-detail r-${c.rarity}"><div class="ic-top"><span class="ic-rarity">${I.RARITY_NAME[c.rarity]}</span><span class="ic-badge ${st.cls}">${st.badge}</span></div>
+    <div class="row-flex"><img src="${sprite(intelArt(c))}" style="width:72px;height:72px;object-fit:contain" alt=""><div><h3>${esc(c.name)}</h3><div class="meta">${INTEL_ICON[c.kind]} ${I.KIND_NAME[c.kind]}${combat ? ` · Lv ${c.level}` : ''}</div></div></div>
+    <p class="meta">${esc(c.blurb)}</p>
+    <dl class="kv">${combat ? `<dt>Power</dt><dd>⚔ ${fmtNum(intelPower(c))}</dd>` : '<dt>Battle</dt><dd>None</dd>'}<dt>Travel</dt><dd>${fmtTime(I.intelTravel(s, c))}</dd><dt>Charge</dt><dd>0 · radar fix</dd>${c.kind === 'kraken' ? '<dt>Rally</dt><dd>4 covenant allies join your Rally Vessel</dd>' : ''}</dl>
+    ${chips(c.reward)}<div class="ic-act mt">${intelAction(s, c, false)}</div></div>`;
+  return head + (c.status === 'new' ? `<div class="card mt">${marchComposer(s, ui, { act: 'inteldispatch', target: c.id, travel: I.intelBaseTravel(s, c), label: c.kind === 'kraken' ? 'Start Rally · free' : 'Dispatch · free', rally: c.kind === 'kraken', reason: c.kind === 'kraken' && !inCovenant(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>` : '');
+}
+
+const monsterPower = (b: (typeof SEA_MONSTERS)[number]) => armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+/** Leviathan / Kraken sheet: a hunt costs its Searchlight Charge; a Kraken is a 5-minute covenant rally. */
+function monsterDetail(s: GameState, ui: UiState, b: (typeof SEA_MONSTERS)[number], spawnId?: string): string {
+  const travel = b.rally ? 60 + b.level * 5 : 30 + b.level * 8, sb = b.storm;
+  const art = `<span class="md-art-wrap"><img class="md-art" src="${sprite(monsterArt(b))}" alt="">${sb ? surgeAura(b) : ''}</span>`;
+  return `<div class="card md-head${sb ? ' storm-boss' : ''}"><div class="row-flex">${art}<div><h3>${esc(b.name)}</h3><div class="meta">${sb ? `${esc(sb.title)} · Storm ${b.rally ? 'Kraken · Covenant rally' : 'Leviathan'}` : b.rally ? 'Trench Kraken · Covenant rally' : 'Trench Leviathan'} · Lv ${b.level}</div></div></div>
+    ${sb ? `<p class="sb-ability"><b>${esc(sb.ability)}</b> ${esc(sb.note)}</p>` : ''}
+    <dl class="kv"><dt>Power</dt><dd>⚔ ${fmtNum(monsterPower(b))}</dd><dt>Charge</dt><dd>⚡ ${b.stamina}</dd>${b.rally ? '<dt>Rally</dt><dd>Gathers 5:00 · members join with Goliaths</dd>' : ''}</dl>${chips(b.reward)}</div>
+    <div class="card mt">${marchComposer(s, ui, { act: 'monster', target: spawnId ? `${b.id}:${spawnId}` : b.id, charge: b.stamina, travel, label: b.rally ? '📯 Start Rally' : '🎯 Hunt', rally: b.rally, enemyPower: b.rally ? undefined : monsterPower(b), reason: b.rally && !inCovenant(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>`;
+}
+
+/** `soft`: the caller keeps the mounted world layer, so the map's contents are not generated again (seamap's SeaMapOpts.soft). */
+export function mapView(s: GameState, ui: UiState, soft = false): string {
+  const w = s.world, storm = stormActive(s);
+  const skin = SKIN_BY_ID[s.skins.equipped];
+  const homeColor = skin?.palette?.accent ?? E.domeTier(s).palette.accent;
+  const color = (o: string) => (o === 'player' ? w.playerAlliance.color : w.alliances.find((a) => a.id === o)?.color);
+  const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : '') : w.alliances.find((a) => a.id === o)?.tag ?? '');
+  const sea = !seaGate.mod ? '<div class="seamap map-loading" role="status"><span class="btn-spin" aria-hidden="true"></span>Charting the trench…</div>' : seaGate.mod.seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAlerts(s), relocating: ui.relocating, soft, storm });
+  const placeBar = ui.relocating ? `<div class="tp-banner" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
+  // Storm bosses are listed (first) only while the storm is overhead.
+  // Storm bosses ride in a strip of five tiles above the list (only while the storm is overhead), so the sheet never scrolls.
+  const stormStrip = storm ? `<div class="hunt-strip">${SEA_MONSTERS.filter((b) => b.storm).map((b) => `<button class="hunt-tile" data-act="locatemonster" data-v="${b.id}" title="${esc(b.name)}: ${esc(b.storm!.title)}"><span class="md-art-wrap"><img src="${sprite(monsterArt(b))}" alt="">${surgeAura(b)}</span><b>${esc(b.name.replace(/^The /, ''))}</b><small>Lv ${b.level} · ${b.rally ? 'Rally' : `⚡${b.stamina}`}</small></button>`).join('')}</div>` : '';
+  const monsters = stormStrip + SEA_MONSTERS.filter((b) => !b.storm).map((b) => `<button class="hunt-row${b.rally ? ' kraken' : ''}" data-act="locatemonster" data-v="${b.id}"><img src="${sprite(monsterArt(b))}" alt="">
+    <span class="grow"><b>${esc(b.name)}</b><small>${b.rally ? 'Kraken rally' : 'Leviathan'} · Lv ${b.level} · ⚔ ${fmtNum(monsterPower(b))}</small></span><span class="hunt-cost">⚡${b.stamina}</span></button>`).join('');
+  const t = ui.selectedTile ? tileById(w, ui.selectedTile) : null;
+  const pickedIntel = ui.selectedTile?.startsWith('intel:') ? I.contactById(s, ui.selectedTile.slice(6)) : undefined;
+  const pickedMonster = ui.selectedTile?.startsWith('monster:') ? SEA_MONSTERS.find((b) => b.id === ui.selectedTile!.split(':')[1]) : undefined;
+  const pickedNode = ui.selectedTile?.startsWith('node:') ? nodeById(s, ui.selectedTile.slice(5)) : undefined;
+  const pickedSpot = parseSpot(ui.selectedTile);
+  const pickedDome = ui.selectedTile?.startsWith('wd:') ? Wd.domeById(s, ui.selectedTile.slice(3)) : undefined;
+  const pickedReal = ui.selectedTile?.startsWith('rd:') ? s.sector?.domes.find((d) => `rd:${d.id}` === ui.selectedTile) : undefined;
+  let detail = '';
+  if (pickedReal) detail = `<div class="card"><h3>${pickedReal.tag ? `[${esc(pickedReal.tag)}] ` : ''}${esc(pickedReal.name)}</h3><dl class="kv"><dt>Coordinates</dt><dd>(${pickedReal.X}, ${pickedReal.Y})</dd><dt>Commander</dt><dd>Another commander's dome</dd></dl><p class="meta">Scout or raid commanders from the Raids screen.</p><button class="btn sm ghost" data-act="tab" data-v="raids">Open Raids</button></div>`;
+  else if (pickedDome) detail = wardenDomeCard(s, ui, pickedDome);
+  else if (pickedIntel) detail = intelDetail(s, ui, pickedIntel);
+  else if (pickedMonster) detail = monsterDetail(s, ui, pickedMonster, ui.selectedTile!.split(':')[2]);
+  else if (pickedNode) detail = nodeDetail(s, ui, pickedNode.id);
+  else if (pickedSpot) detail = spotCard(s, pickedSpot.X, pickedSpot.Y, ui.relocating);
+  else if (t?.kind === 'citadel') detail = citadelDrawer(s, ui);
+  else if (t) {
+    const at = toCoord(tilePos(t).x, tilePos(t).y);
+    const tv = t.kind === 'rival' ? G.tileVeil(s, t) : null;
+    const chk = tv ? { ok: false, reason: G.VEIL_BOUNCE } : canAttackTile(w, t);
+    const owner = t.owner === 'player' ? (s.covenant?.id ? `[${tagOf('player')}] ${s.covenant.name}` : 'You · no Covenant') : t.owner === 'neutral' ? 'Feral garrison' : `[${w.alliances.find((a) => a.id === t.owner)!.tag}]`;
+    detail = `<div class="card">${t.kind === 'home' ? `<h3 class="home-h">${nameplateHtml(s)}<button class="btn sm ghost" data-act="profile">Customize</button></h3>${Wd.isPredator(s) ? `<p class="wd-state pred">${predatorIcon}<span><b>${Wd.PREDATOR_TITLE}</b><small>You raided far weaker domes three times in 72 hours. Wardens hunt you harder until the flag fades.</small></span></p>` : ''}` : `<h3>${esc(t.name)}${t.level ? ` · Lv ${t.level}` : ''}</h3>`}${t.kind === 'home' ? lordTitleHtml(s) : ''}<dl class="kv"><dt>Coordinates</dt><dd>(${at.X}, ${at.Y})</dd><dt>Holder</dt><dd>${esc(owner)}</dd>
+      ${t.kind === 'home' ? `<dt>Commander</dt><dd>${esc(s.commander)}</dd><dt>Dome</dt><dd>${esc(E.domeTier(s).name)}</dd><dt>Skin</dt><dd>${esc(skin?.name ?? 'Standard')}</dd>` : `<dt>Garrison</dt><dd>${squadSize(t.garrison)} · ⚔ ${fmtNum(armyPower(t.garrison, { tier: t.garrisonTier, attackPct: 0, defensePct: 0, hpPct: 0 }))}</dd>`}
+      ${RESOURCE_IDS.filter((r) => t.income[r]).map((r) => `<dt>${RESOURCES[r].short}</dt><dd>+${fmtNum(t.income[r]!)}/h</dd>`).join('')}</dl>${tv ? veilRivalRow(s, tv.until) : ''}</div>
+      ${t.kind === 'home' ? breachHomeCard(s) : ''}${t.kind === 'home' ? veilHomeCard(s) : ''}
+      ${t.kind === 'home' ? teleportCard(s, ui.relocating) : ''}
+      ${t.kind === 'home' || t.kind === 'trench' ? '' : `<div class="card mt">${marchComposer(s, ui, { act: 'attacktile', target: t.id, reason: chk.ok ? undefined : chk.reason, charge: A.ASSAULT_CHARGE, travel: travelSeconds(w, t), label: '⚔ Assault' })}</div>`}`;
+  }
+  const close = `<button class="bs-close" data-act="seltile" data-v="" aria-label="Close">✕</button>`;
+  const tileSheet = ui.selectedTile && detail ? `<section class="bsheet map-sheet" aria-label="Target">${close}<div class="bs-body" data-keep="sheet">${detail}</div></section>` : '';
+  const panel = (title: string, sub: string, body: string) => `<div class="sheet-scrim" data-act="mappanel" data-v="" aria-hidden="true"></div>
+    <section class="bsheet map-sheet" aria-label="${esc(title)}"><header class="bs-head"><div class="bs-title"><h3>${title}</h3><span class="meta">${sub}</span></div><button class="bs-close" data-act="mappanel" data-v="" aria-label="Close">✕</button></header>
+    <div class="bs-body" data-keep="sheet">${body}</div></section>`;
+  const panels = ui.mapPanel === 'hunts' ? panel('Leviathans & Kraken Rallies', `Hunts cost Searchlight Charge · you have ⚡${Math.floor(s.charge)}`, `<div class="hunt-list">${monsters}</div>`)
+    : ui.mapPanel === 'gather' ? panel('Resource Nodes', 'Kelp Groves, Gas Vents and Ore Veins · no battle, no Charge', nodeList(s)) : '';
+  const unread = unreadReports(s);
+  return `<div class="map-screen${storm ? ' storm' : ''}">${sea}${stormGauge(s)}
+    <div class="map-float r">
+      <button class="city-btn" data-act="mappanel" data-v="gather" title="Resource nodes: gather Kelp, Gas and Ore"><span aria-hidden="true">⛏</span><small>Gather</small></button>
+      <button class="city-btn" data-act="mappanel" data-v="hunts" title="Leviathans & Trench Kraken rallies"><span aria-hidden="true">🐙</span><small>Hunts</small></button>
+      <button class="city-btn" data-act="reports" title="Combat reports"><span aria-hidden="true">📜</span><small>Reports</small>${unread ? `<i class="dot">${unread > 9 ? '9+' : unread}</i>` : ''}</button>
+      <button class="city-btn" data-act="tab" data-v="raids" title="Raid other commanders"><span aria-hidden="true">🗡</span><small>Raids</small></button>
+    </div>
+    ${placeBar}${tileSheet}${panels}
+  </div>`;
+}

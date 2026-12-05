@@ -43,7 +43,7 @@ export const HEROES: HeroDef[] = [
     skills: [sk('Riptide Trident', 'burst', 6), sk('Bioluminous Surge', 'attack', 5), sk('Current Rider', 'march', 4)], sprite: 'hero_caspian_mako.jpg', look: { helm: 'crest', weapon: 'trident' } },
   { id: 'korrath', name: 'Korrath "Trench-Eye" Vane', title: 'Herald of the Deep', rarity: 'mythic', specialty: 'sapper', baseAttack: 95, baseDefense: 60,
     skills: [sk('Abyssal Rupture', 'burst', 6), sk('Chitin Shell', 'defense', 4), sk('Deep Prospector', 'gather', 6)], sprite: 'hero_korrath_vane.jpg', look: { helm: 'horn', weapon: 'harpoon' } },
-  { id: 'gideon', name: 'Lord Gideon "Dreadnought" Ward', title: 'Knight of the Drowned Order', rarity: 'mythic', specialty: 'ironclad', baseAttack: 58, baseDefense: 102,
+  { id: 'gideon', name: 'Lord Gideon "Hullguard" Ward', title: 'Knight of the Drowned Order', rarity: 'mythic', specialty: 'ironclad', baseAttack: 58, baseDefense: 102,
     skills: [sk('Drowned Oath', 'burst', 5), sk('Tower Bulwark', 'hp', 5), sk('Vanguard Doctrine', 'expedition', 5)], sprite: 'hero_gideon_ward.jpg', look: { helm: 'visor', weapon: 'shield' } },
   { id: 'nerissa', name: 'Admiral Nerissa "Leviathan-Caller" Thorne', title: 'Sovereign of the Rally Fleet', rarity: 'mythic', specialty: 'rally', baseAttack: 82, baseDefense: 88,
     skills: [sk('Kraken Horn', 'burst', 7), sk('Flagship Bulwark', 'hp', 4), sk('Fleet Doctrine', 'expedition', 6)], look: { helm: 'crest', weapon: 'flag' } },
@@ -145,7 +145,7 @@ export const gearTier = (level: number) => (level >= 75 ? 4 : level >= 50 ? 3 : 
 /** Every gear stat is a percentage for the fleet the hero sails with. */
 export type GearStatKey = 'attack' | 'armor' | 'speed' | 'expedition';
 export const GEAR_STAT_KEYS: readonly GearStatKey[] = ['attack', 'armor', 'speed', 'expedition'];
-export const GEAR_STAT_LABEL: Record<GearStatKey, string> = { attack: 'Submarine Attack', armor: 'Hull Armor', speed: 'March Speed', expedition: 'Expedition Power' };
+export const GEAR_STAT_LABEL: Record<GearStatKey, string> = { attack: 'Troop Attack', armor: 'Troop Armor', speed: 'March Speed', expedition: 'Expedition Power' };
 export interface GearDef { name: string; label: string; stats: [GearStatKey, number, number][] }
 /** Per slot: two stats as [stat, % at +1, extra % per level]. */
 export const GEAR_DEFS: Record<GearSlot, GearDef> = {

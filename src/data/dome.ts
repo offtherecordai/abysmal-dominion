@@ -18,7 +18,7 @@ export interface DomeTierDef {
 export interface DomePalette { frame: string; frameHi: string; glass: string; glassOpacity: number; light: string; floor: string; accent: string }
 
 export const DOME_TIERS: DomeTierDef[] = [
-  { tier: 1, name: 'Salvage Bathysphere', minObelisk: 1, maxObelisk: 5, radius: 220,
+  { tier: 1, name: 'Salvage Pressure Dome', minObelisk: 1, maxObelisk: 5, radius: 220,
     description: 'A cramped riveted-iron sphere of patched glass, lit by dim amber lamps.',
     features: ['Riveted iron ribs', 'Patched glass panels', 'Dim amber lighting', '8 inner plots'],
     palette: { frame: '#4a4740', frameHi: '#8a8274', glass: '#5fa3a8', glassOpacity: 0.16, light: '#47c2ff', floor: '#3b342a', accent: '#2893c8' } },
@@ -27,7 +27,7 @@ export const DOME_TIERS: DomeTierDef[] = [
     features: ['Ribbed brass frame', 'Twin airlock gates', 'Warm lantern ring', '+5 plots'],
     palette: { frame: '#25769f', frameHi: '#7bcbf3', glass: '#7fd3e6', glassOpacity: 0.18, light: '#70cfff', floor: '#2d414b', accent: '#57b0dc' } },
   { tier: 3, name: 'Sunken Vault Sanctuary', minObelisk: 11, maxObelisk: 15, radius: 380,
-    description: 'The perimeter pushes outward to enclose carved sandstone temple ruins, raised stone walkways and a submersible berth.',
+    description: 'The perimeter pushes outward to enclose drowned temple ruins, raised steel walkways and a submersible berth.',
     features: ['Encloses temple ruins', 'Elevated stone walkways', 'Submersible berth', '+5 plots'],
     palette: { frame: '#508caa', frameHi: '#9ed3ee', glass: '#8fe0ea', glassOpacity: 0.17, light: '#90daff', floor: '#314d5b', accent: '#92c9e4' } },
   { tier: 4, name: 'Cobalt Spire Citadel', minObelisk: 16, maxObelisk: 20, radius: 450,
@@ -35,7 +35,7 @@ export const DOME_TIERS: DomeTierDef[] = [
     features: ['Concentric geodesic domes', 'Thermal mirror arrays', 'Radiant gold interior', '+2 plots'],
     palette: { frame: '#389bcd', frameHi: '#b8e7ff', glass: '#a8f0ff', glassOpacity: 0.15, light: '#8ad8ff', floor: '#2b4e5f', accent: '#4dc4ff' } },
   { tier: 5, name: 'Sovereign Abyssal Metropolis', minObelisk: 21, maxObelisk: 30, radius: 520,
-    description: 'A colossal golden-and-sandstone palace dome — the crown of the trench, visible across the world map.',
+    description: 'A colossal steel-and-cobalt palace dome — the crown of the trench, visible across the world map.',
     features: ['Palace dome & spires', 'Customizable Dome Skins', 'World-map landmark', '+1 plot'],
     palette: { frame: '#46afe4', frameHi: '#d0efff', glass: '#b8f6ff', glassOpacity: 0.14, light: '#b0e5ff', floor: '#35596b', accent: '#7ad3ff' } },
 ];
@@ -56,10 +56,10 @@ export interface PlotDef {
 
 /** 21 slots at full size: 14 structures painted into the chamber art plus 7 floor pads on clear tiles (1–2 per tier). */
 export const PLOTS: PlotDef[] = [
-  // Tier 1 — Salvage Bathysphere
+  // Tier 1 — Salvage Pressure Dome
   { id: 'p_obelisk', tier: 1, x: 0, z: -20, fixed: 'obelisk' },
   { id: 'p_barracks', tier: 1, x: -125, z: -70, fixed: 'barracks' },
-  { id: 'p_furnace', tier: 1, x: -82, z: 62, fixed: 'furnace' },
+  { id: 'p_exchanger', tier: 1, x: -82, z: 62, fixed: 'exchanger' },
   { id: 'p_dome', tier: 1, x: 85, z: 62, fixed: 'dome' },
   { id: 'o1', tier: 1, x: 125, z: -70 },
   { id: 'o2', tier: 1, x: -168, z: 12 },

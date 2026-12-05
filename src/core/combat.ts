@@ -9,6 +9,8 @@ export interface ArmyModifiers {
   attackPct: number;
   defensePct: number;
   hpPct: number;
+  /** The defender is a Leviathan, a Kraken or a fortified position (garrison, Citadel, dome): the attacker's siege troops (TroopDef.siege, the Goliath) deal their bonus damage. Only read on the defending side. */
+  fortified?: boolean;
   /** Lead hero (older call sites). */
   hero?: HeroState | null;
   /** Up to three heroes sailing with the fleet, lead first: the lead counts in full, the others at half. */
@@ -32,7 +34,7 @@ export function unitStats(cls: TroopClass, mods: ArmyModifiers): UnitStats {
     // Flat commander aura: every 10 hero attack/defense = +1% fleet-wide.
     atkPct += (hs.attack / 10) * w;
     defPct += (hs.defense / 10) * w;
-    // Gear: Submarine Attack and Hull Armor apply to the whole fleet the hero sails with.
+    // Gear: Troop Attack and Troop Armor apply to the whole fleet the hero sails with.
     atkPct += hs.gear.attack * w; defPct += hs.gear.armor * w; hpPct += hs.gear.armor * 0.5 * w;
     if (HERO_BY_ID[h.id].specialty === cls) { atkPct += hs.specialty.attack * w; defPct += hs.specialty.defense * w; hpPct += hs.specialty.hp * w; }
   }
@@ -54,11 +56,11 @@ export function armyPower(squad: Partial<Squad>, mods: ArmyModifiers): number {
   return Math.round(p);
 }
 
-/** Target priority: Dreadnoughts hold the front; Strikers torpedo the front; Scouts flank to the backline; Rally Vessels hang back. */
+/** Target priority: Hullguards hold the front; Spearheads and Goliaths hammer the front; Divers flank to the backline (Spearheads, then Goliaths). */
 export const TARGET_PRIORITY: Record<TroopClass, TroopClass[]> = {
   ironclad: ['ironclad', 'sapper', 'rifleman', 'rally'],
   rifleman: ['ironclad', 'rifleman', 'sapper', 'rally'],
-  sapper: ['rifleman', 'sapper', 'rally', 'ironclad'],
+  sapper: ['rifleman', 'rally', 'sapper', 'ironclad'],
   rally: ['ironclad', 'rifleman', 'sapper', 'rally'],
 };
 
@@ -103,7 +105,7 @@ function volley(
     if (!target) break;
     const a = unitStats(cls, fromMods);
     const d = unitStats(target, toMods);
-    const counter = TROOPS[cls].strongVs === target ? 1 + COUNTER_BONUS : 1;
+    const counter = (TROOPS[cls].strongVs === target ? 1 + COUNTER_BONUS : 1) * (toMods.fortified ? 1 + (TROOPS[cls].siege ?? 0) : 1);
     const dmg = n * a.attack * counter * mult * (a.attack / (a.attack + d.defense)) * DAMAGE_SCALE * randRange(rng, 0.92, 1.08);
     losses[target] += dmg / d.hp;
   }

@@ -26,7 +26,17 @@ export function expeditionStage(n: number): ExpeditionStage {
 export const IDLE_CAP_HOURS = 12;
 
 // ---------------- Leviathans (solo hunts) & Trench Krakens (rallies) ----------------
-export interface SeaMonsterDef { id: string; name: string; kind: 'monster' | 'guardian'; level: number; enemy: Squad; tier: number; stamina: number; rally: boolean; reward: Grant[]; sprite: string }
+/**
+ * A storm boss: it only surfaces while the Abyssal Pressure Storm is overhead (core/spawns.ts) and fights with one
+ * signature ability. `debuff` weakens the attacking fleet for that battle; `selfHpPct` thickens the boss's own hull;
+ * `snareMs` holds a beaten fleet in its jaws that much longer before it limps home; `still` roots it to the seabed.
+ */
+export interface StormBoss {
+  title: string; ability: string; note: string; lore: string;
+  debuff?: { attackPct?: number; defensePct?: number; hpPct?: number };
+  selfHpPct?: number; snareMs?: number; still?: boolean;
+}
+export interface SeaMonsterDef { id: string; name: string; kind: 'monster' | 'guardian'; level: number; enemy: Squad; tier: number; stamina: number; rally: boolean; reward: Grant[]; sprite: string; storm?: StormBoss }
 export const SEA_MONSTERS: SeaMonsterDef[] = [
   { id: 'eel1', name: 'Lantern Eel Shoal', kind: 'monster', level: 1, enemy: { ironclad: 0, rifleman: 22, sapper: 26, rally: 0 }, tier: 1, stamina: 8, rally: false,
     reward: [{ type: 'resources', bag: { rations: 900, ventgas: 500 } }, { type: 'relicEssence', amount: 1 }], sprite: 'beast_eel' },
@@ -42,6 +52,27 @@ export const SEA_MONSTERS: SeaMonsterDef[] = [
     reward: [{ type: 'relicEssence', amount: 20 }, { type: 'heroShards', heroId: 'universal', amount: 8 }, { type: 'silverKeys', amount: 2 }], sprite: 'guardian_sentinel' },
   { id: 'colossus', name: 'Trench Colossus', kind: 'guardian', level: 12, enemy: { ironclad: 1600, rifleman: 1200, sapper: 1000, rally: 0 }, tier: 3, stamina: 15, rally: true,
     reward: [{ type: 'relicEssence', amount: 60 }, { type: 'goldKeys', amount: 1 }, { type: 'skillManuals', amount: 10 }], sprite: 'guardian_colossus' },
+  // ---- Storm bosses: on the Trench Map only while the Abyssal Pressure Storm is overhead ----
+  { id: 'anemone', name: 'The Iron-Trap Anemone', kind: 'monster', level: 5, enemy: { ironclad: 150, rifleman: 40, sapper: 60, rally: 0 }, tier: 2, stamina: 11, rally: false,
+    reward: [{ type: 'resources', bag: { ventgas: 6000, rations: 5000 } }, { type: 'relicEssence', amount: 7 }, { type: 'combatManuals', amount: 10 }, { type: 'fuelCells', amount: 1 }], sprite: 'boss_iron_trap_anemone',
+    storm: { title: 'Stationary Predator', ability: 'Snare', note: 'Ambush predator. A fleet it beats is held in its jaws for 5 minutes before limping home.', snareMs: 5 * 60_000, still: true,
+      lore: 'Rooted in the wreck fields, its jagged petals close like bear-traps on anything that drifts near. The cyan glow at its core is the last thing a careless Scout sub sees.' } },
+  { id: 'maw', name: 'The Maw-Cluster', kind: 'monster', level: 7, enemy: { ironclad: 60, rifleman: 260, sapper: 240, rally: 0 }, tier: 2, stamina: 12, rally: false,
+    reward: [{ type: 'resources', bag: { obsidian: 9000, ventgas: 9000, orichalcum: 700 } }, { type: 'relicEssence', amount: 10 }, { type: 'combatManuals', amount: 14 }, { type: 'fuelCells', amount: 1 }], sprite: 'boss_maw_cluster',
+    storm: { title: 'Trench Horror', ability: 'Rending Bites', note: 'High damage. Its many bites leave hulls bleeding: your fleet fights at -15% defense.', debuff: { defensePct: -15 },
+      lore: 'An eel of nothing but mouths: dozens of fused, gaping orifices ringed with brass and dark-iron teeth, each one hungry on its own account.' } },
+  { id: 'void', name: 'The Gluttonous Void', kind: 'monster', level: 9, enemy: { ironclad: 320, rifleman: 200, sapper: 160, rally: 0 }, tier: 2, stamina: 13, rally: false,
+    reward: [{ type: 'resources', bag: { ventgas: 14000, rations: 12000, orichalcum: 1000 } }, { type: 'relicEssence', amount: 14 }, { type: 'combatManuals', amount: 18 }, { type: 'fuelCells', amount: 1 }], sprite: 'boss_gluttonous_void',
+    storm: { title: 'Amorphous Devourer', ability: 'Engulf', note: 'Swallows a submarine whole and dissolves it slowly: your fleet fights at -12% hull strength.', debuff: { hpPct: -12 },
+      lore: 'A drifting, half-clear mass of cyan and violet digestive pools. Melted brass and whole wrecks hang inside it, still coming apart.' } },
+  { id: 'carrion', name: 'The Carrion-Crab', kind: 'guardian', level: 10, enemy: { ironclad: 1100, rifleman: 380, sapper: 320, rally: 0 }, tier: 2, stamina: 15, rally: true,
+    reward: [{ type: 'relicEssence', amount: 35 }, { type: 'heroShards', heroId: 'universal', amount: 10 }, { type: 'combatManuals', amount: 30 }, { type: 'fuelCells', amount: 1 }], sprite: 'boss_carrion_crab',
+    storm: { title: 'Salvaged Monstrosity', ability: 'Sever', note: 'Armored tank. Its blades shear weapon mounts off submarines: your fleet fights at -15% attack.', debuff: { attackPct: -15 },
+      lore: 'Its shell is a scrapyard of crushed mini-sub hulls and armor plate, and the barbed tentacles beneath end in salvaged blades.' } },
+  { id: 'synapse', name: 'The Chained Synapse', kind: 'guardian', level: 13, enemy: { ironclad: 1500, rifleman: 1300, sapper: 1100, rally: 0 }, tier: 3, stamina: 15, rally: true,
+    reward: [{ type: 'relicEssence', amount: 70 }, { type: 'goldKeys', amount: 1 }, { type: 'combatManuals', amount: 40 }, { type: 'fuelCells', amount: 2 }], sprite: 'boss_chained_synapse',
+    storm: { title: 'Colonial Abomination', ability: 'Mind-Haze', note: 'High HP (+25% hull). Its Mind-Haze aura clouds targeting: your fleet fights at -10% attack.', debuff: { attackPct: -10 }, selfHpPct: 25,
+      lore: 'A floating fortress of thousands of interlocked armored segments and living wire, studded with the empty diving-bell helmets of those who came too close.' } },
 ];
 
 // ---------------- Rotating bounties (8h / 24h) ----------------
@@ -84,9 +115,9 @@ export interface ChapterDef { n: number; title: string; lore?: string; quests: Q
 
 const q = (id: string, text: string, goal: QuestGoal, reward: Grant[]): QuestDef => ({ id, text, goal, reward });
 export const CHAPTERS: ChapterDef[] = [
-  { n: 1, lore: 'The Magma Core wakes. Without its heat the bathysphere will freeze before the next current.', title: 'Ignition', chest: [{ type: 'gems', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
+  { n: 1, lore: 'The Magma Core wakes. Without its heat the dome will freeze before the next current.', title: 'Ignition', chest: [{ type: 'gems', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
     q('c1a', 'Upgrade the Magma Core to Lv 2', { kind: 'obelisk', level: 2 }, [{ type: 'speedupMinutes', amount: 15 }]),
-    q('c1b', 'Upgrade the Magma Furnace to Lv 2', { kind: 'building', building: 'furnace', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
+    q('c1b', 'Upgrade the Thermal Exchanger to Lv 2', { kind: 'building', building: 'exchanger', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
     q('c1c', 'Commission 40 submarines', { kind: 'stat', stat: 'troopsTrained', count: 40 }, [{ type: 'resources', bag: { rations: 1500 } }]),
     q('c1d', 'Clear Expedition stage 2', { kind: 'stage', stage: 2 }, [{ type: 'silverKeys', amount: 1 }]),
     q('c1e', 'Recruit a hero', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'gems', amount: 50 }]),
@@ -149,10 +180,10 @@ export const CHAPTERS: ChapterDef[] = [
 ];
 
 export const INTRO_LORE = [
-  'A thousand fathoms down, the sea forgot the sun.',
-  'Here, on the floor of the Abysmal Trench, the old Magma Cores still burn: brass-and-sandstone reactors left by a drowned empire, each one a furnace against the crushing cold.',
-  'You have salvaged one. Around it, a patched bathysphere: barely a home, barely warm.',
-  'Feed the Magma Core. Expand the dome. Raise an army of divers and harpooneers. Other commanders are already rising in the dark, and only one will be crowned Lord Abyss.',
+  'A thousand fathoms down, the sun is a myth.',
+  'Across the Abysmal Trench, old Magma Cores still blaze through the crushing cold—left behind by a fallen empire.',
+  'You have salvaged one and sealed a patched pressure dome around it—barely a shelter, barely warm.',
+  'Fuel the core. Expand the dome. Launch your submarines and rally your divers and harpooners. Rivals are stirring in the dark, and only one will rise as Lord Abyss.',
 ];
 
 // ---------------- Daily quests (activity points) ----------------
@@ -161,7 +192,7 @@ export const DAILY_QUESTS: DailyDef[] = [
   { id: 'd_build', text: 'Complete 2 constructions', stat: 'buildsCompleted', count: 2, points: 20 },
   { id: 'd_train', text: 'Commission 50 submarines', stat: 'troopsTrained', count: 50, points: 20 },
   { id: 'd_monster', text: 'Defeat 2 Leviathans', stat: 'monstersKilled', count: 2, points: 20 },
-  { id: 'd_stamina', text: 'Spend 40 stamina', stat: 'staminaSpent', count: 40, points: 20 },
+  { id: 'd_stamina', text: 'Spend 40 Searchlight Charge', stat: 'staminaSpent', count: 40, points: 20 },
   { id: 'd_recruit', text: 'Recruit 1 hero', stat: 'recruits', count: 1, points: 10 },
   { id: 'd_bounty', text: 'Complete 1 bounty', stat: 'bountiesDone', count: 1, points: 10 },
   { id: 'd_help', text: 'Request Covenant Help', stat: 'helpsRequested', count: 1, points: 10 },

@@ -57,7 +57,7 @@ export function pvpTargets(s: GameState): PvpTarget[] {
       id: `pl${i}`, name: r.name, covenant: r.covenant, obelisk: r.obelisk, power: r.power,
       x: h % size, y: (h >>> 11) % size,
       veiled, veilUntil: veiled ? (window8h + 1) * 8 * HOUR : 0, squad, tier, loot,
-      defense: { tier, attackPct: r.obelisk * 1.2, defensePct: r.obelisk * 1.5, hpPct: r.obelisk },
+      defense: { tier, attackPct: r.obelisk * 1.2, defensePct: r.obelisk * 1.5, hpPct: r.obelisk, fortified: true },
     };
   });
 }
@@ -78,7 +78,7 @@ export function scout(s: GameState, id: string, shatter = false): ActionResult {
   shatterVeil(s);
   spend(s, cost);
   s.pvp.scouted[id] = s.now;
-  log(s, `Sonar scouts report on ${t.name}: ${squadSize(t.squad)} subs, power ${Math.round(armyPower(t.squad, t.defense))}.`);
+  log(s, `Sonar scouts report on ${t.name}: ${squadSize(t.squad)} troops, power ${Math.round(armyPower(t.squad, t.defense))}.`);
   return { ok: true };
 }
 
@@ -180,7 +180,7 @@ export function processPvp(s: GameState) {
 
 function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
   const mods = armyMods(s, bestHero(s));
-  const def: ArmyModifiers = { ...mods, defensePct: mods.defensePct + level(s, 'dome') * 1.5, hpPct: mods.hpPct + level(s, 'dome') };
+  const def: ArmyModifiers = { ...mods, defensePct: mods.defensePct + level(s, 'dome') * 1.5, hpPct: mods.hpPct + level(s, 'dome'), fortified: true };
   const home = { ...s.troops };
   const rep = simulateBattle(s, inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }, squadSize(home) ? home : emptySquad(), def);
   s.lastReport = { ...rep, title: `Defense vs ${inc.attacker}` };

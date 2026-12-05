@@ -32,3 +32,9 @@ export function linkCoords(text: string): string {
   }
   return out + esc(text.slice(last));
 }
+
+/** A picked spot of open seabed is selected as `spot:X,Y`. */
+export function parseSpot(key: string | null | undefined): { X: number; Y: number } | null {
+  const m = /^spot:(\d{1,3}),(\d{1,3})$/.exec(key ?? '');
+  return m ? { X: Math.min(GRID - 1, Number(m[1])), Y: Math.min(GRID - 1, Number(m[2])) } : null;
+}

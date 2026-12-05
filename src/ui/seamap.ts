@@ -1,9 +1,9 @@
+import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
 import type { GameState, March } from '../core/state';
 import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '../core/economy';
 import { fmtClock, fmtEta } from '../core/format';
 import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
-import type { IntelContact } from '../core/intel';
 import { NODE_NAME } from '../core/gather';
 import { syncTerrain, terrainHtml } from './terrain';
 import { CENTER, GRID, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, worldSize } from '../core/mapgeo';
@@ -13,9 +13,11 @@ import { VEIL_FIT, veilDome, veilIcon } from './veilfx';
 import { youAreLordAbyss } from '../core/reign';
 import { fmtTime } from '../core/format';
 import { liveMonsters, monsterWidth, spawnById } from '../core/spawns';
-import { BEACON_ART, KRAKEN_ART, hasArt, monsterArt, nodeSvg } from './art';
+import { INTEL_ART, KRAKEN_ART, hasArt, monsterArt, nodeSvg, surgeAura, surgeNodeArt } from './art';
+export { INTEL_ART };
 import { esc, sprite } from './html';
-import { coordText, inGrid, parseCoords } from './coords';
+import { coordText, inGrid, parseCoords, parseSpot } from './coords';
+export { parseSpot };
 import { domeSiege } from '../core/siege';
 import { plumeIcon, thermalBreach } from './thermal';
 import { tileBreach } from '../core/breach';
@@ -102,13 +104,6 @@ export function locateTile(s: GameState, id: string) {
   pendingFocus = p;
   if (viewport() && cam.ready) { focus(p.x, p.y); pendingFocus = null; }
 }
-/** Art for a sonar contact (painted drop-in art when present); shared with the radar modal. */
-export const INTEL_ART = (c: IntelContact) => {
-  if (c.kind === 'kraken' && hasArt(KRAKEN_ART)) return KRAKEN_ART;
-  if (c.monsterId) { const m = SEA_MONSTERS.find((x) => x.id === c.monsterId); return m ? monsterArt(m) : 'beast_eel'; }
-  if (c.kind === 'rescue') return hasArt(BEACON_ART) ? BEACON_ART : 'map_sub_salvage';
-  return c.rarity === 'epic' ? 'map_vent' : 'map_ruin';
-};
 
 /** Raids on other commanders are not map locations: their subs head for a stable spot out in open water. */
 function offMapPos(w: WorldState, id: string, from: { x: number; y: number }) {
@@ -148,8 +143,9 @@ const scanAlpha = (now: number) => Math.max(0, Math.min(1, (beam.until - now) / 
 // ---------------- Nearby Radar: every target the last pulses reached ----------------
 type RGroup = 'city' | 'monster' | 'node';
 interface RadarHit { key: string; grp: RGroup; sub: string; name: string; lv: number; icon: string; x: number; y: number }
-const radar = { hits: [] as RadarHit[], open: true, filter: 'all' as 'all' | RGroup };
-const GROUPS: [RGroup | 'all', string][] = [['all', 'All'], ['city', 'Cities'], ['monster', 'Monsters'], ['node', 'Nodes']];
+/** `closed`: the player folded the drawer away; later scans add to the list without springing it back open. */
+const radar = { hits: [] as RadarHit[], open: true, closed: false, filter: 'all' as 'all' | RGroup };
+const GROUPS: [RGroup | 'all', string][] = [['all', 'All'], ['city', 'Domes'], ['monster', 'Monsters'], ['node', 'Nodes']];
 let homeAt = { x: 0, y: 0 };
 let selKey: string | null = null;
 /** Sailing distance from your Home Dome, as shown on badges and in the radar list. */
@@ -162,7 +158,7 @@ function collectHits(x: number, y: number, r: number, merge: boolean) {
   for (const h of found) byKey.set(h.key, h);
   const d = (h: RadarHit) => Math.hypot(h.x - homeAt.x, h.y - homeAt.y);
   radar.hits = [...byKey.values()].sort((a, b) => d(a) - d(b));
-  radar.open = true;
+  radar.open = !radar.closed;
   return found.length;
 }
 
@@ -217,7 +213,7 @@ const scanZoneHtml = () => `<div class="sea-scan-zone" style="left:${beam.x.toFi
 
 /** SCAN: spend 10 Charge on a circular pulse that lights a wide area round the centre of the view and lists what is in it. */
 async function scan(vp: HTMLElement) {
-  if (beam.on) { radar.open = true; syncRadar(vp); return; } // already lit: just bring the list back
+  if (beam.on) { radar.open = !radar.closed; syncRadar(vp); return; } // already lit: just bring the list back
   if (spending) return;
   if (charge() < SCAN_COST) shake(vp, '[data-sea="scan"]');
   spending = true;
@@ -492,10 +488,10 @@ const Z_MIN = 0.1, Z_MAX = 1.4;
 const HINT_KEY = 'ad.map.hint.off';
 let hintOff = (() => { try { return globalThis.localStorage?.getItem(HINT_KEY) === '1'; } catch { return false; } })();
 /** The guide's words (also read by tests). The zoom line names the controls the map really has. */
-export const MAP_HINT = { zoom: 'Pinch to zoom, or use － / ＋.' };
+export const MAP_HINT = { zoom: 'Pinch to zoom, or use － / ＋.', zoomPointer: 'Scroll to zoom, or use － / ＋.' };
 function hintHtml(): string {
   if (hintOff) return '';
-  return `<div class="sea-hint${beam.used ? ' gone' : ''}" role="note"><p>Targets lurk unseen in the murk. <b>SCAN</b> (${SCAN_COST} Charge) lights a wide circle round the view and lists every target in it; <b>SWEEP</b> (${SWEEP_COST}) pings much farther. ${MAP_HINT.zoom}</p><button class="sh-x" data-sea="hint" aria-label="Close this guide" title="Close">✕</button></div>`;
+  return `<div class="sea-hint${beam.used ? ' gone' : ''}" role="note"><p>Targets lurk unseen in the murk. <b>SCAN</b> (${SCAN_COST} Charge) lights a wide circle round the view and lists every target in it; <b>SWEEP</b> (${SWEEP_COST}) pings much farther. <span class="sh-touch">${MAP_HINT.zoom}</span><span class="sh-pointer">${MAP_HINT.zoomPointer}</span></p><button class="sh-x" data-sea="hint" aria-label="Close this guide" title="Close">✕</button></div>`;
 }
 /** Below this zoom the map switches to the strategic Trench World Map overview. */
 export const STRAT_Z = 0.3;
@@ -518,9 +514,10 @@ export const camera = cam;
 
 /**
  * The trench is vast: zoomed all the way out, the seabed is still this many screens across (measured on the
- * screen's short side), so the whole plateau never shrinks into one view.
+ * screen's short side), so the whole plateau never shrinks into one view. Two screens leaves room to pull back from
+ * the opening view on every screen size (at 3.5 a desktop window opened already at the limit, so zooming out did nothing).
  */
-export const WORLD_SCREENS = 3.5;
+export const WORLD_SCREENS = 2;
 export const zoomFloor = (vw: number, vh: number, size: number) => Math.min(0.9, Math.max(Z_MIN, (WORLD_SCREENS * Math.min(vw, vh)) / size));
 /** How far past the grid's edge the centre of the view may travel, as a share of the view: enough to bring an edge tile clear of the HUD. */
 export const OVERSCROLL = { x: 0.12, y: 0.24 };
@@ -597,11 +594,14 @@ function pingHtml(): string {
   return `<div class="sea-cping" style="left:${p.x}px;top:${p.y}px;--age:${Math.round(-age)}ms" aria-hidden="true"><i></i><i></i><i></i><b></b></div>`;
 }
 let coordShown = '';
+/** World position of the selected target (its card is open), and the selection the camera last made room for. */
+let selPos: { x: number; y: number } | null = null, liftedFor: string | null = null;
 const viewCoord = (vp: HTMLElement) => toCoord((vp.clientWidth / 2 - cam.x) / cam.z, (vp.clientHeight / 2 - cam.y) / cam.z);
 /** Refresh the readout chip with the coordinate and depth ring at the centre of the view. */
 function syncCoord(vp: HTMLElement) {
   const chip = vp.querySelector<HTMLElement>('.sea-coord'); if (!chip) return;
-  const c = viewCoord(vp), key = `${c.X},${c.Y}`;
+  // With a target card open the chip names that target's coordinate; otherwise the centre of the view.
+  const c = selPos ? toCoord(selPos.x, selPos.y) : viewCoord(vp), key = `${c.X},${c.Y}`;
   if (key === coordShown && chip.dataset.k === key) return;
   coordShown = key; chip.dataset.k = key;
   const p = fromCoord(c.X, c.Y), place = placeName(p.x, p.y);
@@ -972,7 +972,9 @@ function deadZone(size: number): string {
 }
 
 // ---------------- HTML ----------------
-export interface SeaMapOpts { selectedTile: string | null; homeColor: string; ownerColor: (owner: string) => string | undefined; ownerTag: (owner: string) => string; intelAlerts?: number; /** Relocation preview mode (Exact Teleport). */ relocating?: boolean }
+export interface SeaMapOpts { selectedTile: string | null; homeColor: string; ownerColor: (owner: string) => string | undefined; ownerTag: (owner: string) => string; intelAlerts?: number; /** Relocation preview mode (Exact Teleport). */ relocating?: boolean;
+  /** An Abyssal Pressure Storm is overhead: darker current sweeps and sonar static over the map (under the controls). */ storm?: boolean;
+  /** Selection-only render: the world layer comes back holding just the selection (the picked target's stub and the spot marker), for a caller that keeps the mounted world and only needs what is round it. */ soft?: boolean }
 /** Relocation preview mode: taps on anything on the map place the dome footprint there. */
 let placing = false;
 
@@ -982,11 +984,6 @@ const roam = (key: string) => {
   return `--rx:${(Math.cos(a) * r).toFixed(1)}px;--ry:${(Math.sin(a) * r).toFixed(1)}px;--rd:${d.toFixed(1)}s;--rdl:-${(hash01(key, 64) * d).toFixed(1)}s`;
 };
 
-/** A picked spot of open seabed is selected as `spot:X,Y`. */
-export function parseSpot(key: string | null | undefined): { X: number; Y: number } | null {
-  const m = /^spot:(\d{1,3}),(\d{1,3})$/.exec(key ?? '');
-  return m ? { X: Math.min(GRID - 1, Number(m[1])), Y: Math.min(GRID - 1, Number(m[2])) } : null;
-}
 
 /**
  * Depth rings, drawn over the fog so they read at any zoom: the Dead Zone and its no-teleport core ring, and the
@@ -1038,6 +1035,8 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   /** World-map pin and badge (shown only in the strategic overview): fixed size on screen at any zoom. */
   const pin = (img: string, x: number, y: number, body: string) => `<span class="sea-pin2" aria-hidden="true"><img src="${img}" alt="" draggable="false"></span><span class="sea-badge">${body}${homeAt.x === x && homeAt.y === y ? '' : `<em>${meters(x, y)}</em>`}</span>`;
 
+  // A soft render (see SeaMapOpts.soft) skips everything inside the world: the caller keeps the live one.
+  const objects = o.soft ? '' : (() => {
   const reign = s.citadel?.reign ?? null;
   // Commander & Dome customization: your nameplate frame and dome skin; the anti-bully flags on you and on rivals.
   const np = nameplateAttrs(s), skin = equippedSkin(s), myName = domeName(s), youPred = Wd.isPredator(s);
@@ -1084,9 +1083,10 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   });
   const monsters = monsterSpawns(s).map((b) => {
     const width = monsterWidth(b.def);
+    const surge = isSurgeSpawn(s, b.id);
     const name = `Lv ${b.def.level} ${b.def.name}`, boss = b.def.rally || b.def.kind === 'guardian';
-    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)};--bob:-${(hash01(b.key, 12) * 3).toFixed(2)}s;${roam(b.key)}">
-      <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(b.def))}" alt="" draggable="false">${boss ? pin(sprite(monsterArt(b.def)), b.x, b.y, `Lv ${b.def.level} ${esc(b.def.name.split(' ').pop()!)}`) : ''}
+    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', surge ? 'Storm Boss' : b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)};--bob:-${(hash01(b.key, 12) * 3).toFixed(2)}s;${b.def.storm?.still ? '' : roam(b.key)}">
+      <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(b.def))}" alt="" draggable="false">${surge ? surgeAura(b.def) : ''}${boss ? pin(sprite(monsterArt(b.def)), b.x, b.y, `Lv ${b.def.level} ${esc(b.def.name.split(' ').pop()!)}`) : ''}
       <span class="sea-tag"><em>Lv ${b.def.level}</em>${esc(b.def.name)}</span></button>` };
   });
   const intel = s.intel.contacts.filter((c) => c.status !== 'done').flatMap((c) => {
@@ -1101,10 +1101,11 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const p = nodePos(w, n); if (!p) return [];
     const key = `node:${n.id}`, working = s.marches.some((m) => m.gather?.nodeId === n.id && m.returnAt > s.now);
     const lit = located.has(key) || working ? ' located' : known(p.x, p.y);
-    const name = `Lv ${n.level} ${NODE_NAME[n.kind]}`;
-    return [{ y: p.y, html: `<button class="sea-obj node k-${n.kind}${n.amount <= 0 ? ' drained' : ''}${working ? ' working' : ''}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('node', 'Node', NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''), n.level)}${at(p.x, p.y, name)}width:${74 + n.level * 4}px;z-index:${Math.round(p.y)}">
-      <span class="sea-target" aria-hidden="true"></span>${nodeSvg(n.kind)}<span class="node-fill"><i style="width:${Math.round((n.amount / Math.max(1, n.max)) * 100)}%"></i></span>
-      <span class="sea-tag"><em>Lv ${n.level}</em>${esc(NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''))}</span></button>` }];
+    const surge = isSurgeNode(s, n);
+    const name = `Lv ${n.level} ${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind]}`;
+    return [{ y: p.y, html: `<button class="sea-obj node k-${n.kind}${surge ? ' surge' : ''}${n.amount <= 0 ? ' drained' : ''}${working ? ' working' : ''}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('node', 'Node', NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''), n.level)}${at(p.x, p.y, name)}width:${74 + n.level * 4}px;z-index:${Math.round(p.y)}">
+      <span class="sea-target" aria-hidden="true"></span>${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}<span class="node-fill"><i style="width:${Math.round((n.amount / Math.max(1, n.max)) * 100)}%"></i></span>
+      <span class="sea-tag"><em>Lv ${n.level}</em>${esc(surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''))}</span></button>` }];
   });
   // Anti-bully: smaller allied domes (guard them) and high-power raiders (strike them). Always on the map.
   const wardens = (s.warden?.domes ?? []).map((d) => {
@@ -1115,7 +1116,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const badge = `<b>[${esc(d.tag)}]</b>${small ? 'Ally' : 'Raider'}${guarded ? `<i class="pin-guard">${guardIcon}Guarded</i>` : flagged ? predPin : ''}`;
     return { y: p.y, html: `<button class="sea-obj wdome ${d.role} pinned known${guarded ? ' guarded' : ''}${small ? '' : ' rogue'}${flagged ? ' flagged' : ''}${o.selectedTile === key ? ' sel' : ''}${loc(key)}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('city', small ? 'Allied Dome' : flagged ? Wd.PREDATOR_TITLE : 'Raider', name, 0)}${at(p.x, p.y, name)}width:${small ? 104 : 150}px;z-index:${Math.round(p.y)}">
       <span class="sea-ring owned"></span><span class="sea-target" aria-hidden="true"></span>${guarded ? '<span class="wd-shield" aria-hidden="true"></span>' : ''}<img src="${sprite(artKey)}" alt="" draggable="false">${chip}${pin(sprite(artKey), p.x, p.y, badge)}
-      <span class="sea-tag"><b>[${esc(d.tag)}]</b>${esc(d.name)}</span></button>` };
+      <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span></button>` };
   });
   // Other commanders' domes in this sector (online): the server publishes them, and moves them when they teleport.
   const sector = (s.sector?.domes ?? []).map((d) => {
@@ -1124,10 +1125,11 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(ART.home!.key)}" alt="" draggable="false">${pin(sprite(ART.home!.key), p.x, p.y, `${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}`)}
       <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span></button>` };
   });
-  const objects = [...locations, ...monsters, ...intel, ...nodes, ...wardens, ...sector].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
+  return [...locations, ...monsters, ...intel, ...nodes, ...wardens, ...sector].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
+  })();
 
   // Covenant domes that have teleported onto the Dead Zone to stage for the battle.
-  const staged = stagedDomes(s).map((d) => `<div class="sea-stage" style="left:${d.x.toFixed(0)}px;top:${d.y.toFixed(0)}px;z-index:${Math.round(d.y)};--oc:${d.color}" aria-hidden="true">
+  const staged = o.soft ? '' : stagedDomes(s).map((d) => `<div class="sea-stage" style="left:${d.x.toFixed(0)}px;top:${d.y.toFixed(0)}px;z-index:${Math.round(d.y)};--oc:${d.color}" aria-hidden="true">
       <img src="${sprite(d.covenant === 'player' ? ART.home!.key : ART.rival!.key)}" alt="" draggable="false"><span class="st-tag"><b>[${esc(d.tag)}]</b>${esc(d.commander)}</span></div>`).join('');
   // The picked spot of open seabed: the footprint your dome would take there.
   const spot = parseSpot(o.selectedTile);
@@ -1137,7 +1139,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const selPin = spot ? (() => { const p = fromCoord(spot.X, spot.Y), ok = landingCheck(s, spot.X, spot.Y);
     return `<div class="sea-spot ${ok.ok ? 'clear' : 'blocked'}${placing ? ' placing' : ''}" style="left:${p.x}px;top:${p.y}px" role="status"><i></i>${placing ? `<img class="ss-ghost" src="${sprite(ART.home!.key)}" alt="" draggable="false">` : ''}<b>(${spot.X}, ${spot.Y})</b>${ok.ok ? '' : `<em class="ss-why">${esc(ok.reason ?? 'Blocked')}</em>`}</div>`; })() : '';
 
-  const plans = s.marches.map((m) => subPlan(s, m, s.now));
+  const plans = o.soft ? [] : s.marches.map((m) => subPlan(s, m, s.now));
   const routes = plans.map((p) => `<line x1="${p.from.x.toFixed(0)}" y1="${p.from.y.toFixed(0)}" x2="${p.to.x.toFixed(0)}" y2="${p.to.y.toFixed(0)}" class="${p.out ? 'out' : 'back'}"/>`).join('');
   const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${p.flip ? ' flip' : ''}${p.left ? ' left' : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p, subRot.get(p.id) ?? easedRot(p.id, p.rot, true))}"><span class="sub-hit" aria-hidden="true"></span><i class="sub-wake" aria-hidden="true"></i><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
   const popMarch = subPop ? s.marches.find((m) => m.id === subPop && m.returnAt > s.now) : undefined;
@@ -1152,8 +1154,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const span = (f.n + 2) * FOG, px = Math.round(span * RES);
   const layer = (cls: string) => `<canvas class="${cls}" width="${px}" height="${px}" style="left:${-FOG}px;top:${-FOG}px;width:${span}px;height:${span}px" aria-hidden="true"></canvas>`;
 
-  return `<div class="seamap${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
-    <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">
+  const worldHtml = () => `<div class="sea-edge" aria-hidden="true">${['n', 's', 'w', 'e'].map((side) => [8, 29, 50, 71, 92].map((at) => `<b class="${side}" style="--at:${at}%">Edge of the charted trench</b>`).join('')).join('')}</div>
       ${terrainHtml()}
       <svg class="sea-floor" viewBox="0 0 ${size} ${size}" aria-hidden="true">${deadZone(size)}</svg>
       ${staged}${selPin}${pingHtml()}${objects}
@@ -1162,9 +1163,12 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}</svg>
       ${layer('sea-light')}
       ${subs}
-      ${beam.on ? scanZoneHtml() : ''}
+      ${beam.on ? scanZoneHtml() : ''}`;
+
+  return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
+    <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">${o.soft ? `${selPin}${o.selectedTile && !spot ? `<button class="sea-obj sel" data-v="${esc(o.selectedTile)}"></button>` : ''}` : worldHtml()}
     </div>
-    <div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div><div class="sea-topfade" aria-hidden="true"></div>
+    ${o.storm ? '<div class="sea-storm" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>' : ''}<div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div><div class="sea-topfade" aria-hidden="true"></div>
     <div class="sea-snow" aria-hidden="true">${snow}</div>
     ${popMarch ? subPopHtml(s, popMarch, s.now) : ''}
     ${hintHtml()}
@@ -1190,20 +1194,33 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
 }
 
 /** Call after every render: positions the camera (first visit: your dome), lights the map and starts the animation. */
-export function mountSeaMap(s: GameState) {
+export function mountSeaMap(s: GameState, soft = false) {
   const vp = viewport(); if (!vp) return;
-  ensureFog(s);
-  computeLights(s);
-  indexObjects(vp);
+  // Soft: the world layer was kept as it stood (SeaMapOpts.soft), so its fog, lights and object index still hold.
+  if (!soft) { ensureFog(s); computeLights(s); indexObjects(vp); }
   if (!cam.ready) {
     cam.z = vp.clientWidth < 600 ? 0.5 : 0.62;
     cam.ready = true;
     const h = tilePos(homeTile(s.world)); focus(h.x, h.y);
   } else applyCam();
   if (pendingFocus) { focus(pendingFocus.x, pendingFocus.y); pendingFocus = null; }
-  buildBase();
+  // A selected target: remember where it is (for the coordinate chip) and, once per selection, glide it clear of
+  // its own card if the card would cover it.
+  const selObj = selKey ? objs.find((o) => o.key === selKey) : null, spot = parseSpot(selKey);
+  selPos = selObj ? { x: selObj.x, y: selObj.y } : spot ? fromCoord(spot.X, spot.Y) : null;
+  if (!selKey) liftedFor = null;
+  else if (selPos && liftedFor !== selKey) {
+    liftedFor = selKey;
+    const sheet = vp.closest('.screen')?.querySelector<HTMLElement>('.map-sheet');
+    if (sheet) {
+      const top = vp.getBoundingClientRect().top, vh = vp.clientHeight, clear = Math.max(160, sheet.getBoundingClientRect().top - top), sy = selPos.y * cam.z + cam.y;
+      if (sy > clear - 70 || sy < 130) camTo(selPos.x, selPos.y, cam.z, Math.min(0.5, (130 + (clear - 130) * 0.55) / vh), 360);
+    }
+  }
+  syncCoord(vp);
+  if (!soft) { buildBase(); lastKey = ''; }
   refreshSeaMap(s);
-  lastKey = ''; chargeShown = '';
+  chargeShown = '';
   updateExplored(); updateCharge(vp);
   if (!frame) frame = requestAnimationFrame(animate);
 }
@@ -1386,7 +1403,7 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
     if (rb) {
       e.stopPropagation();
       const vp = viewport(); if (!vp) return;
-      if (rb.dataset.radar === 'toggle') radar.open = !radar.open;
+      if (rb.dataset.radar === 'toggle') { radar.open = !radar.open; radar.closed = !radar.open; }
       else radar.filter = (rb.dataset.v as RGroup | 'all') ?? 'all';
       syncRadar(vp);
       return;

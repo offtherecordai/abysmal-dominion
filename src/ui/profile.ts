@@ -10,7 +10,7 @@
 import * as A from '../core/actions';
 import { fmtNum, fmtTime } from '../core/format';
 import { tilePos, toCoord, placeName } from '../core/mapgeo';
-import { NAME_MAX, NAME_MIN, badgeOwned, badgeRequirement, domeName, equippedBadge, equippedSkin, playerTag } from '../core/profile';
+import { NAME_MAX, NAME_MIN, NAME_RULE, badgeOwned, badgeRequirement, domeName, equippedBadge, equippedSkin, playerTag } from '../core/profile';
 import { youAreLordAbyss } from '../core/reign';
 import type { GameState } from '../core/state';
 import * as Wd from '../core/warden';
@@ -35,7 +35,7 @@ export const predatorIcon = '<svg class="ic-pred" viewBox="0 0 24 24" aria-hidde
 const plateVars = (b: BadgeFrame) => `--np-edge:${b.edge};--np-a:${b.fill[0]};--np-b:${b.fill[1]};--np-ink:${b.ink};--np-tag:${b.tag};--np-glow:${b.glow}`;
 /** A `[TAG] Name` plate in a given frame. */
 export function plateHtml(b: BadgeFrame, tag: string, name: string, cls = ''): string {
-  return `<span class="np np-${b.id}${cls ? ` ${cls}` : ''}" style="${plateVars(b)}">${b.crest ? wardenIcon : ''}<b>[${esc(tag)}]</b><span>${esc(name)}</span></span>`;
+  return `<span class="np np-${b.id}${cls ? ` ${cls}` : ''}" style="${plateVars(b)}">${b.crest ? wardenIcon : ''}${tag ? `<b>[${esc(tag)}]</b>` : ''}<span>${esc(name)}</span></span>`;
 }
 /** Your dome's nameplate in the frame you wear. */
 export const nameplateHtml = (s: GameState, cls = '') => plateHtml(equippedBadge(s), playerTag(s), domeName(s), cls);
@@ -102,7 +102,7 @@ export function profileModal(s: GameState, ui: ProfileUi): string {
     ${owner}
     <h3 class="sect">Names</h3>
     <div class="pf-fields">${field('Commander', 'rename', ui.forms.rename || s.commander, 'rename')}${field('Dome', 'domeName', ui.forms.domeName || domeName(s), 'domename')}</div>
-    <p class="meta">${NAME_MIN}–${NAME_MAX} characters: letters, numbers and spaces. Change them any time.</p>
+    <p class="meta">${NAME_RULE}. Change them any time.</p>
     <h3 class="sect">Nameplate frames</h3><div class="pf-grid">${frames}</div>
     <h3 class="sect">Dome skins</h3><div class="pf-grid">${skins}</div>
     <p class="meta">Skins change the dome inside your Dominion and on the Trench Map. Wearing: <b>${esc(skin.name)}</b> with the <b>${esc(worn.name)}</b> frame.</p>
@@ -153,7 +153,7 @@ export function wardenDomeCard(s: GameState, ui: ComposerUi, d: Wd.WardenDome): 
       : bound ? `<p class="wd-state guard">${guardIcon}<span><b>Guard Fleet on its way</b><small>Arrives in ${until(s, bound.arriveAt)}</small></span></p>`
       : d.safeUntil > s.now ? `<p class="wd-state safe">${guardIcon}<span><b>Recovering</b><small>Force-teleported after a Thermal Breach: no raids for ${until(s, d.safeUntil)}</small></span></p>` : '';
     return `${head}<dl class="kv"><dt>Coordinates</dt><dd>(${d.X}, ${d.Y}) · ${esc(Wd.domePlace(d))}</dd><dt>Commander power</dt><dd>${fmtNum(d.power)}</dd><dt>Hull</dt><dd>${Math.round(d.hull)}%</dd></dl>${state}
-      <p class="meta">A smaller dome of your Covenant. Post a Guard Fleet and it fights for the dome with your subs, heroes and research for ${Wd.GUARD_HOURS} hours.</p></div>
+      <p class="meta">A smaller dome of your Covenant. Post a Guard Fleet and it fights for the dome with your troops, heroes and research for ${Wd.GUARD_HOURS} hours.</p></div>
       ${bound ? `<div class="card mt"><button class="btn sm ghost" data-act="recall" data-v="${bound.id}">Recall Guard Fleet</button></div>`
         : `<div class="card mt">${marchComposer(s, ui, { act: 'guard', target: d.id, travel: Wd.travelToDome(s, d), label: 'Dispatch Guard Fleet' })}</div>`}`;
   }

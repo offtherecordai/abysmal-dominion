@@ -1,3 +1,4 @@
+import { OVERDRIVE, isSurgeSpawn, overdriveOn, scoreSurge, tickStorm } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { SEA_MONSTERS } from '../data/content';
 import { domeTierFor } from '../data/dome';
@@ -55,6 +56,7 @@ export function advance(state: GameState, now: number): number {
   tickCitadel(state);
   tickWarden(state);
   tickCovenant(state);
+  const stormEvents = tickStorm(state) ? 1 : 0;
   rolloverDaily(state);
   vipLogin(state);
   surgeLog(state);
@@ -67,7 +69,7 @@ export function advance(state: GameState, now: number): number {
   if (settleBreach(state)) breachEvents++;
   if (thermalBreachActive(state) !== burning) breachEvents++;
   if (advanceTutorial(state) && state.tutorial.done) maybeTrigger(state, 'tutorial_done', {});
-  return due.length + (faded ? 1 : 0) + breachEvents;
+  return due.length + (faded ? 1 : 0) + breachEvents + stormEvents;
 }
 
 /**
@@ -148,6 +150,8 @@ function completeRepair(state: GameState) {
   log(state, `Trench Medbay: ${q.amount} sub${q.amount === 1 ? '' : 's'} repaired and back in service.`);
 }
 
+/** A hunting fleet this many times stronger than its Leviathan loses no hulls outright. */
+export const EASY_HUNT_RATIO = 2;
 /** Survivors of a fleet that fought alongside allies, plus who was damaged (to the Medbay) and who sank. */
 function casualtiesFor(state: GameState, m: March, ratio: number, woundShare: number): { damaged: Squad; lost: Squad } {
   const damaged = emptySquad(), lost = emptySquad();
@@ -181,10 +185,18 @@ function resolveMarch(state: GameState, m: March) {
     // Rally: the Covenant members who answered add their own fleets (each ~80% of yours).
     const army = fullSquad(m.squad);
     if (m.allies) for (const c of TROOP_CLASSES) army[c] += Math.round(m.squad[c] * 0.8 * m.allies);
-    const rep = simulateBattle(state, army, mods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+    const surging = isSurgeSpawn(state, m.spawn);
+    // A storm boss's signature ability weakens the attacking fleet for this battle (and may thicken its own hull).
+    const sb = b.storm, db = sb?.debuff;
+    const fleetMods = db ? { ...mods, attackPct: mods.attackPct + (db.attackPct ?? 0), defensePct: mods.defensePct + (db.defensePct ?? 0), hpPct: mods.hpPct + (db.hpPct ?? 0) } : mods;
+    const rep = simulateBattle(state, army, fleetMods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: sb?.selfHpPct ?? 0, fortified: true });
     const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(army));
-    const cas = casualtiesFor(state, m, ratio, 0.7);
     const won = rep.winner === 'attacker';
+    // A first hunt, or a win over a far weaker Leviathan, costs repairs but no hulls: every sub knocked out is
+    // towed to the Medbay (only a full Medbay can still sink one).
+    const enemyPower = armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+    const easy = won && !b.rally && (state.stats.monstersKilled === 0 || armyPower(army, mods) >= enemyPower * EASY_HUNT_RATIO);
+    const cas = casualtiesFor(state, m, ratio, easy ? 1 : 0.7);
     if (won) {
       state.stats.monstersKilled++;
       defeatSpawn(state, m.spawn);
@@ -192,9 +204,15 @@ function resolveMarch(state: GameState, m: March) {
       if (b.rally) state.stats.rallies++;
       passXp(state, b.rally ? 60 : 20);
       m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }];
+      // Core Overdrive: +20% on the resources a hunt brings home.
+      if (overdriveOn(state)) m.loot = m.loot.map((g) => (g.type === 'resources' ? { ...g, bag: Object.fromEntries(Object.entries(g.bag).map(([r, n]) => [r, Math.round((n ?? 0) * (1 + OVERDRIVE.yieldPct / 100))])) } : g));
+      // A storm boss counts toward this storm's recovery rewards (its own drops are in its reward list).
+      if (surging) scoreSurge(state);
       log(state, b.rally ? `Rally victory over ${b.name}! Loot shared with ${m.allies} Covenant members.` : `${b.name} slain${lead}.`);
     } else {
-      log(state, `Defeated by ${b.name}${lead}. Damaged subs limp home to the Trench Medbay.`);
+      // Snare: the fleet is held in the boss's jaws before it can limp home.
+      if (sb?.snareMs) m.returnAt += sb.snareMs;
+      log(state, `Defeated by ${b.name}${lead}. ${sb?.snareMs ? `${sb.ability}: the fleet is held ${Math.round(sb.snareMs / 60_000)} minutes before it` : 'Damaged subs'} limp${sb?.snareMs ? 's' : ''} home to the Trench Medbay.`);
       maybeTrigger(state, 'battle_lost', { enemyPower: armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 }) });
     }
     fileReport(state, b.rally ? 'rally' : 'hunt', `${b.rally ? 'Kraken Rally' : 'Leviathan Hunt'}: ${b.name}`, rep, { ...cas, loot: m.loot ?? [], allies: m.allies,
@@ -214,7 +232,7 @@ function resolveMarch(state: GameState, m: March) {
   // A Citadel assault is a Covenant rally: the members who answered sail with you.
   const army = fullSquad(m.squad);
   if (citadel && m.allies) for (const k of TROOP_CLASSES) army[k] += Math.round(m.squad[k] * 0.8 * m.allies);
-  const rep = simulateBattle(state, army, mods, tile.garrison, { tier: tile.garrisonTier, attackPct: citadel ? 20 : 0, defensePct: citadel ? 20 : 0, hpPct: 0 });
+  const rep = simulateBattle(state, army, mods, tile.garrison, { tier: tile.garrisonTier, attackPct: citadel ? 20 : 0, defensePct: citadel ? 20 : 0, hpPct: 0, fortified: true });
   // Your own share of the survivors (the rally's losses are spread evenly).
   const survivors = { ...rep.attackerEnd };
   if (citadel && m.allies) for (const c of TROOP_CLASSES) survivors[c] = Math.min(m.squad[c], Math.round(m.squad[c] * (army[c] ? rep.attackerEnd[c] / army[c] : 0)));
@@ -251,7 +269,7 @@ function resolveIntel(state: GameState, m: March, mods: ReturnType<typeof armyMo
   if (c.kind === 'rescue') { resolveBeacon(state, m, mods, c); return; }
   const army = fullSquad(m.squad);
   if (m.allies) for (const k of TROOP_CLASSES) army[k] += Math.round(m.squad[k] * 0.8 * m.allies);
-  const rep = simulateBattle(state, army, mods, c.enemy, { tier: c.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+  const rep = simulateBattle(state, army, mods, c.enemy, { tier: c.tier, attackPct: 0, defensePct: 0, hpPct: 0, fortified: true });
   const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(army));
   const cas = casualtiesFor(state, m, ratio, 0.7);
   const won = rep.winner === 'attacker';

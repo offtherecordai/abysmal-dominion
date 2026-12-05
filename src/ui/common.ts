@@ -1,0 +1,75 @@
+/** Small pieces every screen shares: reward chips, badges, the pane frame, queue bars and the legal links. */
+import { SKIN_BY_ID } from '../data/dome';
+import { GEAR_DEFS, GEAR_TIERS, gearTier, HERO_BY_ID } from '../data/heroes';
+import { RESOURCES, RESOURCE_IDS } from '../data/resources';
+import * as A from '../core/actions';
+import { fmtNum, fmtTime } from '../core/format';
+import * as P from '../core/progress';
+import { inCovenant } from '../core/covenant';
+import { type GameState, type QueueItem } from '../core/state';
+import { type Grant } from '../monetization/catalog';
+import * as G from '../core/veil';
+import { CRY, esc, itemIcon } from './html';
+import type { Tab, UiState } from './types';
+
+export const grantLabel = (g: Grant): string => {
+  switch (g.type) {
+    case 'gems': return `${CRY}${fmtNum(g.amount)} Crystals`;
+    case 'batteryPacks': return `🔋 ${g.amount} Heavy Battery Pack${g.amount > 1 ? 's' : ''}`;
+    case 'batteryCells': return `🔋 ${g.amount} Small Battery Cell${g.amount > 1 ? 's' : ''}`;
+    case 'resources': return RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`).join(' · ');
+    case 'speedupMinutes': return `${fmtTime(g.amount * 60)} speed-ups`;
+    case 'silverKeys': return `${g.amount} Silver Key${g.amount > 1 ? 's' : ''}`;
+    case 'goldKeys': return `${g.amount} Gold Key${g.amount > 1 ? 's' : ''}`;
+    case 'heroShards': return `${g.amount} ${g.heroId === 'universal' ? 'universal' : HERO_BY_ID[g.heroId].name.split(' ')[0]} shards`;
+    case 'heroUnlock': return `${HERO_BY_ID[g.heroId].rarity.toUpperCase()} hero ${HERO_BY_ID[g.heroId].name}`;
+    case 'gear': return `${GEAR_TIERS[gearTier(g.level) - 1].name} ${GEAR_DEFS[g.slot].label} +${g.level}${g.stars ? ` ${g.stars}★` : ''}`;
+    case 'stamina': return `${g.amount} Searchlight Charge`;
+    case 'skillManuals': return `${g.amount} skill manuals`;
+    case 'combatManuals': return `${g.amount} Combat Manuals`;
+    case 'fuelCells': return `${g.amount} Core Fuel Cell${g.amount === 1 ? '' : 's'}`;
+    case 'relicEssence': return `${g.amount} Essence Stone${g.amount === 1 ? '' : 's'}`;
+    case 'troops': return `${fmtNum(Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0))} rescued subs`;
+    case 'vipPoints': return `${g.amount} VIP pts`;
+    case 'builderDrone': return g.days === 'permanent' ? 'Permanent Builder Drone' : `Builder Drone ${g.days}d`;
+    case 'monthlyCard': return `${g.days}-day ${g.tier === 'elite' ? 'Elite ' : ''}Supply Card`;
+    case 'seasonPass': return 'Season Relic Pass';
+    case 'skin': return `Dome skin: ${SKIN_BY_ID[g.skinId].name}`;
+    case 'teleport': return `${g.amount > 1 ? `${g.amount}× ` : ''}${g.kind === 'exact' ? 'Exact Teleport' : 'Random Teleport'}`;
+    case 'veil': return `${g.amount > 1 ? `${g.amount}× ` : ''}${G.VEILS[g.tier]?.name ?? 'Ghost Veil'}`;
+    case 'shield': return G.VEILS[G.tierForHours(g.hours)].name;
+  }
+};
+export const chips = (gs: Grant[]) => `<div class="chips">${gs.map((g) => `<span>${g.type === 'fuelCells' ? itemIcon('fuel_cell') : ''}${grantLabel(g)}</span>`).join('')}</div>`;
+export const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
+export const tutClass = (ui: UiState, s: GameState, key: string) => (!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.target === key && ui.tab === P.TUTORIAL[s.tutorial.step]?.tab ? ' tut-target' : '');
+
+/** The six tabs on the fixed bottom dock. Barracks, Archive, Expedition, Raids and the Store open from the Dominion screen. */
+export const DOCK_TABS: Tab[] = ['base', 'heroes', 'map', 'quests', 'covenant', 'events'];
+
+export function queueBox(s: GameState, q: QueueItem, label: string) {
+  const total = q.endAt - q.startAt, left = Math.max(0, q.endAt - s.now);
+  const free = A.canFreeFinish(s, q);
+  return `<div class="queue"><div class="row"><span>${label}</span><b data-until="${q.endAt}">${fmtTime(left / 1000)}</b></div>
+    <div class="bar"><div data-bar="${q.startAt},${q.endAt}" style="width:${total > 0 ? Math.min(100, ((total - left) / total) * 100) : 100}%"></div></div>
+    <div class="acts">${free ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free finish</button>` : ''}
+      ${q.kind !== 'train' && inCovenant(s) && !q.helpRequested ? `<button class="btn sm ally" data-act="help" data-v="${q.id}">🤝 Help</button>` : q.helpRequested ? `<span class="meta">🤝 ${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>` : ''}
+      <button class="btn sm ghost" data-act="speedup" data-v="${q.id}" data-min="60" ${s.speedupMinutes ? '' : 'disabled'}>-1h</button>
+      <button class="btn sm" data-act="gemfinish" data-v="${q.id}"><i class="cry" aria-hidden="true"></i> ${A.gemsToFinish(left / 1000)}</button></div></div>`;
+}
+
+/** Busy / total across builders, the Archive, the Drydock, the Medbay and march queues. */
+
+/** Pinned header plus an internally scrolling body: the only thing that scrolls on list screens. */
+export function pane(ui: UiState, title: string, sub: string, body: string, extra = ''): string {
+  const back = DOCK_TABS.includes(ui.tab) ? '' : `<button class="ph-back" data-act="tab" data-v="base" title="Back to your Dominion" aria-label="Back">«</button>`;
+  return `<div class="pane"><header class="pane-head">${back}<div class="ph-t"><h2>${title}</h2>${sub ? `<p class="sub" title="${esc(sub.replace(/<[^>]+>/g, ''))}">${sub}</p>` : ''}</div>${extra}</header>
+    <div class="pane-body" data-keep="pane">${body}</div></div>`;
+}
+
+
+/** Links to the legal pages (static files in public/legal). They open outside the game so play is not interrupted. */
+export function legalLinks(lead = ''): string {
+  const a = (file: string, label: string) => `<a href="/legal/${file}" target="_blank" rel="noopener">${label}</a>`;
+  return `<p class="legal-links">${lead ? `<span>${lead}</span> ` : ''}<span class="ll-row">${a('terms.html', 'Terms of Service')}${a('purchases.html', 'Purchases and Refunds')}${a('privacy.html', 'Privacy Policy')}${a('conduct.html', 'Community Rules')}</span></p>`;
+}

@@ -18,6 +18,7 @@
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
 import { PAD, R_CORE, R_DEAD, R_MID, TILE_WIDTH, centerDist, hash01, nodePos, tilePos, worldSize, zoneAt, CENTER, type Zone } from './mapgeo';
 import type { GameState } from './state';
+import { stormInfo } from './storm';
 import { homeTile } from './world';
 
 export type SpawnRole = 'solo' | 'elite' | 'boss';
@@ -31,8 +32,10 @@ export interface MonsterSpawn {
   replaced?: boolean;
   /** It roamed off rather than being defeated. */
   expired?: boolean;
+  /** A storm boss: the Abyssal Pressure Storm (its id) it surfaced with. It leaves the map when that storm ends. */
+  storm?: number;
 }
-export interface MonsterPop { v: number; seq: number; spawns: MonsterSpawn[] }
+export interface MonsterPop { v: number; seq: number; spawns: MonsterSpawn[]; /** The storm whose bosses have been seeded. */ stormFor?: number }
 
 const POP_VERSION = 2;
 /** Inside this radius of the Home Dome (the SCAN radius, less a margin) sits the home ring. */
@@ -101,7 +104,7 @@ function pickDef(s: GameState, id: string, role: SpawnRole, zone: 'home' | 'map'
  * every location. The home ring packs tight (the snuggest valid spot, so all nine fit inside one SCAN);
  * the open trench takes the first valid spot (an even, natural scatter). Returns null if none fits.
  */
-function place(s: GameState, id: string, def: SeaMonsterDef, zone: 'home' | 'map', ring: Zone, live: MonsterSpawn[], obs: { x: number; y: number; w: number }[], clear = 0.62, avoid?: { x: number; y: number }, avoidK = SPACING) {
+function place(s: GameState, id: string, def: SeaMonsterDef, zone: 'home' | 'map', ring: Zone, live: MonsterSpawn[], obs: { x: number; y: number; w: number }[], clear = 0.62, avoid?: { x: number; y: number }, avoidK = SPACING, tight = 1) {
   const home = tilePos(homeTile(s.world)), size = worldSize(s.world), w = monsterWidth(def);
   const lo = PAD * 0.55, hi = size - PAD * 0.55;
   const [bandLo, bandHi] = RING_BAND[ring], dead = R_DEAD + 40 + w / 2;
@@ -135,7 +138,7 @@ function place(s: GameState, id: string, def: SeaMonsterDef, zone: 'home' | 'map
     }
     if (avoid && Math.hypot(avoid.x - x, avoid.y - y) < avoidK * w) continue; // never back on the spot just cleared
     let room = Infinity;
-    for (const o of live) room = Math.min(room, Math.hypot(o.x - x, o.y - y) - minGap(def, DEF(o.def)));
+    for (const o of live) room = Math.min(room, Math.hypot(o.x - x, o.y - y) - minGap(def, DEF(o.def)) * tight);
     for (const o of obs) room = Math.min(room, Math.hypot(o.x - x, o.y - y) - clear * (w + o.w));
     if (room < 0) continue;
     if (zone === 'map') return { x, y };
@@ -168,6 +171,28 @@ function spawnOne(s: GameState, pop: MonsterPop, role: SpawnRole, zone: 'home' |
   return false;
 }
 
+/**
+ * Storm bosses per Abyssal Pressure Storm: [kind, how many near the Home Dome, how many in the open trench, its ring].
+ * They exist only while the storm is overhead: seeded when it starts, back 15-30 seconds after a defeat while it
+ * lasts, and gone the moment it ends.
+ */
+export const STORM_MIX: [def: string, home: number, map: number, ring: Zone][] = [
+  ['anemone', 1, 2, 'outer'], ['maw', 1, 2, 'outer'], ['void', 1, 2, 'mid'], ['carrion', 1, 1, 'mid'], ['synapse', 0, 1, 'core'],
+];
+export const STORM_BOSS_COUNT = STORM_MIX.reduce((n, [, h, m]) => n + h + m, 0);
+function spawnStorm(s: GameState, pop: MonsterPop, storm: number, defId: string, zone: 'home' | 'map', ring: Zone, avoid?: { x: number; y: number }): boolean {
+  const def = DEF(defId), obs = obstacles(s), live = pop.spawns.filter(alive), homeRing = zoneAt(...xy(tilePos(homeTile(s.world))));
+  // Near the dome first where asked (and where there is room), then the open trench, ring by ring.
+  const plan: ['home' | 'map', Zone][] = [...(zone === 'home' && homeRingFits(s) ? [['home', homeRing] as ['home', Zone]] : []), ['map', zone === 'home' ? homeRing : ring], ...RING_NEXT[ring].map((r) => ['map', r] as ['map', Zone]), ['map', 'outer']];
+  // The trench is already full at normal spacing, so storm bosses may surface closer to other monsters: down to one
+  // sprite width centre to centre (pictures still never overlap).
+  for (const tight of [1, 0.7, 0.5, 0.4]) for (const [z, r] of plan) {
+    const id = `sp${pop.seq++}`, spot = place(s, id, def, z, r, live, obs, tight < 1 ? 0.5 : 0.62, avoid, SPACING, tight);
+    if (spot) { pop.spawns.push({ id, def: defId, role: def.rally ? 'boss' : 'elite', zone, x: spot.x, y: spot.y, bornAt: s.now, ring, storm }); return true; }
+  }
+  return false;
+}
+
 const respawnDelay = (s: GameState, sp: MonsterSpawn) => RESPAWN_MIN_MS + Math.round(hash01(`${s.rngSeed}:${sp.id}:re`, 21) * (RESPAWN_MAX_MS - RESPAWN_MIN_MS));
 const lifetime = (s: GameState, sp: MonsterSpawn) => LIFE_MIN_MS + Math.round(hash01(`${s.rngSeed}:${sp.id}:life`, 22) * (LIFE_MAX_MS - LIFE_MIN_MS));
 
@@ -193,22 +218,34 @@ export function refreshMonsters(s: GameState) {
   // No room that keeps the spacing: stay pending and try again on the next tick.
   // Keep 2.5 sprite widths from the spot just cleared while there is time; at the 30-second mark, if the
   // crowded trench still has no such gap, step down to 1, ½ then ¼ sprite width (fresh coordinates, never the same spot).
+  const st = stormInfo(s), stormy = (sp: MonsterSpawn) => sp.storm !== undefined;
+  if (st.phase === 'active' && pop.stormFor !== st.id) {
+    pop.stormFor = st.id;
+    for (const [def, home, map, ring] of STORM_MIX) { for (let i = 0; i < home; i++) spawnStorm(s, pop, st.id, def, 'home', ring); for (let i = 0; i < map; i++) spawnStorm(s, pop, st.id, def, 'map', ring); }
+  }
+  // The storm has passed: its bosses are gone at once (a fleet already sailing at one still finds it).
+  for (const sp of pop.spawns) if (stormy(sp) && alive(sp) && (st.phase !== 'active' || sp.storm !== st.id)) { sp.diedAt = s.now; sp.expired = true; sp.replaced = true; }
   const respawn = (sp: MonsterSpawn) => {
+    if (stormy(sp)) {
+      // A beaten storm boss resurfaces elsewhere while its storm lasts, and not at all once it is over.
+      if (st.phase !== 'active' || sp.storm !== st.id || spawnStorm(s, pop, st.id, sp.def, sp.zone, sp.ring ?? 'outer', sp)) sp.replaced = true;
+      return;
+    }
     const late = s.now >= (sp.diedAt ?? 0) + RESPAWN_MAX_MS;
     const ring = sp.ring ?? zoneAt(sp.x, sp.y);
     if (spawnOne(s, pop, sp.role, sp.zone, ring, undefined, sp) || (late && [1, 0.5, 0.25].some((k) => spawnOne(s, pop, sp.role, sp.zone, ring, undefined, sp, k)))) sp.replaced = true;
   };
   // Roaming off: a monster past its lifetime that no fleet is heading for leaves, and its replacement is due as usual.
   for (const sp of pop.spawns) {
-    if (!alive(sp) || s.now < sp.bornAt + lifetime(s, sp)) continue;
+    if (!alive(sp) || stormy(sp) || s.now < sp.bornAt + lifetime(s, sp)) continue;
     if (s.marches.some((m) => m.spawn === sp.id && m.returnAt > s.now)) continue;
     sp.diedAt = s.now; sp.expired = true; sp.respawnAt = s.now + respawnDelay(s, sp);
   }
   for (const sp of pop.spawns.filter(due)) if ((sp.respawnAt ?? 0) <= s.now) respawn(sp);
   // Immediate backfill: the home ring never drops below HOME_MIN, the trench never below 80% of capacity.
   const pending = () => pop.spawns.filter(due).sort((a, b) => (a.respawnAt ?? 0) - (b.respawnAt ?? 0));
-  for (const sp of pending()) if (sp.zone === 'home' && pop.spawns.filter((x) => alive(x) && x.zone === 'home').length < HOME_MIN) respawn(sp);
-  for (const sp of pending()) if (pop.spawns.filter(alive).length < MAP_FLOOR) respawn(sp);
+  for (const sp of pending()) if (sp.zone === 'home' && pop.spawns.filter((x) => alive(x) && !stormy(x) && x.zone === 'home').length < HOME_MIN) respawn(sp);
+  for (const sp of pending()) if (pop.spawns.filter((x) => alive(x) && !stormy(x)).length < MAP_FLOOR) respawn(sp);
   // Forget the defeated once replaced, unless a fleet still sails to (or from) where they were.
   pop.spawns = pop.spawns.filter((sp) => alive(sp) || !sp.replaced || s.marches.some((m) => m.spawn === sp.id && m.returnAt > s.now));
 }

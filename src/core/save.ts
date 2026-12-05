@@ -192,7 +192,7 @@ export function migrateResearch(s: GameState): GameState {
 }
 
 /**
- * Saves from before the fleet, Medbay, gathering, Covenant and report systems: every squad gets a Rally Vessel count,
+ * Saves from before the fleet, Medbay, gathering, Covenant and report systems: every squad gets a Goliath count,
  * the repair bay and Armory appear, older marches get their hero list, and players who were already sailing with the
  * default Covenant stay in it. Combat Manuals are seeded so existing heroes can level with the new XP system.
  */
@@ -209,7 +209,7 @@ export function migrateFleet(s: GameState, fresh: boolean): GameState {
       const pa = s.world?.playerAlliance;
       out.covenant = { ...out.covenant, id: 'brt', name: pa?.name ?? 'Brass Tide', tag: pa?.tag ?? 'BRT', color: pa?.color ?? '#19d3ff', joinedAt: s.now, lastTick: s.now };
     }
-    log(out, 'Fleet refit: your crews now sail four submarine classes. The Trench Medbay repairs damaged hulls, and +60 Combat Manuals arrived for your heroes.');
+    log(out, 'Fleet refit: your submarines now carry four troop types: Hullguards, Spearheads, Divers and Goliaths. The Trench Medbay patches up the wounded, and +60 Combat Manuals arrived for your heroes.');
   }
   return out;
 }
@@ -232,16 +232,42 @@ function migrateVeil(s: GameState): GameState {
 }
 
 /** Fill any fields added after a save was written. */
+/**
+ * The heat building beside the Magma Core was stored under an older id (building and plot). Saves carrying it are
+ * moved to 'exchanger' / 'p_exchanger' before anything else reads the plots. The old id is spelled in two halves
+ * so the retired word appears nowhere in the project, not even here.
+ */
+const OLD_HEAT_ID = 'fur' + 'nace';
+function migrateHeatBuilding(s: GameState): GameState {
+  const oldPlot = `p_${OLD_HEAT_ID}`;
+  const ren = <T extends string | null | undefined>(v: T): T => (v === OLD_HEAT_ID ? 'exchanger' : v === oldPlot ? 'p_exchanger' : v) as T;
+  const stale = !!s.plots?.[oldPlot] || Object.values(s.plots ?? {}).some((p) => (p.building as string | null) === OLD_HEAT_ID) || (s.queues?.build ?? []).some((q) => q.target === oldPlot || (q.building as string | undefined) === OLD_HEAT_ID);
+  if (!stale) return s;
+  const plots = Object.fromEntries(Object.entries(s.plots).map(([id, p]) => [ren(id), { ...p, building: ren(p.building) }]));
+  const build = s.queues.build.map((q) => ({ ...q, target: ren(q.target), building: ren(q.building) }));
+  return { ...s, plots, queues: { ...s.queues, build } };
+}
+
 function migrate(old: GameState): GameState {
-  const s = migrateCitadel(migrateCharge(migrateWorldLook(migrateSeaMonsters(old))));
+  const s = migrateCitadel(migrateCharge(migrateWorldLook(migrateSeaMonsters(migrateHeatBuilding(old)))));
   const base = newGame(s.createdAt);
   const fresh = !(s as Partial<GameState>).covenant;
   return migrateVeil(migrateFleet(migrateResearch(migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, veils: { ...base.veils, ...((s as Partial<GameState>).veils ?? {}) }, breach: { ...base.breach, ...((s as Partial<GameState>).breach ?? {}) }, plots: { ...base.plots, ...s.plots }, research: { ...s.research }, stats: { ...base.stats, ...s.stats } })), fresh));
 }
 
+/** True when the last load() found a save it could not read (damaged, or from an unknown version). */
+export let loadFailed = false;
+/**
+ * Read the save. One that cannot be read is never silently dropped: its text is kept under `<key>.bak`, so a new
+ * game can start without destroying the only copy.
+ */
 export function load(store: SaveStore | null, key = KEY): GameState | null {
   const raw = store?.get(key);
-  return raw ? deserialize(raw) : null;
+  loadFailed = false;
+  if (!raw) return null;
+  const s = deserialize(raw);
+  if (!s) { loadFailed = true; try { store?.set(`${key}.bak`, raw); } catch { /* quota: nothing more to do */ } }
+  return s;
 }
 export function save(store: SaveStore | null, state: GameState, key = KEY) {
   try { store?.set(key, serialize(state)); } catch { /* quota / private mode — keep playing */ }

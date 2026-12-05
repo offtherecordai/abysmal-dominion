@@ -34,7 +34,7 @@ export function rivals(s: GameState) {
 
 export function leaderboard(s: GameState, board: Board, you: { power: number; obelisk: number; arena: number }): { rows: BoardRow[]; yourRank: number; nextGap: number } {
   const key = board === 'power' ? 'power' : board === 'obelisk' ? 'obelisk' : 'arena';
-  const all = [...rivals(s).map((r) => ({ name: r.name, covenant: r.covenant, value: r[key] })), { name: `${s.commander} (you)`, covenant: s.world.playerAlliance.tag, value: you[key], you: true }]
+  const all = [...rivals(s).map((r) => ({ name: r.name, covenant: r.covenant, value: r[key] })), { name: `${s.commander} (you)`, covenant: s.alliance?.tag ?? (s.covenant?.id ? s.covenant.tag : ''), value: you[key], you: true }]
     .sort((a, b) => b.value - a.value)
     .map((r, i) => ({ ...r, rank: i + 1 }));
   const yourRank = all.findIndex((r) => (r as BoardRow).you) + 1;

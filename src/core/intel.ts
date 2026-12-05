@@ -65,7 +65,7 @@ export const intelAlerts = (s: GameState) => s.intel.contacts.filter((c) => (c.s
 const pick = <T>(s: GameState, xs: readonly T[]): T => xs[Math.floor(nextRandom(s) * xs.length) % xs.length];
 const MON = (id: string) => SEA_MONSTERS.find((m) => m.id === id)!;
 const HUNT_POOL: Record<Exclude<IntelRarity, 'mythic'>, string[]> = { common: ['eel1', 'crab3'], rare: ['angler4', 'wyrm5'], epic: ['lev6'] };
-const RESCUE_NAMES = ['Stranded Hard-Suit Divers', 'Sunken Escape Pod', 'Flooded Bathysphere', 'Drifting Rescue Bell'];
+const RESCUE_NAMES = ['Stranded Hard-Suit Divers', 'Sunken Escape Pod', 'Flooded Survey Pod', 'Drifting Rescue Bell'];
 const SALVAGE_NAMES = { common: ['Pressurized Cargo Wreck', 'Collapsed Salvage Rig'], rare: ['Sunken Freighter Hold', 'Abandoned Ore Barge'], epic: ['Hydrothermal Fissure Cache', 'Black-Smoker Treasure Vent'] };
 const SHARD_HEROES = { common: ['rory', 'orin', 'bram'], rare: ['mara', 'silas', 'soren'], epic: ['gideon', 'mara', 'caspian', 'korrath'] };
 const TIER_IX: Record<Exclude<IntelRarity, 'mythic'>, number> = { common: 0, rare: 1, epic: 2 };
@@ -96,7 +96,7 @@ function makeContact(s: GameState, tile: Tile, lv: number, force?: IntelKind): I
   const base = { id, rarity, tileId: tile.id, status: 'new' as const, seen: false, tier: 1, enemy: NONE };
   if (rarity === 'mythic') {
     const m = MON(lv >= 10 ? 'colossus' : 'sentinel');
-    return { ...base, kind: 'kraken', name: m.name, blurb: 'A Trench Kraken surfaced on long-range sonar. Launch a Covenant Rally with your Rally Vessel before it sinks back into the deep.',
+    return { ...base, kind: 'kraken', name: m.name, blurb: 'A Trench Kraken surfaced on long-range sonar. Launch a Covenant Rally with a Goliath before it sinks back into the deep.',
       monsterId: m.id, level: m.level, enemy: scaleSquad(m.enemy, k), tier: m.tier,
       reward: withShards([...m.reward, { type: 'gems', amount: 100 }], 10) };
   }

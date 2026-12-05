@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../src/core/commands';
 import { newGame, HOUR } from '../src/core/state';
 import { SKU_BY_ID } from '../src/monetization/catalog';
-import { GameServer, newRecoveryCode, normalizeRecoveryCode } from '../src/net/server';
+import { GameServer, REQUEST_TIMEOUT_MS, ServerError, newRecoveryCode, normalizeRecoveryCode } from '../src/net/server';
 import { SyncEngine, type NetStatus } from '../src/net/sync';
 import { GameError, handleAct, handleLeaderboard, handleLoad, handlePurchase, handleReset, loadState, seedFor, setupLeaderboards, storeProductId } from '../server/src/game';
 import { planPaid } from '../src/monetization/store';
@@ -153,11 +153,14 @@ function vi_spyWrites(nk: FakeNakama) {
 }
 
 /** Route the browser client's fetch calls straight into the server handlers, so the whole loop runs in-process. */
-function wire(nk: FakeNakama, clock: () => number, opts: { down?: () => boolean } = {}) {
+function wire(nk: FakeNakama, clock: () => number, opts: { down?: () => boolean; broken?: () => 'empty' | 'error' | null } = {}) {
   const tokens = new Map<string, string>();
   const fetchFn = (async (url: string, init: RequestInit) => {
     if (opts.down?.()) throw new TypeError('Failed to fetch');
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+    const broken = opts.broken?.();
+    if (broken === 'empty') return json(200, {});
+    if (broken === 'error') return json(500, { message: 'Internal error' });
     if (url.includes('/v2/account/authenticate/device')) {
       const id = JSON.parse(String(init.body)).id as string;
       const token = `tok-${id}`; tokens.set(token, `user-${id}`);
@@ -234,6 +237,46 @@ describe('client sync engine against the server module', () => {
     const r = await sync.purchase('builder_drone', 'mock', 'mock-builder_drone-xyz');
     expect(r.ok).toBe(true);
     expect(state.builderDroneUntil).toBeGreaterThan(T0);
+  });
+
+  it('a reply without a save never replaces the game, and the load is retried', async () => {
+    const nk = new FakeNakama(); setupLeaderboards(nk, logger);
+    let broken: 'empty' | null = 'empty', state = newGame(T0 - HOUR);
+    const statuses: NetStatus[] = [];
+    const sync = new SyncEngine(wire(nk, () => T0, { broken: () => broken }), { getState: () => state, setState: (s) => { state = s; }, onStatus: (s) => statuses.push(s) });
+    expect(await sync.start()).toBe(false);
+    expect(state?.resources).toBeTruthy();
+    expect(statuses.at(-1)).toBe('offline');
+    broken = null;
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(statuses.at(-1)).toBe('online');
+    expect(state.now).toBe(T0);
+  }, 10_000);
+
+  it('keeps retrying after a server error at start, with no player action needed', async () => {
+    const nk = new FakeNakama(); setupLeaderboards(nk, logger);
+    let broken: 'error' | null = 'error', state = newGame(T0 - HOUR);
+    const statuses: NetStatus[] = []; const details: (string | undefined)[] = [];
+    const sync = new SyncEngine(wire(nk, () => T0, { broken: () => broken }), { getState: () => state, setState: (s) => { state = s; }, onStatus: (s, d) => { statuses.push(s); details.push(d); } });
+    expect(await sync.start()).toBe(false);
+    await new Promise((r) => setTimeout(r, 2500)); // the first retry also fails
+    expect(statuses.at(-1)).toBe('offline');
+    expect(details.at(-1)).toBe('Internal error');
+    broken = null;
+    await new Promise((r) => setTimeout(r, 4500));
+    expect(statuses.at(-1)).toBe('online');
+    expect(state.now).toBe(T0);
+  }, 12_000);
+
+  it('gives up on a request that never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const hang = ((_url: string, init: RequestInit) => new Promise((_res, rej) => { init.signal?.addEventListener('abort', () => rej(new DOMException('timeout', 'TimeoutError'))); })) as unknown as typeof fetch;
+      const server = new GameServer({ url: 'http://test', serverKey: 'k' }, hang);
+      const p = server.rpc('ad_load').then(() => 'answered', (e: ServerError) => (e.network ? 'network' : 'other'));
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 100);
+      expect(await p).toBe('network');
+    } finally { vi.useRealTimers(); }
   });
 });
 

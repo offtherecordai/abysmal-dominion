@@ -10,9 +10,14 @@ import { HERO_BY_ID, HEROES, heroPortraitPath, type GearSlot, type HeroDef, type
 import type { TroopClass } from '../data/troops';
 import type { NodeKind } from '../core/gather';
 import { esc, sprite } from './html';
+import { SEA_MONSTERS } from '../data/content';
+import type { IntelContact } from '../core/intel';
 
 // ---------------- Submarines ----------------
-export const CLASS_COLOR: Record<TroopClass, string> = { sapper: '#34f5a4', rifleman: '#38d6ff', ironclad: '#60a5fa', rally: '#b794ff' };
+/** One colour per troop type, all from the deep-sea palette: cobalt Diver, cyan Spearhead, brass Hullguard, violet Goliath. */
+export const CLASS_COLOR: Record<TroopClass, string> = { sapper: '#5b8cff', rifleman: '#38d6ff', ironclad: '#d9b160', rally: '#b794ff' };
+/** Painted portrait of each troop type (public/sprites/troops, cut from assets/art/troop-roster-concept.jpg). */
+export const TROOP_ART: Record<TroopClass, string> = { ironclad: 'troops/hullguard.webp', rifleman: 'troops/spearhead.webp', sapper: 'troops/diver.webp', rally: 'troops/goliath.webp' };
 const SUB_PARTS: Record<TroopClass, string> = {
   sapper: `<path class="hull" d="M10 32C14 22 40 20 70 21L96 23C108 24 114 29 114 32S108 40 96 41L70 43C40 44 14 42 10 32Z"/>
     <path class="hull" d="M52 21L56 12H70L74 21Z"/><rect class="pod" x="38" y="40" width="38" height="8" rx="4"/>
@@ -118,7 +123,19 @@ export function probeArt(onFound: () => void) {
   }
 }
 /** A Leviathan or Kraken's map art: Kraken rallies use the painted Trench Kraken when it has been delivered. */
-export const monsterArt = (m: { rally: boolean; sprite: string }) => (m.rally && artFound.has(KRAKEN_ART) ? KRAKEN_ART : m.sprite);
+export const monsterArt = (m: { rally: boolean; sprite: string; storm?: unknown }) => (m.rally && !m.storm && artFound.has(KRAKEN_ART) ? KRAKEN_ART : m.sprite);
+/**
+ * The storm aura laid over a storm boss's picture (a transparent overlay): crackling
+ * blue-cyan electricity on the solo (Leviathan-class) bosses, swirling violet bioluminescence on the rallied
+ * (Kraken-class) ones.
+ */
+export const surgeAura = (m: { rally: boolean }) => `<i class="surge-aura ${m.rally ? 'kra' : 'lev'}" style="background-image:url(${sprite(`storm/aura_${m.rally ? 'kraken' : 'leviathan'}.webp`)})" aria-hidden="true"></i>`;
+const SURGE_NODE_FILE = { gas: 'map/surge_vent.png', kelp: 'map/salvage_pod.png' } as const;
+/** A node the storm has laid bare: the Exposed Thermal Vent (erupting plume) or the Sunken Salvage Pod (pulsing viewport). */
+export function surgeNodeArt(kind: 'gas' | 'kelp'): string {
+  const src = sprite(SURGE_NODE_FILE[kind]);
+  return `<span class="node-svg surge-node k-${kind}"><img class="node-art" src="${src}" alt="" draggable="false"><i class="sn-fx"${kind === 'gas' ? ` style="background-image:url(${src})"` : ''} aria-hidden="true"></i>${kind === 'gas' ? '<i class="sn-fx f2" aria-hidden="true"></i>' : ''}</span>`;
+}
 /** A hero's short call-sign: the surname, without the quoted nickname. */
 export const heroShort = (id: string) => (HERO_BY_ID[id]?.name ?? id).replace(/\s*"[^"]+"\s*/, ' ').trim().split(' ').slice(-1)[0];
 /** A hero portrait: drop-in PNG → existing painted art → SVG silhouette. */
@@ -167,3 +184,11 @@ export function nodeSvg(kind: NodeKind): string {
   if (artFound.has(art)) return `<img class="node-svg node-art k-${kind}" src="${sprite(art)}" style="--nc:${NODE_COLOR[kind]}" alt="" draggable="false">`;
   return `<svg class="node-svg k-${kind}" viewBox="0 0 100 96" style="--nc:${NODE_COLOR[kind]}" aria-hidden="true">${NODE_PARTS[kind]}</svg>`;
 }
+
+/** Art for a sonar contact (painted drop-in art when present); shared with the radar modal. */
+export const INTEL_ART = (c: IntelContact) => {
+  if (c.kind === 'kraken' && hasArt(KRAKEN_ART)) return KRAKEN_ART;
+  if (c.monsterId) { const m = SEA_MONSTERS.find((x) => x.id === c.monsterId); return m ? monsterArt(m) : 'beast_eel'; }
+  if (c.kind === 'rescue') return hasArt(BEACON_ART) ? BEACON_ART : 'map_sub_salvage';
+  return c.rarity === 'epic' ? 'map_vent' : 'map_ruin';
+};

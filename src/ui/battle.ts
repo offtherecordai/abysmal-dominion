@@ -23,16 +23,19 @@ import { TROOP_CLASSES, squadSize, type Squad, type TroopClass } from '../data/t
 import type { BattleMode, BattleScene, CombatReport } from '../core/reports';
 import type { SiegeLevel } from '../core/siege';
 import { fmtNum } from '../core/format';
-import { play, type Sfx } from '../platform/audio';
+import { setBattleAudio } from '../platform/audio';
 import { ARENA_BG, LIGHT_POOLS, arenaFx, arenaImage, arenaPainted, causticUrl, coolSprite, paintSeabed } from './arena';
 import { KRAKEN_ART, hasArt, heroPortrait, heroShort, monsterArt, subSvg } from './art';
 import { esc, sprite } from './html';
 import { thermalBreach } from './thermal';
-import { chips } from './views';
+import { chips } from './common';
+import { battleOpen, closeBattle, scene, sceneOf, watchable } from './battlestate';
 
 export interface BattleHooks {
-  /** Close the scene and show the Trench Map. */
+  /** Close the scene (and show the Trench Map, when the battle was opened from it). */
   toMap(): void;
+  /** Label for that button: the scene closes in place when it was opened from another screen. */
+  closeLabel?: string;
   /** Expedition: fight the next stage (only offered after a win). */
   next?(): void;
   /** Open the full written report. */
@@ -48,16 +51,7 @@ const HP_PER_SUB = 100;
 const SPEED_KEY = 'abysmal-dominion.battle-speed';
 const SECTOR_HUE = [186, 196, 218, 262, 232, 276, 204, 248]; // teal, cyan, cobalt, violet, indigo, amethyst, azure, deep violet
 
-/** The scene from the report (older reports carry none: shown as a plain hunt named after the report). */
-export function sceneOf(r: CombatReport): BattleScene {
-  if (r.scene) return r.scene;
-  const mode: BattleMode = r.kind === 'rally' ? 'boss' : r.kind === 'assault' || r.kind === 'raid' ? 'siege' : r.kind === 'expedition' ? 'expedition' : 'hunt';
-  return { mode, name: r.title.replace(/^[^:]+:\s*/, '') };
-}
-
-let open: { root: HTMLElement; stop: () => void } | null = null;
-export const battleOpen = () => !!open;
-export function closeBattle() { open?.stop(); }
+export { battleOpen, closeBattle, sceneOf, watchable };
 
 // ---------------- Art ----------------
 const EX_POOL = ['beast_eel', 'map/beast_crab.png', 'map/beast_angler.png', 'map/beast_wyrm.png', 'beast_leviathan'];
@@ -92,21 +86,23 @@ const SHIELD_DOME = `<i class="bt-shield"><svg viewBox="0 0 200 150" preserveAsp
   <path class="sh-arc a2" d="M20 139l10-6 9 8 11-9 10 9 12-8 10 9 12-10 11 9 11-8 10 8 11-9 10 7 10-6 9 6 8-5"/></svg></i>`;
 
 /** The arena behind the fight: the seabed (painted file or drawn canvas), drifting caustic light, motes and bubbles. */
-function backdrop(mode: BattleMode, hue: number): string {
+function backdrop(mode: BattleMode, hue: number, storm = false): string {
+  // Storm bosses fight inside the storm: a swirling electrical vortex overhead and a field of tumbling debris.
+  const vortex = storm ? `<div class="bt-vortex" aria-hidden="true"><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="bolt b1"></i><i class="bolt b2"></i></div><div class="bt-debris" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 41 + 7) % 100}%;--y:${8 + ((i * 59) % 80)}%;--s:${5 + (i % 4) * 4}px;--d:${(7 + (i % 5) * 2.3).toFixed(1)}s;--dl:-${(i * 1.1).toFixed(1)}s;--r:${(i * 67) % 360}deg"></i>`).join('')}</div>` : '';
   const pools = LIGHT_POOLS.map(([x, y, rx, ry]) => `radial-gradient(ellipse ${Math.round(rx * 78)}% ${Math.round(ry * 78)}% at ${Math.round(x * 100)}% ${Math.round(y * 100)}%, #000 0, #0009 45%, transparent 100%)`).join(', ');
   const motes = Array.from({ length: 24 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--y:${14 + ((i * 53) % 84)}%;--s:${1 + (i % 3)}px;--dx:${((i * 29) % 70) - 35}px;--dy:${-18 - ((i * 17) % 54)}px;--d:${9 + ((i * 7) % 10)}s;--dl:-${(i * 1.3).toFixed(1)}s"></i>`).join('');
   const VENTS = [[13, 79], [30, 92], [87, 75], [69, 21], [8, 33], [93, 49], [52, 18]]; // rising from the fissures and the stonework
   const bubs = Array.from({ length: 16 }, (_, i) => { const [x, y] = VENTS[i % VENTS.length]; return `<i style="--x:${x + ((i * 7) % 5) - 2}%;--y:${y}%;--s:${3 + ((i * 5) % 5)}px;--sw:${((i % 2) * 2 - 1) * (4 + (i % 3) * 3)}px;--d:${(4.6 + ((i * 1.7) % 4)).toFixed(1)}s;--dl:-${(i * 0.83).toFixed(2)}s"></i>`; }).join('');
-  return `<div class="bt-bg m-${mode}" style="--hue:${hue}">
+  return `<div class="bt-bg m-${mode}${storm ? ' storm' : ''}" style="--hue:${storm ? 262 : hue}">
     <canvas class="bt-floor" aria-hidden="true"></canvas>
     <div class="bt-caus" style="-webkit-mask-image:${pools};mask-image:${pools}"><i class="c1"></i><i class="c2"></i></div>
     <i class="bt-glow g1"></i><i class="bt-glow g2"></i>
-    <div class="bt-motes">${motes}</div><div class="bt-bubs">${bubs}</div><i class="bt-vig"></i></div>`;
+    ${vortex}<div class="bt-motes">${motes}</div><div class="bt-bubs">${bubs}</div><i class="bt-vig"></i></div>`;
 }
 
 // ---------------- Scene ----------------
 export function openBattle(r: CombatReport, hooks: BattleHooks) {
-  open?.stop();
+  scene.open?.stop();
   const sc = sceneOf(r), mode = sc.mode, b = r.battle;
   const rounds = b.rounds, n = Math.max(1, rounds.length);
   const youStart = squadSize(b.attackerStart) * HP_PER_SUB, foeStart = squadSize(b.defenderStart) * HP_PER_SUB;
@@ -155,7 +151,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   const root = document.createElement('div');
   root.className = `bt m-${mode}`;
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', `${LABEL[mode]} battle`);
-  root.innerHTML = `${backdrop(mode, hue)}
+  root.innerHTML = `${backdrop(mode, hue, !!(sc.monster && SEA_MONSTERS.find((m) => m.id === sc.monster)?.storm))}
     <div class="bt-top">
       <div class="bt-row1"><span class="bt-badge">${mode === 'siege' && outpost ? 'Outpost Siege' : LABEL[mode]}</span><span class="bt-sub-t">${sub}</span>
         <span class="bt-ctrl"><button class="bt-speed" data-bt="speed" aria-label="Battle speed">${speed}x</button><button class="bt-skip" data-bt="skip">Skip ⏭</button></span></div>
@@ -179,7 +175,6 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   let fx: Fx[] = [];
   const at = (t: number, run: () => void) => events.push({ at: t, run });
   const anim = (dur: number, step: (k: number) => void, end?: () => void) => fx.push({ t0: clock, dur, step, end });
-  const cue = (s: Sfx) => { if (alive) play(s); };
 
   // ---- Arena: the seabed behind the fight and the particle layer over it ----
   const bg = $('.bt-bg'), pfx = arenaFx($<HTMLCanvasElement>('.bt-fxc'));
@@ -275,8 +270,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
       if (!shieldBroken && frac <= 1 - SHIELD) {
         shieldBroken = true; root.querySelector('.bt-dome')?.classList.add('breached');
         if (!quiet) {
-          banner(outpost ? 'Defences down' : 'Barrier breached', 'violet'); cue('shield');
-          const dm = root.querySelector('.bt-dome');
+          banner(outpost ? 'Defences down' : 'Barrier breached', 'violet');           const dm = root.querySelector('.bt-dome');
           if (dm) { const p = pos(dm); pfx.ring(p.x, p.y, '#a5f3fc', p.w * 0.42, p.w * 0.98, 720, { w: 4 }); pfx.ring(p.x, p.y, '#a78bfa', p.w * 0.3, p.w * 0.86, 820, { w: 2.4, delay: 90 }); pfx.impact(p.x, p.y - p.h * 0.2, '#67e8f9', 1.5); }
         }
       }
@@ -285,12 +279,11 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
       if (lvl !== siegeLvl) {
         siegeLvl = lvl;
         const slot = root.querySelector('.bt-breach'); if (slot) slot.innerHTML = thermalBreach(lvl, 'bt-tb');
-        if (!quiet && lvl >= 2) cue('vent');
-      }
+              }
     }
     if (mode === 'boss') {
       const p = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
-      if (p !== phase) { phase = p; root.querySelector('.bt-boss')?.setAttribute('data-phase', String(p)); if (!quiet) { banner(p === 2 ? 'Phase 2 · Abyssal Beam' : 'Phase 3 · Frenzy', 'boss'); cue('roar'); } }
+      if (p !== phase) { phase = p; root.querySelector('.bt-boss')?.setAttribute('data-phase', String(p)); if (!quiet) { banner(p === 2 ? 'Phase 2 · Abyssal Beam' : 'Phase 3 · Frenzy', 'boss'); } }
     }
     if (mode === 'beacon') root.querySelectorAll<HTMLElement>('.bt-amb').forEach((a) => {
       const k = Number(a.dataset.k), gone = frac <= (2 - k) / 3 + 0.0001 && frac < 1;
@@ -306,7 +299,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     wave = w;
     root.querySelectorAll<HTMLElement>('.bt-wave').forEach((x) => x.classList.toggle('on', Number(x.dataset.w) === w));
     const l = root.querySelector('.bt-wavelbl'); if (l) l.textContent = `Wave ${w + 1}/${waves}`;
-    if (!quiet) { banner(sc.boss && w === waves - 1 ? `Boss wave · ${sc.name}` : `Wave ${w + 1} / ${waves}`, 'wave'); cue('wave'); }
+    if (!quiet) { banner(sc.boss && w === waves - 1 ? `Boss wave · ${sc.name}` : `Wave ${w + 1} / ${waves}`, 'wave'); }
   }
 
   // ---- Volleys per mode ----
@@ -318,15 +311,13 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     for (let k = 0; k < shots; k++) at(t + k * D * 0.05, () => {
       const s = shooters[k % shooters.length], tg = targets[k % targets.length];
       if (!s.isConnected || !tg.isConnected) return;
-      recoil(s, 1); if (k === 0) cue('torpedo');
-      shot(s, tg, burst ? COL.burst : COL.you, travel, {
+      recoil(s, 1);       shot(s, tg, burst ? COL.burst : COL.you, travel, {
         cls: burst ? 'burst' : '', arc: 14 + k * 6, edge: mode === 'siege' && !shieldBroken,
         onHit: () => {
           const p = pos(tg);
           if (mode === 'siege' && !shieldBroken) { const sh = root.querySelector<HTMLElement>('.bt-shield'); if (sh) shake(sh, 'bt-ripple'); }
           num(p.x, p.y - p.h * 0.25, dmg / shots, burst ? 'crit' : 'out');
-          shake(tg); if (k === 0) cue(mode === 'boss' ? 'heavyhit' : 'impact');
-        },
+          shake(tg);         },
       });
     });
   }
@@ -336,25 +327,24 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     const hitSub = (s: HTMLElement, v: number, cls = 'in') => { const p = pos(s); num(p.x + p.w * 0.12, p.y + p.h * 0.34, v, cls); shake(s); pfx.ring(p.x, p.y, COL.you, p.w * 0.3, p.w * 0.66, 320, { w: 2.2, sq: 0.5, a: 0.7 }); };
     if (mode === 'siege') {
       const turrets = [...root.querySelectorAll<HTMLElement>('.bt-turret')];
-      turrets.forEach((tu, k) => at(t + k * D * 0.06, () => { if (k === 0) cue('turret'); shot(tu, pick(k), COL.turret, D * 0.26, { cls: 'bolt', arc: 6, onHit: () => hitSub(pick(k), dmg / turrets.length) }); }));
+      turrets.forEach((tu, k) => at(t + k * D * 0.06, () => { shot(tu, pick(k), COL.turret, D * 0.26, { cls: 'bolt', arc: 6, onHit: () => hitSub(pick(k), dmg / turrets.length) }); }));
       return;
     }
     if (mode === 'boss') {
       const boss = root.querySelector<HTMLElement>('.bt-boss')!;
       if (phase === 1) { // Tentacle slam: one heavy blow across the whole fleet
         at(t, () => { boss.classList.remove('lunge'); void boss.offsetWidth; boss.classList.add('lunge'); });
-        at(t + D * 0.22, () => { cue('heavyhit'); shake(stage, 'bt-quake'); const s = subs(); s.forEach((u) => { const p = pos(u); hit(p.x, p.y, COL.boss, 1.6); }); s.forEach((u) => hitSub(u, dmg / s.length, 'in heavy')); });
+        at(t + D * 0.22, () => { shake(stage, 'bt-quake'); const s = subs(); s.forEach((u) => { const p = pos(u); hit(p.x, p.y, COL.boss, 1.6); }); s.forEach((u) => hitSub(u, dmg / s.length, 'in heavy')); });
       } else if (phase === 2) { // Abyssal beam sweeping the lane
         at(t, () => {
           const a = pos(boss), s = subs(); if (!s.length) return;
           const tg = pos(s[0]), beam = el('bt-beam', a.x - a.w * 0.2, a.y);
           const len = Math.hypot(a.x - a.w * 0.2 - tg.x, a.y - tg.y), ang = Math.atan2(tg.y - a.y, tg.x - (a.x - a.w * 0.2)) * (180 / Math.PI);
-          cue('shield');
-          anim(D * 0.4, (k) => { beam.style.width = `${len * Math.min(1, k * 2.2)}px`; beam.style.transform = `translateY(-50%) rotate(${ang + Math.sin(k * 6) * 6}deg)`; beam.style.opacity = `${k < 0.8 ? 1 : (1 - k) * 5}`; }, () => beam.remove());
+                    anim(D * 0.4, (k) => { beam.style.width = `${len * Math.min(1, k * 2.2)}px`; beam.style.transform = `translateY(-50%) rotate(${ang + Math.sin(k * 6) * 6}deg)`; beam.style.opacity = `${k < 0.8 ? 1 : (1 - k) * 5}`; }, () => beam.remove());
         });
-        at(t + D * 0.28, () => { cue('heavyhit'); shake(stage, 'bt-quake'); const s = subs(); s.forEach((u) => hitSub(u, dmg / s.length, 'in heavy')); });
+        at(t + D * 0.28, () => { shake(stage, 'bt-quake'); const s = subs(); s.forEach((u) => hitSub(u, dmg / s.length, 'in heavy')); });
       } else { // Frenzy: three quick strikes
-        for (let k = 0; k < 3; k++) at(t + k * D * 0.1, () => { boss.classList.remove('lunge'); void boss.offsetWidth; boss.classList.add('lunge'); shot(boss, pick(k), COL.boss, D * 0.14, { cls: 'heavy', onHit: () => { cue('impact'); hitSub(pick(k), dmg / 3, 'in heavy'); } }); });
+        for (let k = 0; k < 3; k++) at(t + k * D * 0.1, () => { boss.classList.remove('lunge'); void boss.offsetWidth; boss.classList.add('lunge'); shot(boss, pick(k), COL.boss, D * 0.14, { cls: 'heavy', onHit: () => { hitSub(pick(k), dmg / 3, 'in heavy'); } }); });
       }
       return;
     }
@@ -363,7 +353,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     for (let k = 0; k < shots; k++) at(t + k * D * 0.07, () => {
       const a = attackers[k % attackers.length]; if (!a.isConnected) return;
       a.classList.remove('lunge'); void a.offsetWidth; a.classList.add('lunge');
-      shot(a, pick(k), mode === 'beacon' ? COL.ambush : COL.foe, D * 0.24, { cls: 'bio', arc: 10, onHit: () => { if (k === 0) cue('impact'); hitSub(pick(k), dmg / shots); } });
+      shot(a, pick(k), mode === 'beacon' ? COL.ambush : COL.foe, D * 0.24, { cls: 'bio', arc: 10, onHit: () => { hitSub(pick(k), dmg / shots); } });
     });
   }
 
@@ -377,15 +367,14 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     for (let k = 0; k < 3; k++) pfx.ring(p.x, p.y, COL.you, 12, reach, 1500, { w: 1.6, sq: 0.52, a: 0.5, delay: k * 230 });
   });
   at(80, () => {
-    cue(mode === 'boss' ? 'roar' : mode === 'siege' ? 'klaxon' : mode === 'beacon' ? 'ping' : mode === 'expedition' ? 'wave' : 'torpedo');
-    banner(mode === 'boss' ? `${sc.name}` : mode === 'siege' ? (outpost ? 'Assault the outpost' : 'Breach the dome') : mode === 'beacon' ? 'Ambush! Defend the pod' : mode === 'expedition' ? `Wave 1 / ${waves}` : 'Engage', mode === 'boss' ? 'boss' : '');
+        banner(mode === 'boss' ? `${sc.name}` : mode === 'siege' ? (outpost ? 'Assault the outpost' : 'Breach the dome') : mode === 'beacon' ? 'Ambush! Defend the pod' : mode === 'expedition' ? `Wave 1 / ${waves}` : 'Engage', mode === 'boss' ? 'boss' : '');
   });
   for (let i = 1; i <= rounds.length; i++) {
     const rd = rounds[i - 1], dOut = squadSize(rd.defenderLosses) * HP_PER_SUB, dIn = squadSize(rd.attackerLosses) * HP_PER_SUB;
     const bursts = (b.bursts ?? []).filter((u) => u.round === i);
     const t0 = T;
     if (mode === 'expedition') { const w = waveOf(i); at(t0, () => setWave(w)); }
-    if (bursts.length) at(t0, () => { cue('burst'); bursts.forEach((u) => burstCallout(`✦ ${heroShort(u.hero)} · ${u.skill} +${u.pct}%`)); });
+    if (bursts.length) at(t0, () => { bursts.forEach((u) => burstCallout(`✦ ${heroShort(u.hero)} · ${u.skill} +${u.pct}%`)); });
     yourVolley(t0 + (bursts.length ? D * 0.12 : 0), dOut, bursts.length > 0, D);
     at(t0 + D * 0.42 + (bursts.length ? D * 0.12 : 0), () => { foeHp = hpAt(i, 'd'); setBars(); foeState(); });
     foeVolley(t0 + D * 0.5, dIn, D);
@@ -405,8 +394,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     root.querySelector('.bt-skip')?.setAttribute('disabled', '');
     root.classList.add(r.won ? 'won' : 'lost');
     if (r.won) root.querySelectorAll('.bt-foe:not(.bt-amb)').forEach((f) => f.classList.add('down'));
-    cue(r.won ? 'win' : 'lose');
-    const dealt = foeStart - foeHp, taken = youStart - youHp;
+        const dealt = foeStart - foeHp, taken = youStart - youHp;
     const subtitle = r.won
       ? { hunt: 'Leviathan slain', siege: outpost ? 'Outpost taken' : 'Dome breached', boss: 'Boss slain', expedition: 'Stage cleared', beacon: 'Beacon recovered' }[mode]
       : { hunt: 'The Leviathan escaped', siege: 'Assault repelled', boss: 'The boss holds the deep', expedition: 'The vanguard fell back', beacon: 'Beacon lost: still on the radar' }[mode];
@@ -420,7 +408,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
         <div><dt>Rounds</dt><dd>${rounds.length}</dd></div><div><dt>${r.noLosses ? 'Subs lost' : 'Subs to Medbay'}</dt><dd>${r.noLosses ? 'None' : `${fmtNum(dmgSubs)}${lostSubs ? ` · ${fmtNum(lostSubs)} sunk` : ''}`}</dd></div></dl>
       ${r.loot.length ? `<div class="bt-loot"><small>${mode === 'beacon' ? 'Beacon reward (claim on the Sonar Radar)' : mode === 'siege' ? 'Raid haul' : mode === 'boss' ? 'Boss loot' : 'Rewards'}</small>${chips(r.loot)}</div>` : r.won ? '' : '<p class="bt-tip">Level heroes, enhance gear and commission more subs, then try again.</p>'}
       <div class="bt-acts"><button class="bt-btn ghost" data-bt="report">Full report</button>
-        ${mode === 'expedition' ? (r.won && hooks.next ? '<button class="bt-btn" data-bt="next">Next Stage ▸</button>' : '<button class="bt-btn" data-bt="close">Back to Expedition</button>') : '<button class="bt-btn" data-bt="map">Return to Trench Map</button>'}</div></div>`;
+        ${mode === 'expedition' ? (r.won && hooks.next ? '<button class="bt-btn ghost" data-bt="close">Back to Expedition</button><button class="bt-btn" data-bt="next">Next Stage ▸</button>' : '<button class="bt-btn" data-bt="close">Back to Expedition</button>') : `<button class="bt-btn" data-bt="map">${hooks.closeLabel ?? 'Return to Trench Map'}</button>`}</div></div>`;
     res.querySelector<HTMLElement>('.bt-acts .bt-btn:last-child')?.focus();
   }
 
@@ -443,7 +431,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   function stop() {
     if (!alive) return;
     alive = false; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); window.clearTimeout(relayout); root.remove();
-    if (open?.root === root) open = null;
+    if (scene.open?.root === root) { scene.open = null; setBattleAudio(false); }
     hooks.closed?.();
   }
   function onKey(e: KeyboardEvent) { if (e.key === 'Escape') { e.preventDefault(); if (!ended) finish(); else stop(); } }
@@ -460,10 +448,10 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   document.addEventListener('keydown', onKey);
   root.querySelector('.bt-speed')?.classList.toggle('fast', speed > 1);
   setBars(); foeState(true);
-  open = { root, stop };
+  scene.open = { root, stop };
+  setBattleAudio(true); // the ambient theme pauses for the fight and resumes when the scene closes
   raf = requestAnimationFrame(frame);
 }
 
 /** Shared by the report view: does this report have a fight worth replaying? */
-export const watchable = (r: CombatReport) => r.battle.rounds.length > 0 && r.kind !== 'gather' && r.kind !== 'arena';
 export type { Squad };

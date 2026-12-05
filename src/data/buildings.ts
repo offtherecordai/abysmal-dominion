@@ -1,7 +1,7 @@
 import type { ResourceBag, ResourceId } from './resources';
 
 export type BuildingId =
-  | 'obelisk' | 'furnace' | 'dome' | 'barracks' | 'quarry' | 'ventrig' | 'kelpfarm' | 'foundry'
+  | 'obelisk' | 'exchanger' | 'dome' | 'barracks' | 'quarry' | 'ventrig' | 'kelpfarm' | 'foundry'
   | 'archive' | 'relicbeacon' | 'vault' | 'temple' | 'subdock' | 'hall' | 'mirror';
 
 export interface BuildingDef {
@@ -28,16 +28,16 @@ export interface BuildingDef {
 
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   obelisk: { id: 'obelisk', name: 'Magma Core', maxLevel: 30, timeScale: 1, obeliskReq: 0, sprite: 'obelisk',
-    description: 'Brass-and-sandstone thermal reactor. Burns Hydrothermal Gas to hold back the crushing cold, caps every structure, and expands the dome.',
+    description: 'Steel-and-plasma thermal reactor. Burns Hydrothermal Gas to hold back the crushing cold, caps every structure, and expands the dome.',
     baseCost: { obsidian: 220, ventgas: 160, orichalcum: 40 }, storagePerLevel: 3000, heatPerLevel: 12, gasBurnPerLevel: 30 },
-  furnace: { id: 'furnace', name: 'Magma Furnace', maxLevel: 30, timeScale: 0.45, obeliskReq: 1, sprite: 'furnace', openPlot: true,
+  exchanger: { id: 'exchanger', name: 'Thermal Exchanger', maxLevel: 30, timeScale: 0.45, obeliskReq: 1, sprite: 'exchanger', openPlot: true,
     description: 'Vent-fired boiler that radiates heat into the dome. Burns extra gas.',
     baseCost: { obsidian: 120, ventgas: 60, orichalcum: 10 }, heatPerLevel: 7, gasBurnPerLevel: 14 },
   dome: { id: 'dome', name: 'Trench Medbay', maxLevel: 30, timeScale: 0.4, obeliskReq: 1, sprite: 'dome',
     description: 'Triage and hull repair bay. Level raises repair capacity and repair speed; its crew galleys add Kelp Ration output.',
     baseCost: { obsidian: 110, orichalcum: 8 }, produces: { resource: 'rations', perHour: 80 } },
   barracks: { id: 'barracks', name: 'Submarine Drydock', maxLevel: 30, timeScale: 0.5, obeliskReq: 1, sprite: 'barracks',
-    description: 'Commissions Bathyal Scouts, Torpedo Strikers, Trench Dreadnoughts and Abyssal Rally Vessels. Level unlocks hull tiers and batch size.',
+    description: 'Trains and outfits Hullguards, Spearheads, Divers and Goliaths, and berths the submarines that carry them. Level unlocks troop tiers and batch size.',
     baseCost: { obsidian: 140, rations: 90, orichalcum: 8 } },
   quarry: { id: 'quarry', name: 'Abyssal Ore Crusher', maxLevel: 30, timeScale: 0.3, obeliskReq: 1, sprite: 'quarry', openPlot: true,
     description: 'Grinds trench-floor basalt into Abyssal Ore.', baseCost: { ventgas: 70, rations: 40 }, produces: { resource: 'obsidian', perHour: 260 } },
@@ -54,7 +54,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   vault: { id: 'vault', name: 'Pressure Vault', maxLevel: 30, timeScale: 0.45, obeliskReq: 6, sprite: 'vault',
     description: 'Raises storage and protects stock from raids.', baseCost: { obsidian: 240, ventgas: 100 }, storagePerLevel: 7000 },
   temple: { id: 'temple', name: 'Ancient Temple Arch', maxLevel: 30, timeScale: 0.6, obeliskReq: 11, sprite: 'temple_arch',
-    description: 'Restored sandstone ruin inside the dome. Boosts hero XP and orichalcum output.', baseCost: { obsidian: 600, orichalcum: 150 } },
+    description: 'Restored pre-flood ruin inside the dome. Boosts hero XP and orichalcum output.', baseCost: { obsidian: 600, orichalcum: 150 } },
   subdock: { id: 'subdock', name: 'Fleet Command Berth', maxLevel: 30, timeScale: 0.55, obeliskReq: 11, sprite: 'subdock',
     description: 'Launch berths for your fleet. Adds march queues and fleet capacity.', baseCost: { obsidian: 500, ventgas: 420 } },
   hall: { id: 'hall', name: 'Sonar Radar Array', maxLevel: 30, timeScale: 0.5, obeliskReq: 11, sprite: 'hall',

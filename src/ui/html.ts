@@ -9,7 +9,16 @@ export const CRY = '<i class="cry" aria-hidden="true"></i>';
 /** A store price as HTML: Crystal prices get the crystal icon. */
 export const priceHtml = (text: string) => text.replace(/^(\d[\d,]*) Crystals$/, `${CRY}$1`);
 
-export const sprite = (key: string) => `${import.meta.env.BASE_URL}sprites/${key.includes(".") ? key : `${key}.png`}`;
+/**
+ * URL of a file in public/sprites. Sprites ship as WebP (tools/sprites-webp.py converts PNG art), so a bare key or a
+ * `.png` key resolves to the `.webp` file; `.jpg` and `.webp` keys are used as written.
+ */
+export const sprite = (key: string) => `${import.meta.env.BASE_URL}sprites/${key.includes('.') ? key.replace(/\.png$/, '.webp') : `${key}.webp`}`;
+
+/** Small painted item icons (public/sprites/storm). */
+export const itemIcon = (k: 'fuel_cell' | 'supply_crate') => `<img class="ic-item" src="${sprite(`storm/${k}.webp`)}" alt="" draggable="false">`;
+/** Put the Core Fuel Cell and Covenant Supply Crate icons in front of their names in a line of (already escaped) log or chat HTML. */
+export const withItemIcons = (html: string) => html.replace(/Covenant Supply (?:Crate|Beacon)/, (m) => `${itemIcon('supply_crate')}${m}`).replace(/Core Fuel Cell/, (m) => `${itemIcon('fuel_cell')}${m}`);
 
 export function costHtml(state: GameState, cost: ResourceBag): string {
   const parts = RESOURCE_IDS.filter((r) => (cost[r] ?? 0) > 0).map((r) => {

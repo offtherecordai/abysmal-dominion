@@ -7,7 +7,9 @@ import { cleanChat, validName } from '../../src/core/moderation';
 import { canRaidReal, launchRealRaid, realTargetInfo, scoutReal, type RealTargetInfo, type ScoutIntel } from '../../src/core/realpvp';
 import { uid, type GameState } from '../../src/core/state';
 import { isRecruited } from '../../src/core/heroes';
-import { GameError, boardName, loadState, transact, type SyncResponse } from './game';
+import { GameError, boardName, handlePurchase, loadState, transact, type SyncResponse } from './game';
+import { COVENANT_CRATE, SURGE_PACKS, receiveCrate } from '../../src/core/storm';
+import { SKU_BY_ID } from '../../src/monetization/catalog';
 import { obeliskLevel } from '../../src/core/economy';
 import { totalPower } from '../../src/core/actions';
 
@@ -279,4 +281,30 @@ export function handleDev(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     void me;
   }, logger);
   return { state, serverNow: state.now };
+}
+
+// ---------------------------------------------------------------- Covenant Supply Beacon
+/**
+ * A purchase, plus the Covenant Supply Beacon: when a member claims a Surge Supply pack, every other member of
+ * their Covenant gets a free Covenant Supply Crate and the Covenant channel carries a line about it. A member
+ * whose save cannot be written right now is skipped; the buyer's purchase never depends on the crates.
+ */
+export function handlePurchaseWithBeacon(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse & { crates?: number } {
+  const out = handlePurchase(ctx, nk, payload, now, logger);
+  const ref = String(parse<{ ref?: unknown }>(payload).ref ?? '').replace(/^sku:/, '');
+  if (!out.purchase?.ok || !SURGE_PACKS.includes(ref) || !ctx.userId) return out;
+  const me = ctx.userId, g = myGroup(nk, me);
+  if (!g) return out;
+  const from = boardName(out.state, me), pack = SKU_BY_ID[ref]?.name ?? 'Surge Supply';
+  let crates = 0;
+  for (const u of nk.groupUsersList(g.group.id, 100).groupUsers ?? []) {
+    if (u.state > 2 || u.user.userId === me) continue;
+    try { transact(nk, { ...ctx, userId: u.user.userId, username: u.user.username }, now, (s) => receiveCrate(s, from, pack), logger); crates++; }
+    catch (e) { logger?.warn('supply crate skipped user=%s: %s', u.user.userId, String(e)); }
+  }
+  try {
+    const text = `Covenant Supply Beacon! ${from} claimed a ${pack}: every member received a Supply Crate (+${COVENANT_CRATE.ventgas} Gas, +${COVENANT_CRATE.rations} Kelp, +${COVENANT_CRATE.charge} Searchlight Charge).`;
+    nk.channelMessageSend(nk.channelIdBuild(me, g.group.id, GROUP), { text, name: from, tag: out.state.alliance?.tag ?? '' }, me, ctx.username, true);
+  } catch (e) { logger?.warn('supply beacon chat line failed: %s', String(e)); }
+  return { ...out, crates };
 }

@@ -1,3 +1,4 @@
+import { SURGE_NODE, isSurgeNode } from './storm';
 import { BUILDINGS, OPEN_PLOT_BUILDINGS, type BuildingId } from '../data/buildings';
 import { huntTarget } from './spawns';
 import { SEA_MONSTERS, IDLE_CAP_HOURS, bountiesFor, expeditionStage } from '../data/content';
@@ -60,7 +61,7 @@ export function buildCheck(s: GameState, plotId: string, building?: BuildingId):
   if (next > bd.maxLevel) return fail('Max level');
   if (b !== 'obelisk' && next > obeliskLevel(s)) return fail(`Requires Magma Core Lv ${next}`);
   if (obeliskLevel(s) < bd.obeliskReq) return fail(`Requires Magma Core Lv ${bd.obeliskReq}`);
-  if (b === 'obelisk' && next > 1 && level(s, 'furnace') < Math.min(next - 1, 25)) return fail(`Requires Magma Furnace Lv ${next - 1}`);
+  if (b === 'obelisk' && next > 1 && level(s, 'exchanger') < Math.min(next - 1, 25)) return fail(`Requires Thermal Exchanger Lv ${next - 1}`);
   if (s.queues.build.length >= builderSlots(s)) return fail('All builders busy');
   const cost = buildingCost(b, next);
   if (!canAfford(s, cost)) return fail('Not enough resources', shortfall(s, cost));
@@ -146,7 +147,7 @@ export function findQueue(s: GameState, id: string): QueueItem | null {
 }
 
 // ---------------- Trench Medbay: hull repair ----------------
-/** Split a batch of n across the damaged classes in proportion (Dreadnoughts first on ties). */
+/** Split a batch of n across the damaged classes in proportion (Hullguards first on ties). */
 export function repairBatch(wounded: Squad, n: number): Squad {
   const total = squadSize(wounded), out = emptySquad();
   if (total <= 0 || n <= 0) return out;
@@ -291,18 +292,19 @@ export const bestHeroes = (s: GameState, n = 3): string[] => byPower(s).filter((
 export const homePower = (s: GameState) => armyPower(s.troops, armyMods(s, bestHeroes(s)));
 export const fleetPower = (s: GameState, squad: Partial<Squad>, heroIds: HeroArg) => armyPower(squad, armyMods(s, heroIds));
 export function totalPower(s: GameState): number {
-  let p = homePower(s);
+  // Fleets at sea still belong to the Dominion: sending one out must not read as a loss.
+  const all: Squad = { ...s.troops };
+  for (const m of s.marches) for (const c of TROOP_CLASSES) all[c] = (all[c] ?? 0) + (m.squad[c] ?? 0);
+  let p = armyPower(all, armyMods(s, bestHeroes(s)));
   for (const pl of Object.values(s.plots)) p += pl.level * pl.level * 30;
   for (const h of Object.values(s.heroes)) p += heroPower(h);
   for (const lv of Object.values(s.research)) p += lv * 250;
   return Math.round(p);
 }
 export const marchSlots = (s: GameState) => 1 + (level(s, 'subdock') > 0 ? 1 + Math.floor(level(s, 'subdock') / 6) : 0) + vipPerks(s).extraMarches;
-/** Each Abyssal Rally Vessel in a fleet raises its capacity by this many hulls. */
-export const RALLY_CAPACITY = 15;
-/** Subs one fleet can carry: Drydock and Fleet Command Berth levels, Leviathan Strike Protocols, and Rally Vessels aboard. */
-export const marchCapacity = (s: GameState, _heroIds?: HeroArg, squad?: Partial<Squad>) =>
-  Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + researchBonus(s, 'marchCapacity') / 100)) + (squad?.rally ?? 0) * RALLY_CAPACITY;
+/** Troops one fleet can carry: Drydock and Fleet Command Berth levels and Leviathan Strike Protocols. */
+export const marchCapacity = (s: GameState, _heroIds?: HeroArg, _squad?: Partial<Squad>) =>
+  Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + researchBonus(s, 'marchCapacity') / 100));
 export const heroBusy = (s: GameState, id: string) => s.marches.some((m) => (m.heroIds ?? [m.heroId]).includes(id) && m.returnAt > s.now);
 
 /** Searchlight Charge for attacks and sweeps (the old stamina pool now runs on the Searchlight). */
@@ -380,7 +382,7 @@ export function gatherPlan(s: GameState, nodeId: string, squad: Partial<Squad>, 
   const n = nodeById(s, nodeId), t = n && nodeTile(s, n);
   if (!n || !t) return null;
   const amount = Math.min(n.amount, Math.floor(squadCargo(squad)));
-  const rate = gatherRate(n.level) * (1 + gatherBonus(s, heroIds) / 100);
+  const rate = gatherRate(n.level) * (1 + gatherBonus(s, heroIds) / 100) * (isSurgeNode(s, n) ? 1 + SURGE_NODE.speedPct / 100 : 1);
   return { amount, seconds: Math.max(5, Math.ceil(amount / rate)), travel: marchTravel(s, travelSeconds(s.world, t), squad, heroIds) };
 }
 /** Send a fleet to a Kelp Grove, Gas Vent or Ore Vein. No battle and no Searchlight Charge; it returns by itself. */
@@ -397,7 +399,7 @@ export function sendGather(s: GameState, nodeId: string, squad: Squad, heroArg: 
   const arriveAt = s.now + plan.travel * 1000, holdUntil = arriveAt + plan.seconds * 1000;
   const m = takeFleet(s, { type: 'node', id: nodeId }, squad, heroIds, { arriveAt, holdUntil, returnAt: holdUntil + plan.travel * 1000 });
   m.gather = { nodeId, res: NODE_RES[n.kind], amount: plan.amount };
-  log(s, `Gathering fleet sent: ${squadSize(squad)} subs for up to ${plan.amount.toLocaleString('en-US')} resources.`);
+  log(s, `Gathering fleet sent: ${squadSize(squad)} troops for up to ${plan.amount.toLocaleString('en-US')} resources.`);
   return OK;
 }
 

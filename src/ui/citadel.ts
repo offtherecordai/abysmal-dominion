@@ -127,7 +127,7 @@ export function teleportCard(s: GameState, placing: boolean): string {
   return `<div class="card mt tp-card"><h3>Teleport your dome</h3>
     ${row('random', rnd, `<button class="btn sm" data-act="relocate" ${out ? 'disabled' : ''}>Use</button>`)}
     ${row('exact', ex, `<button class="btn sm${placing ? ' ghost' : ''}" data-act="tpmode" data-v="${placing ? '' : '1'}">${placing ? 'Cancel' : 'Choose a spot'}</button>`)}
-    <p class="meta${out ? ' ct-why' : ''}">${out ? `${out} fleet${out === 1 ? ' is' : 's are'} at sea: recall ${out === 1 ? 'it' : 'them'} before teleporting.` : 'The item is spent only once your dome has landed. The new water round it is lit on arrival.'}</p>
+    <p class="meta${out ? ' ct-why' : ''}">${out ? `${out} fleet${out === 1 ? ' is' : 's are'} at sea: recall ${out === 1 ? 'it' : 'them'} before teleporting.` : 'The item is spent only once your dome has landed. The water around your new position is revealed when you arrive.'}</p>
     <button class="btn sm ghost" data-act="gocitadel">View the Citadel</button></div>`;
 }
 

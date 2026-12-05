@@ -20,7 +20,7 @@ import { marchComposer, type ComposerUi } from './command';
 import { CRY, esc, sprite } from './html';
 import { reignStrip } from './citadel';
 import { crownIcon } from './icons';
-import { chips } from './views';
+import { chips } from './common';
 
 export const SECTOR_SIZE = 10;
 export const sectorOf = (stage: number) => Math.floor((Math.max(1, stage) - 1) / SECTOR_SIZE) + 1;
@@ -65,8 +65,8 @@ export function expeditionScreen(s: GameState, back: string): string {
       </section>
       <section class="ex-card ex-van"><div class="row"><h3>Vanguard</h3><span class="meta">+${bonus.toFixed(1)}% Expedition power</span></div><div class="ex-slots">${slots}</div>
         <div class="ex-fleet">${TROOP_CLASSES.map((c) => `<span style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'ex-sub')}<b>${fmtNum(s.troops[c])}</b></span>`).join('')}</div></section>
-      <section class="ex-card ex-chest"><div class="row"><h3>Abyssal Salvage Chest</h3><span class="meta">${idle.hours >= IDLE_CAP_HOURS ? 'Full' : `full in <b data-until="${fullAt}">${fmtTime((fullAt - s.now) / 1000)}</b>`}</span></div>
-        <div class="ex-cbar"><i style="width:${((idle.hours / IDLE_CAP_HOURS) * 100).toFixed(1)}%"></i><small>${idle.hours.toFixed(1)}h / ${IDLE_CAP_HOURS}h</small></div>
+      <section class="ex-card ex-chest"><div class="row"><h3>Abyssal Salvage Chest</h3><span class="meta">${!s.expedition.stage ? 'Not started' : idle.hours >= IDLE_CAP_HOURS ? 'Full' : `full in <b data-until="${fullAt}">${fmtTime((fullAt - s.now) / 1000)}</b>`}</span></div>
+        ${s.expedition.stage ? `<div class="ex-cbar"><i style="width:${((idle.hours / IDLE_CAP_HOURS) * 100).toFixed(1)}%"></i><small>${idle.hours.toFixed(1)}h / ${IDLE_CAP_HOURS}h</small></div>` : ''}
         ${chest}<button class="btn glow ex-collect" data-act="claimidle" ${s.expedition.stage && idle.hours > 0.01 ? '' : 'disabled'}>Collect</button></section>
     </div></section>`;
 }
@@ -102,7 +102,7 @@ export function playbackModal(_s: GameState, r: CombatReport, round: number, spe
 }
 
 // ---------------- Covenant ----------------
-export type CovTab = 'assist' | 'doctrines' | 'rallies' | 'members' | 'rankings';
+export type CovTab = 'assist' | 'doctrines' | 'rallies' | 'members' | 'rankings' | 'arena';
 export interface CovUi extends ComposerUi { covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null; forms: { covName: string; covTag: string } }
 /** A doctrine's icon inside the card's medallion: the painted icon once delivered, else the line icon. */
 const docIcon = (d: { id: string; icon: string }) => {
@@ -125,7 +125,7 @@ function joinScreen(s: GameState, ui: CovUi): string {
 function assistTab(s: GameState): string {
   const reqs = C.allyRequests(s, A.totalPower(s)), open = reqs.filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length;
   const left = C.assistsLeft(s);
-  return `<div class="cv-assist"><div class="cv-bigact"><div class="grow"><b>${open} open request${open === 1 ? '' : 's'}</b><small>Each assist shaves max(1 min, 1%) off a member's construction, research or repair · +3 Honor · ${left}/${ASSISTS_PER_DAY} left today</small></div>
+  return `<div class="cv-assist"><div class="cv-bigact"><div class="grow"><b>${open} open request${open === 1 ? '' : 's'}</b><small>Each assist cuts a member's build, research or repair timer by 1% (at least 1 minute) · +3 Honor · ${left}/${ASSISTS_PER_DAY} left today</small></div>
       <button class="btn glow cv-all" data-act="assistall" ${open && left > 0 ? '' : 'disabled'}>🤝 Assist All</button></div>
     <div class="cv-reqs">${reqs.map((r) => `<div class="cv-req${r.helpedByYou ? ' done' : ''}"><span class="cv-rk k-${r.kind}">${r.kind === 'build' ? '⚒' : r.kind === 'research' ? '⚙' : '✚'}</span><span class="grow"><b>${esc(r.member)}</b><small>${esc(r.label)}</small></span>
       <span class="cv-rh">${r.helps}/${r.maxHelps}<small>${fmtTime(r.left / 1000)}</small></span></div>`).join('') || '<p class="meta">No open requests. Members post new ones every few minutes.</p>'}</div></div>`;
@@ -163,7 +163,7 @@ function ralliesTab(s: GameState, ui: CovUi): string {
     const sel = ui.rallyJoin === r.id;
     return `<div class="cv-rally${sel ? ' sel' : ''}"><div class="row"><b>${esc(r.leader)} → ${esc(b.name)} <small>Lv ${b.level}</small></b><span class="cv-rt">Launch <b data-until="${r.launchAt}">${fmtTime((r.launchAt - s.now) / 1000)}</b></span></div>
       <div class="fl-bar"><div data-bar="${r.startAt},${r.launchAt}" style="width:0%"></div></div>
-      <div class="row"><span class="meta">${r.joiners.filter((j) => j.at <= s.now).length + 1}/${r.joiners.length + 1} joined · needs 1+ Rally Vessel</span>${r.joined ? '<span class="tag">Joined</span>' : `<button class="btn sm" data-act="rallypick" data-v="${sel ? '' : r.id}">${sel ? 'Close' : 'Join'}</button>`}</div>
+      <div class="row"><span class="meta">${r.joiners.filter((j) => j.at <= s.now).length + 1}/${r.joiners.length + 1} joined · needs 1+ Goliath</span>${r.joined ? '<span class="tag">Joined</span>' : `<button class="btn sm" data-act="rallypick" data-v="${sel ? '' : r.id}">${sel ? 'Close' : 'Join'}</button>`}</div>
       ${sel && !r.joined ? marchComposer(s, ui, { act: 'rallyjoin', target: r.id, travel: 60 + b.level * 5, label: 'Join Rally', rally: true }) : ''}</div>`;
   }).join('');
   return `<div class="cv-rallies">${mineHtml ? `<h3>Your rallies</h3>${mineHtml}` : ''}
@@ -178,18 +178,18 @@ function membersTab(s: GameState): string {
   return `<div class="cv-members">${list.map((m) => `<div class="cv-mem${m.id === 'you' ? ' you' : ''}"><span class="cv-role r-${m.role}">${m.role}</span><span class="grow"><b>${esc(m.name)}</b>${m.role === 'R5' && s.citadel?.reign?.covenant === 'player' ? `<em class="cv-lord">${crownIcon}Lord Abyss</em>` : ''}</span><span class="cv-pow">${fmtNum(m.power)}</span><i class="cv-on${m.online ? ' on' : ''}" title="${m.online ? 'Online' : 'Offline'}"></i></div>`).join('')}</div>`;
 }
 
-export function covenantScreen(s: GameState, ui: CovUi, rankings: string): string {
-  if (!C.inCovenant(s)) return `<section class="cv-screen"><header class="cv-head"><button class="hs2-back" data-act="tab" data-v="base" aria-label="Back">«</button><div class="grow"><h2>Covenant</h2><p class="sub">You sail alone</p></div></header><div class="cv-body" data-keep="pane">${joinScreen(s, ui)}<h3 class="sect">Rankings</h3>${rankings}</div></section>`;
+export function covenantScreen(s: GameState, ui: CovUi, rankings: string, arena: string): string {
+  if (!C.inCovenant(s)) return `<section class="cv-screen"><header class="cv-head"><button class="hs2-back" data-act="tab" data-v="base" aria-label="Back">«</button><div class="grow"><h2>Covenant</h2><p class="sub">You sail alone</p></div></header><div class="cv-body" data-keep="pane">${joinScreen(s, ui)}<h3 class="sect">Rankings</h3>${rankings}<h3 class="sect">Arena</h3>${arena}</div></section>`;
   const c = s.covenant;
-  const tabs: [CovTab, string][] = [['assist', 'Assist'], ['doctrines', 'Doctrines'], ['rallies', 'Rallies'], ['members', 'Members'], ['rankings', 'Rankings']];
+  const tabs: [CovTab, string][] = [['assist', 'Assist'], ['doctrines', 'Doctrines'], ['rallies', 'Rallies'], ['members', 'Members'], ['rankings', 'Rankings'], ['arena', 'Arena']];
   const openReq = C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length && C.assistsLeft(s) > 0;
   const rallyCount = C.openRallies(s, A.totalPower(s)).filter((r) => !r.joined).length;
   const badge = (t: CovTab) => (t === 'assist' && openReq ? '<i class="pip"></i>' : t === 'rallies' && rallyCount ? '<i class="pip"></i>' : '');
-  const body = ui.covTab === 'assist' ? assistTab(s) : ui.covTab === 'doctrines' ? doctrineTab(s, ui) : ui.covTab === 'rallies' ? ralliesTab(s, ui) : ui.covTab === 'members' ? membersTab(s) : rankings;
+  const body = ui.covTab === 'assist' ? assistTab(s) : ui.covTab === 'doctrines' ? doctrineTab(s, ui) : ui.covTab === 'rallies' ? ralliesTab(s, ui) : ui.covTab === 'members' ? membersTab(s) : ui.covTab === 'arena' ? arena : rankings;
   const members = (C.covMembers(s, 1).length || 0) + 1;
   return `<section class="cv-screen">
     <header class="cv-head" style="--cc:${c.color}"><button class="hs2-back" data-act="tab" data-v="base" aria-label="Back">«</button><div class="cv-badge">${esc(c.tag)}</div>
-      <div class="grow"><h2>${esc(c.name)}</h2><p class="sub">${members} members · Honor ${fmtNum(c.honor)} · ${C.donationsLeft(s)} donations · ${C.assistsLeft(s)} assists left</p></div>
+      <div class="grow"><h2>${esc(c.name)}</h2><p class="sub" title="${C.donationsLeft(s)} donations and ${C.assistsLeft(s)} assists left today">${members} members · Honor ${fmtNum(c.honor)}</p></div>
       <button class="btn sm ghost" data-act="covleave">Leave</button></header>
     ${reignStrip(s)}<nav class="cv-tabs">${tabs.map(([t, l]) => `<button class="${ui.covTab === t ? 'on' : ''}" data-act="covtab" data-v="${t}">${l}${badge(t)}</button>`).join('')}</nav>
     <div class="cv-body" data-keep="pane">${body}</div></section>`;
