@@ -69,7 +69,7 @@ check('blocked player hidden from chat', !afterBlock.body.messages?.some((m) => 
 // --- Raids: alliance-mates can't raid each other; after B leaves, A raids B.
 await rpc(A, 'ad_dev', { endPeace: true, troops: 200 });
 await rpc(B, 'ad_dev', { endPeace: true, resources: 40000 });
-const squad = { ironclad: 60, rifleman: 50, sapper: 40 };
+const squad = { ironclad: 60, rifleman: 50, sapper: 40, rally: 0 };
 const friendly = await rpc(A, 'ad_raid', { target: bId, squad, hero: '' });
 check('cannot raid an alliance member', friendly.body.result?.ok === false, friendly.body.result?.reason);
 const left = await rpc(B, 'ad_alliance_leave');
@@ -84,7 +84,7 @@ const raid = await rpc(A, 'ad_raid', { target: bId, squad, hero: '' });
 check('raid launched', raid.body.result?.ok === true, raid.body.result?.reason);
 const bWarned = (await rpc(B, 'ad_load')).body.state;
 check('defender is warned of the incoming raid', bWarned.pvp.realIncoming?.length === 1, bWarned.pvp.realIncoming?.[0]?.attackerName);
-const again = await rpc(A, 'ad_raid', { target: bId, squad: { ironclad: 1, rifleman: 0, sapper: 0 }, hero: '' });
+const again = await rpc(A, 'ad_raid', { target: bId, squad: { ironclad: 1, rifleman: 0, sapper: 0, rally: 0 }, hero: '' });
 check('no double raid on the same target', again.body.result?.ok === false, again.body.result?.reason);
 await rpc(A, 'ad_dev', { arriveNow: true });
 const bAfter = (await rpc(B, 'ad_load')).body.state; // the defender loading settles the battle
@@ -95,8 +95,8 @@ const out = aAfter.pvp.history?.[0];
 check('attacker gets the matching report', !!out && out.real && out.dir === 'out' && out.won === !hist.won);
 const taken = ['obsidian', 'ventgas', 'rations', 'orichalcum'].reduce((a, r) => a + (out.loot?.[r] ?? 0), 0);
 const lostRes = ['obsidian', 'ventgas', 'rations', 'orichalcum'].reduce((a, r) => a + Math.max(0, bBefore.resources[r] - bAfter.resources[r]), 0);
-check('loot moved between the two saves', out.won ? taken > 0 && bAfter.pvp.shieldUntil > Date.now() : taken === 0, `${taken} taken${out.won ? `, defender dropped ≥${lostRes}` : ''}`);
-const shielded = await rpc(A, 'ad_raid', { target: bId, squad: { ironclad: 5, rifleman: 0, sapper: 0 }, hero: '' });
+check('loot moved between the two saves', out.won ? taken > 0 && bAfter.pvp.veilUntil > Date.now() : taken === 0, `${taken} taken${out.won ? `, defender dropped ≥${lostRes}` : ''}`);
+const shielded = await rpc(A, 'ad_raid', { target: bId, squad: { ironclad: 5, rifleman: 0, sapper: 0, rally: 0 }, hero: '' });
 if (out.won) check('defeated dome gets an emergency shield', shielded.body.result?.ok === false, shielded.body.result?.reason);
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll multiplayer checks passed');

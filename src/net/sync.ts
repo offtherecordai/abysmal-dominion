@@ -101,6 +101,9 @@ export class SyncEngine {
     this.timer = setTimeout(() => { this.timer = null; void this.flush(); }, ms);
   }
 
+  /** Send everything still waiting, e.g. before this device switches account. */
+  settle() { return this.drain(); }
+
   private async drain() {
     for (let i = 0; i < 20 && (this.pending.length || this.inflight); i++) {
       if (!this.inflight) await this.flush(); else await new Promise((r) => setTimeout(r, 50));

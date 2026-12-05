@@ -19,11 +19,40 @@ export function serverConfig(params: URLSearchParams, env: { VITE_SERVER_URL?: s
   return { url, serverKey: env.VITE_SERVER_KEY || 'defaultkey' };
 }
 
+/** Recovery codes avoid look-alike characters (no 0/O, 1/I/L) so they survive being read out or typed by hand. */
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const CODE_LEN = 20;
+
+/** A fresh recovery code: 20 random characters in groups of five (about 99 bits). */
+export function newRecoveryCode(): string {
+  const bytes = new Uint8Array(CODE_LEN * 2);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  // Rejection sampling keeps every character equally likely.
+  for (let i = 0; out.length < CODE_LEN; i++) {
+    if (i >= bytes.length) { crypto.getRandomValues(bytes); i = 0; }
+    const b = bytes[i]! & 31;
+    if (b < CODE_ALPHABET.length) out += CODE_ALPHABET[b];
+  }
+  return out.replace(/(.{5})(?=.)/g, '$1-');
+}
+
+/** Tidy a typed or pasted code (spaces, lower case, missing dashes); null when it cannot be a recovery code. */
+export function normalizeRecoveryCode(raw: string): string | null {
+  const c = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c.length !== CODE_LEN || [...c].some((ch) => !CODE_ALPHABET.includes(ch))) return null;
+  return c.replace(/(.{5})(?=.)/g, '$1-');
+}
+
+function freshDeviceId(): string {
+  return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+}
+
 function deviceId(): string {
   try {
     const have = localStorage.getItem(DEVICE_KEY);
     if (have && have.length >= 10) return have;
-    const id = (crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
+    const id = freshDeviceId();
     localStorage.setItem(DEVICE_KEY, id);
     return id;
   } catch {
@@ -65,6 +94,56 @@ export class GameServer {
     }) as { token?: string };
     if (!body.token) throw new ServerError('Sign-in failed', 401);
     this.token = body.token;
+  }
+
+  private async authed(path: string, method: string, body?: unknown, token = this.token): Promise<Record<string, unknown>> {
+    const call = (tk: string) => this.request(path, {
+      method, headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }) as Promise<Record<string, unknown>>;
+    if (token !== this.token) return call(token);
+    if (!this.token) await this.signIn();
+    try { return await call(this.token); }
+    catch (e) { if (e instanceof ServerError && e.status === 401) { await this.signIn(); return call(this.token); } throw e; }
+  }
+
+  /** The recovery code already saved for this account, if any. */
+  async recoveryCode(): Promise<string | null> {
+    const acc = await this.authed('/v2/account', 'GET') as { custom_id?: string };
+    return acc.custom_id ? normalizeRecoveryCode(acc.custom_id) : null;
+  }
+
+  /** Save a new recovery code for this account. Any earlier code stops working. */
+  async createRecoveryCode(): Promise<string> {
+    const code = newRecoveryCode();
+    await this.authed('/v2/account/link/custom', 'POST', { id: code });
+    return code;
+  }
+
+  /**
+   * Bring an account onto this device with its recovery code. The device gets a fresh id tied to the recovered
+   * account, so from then on it signs in as usual and keeps working even if the code is replaced later.
+   * Nothing on this device changes unless every step succeeds.
+   */
+  async restore(raw: string): Promise<void> {
+    const code = normalizeRecoveryCode(raw);
+    if (!code) throw new ServerError('That is not a recovery code', 400);
+    let token: string | undefined;
+    try {
+      token = (await this.request('/v2/account/authenticate/custom?create=false', {
+        method: 'POST',
+        headers: { Authorization: `Basic ${btoa(`${this.cfg.serverKey}:`)}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: code }),
+      }) as { token?: string }).token;
+    } catch (e) {
+      if (e instanceof ServerError && !e.network && e.status !== 429) throw new ServerError('No account has that recovery code', 404);
+      throw e;
+    }
+    if (!token) throw new ServerError('No account has that recovery code', 404);
+    const id = freshDeviceId();
+    await this.authed('/v2/account/link/device', 'POST', { id }, token);
+    try { localStorage.setItem(DEVICE_KEY, id); } catch { throw new ServerError('This browser cannot save the account', 0); }
+    this.token = token;
   }
 
   /** Call a server RPC. Re-signs in once if the session expired. */

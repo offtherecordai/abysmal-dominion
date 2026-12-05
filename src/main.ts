@@ -81,7 +81,7 @@ const ui: UiState = {
   covTab: 'assist', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
   net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, covenants: null, chat: { channel: 'world', messages: [] } } : null,
-  forms: { rename: '', covName: '', covTag: '', chat: '', domeName: '', devKey: '' },
+  forms: { rename: '', covName: '', covTag: '', chat: '', domeName: '', devKey: '', recover: '' },
   relocating: false,
 };
 
@@ -492,7 +492,7 @@ app.addEventListener('click', async (ev) => {
   switch (act) {
     case 'tab': if (v !== 'map') ui.relocating = false; if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'alliance') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
-    case 'skip': if (ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
+    case 'skip': if (DEV_TOOLS && ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
     case 'selplot': {
       if (cityDragged) break;
       // A built Research Archive opens Trench Engineering directly; its upgrade sheet is one tap away (▲ Archive).
@@ -700,6 +700,45 @@ app.addEventListener('click', async (ev) => {
       if (r.ok) ui.marchHeroes = [];
       break;
     }
+    // Account recovery: show or make this account's code, or bring another account onto this device.
+    case 'recovery': {
+      if (!gameServer) break;
+      ui.modal = { kind: 'recovery' }; render();
+      try { const code = await gameServer.recoveryCode(); if (ui.modal?.kind === 'recovery') ui.modal = { kind: 'recovery', code }; }
+      catch (e) { if (ui.modal?.kind === 'recovery') ui.modal = { kind: 'recovery', err: (e as Error).message }; }
+      break;
+    }
+    case 'recnew': {
+      if (!gameServer || ui.modal?.kind !== 'recovery' || ui.modal.busy) break;
+      const had = ui.modal.code;
+      if (had && !confirm('Replace your recovery code? The old code will stop working.')) return;
+      ui.modal = { kind: 'recovery', code: had, busy: true }; render();
+      try { const code = await gameServer.createRecoveryCode(); if (ui.modal?.kind === 'recovery') ui.modal = { kind: 'recovery', code }; toast('Recovery code saved'); }
+      catch (e) { if (ui.modal?.kind === 'recovery') ui.modal = { kind: 'recovery', code: had, err: (e as Error).message }; }
+      break;
+    }
+    case 'reccopy': {
+      if (ui.modal?.kind !== 'recovery' || !ui.modal.code) break;
+      try { await navigator.clipboard.writeText(ui.modal.code); toast('Recovery code copied'); } catch { toast('Copy failed. Write the code down instead.', true); }
+      return;
+    }
+    case 'recrestore': {
+      if (!gameServer || ui.modal?.kind !== 'recovery' || ui.modal.busy) break;
+      const keep = ui.modal.code;
+      if (!confirm('Switch this device to the recovered account?')) return;
+      ui.modal = { kind: 'recovery', code: keep, busy: true }; render();
+      try {
+        // Anything still queued belongs to the account this device is leaving.
+        await sync?.settle();
+        await gameServer.restore(ui.forms.recover);
+        ui.forms.recover = '';
+        toast('Account restored');
+        // A clean reload loads the recovered account from the server.
+        location.reload();
+        return;
+      } catch (e) { if (ui.modal?.kind === 'recovery') ui.modal = { kind: 'recovery', code: keep, err: (e as Error).message }; }
+      break;
+    }
     case 'rename': { const r = await exec('rename', ui.forms.rename || state.commander); result(r, `You are now ${state.commander}`); if (r.ok) ui.forms.rename = ''; break; }
     // Random Teleport: the item jumps the dome to random clear seabed; the new water is lit on arrival.
     case 'relocate': {
@@ -757,6 +796,7 @@ app.addEventListener('input', (ev) => {
   if (kind === 'f-rename') ui.forms.rename = el.value;
   if (kind === 'f-domeName') ui.forms.domeName = el.value;
   if (kind === 'f-devKey') ui.forms.devKey = el.value;
+  if (kind === 'f-recover') ui.forms.recover = el.value;
   if (kind === 'f-covname') ui.forms.covName = el.value;
   if (kind === 'f-covtag') ui.forms.covTag = el.value.toUpperCase();
   if (kind === 'f-chat') ui.forms.chat = el.value;

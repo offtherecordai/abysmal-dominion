@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../src/core/commands';
 import { newGame, HOUR } from '../src/core/state';
 import { SKU_BY_ID } from '../src/monetization/catalog';
-import { GameServer } from '../src/net/server';
+import { GameServer, newRecoveryCode, normalizeRecoveryCode } from '../src/net/server';
 import { SyncEngine, type NetStatus } from '../src/net/sync';
 import { GameError, handleAct, handleLeaderboard, handleLoad, handlePurchase, handleReset, loadState, seedFor, setupLeaderboards, storeProductId } from '../server/src/game';
 import { planPaid } from '../src/monetization/store';
@@ -234,5 +234,73 @@ describe('client sync engine against the server module', () => {
     const r = await sync.purchase('builder_drone', 'mock', 'mock-builder_drone-xyz');
     expect(r.ok).toBe(true);
     expect(state.builderDroneUntil).toBeGreaterThan(T0);
+  });
+});
+
+describe('account recovery', () => {
+  /** A tiny account service: device ids and recovery codes both point at accounts. */
+  function accounts() {
+    const devices = new Map<string, string>(), codes = new Map<string, string>(), tokens = new Map<string, string>();
+    let n = 0;
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } });
+    const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+    const session = (user: string) => { const t = `h.${btoa(JSON.stringify({ uid: user }))}.s${++n}`; tokens.set(t, user); return json(200, { token: t }); };
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      const body = init.body ? JSON.parse(String(init.body)) as { id: string } : { id: '' };
+      if (url.includes('/authenticate/device')) { if (!devices.has(body.id)) devices.set(body.id, `user-${++n}`); return session(devices.get(body.id)!); }
+      if (url.includes('/authenticate/custom')) { const u = codes.get(body.id); return u ? session(u) : json(404, { message: 'User account not found.' }); }
+      const user = tokens.get(String((init.headers as Record<string, string>).Authorization).replace('Bearer ', ''));
+      if (!user) return json(401, { message: 'Auth token invalid' });
+      if (url.endsWith('/v2/account/link/custom')) { for (const [c, u] of codes) if (u === user) codes.delete(c); codes.set(body.id, user); return json(200, {}); }
+      if (url.endsWith('/v2/account/link/device')) { if (devices.has(body.id)) return json(409, { message: 'Device ID already in use.' }); devices.set(body.id, user); return json(200, {}); }
+      if (url.endsWith('/v2/account')) return json(200, { user: { id: user }, custom_id: [...codes].find(([, u]) => u === user)?.[0] });
+      return json(404, {});
+    }) as unknown as typeof fetch;
+    return { store, devices, codes, client: () => new GameServer({ url: 'http://test', serverKey: 'k' }, fetchFn) };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('makes readable codes and tidies typed ones', () => {
+    const code = newRecoveryCode();
+    expect(code).toMatch(/^([A-HJKMNP-Z2-9]{5}-){3}[A-HJKMNP-Z2-9]{5}$/);
+    expect(newRecoveryCode()).not.toBe(code);
+    expect(normalizeRecoveryCode(` ${code.toLowerCase().replace(/-/g, ' ')} `)).toBe(code);
+    expect(normalizeRecoveryCode('hello')).toBeNull();
+    expect(normalizeRecoveryCode('00000-00000-00000-00000')).toBeNull();
+  });
+
+  it('brings an account back on a wiped device and keeps it there', async () => {
+    const a = accounts();
+    const first = a.client(); await first.signIn();
+    const mine = first.userId;
+    expect(await first.recoveryCode()).toBeNull();
+    const code = await first.createRecoveryCode();
+    expect(await first.recoveryCode()).toBe(code);
+
+    a.store.clear();                                   // browser data cleared / new phone
+    const fresh = a.client(); await fresh.signIn();
+    expect(fresh.userId).not.toBe(mine);
+    await fresh.restore(code.toLowerCase());
+    expect(fresh.userId).toBe(mine);
+
+    const later = a.client(); await later.signIn();    // next visit: plain device sign-in lands on the recovered account
+    expect(later.userId).toBe(mine);
+    // Replacing the code does not lock the restored device out, and the old code is dead.
+    const next = await later.createRecoveryCode();
+    expect(next).not.toBe(code);
+    const again = a.client(); await again.signIn();
+    expect(again.userId).toBe(mine);
+    await expect(again.restore(code)).rejects.toThrow('No account has that recovery code');
+  });
+
+  it('changes nothing when the code is wrong', async () => {
+    const a = accounts();
+    const c = a.client(); await c.signIn();
+    const me = c.userId, device = a.store.get('abysmal-dominion.device');
+    await expect(c.restore('ABCDE-FGHJK-MNPQR-STUVW')).rejects.toThrow('No account has that recovery code');
+    await expect(c.restore('nope')).rejects.toThrow('That is not a recovery code');
+    expect(c.userId).toBe(me);
+    expect(a.store.get('abysmal-dominion.device')).toBe(device);
   });
 });
