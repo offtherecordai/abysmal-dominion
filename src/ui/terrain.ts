@@ -29,6 +29,12 @@ export const TERRAIN = {
   deep: '#012046',
 } as const;
 
+/**
+ * The rim (tools/trench-rim.py): one image over the painted seabed that steps the plateau's edge down through two
+ * darker shelves into deep water. It is clear over the grid and reaches `reach` world units past it on every side,
+ * farther than the camera can see, so neither the painting's border nor the rim's own edge is ever on screen.
+ */
+export const RIM = { reach: 1400, grid: 3000 };
 const url = (name: string) => `${import.meta.env.BASE_URL}terrain/${name}.webp`;
 const f1 = (v: number) => v.toFixed(1);
 
@@ -47,7 +53,7 @@ export function terrainHtml(): string {
     const key = `t${i}_${j}`, w = TERRAIN.tile * u, x = i * TERRAIN.stride * u, y = j * TERRAIN.stride * u;
     hi.push(`<img ${wanted.has(key) ? `src="${url(key)}"` : `data-tile="${key}"`} data-x="${f1(x)}" data-y="${f1(y)}" alt="" draggable="false" decoding="async" style="left:${f1(x)}px;top:${f1(y)}px;width:${f1(w)}px;height:${f1(w)}px">`);
   }
-  return `<div class="sea-terrain" aria-hidden="true" style="left:${f1(TERRAIN.x0)}px;top:${f1(TERRAIN.y0)}px;width:${f1(span)}px;height:${f1(span)}px"><div class="st-lo">${lo.join('')}</div><div class="st-hi">${hi.join('')}</div></div>`;
+  return `<div class="sea-terrain" aria-hidden="true" style="left:${f1(TERRAIN.x0)}px;top:${f1(TERRAIN.y0)}px;width:${f1(span)}px;height:${f1(span)}px"><div class="st-lo">${lo.join('')}</div><div class="st-hi">${hi.join('')}</div></div><img class="sea-rim" src="${url('rim')}" alt="" aria-hidden="true" draggable="false" decoding="async" style="left:${-RIM.reach}px;top:${-RIM.reach}px;width:${RIM.grid + 2 * RIM.reach}px;height:${RIM.grid + 2 * RIM.reach}px">`;
 }
 
 /** Which full-resolution tiles a camera needs: those touching the view, grown by `margin` world units. */

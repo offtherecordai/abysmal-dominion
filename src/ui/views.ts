@@ -1,3 +1,4 @@
+import { linkCoords } from './coords';
 import { BUILDINGS } from '../data/buildings';
 import { SEA_MONSTERS, INTRO_LORE, DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS } from '../data/content';
 import { DOME_SKINS, PLOT_BY_ID, SKIN_BY_ID } from '../data/dome';
@@ -284,7 +285,7 @@ export function queuesDrawer(s: GameState, ui: UiState): string {
       <section><h4>Submarine Drydock</h4>${tq}</section>
       <section><h4>Trench Medbay</h4>${hq}</section>
       <section><h4>Marches</h4>${marches}</section>
-      <section><h4>Dispatches</h4><div class="log">${s.log.slice(0, 12).map((l) => `<div>${esc(l.text)}</div>`).join('')}</div></section>
+      <section><h4>Dispatches</h4><div class="log">${s.log.slice(0, 12).map((l) => `<div>${linkCoords(l.text)}</div>`).join('')}</div></section>
     </div>
   </aside>`;
 }
@@ -407,7 +408,7 @@ export function questsView(s: GameState, ui: UiState): string {
     <button class="btn glow mt" data-act="claimlogin" ${P.loginClaimable(s) ? '' : 'disabled'}>${P.loginClaimable(s) ? `Claim Day ${nd + 1}` : 'Come back tomorrow'}</button></div>`;
   const chest = `<div class="card"><h3>Free Supply Drop</h3><div class="row-flex"><span class="grow">${chips(P.supplyChestContents(s))}</span>
     ${P.supplyChestReady(s) ? '<button class="btn glow" data-act="supply">Open free chest</button>' : `<span class="meta">Next in <b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b></span>`}</div></div>`;
-  const mail = pendingMail(s).map((m) => `<div class="quest ready"><div class="grow"><b>✉ ${esc(m.title)}</b><div class="meta">${esc(m.body)}</div>${chips(m.grants)}</div><button class="btn sm glow" data-act="claimmail" data-v="${esc(m.id)}">Claim</button></div>`).join('');
+  const mail = pendingMail(s).map((m) => `<div class="quest ready"><div class="grow"><b>✉ ${esc(m.title)}</b><div class="meta">${linkCoords(m.body)}</div>${chips(m.grants)}</div><button class="btn sm glow" data-act="claimmail" data-v="${esc(m.id)}">Claim</button></div>`).join('');
   return pane(ui, 'Quests & Rewards', 'Chapters guide your Dominion; daily activity and streaks reward coming back.', `${mail ? `<div class="card"><h3>Mailbox</h3>${mail}</div>` : ''}
     <div class="two-col"><div>${chapter}${daily}</div><div>${login}${chest}</div></div>`);
 }
@@ -444,7 +445,7 @@ export function expeditionView(s: GameState, _ui: UiState): string { return expe
 function reportCard(s: GameState) {
   const r = s.reports?.[0];
   if (!r) return '';
-  return `<div class="card mt"><h3>Last battle · ${esc(r.title)}</h3><div class="report"><div class="${r.won ? 'win' : 'loss'}">${r.won ? 'VICTORY' : 'DEFEAT'} in ${r.battle.rounds.length} rounds · power ${fmtNum(r.battle.attackerPower)} vs ${fmtNum(r.battle.defenderPower)}</div></div><button class="btn sm mt" data-act="reportview" data-v="${r.id}">Read report</button></div>`;
+  return `<div class="card mt"><h3>Last battle · ${linkCoords(r.title)}</h3><div class="report"><div class="${r.won ? 'win' : 'loss'}">${r.won ? 'VICTORY' : 'DEFEAT'} in ${r.battle.rounds.length} rounds · power ${fmtNum(r.battle.attackerPower)} vs ${fmtNum(r.battle.defenderPower)}</div></div><button class="btn sm mt" data-act="reportview" data-v="${r.id}">Read report</button></div>`;
 }
 
 // ---------------- Heroes ----------------
@@ -655,9 +656,9 @@ function realCovenantPanel(s: GameState, ui: UiState): string {
   const c = net.chat;
   const canCovenant = !!a?.mine;
   // SYSTEM: game dispatches (raids, battle results, builds) rather than player chat.
-  const sysMsgs = s.log.slice(0, 40).map((l) => `<div class="chat-msg sys"><div class="chat-head"><b>SYSTEM</b> <span class="meta">${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div><div>${esc(l.text)}</div></div>`).join('');
+  const sysMsgs = s.log.slice(0, 40).map((l) => `<div class="chat-msg sys"><div class="chat-head"><b>SYSTEM</b> <span class="meta">${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div><div>${linkCoords(l.text)}</div></div>`).join('');
   const msgs = c.messages.map((m) => `<div class="chat-msg ${m.you ? 'you' : ''}"><div class="chat-head"><b>${esc(m.name)}</b>${m.tag ? ` <span class="meta">[${esc(m.tag)}]</span>` : ''} <span class="meta">${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-      ${m.you ? '' : `<span class="grow"></span><button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block">🚫</button>`}</div><div class="chat-text">${esc(m.text)}</div></div>`).join('') || '<p class="meta">No messages yet. Say hello!</p>';
+      ${m.you ? '' : `<span class="grow"></span><button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block">🚫</button>`}</div><div class="chat-text">${linkCoords(m.text)}</div></div>`).join('') || '<p class="meta">No messages yet. Say hello!</p>';
   const chat = `<div class="card chat"><h3>Chat</h3><div class="store-cats"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'active' : ''}">WORLD</button><button data-act="chatchan" data-v="alliance" class="${c.channel === 'alliance' ? 'active' : ''}" ${canCovenant ? '' : 'disabled'}>COVENANT</button><button data-act="chatchan" data-v="system" class="${c.channel === 'system' ? 'active' : ''}">SYSTEM</button></div>
     <div class="chat-log">${c.channel === 'system' ? sysMsgs : msgs}</div>
     ${c.channel === 'system' ? '<p class="meta mt">System dispatches from your dome. Read only.</p>' : `<div class="row-flex mt"><input class="txt grow" data-input="f-chat" maxlength="200" placeholder="Message (be kind — reports are reviewed)" value="${esc(ui.forms.chat)}"><button class="btn sm" data-act="chatsend">Send</button></div>`}</div>`;

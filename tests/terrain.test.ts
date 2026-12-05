@@ -21,7 +21,7 @@ describe('Trench Map terrain', () => {
   it('ships every tile and quarter', () => {
     for (let j = 0; j < TERRAIN.count; j++) for (let i = 0; i < TERRAIN.count; i++) expect(files.has(`t${i}_${j}.webp`), `t${i}_${j}`).toBe(true);
     for (let j = 0; j < TERRAIN.loCount; j++) for (let i = 0; i < TERRAIN.loCount; i++) expect(files.has(`lo${i}_${j}.webp`), `lo${i}_${j}`).toBe(true);
-    expect(files.size).toBe(TERRAIN.count ** 2 + TERRAIN.loCount ** 2);
+    expect(files.size).toBe(TERRAIN.count ** 2 + TERRAIN.loCount ** 2 + 1); // the tiles, the quarters and the rim
   });
 
   it('covers the whole 300 x 300 grid with room to spare, anchored in world units', () => {
@@ -57,7 +57,7 @@ describe('Trench Map terrain', () => {
 
   it('draws the terrain under the map and leaves the old scenery out', () => {
     const html = terrainHtml();
-    expect((html.match(/<img /g) ?? []).length).toBe(TERRAIN.count ** 2 + TERRAIN.loCount ** 2);
+    expect((html.match(/<img /g) ?? []).length).toBe(TERRAIN.count ** 2 + TERRAIN.loCount ** 2 + 1); expect(html).toContain('class="sea-rim"');
     expect(html).not.toContain('undefined'); expect(html).not.toContain('NaN');
     const s = newGame(3);
     const map = seaMapHtml(s, { selectedTile: null, homeColor: '#19d3ff', ownerColor: () => undefined, ownerTag: () => '' });

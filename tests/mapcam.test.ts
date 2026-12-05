@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { TERRAIN } from '../src/ui/terrain';
 import { newGame } from '../src/core/state';
-import { worldSize } from '../src/core/mapgeo';
+import { GRID, fromCoord, toCoord, worldSize } from '../src/core/mapgeo';
 import { createWorld } from '../src/core/world';
-import { MAP_HINT, camTransform, camera, clampCam, seaMapHtml } from '../src/ui/seamap';
+import { MAP_HINT, OVERSCROLL, camTransform, camera, clampCam, seaMapHtml } from '../src/ui/seamap';
 
 const opts = { selectedTile: null, homeColor: '#19d3ff', ownerColor: () => undefined, ownerTag: () => '' };
 describe('Trench Map camera: one layer, no seams', () => {
@@ -19,19 +18,29 @@ describe('Trench Map camera: one layer, no seams', () => {
     for (const part of ['sea-terrain', 'sea-floor', 'sea-rings', 'sea-obj', 'sea-dark', 'sea-light', 'sea-routes']) expect(world, part).toContain(part);
   });
 
-  it('never shows water past the painted seabed, at any zoom or corner', () => {
-    const size = worldSize(createWorld(1)), vw = 412, vh = 734;
-    const x0 = TERRAIN.x0, x1 = TERRAIN.x0 + TERRAIN.size * TERRAIN.unitsPerPixel;
-    for (const z of [0.2, 0.3, 0.5, 0.8, 1.2, 1.8]) for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-      camera.z = z; camera.x = dx * 1e6; camera.y = dy * 1e6;
-      clampCam(vw, vh, size);
-      const left = -camera.x / z, right = (vw - camera.x) / z, top = -camera.y / z, bottom = (vh - camera.y) / z;
-      if (size * z > vw) { expect(left).toBeGreaterThanOrEqual(x0); expect(right).toBeLessThanOrEqual(x1); }
-      if (size * z > vh) { expect(top).toBeGreaterThanOrEqual(x0 - 1); expect(bottom).toBeLessThanOrEqual(x1); }
+  it('lets the centre of the view reach every coordinate from 0 to 299, with overscroll, at any zoom', () => {
+    const size = worldSize(createWorld(1));
+    const centre = (vw: number, vh: number) => toCoord((vw / 2 - camera.x) / camera.z, (vh / 2 - camera.y) / camera.z);
+    for (const [vw, vh] of [[412, 734], [1280, 720]]) for (const z of [0.1, 0.2, 0.3, 0.55, 1, 1.8]) {
+      for (const [X, Y] of [[0, 0], [GRID - 1, 0], [0, GRID - 1], [GRID - 1, GRID - 1], [150, 150], [51, 244]]) {
+        const p = fromCoord(X, Y);
+        // the zoom has a floor (the whole grid fits the short side): settle it first, then aim
+        camera.z = z; clampCam(vw, vh, size); const zz = camera.z;
+        camera.x = vw / 2 - p.x * zz; camera.y = vh / 2 - p.y * zz;
+        clampCam(vw, vh, size);
+        expect(centre(vw, vh), `${vw} z${z} ${X},${Y}`).toEqual({ X, Y });
+        // and the edge tile can be lifted clear of the bottom controls / dropped below the header
+        camera.y += (Y === 0 ? 1 : -1) * vh * 0.2; const want = camera.y; clampCam(vw, vh, size);
+        if (Y === 0 || Y === GRID - 1) expect(camera.y).toBeCloseTo(want, 6);
+      }
+      // but never off into the void: thrown far away, the centre stays within the overscroll margin of the grid
+      for (const [dx, dy] of [[1, 1], [-1, -1]]) {
+        camera.z = z; camera.x = dx * 1e7; camera.y = dy * 1e7; clampCam(vw, vh, size);
+        const cx = (vw / 2 - camera.x) / camera.z, cy = (vh / 2 - camera.y) / camera.z;
+        expect(Math.abs(cx - GRID * 5)).toBeLessThanOrEqual(GRID * 5 + (vw * OVERSCROLL.x) / camera.z + 1e-6);
+        expect(Math.abs(cy - GRID * 5)).toBeLessThanOrEqual(GRID * 5 + (vh * OVERSCROLL.y) / camera.z + 1e-6);
+      }
     }
-    // zoomed right out, the whole grid is centred in the view
-    camera.z = 0.01; camera.x = 999; camera.y = -999; clampCam(vw, vh, size);
-    expect(camera.x).toBeCloseTo((vw - size * camera.z) / 2, 6); expect(camera.y).toBeCloseTo((vh - size * camera.z) / 2, 6);
   });
 
   it('shows a guide that can be closed and names the real zoom controls', () => {

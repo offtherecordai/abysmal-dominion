@@ -70,3 +70,20 @@ describe('Beasts → Sea Monsters save migration', () => {
     expect(res).not.toMatchObject({ reason: 'Invalid request' });
   });
 });
+
+import { subHeading } from '../src/ui/seamap';
+describe('marching subs face their course', () => {
+  it('turns the bow along the route without ever rolling the hull over', () => {
+    const o = { x: 0, y: 0 };
+    expect(subHeading(o, { x: 10, y: 0 })).toBeCloseTo(0); expect(subHeading(o, { x: -10, y: 0 })).toBeCloseTo(0);
+    expect(subHeading(o, { x: 10, y: 10 })).toBeCloseTo(45); expect(subHeading(o, { x: 10, y: -10 })).toBeCloseTo(-45);
+    // sailing left the sprite is mirrored, so the same slope turns the other way
+    expect(subHeading(o, { x: -10, y: 10 })).toBeCloseTo(-45); expect(subHeading(o, { x: -10, y: -10 })).toBeCloseTo(45);
+    expect(subHeading(o, { x: 0, y: -10 })).toBeCloseTo(-90); expect(subHeading(o, { x: 0, y: 10 })).toBeCloseTo(90);
+    expect(subHeading(o, o)).toBe(0);
+    for (let a = 0; a < 360; a += 7) expect(Math.abs(subHeading(o, { x: Math.cos(a), y: Math.sin(a) }))).toBeLessThanOrEqual(90.0001);
+    // the way out and the way home lie on one line: the hull mirrors, the turn carries over
+    const far = { x: 37, y: -80 };
+    expect(subHeading(o, far)).toBeCloseTo(subHeading(far, o));
+  });
+});

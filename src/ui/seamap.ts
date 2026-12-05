@@ -15,6 +15,7 @@ import { fmtTime } from '../core/format';
 import { liveMonsters, monsterWidth, spawnById } from '../core/spawns';
 import { BEACON_ART, KRAKEN_ART, hasArt, monsterArt, nodeSvg } from './art';
 import { esc, sprite } from './html';
+import { coordText, inGrid, parseCoords } from './coords';
 import { domeSiege } from '../core/siege';
 import { plumeIcon, thermalBreach } from './thermal';
 import { tileBreach } from '../core/breach';
@@ -503,8 +504,6 @@ const TACT_Z = 0.55;
 
 function viewport(): HTMLElement | null { return document.querySelector<HTMLElement>('.seamap'); }
 
-/** World units of painted seabed the camera may show past each edge of the grid (the terrain reaches about 400). */
-const EDGE_SLACK = 340;
 /**
  * The one transform that moves the map. Everything that belongs to the world (seabed, depth rings and their labels,
  * domes, monster pins, fog, routes, fleets) is a child of `.sea-world`, so a single composited layer pans and zooms
@@ -517,13 +516,26 @@ export function camTransform(x: number, y: number, z: number, dpr = globalThis.d
 /** The camera (for tests). */
 export const camera = cam;
 
-/** Keep the world in view, with a little dark open water allowed past each edge so anything near an edge can still be centred. */
+/**
+ * The trench is vast: zoomed all the way out, the seabed is still this many screens across (measured on the
+ * screen's short side), so the whole plateau never shrinks into one view.
+ */
+export const WORLD_SCREENS = 3.5;
+export const zoomFloor = (vw: number, vh: number, size: number) => Math.min(0.9, Math.max(Z_MIN, (WORLD_SCREENS * Math.min(vw, vh)) / size));
+/** How far past the grid's edge the centre of the view may travel, as a share of the view: enough to bring an edge tile clear of the HUD. */
+export const OVERSCROLL = { x: 0.12, y: 0.24 };
+/**
+ * Keep the camera on the map. The rule is about the centre of the view: at every zoom it can reach every
+ * coordinate from 0 to GRID - 1 on both axes, plus a margin of overscroll, so a tile on any edge can be centred
+ * and then lifted above the bottom controls or dropped below the Searchlight header. Past the painted seabed the
+ * view shows dark open water.
+ */
 export function clampCam(vw: number, vh: number, size: number) {
-  cam.z = Math.min(Z_MAX, Math.max(Math.max(Z_MIN, Math.min(vw, vh) / size), cam.z));
-  // The slack never reaches past the painted seabed, which continues a fixed distance beyond the grid.
-  const span = size * cam.z, m = Math.min(Math.min(vw, vh) * 0.32, EDGE_SLACK * cam.z);
-  cam.x = span <= vw ? (vw - span) / 2 : Math.min(m, Math.max(vw - span - m, cam.x));
-  cam.y = span <= vh ? (vh - span) / 2 : Math.min(m, Math.max(vh - span - m, cam.y));
+  cam.z = Math.min(Z_MAX, Math.max(zoomFloor(vw, vh, size), cam.z));
+  // The grid runs from coordinate 0 to GRID - 1; the bounds are the centres of those edge coordinates.
+  const lo = fromCoord(0, 0).x, hi = fromCoord(GRID - 1, GRID - 1).x, ox = (vw * OVERSCROLL.x) / cam.z, oy = (vh * OVERSCROLL.y) / cam.z;
+  const cx = Math.min(hi + ox, Math.max(lo - ox, (vw / 2 - cam.x) / cam.z)), cy = Math.min(hi + oy, Math.max(lo - oy, (vh / 2 - cam.y) / cam.z));
+  cam.x = vw / 2 - cx * cam.z; cam.y = vh / 2 - cy * cam.z;
 }
 
 function applyCam() {
@@ -539,7 +551,20 @@ function applyCam() {
 
 // ---------------- Coordinates: live (X, Y) readout and the coordinate jump ----------------
 /** The jump panel's state lives here: the map's HTML is rebuilt on every render. */
-const jump = { open: false, x: '', y: '', err: '' };
+const jump = { open: false, x: '', y: '', err: '', note: '' };
+/** The sonar ping that marks a coordinate the player just jumped to. It fades after a few seconds and reveals nothing. */
+export const PING_MS = 3600;
+let ping: { X: number; Y: number; t0: number } | null = null;
+/** Starts a moment late, so the pulse begins as the camera glide arrives. */
+export function pingCoord(X: number, Y: number) { ping = { X, Y, t0: performance.now() + 350 }; }
+function pingHtml(): string {
+  if (!ping) return '';
+  const age = performance.now() - ping.t0;
+  if (age >= PING_MS) { ping = null; return ''; }
+  const p = ping.X === GRID / 2 && ping.Y === GRID / 2 ? { x: CENTER, y: CENTER } : fromCoord(ping.X, ping.Y);
+  // The map's HTML is rebuilt on every render: a negative delay keeps the pulse where it was instead of restarting it.
+  return `<div class="sea-cping" style="left:${p.x}px;top:${p.y}px;--age:${Math.round(-age)}ms" aria-hidden="true"><i></i><i></i><i></i><b></b></div>`;
+}
 let coordShown = '';
 const viewCoord = (vp: HTMLElement) => toCoord((vp.clientWidth / 2 - cam.x) / cam.z, (vp.clientHeight / 2 - cam.y) / cam.z);
 /** Refresh the readout chip with the coordinate and depth ring at the centre of the view. */
@@ -553,13 +578,20 @@ function syncCoord(vp: HTMLElement) {
   chip.querySelector('.sc-zone')!.textContent = place;
   chip.dataset.zone = place.split(' ')[0].toLowerCase();
 }
+/** What is wrong with the typed coordinates, or '' when the map can jump there. */
+function jumpError(): string {
+  const x = jump.x.trim(), y = jump.y.trim();
+  if (!/^\d+$/.test(x) || !/^\d+$/.test(y)) return `Enter both X and Y (0 to ${GRID - 1}).`;
+  const off = [inGrid(Number(x)) ? '' : `X ${x}`, inGrid(Number(y)) ? '' : `Y ${y}`].filter(Boolean);
+  return off.length ? `${off.join(' and ')} ${off.length > 1 ? 'are' : 'is'} off the map. Use 0 to ${GRID - 1}.` : '';
+}
 function jumpHtml(home: { X: number; Y: number }): string {
-  const field = (k: 'x' | 'y') => `<label><span>${k.toUpperCase()}</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" data-input="jump-${k}" data-jump="${k}" value="${esc(jump[k])}" placeholder="0-${GRID - 1}" aria-label="${k.toUpperCase()} coordinate (0 to ${GRID - 1})"></label>`;
+  const field = (k: 'x' | 'y') => `<label><span>${k.toUpperCase()}</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="24" autocomplete="off" data-input="jump-${k}" data-jump="${k}" value="${esc(jump[k])}" placeholder="0-${GRID - 1}" aria-label="${k.toUpperCase()} coordinate (0 to ${GRID - 1})"></label>`;
   return `<button class="sea-coord" data-sea="coord" aria-expanded="${jump.open}" title="Coordinates at the centre of the view. Tap to jump to a coordinate."><i class="sc-ret" aria-hidden="true"></i><b class="sc-xy">X - · Y -</b><span class="sc-zone"></span><i class="sc-find" aria-hidden="true"></i></button>
     ${jump.open ? `<div class="sea-jump" role="dialog" aria-label="Jump to coordinates">
       <div class="sj-row">${field('x')}${field('y')}<button class="sj-go" data-sea="go">Go</button></div>
-      ${jump.err ? `<p class="sj-err" role="alert">${esc(jump.err)}</p>` : ''}
-      <div class="sj-quick"><button data-sea="jcit"><b>${CITADEL_NAME}</b><em>(${GRID / 2}, ${GRID / 2})</em></button><button data-sea="jhome"><b>Home Dome</b><em>(${home.X}, ${home.Y})</em></button></div>
+      ${jump.err ? `<p class="sj-err" role="alert">${esc(jump.err)}</p>` : jump.note ? `<p class="sj-note" role="status">${esc(jump.note)}</p>` : `<p class="sj-note">X and Y from 0 to ${GRID - 1}. You can paste both at once, like "45, 62".</p>`}
+      <div class="sj-quick"><button data-sea="jcopy" class="sj-copy"><b>Copy coordinates</b><em>to share in chat</em></button><button data-sea="jcit"><b>${CITADEL_NAME}</b><em>(${GRID / 2}, ${GRID / 2})</em></button><button data-sea="jhome"><b>Home Dome</b><em>(${home.X}, ${home.Y})</em></button></div>
     </div>` : ''}`;
 }
 function syncJump(vp: HTMLElement) {
@@ -590,11 +622,16 @@ export function locateCoord(X: number, Y: number, card = true) {
   else pendingFocus = p;
 }
 
+/** The glide after a flick: screen pixels per millisecond, fading with this time constant. */
+let inertia: { vx: number; vy: number; t: number } | null = null;
+const GLIDE_MS = 320;
+const reducedMotion = () => { try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 /** A camera glide in progress: from one view centre and zoom to another, eased, with zoom interpolated in log space. */
 let tween: { fx: number; fy: number; fz: number; tx: number; ty: number; tz: number; oy: number; t0: number; dur: number } | null = null;
 /** Glide so world point (x, y) ends `oy` of the way down the view (0.5 = centred) at zoom `z`. */
 function camTo(x: number, y: number, z = cam.z, oy = 0.5, dur = 560) {
   const vp = viewport(); if (!vp) return;
+  inertia = null;
   const vw = vp.clientWidth, vh = vp.clientHeight;
   tween = { fx: (vw / 2 - cam.x) / cam.z, fy: (vh * oy - cam.y) / cam.z, fz: cam.z, tx: x, ty: y, tz: Math.min(Z_MAX, Math.max(Z_MIN, z)), oy, t0: performance.now(), dur };
 }
@@ -629,7 +666,7 @@ function zoomAt(factor: number, px: number, py: number) {
 function probePos(vp: HTMLElement) { return { x: (vp.clientWidth / 2 - cam.x) / cam.z, y: (vp.clientHeight / 2 - cam.y) / cam.z }; }
 
 // ---------------- Marches → submarine positions ----------------
-interface SubPlan { id: string; sub: keyof typeof SUBS; x: number; y: number; flip: boolean; from: { x: number; y: number }; to: { x: number; y: number }; out: boolean }
+interface SubPlan { id: string; sub: keyof typeof SUBS; x: number; y: number; flip: boolean; /** Sailing toward the left of the map. */ left: boolean; /** Degrees the hull is turned so its bow points along the course. */ rot: number; from: { x: number; y: number }; to: { x: number; y: number }; out: boolean }
 
 function marchTarget(s: GameState, m: March, home: { x: number; y: number }) {
   if (m.target.type === 'intel') { const c = s.intel.contacts.find((x) => x.id === m.target.id); const p = c && intelPos(s.world, c); if (p) return p; }
@@ -656,9 +693,29 @@ function subPlan(s: GameState, m: March, now: number): SubPlan {
   const k = raw * raw * (3 - 2 * raw); // ease out of the dock and into the target
   const sub: keyof typeof SUBS = !out ? 'salvage' : m.target.type === 'monster' || m.target.type === 'node' ? 'recon' : 'breach';
   const goingRight = b.x >= a.x;
-  return { id: m.id, sub, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, flip: goingRight !== (SUBS[sub].face === 1), from: { x: a.x, y: a.y }, to: { x: b.x, y: b.y }, out };
+  return { id: m.id, sub, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, flip: goingRight !== (SUBS[sub].face === 1), left: !goingRight, rot: subHeading(a, b), from: { x: a.x, y: a.y }, to: { x: b.x, y: b.y }, out };
 }
-const subTransform = (p: { x: number; y: number }) => `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+/**
+ * How far to turn a sub's side-on sprite so its bow points from `a` to `b`. The art is drawn facing right, and a
+ * sub sailing left is mirrored first, so the turn never exceeds a quarter circle and the hull is never upside down:
+ * straight right or left is 0, straight down is +90 going right, straight up is -90.
+ */
+export function subHeading(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if (!dx && !dy) return 0;
+  // Clockwise is positive. A right-facing bow dips with a positive turn; a mirrored, left-facing bow dips with a negative one.
+  return ((Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI) * (dx >= 0 ? 1 : -1);
+}
+/** The sub's centre sits exactly on its course line; the turn is applied about that centre. */
+const subTransform = (p: { x: number; y: number }, rot = 0) => `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg)`;
+/** The heading each sub is drawn at: it swings toward a new course over a moment instead of snapping (a recall, a turn for home). */
+const subRot = new Map<string, number>();
+function easedRot(id: string, want: number, snap = false): number {
+  const have = subRot.get(id);
+  const next = have === undefined || snap || Math.abs(want - have) < 0.3 ? want : have + (want - have) * 0.14;
+  subRot.set(id, next);
+  return next;
+}
 
 // ---------------- Tapping a submarine: its mission card ----------------
 /** March whose card is open (tap a moving sub to open it, tap anywhere else to close it). */
@@ -796,9 +853,12 @@ function animate(tNow: number) {
     const m = s.marches.find((x) => x.id === el.dataset.march); if (!m) continue;
     const p = subPlan(s, m, now);
     if (el.dataset.kind !== p.sub) { el.dataset.kind = p.sub; el.className = `sea-sub ${p.sub}`; el.querySelector('img')!.src = sprite(SUBS[p.sub].key); }
+    // Turning for home mirrors the hull: the heading carries straight over, so only a real change of course swings.
+    const mirrored = el.classList.contains('left') !== p.left;
     el.classList.toggle('flip', p.flip);
+    el.classList.toggle('left', p.left);
     el.classList.toggle('sel', el.dataset.march === subPop);
-    el.style.transform = subTransform(p);
+    el.style.transform = subTransform(p, easedRot(m.id, p.rot, mirrored));
   }
   updateSubPop(vp, s, now);
 
@@ -1037,7 +1097,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
 
   const plans = s.marches.map((m) => subPlan(s, m, s.now));
   const routes = plans.map((p) => `<line x1="${p.from.x.toFixed(0)}" y1="${p.from.y.toFixed(0)}" x2="${p.to.x.toFixed(0)}" y2="${p.to.y.toFixed(0)}" class="${p.out ? 'out' : 'back'}"/>`).join('');
-  const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${p.flip ? ' flip' : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p)}"><span class="sub-hit" aria-hidden="true"></span><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
+  const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${p.flip ? ' flip' : ''}${p.left ? ' left' : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p, subRot.get(p.id) ?? easedRot(p.id, p.rot, true))}"><span class="sub-hit" aria-hidden="true"></span><i class="sub-wake" aria-hidden="true"></i><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
   const popMarch = subPop ? s.marches.find((m) => m.id === subPop && m.returnAt > s.now) : undefined;
   if (subPop && !popMarch) subPop = null;
 
@@ -1054,7 +1114,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / cam.z).toFixed(3)}">
       ${terrainHtml()}
       <svg class="sea-floor" viewBox="0 0 ${size} ${size}" aria-hidden="true">${deadZone(size)}</svg>
-      ${staged}${selPin}${objects}
+      ${staged}${selPin}${pingHtml()}${objects}
       ${layer('sea-dark')}
       ${ringsSvg(size)}
       <svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}</svg>
@@ -1117,6 +1177,25 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
   const pts = new Map<number, { x: number; y: number }>();
   let moved = 0, pinch = 0;
 
+  // Drag: the map follows the finger one screen pixel for one screen pixel at every zoom (the camera offset is in
+  // screen pixels, so no zoom factor is involved). Moves are applied once per frame, and a flick keeps gliding.
+  let dirty = false, mid: { x: number; y: number } | null = null;
+  const vel = { x: 0, y: 0, t: 0 };
+  const flush = () => { if (dirty) { dirty = false; applyCam(); } };
+  const queue = () => { if (!dirty) { dirty = true; requestAnimationFrame(flush); } };
+  const glide = (t: number) => {
+    if (!inertia) return;
+    const dt = Math.min(48, t - inertia.t); inertia.t = t;
+    const bx = cam.x + inertia.vx * dt, by = cam.y + inertia.vy * dt;
+    cam.x = bx; cam.y = by; applyCam();
+    // An edge stops the glide on that axis.
+    if (Math.abs(cam.x - bx) > 0.5) inertia.vx = 0;
+    if (Math.abs(cam.y - by) > 0.5) inertia.vy = 0;
+    const k = Math.exp(-dt / GLIDE_MS); inertia.vx *= k; inertia.vy *= k;
+    if (Math.hypot(inertia.vx, inertia.vy) < 0.02) { inertia = null; return; }
+    requestAnimationFrame(glide);
+  };
+
   root.addEventListener('pointerdown', (e) => {
     const vp = (e.target as HTMLElement).closest<HTMLElement>('.seamap');
     if (!vp || ui(e.target as HTMLElement)) return;
@@ -1124,35 +1203,54 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
     // A tap on a sub opens its card: it never starts a drag or aims the beam.
     if ((e.target as HTMLElement).closest('.sea-sub')) { e.stopPropagation(); return; }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    tween = null; // a touch takes the camera back from any glide
+    tween = null; inertia = null; // a touch takes the camera back from any glide
+    vel.x = vel.y = 0; vel.t = performance.now(); pinch = 0; mid = null;
     vp.classList.add('dragging');
   });
   window.addEventListener('pointermove', (e) => {
     const prev = pts.get(e.pointerId); if (!prev) return;
     const vp = viewport(); if (!vp) return;
     if (pts.size === 1) {
-      cam.x += e.clientX - prev.x; cam.y += e.clientY - prev.y;
-      moved += Math.abs(e.clientX - prev.x) + Math.abs(e.clientY - prev.y);
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y, now = performance.now(), dt = Math.max(1, now - vel.t);
+      cam.x += dx; cam.y += dy;
+      // Recent speed in px/ms, smoothed, for the glide after release.
+      const w = Math.min(1, dt / 60); vel.x += (dx / dt - vel.x) * w; vel.y += (dy / dt - vel.y) * w; vel.t = now;
+      moved += Math.abs(dx) + Math.abs(dy);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      applyCam();
+      queue();
     } else if (pts.size === 2) {
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const [a, b] = [...pts.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y), r = vp.getBoundingClientRect();
-      if (pinch) zoomAt(d / pinch, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
-      pinch = d; moved += 10;
+      const d = Math.hypot(a.x - b.x, a.y - b.y), r = vp.getBoundingClientRect(), m = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+      // Two fingers zoom about their midpoint and carry the map with it, so pinching and panning work together.
+      if (mid) { cam.x += m.x - mid.x; cam.y += m.y - mid.y; }
+      if (pinch) zoomAt(d / pinch, m.x, m.y); else queue();
+      pinch = d; mid = m; moved += 10;
     }
   });
   const end = (e: PointerEvent) => {
-    pts.delete(e.pointerId); pinch = 0;
-    if (!pts.size) viewport()?.classList.remove('dragging');
+    const had = pts.size, was = pts.delete(e.pointerId); pinch = 0; mid = null;
+    if (!was) return;
+    // Lifting one of two fingers hands the drag to the other without a jump or a fling.
+    const idle = performance.now() - vel.t; // a finger that stopped before lifting does not fling the map
+    vel.t = performance.now(); if (had > 1) vel.x = vel.y = 0;
+    if (!pts.size) {
+      viewport()?.classList.remove('dragging');
+      flush();
+      const speed = Math.hypot(vel.x, vel.y);
+      if (had === 1 && e.type === 'pointerup' && speed > 0.15 && idle < 90 && !reducedMotion()) {
+        const cap = Math.min(1, 4 / speed);
+        inertia = { vx: vel.x * cap, vy: vel.y * cap, t: performance.now() };
+        requestAnimationFrame(glide);
+      }
+    }
   };
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
 
   root.addEventListener('wheel', (e) => {
     const vp = (e.target as HTMLElement).closest<HTMLElement>('.seamap'); if (!vp || ui(e.target as HTMLElement)) return;
-    e.preventDefault(); tween = null;
+    e.preventDefault(); tween = null; inertia = null;
     const r = vp.getBoundingClientRect();
     zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
@@ -1167,22 +1265,32 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
       // Coordinate jump: the chip opens the panel; Go / the Citadel shortcut glide there and let the app open the card.
       if (act === 'coord') {
         e.stopPropagation();
-        jump.open = !jump.open; jump.err = '';
+        jump.open = !jump.open; jump.err = ''; jump.note = '';
         if (jump.open) { const v = viewCoord(vp); jump.x = String(v.X); jump.y = String(v.Y); }
         syncJump(vp); return;
       }
       if (act === 'go' || act === 'jcit') {
         const X = act === 'jcit' ? GRID / 2 : Number(jump.x), Y = act === 'jcit' ? GRID / 2 : Number(jump.y);
-        const valid = (v: string, n: number) => /^\d{1,3}$/.test(v.trim()) && n >= 0 && n < GRID;
-        if (act === 'go' && !(valid(jump.x, X) && valid(jump.y, Y))) { e.stopPropagation(); jump.err = `Enter X and Y from 0 to ${GRID - 1}.`; syncJump(vp); return; }
-        jump.open = false; jump.err = '';
-        locateCoord(X, Y);
+        if (act === 'go') {
+          const bad = jumpError();
+          if (bad) { e.stopPropagation(); jump.err = bad; jump.note = ''; syncJump(vp); return; }
+        }
+        jump.open = false; jump.err = ''; jump.note = '';
+        locateCoord(X, Y); pingCoord(X, Y);
         const cit = X === GRID / 2 && Y === GRID / 2 ? citadelTile(state()) : undefined;
         ctrl.dataset.act = 'seltile'; ctrl.dataset.v = cit ? cit.id : `spot:${X},${Y}`;
         return;
       }
       e.stopPropagation();
       if (act === 'hint') { hintOff = true; try { globalThis.localStorage?.setItem(HINT_KEY, '1'); } catch { /* private mode: closed for this visit only */ } ctrl.closest('.sea-hint')?.remove(); return; }
+      if (act === 'jcopy') {
+        // Copies what is typed when it is a valid coordinate, else the centre of the view.
+        const c = jumpError() ? viewCoord(vp) : { X: Number(jump.x), Y: Number(jump.y) }, text = coordText(c);
+        jump.err = '';
+        const done = (ok: boolean) => { jump.note = ok ? `Copied ${text}. Paste it in chat.` : `Copy this: ${text}`; const v = viewport(); if (v && jump.open) syncJump(v); };
+        try { void navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch { done(false); }
+        return;
+      }
       if (act === 'jhome') { jump.open = false; const h = tilePos(homeTile(state().world)); camTo(h.x, h.y, Math.max(cam.z, TACT_Z)); syncJump(vp); return; }
       const c = probePos(vp);
       if (act === 'home') { const h = tilePos(homeTile(state().world)); camTo(h.x, h.y, Math.max(cam.z, STRAT_Z + 0.2)); }
@@ -1260,6 +1368,9 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
   // Coordinate jump fields: digits only, kept here across re-renders; Enter goes.
   root.addEventListener('input', (e) => {
     const f = e.target as HTMLInputElement, k = f.dataset?.jump as 'x' | 'y' | undefined; if (!k) return;
+    // A pasted pair ("45, 62", "X 45 Y 62") fills both fields.
+    const both = parseCoords(f.value);
+    if (both) { jump.x = String(both.X).slice(0, 3); jump.y = String(both.Y).slice(0, 3); jump.err = ''; const vp = viewport(); if (vp) { syncJump(vp); vp.querySelector<HTMLInputElement>('[data-jump="y"]')?.focus(); } return; }
     f.value = f.value.replace(/\D/g, '').slice(0, 3); jump[k] = f.value;
   });
   // Keyboard: Enter / Space on a focused sub opens its card; Escape closes it.

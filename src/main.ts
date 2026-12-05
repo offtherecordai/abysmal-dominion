@@ -34,7 +34,8 @@ import type { Board } from './core/social';
 import { tintWarmEmoji } from './ui/html';
 import type { GearSlot } from './data/heroes';
 import { kcAuto, kcFold, kcReplay, kcSelect, kcStep, mountKillCam } from './ui/killcam';
-import { bindSeaMap, locateCoord, locateIntel, locateMonster, locateNode, mountSeaMap, refreshSeaMap, revealArrival } from './ui/seamap';
+import { inGrid } from './ui/coords';
+import { bindSeaMap, locateCoord, pingCoord, locateIntel, locateMonster, locateNode, mountSeaMap, refreshSeaMap, revealArrival } from './ui/seamap';
 import { citadelTile } from './core/citadel';
 import { GRID, tilePos, toCoord } from './core/mapgeo';
 import { homeTile } from './core/world';
@@ -277,6 +278,7 @@ function render() {
   const city = ui.tab === 'base' ? app.querySelector<HTMLElement>('.city') : null;
   const sheetEl = city && ui.sheet ? app.querySelector<HTMLElement>('.bsheet') : null;
   if (city && sheetEl) city.style.setProperty('--sheet-h', `${sheetEl.offsetHeight}px`);
+  if (city) applyCityZoom(city);
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => {
     const m = scrollMemo.get(el.dataset.keep!);
     if (el.dataset.keep === 'city') {
@@ -302,6 +304,52 @@ function render() {
   mountSeaMap(state);
   mountKillCam(state);
 }
+
+// ---- Dominion city zoom: pinch or wheel. The painting's size follows --cz (styles.css); 1 is the standard view. ----
+const CITY_ZOOM_MIN = 0.45, CITY_ZOOM_MAX = 1.6, CITY_ZOOM_KEY = 'ad.city.zoom';
+const CITY_ART_RATIO = 2816 / 1536;
+let cityZoom = (() => { try { const v = Number(localStorage.getItem(CITY_ZOOM_KEY)); return v >= CITY_ZOOM_MIN && v <= CITY_ZOOM_MAX ? v : 1; } catch { return 1; } })();
+/** The furthest the city may zoom out on this screen: never so far that the painting is narrower than the view. */
+function cityZoomFloor(city: HTMLElement): number {
+  const base = Math.max(1.12 * city.clientHeight, 0.546 * city.clientWidth);
+  return Math.min(1, Math.max(CITY_ZOOM_MIN, city.clientWidth / (base * CITY_ART_RATIO)));
+}
+function applyCityZoom(city: HTMLElement) {
+  cityZoom = Math.min(CITY_ZOOM_MAX, Math.max(cityZoomFloor(city), cityZoom));
+  city.style.setProperty('--cz', cityZoom.toFixed(4));
+}
+/** Zoom the city so the point of the painting under (px, py) (view coordinates) stays under it. */
+function zoomCity(city: HTMLElement, z: number, px: number, py: number) {
+  const stage = city.querySelector<HTMLElement>('.stage'); if (!stage) return;
+  const fx = (city.scrollLeft + px - stage.offsetLeft) / stage.offsetWidth, fy = (city.scrollTop + py - stage.offsetTop) / stage.offsetHeight;
+  cityZoom = z; applyCityZoom(city);
+  city.scrollLeft = stage.offsetLeft + fx * stage.offsetWidth - px; city.scrollTop = stage.offsetTop + fy * stage.offsetHeight - py;
+  scrollMemo.set('city', { l: city.scrollLeft, t: city.scrollTop });
+  try { localStorage.setItem(CITY_ZOOM_KEY, cityZoom.toFixed(3)); } catch { /* private mode: kept for this visit */ }
+}
+app.addEventListener('wheel', (ev) => {
+  const city = (ev.target as HTMLElement).closest<HTMLElement>('.city'); if (!city) return;
+  ev.preventDefault();
+  const r = city.getBoundingClientRect();
+  zoomCity(city, cityZoom * Math.exp(-ev.deltaY * 0.0015), ev.clientX - r.left, ev.clientY - r.top);
+}, { passive: false });
+// Two fingers: zoom about their midpoint and carry the view with it. One finger still pans natively.
+let cityPinch: { d: number; x: number; y: number } | null = null;
+const pinchOf = (ev: TouchEvent, city: HTMLElement) => { const a = ev.touches[0], b = ev.touches[1], r = city.getBoundingClientRect(); return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - r.left, y: (a.clientY + b.clientY) / 2 - r.top }; };
+app.addEventListener('touchstart', (ev) => {
+  const city = (ev.target as HTMLElement).closest<HTMLElement>('.city');
+  cityPinch = city && ev.touches.length === 2 ? pinchOf(ev, city) : null;
+}, { passive: true });
+app.addEventListener('touchmove', (ev) => {
+  const city = (ev.target as HTMLElement).closest<HTMLElement>('.city');
+  if (!city || !cityPinch || ev.touches.length !== 2) return;
+  if (ev.cancelable) ev.preventDefault();
+  const now = pinchOf(ev, city);
+  city.scrollLeft -= now.x - cityPinch.x; city.scrollTop -= now.y - cityPinch.y;
+  if (cityPinch.d > 0) zoomCity(city, cityZoom * (now.d / cityPinch.d), now.x, now.y);
+  cityPinch = now; cityDragged = true;
+}, { passive: false });
+app.addEventListener('touchend', (ev) => { if (ev.touches.length < 2) cityPinch = null; }, { passive: true });
 
 // Mouse drag pans the city view (touch already pans it natively); a drag never counts as a tap on a building.
 let cityPan: { x: number; y: number; l: number; t: number; el: HTMLElement } | null = null;
@@ -585,6 +633,8 @@ app.addEventListener('click', async (ev) => {
     case 'arena': battle(await exec('arena', Number(v))); break;
     case 'board': ui.board = v as Board; void refreshBoard(); break;
     case 'seltile': ui.selectedTile = v || null; if (v) ui.mapPanel = null; break;
+    // A coordinate tapped in chat, a dispatch or a report: open the Trench Map there and ping the spot.
+    case 'gocoord': { const [X, Y] = v.split(',').map(Number); if (!inGrid(X) || !inGrid(Y)) break; ui.modal = null; ui.queuesOpen = false; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = null; locateCoord(X, Y, false); pingCoord(X, Y); break; }
     case 'monster': await launch({ type: 'monster', id: v }); break;
     // Hostile acts go through the Ghost Veil check: a veiled Commander gets the shatter warning first.
     case 'attacktile': case 'scout': case 'raid': case 'scoutreal': case 'raidreal': await hostile(act, v); break;

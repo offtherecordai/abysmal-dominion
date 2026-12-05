@@ -3173,3 +3173,42 @@ body { margin: 0; padding: 0; }
 .city .stage.art::before { bottom: calc(100% - 1px); height: 24cqh; background-image: linear-gradient(180deg, #02061733 0%, #020617d9 55%, #020617 100%), var(--dome-art); background-position: center, center top; background-size: 100% 100%, 100% auto; }
 .city .stage.art::after { top: calc(100% - 1px); height: calc(66px + var(--sheet-h, 0px)); background-image: linear-gradient(0deg, #02061733 0%, #020617cc 60%, #020617 100%), var(--dome-art); background-position: center, center bottom; background-size: 100% 100%, 100% auto; }
 .city-screen, .city { background-color: #020617; }
+
+/* Coordinate search: helper line, copy button, the sonar ping on the spot jumped to, and coordinate links in text. */
+.sj-note { margin: 0; font-size: 11px; line-height: 1.35; color: #93c5fd; }
+.sj-quick .sj-copy { grid-column: 1 / -1; border-color: #38bdf888; background: #062447; color: #e0f2fe; }
+.sj-quick .sj-copy em { color: #7dd3fc; }
+.sj-quick .sj-copy + button { border-color: #a78bfa88; background: #1a1040; color: #ede9fe; } .sj-quick .sj-copy + button em { color: #c4b5fd; }
+.sj-quick .sj-copy + button + button { border-color: #2dd4bf88; background: #062a2a; color: #ccfbf1; } .sj-quick .sj-copy + button + button em { color: #5eead4; }
+.sea-cping { position: absolute; z-index: 6; width: 0; height: 0; pointer-events: none; animation: cpingOut 3.6s linear var(--age, 0ms) both; }
+.sea-cping i { position: absolute; left: 0; top: 0; width: 300px; height: 300px; border-radius: 50%; border: 7px solid #a5f3fc; box-shadow: 0 0 26px #22d3ee, inset 0 0 22px #22d3ee99; transform: translate(-50%, -50%) scale(0); opacity: 0; animation: cpingRing 1.2s ease-out var(--age, 0ms) 3 both; }
+.sea-cping i:nth-child(2) { animation-delay: calc(var(--age, 0ms) + .3s); border-color: #c4b5fd; }
+.sea-cping i:nth-child(3) { animation-delay: calc(var(--age, 0ms) + .6s); border-color: #38bdf8; }
+.sea-cping b { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; border: 4px solid #e0f2fe; background: radial-gradient(circle, #a5f3fc 0 30%, #22d3ee66 31% 100%); box-shadow: 0 0 14px #22d3ee; }
+@keyframes cpingRing { 0% { transform: translate(-50%, -50%) scale(.08); opacity: 1; } 70% { opacity: .85; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+@keyframes cpingOut { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sea-cping i { animation: none; opacity: .7; transform: translate(-50%, -50%) scale(.45); } .sea-cping i:nth-child(n+2) { display: none; } }
+.coord-link { display: inline; padding: 0 3px; margin: 0; border: 0; border-bottom: 1px dashed #67e8f9; border-radius: 3px; background: #0ea5e922; color: #67e8f9; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+.coord-link:active, .coord-link:focus-visible { background: #22d3ee44; outline: none; }
+
+/* Dominion city zoom (--cz, set on .city by main.ts: pinch or wheel). The painting scales with it; pins, pads and
+   the plasma canvas are placed in percentages of the painting, so they stay on their spots. When the painting is
+   shorter than the screen it sits in the middle, and the mirrored continuation above and below grows to fill the
+   rest, over the blurred backdrop: no bare gap at any zoom or scroll position. */
+.city { touch-action: pan-x pan-y; }
+.city .stage.art { --H: calc(max(112cqh, 54.6cqw) * var(--cz, 1)); --gap: calc((100cqh - var(--H)) / 2); height: var(--H); margin-top: max(24cqh, var(--gap)); margin-bottom: max(calc(66px + var(--sheet-h, 0px)), var(--gap)); }
+.city .stage.art::before { height: max(24cqh, var(--gap)); }
+.city .stage.art::after { height: max(calc(66px + var(--sheet-h, 0px)), var(--gap)); }
+
+/* The seabed's rim: stepped shelves fading into the abyss, drawn over the painting and under everything else. */
+.sea-rim { position: absolute; display: block; max-width: none; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+
+/* Marching subs point along their course (the turn is on .sea-sub itself, about its centre on the route line), so
+   the hit area, the selection ring and the wake all turn with the hull. A gentle bob keeps the hull on the line. */
+@keyframes seaBob { 50% { translate: 0 -2px; } }
+@keyframes seaBobFlip { 50% { translate: 0 -2px; } }
+.sea-sub .sub-wake { position: absolute; top: 46%; right: 82%; width: 62%; height: 20%; border-radius: 50%; pointer-events: none; opacity: .75; filter: blur(3px);
+  background: linear-gradient(270deg, #a5f3fccc 0%, #38bdf866 35%, #38bdf800 100%); transform-origin: 100% 50%; animation: subWake 1.6s ease-in-out infinite; }
+.sea-sub.left .sub-wake { right: auto; left: 82%; background: linear-gradient(90deg, #a5f3fccc 0%, #38bdf866 35%, #38bdf800 100%); transform-origin: 0 50%; }
+@keyframes subWake { 50% { transform: scaleX(.78); opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .sea-sub .sub-wake { animation: none; } }
