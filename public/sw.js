@@ -1,5 +1,5 @@
 // Offline shell: network-first for navigations, cache-first for hashed assets and sprites.
-const CACHE = 'abysmal-dominion-v13';
+const CACHE = 'abysmal-dominion-v14';
 // Install: store the page and the script and style files it names, so the very next launch works offline.
 const shell = async () => {
   const c = await caches.open(CACHE);
@@ -15,7 +15,7 @@ const shell = async () => {
     const css = await (await c.match(u))?.text().catch(() => '') ?? '';
     for (const m of css.matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g)) fonts.push(new URL(m[1], new URL(u, location.origin)).pathname);
   }
-  // The build's list of pictures the first screens need (vite.config.ts writes precache.json): icons, dome art, subs, portraits.
+  // The build's list of pictures the first screens need (vite.config.ts writes precache.json): icons, dome art, subs, portraits, and the ambient theme.
   const listed = await fetch('/precache.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
   const rest = [...new Set([...fonts, ...(Array.isArray(listed) ? listed : [])])].filter((u) => typeof u === 'string' && u.startsWith('/'));
   // A few at a time, and a missing file never fails the install.

@@ -29,6 +29,8 @@ function precacheList(): Plugin {
       try { files = walk('public/sprites', '/sprites').filter((u) => /\.(png|jpe?g|webp|svg)$/.test(u)).sort(); } catch { /* no sprites folder */ }
       // The Trench Map's low-detail seabed and rim (the sharp tiles are fetched as the player pans).
       try { files.push(...readdirSync('public/terrain').filter((f) => /^(lo\d+_\d+|rim)\.webp$/.test(f)).sort().map((f) => `/terrain/${f}`)); } catch { /* no terrain */ }
+      // The ambient theme, so music plays offline after the first visit.
+      try { files.push(...readdirSync('public/audio').filter((f) => /\.mp3$/.test(f)).map((f) => `/audio/${f}`)); } catch { /* no audio */ }
       // Code chunks loaded on demand (the battle scene): cached at install so they work offline from the first visit.
       for (const [name, chunk] of Object.entries(bundle)) if (chunk.type === 'chunk' && !chunk.isEntry) files.push(`/${name}`);
       this.emitFile({ type: 'asset', fileName: 'precache.json', source: JSON.stringify(files) });

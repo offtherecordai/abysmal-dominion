@@ -11,7 +11,7 @@ import { heroPortrait } from './art';
 import { veilModal, veilOverwriteModal, veilShatterModal } from './veil';
 import { breachModal, breachNoticeModal } from './breach';
 import { LANGS, READY_LANGS, getLang, t } from '../platform/i18n';
-import { audioPrefs } from '../platform/audio';
+import { musicOn } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
 import { esc, sprite } from './html';
 import * as Pf from '../core/profile';
@@ -45,10 +45,9 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'vanguard') body = lazyHtml('screens', (M) => M.vanguardModal(s));
   else if (m.kind === 'intro') body = `<div class="intro"><span class="intro-core" style="${artThumb('p_obelisk')}" aria-hidden="true"></span><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big intro-cta" data-act="closemodal">${t('intro.begin')}</button>${legalLinks('By playing you agree to our')}</div>`;
   else if (m.kind === 'settings') {
-    const a = audioPrefs();
     const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;
     body = `<h2>${t('settings.title')}</h2>${profileCard(s)}
-      ${tog('sfx', a.sfx, t('settings.sfx'))}${tog('music', a.music, t('settings.music'))}${tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
+      ${tog('music', musicOn(), t('settings.music'))}${tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
       <label class="toggle"><span><b>Commander name</b><small>${Pf.NAME_RULE}</small></span><input class="txt" data-input="f-rename" maxlength="${Pf.NAME_MAX}" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>
       ${((langs) => langs.length > 1 ? `<label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${langs.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>` : '')(ui.dev ? LANGS : LANGS.filter((l) => READY_LANGS.includes(l.id)))}
       ${ui.net ? `<label class="toggle"><span><b>Account recovery</b><small>Save a code so you can get this account back on a new phone or browser</small></span><button class="btn sm" data-act="recovery">Open</button></label>` : ''}

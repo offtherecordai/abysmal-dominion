@@ -23,7 +23,7 @@ import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { isRecruited, starUpCost } from './core/heroes';
 import * as P from './core/progress';
 import * as G from './core/veil';
-import { play, setAudio, unlockAudio, type Sfx } from './platform/audio';
+import { musicDebug, setMusic, unlockAudio } from './platform/audio';
 import { enableNotifications, schedule as scheduleNotifications } from './platform/notify';
 import { setLang, type Lang } from './platform/i18n';
 import { loadLiveOps, pendingMail } from './platform/liveops';
@@ -262,7 +262,7 @@ function badgeCounts() {
  */
 function popBreachNotice() {
   if (!state.breach.notice) { if (ui.modal?.kind === 'breachnotice') ui.modal = null; return; }
-  if (!ui.modal || ui.modal.kind === 'breach') { ui.modal = { kind: 'breachnotice' }; play('alarm'); }
+  if (!ui.modal || ui.modal.kind === 'breach') { ui.modal = { kind: 'breachnotice' }; }
 }
 
 /** When the offer pop-up last opened by itself: its Buy button ignores taps for a moment, so a tap meant for the button underneath cannot buy. */
@@ -502,7 +502,7 @@ async function hostile(act: string, v: string, shatter = false) {
       const [q, hs] = fleetArgs();
       const r = await net<Res>('ad_raid', { target: v, squad: q, hero: hs[0] ?? '', shatter });
       if (veilAsk(r?.result, act, v)) break;
-      if (r?.result?.ok) { toast('Raid launched — they have been warned'); ui.marchHeroes = []; play('alarm'); void loadTargets(); } else if (r) toast(r.result?.reason ?? 'Raid failed', true);
+      if (r?.result?.ok) { toast('Raid launched — they have been warned'); ui.marchHeroes = []; void loadTargets(); } else if (r) toast(r.result?.reason ?? 'Raid failed', true);
       break;
     }
   }
@@ -510,7 +510,7 @@ async function hostile(act: string, v: string, shatter = false) {
 const battle = (r: CommandResult) => {
   if (!r.ok) { toast(r.reason ?? 'Not possible', true); return; }
   const rep = state.reports[0];
-  if (rep?.scene && watchable(rep)) { seenReports.add(rep.id); showBattle(rep); } else { ui.modal = { kind: 'report' }; play(r.won ? 'win' : 'lose'); }
+  if (rep?.scene && watchable(rep)) { seenReports.add(rep.id); showBattle(rep); } else { ui.modal = { kind: 'report' }; }
   void exec('reportsread');
 };
 
@@ -565,7 +565,7 @@ const expFight = async () => {
   if (rep) { seenReports.add(rep.id); showBattle(rep, () => void expFight()); }
   void exec('reportsread');
 };
-const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { if (r.ok) play('coin'); toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${r.reason === 'insufficient_gems' ? 'not enough Crystals' : (r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok; };
+const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${r.reason === 'insufficient_gems' ? 'not enough Crystals' : (r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok; };
 
 /**
  * Actions that wait on the server (or start a battle): the tapped button is disabled and shows a spinner and this
@@ -677,8 +677,6 @@ async function handleClick(ev: MouseEvent) {
   unlockAudio();
   const act = el.dataset.act!;
   if (ui.tab === 'map' && SOFT_MAP_ACTS.has(act)) softMap = true;
-  const SFX: Record<string, Sfx> = { build: 'build', buildnew: 'build', research: 'build', train: 'build', claimquest: 'claim', chapterchest: 'complete', claimdaily: 'claim', dailymilestone: 'claim', claimlogin: 'claim', supply: 'claim', eventclaim: 'claim', claimidle: 'claim', claimcard: 'claim', passclaim: 'claim', beaconfree: 'claim' };
-  play(SFX[act] ?? 'click');
   switch (act) {
     case 'tab': if (v !== 'map') ui.relocating = false; if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'covenant') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
@@ -800,7 +798,7 @@ async function handleClick(ev: MouseEvent) {
     case 'recruit': {
       const r = await exec('recruit', v, Number(el.dataset.n ?? 1));
       const results = r.recruits ?? [];
-      if (results.length) { ui.modal = { kind: 'recruit', results }; play(results.some((x) => x.rarity === 'mythic') ? 'sparkle' : 'claim'); } else result(r);
+      if (results.length) { ui.modal = { kind: 'recruit', results }; } else result(r);
       break;
     }
     case 'beaconfree': if ((await exec('beaconfree')).ok) toast('Free Silver Key claimed'); break;
@@ -850,13 +848,13 @@ async function handleClick(ev: MouseEvent) {
       // Raising one over an active veil overwrites its timer: ask first.
       if (G.veiled(state) && G.veilCount(state, v) > 0 && !G.veilCooldown(state)) { ui.modal = { kind: 'veilconfirm', tier: v }; break; }
       const r = await exec('veiluse', v);
-      result(r, `${G.VEILS[v].name} raised`); if (r.ok) play('shield');
+      result(r, `${G.VEILS[v].name} raised`);
       break;
     }
     case 'veiloverwrite': {
       if (!G.isVeilTier(v)) break;
       const r = await exec('veiluse', v, true);
-      result(r, `${G.VEILS[v].name} raised: timer overwritten`); if (r.ok) play('shield');
+      result(r, `${G.VEILS[v].name} raised: timer overwritten`);
       ui.modal = { kind: 'veil' };
       break;
     }
@@ -987,8 +985,7 @@ app.addEventListener('input', (ev) => {
   if (kind === 'train') ui.trainCount[el.dataset.v!] = Number(el.value);
   if (kind === 'march') { ui.march[el.dataset.v as TroopClass] = Number(el.value); if (ui.tab === 'map') softMap = true; }
   if (kind === 'repair') ui.repairN = Number(el.value);
-  if (kind === 'sfx') setAudio({ sfx: (el as HTMLInputElement).checked });
-  if (kind === 'music') setAudio({ music: (el as HTMLInputElement).checked });
+  if (kind === 'music') setMusic((el as HTMLInputElement).checked);
   if (kind === 'notify') void enableNotifications((el as HTMLInputElement).checked).then((on) => { (el as HTMLInputElement).checked = on; if (!on) toast('Notifications are blocked in this browser', true); });
   if (kind === 'lang') { setLang(el.value as Lang); render(); }
   if (kind === 'f-rename') ui.forms.rename = el.value;
@@ -1014,7 +1011,7 @@ document.addEventListener('keydown', (ev) => {
   if (ui.sheet || ui.eng || ui.fleet || ui.selectedTile || ui.mapPanel) { ui.sheet = false; ui.eng = null; ui.fleet = null; ui.selectedTile = null; ui.mapPanel = null; render(); }
 });
 
-let last = performance.now(), lastWall = Date.now(), lastSave = 0, lastRender = 0, lastHeardLog = state.now, lastChatPoll = 0, lastTargetsPoll = 0;
+let last = performance.now(), lastWall = Date.now(), lastSave = 0, lastRender = 0, lastChatPoll = 0, lastTargetsPoll = 0;
 let renderOwed = false;
 function loop(now: number) {
   // A long gap means the tab was hidden or the device slept (frames stop while hidden): catch the game up by the
@@ -1030,13 +1027,6 @@ function loop(now: number) {
   watchNewReports();
   if (sync?.status === 'online' && ui.tab === 'covenant' && Date.now() - lastChatPoll > 5000) { lastChatPoll = Date.now(); void loadChat(); }
   if (sync?.status === 'online' && ui.tab === 'raids' && Date.now() - lastTargetsPoll > 30000) { lastTargetsPoll = Date.now(); void loadTargets(); }
-  for (let i = state.log.length - 1; i >= 0; i--) {
-    const l = state.log[i];
-    if (l.at <= lastHeardLog) continue;
-    if (/marching on your dome|Abyssal Surge hits|Cold Current/i.test(l.text)) play('alarm');
-    else if (/reached Lv|ready\.|Engineering complete|research complete/i.test(l.text)) play('complete');
-  }
-  lastHeardLog = state.log[0]?.at ?? lastHeardLog;
   const changed = prev !== state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
   const interacting = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT';
   // A re-render rebuilds the whole Trench Map. While the player is dragging or zooming it, that is a dropped
@@ -1126,7 +1116,7 @@ if (sync) void sync.start().then((ok) => {
   render();
 });
 
-if (DEV_TOOLS) (window as unknown as { ad: unknown }).ad = {
+if (DEV_TOOLS) (window as unknown as { ad: unknown }).ad = { music: musicDebug,
   get state() { return state; }, set state(s: GameState) { state = s; },
   render, ui, reset() { state = newGame(); render(); },
 };

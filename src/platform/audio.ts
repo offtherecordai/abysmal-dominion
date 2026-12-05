@@ -1,92 +1,124 @@
 /**
- * Procedural audio: every sound is synthesized with WebAudio, so the game ships no audio files.
- * Swap `play()` internals for sampled assets later without touching call sites.
+ * Music. The game has one piece of audio: the ambient theme (public/audio/theme.mp3, just under four minutes),
+ * looping without a seam everywhere outside battle. There are no sound effects.
+ *
+ *  - Browsers only allow audio after a user gesture, so nothing loads or plays until `unlockAudio()` is called from
+ *    the player's first tap.
+ *  - Entering a battle fades the theme out and pauses it where it is; leaving the battle resumes it from that spot.
+ *    It pauses the same way while the tab is hidden.
+ *  - Seamless loop: two players take turns. As one nears its end the other starts from the top, and the last
+ *    THEME_XFADE seconds cross-fade (equal power) into the first, so there is never a gap, a click or a restart.
+ *    The file streams from memory as compressed audio (a few MB), not as a decoded buffer (which would be ~80 MB).
+ *  - The file is fetched once and handed to the players as a blob, so it plays offline from the service worker's
+ *    cache (tools/theme-loop.py builds it; vite.config.ts lists it in precache.json).
  */
-export type Sfx = 'click' | 'build' | 'complete' | 'coin' | 'win' | 'lose' | 'alarm' | 'sparkle' | 'claim'
-  // Battle scene cues
-  | 'torpedo' | 'impact' | 'heavyhit' | 'shield' | 'turret' | 'roar' | 'wave' | 'ping' | 'klaxon' | 'vent' | 'burst';
+const SRC = `${import.meta.env.BASE_URL}audio/theme.mp3`;
+/** Seconds of the file's end that overlap its start when it loops (tools/theme-loop.py uses the same figure). */
+export const THEME_XFADE = 6;
+const PREF_KEY = 'abysmal-dominion.music';
+const VOLUME = 0.6, FADE = 0.8;
 
-const PREF_KEY = 'abysmal-dominion.audio';
-interface Prefs { sfx: boolean; music: boolean }
-let prefs: Prefs = { sfx: true, music: false };
-try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') }; } catch { /* private mode */ }
+let on = true;
+try { on = localStorage.getItem(PREF_KEY) !== '0'; } catch { /* private mode */ }
 
+interface Deck { el: HTMLAudioElement; gain: GainNode; live: boolean }
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let ambient: { stop: () => void } | null = null;
+let decks: Deck[] = [];
+let cur = 0;
+let state: 'idle' | 'loading' | 'playing' = 'idle';
+let inBattle = false;
+let pauseTimer: ReturnType<typeof setTimeout> | undefined;
 
-function ac(): AudioContext | null {
-  if (typeof window === 'undefined' || !('AudioContext' in window)) return null;
-  if (!ctx) { ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination); }
-  if (ctx.state === 'suspended') void ctx.resume();
-  return ctx;
+const wanted = () => on && !inBattle && (typeof document === 'undefined' || !document.hidden);
+const curve = (from: number, to: number) => Float32Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * (Math.PI / 2); return from < to ? Math.sin(a) : Math.cos(a); });
+/** Equal-power fade of one deck's gain over `sec` seconds. */
+function fade(d: Deck, from: number, to: number, sec: number) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  d.gain.gain.cancelScheduledValues(t);
+  if (sec <= 0.05) d.gain.gain.setValueAtTime(to, t); else d.gain.gain.setValueCurveAtTime(curve(from, to), t, sec);
+}
+function startDeck(i: number, fadeIn: number) {
+  const d = decks[i];
+  d.el.currentTime = 0; d.live = true;
+  fade(d, 0, 1, fadeIn);
+  void d.el.play().catch(() => undefined);
+}
+/** Called as the playing deck advances: hand over to the other deck across the last THEME_XFADE seconds. */
+function onTime(i: number) {
+  const d = decks[i];
+  if (i !== cur || !Number.isFinite(d.el.duration)) return;
+  const left = d.el.duration - d.el.currentTime;
+  if (left > THEME_XFADE) return;
+  cur = 1 - i;
+  fade(d, 1, 0, Math.max(0, left));
+  startDeck(cur, Math.max(0, left));
 }
 
-function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', vol = 0.25, glideTo?: number) {
-  const c = ac(); if (!c || !master) return;
-  const o = c.createOscillator(), g = c.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, c.currentTime + start);
-  if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, c.currentTime + start + dur);
-  g.gain.setValueAtTime(0.0001, c.currentTime + start);
-  g.gain.exponentialRampToValueAtTime(vol, c.currentTime + start + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + start + dur);
-  o.connect(g).connect(master); o.start(c.currentTime + start); o.stop(c.currentTime + start + dur + 0.05);
-}
-
-function noise(start: number, dur: number, vol = 0.15, cutoff = 900) {
-  const c = ac(); if (!c || !master) return;
-  const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate);
-  const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-  src.buffer = buf; f.type = 'lowpass'; f.frequency.value = cutoff;
-  g.gain.setValueAtTime(vol, c.currentTime + start); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + start + dur);
-  src.connect(f).connect(g).connect(master); src.start(c.currentTime + start);
-}
-
-export function play(sfx: Sfx) {
-  if (!prefs.sfx) return;
-  switch (sfx) {
-    case 'click': tone(660, 0, 0.05, 'triangle', 0.08); break;
-    case 'build': noise(0, 0.12, 0.12, 2400); tone(220, 0.02, 0.12, 'square', 0.06); tone(180, 0.14, 0.1, 'square', 0.05); break;
-    case 'complete': [523, 659, 784].forEach((f, i) => tone(f, i * 0.09, 0.25, 'triangle', 0.16)); break;
-    case 'claim': tone(880, 0, 0.08, 'triangle', 0.12); tone(1320, 0.07, 0.14, 'triangle', 0.1); break;
-    case 'coin': [988, 1319].forEach((f, i) => tone(f, i * 0.07, 0.3, 'square', 0.07)); break;
-    case 'win': [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.11, 0.35, 'sawtooth', 0.07)); break;
-    case 'lose': tone(330, 0, 0.5, 'sawtooth', 0.08, 110); noise(0, 0.4, 0.1, 400); break;
-    case 'alarm': for (let i = 0; i < 3; i++) tone(740, i * 0.3, 0.2, 'square', 0.08, 520); break;
-    case 'sparkle': for (let i = 0; i < 8; i++) tone(1200 + i * 180, i * 0.05, 0.18, 'sine', 0.07); break;
-    case 'torpedo': noise(0, 0.18, 0.07, 3200); tone(520, 0, 0.22, 'triangle', 0.05, 180); break;
-    case 'impact': noise(0, 0.22, 0.13, 520); tone(110, 0, 0.18, 'sine', 0.12, 55); break;
-    case 'heavyhit': noise(0, 0.5, 0.2, 380); tone(70, 0, 0.45, 'sawtooth', 0.1, 38); break;
-    case 'shield': tone(600, 0, 0.2, 'sine', 0.08, 1500); tone(900, 0.04, 0.16, 'triangle', 0.05, 1800); break;
-    case 'turret': for (let i = 0; i < 3; i++) { noise(i * 0.07, 0.06, 0.06, 2600); tone(300, i * 0.07, 0.06, 'square', 0.04); } break;
-    case 'roar': tone(80, 0, 0.9, 'sawtooth', 0.11, 42); tone(120, 0.05, 0.8, 'square', 0.04, 60); noise(0, 0.9, 0.08, 300); break;
-    case 'wave': tone(330, 0, 0.3, 'triangle', 0.1); tone(494, 0.18, 0.4, 'triangle', 0.1); break;
-    case 'ping': tone(1320, 0, 0.5, 'sine', 0.09); tone(1320, 0.55, 0.35, 'sine', 0.04); break;
-    case 'klaxon': for (let i = 0; i < 2; i++) tone(260, i * 0.42, 0.36, 'square', 0.06, 200); break;
-    case 'vent': noise(0, 0.9, 0.09, 1200); tone(160, 0, 0.8, 'sine', 0.05, 90); break;
-    case 'burst': [660, 990, 1320].forEach((f, i) => tone(f, i * 0.05, 0.25, 'sine', 0.07)); break;
+/** Fade to where the music should be: playing, or silent and paused in place. */
+function apply() {
+  if (!ctx || !master || state !== 'playing') return;
+  clearTimeout(pauseTimer);
+  if (wanted()) {
+    void ctx.resume();
+    for (const d of decks) if (d.live && d.el.paused) void d.el.play().catch(() => undefined);
+    const t = ctx.currentTime;
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(VOLUME, t + FADE);
+  } else {
+    const t = ctx.currentTime;
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + FADE);
+    // Pause the decks and the audio clock together, so the track (and any cross-fade under way) resumes exactly where it stopped.
+    pauseTimer = setTimeout(() => { if (wanted()) return; for (const d of decks) d.el.pause(); void ctx?.suspend(); }, FADE * 1000 + 60);
   }
 }
 
-/** Slow abyssal drone: filtered noise plus two detuned sub oscillators with an LFO swell. */
-function startAmbient() {
-  const c = ac(); if (!c || !master || ambient) return;
-  const out = c.createGain(); out.gain.value = 0.0001; out.connect(master);
-  out.gain.exponentialRampToValueAtTime(0.22, c.currentTime + 3);
-  const oscs = [55, 55.4, 82.4].map((f) => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(out); o.start(); return o; });
-  const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 0.08; lfo.connect(lg).connect(out.gain); lfo.start();
-  const buf = c.createBuffer(1, c.sampleRate * 4, c.sampleRate); const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const n = c.createBufferSource(); n.buffer = buf; n.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220; const ng = c.createGain(); ng.gain.value = 0.25;
-  n.connect(f).connect(ng).connect(out); n.start();
-  ambient = { stop: () => { out.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 1); setTimeout(() => { oscs.forEach((o) => o.stop()); lfo.stop(); n.stop(); out.disconnect(); }, 1200); } };
+/** Call from a user gesture (the first tap): loads the theme and starts the loop. Safe to call on every tap. */
+export function unlockAudio() {
+  if (!on || typeof window === 'undefined' || !('AudioContext' in window)) return;
+  if (state === 'playing') { if (wanted() && (ctx?.state === 'suspended' || decks.some((d) => d.live && d.el.paused))) apply(); return; }
+  if (state === 'loading') return;
+  state = 'loading';
+  ctx ??= new AudioContext();
+  void ctx.resume();
+  const c = ctx;
+  // Both players are created inside the gesture, which is what lets them start later without another tap.
+  const els = [new Audio(), new Audio()];
+  for (const el of els) { el.preload = 'auto'; el.loop = false; }
+  fetch(SRC).then((r) => { if (!r.ok) throw new Error('theme unavailable'); return r.blob(); }).then((blob) => {
+    const url = URL.createObjectURL(blob);
+    master = c.createGain(); master.gain.value = 0; master.connect(c.destination);
+    decks = els.map((el, i) => {
+      el.src = url;
+      const gain = c.createGain(); gain.gain.value = 0;
+      c.createMediaElementSource(el).connect(gain).connect(master!);
+      const d: Deck = { el, gain, live: false };
+      el.addEventListener('timeupdate', () => onTime(i));
+      el.addEventListener('ended', () => { d.live = false; if (i === cur) { cur = 1 - i; startDeck(cur, 0); } }); // safety net: never fall silent
+      return d;
+    });
+    cur = 0; state = 'playing';
+    startDeck(0, 0);
+    apply();
+  }).catch(() => { state = 'idle'; }); // offline before the first cache: the next tap tries again
 }
 
-export const audioPrefs = () => ({ ...prefs });
-export function setAudio(p: Partial<Prefs>) {
-  prefs = { ...prefs, ...p };
-  try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
-  if (prefs.music) startAmbient(); else { ambient?.stop(); ambient = null; }
+/** The battle scene opened (true) or closed (false). */
+export function setBattleAudio(active: boolean) { inBattle = active; apply(); }
+
+export const musicOn = () => on;
+/** The Settings toggle. Turning it on counts as the gesture that unlocks audio. */
+export function setMusic(v: boolean) {
+  on = v;
+  try { localStorage.setItem(PREF_KEY, v ? '1' : '0'); } catch { /* ignore */ }
+  if (v) unlockAudio();
+  apply();
 }
-/** Browsers only allow audio after a user gesture — call from the first click. */
-export function unlockAudio() { if (prefs.music) startAmbient(); }
+/** Playtest and tests: what the player is doing right now. */
+export const musicDebug = () => ({ state, on, inBattle, ctx: ctx?.state, master: master?.gain.value, cur, decks: decks.map((d) => ({ t: d.el.currentTime, paused: d.el.paused, live: d.live, gain: d.gain.gain.value, dur: d.el.duration })), seek: (t: number) => { decks[cur].el.currentTime = t; }, battle: setBattleAudio });
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', apply);
+  // The first tap or key press anywhere (not only on a button) unlocks audio.
+  for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+}

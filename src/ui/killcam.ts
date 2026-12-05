@@ -26,7 +26,6 @@ import { TROOPS, TROOP_CLASSES, squadSize, type Squad } from '../data/troops';
 import { fmtCompact, fmtNum } from '../core/format';
 import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
-import { play } from '../platform/audio';
 import { CLASS_COLOR, CLASS_ICON, heroPortrait, heroShort, subSvg } from './art';
 import { battleOpen, sceneOf } from './battlestate';
 import { esc } from './html';
@@ -234,7 +233,6 @@ function playCanvas(tl: KcTimeline, ev: KcEvent, token: number) {
   scene.play(spec, {
     launch: (n) => { if (token === kc.token) { kc.live.lit = n; sync(); } },
     impact: () => { if (token === kc.token) land(ev); },
-    sfx: (cue) => { if (token === kc.token && stage?.isConnected && !battleOpen()) play(cue); },
   });
   if (calm()) { scene.finish(); ended(token); } else sync();
 }

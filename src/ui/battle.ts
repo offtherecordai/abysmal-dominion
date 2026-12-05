@@ -23,7 +23,7 @@ import { TROOP_CLASSES, squadSize, type Squad, type TroopClass } from '../data/t
 import type { BattleMode, BattleScene, CombatReport } from '../core/reports';
 import type { SiegeLevel } from '../core/siege';
 import { fmtNum } from '../core/format';
-import { play, type Sfx } from '../platform/audio';
+import { setBattleAudio } from '../platform/audio';
 import { ARENA_BG, LIGHT_POOLS, arenaFx, arenaImage, arenaPainted, causticUrl, coolSprite, paintSeabed } from './arena';
 import { KRAKEN_ART, hasArt, heroPortrait, heroShort, monsterArt, subSvg } from './art';
 import { esc, sprite } from './html';
@@ -175,7 +175,6 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   let fx: Fx[] = [];
   const at = (t: number, run: () => void) => events.push({ at: t, run });
   const anim = (dur: number, step: (k: number) => void, end?: () => void) => fx.push({ t0: clock, dur, step, end });
-  const cue = (s: Sfx) => { if (alive) play(s); };
 
   // ---- Arena: the seabed behind the fight and the particle layer over it ----
   const bg = $('.bt-bg'), pfx = arenaFx($<HTMLCanvasElement>('.bt-fxc'));
@@ -271,8 +270,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
       if (!shieldBroken && frac <= 1 - SHIELD) {
         shieldBroken = true; root.querySelector('.bt-dome')?.classList.add('breached');
         if (!quiet) {
-          banner(outpost ? 'Defences down' : 'Barrier breached', 'violet'); cue('shield');
-          const dm = root.querySelector('.bt-dome');
+          banner(outpost ? 'Defences down' : 'Barrier breached', 'violet');           const dm = root.querySelector('.bt-dome');
           if (dm) { const p = pos(dm); pfx.ring(p.x, p.y, '#a5f3fc', p.w * 0.42, p.w * 0.98, 720, { w: 4 }); pfx.ring(p.x, p.y, '#a78bfa', p.w * 0.3, p.w * 0.86, 820, { w: 2.4, delay: 90 }); pfx.impact(p.x, p.y - p.h * 0.2, '#67e8f9', 1.5); }
         }
       }
@@ -281,12 +279,11 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
       if (lvl !== siegeLvl) {
         siegeLvl = lvl;
         const slot = root.querySelector('.bt-breach'); if (slot) slot.innerHTML = thermalBreach(lvl, 'bt-tb');
-        if (!quiet && lvl >= 2) cue('vent');
-      }
+              }
     }
     if (mode === 'boss') {
       const p = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
-      if (p !== phase) { phase = p; root.querySelector('.bt-boss')?.setAttribute('data-phase', String(p)); if (!quiet) { banner(p === 2 ? 'Phase 2 · Abyssal Beam' : 'Phase 3 · Frenzy', 'boss'); cue('roar'); } }
+      if (p !== phase) { phase = p; root.querySelector('.bt-boss')?.setAttribute('data-phase', String(p)); if (!quiet) { banner(p === 2 ? 'Phase 2 · Abyssal Beam' : 'Phase 3 · Frenzy', 'boss'); } }
     }
     if (mode === 'beacon') root.querySelectorAll<HTMLElement>('.bt-amb').forEach((a) => {
       const k = Number(a.dataset.k), gone = frac <= (2 - k) / 3 + 0.0001 && frac < 1;
@@ -302,7 +299,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     wave = w;
     root.querySelectorAll<HTMLElement>('.bt-wave').forEach((x) => x.classList.toggle('on', Number(x.dataset.w) === w));
     const l = root.querySelector('.bt-wavelbl'); if (l) l.textContent = `Wave ${w + 1}/${waves}`;
-    if (!quiet) { banner(sc.boss && w === waves - 1 ? `Boss wave · ${sc.name}` : `Wave ${w + 1} / ${waves}`, 'wave'); cue('wave'); }
+    if (!quiet) { banner(sc.boss && w === waves - 1 ? `Boss wave · ${sc.name}` : `Wave ${w + 1} / ${waves}`, 'wave'); }
   }
 
   // ---- Volleys per mode ----
@@ -314,15 +311,13 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     for (let k = 0; k < shots; k++) at(t + k * D * 0.05, () => {
       const s = shooters[k % shooters.length], tg = targets[k % targets.length];
       if (!s.isConnected || !tg.isConnected) return;
-      recoil(s, 1); if (k === 0) cue('torpedo');
-      shot(s, tg, burst ? COL.burst : COL.you, travel, {
+      recoil(s, 1);       shot(s, tg, burst ? COL.burst : COL.you, travel, {
         cls: burst ? 'burst' : '', arc: 14 + k * 6, edge: mode === 'siege' && !shieldBroken,
         onHit: () => {
           const p = pos(tg);
           if (mode === 'siege' && !shieldBroken) { const sh = root.querySelector<HTMLElement>('.bt-shield'); if (sh) shake(sh, 'bt-ripple'); }
           num(p.x, p.y - p.h * 0.25, dmg / shots, burst ? 'crit' : 'out');
-          shake(tg); if (k === 0) cue(mode === 'boss' ? 'heavyhit' : 'impact');
-        },
+          shake(tg);         },
       });
     });
   }
@@ -332,25 +327,24 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     const hitSub = (s: HTMLElement, v: number, cls = 'in') => { const p = pos(s); num(p.x + p.w * 0.12, p.y + p.h * 0.34, v, cls); shake(s); pfx.ring(p.x, p.y, COL.you, p.w * 0.3, p.w * 0.66, 320, { w: 2.2, sq: 0.5, a: 0.7 }); };
     if (mode === 'siege') {
       const turrets = [...root.querySelectorAll<HTMLElement>('.bt-turret')];
-      turrets.forEach((tu, k) => at(t + k * D * 0.06, () => { if (k === 0) cue('turret'); shot(tu, pick(k), COL.turret, D * 0.26, { cls: 'bolt', arc: 6, onHit: () => hitSub(pick(k), dmg / turrets.length) }); }));
+      turrets.forEach((tu, k) => at(t + k * D * 0.06, () => { shot(tu, pick(k), COL.turret, D * 0.26, { cls: 'bolt', arc: 6, onHit: () => hitSub(pick(k), dmg / turrets.length) }); }));
       return;
     }
     if (mode === 'boss') {
       const boss = root.querySelector<HTMLElement>('.bt-boss')!;
       if (phase === 1) { // Tentacle slam: one heavy blow across the whole fleet
         at(t, () => { boss.classList.remove('lunge'); void boss.offsetWidth; boss.classList.add('lunge'); });
-        at(t + D * 0.22, () => { cue('heavyhit'); shake(stage, 'bt-quake'); const s = subs(); s.forEach((u) => { const p = pos(u); hit(p.x, p.y, COL.boss, 1.6); }); s.forEach((u) => hitSub(u, dmg / s.length, 'in heavy')); });
+        at(t + D * 0.22, () => { shake(stage, 'bt-quake'); const s = subs(); s.forEach((u) => { const p = pos(u); hit(p.x, p.y, COL.boss, 1.6); }); s.forEach((u) => hitSub(u, dmg / s.length, 'in heavy')); });
       } else if (phase === 2) { // Abyssal beam sweeping the lane
         at(t, () => {
           const a = pos(boss), s = subs(); if (!s.length) return;
           const tg = pos(s[0]), beam = el('bt-beam', a.x - a.w * 0.2, a.y);
           const len = Math.hypot(a.x - a.w * 0.2 - tg.x, a.y - tg.y), ang = Math.atan2(tg.y - a.y, tg.x - (a.x - a.w * 0.2)) * (180 / Math.PI);
-          cue('shield');
-          anim(D * 0.4, (k) => { beam.style.width = `${len * Math.min(1, k * 2.2)}px`; beam.style.transform = `translateY(-50%) rotate(${ang + Math.sin(k * 6) * 6}deg)`; beam.style.opacity = `${k < 0.8 ? 1 : (1 - k) * 5}`; }, () => beam.remove());
+                    anim(D * 0.4, (k) => { beam.style.width = `${len * Math.min(1, k * 2.2)}px`; beam.style.transform = `translateY(-50%) rotate(${ang + Math.sin(k * 6) * 6}deg)`; beam.style.opacity = `${k < 0.8 ? 1 : (1 - k) * 5}`; }, () => beam.remove());
         });
-        at(t + D * 0.28, () => { cue('heavyhit'); shake(stage, 'bt-quake'); const s = subs(); s.forEach((u) => hitSub(u, dmg / s.length, 'in heavy')); });
+        at(t + D * 0.28, () => { shake(stage, 'bt-quake'); const s = subs(); s.forEach((u) => hitSub(u, dmg / s.length, 'in heavy')); });
       } else { // Frenzy: three quick strikes
-        for (let k = 0; k < 3; k++) at(t + k * D * 0.1, () => { boss.classList.remove('lunge'); void boss.offsetWidth; boss.classList.add('lunge'); shot(boss, pick(k), COL.boss, D * 0.14, { cls: 'heavy', onHit: () => { cue('impact'); hitSub(pick(k), dmg / 3, 'in heavy'); } }); });
+        for (let k = 0; k < 3; k++) at(t + k * D * 0.1, () => { boss.classList.remove('lunge'); void boss.offsetWidth; boss.classList.add('lunge'); shot(boss, pick(k), COL.boss, D * 0.14, { cls: 'heavy', onHit: () => { hitSub(pick(k), dmg / 3, 'in heavy'); } }); });
       }
       return;
     }
@@ -359,7 +353,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     for (let k = 0; k < shots; k++) at(t + k * D * 0.07, () => {
       const a = attackers[k % attackers.length]; if (!a.isConnected) return;
       a.classList.remove('lunge'); void a.offsetWidth; a.classList.add('lunge');
-      shot(a, pick(k), mode === 'beacon' ? COL.ambush : COL.foe, D * 0.24, { cls: 'bio', arc: 10, onHit: () => { if (k === 0) cue('impact'); hitSub(pick(k), dmg / shots); } });
+      shot(a, pick(k), mode === 'beacon' ? COL.ambush : COL.foe, D * 0.24, { cls: 'bio', arc: 10, onHit: () => { hitSub(pick(k), dmg / shots); } });
     });
   }
 
@@ -373,15 +367,14 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     for (let k = 0; k < 3; k++) pfx.ring(p.x, p.y, COL.you, 12, reach, 1500, { w: 1.6, sq: 0.52, a: 0.5, delay: k * 230 });
   });
   at(80, () => {
-    cue(mode === 'boss' ? 'roar' : mode === 'siege' ? 'klaxon' : mode === 'beacon' ? 'ping' : mode === 'expedition' ? 'wave' : 'torpedo');
-    banner(mode === 'boss' ? `${sc.name}` : mode === 'siege' ? (outpost ? 'Assault the outpost' : 'Breach the dome') : mode === 'beacon' ? 'Ambush! Defend the pod' : mode === 'expedition' ? `Wave 1 / ${waves}` : 'Engage', mode === 'boss' ? 'boss' : '');
+        banner(mode === 'boss' ? `${sc.name}` : mode === 'siege' ? (outpost ? 'Assault the outpost' : 'Breach the dome') : mode === 'beacon' ? 'Ambush! Defend the pod' : mode === 'expedition' ? `Wave 1 / ${waves}` : 'Engage', mode === 'boss' ? 'boss' : '');
   });
   for (let i = 1; i <= rounds.length; i++) {
     const rd = rounds[i - 1], dOut = squadSize(rd.defenderLosses) * HP_PER_SUB, dIn = squadSize(rd.attackerLosses) * HP_PER_SUB;
     const bursts = (b.bursts ?? []).filter((u) => u.round === i);
     const t0 = T;
     if (mode === 'expedition') { const w = waveOf(i); at(t0, () => setWave(w)); }
-    if (bursts.length) at(t0, () => { cue('burst'); bursts.forEach((u) => burstCallout(`✦ ${heroShort(u.hero)} · ${u.skill} +${u.pct}%`)); });
+    if (bursts.length) at(t0, () => { bursts.forEach((u) => burstCallout(`✦ ${heroShort(u.hero)} · ${u.skill} +${u.pct}%`)); });
     yourVolley(t0 + (bursts.length ? D * 0.12 : 0), dOut, bursts.length > 0, D);
     at(t0 + D * 0.42 + (bursts.length ? D * 0.12 : 0), () => { foeHp = hpAt(i, 'd'); setBars(); foeState(); });
     foeVolley(t0 + D * 0.5, dIn, D);
@@ -401,8 +394,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     root.querySelector('.bt-skip')?.setAttribute('disabled', '');
     root.classList.add(r.won ? 'won' : 'lost');
     if (r.won) root.querySelectorAll('.bt-foe:not(.bt-amb)').forEach((f) => f.classList.add('down'));
-    cue(r.won ? 'win' : 'lose');
-    const dealt = foeStart - foeHp, taken = youStart - youHp;
+        const dealt = foeStart - foeHp, taken = youStart - youHp;
     const subtitle = r.won
       ? { hunt: 'Leviathan slain', siege: outpost ? 'Outpost taken' : 'Dome breached', boss: 'Boss slain', expedition: 'Stage cleared', beacon: 'Beacon recovered' }[mode]
       : { hunt: 'The Leviathan escaped', siege: 'Assault repelled', boss: 'The boss holds the deep', expedition: 'The vanguard fell back', beacon: 'Beacon lost: still on the radar' }[mode];
@@ -439,7 +431,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   function stop() {
     if (!alive) return;
     alive = false; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); window.clearTimeout(relayout); root.remove();
-    if (scene.open?.root === root) scene.open = null;
+    if (scene.open?.root === root) { scene.open = null; setBattleAudio(false); }
     hooks.closed?.();
   }
   function onKey(e: KeyboardEvent) { if (e.key === 'Escape') { e.preventDefault(); if (!ended) finish(); else stop(); } }
@@ -457,6 +449,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   root.querySelector('.bt-speed')?.classList.toggle('fast', speed > 1);
   setBars(); foeState(true);
   scene.open = { root, stop };
+  setBattleAudio(true); // the ambient theme pauses for the fight and resumes when the scene closes
   raf = requestAnimationFrame(frame);
 }
 
