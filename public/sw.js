@@ -1,5 +1,5 @@
 // Offline shell: network-first for navigations, cache-first for hashed assets and sprites.
-const CACHE = 'abysmal-dominion-v12';
+const CACHE = 'abysmal-dominion-v13';
 // Install: store the page and the script and style files it names, so the very next launch works offline.
 const shell = async () => {
   const c = await caches.open(CACHE);
