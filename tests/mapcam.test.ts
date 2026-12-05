@@ -15,7 +15,11 @@ describe('Trench Map camera: one layer, no seams', () => {
     expect(map).toMatch(/class="sea-world"[^>]*transform:translate3d\(/);
     // seabed, rings and their labels, domes, pins, fog and routes all sit inside that one container
     const world = map.slice(map.indexOf('class="sea-world"'), map.indexOf('class="sea-mist"'));
-    for (const part of ['sea-terrain', 'sea-floor', 'sea-rings', 'sea-obj', 'sea-dark', 'sea-light', 'sea-routes']) expect(world, part).toContain(part);
+    for (const part of ['sea-terrain', 'sea-floor', 'sea-rings', 'sea-obj', 'sea-dark', 'sea-light']) expect(world, part).toContain(part);
+    // Screen-sized layers cost a phone graphics memory: with no fleet out and no Scan lit, the routes layer is left
+    // out and the glow layer is hidden.
+    expect(world).not.toContain('sea-routes');
+    expect(world).toMatch(/class="sea-light"[^>]*display:none/);
   });
 
   it('keeps the view centred when the zoom is pushed past its limits', () => {

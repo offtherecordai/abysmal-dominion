@@ -495,6 +495,8 @@ function hintHtml(): string {
 }
 /** Below this zoom the map switches to the strategic Trench World Map overview. */
 export const STRAT_Z = 0.3;
+/** Below this zoom the "Edge of the charted trench" labels grow longer than the gap between them: only the middle one per side shows. */
+const EDGE_FAR_Z = 0.55;
 /** Zoom a tap on a world-map pin glides in to (the close tactical view). */
 const TACT_Z = 0.55;
 
@@ -547,7 +549,7 @@ function applyCam() {
   // already has. Everything that depends on the zoom level (pin and label sizes, the strategic view, sharper
   // terrain tiles) restyles and repaints the whole map, so it waits until the zoom rests, or has moved a long way.
   const zooming = cam.z !== lastZ; lastZ = cam.z;
-  if (zooming && detail.z && Math.max(cam.z / detail.z, detail.z / cam.z) < DETAIL_DRIFT) {
+  if (zooming && detail.z && (cam.z >= detail.z ? cam.z / detail.z < DETAIL_DRIFT : detail.z / cam.z < ZOOM_OUT_DRIFT)) {
     if (!vp.classList.contains('zooming')) vp.classList.add('zooming');
     clearTimeout(detail.timer);
     detail.timer = setTimeout(settleZoom, ZOOM_REST_MS);
@@ -562,6 +564,12 @@ let lastZ = 0;
 const ZOOM_REST_MS = 130;
 /** Past this much zoom change since the last restyle, pins are resized mid-gesture so they never look far off. */
 const DETAIL_DRIFT = 1.7;
+/**
+ * Zooming out, the layer is redrawn sooner. Mid-gesture it stays at the resolution of the zoom it started at while
+ * more of the map comes into view: graphics memory grows with the square of the drift, and past about 1.5× a phone
+ * ran out of it (blank tiles across the map and the HUD).
+ */
+const ZOOM_OUT_DRIFT = 1.2;
 /** The zoom-dependent styling to write into freshly built map HTML: what is on screen now, not a half-finished pinch. */
 const detailZ = () => detail.z || cam.z;
 function applyDetail(vp: HTMLElement, world: HTMLElement) {
@@ -569,6 +577,7 @@ function applyDetail(vp: HTMLElement, world: HTMLElement) {
   detail.z = cam.z;
   world.style.setProperty('--iz', (1 / cam.z).toFixed(3));
   vp.classList.toggle('strategic', cam.z < STRAT_Z);
+  vp.classList.toggle('edge-far', cam.z < EDGE_FAR_Z);
   vp.classList.remove('zooming');
   syncTerrain(vp, cam);
 }
@@ -921,7 +930,8 @@ function animate(tNow: number) {
   if (dark && key !== lastKey) {
     lastKey = key;
     drawDark(dark, lit);
-    if (glow) drawGlow(glow, lit);
+    // The glow layer is empty unless a Scan is lit: hidden, it holds no graphics memory and the map needs no blending pass.
+    if (glow) { drawGlow(glow, lit); glow.style.display = lit ? '' : 'none'; }
     // Show what the lit circle holds right now; everything else drops back into the dark.
     for (const o of objs) lightObj(o, !!lit && lit.a > 0.3 && inCircle(lit.x, lit.y, o.x, o.y, lit.r));
   }
@@ -1152,23 +1162,23 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   }).join('');
   // The darkness reaches one cell past every edge of the world, so no strip of seabed ever shows unlit.
   const span = (f.n + 2) * FOG, px = Math.round(span * RES);
-  const layer = (cls: string) => `<canvas class="${cls}" width="${px}" height="${px}" style="left:${-FOG}px;top:${-FOG}px;width:${span}px;height:${span}px" aria-hidden="true"></canvas>`;
+  const layer = (cls: string, shown = true) => `<canvas class="${cls}" width="${px}" height="${px}" style="left:${-FOG}px;top:${-FOG}px;width:${span}px;height:${span}px${shown ? '' : ';display:none'}" aria-hidden="true"></canvas>`;
 
-  const worldHtml = () => `<div class="sea-edge" aria-hidden="true">${['n', 's', 'w', 'e'].map((side) => [8, 29, 50, 71, 92].map((at) => `<b class="${side}" style="--at:${at}%">Edge of the charted trench</b>`).join('')).join('')}</div>
+  const worldHtml = () => `<div class="sea-edge" aria-hidden="true">${['n', 's', 'w', 'e'].map((side) => [8, 29, 50, 71, 92].map((at) => `<b class="${side}${at === 50 ? ' c' : ''}" style="--at:${at}%">Edge of the charted trench</b>`).join('')).join('')}</div>
       ${terrainHtml()}
       <svg class="sea-floor" viewBox="0 0 ${size} ${size}" aria-hidden="true">${deadZone(size)}</svg>
       ${staged}${selPin}${pingHtml()}${objects}
       ${layer('sea-dark')}
       ${ringsSvg(size)}
-      <svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}</svg>
-      ${layer('sea-light')}
+      ${routes ? `<svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}</svg>` : ''}
+      ${layer('sea-light', beam.on)}
       ${subs}
       ${beam.on ? scanZoneHtml() : ''}`;
 
-  return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
+  return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detailZ() < EDGE_FAR_Z ? ' edge-far' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
     <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">${o.soft ? `${selPin}${o.selectedTile && !spot ? `<button class="sea-obj sel" data-v="${esc(o.selectedTile)}"></button>` : ''}` : worldHtml()}
     </div>
-    ${o.storm ? '<div class="sea-storm" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>' : ''}<div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div><div class="sea-topfade" aria-hidden="true"></div>
+    ${o.storm ? '<div class="sea-storm" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>' : ''}<div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div>
     <div class="sea-snow" aria-hidden="true">${snow}</div>
     ${popMarch ? subPopHtml(s, popMarch, s.now) : ''}
     ${hintHtml()}
