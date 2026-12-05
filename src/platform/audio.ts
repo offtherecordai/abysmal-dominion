@@ -2,7 +2,9 @@
  * Procedural audio: every sound is synthesized with WebAudio, so the game ships no audio files.
  * Swap `play()` internals for sampled assets later without touching call sites.
  */
-export type Sfx = 'click' | 'build' | 'complete' | 'coin' | 'win' | 'lose' | 'alarm' | 'sparkle' | 'claim';
+export type Sfx = 'click' | 'build' | 'complete' | 'coin' | 'win' | 'lose' | 'alarm' | 'sparkle' | 'claim'
+  // Battle scene cues
+  | 'torpedo' | 'impact' | 'heavyhit' | 'shield' | 'turret' | 'roar' | 'wave' | 'ping' | 'klaxon' | 'vent' | 'burst';
 
 const PREF_KEY = 'abysmal-dominion.audio';
 interface Prefs { sfx: boolean; music: boolean }
@@ -53,6 +55,17 @@ export function play(sfx: Sfx) {
     case 'lose': tone(330, 0, 0.5, 'sawtooth', 0.08, 110); noise(0, 0.4, 0.1, 400); break;
     case 'alarm': for (let i = 0; i < 3; i++) tone(740, i * 0.3, 0.2, 'square', 0.08, 520); break;
     case 'sparkle': for (let i = 0; i < 8; i++) tone(1200 + i * 180, i * 0.05, 0.18, 'sine', 0.07); break;
+    case 'torpedo': noise(0, 0.18, 0.07, 3200); tone(520, 0, 0.22, 'triangle', 0.05, 180); break;
+    case 'impact': noise(0, 0.22, 0.13, 520); tone(110, 0, 0.18, 'sine', 0.12, 55); break;
+    case 'heavyhit': noise(0, 0.5, 0.2, 380); tone(70, 0, 0.45, 'sawtooth', 0.1, 38); break;
+    case 'shield': tone(600, 0, 0.2, 'sine', 0.08, 1500); tone(900, 0.04, 0.16, 'triangle', 0.05, 1800); break;
+    case 'turret': for (let i = 0; i < 3; i++) { noise(i * 0.07, 0.06, 0.06, 2600); tone(300, i * 0.07, 0.06, 'square', 0.04); } break;
+    case 'roar': tone(80, 0, 0.9, 'sawtooth', 0.11, 42); tone(120, 0.05, 0.8, 'square', 0.04, 60); noise(0, 0.9, 0.08, 300); break;
+    case 'wave': tone(330, 0, 0.3, 'triangle', 0.1); tone(494, 0.18, 0.4, 'triangle', 0.1); break;
+    case 'ping': tone(1320, 0, 0.5, 'sine', 0.09); tone(1320, 0.55, 0.35, 'sine', 0.04); break;
+    case 'klaxon': for (let i = 0; i < 2; i++) tone(260, i * 0.42, 0.36, 'square', 0.06, 200); break;
+    case 'vent': noise(0, 0.9, 0.09, 1200); tone(160, 0, 0.8, 'sine', 0.05, 90); break;
+    case 'burst': [660, 990, 1320].forEach((f, i) => tone(f, i * 0.05, 0.25, 'sine', 0.07)); break;
   }
 }
 

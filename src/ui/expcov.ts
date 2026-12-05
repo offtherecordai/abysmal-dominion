@@ -18,11 +18,13 @@ import type { GameState } from '../core/state';
 import { CLASS_COLOR, RARITY_COLOR, hasArt, heroPortrait, heroShort, subSvg } from './art';
 import { marchComposer, type ComposerUi } from './command';
 import { CRY, esc, sprite } from './html';
+import { reignStrip } from './citadel';
+import { crownIcon } from './icons';
 import { chips } from './views';
 
 export const SECTOR_SIZE = 10;
 export const sectorOf = (stage: number) => Math.floor((Math.max(1, stage) - 1) / SECTOR_SIZE) + 1;
-const SECTOR_NAME = ['Kelp Shelf', 'Vent Fields', 'Brine Abyss', 'Glyph Canyons', 'Drowned Colonnades', 'Ember Rift', 'Hadal Shelf', 'Sanctum Deep'];
+const SECTOR_NAME = ['Kelp Shelf', 'Vent Fields', 'Brine Abyss', 'Glyph Canyons', 'Drowned Colonnades', 'Ember Rift', 'Hadal Shelf', 'Citadel Deep'];
 const depthM = (stage: number) => 180 + stage * 42;
 
 // ---------------- Expedition ----------------
@@ -101,7 +103,7 @@ export function playbackModal(_s: GameState, r: CombatReport, round: number, spe
 
 // ---------------- Covenant ----------------
 export type CovTab = 'assist' | 'doctrines' | 'rallies' | 'members' | 'rankings';
-export interface CovUi extends ComposerUi { covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null; forms: { alliName: string; alliTag: string } }
+export interface CovUi extends ComposerUi { covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null; forms: { covName: string; covTag: string } }
 /** A doctrine's icon inside the card's medallion: the painted icon once delivered, else the line icon. */
 const docIcon = (d: { id: string; icon: string }) => {
   const art = `doctrines/${d.id}.png`;
@@ -116,7 +118,7 @@ function joinScreen(s: GameState, ui: CovUi): string {
   return `<div class="cv-join"><p class="sub">Covenant members assist each other's timers, level shared Doctrines together and rally on Trench Krakens.</p>
     <div class="cv-list">${cards}</div>
     <div class="cv-found"><h3>Found your own · ${CRY}${FOUND_COST_GEMS}</h3>
-      <div class="row-flex"><input class="txt grow" data-input="f-alliname" maxlength="24" placeholder="Covenant name" value="${esc(ui.forms.alliName)}"><input class="txt cv-tag" data-input="f-allitag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.alliTag)}">
+      <div class="row-flex"><input class="txt grow" data-input="f-covname" maxlength="24" placeholder="Covenant name" value="${esc(ui.forms.covName)}"><input class="txt cv-tag" data-input="f-covtag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.covTag)}">
       <button class="btn" data-act="covfound" ${s.gems >= FOUND_COST_GEMS ? '' : 'disabled'}>Found</button></div></div></div>`;
 }
 
@@ -173,7 +175,7 @@ function ralliesTab(s: GameState, ui: CovUi): string {
 function membersTab(s: GameState): string {
   const you = A.totalPower(s);
   const list = [{ id: 'you', name: `${s.commander} (you)`, role: s.covenant.founded ? 'R5' : 'R2', power: you, online: true }, ...C.covMembers(s, you)].sort((a, b) => (a.role === b.role ? b.power - a.power : a.role < b.role ? 1 : -1));
-  return `<div class="cv-members">${list.map((m) => `<div class="cv-mem${m.id === 'you' ? ' you' : ''}"><span class="cv-role r-${m.role}">${m.role}</span><span class="grow"><b>${esc(m.name)}</b></span><span class="cv-pow">${fmtNum(m.power)}</span><i class="cv-on${m.online ? ' on' : ''}" title="${m.online ? 'Online' : 'Offline'}"></i></div>`).join('')}</div>`;
+  return `<div class="cv-members">${list.map((m) => `<div class="cv-mem${m.id === 'you' ? ' you' : ''}"><span class="cv-role r-${m.role}">${m.role}</span><span class="grow"><b>${esc(m.name)}</b>${m.role === 'R5' && s.citadel?.reign?.covenant === 'player' ? `<em class="cv-lord">${crownIcon}Lord Abyss</em>` : ''}</span><span class="cv-pow">${fmtNum(m.power)}</span><i class="cv-on${m.online ? ' on' : ''}" title="${m.online ? 'Online' : 'Offline'}"></i></div>`).join('')}</div>`;
 }
 
 export function covenantScreen(s: GameState, ui: CovUi, rankings: string): string {
@@ -189,7 +191,7 @@ export function covenantScreen(s: GameState, ui: CovUi, rankings: string): strin
     <header class="cv-head" style="--cc:${c.color}"><button class="hs2-back" data-act="tab" data-v="base" aria-label="Back">«</button><div class="cv-badge">${esc(c.tag)}</div>
       <div class="grow"><h2>${esc(c.name)}</h2><p class="sub">${members} members · Honor ${fmtNum(c.honor)} · ${C.donationsLeft(s)} donations · ${C.assistsLeft(s)} assists left</p></div>
       <button class="btn sm ghost" data-act="covleave">Leave</button></header>
-    <nav class="cv-tabs">${tabs.map(([t, l]) => `<button class="${ui.covTab === t ? 'on' : ''}" data-act="covtab" data-v="${t}">${l}${badge(t)}</button>`).join('')}</nav>
+    ${reignStrip(s)}<nav class="cv-tabs">${tabs.map(([t, l]) => `<button class="${ui.covTab === t ? 'on' : ''}" data-act="covtab" data-v="${t}">${l}${badge(t)}</button>`).join('')}</nav>
     <div class="cv-body" data-keep="pane">${body}</div></section>`;
 }
 export const covBonusLine = (s: GameState) => DOCTRINES.filter((d) => E.covenantBonus(s, d.id)).map((d) => `+${E.covenantBonus(s, d.id)}% ${d.effect}`).join(' · ');

@@ -2,7 +2,7 @@
  * Fleet command on the Trench Map: the march composer (up to 3 heroes plus a submarine composition),
  * resource node sheets for gathering, and readable combat reports.
  */
-import { HEROES, HERO_BY_ID } from '../data/heroes';
+import { HEROES } from '../data/heroes';
 import { RESOURCES } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, squadCargo, squadSize, type Squad } from '../data/troops';
 import * as A from '../core/actions';
@@ -13,9 +13,11 @@ import { NODE_NAME, NODE_RES, gatherRate, nodeById, nodeMarch, nodeTile, type Re
 import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
 import { travelSeconds } from '../core/world';
-import { CLASS_COLOR, RARITY_COLOR, heroPortrait, heroShort, nodeSvg, subSvg } from './art';
+import { CLASS_COLOR, RARITY_COLOR, heroPortrait, nodeSvg, subSvg } from './art';
 import { esc } from './html';
 import { chips } from './views';
+import { watchable } from './battle';
+import { hangarHtml, kcFolded, killCamHtml, timelineHtml } from './killcam';
 
 export interface ComposerUi { march: Squad; marchHeroes: string[] }
 export interface ComposerOpts {
@@ -102,7 +104,7 @@ export function nodeList(s: GameState): string {
 }
 
 // ---------------- Combat reports ----------------
-const KIND_ICON: Record<string, string> = { hunt: '🎯', rally: '🐙', assault: '⚔', intel: '📡', expedition: '🧭', raid: '🗡', bounty: '🎯', arena: '🏟', gather: '⛏', defense: '🛡' };
+const KIND_ICON: Record<string, string> = { hunt: '🎯', rally: '🐙', assault: '⚔', intel: '📡', expedition: '🧭', raid: '🗡', bounty: '🎯', arena: '🏟', gather: '⛏', defense: '⚓' };
 const ago = (s: GameState, at: number) => { const m = Math.floor((s.now - at) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
 
 export function reportsList(s: GameState): string {
@@ -113,28 +115,26 @@ export function reportsList(s: GameState): string {
       <span class="rp-res">${r.won ? 'WIN' : 'LOSS'}</span></button>`).join('') || '<p class="meta">No battles yet. Hunt a Leviathan or push the Expedition.</p>'}</div></div>`;
 }
 
-/** One battle, readably: the verdict, both fleets class by class, hero skill bursts, each round and the spoils. */
+/**
+ * The Battle Log for one battle: the verdict, the Kill Cam with its fleet status and target gauge, the Hangar Bay, the
+ * Tactical Timeline (tap a row to replay it), then the ledger of both fleets and the spoils.
+ */
 export function reportView(s: GameState, r: CombatReport): string {
   const b = r.battle;
   const fleetRow = (label: string, start: Squad, end: Squad, dmg?: Squad, lost?: Squad) => TROOP_CLASSES.filter((c) => (start[c] ?? 0) > 0).map((c) => `<tr style="--sc:${CLASS_COLOR[c]}"><td>${subSvg(c, 'rv-sub')}<span>${esc(TROOPS[c].short)}</span></td><td>${fmtNum(start[c])}</td><td>${fmtNum(end[c] ?? 0)}</td>${dmg ? `<td class="dm">${dmg[c] ? fmtNum(dmg[c]) : '–'}</td><td class="ls">${lost?.[c] ? fmtNum(lost[c]) : '–'}</td>` : `<td class="ls">${fmtNum(Math.max(0, start[c] - (end[c] ?? 0)))}</td><td></td>`}</tr>`).join('') || `<tr><td colspan="5" class="meta">${label}: none</td></tr>`;
-  const startA = squadSize(b.attackerStart) || 1, startD = squadSize(b.defenderStart) || 1;
-  const rounds = b.rounds.map((x) => {
-    const burst = (b.bursts ?? []).filter((u) => u.round === x.round);
-    return `<div class="rv-round"><b>R${x.round}</b><span class="rv-bars"><i class="a" style="width:${((squadSize(x.attackerLeft) / startA) * 100).toFixed(0)}%"></i><i class="d" style="width:${((squadSize(x.defenderLeft) / startD) * 100).toFixed(0)}%"></i></span>
-      <small>−${fmtNum(squadSize(x.attackerLosses))} / −${fmtNum(squadSize(x.defenderLosses))}${burst.length ? ' · ✹' : ''}</small></div>`;
-  }).join('');
-  const heroes = (b.heroes ?? []).filter((id) => HERO_BY_ID[id]).map((id, i) => `<span class="rv-hero">${heroPortrait(id, 'rv-img')}<small>${i === 0 ? 'Lead' : 'Support'}</small></span>`).join('');
-  const bursts = (b.bursts ?? []).map((u) => `<li><b>R${u.round}</b> ${esc(heroShort(u.hero))} · ${esc(u.skill)} <em>+${u.pct}% damage</em></li>`).join('');
   const dmgN = squadSize(r.damaged), lostN = squadSize(r.lost);
+  const watch = watchable(r) ? `<button class="kc-watch" data-act="watchbattle" data-v="${r.id}">▶ Full battle</button>` : '';
+  const ledger = kcFolded('ledger');
   return `<div class="rv ${r.won ? 'win' : 'loss'}">
-    <div class="rv-banner"><b>${r.won ? 'VICTORY' : 'DEFEAT'}</b><span>${esc(r.title)}</span><small>${ago(s, r.at)} · ${b.rounds.length} rounds${r.allies ? ` · ${r.allies} covenant allies` : ''}</small></div>
-    <div class="rv-power"><span><small>Your fleet</small><b>${fmtNum(b.attackerPower)}</b></span><i>vs</i><span><small>Enemy</small><b>${fmtNum(b.defenderPower)}</b></span></div>
-    ${heroes ? `<div class="rv-heroes">${heroes}</div>` : ''}
-    <table class="rv-table"><thead><tr><th>Your subs</th><th>Sent</th><th>Afloat</th><th>Damaged</th><th>Lost</th></tr></thead><tbody>${fleetRow('Your subs', b.attackerStart, b.attackerEnd, r.damaged, r.lost)}</tbody></table>
-    <table class="rv-table enemy"><thead><tr><th>Enemy</th><th>Start</th><th>Left</th><th>Sunk</th><th></th></tr></thead><tbody>${fleetRow('Enemy', b.defenderStart, b.defenderEnd)}</tbody></table>
+    <div class="rv-banner"><em>Battle Log</em><b>${r.won ? 'VICTORY' : 'DEFEAT'}</b><span>${esc(r.title)}</span><small>${ago(s, r.at)} · ${b.rounds.length} rounds${r.allies ? ` · ${r.allies} Covenant allies` : ''}</small></div>
+    ${killCamHtml(r, watch)}
+    ${hangarHtml(r)}
+    ${timelineHtml(r)}
     <div class="rv-note">${r.noLosses ? 'Expedition battles are simulations: no subs are lost.' : dmgN || lostN ? `${dmgN ? `<b>${fmtNum(dmgN)}</b> damaged subs docked at the Trench Medbay for repair. ` : ''}${lostN ? `<b>${fmtNum(lostN)}</b> sank (Medbay full or hull breached).` : ''} ${dmgN ? '<button class="btn sm" data-act="openmedbay">Open Medbay</button>' : ''}` : 'No subs damaged.'}</div>
-    ${bursts ? `<h3>Hero skills</h3><ul class="rv-bursts">${bursts}</ul>` : ''}
-    <h3>Round by round</h3><div class="rv-rounds">${rounds}</div>
+    <section class="kc-sec${ledger ? ' shut' : ''}"><button class="kc-sech" data-act="kcfold" data-v="ledger" aria-expanded="${!ledger}"><b>Fleet Ledger</b><small>${fmtNum(b.attackerPower)} vs ${fmtNum(b.defenderPower)} power</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      ${ledger ? '' : `<div class="rv-power"><span><small>Your fleet</small><b>${fmtNum(b.attackerPower)}</b></span><i>vs</i><span><small>Enemy</small><b>${fmtNum(b.defenderPower)}</b></span></div>
+      <table class="rv-table"><thead><tr><th>Your subs</th><th>Sent</th><th>Afloat</th><th>Damaged</th><th>Lost</th></tr></thead><tbody>${fleetRow('Your subs', b.attackerStart, b.attackerEnd, r.damaged, r.lost)}</tbody></table>
+      <table class="rv-table enemy"><thead><tr><th>Enemy</th><th>Start</th><th>Left</th><th>Sunk</th><th></th></tr></thead><tbody>${fleetRow('Enemy', b.defenderStart, b.defenderEnd)}</tbody></table>`}</section>
     ${r.loot.length ? `<h3>Spoils</h3>${chips(r.loot)}` : ''}
     <button class="linkbtn mt" data-act="reports">‹ All reports</button></div>`;
 }

@@ -30,7 +30,7 @@ The settlement lives inside a pressurised glass-and-brass dome. It grows and cha
 |---|---|---|---|
 | 1 | Lv 1–5 | **Salvage Bathysphere**: riveted iron, patched glass, amber lamps | Obelisk, Furnace, Habitat, Barracks + 4 open plots |
 | 2 | Lv 6–10 | **Pressurized Brass Habitat**: ribbed frame, twin airlocks, lantern ring | Research Archive, Relic Beacon, Vault + 3 plots |
-| 3 | Lv 11–15 | **Sunken Vault Sanctuary**: temple ruins, stone walkways, submersible berth | Ancient Temple Arch, Brass Submersible Dock, Alliance Hall + 3 plots |
+| 3 | Lv 11–15 | **Sunken Vault Sanctuary**: temple ruins, stone walkways, submersible berth | Ancient Temple Arch, Brass Submersible Dock, Sonar Radar Array + 3 plots |
 | 4 | Lv 16–20 | **Orichalcum Spire Citadel**: concentric geodesic domes, mirror arrays | Thermal Mirror Array + 3 plots |
 | 5 | Lv 21–30+ | **Sovereign Abyssal Metropolis**: golden palace dome with spires | 4 plots, prestige look on the world map |
 
@@ -54,18 +54,32 @@ The settlement lives inside a pressurised glass-and-brass dome. It grows and cha
 | **Stamina** | `core/economy.ts` | 120 cap (+VIP), 1 per 3 minutes, so it fills in about 6h. That brings players back 3–4×/day. Spent on Leviathans, Trench Kraken rallies and bounties. |
 | **Red dots** | `core/progress.ts` `badges()` | Every tab shows a count for claimable quests, milestones, login, free chests, key pulls, ascensions, card claims and arena attempts. |
 | **Quests** | `data/content.ts` | 10 story chapters, each with lore and a chapter chest. A narrated intro on first launch. 7 daily quests feeding a 5-step activity track, and a 7-day login streak that resets after a missed day. Free supply drop every 4h. |
-| **Events** | `data/content.ts` `SERVER_EVENTS` | Trench Kill Event, Alliance Mobilization and Sanctum Throne Clash rotate with tiered point rewards. 8h and 24h bounty boards rotate on their windows. |
+| **Events** | `data/content.ts` `SERVER_EVENTS` | Trench Kill Event, Covenant Mobilization and Trench Conquest rotate with tiered point rewards. The monthly Battle Of The Abyss has its own card (see below). 8h and 24h bounty boards rotate on their windows. |
 | **Expedition** | `core/actions.ts` | Endless multi-stage Trench Expedition with a boss every 5 stages and first-clear rewards. Idle loot accrues from the deepest stage (12h cap; VIP 4 auto-collects). |
-| **World map** | `core/world.ts`, `core/tick.ts` | Leviathan hunts, Trench Kraken rallies (4 simulated allies join, loot is shared), vent/ruin capture and the Sanctum. |
+| **World map** | `core/world.ts`, `core/tick.ts` | Leviathan hunts, Trench Kraken rallies (4 simulated allies join, loot is shared), vent/ruin capture, and The Sunken Citadel at (150, 150) on the 300 × 300 grid (see below). |
 | **Heroes** | `data/heroes.ts`, `core/heroes.ts` | 9 heroes (3 Rare, 3 Epic, 3 Mythic). Silver and Gold Relic Keys with published odds and pity (Epic every 10 silver pulls, Mythic by 30 gold pulls). 5★ shard ascension, two skills each (manuals), 4 Relic Gear slots (see Relic Gear). |
-| **PvP raids** | `core/pvp.ts` | Scout rival commanders (10 nearest by Obelisk level), raid for 50% of their lootable stock, limited by carry capacity. Targets refill over 6h. Incoming raids give a 15-minute warning and fight your home garrison, with the Habitat adding a wall bonus. Losing costs 25% of resources above the Vault-protected amount and raises a 30-minute emergency shield. New players get 3 days of peace, which ends when they attack. Crystal and paid dome shields. Random or targeted relocation. Casualties beyond the infirmary cap die. |
-| **Social** | `core/social.ts`, `core/actions.ts` | Global Power / Obelisk Level / Arena leaderboards against 40 simulated rivals, with the gap to the next rank shown. Arena runs 5 attempts a day. Alliance Help cuts timers by max(1 min, 1%) per help. |
+| **PvP raids** | `core/pvp.ts` | Scout rival commanders (10 nearest by Obelisk level), raid for 50% of their lootable stock, limited by carry capacity. Targets refill over 6h. Incoming raids give a 15-minute warning and fight your home garrison, with the Habitat adding a wall bonus. Losing costs 25% of resources above the Vault-protected amount and raises a 30-minute Emergency Ghost Veil. A defense lost with no Ghost Veil up also lights a Thermal Breach (see Thermal Breach below). New players start under a 3-day Newcomer Ghost Veil. Ghost Veils in six durations take a dome out of PvP (see Ghost Veil below). Random or targeted relocation. Casualties beyond the infirmary cap die. |
+| **Social** | `core/social.ts`, `core/actions.ts` | Global Power / Obelisk Level / Arena leaderboards against 40 simulated rivals, with the gap to the next rank shown. Arena runs 5 attempts a day. Covenant Help cuts timers by max(1 min, 1%) per help. |
 
 Also: 21 research topics across three branches (archive levels up to 7), and troop tiers T1–T6.
 
 ![Quests with red dots](docs/readme/quests.png)
 
 ![PvP raids, story intro and settings](docs/readme/pvp.png)
+
+## The Trench World Map, The Sunken Citadel and the Battle Of The Abyss
+
+| System | Where | What it does |
+|---|---|---|
+| **300 × 300 grid** | `core/mapgeo.ts`, `ui/seamap.ts` | The world is a coordinate grid, X 0–299 and Y 0–299 (one coordinate is ten world units). A chip under the top bar reads out the (X, Y) and depth ring at the centre of the view while you pan and zoom; tapping it opens the coordinate jump (X, Y, Go, and shortcuts to the Citadel and your dome). |
+| **Seabed terrain** | `ui/terrain.ts`, `public/terrain/`, `tools/trench-terrain.py` | One painted ocean floor anchored to world coordinates: a shelf of fine blue sediment, its cliff rim and the open trench south-west of the starting dome at (51, 244), rippled sand across the rest of the grid. It pans and zooms with the map; domes, labels, routes and controls are drawn over it. See Trench Map terrain below. |
+| **Depth rings** | `core/mapgeo.ts`, `core/spawns.ts`, `core/gather.ts` | Three rings radiate from (150, 150). **Outer Shelf**: lower-level monsters, starter nodes, new-commander territory. **Mid-Trench**: mid-level nodes and elite packs. **Abysmal Core**: high-yield nodes, top-tier bosses and the Dead Zone. Monsters and node levels are seeded by ring. |
+| **The Sunken Citadel** | `core/citadel.ts`, `ui/citadel.ts` | The oversized fortress at (150, 150), venting a plasma vortex. Round it lies the **Dead Zone**: flat, barren seabed where Covenants teleport their domes to stage sieges and rallies. The inner core ring blocks teleports. Tapping the Citadel opens its drawer: controlling Covenant, reigning Lord Abyss, buffs and the battle countdown. |
+| **Dome teleport** | `core/citadel.ts` `teleportDome` | Tap open seabed (or jump to a coordinate) and teleport your dome there. A staging jump onto the Dead Zone costs 60 Crystals; anywhere else costs 1,500. Random relocation stays at 200. |
+| **Battle Of The Abyss** | `core/citadel.ts`, `core/reign.ts` | Monthly, server-wide, six hours long (the first opens a week in; the day before is the Muster). Covenants rally, attack and defend; every second a Covenant occupies the Citadel adds to its total. The longest total occupation wins and its leader is crowned **Lord Abyss**, shown on their profile, their dome's nameplate and the Citadel banner. |
+| **Reign rewards** | `core/reign.ts` | Until the next battle: +5% production for every commander (Abyssal Tithe); +10% attack, +10% hull HP, +10% march speed and +15% gathering for the reigning Covenant; the Citadel's vent income for the holder; a daily Citadel Tribute for every member, with a crown's share for Lord Abyss. |
+
+Player groups are called **Covenants** everywhere in the game. A few save and server field names (`world.alliances`, `world.playerAlliance`, `state.alliance`, the `ad_alliance_*` RPCs and the `alliance` chat channel id) keep their old spelling so existing saves and the deployed game server keep working; nothing a player sees uses them.
 
 ## Platform (`src/platform/`)
 
@@ -76,7 +90,7 @@ Also: 21 research topics across three branches (archive levels up to 7), and tro
   - offer value targets, and pop-up caps (it can only tighten them)
   - per-event point multipliers, such as double-points weekends
   - a message-of-the-day banner
-  - compensation mail, which can carry only low-risk grants: Crystals, resources, keys, stamina, speed-ups and shields
+  - compensation mail, which can carry only low-risk grants: Crystals, resources, keys, stamina, speed-ups and Ghost Veils
 - **i18n (`i18n.ts`):** string table with English, Spanish, Portuguese and German for the UI chrome, chosen automatically from the browser language. Most panel text is still English; move strings into the table to localize the rest.
 - **Settings (⚙ in the top bar):** sound, music, notifications, language and install. Animations are turned off under `prefers-reduced-motion`.
 
@@ -88,7 +102,7 @@ Optional online mode backed by a [Nakama](https://heroiclabs.com/nakama/) server
 - **Validated input:** every action's arguments are type- and range-checked, so tampered requests are refused.
 - **Receipt-verified purchases:** real-money purchases are checked through Nakama's Apple/Google validation. Receipts are single-use.
 - **Real leaderboards:** global Power and Obelisk rankings across all players.
-- **Multiplayer:** scout and raid real players (the defender is warned ahead), found or join alliances, and chat in world and alliance channels. Chat has a profanity filter, rate limits, report and block buttons, and admin mutes.
+- **Multiplayer:** scout and raid real players (the defender is warned ahead), found or join Covenants, and chat in world and Covenant channels. Chat has a profanity filter, rate limits, report and block buttons, and admin mutes.
 - **Offline fallback:** actions apply instantly and queue while the server is unreachable. Recruits and battles wait for the server's result.
 
 ```bash
@@ -142,6 +156,100 @@ node tools/chroma-key.mjs <file|dir> <outdir> [--tolerance 10] [--opaque 235] [-
 
 ![Chroma key before/after](docs/readme/chroma-key.png)
 
+## Battle arena
+
+Every fight (solo hunt, dome siege, rally boss, Expedition stage, Distress Beacon) plays out over a deep-sea floor.
+
+- **Painted backdrop (optional):** add a portrait painting at `public/images/battle_arena_bg.png` and every battle uses it, scaled to cover the screen. No code change is needed; the game looks for the file once per session.
+- **Drawn fallback:** without that file, `src/ui/arena.ts` paints the seabed on a canvas each battle: silt and sand ripples, trench fissures, rock outcrops, sunken ruins (colonnades, steps, fallen column drums, a broken arch), dim coral and caustic light pools. Caustic light, motes and bubbles drift over either backdrop.
+- **Effects:** torpedo wakes, muzzle flashes, shockwaves, sparks and bubbles are particles on a second canvas, stepped by the battle clock so `1x` / `2x` apply to them. Damage numbers, banners and hero call-outs stay DOM text above them.
+- **Palette:** cyan, electric blue, emerald and violet only. Three older sprites that carry warm colours (the rival dome, the vent outpost and the Sentinel) are recoloured for the arena at load (`WARM_ART` in `src/ui/battle.ts`); the files themselves are untouched.
+
+## Battle Log and Kill Cam (`src/ui/killcam.ts`, `src/ui/killcamfx.ts`)
+
+Every combat report opens as a Battle Log: the verdict, the Kill Cam replay viewer with your fleet's status on its left and the target's gauge on its right, the Hangar Bay, the Tactical Timeline, then the fleet ledger and spoils. Tapping a timeline row replays that moment in the viewer.
+
+- **Timeline:** `timelineOf(report)` derives the rows from the battle the core already resolved (nothing new is saved): the sonar contact, then per round each hero skill, the torpedo volley and the enemy's counter-attack (or the Defense Matrix when it does no damage). Each row carries both gauges before and after, so the screen can show any moment.
+- **State:** one store in `killcam.ts` holds the bound battle, the selected row, the playback status (`idle`, `loading`, `playing`, `ended`), the source on screen (`canvas` or `video`), a request token and the live gauge values. The log's markup is a function of that store. Selecting a row patches the open log in place instead of re-rendering the app, and the viewer's canvas and `<video>` live in one persistent element that is moved back into the markup after every app render, so a clip is never restarted or blanked.
+- **Drawn clips:** `killcamfx.ts` draws each moment on a canvas as a top-down tactical read-out: a wireframe trench, the lead sub and escorts, and a wireframe target (Kraken, Leviathan, pack, dome or rival fleet). Reduced motion shows each clip's last frame.
+- **Filmed clips (optional):** list `.mp4` or `.webm` files in `public/killcam/clips.json` and they play in place of the drawn clip. Keys are `<model>.<kind>`, most specific first: `kraken.volley.kill`, then `kraken.volley`, then `*.volley`. Models: `kraken`, `beast`, `pack`, `dome`, `fleet`. Kinds: `contact`, `skill`, `volley`, `counter`. A value is a file name inside `public/killcam/`, or `{ "src": "kraken_volley.mp4", "impact": 1.4 }` where `impact` is the second the hit lands (the gauges move then; default 55% of the clip). A missing, broken or slow file falls back to the drawn clip.
+
+## Ghost Veil (`src/core/veil.ts`, `src/ui/veil.ts`, `src/ui/veilfx.ts`)
+
+The Ghost Veil is the game's only dome protection: a spectral dome that takes a Home Dome out of PvP. Nothing in the game is called a shield.
+
+| Part | Where | What it does |
+|---|---|---|
+| **Six tiers** | `core/veil.ts` `VEILS`, `monetization/catalog.ts` | 2-Hour, 8-Hour, 24-Hour and 3-Day Ghost Veils cost 120 / 400 / 1,000 / 2,500 Crystals. The 7-Day comes in the **Weekly Fortress Pack** ($9.99) and the 30-Day in the **Monthly Sovereign Pack** ($29.99). Purchases, quest chests and mail (`{ "type": "veil", "tier": "24h", "amount": 1 }`) go to the inventory, `state.veils`. Every commander starts with one 8-Hour Ghost Veil. |
+| **One timer** | `state.pvp.veilUntil`, `veilKind`, `veilCooldownUntil` | `useVeil` raises a veil from the inventory. A new veil replaces the one that is up (the timer is overwritten, not extended), so the client asks first. New commanders start under a 3-day Newcomer Ghost Veil; a lost defense raises a 30-minute Emergency Ghost Veil. |
+| **Incoming lock** | `core/pvp.ts`, `core/realpvp.ts`, `core/actions.ts` | A veiled dome cannot be scouted, raided or rallied against. A fleet already on its way bounces on arrival with the log entry `Target Dome Protected by Ghost Veil`: no battle, no losses, no loot. Rival strongholds on the map raise veils of their own (`rivalVeilUntil`). |
+| **Outgoing lock** | `veilGate`, `shatterVeil` | Under a veil you can hunt trench monsters, answer Stranded Pod beacons, gather, capture vents and ruins, and sail in Covenant Hunts. Scouting or attacking another commander, or marching on The Sunken Citadel, is refused with `VEIL_CONFIRM` until the command carries the go-ahead flag; the client shows the shatter warning, and going ahead breaks the veil and starts a 15-minute cooldown. The gate is the last check, so the warning only appears for an action that would otherwise succeed. The game server applies the same rules (`shatter: true` on `ad_scout` and `ad_raid`). |
+| **Screens** | `ui/veil.ts` | The HUD buff chip (head of the alert rail on the Dominion and Trench Map, with a glyph on the avatar everywhere), the inventory with its six silver-bulkhead item cards, the overwrite and shatter prompts, the status card in the dome popup and the Raids screen, and the store shelf. Countdowns read `HH:MM:SS`, or `DDd HHh` beyond a day, and tick through `[data-veil]`. |
+| **Map dome** | `ui/veilfx.ts`, `.gv-*` in `ui/styles.css` | A hexagonal lattice laid over a hemisphere and projected at the base sprites' three-quarter angle, cyan at the crown to violet at the rim. Only the camera-facing side is drawn and every line is clipped at the rim, so the pattern stops where the dome meets the seabed and nothing is drawn under the base. |
+
+**Hooking the dome onto a map object.** `veilAt(state, X, Y)` answers whether the dome on a grid coordinate is veiled (`tileVeil(state, tile)` when you already hold the tile):
+
+```ts
+import { veilAt } from './core/veil';
+import { VEIL_FIT, veilDome } from './ui/veilfx';
+
+const v = veilAt(state, 51, 244);                  // null, or { until, kind, yours, tile }
+const gv = v ? veilDome(spriteWidth, VEIL_FIT.home) : null;
+// <div class="sea-obj veiled"> ${gv.back} <img src="…base sprite…"> ${gv.front} </div>
+```
+
+`back` (the far half of the rim, `z-index: -1`) goes before the sprite and `front` after it. `VEIL_FIT` holds, per sprite, where the footprint sits: the dome's centre height and radius as fractions of the sprite's width. `installVeilArt()` injects the lattice once as a CSS image, so rebuilding the map costs nothing extra.
+
+**Opacity and blending.** The glass is plain alpha (a radial tint from 2% at the centre to about 30% at the edge) so the base stays readable. The lattice and the violet energy veins use `mix-blend-mode: screen`, which keeps the lines bright over the dark hull; `overlay` would dim them there. Ripple rings, veins and sparks animate `opacity` and `transform` only, and stop under `prefers-reduced-motion`. On the zoomed-out World Map the dome is too small to read, so the pin gets a cyan and violet halo and its badge carries the glyph and the countdown.
+
+**Painted art (optional).** Put a transparent PNG of the dome at `public/sprites/map/ghost_veil.png` (4:3, cropped to the dome's outline, rim on the bottom edge) and it replaces the drawn lattice and veins with no code change.
+
+## Thermal Breach (`src/core/breach.ts`, `src/ui/breach.ts`)
+
+A dome that loses a Dome Siege defense with no Ghost Veil up starts to burn: `thermalBreachActive(state)` is true, the map shows the Thermal-Breach artwork in place of the dome, and Base Hull Integrity drains until the burn ends or the hull gives out.
+
+| Part | Where | What it does |
+|---|---|---|
+| **Ignition** | `igniteBreach`, called from `core/pvp.ts` and `core/realpvp.ts` | A lost defense lights a 30-minute burn (`BREACH_BURN_MIN`) and then raises the Emergency Ghost Veil. A dome that is already veiled never loses a defense, so it never burns. Losing again while burning restarts the 30 minutes. |
+| **Hull drain** | `burnHull`, `burnRate`, stepped from `core/tick.ts` | 2.5 hull points a minute (`BREACH_DRAIN_PER_MIN`), 75 over a full window; Dome Integrity research slows it by up to half. The hull does not regenerate while it burns. The tick steps in 60-second slices that end exactly on the burn's last second, so offline catch-up gives the same result as watching it. |
+| **Extinguish** | `extinguish`, command `extinguish` | Ends the burn at once for 4 Crystals per minute left (rounded up), 10 at least: 120 for a fresh breach. |
+| **Repair** | `repairHull`, `repairQuote`, command `repairhull` | Restores hull for Abyssal Ore (`8 + 4 × Obelisk level` a point) and Hydrothermal Gas (`5 + 3 × Obelisk level` a point). When stores fall short it repairs as many whole points as they cover. It works during a burn (the burn keeps draining) and after one. |
+| **Forced Random Teleport** | `settleBreach`, `forcedTeleport`, `landingCheck` in `core/citadel.ts` | At 0 hull the breach is cleared and the dome jumps to a random open coordinate on Ring 3 or Ring 4 (`FORCED_TELEPORT_RINGS`). Rings count outward from The Sunken Citadel: 1 Dead Zone, 2 Abysmal Core, 3 Mid-Trench, 4 Outer Shelf (`ringAt`). Marches against the old coordinate are cleared: the simulated incoming raid is dropped, and a real raid that sailed before the jump finds empty water (`lostTrail`, `breach.movedAt`). Your own fleets at sea come home to the new coordinate. The hull is rebuilt to 40% (`BREACH_REBUILT_HULL`) and a notice with the old and new `(X, Y)` is kept in `state.breach.notice` until `breachack`. |
+| **Screens** | `ui/breach.ts`, `.tbm` / `.tbn` / `.sea-burn` in `ui/styles.css` | Tapping a burning dome opens the silver-framed **Thermal Breach Status** screen: burn timer, live hull gauge with a forecast, Extinguish and Repair with their costs. The alert rail carries a breach chip on the Dominion and Trench Map, the dome's nameplate gets a clock and a hull bar, and the Forced Teleport notice opens on its own. Everything live ticks through `[data-breach]` hooks (`refreshBreach`), so no re-render is needed between seconds. |
+| **Map art** | `breachArt`, `BREACH_FIT`, `public/sprites/map/thermal_breach.webp` | The sprite is 1.52 dome-widths wide, centred on the dome's footprint, and its alpha fades to zero inside its own box. A burning dome is stacked beneath every other map object (`z-index: 1`), so the jets pass behind neighbouring domes and their badges and never cover them. The Emergency Ghost Veil's hex dome is not drawn over a burning dome; its countdown stays. |
+
+**Hooking the state onto a map object.**
+
+```ts
+import { breachAt, thermalBreachActive } from './core/breach';
+import { breachArt, breachPlate } from './ui/breach';
+
+thermalBreachActive(state);                        // is my dome burning?
+const b = breachAt(state, 51, 244);                // null, or { until, startedAt, attacker, hull, tile }
+// <button class="sea-obj burning swapped" data-act="breach" style="z-index:1"> ${breachArt()} … ${breachPlate(state, b)} </button>
+```
+
+**Regenerating the sprite.** The source painting is `assets/art/2118.jpg`. `tools/thermal-breach-sprite.py` (Python with Pillow, numpy and OpenCV) cuts the structure out of the seabed, keeps the plasma jets and vent plumes as soft alpha, removes the attacking submarine, and moves every warm hue in the painting (rust plating, copper pipes, olive kelp) into the game's steel blue, cyan, emerald and violet:
+
+```sh
+python3 tools/thermal-breach-sprite.py assets/art/2118.jpg public/sprites/map/thermal_breach.webp
+```
+
+If the sprite is missing, the map falls back to the drawn breach effect (`thermalBreach` in `ui/thermal.ts`).
+
+## Trench Map terrain (`src/ui/terrain.ts`, `tools/trench-terrain.py`)
+
+The seabed under the Trench Map is a single picture of the whole world, built from the approved reference screenshot `assets/art/2135.png` (the view centred on X 51, Y 244 at the default phone zoom). It holds only seabed. There is no drawn scenery on the map any more: the vector ridges, boulders, pebbles, kelp, crystal clusters and vent chimneys are gone. The Dead Zone keeps its markings, drawn over the sand.
+
+| Part | Where | What it does |
+|---|---|---|
+| **Builder** | `tools/trench-terrain.py` | Keeps every seabed pixel the reference shows, at the reference's own scale and position, and masks out the interface. The masked areas and the rest of the world are assembled from the reference's own pixels by guided patch synthesis: sand and rock are matched with the lighting divided out, joined along minimum-cut seams, and lit again from a smooth field that continues the reference's light. The cliff is one rim, continued north-west and south of the reference frame, so no cliff repeats anywhere. A few stones are set down away from map locations. The run is seeded, so it gives the same terrain every time. |
+| **Asset** | `public/terrain/` | `t<i>_<j>.webp`: 8 × 8 tiles of 512 px with a 32 px overlap, at the reference's pixel scale (about 0.98 world units per pixel). `lo<i>_<j>.webp`: the same picture as 2 × 2 half-resolution quarters. `terrain.json`: the geometry. About 2.5 MB in all. The picture reaches about 400 units past every edge of the map and sinks into the same navy as the map's background. |
+| **Renderer** | `ui/terrain.ts`, `.sea-terrain` in `ui/styles.css` | `terrainHtml()` places the layer in world units as the first child of `.sea-world`, so it moves with the camera like everything else. The quarters are always in the page. `syncTerrain()` runs on every camera change: it loads the sharp tiles in view plus a margin and lets go of the ones left far behind. The zoomed-out World Map shows the quarters only. |
+| **Overlays** | `ui/seamap.ts` `DARK_A` / `DARK_VAR`, `.sea-mist` and the vignette in `ui/styles.css` | The depth fog, drifting mist and vignette are thin, so the sand on screen keeps the reference's colour and light. |
+
+**Rebuilding.** `python3 tools/trench-terrain.py assets/art/2135.png public/terrain` (Python with Pillow, numpy, scipy and OpenCV; about three minutes). `TERRAIN_REGION=x0,y0,x1,y1` builds only part of the master while tuning, and `--tiles master.png out_dir` cuts tiles again from a saved master. If the geometry changes, update `TERRAIN` in `src/ui/terrain.ts` to match `terrain.json`; `tests/terrain.test.ts` compares the two and checks that every tile exists.
+
 ## Layout
 
 - `src/data/`: static game definitions (buildings, dome tiers/plots/skins, heroes, content, research). Balance lives here.
@@ -151,15 +259,15 @@ node tools/chroma-key.mjs <file|dir> <outdir> [--tolerance 10] [--opaque 235] [-
 - `src/net/`: game-server client (device sign-in, RPC) and the sync engine (optimistic actions, offline queue).
 - `server/`: Nakama module (`server/src`), Docker Compose, Caddy HTTPS, setup/backup scripts, smoke test.
 - `src/ui/`: dome scene renderer, DOM views, modals and styles (framework-free).
-- `tools/`: chroma-key CLI and core, placeholder sprite generator.
-- `assets/raw/`: source sprites on #FF00FF. `public/sprites/` holds the keyed, game-ready sprites.
+- `tools/`: chroma-key CLI and core, placeholder sprite generator, Thermal-Breach sprite script, Trench Map terrain builder.
+- `assets/raw/`: source sprites on #FF00FF. `public/sprites/` holds the keyed, game-ready sprites. `public/images/` is for full-screen paintings (the optional `battle_arena_bg.png`). `public/killcam/` holds the optional Kill Cam clips and their `clips.json`. `public/sprites/map/ghost_veil.png` is the optional painted Ghost Veil dome. `public/terrain/` holds the Trench Map's seabed tiles. `assets/art/` holds source paintings that are not on a chroma key (`2118.jpg`, the Thermal-Breach dome; `2135.png`, the Trench Map seabed reference), and `public/sprites/map/thermal_breach.webp` is the sprite cut from it.
 - `tests/`: vitest suites.
 - `docs/readme/`: images used by this README. Full-res captures go in `docs/screenshots/` and aren't committed.
 
 ## Not yet built
 
-- Online play covers accounts, saves, purchases, leaderboards, raids on real players, alliances and chat. Alliance help and rallies between real members are still simulated.
+- Online play covers accounts, saves, purchases, leaderboards, raids on real players, Covenants and chat. Covenant help and rallies between real members are still simulated.
 - Payments use the mock provider until the App Store / Play products and a native billing adapter exist. The server-side receipt checks are ready.
 - Balance numbers are first-pass. They need tuning against real retention and conversion data.
-- Offline builds simulate leaderboards locally. Rally allies, alliance help and PvP opponents are simulated in both modes (`rivals()` in `core/social.ts`).
+- Offline builds simulate leaderboards locally. Rally allies, Covenant help and PvP opponents are simulated in both modes (`rivals()` in `core/social.ts`).
 - Native app wrappers (Capacitor, or a Unity/Godot port) and server push aren't built yet.

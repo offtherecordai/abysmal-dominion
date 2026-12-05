@@ -7,6 +7,7 @@ import { SERVER_EVENTS } from '../data/content';
 import { applyGrants } from '../core/grants';
 import { eventMultipliers } from '../core/progress';
 import { log, type GameState } from '../core/state';
+import { isVeilTier } from '../core/veil';
 import type { Grant } from '../monetization/catalog';
 import { setValueTargets } from '../monetization/offers';
 
@@ -22,7 +23,7 @@ export interface LiveOpsConfig {
 let current: LiveOpsConfig = { version: 0 };
 export const liveOps = () => current;
 
-const GRANT_TYPES = new Set(['gems', 'resources', 'speedupMinutes', 'silverKeys', 'goldKeys', 'stamina', 'skillManuals', 'relicEssence', 'shield', 'batteryPacks', 'batteryCells']);
+const GRANT_TYPES = new Set(['gems', 'resources', 'speedupMinutes', 'silverKeys', 'goldKeys', 'stamina', 'skillManuals', 'relicEssence', 'veil', 'shield', 'batteryPacks', 'batteryCells']);
 const num = (v: unknown, lo: number, hi: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined);
 
 /** Reject anything malformed; mail can only grant low-risk currencies, never heroes, VIP, skins or passes. */
@@ -40,7 +41,7 @@ export function validate(raw: unknown): LiveOpsConfig {
   if (ev) out.events = Object.fromEntries(SERVER_EVENTS.filter((e) => ev[e.id]).map((e) => [e.id, { pointsMult: num(ev[e.id].pointsMult, 0, 5) }]));
   if (Array.isArray(r.mail)) out.mail = (r.mail as Record<string, unknown>[]).filter((m) => typeof m.id === 'string' && typeof m.title === 'string' && typeof m.until === 'string' && Array.isArray(m.grants))
     .map((m) => ({ id: m.id as string, title: (m.title as string).slice(0, 80), body: String(m.body ?? '').slice(0, 400), until: m.until as string,
-      grants: (m.grants as Grant[]).filter((g) => g && GRANT_TYPES.has(g.type)).slice(0, 6) }));
+      grants: (m.grants as Grant[]).filter((g) => g && GRANT_TYPES.has(g.type) && (g.type !== 'veil' || (isVeilTier(g.tier) && Number.isInteger(g.amount) && g.amount > 0 && g.amount <= 10))).slice(0, 6) }));
   return out;
 }
 

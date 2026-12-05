@@ -14,9 +14,9 @@ about how the game works.
 | Input checks | Every action is validated (types, ranges, ownership). Cheats like negative troop counts are refused. |
 | Real-money purchases | Delivered only after the server verifies the receipt (Apple / Google via Nakama). Receipts are single-use. |
 | Leaderboards | Real global Power and Obelisk rankings across all players. |
-| Raids on real players | Scout and raid other players within ±5 Obelisk levels. Defenders get a warning 1.5–5 min ahead and can raise a shield. The battle settles on the server when either player next connects, and both saves update in one atomic write. Alliance members can't raid each other, and each player can be hit at most 6 times a day. |
-| Alliances | Found an alliance (500 gems, 2–4 letter tag) or join an open one, up to 30 members. When the leader leaves, leadership passes on. |
-| Chat | World and alliance chat with a profanity filter, a rate limit (3 messages per 10 s), report and block buttons, and admin mutes. |
+| Raids on real players | Scout and raid other players within ±5 Obelisk levels. Defenders get a warning 1.5–5 min ahead and can raise a Ghost Veil: a raid already on its way then bounces harmlessly. A veiled attacker must send `shatter: true` to scout or raid, which breaks their own veil. The battle settles on the server when either player next connects, and both saves update in one atomic write. A lost defense lights a Thermal Breach on the defender's dome (30-minute hull burn); if the hull reaches 0 the dome is force-teleported, and raids that sailed before the jump find empty water. Covenant members can't raid each other, and each player can be hit at most 6 times a day. |
+| Covenants | Found a Covenant (500 gems, 2–4 letter tag) or join an open one, up to 30 members. When the leader leaves, leadership passes on. |
+| Chat | World and Covenant chat with a profanity filter, a rate limit (3 messages per 10 s), report and block buttons, and admin mutes. |
 | Live events | `public/liveops.json` (event multipliers, mail, offer tuning) is applied on the server too. |
 | Offline fallback | If the server is unreachable the game keeps running and sends queued actions when it's back. |
 
@@ -47,12 +47,12 @@ npm install
 ./server/setup-env.sh --testing     # creates server/.env with random secrets; --testing enables fake payments
 npm run server:up                   # builds the server module and starts PostgreSQL + Nakama
 npm run server:smoke                # 14 automatic checks against the running server
-node server/scripts/smoke-social.mjs   # 24 multiplayer checks (raids, alliances, chat)
+node server/scripts/smoke-social.mjs   # 24 multiplayer checks (raids, Covenants, chat)
 npm run dev                         # then open http://localhost:5173/?server=/
 ```
 
 The top bar shows **● Online** when the game is talking to the server. Open the same address in a private window to
-get a second player and watch both appear on the Alliance & Ranks leaderboard.
+get a second player and watch both appear on the Covenant & Ranks leaderboard.
 
 Admin console: http://127.0.0.1:7351 (user `dominion-admin`, password printed by `setup-env.sh`, also in `server/.env`).
 
@@ -158,7 +158,7 @@ Browser ──HTTPS──► Caddy ─┬─► /            the game files (dis
 |---|---|
 | `server/src/main.ts` | Nakama entry point; registers the RPCs. |
 | `server/src/game.ts` | Load/save (multi-player atomic writes), raid settlement, commands, purchases, leaderboards. |
-| `server/src/social.ts` | Real-player raids, alliances, chat, moderation, testing helpers. |
+| `server/src/social.ts` | Real-player raids, Covenants, chat, moderation, testing helpers. |
 | `src/core/realpvp.ts`, `src/core/moderation.ts` | Shared raid rules and text filters. |
 | `src/core/commands.ts` | The shared action table with input validation (used by client *and* server). |
 | `src/net/server.ts`, `src/net/sync.ts` | Client side: sign-in, RPC calls, optimistic updates, offline queue. |
@@ -178,5 +178,5 @@ Open the admin console (see above), then go to **Storage**:
   https://currentmillis.com). Delete the object to unmute.
 - **To ban someone entirely**, use **Accounts → Ban** in the console.
 
-**Not done yet** (next steps once players arrive): live alliance help and rallies between real members (still simulated),
+**Not done yet** (next steps once players arrive): live Covenant help and rallies between real members (still simulated),
 push notifications from the server, and account linking (email/Apple/Google sign-in so players keep progress across devices).

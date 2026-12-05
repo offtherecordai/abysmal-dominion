@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { runCommand } from '../src/core/commands';
 import { cleanChat, maskText, validName } from '../src/core/moderation';
-import { REAL_RAID_LEVEL_RANGE, canRaidReal, launchRealRaid, realTravelSeconds, resolveRealRaid } from '../src/core/realpvp';
-import { HOUR, newGame, type GameState } from '../src/core/state';
+import { REAL_RAID_LEVEL_RANGE, canRaidReal, launchRealRaid, realTravelSeconds, resolveRealRaid, scoutReal } from '../src/core/realpvp';
+import { HOUR, MIN, newGame, type GameState } from '../src/core/state';
+import { VEIL_BOUNCE, VEIL_CONFIRM, VEIL_COOLDOWN_MIN, veiled } from '../src/core/veil';
 import { advance } from '../src/core/tick';
 import { handleAct, handleLoad, setupLeaderboards } from '../server/src/game';
 import {
@@ -13,7 +14,7 @@ import { FakeNakama, ctxFor } from './fakeNakama';
 const T0 = 1_700_000_000_000;
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 const A = 'aaaaaaaa-0000-4000-8000-000000000001', B = 'bbbbbbbb-0000-4000-8000-000000000002', C = 'cccccccc-0000-4000-8000-000000000003';
-const exposed = (s: GameState) => { s.pvp.peaceUntil = 0; s.pvp.shieldUntil = 0; return s; };
+const exposed = (s: GameState) => { s.pvp.veilUntil = 0; s.pvp.veilKind = null; return s; };
 const squad = { ironclad: 30, rifleman: 25, sapper: 10, rally: 0 };
 
 describe('moderation', () => {
@@ -45,16 +46,28 @@ describe('real raids (core rules)', () => {
   });
   it('blocks raids on protected, out-of-range or allied players', () => {
     const att = exposed(newGame(T0)), def = newGame(T0);
-    expect((canRaidReal(att, def, squad, null, false) as { reason?: string }).reason).toMatch(/shield/);
+    expect((canRaidReal(att, def, squad, null, false) as { reason?: string }).reason).toBe(VEIL_BOUNCE);
     exposed(def);
-    expect((canRaidReal(att, def, squad, null, true) as { reason?: string }).reason).toMatch(/covenant/);
+    expect((canRaidReal(att, def, squad, null, true) as { reason?: string }).reason).toMatch(/Covenant/);
     def.plots.p_obelisk.level = 1 + REAL_RAID_LEVEL_RANGE + 1;
     expect((canRaidReal(att, def, squad, null, false) as { reason?: string }).reason).toMatch(/Magma Core levels/);
     def.plots.p_obelisk.level = 1;
     expect(canRaidReal(att, def, { ironclad: 99999, rifleman: 0, sapper: 0, rally: 0 }, null, false).ok).toBe(false);
     expect(canRaidReal(att, def, squad, null, false).ok).toBe(true);
   });
-  it('a winning raid moves loot, wounds troops and shields the defender', () => {
+  it('a veiled attacker must agree to shatter the Ghost Veil before scouting or raiding', () => {
+    const att = newGame(T0), def = exposed(newGame(T0));
+    expect(canRaidReal(att, def, squad, null, false)).toEqual({ ok: false, reason: VEIL_CONFIRM });
+    expect(scoutReal(att, def, B, 'Moor')).toMatchObject({ ok: false, reason: VEIL_CONFIRM });
+    expect(veiled(att)).toBe(true);
+    // Anything else wrong with the raid is reported first: the prompt is only for a raid that would go ahead.
+    expect((canRaidReal(att, def, { ironclad: 99999, rifleman: 0, sapper: 0, rally: 0 }, null, false) as { reason?: string }).reason).not.toBe(VEIL_CONFIRM);
+    expect(canRaidReal(att, def, squad, null, false, true).ok).toBe(true);
+    launchRealRaid(att, A, 'Vex', def, B, 'Moor', squad, null, 'raid_0');
+    expect(veiled(att)).toBe(false);
+    expect(att.pvp.veilCooldownUntil).toBe(att.now + VEIL_COOLDOWN_MIN * MIN);
+  });
+  it('a winning raid moves loot, wounds troops and raises an Emergency Ghost Veil over the defender', () => {
     const att = exposed(newGame(T0)), def = exposed(newGame(T0));
     att.troops = { ironclad: 300, rifleman: 300, sapper: 300, rally: 0 };
     def.troops = { ironclad: 5, rifleman: 5, sapper: 5, rally: 0 };
@@ -69,7 +82,8 @@ describe('real raids (core rules)', () => {
     const taken = Object.values(out.loot).reduce((a, b) => a + (b ?? 0), 0);
     expect(taken).toBeGreaterThan(0);
     expect(def.resources.obsidian).toBeLessThan(50_000);
-    expect(def.pvp.shieldUntil).toBeGreaterThan(def.now);
+    expect(def.pvp.veilUntil).toBeGreaterThan(def.now);
+    expect(def.pvp.veilKind).toBe('emergency');
     expect(def.pvp.realIncoming).toHaveLength(0);
     expect(att.pvp.history[0]).toMatchObject({ dir: 'out', won: true, real: true });
     expect(def.pvp.history[0]).toMatchObject({ dir: 'in', won: false, real: true });
@@ -79,13 +93,18 @@ describe('real raids (core rules)', () => {
     expect(att.marches).toHaveLength(0);
     expect(att.resources.obsidian).toBeGreaterThan(before);
   });
-  it('a raid that arrives at a shielded dome bounces with no battle', () => {
+  it('a raid that arrives at a veiled dome bounces with no battle', () => {
     const att = exposed(newGame(T0)), def = exposed(newGame(T0));
     launchRealRaid(att, A, 'Vex', def, B, 'Moor', squad, null, 'raid_2');
-    def.pvp.shieldUntil = T0 + 10 * HOUR;
+    def.pvp.veilUntil = T0 + 10 * HOUR; def.pvp.veilKind = '24h';
+    const loot = { ...def.resources };
     const out = resolveRealRaid(att, 'Vex', def, 'Moor', att.marches[0]);
     expect(out.bounced).toBe(true);
     expect(att.marches[0].squad).toEqual(squad);
+    expect(def.resources).toEqual(loot);
+    expect(att.pvp.history[0]).toMatchObject({ dir: 'out', veil: true });
+    expect(def.pvp.history[0]).toMatchObject({ dir: 'in', veil: true });
+    for (const side of [att, def]) expect(side.log.some((l) => l.text.includes(VEIL_BOUNCE))).toBe(true);
   });
   it('the client tick never settles a real raid on its own', () => {
     const att = exposed(newGame(T0)), def = exposed(newGame(T0));
@@ -115,13 +134,28 @@ describe('multiplayer server handlers', () => {
     expect(handleScout(ctxFor(A), nk, JSON.stringify({ target: B }), now).intel).toBeDefined();
     const raid = handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad: { ironclad: 50, rifleman: 40, sapper: 30, rally: 0 }, hero: '' }), now);
     expect(raid.result).toEqual({ ok: true });
-    expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: C, squad, hero: '' }), now).result.reason).toMatch(/shield/);
+    expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: C, squad, hero: '' }), now).result.reason).toBe(VEIL_BOUNCE);
     tick(10 * 60_000);
     const b = handleLoad(ctxFor(B), nk, now).state;
     expect(b.pvp.history[0]).toMatchObject({ real: true, dir: 'in' });
     const a = handleLoad(ctxFor(A), nk, now).state;
     expect(a.pvp.history[0]).toMatchObject({ real: true, dir: 'out' });
     expect(a.marches.filter((m) => m.target.type === 'realplayer')).toHaveLength(0);
+  });
+
+  it('a veiled commander is asked before the server lets a scout or raid through, and going ahead shatters the veil', () => {
+    const { nk, now, dev } = setup();
+    handleDev(ctxFor(A, dev), nk, JSON.stringify({ troops: 200 }), now); // A keeps the Newcomer Ghost Veil
+    handleDev(ctxFor(B, dev), nk, JSON.stringify({ endPeace: true }), now);
+    expect(handleScout(ctxFor(A), nk, JSON.stringify({ target: B }), now).result).toEqual({ ok: false, reason: VEIL_CONFIRM });
+    expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad, hero: '' }), now).result).toEqual({ ok: false, reason: VEIL_CONFIRM });
+    expect(veiled(handleLoad(ctxFor(A), nk, now).state)).toBe(true);
+    const scouted = handleScout(ctxFor(A), nk, JSON.stringify({ target: B, shatter: true }), now);
+    expect(scouted.intel).toBeDefined();
+    expect(veiled(scouted.state)).toBe(false);
+    expect(scouted.state.pvp.veilCooldownUntil).toBeGreaterThan(scouted.state.now);
+    // With the veil gone the raid needs no further go-ahead.
+    expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad, hero: '' }), now).result).toEqual({ ok: true });
   });
 
   it('rejects malformed raid requests', () => {
@@ -131,7 +165,7 @@ describe('multiplayer server handlers', () => {
     expect(() => handleRaid(ctxFor(A), nk, JSON.stringify({ target: 'not-a-user', squad }), now)).toThrow();
   });
 
-  it('alliances: found (costs Crystals), join, chat, no friendly raids, leadership hand-off', () => {
+  it('Covenants: found (costs Crystals), join, chat, no friendly raids, leadership hand-off', () => {
     const { nk, now, dev } = setup();
     expect(handleAllianceCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now).result.reason).toMatch(/500 Crystals/);
     handleDev(ctxFor(A, dev), nk, JSON.stringify({ gems: 1000 }), now);
@@ -144,10 +178,10 @@ describe('multiplayer server handlers', () => {
     expect(handleAllianceJoin(ctxFor(B), nk, JSON.stringify({ id: gid }), now).mine?.roster).toHaveLength(2);
     handleChatSend(ctxFor(A), nk, JSON.stringify({ channel: 'alliance', text: 'Rally at the vent' }), now);
     expect(handleChatList(ctxFor(B), nk, JSON.stringify({ channel: 'alliance' }), now).messages.at(-1)).toMatchObject({ text: 'Rally at the vent', tag: 'BW' });
-    expect(() => handleChatList(ctxFor(C), nk, JSON.stringify({ channel: 'alliance' }), now)).toThrow(/Join a covenant/);
+    expect(() => handleChatList(ctxFor(C), nk, JSON.stringify({ channel: 'alliance' }), now)).toThrow(/Join a Covenant/);
     handleDev(ctxFor(A, dev), nk, JSON.stringify({ endPeace: true }), now);
     handleDev(ctxFor(B, dev), nk, JSON.stringify({ endPeace: true }), now);
-    expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad, hero: '' }), now).result.reason).toMatch(/covenant member/);
+    expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad, hero: '' }), now).result.reason).toMatch(/Covenant member/);
     // Leader leaves: B inherits leadership instead of the alliance becoming leaderless.
     handleAllianceLeave(ctxFor(A), nk, now);
     expect(handleAlliances(ctxFor(B), nk, now).mine?.roster[0]).toMatchObject({ role: 'leader', you: true });

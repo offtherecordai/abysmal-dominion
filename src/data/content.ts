@@ -5,7 +5,7 @@ import type { Grant } from '../monetization/catalog';
 // ---------------- Multi-stage Trench Expedition ----------------
 export interface ExpeditionStage { stage: number; name: string; boss: boolean; enemy: Squad; tier: number; firstClear: Grant[]; idlePerHour: ResourceBag }
 
-const STAGE_NAMES = ['Kelp Shallows', 'Vent Fields', 'Brine Pools', 'Glyph Causeway', 'Drowned Colonnade', 'Ember Rift', 'Pressure Shelf', 'Sanctum Approach'];
+const STAGE_NAMES = ['Kelp Shallows', 'Vent Fields', 'Brine Pools', 'Glyph Causeway', 'Drowned Colonnade', 'Ember Rift', 'Pressure Shelf', 'Citadel Approach'];
 const BOSSES = ['Lantern-Eel Matriarch', 'Brine-Shell Colossus', 'Abyssal Sentinel', 'Trench Hydra', 'Trench Colossus'];
 
 export function expeditionStage(n: number): ExpeditionStage {
@@ -112,7 +112,7 @@ export const CHAPTERS: ChapterDef[] = [
     q('c4c', 'Reach 25,000 power', { kind: 'power', power: 25000 }, [{ type: 'gems', amount: 200 }]),
     q('c4d', 'Clear Expedition stage 20', { kind: 'stage', stage: 20 }, [{ type: 'goldKeys', amount: 1 }]),
   ] },
-  { n: 5, lore: 'Other commanders have seen your light. In the trench, warmth is wealth, and wealth is a target.', title: 'Rivals in the Dark', chest: [{ type: 'gems', amount: 1000 }, { type: 'shield', hours: 8 }, { type: 'goldKeys', amount: 2 }], quests: [
+  { n: 5, lore: 'Other commanders have seen your light. In the trench, warmth is wealth, and wealth is a target.', title: 'Rivals in the Dark', chest: [{ type: 'gems', amount: 1000 }, { type: 'veil', tier: '8h', amount: 1 }, { type: 'goldKeys', amount: 2 }], quests: [
     q('c5a', 'Win 3 raids against rival commanders', { kind: 'stat', stat: 'raidsWon', count: 3 }, [{ type: 'speedupMinutes', amount: 240 }]),
     q('c5b', 'Upgrade the Pressure Vault to Lv 8', { kind: 'building', building: 'vault', level: 8 }, [{ type: 'resources', bag: { obsidian: 20000 } }]),
     q('c5c', 'Upgrade the Magma Core to Lv 13', { kind: 'obelisk', level: 13 }, [{ type: 'speedupMinutes', amount: 480 }]),
@@ -132,16 +132,16 @@ export const CHAPTERS: ChapterDef[] = [
   ] },
   { n: 8, lore: 'Every legion in the trench answers to steel and numbers. Yours must answer to both.', title: 'Iron Tide', chest: [{ type: 'gems', amount: 1800 }, { type: 'goldKeys', amount: 4 }], quests: [
     q('c8a', 'Commission 5,000 submarines', { kind: 'stat', stat: 'troopsTrained', count: 5000 }, [{ type: 'speedupMinutes', amount: 720 }]),
-    q('c8b', 'Win 15 raids', { kind: 'stat', stat: 'raidsWon', count: 15 }, [{ type: 'shield', hours: 24 }]),
+    q('c8b', 'Win 15 raids', { kind: 'stat', stat: 'raidsWon', count: 15 }, [{ type: 'veil', tier: '24h', amount: 1 }]),
     q('c8c', 'Win 20 Arena battles', { kind: 'stat', stat: 'arenaWins', count: 20 }, [{ type: 'gems', amount: 500 }]),
     q('c8d', 'Reach 400,000 power', { kind: 'power', power: 400000 }, [{ type: 'relicEssence', amount: 120 }]),
   ] },
-  { n: 9, lore: 'The trench bows to the light of your crown. Only the Sanctum remains unclaimed.', title: 'Sovereign Light', chest: [{ type: 'gems', amount: 2500 }, { type: 'goldKeys', amount: 6 }], quests: [
+  { n: 9, lore: 'The trench bows to the light of your crown. Only The Sunken Citadel remains unclaimed.', title: 'Sovereign Light', chest: [{ type: 'gems', amount: 2500 }, { type: 'goldKeys', amount: 6 }], quests: [
     q('c9a', 'Upgrade the Magma Core to Lv 21 (Dome Tier 5)', { kind: 'obelisk', level: 21 }, [{ type: 'speedupMinutes', amount: 1440 }]),
     q('c9b', 'Capture 6 vents or ruins', { kind: 'stat', stat: 'tilesCaptured', count: 6 }, [{ type: 'relicEssence', amount: 150 }]),
     q('c9c', 'Clear Expedition stage 60', { kind: 'stage', stage: 60 }, [{ type: 'goldKeys', amount: 3 }]),
   ] },
-  { n: 10, lore: 'Beneath the Sanctum the first Magma Core still burns. Whoever holds it holds the trench.', title: 'The First Flame', chest: [{ type: 'gems', amount: 5000 }, { type: 'goldKeys', amount: 10 }], quests: [
+  { n: 10, lore: 'Beneath The Sunken Citadel the first Magma Core still burns. Whoever holds it holds the trench.', title: 'The First Flame', chest: [{ type: 'gems', amount: 5000 }, { type: 'goldKeys', amount: 10 }], quests: [
     q('c10a', 'Upgrade the Magma Core to Lv 25', { kind: 'obelisk', level: 25 }, [{ type: 'speedupMinutes', amount: 2880 }]),
     q('c10b', 'Reach 1,500,000 power', { kind: 'power', power: 1500000 }, [{ type: 'gems', amount: 1500 }]),
     q('c10c', 'Win 50 raids', { kind: 'stat', stat: 'raidsWon', count: 50 }, [{ type: 'relicEssence', amount: 300 }]),
@@ -152,7 +152,7 @@ export const INTRO_LORE = [
   'A thousand fathoms down, the sea forgot the sun.',
   'Here, on the floor of the Abysmal Trench, the old Magma Cores still burn: brass-and-sandstone reactors left by a drowned empire, each one a furnace against the crushing cold.',
   'You have salvaged one. Around it, a patched bathysphere: barely a home, barely warm.',
-  'Feed the Magma Core. Expand the dome. Raise an army of divers and harpooneers. Other commanders are already rising in the dark, and only one will sit the Sanctum Throne.',
+  'Feed the Magma Core. Expand the dome. Raise an army of divers and harpooneers. Other commanders are already rising in the dark, and only one will be crowned Lord Abyss.',
 ];
 
 // ---------------- Daily quests (activity points) ----------------
@@ -185,7 +185,7 @@ export const SERVER_EVENTS: ServerEventDef[] = [
   { id: 'mobilization', name: 'Covenant Mobilization', blurb: 'Every build, research and training batch scores for Brass Tide.', periodHours: 168, durationHours: 96, offsetHours: 0,
     scoring: '20 pts per build · 25 per research · 1 per 5 subs commissioned',
     tiers: [{ points: 60, reward: [{ type: 'resources', bag: { orichalcum: 800 } }] }, { points: 250, reward: [{ type: 'speedupMinutes', amount: 240 }] }, { points: 700, reward: [{ type: 'relicEssence', amount: 40 }] }, { points: 1600, reward: [{ type: 'goldKeys', amount: 2 }] }] },
-  { id: 'throne_clash', name: 'Sanctum Throne Clash', blurb: 'Weekend war over the Central Sanctum. Capture vents and lead rallies.', periodHours: 168, durationHours: 48, offsetHours: 120,
+  { id: 'throne_clash', name: 'Trench Conquest', blurb: 'Weekend war for the trench: capture vents and ruins and lead rallies, and muster for the Battle Of The Abyss.', periodHours: 168, durationHours: 48, offsetHours: 120,
     scoring: '100 pts per territory captured · 60 per rally',
     tiers: [{ points: 100, reward: [{ type: 'gems', amount: 150 }] }, { points: 400, reward: [{ type: 'goldKeys', amount: 1 }] }, { points: 1000, reward: [{ type: 'goldKeys', amount: 3 }, { type: 'relicEssence', amount: 80 }] }] },
 ];

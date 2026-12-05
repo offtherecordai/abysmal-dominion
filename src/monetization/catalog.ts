@@ -1,6 +1,7 @@
 import type { ResourceBag } from '../data/resources';
 import type { GearSlot } from '../data/heroes';
 import type { Squad } from '../data/troops';
+import type { VeilTier } from '../core/veil';
 
 /** Everything the game can give a player. Store SKUs, quests, events, chests and passes all use Grants. */
 export type Grant =
@@ -24,9 +25,12 @@ export type Grant =
   | { type: 'monthlyCard'; tier: 'basic' | 'elite'; days: number }
   | { type: 'seasonPass' }
   | { type: 'skin'; skinId: string }
+  /** Ghost Veil consumables for the inventory (core/veil.ts). */
+  | { type: 'veil'; tier: VeilTier; amount: number }
+  /** Legacy: hours of dome protection from before the Ghost Veil. Granted as the matching Ghost Veil item; new content uses `veil`. */
   | { type: 'shield'; hours: number };
 
-export type StoreCategory = 'featured' | 'offers' | 'vip' | 'builder' | 'monthly' | 'pass' | 'heroes' | 'speedups' | 'batteries' | 'gems' | 'skins' | 'shields';
+export type StoreCategory = 'featured' | 'offers' | 'vip' | 'builder' | 'monthly' | 'pass' | 'heroes' | 'speedups' | 'batteries' | 'gems' | 'skins' | 'veils';
 
 export interface Sku {
   sku: string;
@@ -91,13 +95,19 @@ export const CATALOG: Sku[] = [
   { sku: 'stamina_gems', name: 'Charge Flask', category: 'speedups', description: '+60 Searchlight Charge.',
     price: { kind: 'gems', amount: 100 }, grants: [{ type: 'stamina', amount: 60 }], limit: { count: 5, window: 'daily' } },
 
-  // ---- Dome shields (PvP protection) ----
-  { sku: 'shield_8h', name: 'Dome Shield · 8h', category: 'shields', description: 'Blocks all raids on your dome for 8 hours. Attacking another commander drops it.',
-    price: { kind: 'gems', amount: 400 }, grants: [{ type: 'shield', hours: 8 }] },
-  { sku: 'shield_24h', name: 'Dome Shield · 24h', category: 'shields', description: 'A full day of raid immunity.',
-    price: { kind: 'gems', amount: 1000 }, grants: [{ type: 'shield', hours: 24 }] },
-  { sku: 'shield_pack', name: 'Fortress Bundle', category: 'shields', badge: 'BEST VALUE', description: '3-day shield, 2,000 Crystals and instant healing supplies.',
-    price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'shield', hours: 72 }, { type: 'gems', amount: 2000 }, { type: 'resources', bag: { rations: 20000, orichalcum: 800 } }], limit: { count: 2, window: 'weekly' } },
+  // ---- Ghost Veil (PvP protection): six duration tiers, delivered to the inventory and raised from there ----
+  { sku: 'veil_2h', name: '2-Hour Ghost Veil', category: 'veils', badge: '2H', description: 'A short spectral dome: no raids, rallies or recon probes can touch your dome for 2 hours.',
+    price: { kind: 'gems', amount: 120 }, grants: [{ type: 'veil', tier: '2h', amount: 1 }] },
+  { sku: 'veil_8h', name: '8-Hour Ghost Veil', category: 'veils', badge: '8H', description: 'Cover for a night at sea: your dome is hidden from raids and recon for 8 hours.',
+    price: { kind: 'gems', amount: 400 }, grants: [{ type: 'veil', tier: '8h', amount: 1 }] },
+  { sku: 'veil_24h', name: '24-Hour Ghost Veil', category: 'veils', badge: '24H', description: 'A full day under the veil. Hunt, gather and rally Krakens freely while it stands.',
+    price: { kind: 'gems', amount: 1000 }, grants: [{ type: 'veil', tier: '24h', amount: 1 }] },
+  { sku: 'veil_3d', name: '3-Day Ghost Veil', category: 'veils', badge: '3D', description: 'Three days of protection for a long weekend away from the trench.',
+    price: { kind: 'gems', amount: 2500 }, grants: [{ type: 'veil', tier: '3d', amount: 1 }] },
+  { sku: 'veil_7d', name: 'Weekly Fortress Pack', category: 'veils', badge: '7D', description: 'A 7-Day Ghost Veil, 2,000 Crystals and Medbay supplies: a whole week out of reach.',
+    price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'veil', tier: '7d', amount: 1 }, { type: 'gems', amount: 2000 }, { type: 'resources', bag: { rations: 20000, orichalcum: 800 } }], limit: { count: 2, window: 'weekly' } },
+  { sku: 'veil_30d', name: 'Monthly Sovereign Pack', category: 'veils', badge: '30D', description: 'A 30-Day Ghost Veil, 6,500 Crystals and 24 hours of speed-ups: a month of untouchable growth.',
+    price: { kind: 'real', usd: 29.99 }, grants: [{ type: 'veil', tier: '30d', amount: 1 }, { type: 'gems', amount: 6500 }, { type: 'speedupMinutes', amount: 1440 }], limit: { count: 1, window: 'weekly' } },
 
   // ---- Battery Supply Packs: Searchlight Charge (Scan 10, SWEEP 20; +1 Charge every 5 minutes) ----
   { sku: 'battery_cell', name: 'Small Battery Cell', category: 'batteries', description: '+30 Searchlight Charge: three more Scans of the dark.',

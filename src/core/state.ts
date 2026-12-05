@@ -1,3 +1,5 @@
+import type { MonsterPop } from './spawns';
+import type { CitadelState } from './reign';
 import type { BuildingId } from '../data/buildings';
 import { PLOTS } from '../data/dome';
 import { RESEARCH } from '../data/research';
@@ -14,13 +16,15 @@ import type { BattleReport } from './combat';
 import type { IntelState } from './intel';
 import type { CovenantState, GatherState } from './fresh';
 import type { CombatReport } from './reports';
+import type { VeilKind, VeilTier } from './veil';
 
 export const SAVE_VERSION = 3;
 export const PERMANENT = 8.64e15;
 export const DAY = 86_400_000;
 export const HOUR = 3_600_000;
 export const MIN = 60_000;
-export const PEACE_DAYS = 3;
+/** Every new commander starts under a Newcomer Ghost Veil for this many days. */
+export const NEWCOMER_VEIL_DAYS = 3;
 export type ResourceBagLite = Partial<Record<'obsidian' | 'ventgas' | 'rations' | 'orichalcum', number>>;
 
 export type QueueKind = 'build' | 'research' | 'train' | 'repair';
@@ -42,6 +46,8 @@ export interface PlotState { building: BuildingId | null; level: number }
 export interface March {
   /** 'player' = simulated rival; 'realplayer' = another account on the game server (id = their user id). */
   id: string; target: { type: 'monster' | 'tile' | 'player' | 'realplayer' | 'intel' | 'node'; id: string }; squad: Squad;
+  /** For a hunt or rally: which monster on the map (MonsterSpawn id) the fleet sails at. */
+  spawn?: string;
   /** Lead hero (heroIds[0]); kept for older saves and the game server. */
   heroId: string | null;
   /** Up to three heroes sailing with the fleet, lead first. */
@@ -55,6 +61,8 @@ export interface March {
   rally?: { leader: string; you: boolean; startAt: number; launchAt: number; joiners: { name: string; power: number; at: number }[] };
   /** Real raids only: shared id on both players' saves, and the defender's display name. */
   raidId?: string; targetName?: string;
+  /** Recalled while sailing out: when it turned round and how far along the outward leg it was (0..1). */
+  recall?: { at: number; k: number };
 }
 
 /** A raid by a real player that is on its way to this dome (server mode). */
@@ -67,30 +75,46 @@ export interface ActiveOffer {
 export type OfferTrigger = 'resource_shortfall' | 'long_timer' | 'battle_lost' | 'obelisk_tier' | 'tutorial_done' | 'builder_busy' | 'stamina_empty';
 
 export interface PvpState {
-  shieldUntil: number;
-  /** Newcomer protection; ends early the moment you attack another commander. */
-  peaceUntil: number;
+  /**
+   * Ghost Veil (core/veil.ts): when the active veil fades (0 or a past time = none), what raised it, and
+   * when a new one may be raised after a shatter.
+   */
+  veilUntil: number; veilKind: VeilKind | null; veilCooldownUntil: number;
   scouted: Record<string, number>;
   /** Last time each target was raided by you (their loot refills over 6h). */
   raidedAt: Record<string, number>;
   nextIncomingAt: number;
   incoming: { attacker: string; alliance: string; squad: Squad; tier: number; arriveAt: number } | null;
-  history: { at: number; dir: 'out' | 'in'; name: string; won: boolean; loot: ResourceBagLite; real?: boolean }[];
+  history: { at: number; dir: 'out' | 'in'; name: string; won: boolean; loot: ResourceBagLite; real?: boolean; veil?: boolean }[];
   wins: number;
   /** Server mode: raids launched by real players against this dome. */
   realIncoming?: RealIncoming[];
 }
 
 export function newPvp(now: number): PvpState {
-  return { shieldUntil: 0, peaceUntil: now + PEACE_DAYS * DAY, scouted: {}, raidedAt: {}, nextIncomingAt: now + PEACE_DAYS * DAY + 4 * HOUR, incoming: null, history: [], wins: 0 };
+  return { veilUntil: now + NEWCOMER_VEIL_DAYS * DAY, veilKind: 'newcomer', veilCooldownUntil: 0, scouted: {}, raidedAt: {}, nextIncomingAt: now + NEWCOMER_VEIL_DAYS * DAY + 4 * HOUR, incoming: null, history: [], wins: 0 };
 }
+
+/**
+ * Thermal Breach (core/breach.ts): the burn a lost Dome Siege defense leaves on your dome, and the forced
+ * teleport that follows when the hull gives out.
+ */
+export interface BreachState {
+  /** The burn window. The breach is active while `until` is ahead of the clock; `attacker` lit it. */
+  startedAt: number; until: number; attacker: string;
+  /** When the dome was last force-teleported: fleets that sailed for the old coordinate before this find empty water. */
+  movedAt: number;
+  /** The forced-teleport system notice, kept until the commander acknowledges it. */
+  notice: { at: number; from: { X: number; Y: number }; to: { X: number; Y: number }; place: string } | null;
+}
+export const newBreach = (): BreachState => ({ startedAt: 0, until: 0, attacker: '', movedAt: 0, notice: null });
 
 export interface PurchaseRecord { sku: string; at: number; receiptId: string; provider: string; usd: number }
 
 export interface GameState {
   /** Last surge announcement logged (dedupe). */
   surgeLogKey?: string;
-  /** Server mode: the real alliance this commander belongs to. */
+  /** Server mode: the real Covenant this commander belongs to (the field name is part of the save format). */
   alliance?: { id: string; name: string; tag: string } | null;
   /** Server mode: user ids whose chat messages are hidden. */
   blocked?: string[];
@@ -116,8 +140,12 @@ export interface GameState {
   armory: GearItem[];
   pity: { silverEpic: number; goldMythic: number };
   speedupMinutes: number;
+  /** Ghost Veil consumables in the inventory, by duration tier (core/veil.ts). */
+  veils: Record<VeilTier, number>;
   vipPoints: number;
   thermal: { integrity: number; gasOut: boolean };
+  /** Thermal Breach: the burn after a lost defense, and the forced teleport when the hull reaches 0. */
+  breach: BreachState;
   stats: Record<StatKey, number>;
   /** Snapshot of stats at the start of the current day (daily quest progress = stats - dailyBase). */
   daily: { day: number; base: Record<StatKey, number>; claimed: string[]; milestonesClaimed: number[] };
@@ -148,7 +176,13 @@ export interface GameState {
   marches: March[];
   /** Harvestable Kelp Groves, Gas Vents and Ore Veins on the Trench Map. */
   gather: GatherState;
-  /** The offline Covenant (server mode uses `alliance`). */
+  /** The live Leviathan / Kraken population on the Trench Map (seeded on first tick). */
+  monsters?: MonsterPop;
+  /** Your assaults on rival domes: when, and whether the dome was breached (drives the thermal-breach visuals). */
+  sieges?: Record<string, { at: number; breached: boolean }>;
+  /** The Sunken Citadel: the running Battle Of The Abyss and the reigning Lord Abyss (core/citadel.ts). */
+  citadel?: CitadelState;
+  /** The offline Covenant (server mode keeps the real one in `alliance`). */
   covenant: CovenantState;
   /** Readable combat reports, newest first. */
   reports: CombatReport[];
@@ -175,8 +209,8 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     queues: { build: [], research: null, train: null, repair: null }, builderDroneUntil: 0,
     heroes: { rory: { id: 'rory', stars: 1, level: 1, xp: 0, shards: 0, skills: [1, 1, 1], gear: {} } },
     silverKeys: 1, goldKeys: 0, universalShards: 0, skillManuals: 0, relicEssence: 0, combatManuals: 20, armory: [], pity: { silverEpic: 0, goldMythic: 0 },
-    speedupMinutes: 30, vipPoints: 0,
-    thermal: { integrity: 100, gasOut: false },
+    speedupMinutes: 30, veils: { '2h': 0, '8h': 1, '24h': 0, '3d': 0, '7d': 0, '30d': 0 }, vipPoints: 0,
+    thermal: { integrity: 100, gasOut: false }, breach: newBreach(),
     stats: zeroStats(),
     daily: { day: dayIndex(now), base: zeroStats(), claimed: [], milestonesClaimed: [] },
     quests: { chapter: 1, claimed: [] },

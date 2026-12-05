@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "motd": { "text": "Season 1 is live: the Sanctum Throne Clash opens this weekend. Double Trench Kill points while it runs!", "until": "2027-01-31T00:00:00Z" },
+  "motd": { "text": "Season 1 is live: Trench Conquest opens this weekend, and the Battle Of The Abyss for The Sunken Citadel follows. Double Trench Kill points while it runs!", "until": "2027-01-31T00:00:00Z" },
   "offers": { "valueTargets": [7, 6, 5, 4.5, 4], "popupDailyCap": 6, "popupCooldownMin": 10 },
   "events": { "trench_kill": { "pointsMult": 2 } },
   "mail": [
     { "id": "launch-gift-1", "title": "Welcome to the Trench", "body": "A gift from the Dominion council for joining Season 1.", "until": "2027-01-31T00:00:00Z",
-      "grants": [{ "type": "gems", "amount": 300 }, { "type": "silverKeys", "amount": 3 }, { "type": "shield", "hours": 8 }] }
+      "grants": [{ "type": "gems", "amount": 300 }, { "type": "silverKeys", "amount": 3 }, { "type": "veil", "tier": "8h", "amount": 1 }] }
   ]
 }

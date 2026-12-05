@@ -15,9 +15,12 @@ import * as I from './intel';
 import { validName } from './moderation';
 import { enhanceGear, equipGear, isRecruited, levelUp, masterGear, recruit, skillUp, starUp, unequipGear, type RecruitResult } from './heroes';
 import * as C from './covenant';
+import * as Cit from './citadel';
 import { markReportsRead } from './reports';
 import * as P from './progress';
 import * as V from './pvp';
+import { VEIL_TIERS, useVeil } from './veil';
+import * as B from './breach';
 import type { GameState } from './state';
 import { advance } from './tick';
 
@@ -117,6 +120,10 @@ export const COMMANDS: Record<string, Handler> = {
     return recruits.length ? { ok: true, recruits } : no(`No ${key} keys`);
   },
   beaconfree: (s) => bool(P.claimBeaconFree(s), 'Nothing to claim'),
+  // Teleport the Home Dome to map coordinates (X, Y); the Citadel's core ring refuses.
+  teleport: (s, a) => { const r = Cit.teleportDome(s, int(a, 0, 0, 299), int(a, 1, 0, 299)); return r.ok ? ok(r.name) : no(r.reason ?? 'Cannot teleport there'); },
+  // The reigning Covenant's daily Citadel Tribute.
+  tribute: (s) => { const r = Cit.claimTribute(s); return r.ok ? ok() : no(r.reason ?? 'Nothing to claim'); },
   herostar: (s, a) => bool(starUp(s, str(a, 0)), 'Not enough shards'),
   // Feed Combat Manuals: one level, or up to `n` levels (999 = as far as the manuals and the cap allow).
   herolevel: (s, a) => { const n = a[1] === undefined ? 1 : int(a, 1, 1, 999); const d = levelUp(s, str(a, 0), n); return d ? ok(`+${d}`) : no('Not enough Combat Manuals (or the level cap is reached)'); },
@@ -142,12 +149,16 @@ export const COMMANDS: Record<string, Handler> = {
   arena: (s, a) => { const r = A.arenaFight(s, int(a, 0, 0, A.arenaOpponents(s).length - 1)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
   // 'beast' is what clients cached before the Sea Monster rename still send.
   march: (s, a) => {
-    const t = oneOf(a, 0, ['monster', 'beast', 'tile'] as const), id = str(a, 1), type = t === 'beast' ? 'monster' : t;
+    const t = oneOf(a, 0, ['monster', 'beast', 'tile'] as const), type = t === 'beast' ? 'monster' : t;
+    // A monster on the map is sent as "<monster>:<spawn>" (older clients send just the monster id).
+    const [id, spawn] = type === 'monster' ? str(a, 1).split(':') : [str(a, 1)];
     // Trench Krakens are rallied (5-minute gathering window, Rally Vessel required).
-    if (type === 'monster' && SEA_MONSTERS.find((m) => m.id === id)?.rally) return res(C.startRally(s, { type: 'monster', id }, squad(a, 2), heroes(s, a, 3)));
-    return res(A.sendMarch(s, { type, id }, squad(a, 2), heroes(s, a, 3)));
+    if (type === 'monster' && SEA_MONSTERS.find((m) => m.id === id)?.rally) return res(C.startRally(s, { type: 'monster', id }, squad(a, 2), heroes(s, a, 3), spawn));
+    // a[4]: a veiled commander's go-ahead to shatter the Ghost Veil (only a march on The Sunken Citadel or a rival dome asks for it).
+    return res(A.sendMarch(s, { type, id }, squad(a, 2), heroes(s, a, 3), spawn, a[4] === true));
   },
   gather: (s, a) => res(A.sendGather(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
+  recall: (s, a) => res(A.recallMarch(s, str(a, 0))),
   repair: (s, a) => res(A.startRepair(s, squad(a, 0))),
   instantrepair: (s, a) => res(A.instantRepair(s, squad(a, 0))),
   reportsread: (s) => { markReportsRead(s); return ok(); },
@@ -165,8 +176,16 @@ export const COMMANDS: Record<string, Handler> = {
   intelclaim: (s, a) => res(I.claimIntel(s, str(a, 0))),
   intelrefresh: (s) => res(I.forceRefresh(s)),
   intelseen: (s) => { I.markIntelSeen(s); return ok(); },
-  scout: (s, a) => res(V.scout(s, str(a, 0))),
-  raid: (s, a) => res(V.launchRaid(s, str(a, 0), squad(a, 1), hero(s, a, 2))),
+  // Hostile acts take a trailing `true` when a veiled commander has agreed to shatter the Ghost Veil.
+  scout: (s, a) => res(V.scout(s, str(a, 0), a[1] === true)),
+  raid: (s, a) => res(V.launchRaid(s, str(a, 0), squad(a, 1), hero(s, a, 2), a[3] === true)),
+  // Raise a Ghost Veil from the inventory; `true` overwrites the timer of one that is already up.
+  veiluse: (s, a) => res(useVeil(s, oneOf(a, 0, VEIL_TIERS), a[1] === true)),
+  // Thermal Breach: put the burn out for Crystals, patch the hull for Abyssal Ore and Hydrothermal Gas, and
+  // acknowledge the forced-teleport notice.
+  extinguish: (s) => res(B.extinguish(s)),
+  repairhull: (s) => res(B.repairHull(s)),
+  breachack: (s) => res(B.ackBreachNotice(s)),
   relocate: (s, a) => res(V.relocate(s, str(a, 0, true) || undefined)),
   intro: (s) => { s.introSeen = true; return ok(); },
   rename: (s, a) => { const v = validName(a[0], 3, 16); if (!v.ok) return no(v.reason); s.commander = v.value; return ok(v.value); },

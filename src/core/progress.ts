@@ -172,7 +172,7 @@ export function badges(s: GameState, extra: { canBuildSomething: boolean; idleBu
     quests, events,
     expedition: extra.expeditionReady ? 1 : 0,
     heroes: extra.heroActions + s.silverKeys + s.goldKeys + (beaconFreeReady(s) ? 1 : 0),
-    alliance: extra.arenaLeft,
+    covenant: extra.arenaLeft,
     store: extra.storeClaims,
     barracks: !s.queues.train ? 1 : 0,
     research: 0,

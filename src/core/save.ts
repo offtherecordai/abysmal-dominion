@@ -1,4 +1,5 @@
 import { SAVE_VERSION, log, newGame, type GameState, type HeroState } from './state';
+import { ASH_COLOR, CITADEL_NAME } from './world';
 import { PLOTS, PLOT_BY_ID, domeTierFor } from '../data/dome';
 import { RESEARCH, RESEARCH_BY_ID } from '../data/research';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
@@ -95,8 +96,24 @@ function migrateSeaMonsters(s: GameState): GameState {
 function migrateWorldLook(s: GameState): GameState {
   const w = s.world; if (!w?.playerAlliance) return s;
   const playerAlliance = w.playerAlliance.color === '#e0b54a' ? { ...w.playerAlliance, color: '#19d3ff' } : w.playerAlliance;
-  const alliances = (w.alliances ?? []).map((a) => (a.id === 'tdl' && a.name === 'Tidal Leviathans' ? { ...a, name: 'Tidal Reavers', color: '#3dc48a' } : a));
+  const alliances = (w.alliances ?? []).map((a) => (a.id === 'tdl' && a.name === 'Tidal Leviathans' ? { ...a, name: 'Tidal Reavers', color: '#3dc48a' } : a))
+    // The Ashen Covenant flew a rust-red banner: it is indigo now (cool colours only).
+    .map((a) => (a.color === '#c4553d' ? { ...a, color: ASH_COLOR } : a));
   return { ...s, world: { ...w, playerAlliance, alliances } };
+}
+
+/**
+ * The central objective became The Sunken Citadel. It is no longer taken by an ordinary assault: a rival Covenant
+ * that merely garrisoned the old one gives it back to its wardens until the first Battle Of The Abyss.
+ */
+function migrateCitadel(s: GameState): GameState {
+  // Older saves carry the central tile under its former kind: it is the one at the middle of the grid.
+  const w = s.world, mid = Math.floor((w?.size ?? 0) / 2);
+  const legacy = (t: { x: number; y: number; kind: string }) => t.x === mid && t.y === mid && t.kind !== 'citadel';
+  if (!w?.tiles?.some(legacy)) return s;
+  const tiles = w.tiles.map((t) => (legacy(t)
+    ? { ...t, kind: 'citadel' as const, name: CITADEL_NAME, owner: t.owner === 'player' || s.citadel ? t.owner : 'neutral' } : t));
+  return { ...s, world: { ...w, tiles } };
 }
 
 /** Saves from the seconds-of-beam battery (0-60): carry it over as Charge (0-120). */
@@ -197,12 +214,29 @@ export function migrateFleet(s: GameState, fresh: boolean): GameState {
   return out;
 }
 
+/**
+ * Dome protection became the Ghost Veil: older saves kept a bought shield and the newcomer peace as two timers
+ * (`shieldUntil`, `peaceUntil`). Whichever runs longer becomes the one veil timer.
+ */
+function migrateVeil(s: GameState): GameState {
+  const p = s.pvp as GameState['pvp'] & { shieldUntil?: number; peaceUntil?: number };
+  if (p.shieldUntil !== undefined || p.peaceUntil !== undefined) {
+    const shield = Number(p.shieldUntil) || 0, peace = Number(p.peaceUntil) || 0;
+    p.veilUntil = Math.max(shield, peace);
+    p.veilKind = p.veilUntil > s.now && peace >= shield ? 'newcomer' : null;
+    p.veilCooldownUntil = 0;
+    delete p.shieldUntil; delete p.peaceUntil;
+  }
+  if (!(p.veilUntil > s.now)) p.veilKind = null;
+  return s;
+}
+
 /** Fill any fields added after a save was written. */
 function migrate(old: GameState): GameState {
-  const s = migrateCharge(migrateWorldLook(migrateSeaMonsters(old)));
+  const s = migrateCitadel(migrateCharge(migrateWorldLook(migrateSeaMonsters(old))));
   const base = newGame(s.createdAt);
   const fresh = !(s as Partial<GameState>).covenant;
-  return migrateFleet(migrateResearch(migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, plots: { ...base.plots, ...s.plots }, research: { ...s.research }, stats: { ...base.stats, ...s.stats } })), fresh);
+  return migrateVeil(migrateFleet(migrateResearch(migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, veils: { ...base.veils, ...((s as Partial<GameState>).veils ?? {}) }, breach: { ...base.breach, ...((s as Partial<GameState>).breach ?? {}) }, plots: { ...base.plots, ...s.plots }, research: { ...s.research }, stats: { ...base.stats, ...s.stats } })), fresh));
 }
 
 export function load(store: SaveStore | null, key = KEY): GameState | null {

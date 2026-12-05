@@ -1,4 +1,5 @@
 import { BUILDINGS, OPEN_PLOT_BUILDINGS, type BuildingId } from '../data/buildings';
+import { huntTarget } from './spawns';
 import { SEA_MONSTERS, IDLE_CAP_HOURS, bountiesFor, expeditionStage } from '../data/content';
 import { DOME_TIERS, PLOT_BY_ID, domeTierFor, newPlotsAtTier, plotsForTier, type DomeTierDef } from '../data/dome';
 import { HEROES, HERO_BY_ID } from '../data/heroes';
@@ -21,6 +22,9 @@ import { award, passXp } from './progress';
 import { maybeTrigger } from '../monetization/offers';
 import { DAY, HOUR, PERMANENT, dayIndex, log, uid, type GameState, type March, type QueueItem } from './state';
 import { canAttackTile, tileById, travelSeconds } from './world';
+import { VEIL_BOUNCE, hostileTile, shatterVeil, tileVeil, veilGate } from './veil';
+import { citadelAllies, citadelGate } from './citadel';
+import { reignPct } from './reign';
 
 export type ActionResult = { ok: true } | { ok: false; reason: string; short?: ResourceBag };
 const fail = (reason: string, short?: ResourceBag): ActionResult => ({ ok: false, reason, short });
@@ -185,7 +189,7 @@ export function instantRepair(s: GameState, squad: Squad): ActionResult {
   return OK;
 }
 // ---------------- Searchlight Charge ----------------
-/** Spend Charge on the Searchlight: a Scan (focused beam for an aiming window) or a SWEEP (360° pulse). Fixed cost, no drain. */
+/** Spend Charge on the Searchlight: a Scan (a lit circle round the view) or a SWEEP (long-range 360° ping). Fixed cost, no drain. */
 export function useSearchlight(s: GameState, kind: 'scan' | 'sweep'): ActionResult {
   const cost = kind === 'scan' ? SCAN_COST : SWEEP_COST;
   if (s.charge < cost) return fail(`Not enough Charge (${kind === 'scan' ? 'Scan' : 'SWEEP'} needs ${cost})`);
@@ -239,7 +243,7 @@ export function freeFinish(s: GameState, qid: string): ActionResult {
 }
 
 export const maxHelps = (s: GameState) => 6 + level(s, 'hall') * 2;
-/** Alliance Help: each help cuts max(1 min, 1% of remaining). Simulated allies respond over the next minutes. */
+/** Covenant Help: each help cuts max(1 min, 1% of remaining). Simulated allies respond over the next minutes. */
 export function requestHelp(s: GameState, qid: string): ActionResult {
   const q = findQueue(s, qid);
   if (!q || q.kind === 'train') return fail('Help works on construction, research and repairs');
@@ -270,9 +274,9 @@ const heroList = (h: HeroArg): string[] => (Array.isArray(h) ? h : [h]).filter((
 export function armyMods(s: GameState, heroIds: HeroArg): ArmyModifiers {
   return {
     tier: troopTier(s).tier,
-    attackPct: researchBonus(s, 'troopAttack') + vipPerks(s).troopAttackPct + covenantBonus(s, 'torpedo'),
+    attackPct: researchBonus(s, 'troopAttack') + vipPerks(s).troopAttackPct + covenantBonus(s, 'torpedo') + reignPct(s, 'attack'),
     defensePct: researchBonus(s, 'troopDefense'),
-    hpPct: researchBonus(s, 'troopHp') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull'),
+    hpPct: researchBonus(s, 'troopHp') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull') + reignPct(s, 'hp'),
     heroes: heroList(heroIds).map((id) => s.heroes[id]),
   };
 }
@@ -303,7 +307,7 @@ export function spendStamina(s: GameState, n: number): ActionResult {
   s.charge -= n; s.stats.staminaSpent += n;
   return OK;
 }
-/** Searchlight Charge to assault a vent, ruin or the Sanctum. */
+/** Searchlight Charge to assault a vent, ruin or The Sunken Citadel. */
 export const ASSAULT_CHARGE = 10;
 
 /** Can this fleet sail? Free march queue, subs at home, within capacity, up to three free recruited heroes. */
@@ -328,28 +332,40 @@ export function takeFleet(s: GameState, target: March['target'], squad: Squad, h
   return m;
 }
 
-export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: string }, squad: Squad, heroArg: HeroArg): ActionResult {
+/**
+ * Send a fleet at a monster (PvE: a Ghost Veil stays up) or a map location. Marching on a rival dome or The Sunken
+ * Citadel is a hostile act: a veiled commander must pass `shatter`, and the veil breaks as the fleet leaves.
+ */
+export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: string }, squad: Squad, heroArg: HeroArg, spawnId?: string, shatter = false): ActionResult {
   const heroIds = heroList(heroArg);
   const chk = checkFleet(s, squad, heroIds);
   if (!chk.ok) return chk;
-  let travel: number;
+  let travel: number, spawn: string | undefined, allies = 0;
   if (target.type === 'monster') {
     const b = SEA_MONSTERS.find((x) => x.id === target.id);
     if (!b) return fail('Unknown target');
     if (b.rally) return fail('Trench Krakens are rallied: use Start Rally');
+    spawn = huntTarget(s, b.id, spawnId)?.id;
+    if (!spawn) return fail(`No ${b.name} on the map right now: one will surface shortly`);
     const st = spendStamina(s, b.stamina);
     if (!st.ok) return st;
     travel = marchTravel(s, 20 + b.level * 6, squad, heroIds);
   } else {
     const t = tileById(s.world, target.id);
     if (!t) return fail('Unknown tile');
+    if (tileVeil(s, t) && t.kind !== 'home') return fail(VEIL_BOUNCE);
     const ok = canAttackTile(s.world, t);
     if (!ok.ok) return fail(ok.reason!);
+    if (t.kind === 'citadel') { const gate = citadelGate(s); if (!gate.ok) return fail(gate.reason!); allies = citadelAllies(s); }
+    if (s.charge < ASSAULT_CHARGE) return spendStamina(s, ASSAULT_CHARGE);
+    if (hostileTile(t)) { const gate = veilGate(s, shatter); if (!gate.ok) return gate; shatterVeil(s); }
     const st = spendStamina(s, ASSAULT_CHARGE);
     if (!st.ok) return st;
     travel = marchTravel(s, travelSeconds(s.world, t), squad, heroIds);
   }
-  takeFleet(s, target, squad, heroIds, { arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000 });
+  const m = takeFleet(s, target, squad, heroIds, { arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000 });
+  if (spawn) m.spawn = spawn;
+  if (allies) { m.allies = allies; log(s, `Covenant rally on The Sunken Citadel: ${allies} members sail with you.`); }
   log(s, `Fleet launched (${squadSize(squad)} subs${heroIds.length ? `, ${heroIds.map((h) => HERO_BY_ID[h].name.replace(/ ".*"/, '')).join(', ')}` : ''}).`);
   return OK;
 }
@@ -381,6 +397,45 @@ export function sendGather(s: GameState, nodeId: string, squad: Squad, heroArg: 
   return OK;
 }
 
+/** Fleets the player may turn round: not rallies (the Covenant is counting on them) and not raids on other domes. */
+export function canRecall(s: GameState, m: March): boolean {
+  if (m.rally || m.target.type === 'player' || m.target.type === 'realplayer') return false;
+  if (s.now < m.departAt || m.returnAt <= s.now) return false;
+  return s.now < m.arriveAt || (!!m.holdUntil && s.now < m.holdUntil);
+}
+/**
+ * Turn a fleet round. Sailing out: it heads home from where it is, as long again as it has been out, with no
+ * battle and no cargo. Gathering at a node: it leaves now with the share of the cargo already loaded, and the
+ * rest stays in the node.
+ */
+export function recallMarch(s: GameState, id: string): ActionResult {
+  const m = s.marches.find((x) => x.id === id);
+  if (!m || m.returnAt <= s.now) return fail('That fleet is already home');
+  if (!canRecall(s, m)) return fail(m.rally || m.target.type === 'player' || m.target.type === 'realplayer' ? 'This fleet cannot be recalled' : 'That fleet is already heading home');
+  if (s.now < m.arriveAt) {
+    const out = s.now - m.departAt;
+    m.recall = { at: s.now, k: Math.min(1, Math.max(0, out / Math.max(1, m.arriveAt - m.departAt))) };
+    m.resolved = true; m.loot = undefined; m.gather = undefined; m.holdUntil = undefined;
+    m.arriveAt = s.now; m.returnAt = s.now + out;
+    if (m.target.type === 'intel') {
+      const c = s.intel.contacts.find((x) => x.id === m.target.id);
+      if (c && c.marchId === m.id) { c.status = 'new'; c.marchId = undefined; }
+    }
+    log(s, 'Fleet recalled: turning back for the Home Dome.');
+    return OK;
+  }
+  const g = m.gather!, hold = m.holdUntil!;
+  const share = Math.min(1, Math.max(0, (s.now - m.arriveAt) / Math.max(1, hold - m.arriveAt)));
+  const keep = Math.floor(g.amount * share), n = nodeById(s, g.nodeId);
+  if (n) { n.amount = Math.min(n.max, n.amount + (g.amount - keep)); if (n.amount > 0) n.respawnAt = 0; }
+  g.amount = keep;
+  m.loot = m.loot?.map((l) => (l.type === 'resources' ? { ...l, bag: Object.fromEntries(Object.entries(l.bag).map(([k, v]) => [k, Math.floor((v ?? 0) * share)])) } : l));
+  const travel = m.returnAt - hold;
+  m.holdUntil = s.now; m.returnAt = s.now + travel;
+  log(s, `Gathering fleet recalled with ${keep.toLocaleString('en-US')} resources.`);
+  return OK;
+}
+
 // ---------------- Expedition (multi-stage PvE) ----------------
 /** The vanguard: the heroes you picked (still recruited), else your three strongest. */
 export function vanguard(s: GameState): string[] {
@@ -406,7 +461,8 @@ export function expeditionBattle(s: GameState): ActionResult & { won?: boolean; 
   claimIdle(s);
   const rep = simulateBattle(s, s.troops, expeditionMods(s, heroes), st.enemy, { tier: st.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
   const won = rep.winner === 'attacker';
-  const r = fileReport(s, 'expedition', `Expedition ${st.stage}: ${st.name}`, rep, { noLosses: true, loot: won ? st.firstClear : [] });
+  const r = fileReport(s, 'expedition', `Expedition ${st.stage}: ${st.name}`, rep, { noLosses: true, loot: won ? st.firstClear : [],
+    scene: { mode: 'expedition', name: st.name, stage: st.stage, boss: st.boss, heroBonus: Math.round(expeditionBonus(s) * 10) / 10 } });
   if (won) {
     s.expedition.stage++;
     applyGrants(s, st.firstClear);
@@ -450,7 +506,7 @@ export function doBounty(s: GameState, id: string): ActionResult & { won?: boole
   const rep = simulateBattle(s, s.troops, armyMods(s, bestHeroes(s)), b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
   const damaged = emptySquad(), sunk = emptySquad();
   for (const c of TROOP_CLASSES) { const lost = Math.floor((rep.attackerStart[c] - rep.attackerEnd[c]) * 0.25); s.troops[c] -= lost; sunk[c] = addWounded(s, c, lost); damaged[c] = lost - sunk[c]; }
-  fileReport(s, 'bounty', `Bounty: ${b.name}`, rep, { damaged, lost: sunk, loot: rep.winner === 'attacker' ? b.reward : [] });
+  fileReport(s, 'bounty', `Bounty: ${b.name}`, rep, { damaged, lost: sunk, loot: rep.winner === 'attacker' ? b.reward : [], scene: { mode: 'hunt', name: b.name } });
   if (rep.winner === 'attacker') {
     s.bounties.done.push(id); s.stats.bountiesDone++; s.stats.monstersKilled++;
     applyGrants(s, b.reward);

@@ -1,4 +1,5 @@
 import { HERO_BY_ID } from '../data/heroes';
+import { VEILS, tierForHours } from '../core/veil';
 import type { Grant } from './catalog';
 
 /**
@@ -34,7 +35,8 @@ export function grantValue(g: Grant): number {
     case 'seasonPass': return GEM_VALUE.seasonPass;
     case 'skin': return GEM_VALUE.skin;
     case 'vipPoints': return 0;
-    case 'shield': return g.hours * 50;
+    case 'veil': return (VEILS[g.tier]?.value ?? 0) * g.amount;
+    case 'shield': return VEILS[tierForHours(g.hours)].value;
   }
 }
 

@@ -18,7 +18,7 @@ import { SEA_MONSTERS, expeditionStage } from './data/content';
 import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { isRecruited, starUpCost } from './core/heroes';
 import * as P from './core/progress';
-import * as V from './core/pvp';
+import * as G from './core/veil';
 import { play, setAudio, unlockAudio, type Sfx } from './platform/audio';
 import { enableNotifications, schedule as scheduleNotifications } from './platform/notify';
 import { setLang, type Lang } from './platform/i18n';
@@ -31,7 +31,16 @@ import { StoreService } from './monetization/store';
 import type { Board } from './core/social';
 import { tintWarmEmoji } from './ui/html';
 import type { GearSlot } from './data/heroes';
-import { bindSeaMap, locateIntel, locateNode, mountSeaMap, refreshSeaMap } from './ui/seamap';
+import { kcAuto, kcFold, kcReplay, kcSelect, kcStep, mountKillCam } from './ui/killcam';
+import { bindSeaMap, locateCoord, locateIntel, locateMonster, locateNode, mountSeaMap, refreshSeaMap } from './ui/seamap';
+import { citadelTile } from './core/citadel';
+import { GRID, tilePos, toCoord } from './core/mapgeo';
+import { homeTile } from './core/world';
+import { battleOpen, openBattle, watchable } from './ui/battle';
+import { installVeilArt } from './ui/veilfx';
+import { hullPct } from './core/breach';
+import { refreshBreach } from './ui/breach';
+import type { CombatReport } from './core/reports';
 import { drydockOverlay, medbayOverlay, repairCount } from './ui/fleet';
 import { probeArt } from './ui/art';
 import { fleetHeroes } from './ui/command';
@@ -40,7 +49,7 @@ import type { DoctrineId } from './data/covenant';
 import { engineeringOverlay } from './ui/engineering';
 import { RESEARCH_BY_ID, type BranchId } from './data/research';
 import {
-  alertRail, allianceView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView,
+  alertRail, covenantView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView,
   storeView, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
 } from './ui/views';
 
@@ -63,12 +72,12 @@ const shop = new StoreService();
 shop.onEvent((e) => { if (import.meta.env.DEV) console.debug('[store]', e); });
 
 const ui: UiState = {
-  tab: (params.get('tab') as Tab) ?? 'base', selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'rory', storeCat: 'all',
+  tab: ((params.get('tab') === 'alliance' ? 'covenant' : params.get('tab')) as Tab) ?? 'base', selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'rory', storeCat: 'all',
   march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10, rally: 1 }, board: 'power',
   covTab: 'assist', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
-  net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, alliances: null, chat: { channel: 'world', messages: [] } } : null,
-  forms: { rename: '', alliName: '', alliTag: '', chat: '' },
+  net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, covenants: null, chat: { channel: 'world', messages: [] } } : null,
+  forms: { rename: '', covName: '', covTag: '', chat: '' },
 };
 
 if (!state.introSeen && !netCfg) { ui.modal = { kind: 'intro' }; state.introSeen = true; }
@@ -131,19 +140,19 @@ async function net<T>(id: string, payload: unknown = {}): Promise<T | null> {
   try { return await sync.call<T>(id, payload); } catch (e) { toast(e instanceof Error ? e.message : 'Server error', true); return null; }
 }
 type Res = { result?: { ok: boolean; reason?: string } };
-type AlliRes = Res & { mine: NonNullable<NetUi['alliances']>['mine']; open: NonNullable<NetUi['alliances']>['open'] };
+type CovRes = Res & { mine: NonNullable<NetUi['covenants']>['mine']; open: NonNullable<NetUi['covenants']>['open'] };
 async function loadTargets() { const r = await net<{ targets: RealTarget[] }>('ad_targets'); if (r && ui.net) { ui.net.targets = r.targets; render(); } }
-async function loadAlliances() { const r = await net<AlliRes>('ad_alliances'); if (r && ui.net) { ui.net.alliances = { mine: r.mine, open: r.open }; if (!r.mine && ui.net.chat.channel === 'alliance') ui.net.chat.channel = 'world'; render(); } }
+async function loadCovenants() { const r = await net<CovRes>('ad_alliances'); if (r && ui.net) { ui.net.covenants = { mine: r.mine, open: r.open }; if (!r.mine && ui.net.chat.channel === 'alliance') ui.net.chat.channel = 'world'; render(); } }
 async function loadChat() {
-  if (!ui.net || ui.net.chat.channel === 'system' || (ui.net.chat.channel === 'alliance' && !ui.net.alliances?.mine)) return;
+  if (!ui.net || ui.net.chat.channel === 'system' || (ui.net.chat.channel === 'alliance' && !ui.net.covenants?.mine)) return;
   const r = await net<{ messages: ChatMsg[] }>('ad_chat_list', { channel: ui.net.chat.channel });
   if (r && ui.net) { ui.net.chat.messages = r.messages; render(); }
 }
-async function alliAction(id: string, payload: unknown, okMsg: string) {
-  const r = await net<AlliRes>(id, payload);
+async function covAction(id: string, payload: unknown, okMsg: string) {
+  const r = await net<CovRes>(id, payload);
   if (!r || !ui.net) return;
-  ui.net.alliances = { mine: r.mine, open: r.open };
-  if (r.result?.ok) { toast(okMsg); ui.forms.alliName = ''; ui.forms.alliTag = ''; } else toast(r.result?.reason ?? 'Not possible', true);
+  ui.net.covenants = { mine: r.mine, open: r.open };
+  if (r.result?.ok) { toast(okMsg); ui.forms.covName = ''; ui.forms.covTag = ''; } else toast(r.result?.reason ?? 'Not possible', true);
   if (!r.mine) ui.net.chat.channel = 'world';
   void loadChat();
 }
@@ -167,9 +176,18 @@ function badgeCounts() {
   const next = expeditionStage(state.expedition.stage + 1);
   const expeditionReady = A.homePower(state) >= armyPower(next.enemy, { tier: next.tier, attackPct: 0, defensePct: 0, hpPct: 0 }) || A.idleLoot(state).hours >= 2;
   const bountiesOpen = A.activeBounties(state).filter((b) => !state.bounties.done.includes(b.id)).length;
-  const b = { ...P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, expeditionReady, arenaLeft: A.arenaAttemptsLeft(state), bountiesOpen }), raids: state.pvp.incoming && !V.protectedNow(state) ? 1 : 0 };
+  const b = { ...P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, expeditionReady, arenaLeft: A.arenaAttemptsLeft(state), bountiesOpen }), raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
   b.quests += pendingMail(state).length;
   return b;
+}
+
+/**
+ * Thermal Breach: a forced teleport leaves a system notice in the save. Show it as soon as nothing else is up
+ * (it replaces the Thermal Breach Status screen, whose breach is over), and keep it until it is acknowledged.
+ */
+function popBreachNotice() {
+  if (!state.breach.notice) { if (ui.modal?.kind === 'breachnotice') ui.modal = null; return; }
+  if (!ui.modal || ui.modal.kind === 'breach') { ui.modal = { kind: 'breachnotice' }; play('alarm'); }
 }
 
 function popQueuedOffer() {
@@ -210,6 +228,7 @@ function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
 function render() {
   const stripX = app.querySelector('.hs-strip')?.scrollLeft;
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => scrollMemo.set(el.dataset.keep!, { l: el.scrollLeft, t: el.scrollTop }));
+  popBreachNotice();
   popQueuedOffer();
   const badges = badgeCounts();
   if (ui.tab === 'research') openEngineering();
@@ -222,7 +241,7 @@ function render() {
     case 'expedition': main = expeditionView(state, ui); break;
     case 'heroes': main = heroesView(state, ui); break;
     case 'map': main = mapView(state, ui); break;
-    case 'alliance': main = allianceView(state, ui); break;
+    case 'covenant': main = covenantView(state, ui); break;
     case 'raids': main = raidsView(state, ui); break;
     case 'store': main = storeView(state, ui, shop); break;
   }
@@ -261,7 +280,9 @@ function render() {
     if (el) { el.focus(); if (caret) el.setSelectionRange(caret[0], caret[1]); }
   }
   const log = app.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
+  installVeilArt();
   mountSeaMap(state);
+  mountKillCam(state);
 }
 
 // Mouse drag pans the city view (touch already pans it natively); a drag never counts as a tap on a building.
@@ -287,6 +308,10 @@ function refreshLive() {
   document.querySelectorAll<HTMLElement>('[data-stamina]').forEach((el) => { el.textContent = String(Math.floor(state.stamina)); });
   document.querySelectorAll<HTMLElement>('[data-charge]').forEach((el) => { el.textContent = String(Math.floor(state.charge)); });
   document.querySelectorAll<HTMLElement>('[data-until]').forEach((el) => { el.textContent = fmtTime(Math.max(0, Number(el.dataset.until) - state.now) / 1000); });
+  // Ghost Veil countdowns: HH:MM:SS, or DDd HHh beyond a day.
+  document.querySelectorAll<HTMLElement>('[data-veil]').forEach((el) => { el.textContent = G.veilClock(Number(el.dataset.veil) - state.now); });
+  // Thermal Breach: burn clocks, hull gauges and the Extinguish / Repair prices.
+  refreshBreach(document, state);
   document.querySelectorAll<HTMLElement>('[data-bar]').forEach((el) => {
     const [a, b] = el.dataset.bar!.split(',').map(Number);
     el.style.width = `${Math.min(100, Math.max(0, ((state.now - a) / (b - a)) * 100))}%`;
@@ -301,13 +326,91 @@ function persist() {
 
 /** The fleet the composer describes: the clamped squad and the picked heroes still in port. */
 const fleetArgs = () => [sanitizeSquad(state, clampSquad(state, ui.march)), fleetHeroes(state, ui.marchHeroes)] as const;
-async function launch(target: { type: 'monster' | 'tile'; id: string }) {
-  const rally = target.type === 'monster' && SEA_MONSTERS.find((b) => b.id === target.id)?.rally;
-  const r = await exec('march', target.type, target.id, ...fleetArgs());
+async function launch(target: { type: 'monster' | 'tile'; id: string }, shatter = false) {
+  const rally = target.type === 'monster' && SEA_MONSTERS.find((b) => b.id === target.id.split(':')[0])?.rally;
+  const r = await exec('march', target.type, target.id, ...fleetArgs(), shatter);
+  if (veilAsk(r, 'attacktile', target.id)) return;
   result(r, rally ? '📯 Rally gathering: members have 5 minutes to join' : 'Fleet launched');
   if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; }
 }
-const battle = (r: CommandResult) => { if (!r.ok) toast(r.reason ?? 'Not possible', true); else { ui.modal = { kind: 'report' }; play(r.won ? 'win' : 'lose'); void exec('reportsread'); } };
+/**
+ * Ghost Veil: a hostile act by a veiled Commander comes back refused with VEIL_CONFIRM once everything else about it
+ * is valid. Hold the action and show the shatter warning; SHATTER & PROCEED runs it again with the go-ahead.
+ */
+function veilAsk(r: { ok: boolean; reason?: string } | null | undefined, act: string, v: string): boolean {
+  if (!r || r.ok || r.reason !== G.VEIL_CONFIRM) return false;
+  ui.modal = { kind: 'veilshatter', act, v };
+  return true;
+}
+/** Scout, raid or march on a rival dome / The Sunken Citadel; `shatter` is the veiled Commander's go-ahead. */
+async function hostile(act: string, v: string, shatter = false) {
+  switch (act) {
+    case 'attacktile': await launch({ type: 'tile', id: v }, shatter); break;
+    case 'scout': { const r = await exec('scout', v, shatter); if (!veilAsk(r, act, v)) result(r, 'Scout report in'); break; }
+    case 'raid': {
+      const [q, hs] = fleetArgs();
+      const r = await exec('raid', v, q, hs[0] ?? '', shatter);
+      if (veilAsk(r, act, v)) break;
+      result(r, 'Raid launched'); if (r.ok) ui.marchHeroes = [];
+      break;
+    }
+    case 'scoutreal': {
+      const r = await net<Res & { intel?: Intel }>('ad_scout', { target: v, shatter });
+      if (veilAsk(r?.result, act, v)) break;
+      if (r?.result?.ok && r.intel && ui.net) { ui.net.intel[v] = r.intel; toast('Scout report in'); } else if (r) toast(r.result?.reason ?? 'Scouting failed', true);
+      break;
+    }
+    case 'raidreal': {
+      const [q, hs] = fleetArgs();
+      const r = await net<Res>('ad_raid', { target: v, squad: q, hero: hs[0] ?? '', shatter });
+      if (veilAsk(r?.result, act, v)) break;
+      if (r?.result?.ok) { toast('Raid launched — they have been warned'); ui.marchHeroes = []; play('alarm'); void loadTargets(); } else if (r) toast(r.result?.reason ?? 'Raid failed', true);
+      break;
+    }
+  }
+}
+const battle = (r: CommandResult) => {
+  if (!r.ok) { toast(r.reason ?? 'Not possible', true); return; }
+  const rep = state.reports[0];
+  if (rep?.scene && watchable(rep)) { seenReports.add(rep.id); showBattle(rep); } else { ui.modal = { kind: 'report' }; play(r.won ? 'win' : 'lose'); }
+  void exec('reportsread');
+};
+
+/** Battle scenes: every fight with a scene plays out in the animated overlay; reports that land while one is open queue up. */
+const seenReports = new Set((state.reports ?? []).map((r) => r.id));
+const battleQueue: string[] = [];
+function showBattle(r: CombatReport, next?: () => void) {
+  ui.modal = null; render();
+  openBattle(r, {
+    toMap: () => { ui.modal = null; ui.eng = null; ui.fleet = null; ui.sheet = false; ui.tab = 'map'; render(); },
+    next,
+    report: (id) => { ui.modal = { kind: 'reportview', id }; render(); },
+    closed: () => { render(); window.setTimeout(nextQueuedBattle, 400); },
+  });
+}
+function nextQueuedBattle() {
+  if (battleOpen() || document.hidden) return;
+  while (battleQueue.length) {
+    const r = state.reports.find((x) => x.id === battleQueue.shift());
+    if (r) { showBattle(r); return; }
+  }
+}
+/** New reports from marches resolving (hunts, rallies, sieges, raids, beacons) open the scene, newest few only. */
+function watchNewReports() {
+  const fresh = (state.reports ?? []).filter((r) => !seenReports.has(r.id));
+  if (!fresh.length) return;
+  fresh.forEach((r) => seenReports.add(r.id));
+  const show = fresh.filter((r) => r.scene && watchable(r) && r.kind !== 'expedition' && r.kind !== 'bounty' && state.now - r.at < 120_000).reverse().slice(-3);
+  battleQueue.push(...show.map((r) => r.id));
+  nextQueuedBattle();
+}
+const expFight = async () => {
+  const r = await exec('expfight');
+  if (!r.ok) { toast(r.reason ?? 'Not possible', true); return; }
+  const rep = state.reports.find((x) => x.id === r.name);
+  if (rep) { seenReports.add(rep.id); showBattle(rep, () => void expFight()); }
+  void exec('reportsread');
+};
 const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { if (r.ok) play('coin'); toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${r.reason === 'insufficient_gems' ? 'not enough Crystals' : (r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok; };
 
 app.addEventListener('click', async (ev) => {
@@ -321,7 +424,7 @@ app.addEventListener('click', async (ev) => {
   const SFX: Record<string, Sfx> = { build: 'build', buildnew: 'build', research: 'build', train: 'build', claimquest: 'claim', chapterchest: 'complete', claimdaily: 'claim', dailymilestone: 'claim', claimlogin: 'claim', supply: 'claim', eventclaim: 'claim', claimidle: 'claim', claimcard: 'claim', passclaim: 'claim', beaconfree: 'claim' };
   play(SFX[act] ?? 'click');
   switch (act) {
-    case 'tab': if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'alliance') { void refreshBoard(); void loadAlliances().then(loadChat); } if (v === 'raids') void loadTargets(); break;
+    case 'tab': if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'alliance') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
     case 'skip': if (ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
     case 'selplot': {
@@ -355,12 +458,12 @@ app.addEventListener('click', async (ev) => {
       break;
     }
     case 'locatenode': ui.mapPanel = null; ui.selectedTile = `node:${v}`; locateNode(state, v); break;
+    case 'locatemonster': ui.mapPanel = null; ui.selectedTile = locateMonster(state, v) ?? `monster:${v}`; break;
+    case 'recall': result(await exec('recall', v), '⟲ Fleet recalled'); break;
     case 'gather': { const r = await exec('gather', v, ...fleetArgs()); result(r, '⛏ Gathering fleet sent'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
     case 'herogrid': ui.heroDetail = false; break;
     case 'gearunequip': result(await exec('gearunequip', v, el.dataset.slot), 'Moved to the Armory'); break;
     case 'gearequip': { const r = await exec('gearequip', v, el.dataset.item); result(r, 'Equipped'); if (r.ok) ui.modal = null; break; }
-    case 'pbspeed': if (ui.modal?.kind === 'playback') ui.modal = { ...ui.modal, speed: Number(v) || 1 }; break;
-    case 'pbskip': if (ui.modal?.kind === 'playback') { const r = state.reports.find((x) => x.id === (ui.modal as { id: string }).id); ui.modal = { ...ui.modal, round: r?.battle.rounds.length ?? 99 }; if (r) play(r.won ? 'win' : 'lose'); } break;
     case 'vanpicker': ui.modal = { kind: 'vanguard' }; break;
     case 'vanpick': {
       const cur = [...A.vanguard(state)], i = cur.indexOf(v);
@@ -369,7 +472,7 @@ app.addEventListener('click', async (ev) => {
       break;
     }
     case 'covjoin': result(await exec('covjoin', v), `Welcome to the Covenant!`); break;
-    case 'covfound': { const r = await exec('covfound', ui.forms.alliName, ui.forms.alliTag); result(r, 'Covenant founded!'); if (r.ok) { ui.forms.alliName = ''; ui.forms.alliTag = ''; } break; }
+    case 'covfound': { const r = await exec('covfound', ui.forms.covName, ui.forms.covTag); result(r, 'Covenant founded!'); if (r.ok) { ui.forms.covName = ''; ui.forms.covTag = ''; } break; }
     case 'covleave': if (confirm('Leave your Covenant? Doctrine bonuses stop applying.')) result(await exec('covleave'), 'You left the Covenant'); break;
     case 'covtab': ui.covTab = v as CovTab; ui.rallyJoin = null; forgetPaneScroll(); break;
     case 'covdoc': ui.covDoctrine = v as DoctrineId; break;
@@ -397,7 +500,7 @@ app.addEventListener('click', async (ev) => {
     case 'preview': ui.modal = { kind: 'preview' }; break;
     case 'settings': ui.modal = { kind: 'settings', canInstall: !!installPrompt }; break;
     case 'install': if (installPrompt) { void installPrompt.prompt(); installPrompt = null; ui.modal = null; } break;
-    case 'closemodal': if (ui.modal?.kind === 'intro' && sync) void exec('intro'); ui.modal = null; break;
+    case 'closemodal': if (ui.modal?.kind === 'intro' && sync) void exec('intro'); if (ui.modal?.kind === 'breachnotice') await exec('breachack'); ui.modal = null; break;
     case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_obelisk'; ui.sheet = true; centerCityOn = 'p_obelisk'; break;
     case 'openoffer': ui.modal = { kind: 'offer', id: v }; break;
     case 'odds': ui.modal = { kind: 'odds' }; break;
@@ -452,35 +555,50 @@ app.addEventListener('click', async (ev) => {
     case 'supply': if ((await exec('supply')).ok) toast('Supply drop opened'); break;
     case 'eventclaim': if ((await exec('eventclaim', v, Number(el.dataset.i))).ok) toast('Event reward claimed'); break;
     case 'bounty': battle(await exec('bounty', v)); break;
-    case 'expfight': {
-      const r = await exec('expfight');
-      if (!r.ok) toast(r.reason ?? 'Not possible', true); else if (r.name) { ui.modal = { kind: 'playback', id: r.name, round: 0, speed: 1 }; pbLast = performance.now(); void exec('reportsread'); }
-      break;
-    }
+    case 'expfight': await expFight(); return;
+    case 'watchbattle': { const r = state.reports.find((x) => x.id === v); if (r) showBattle(r); return; }
+    // Kill Cam: a selection patches the Battle Log in place, so the clip is never interrupted by a re-render.
+    case 'kcselect': kcSelect(Number(v)); return;
+    case 'kcreplay': kcReplay(); return;
+    case 'kcstep': kcStep(Number(v)); return;
+    case 'kcauto': kcAuto(); return;
+    case 'kcfold': kcFold(v); break;
     case 'claimidle': if ((await exec('claimidle')).ok) toast('Idle loot collected'); break;
     case 'arena': battle(await exec('arena', Number(v))); break;
     case 'board': ui.board = v as Board; void refreshBoard(); break;
     case 'seltile': ui.selectedTile = v || null; if (v) ui.mapPanel = null; break;
     case 'monster': await launch({ type: 'monster', id: v }); break;
-    case 'attacktile': await launch({ type: 'tile', id: v }); break;
+    // Hostile acts go through the Ghost Veil check: a veiled Commander gets the shatter warning first.
+    case 'attacktile': case 'scout': case 'raid': case 'scoutreal': case 'raidreal': await hostile(act, v); break;
+    case 'veilproceed': { const m = ui.modal; ui.modal = null; if (m?.kind === 'veilshatter') await hostile(m.act, m.v, true); break; }
+    case 'veil': ui.modal = { kind: 'veil' }; break;
+    // Thermal Breach: the status screen (a tap on the burning dome or its chip), its two actions, and the forced-teleport notice.
+    case 'breach': ui.modal = { kind: 'breach' }; break;
+    case 'extinguish': result(await exec('extinguish'), 'Thermal Breach extinguished'); break;
+    case 'repairhull': { const r = await exec('repairhull'); result(r, `Hull repaired to ${hullPct(state)}%`); break; }
+    case 'breachdome': ui.modal = null; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = homeTile(state.world).id; break;
+    case 'breachack': await exec('breachack'); ui.modal = null; break;
+    case 'breachgo': { await exec('breachack'); ui.modal = null; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = null; const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y); locateCoord(c.X, c.Y, false); break; }
+    case 'veiluse': {
+      if (!G.isVeilTier(v)) break;
+      // Raising one over an active veil overwrites its timer: ask first.
+      if (G.veiled(state) && G.veilCount(state, v) > 0 && !G.veilCooldown(state)) { ui.modal = { kind: 'veilconfirm', tier: v }; break; }
+      const r = await exec('veiluse', v);
+      result(r, `${G.VEILS[v].name} raised`); if (r.ok) play('shield');
+      break;
+    }
+    case 'veiloverwrite': {
+      if (!G.isVeilTier(v)) break;
+      const r = await exec('veiluse', v, true);
+      result(r, `${G.VEILS[v].name} raised: timer overwritten`); if (r.ok) play('shield');
+      ui.modal = { kind: 'veil' };
+      break;
+    }
     case 'seltarget': ui.selectedTarget = v; break;
-    case 'scout': result(await exec('scout', v), 'Scout report in'); break;
-    case 'raid': { const [q, hs] = fleetArgs(); const r = await exec('raid', v, q, hs[0] ?? ''); result(r, 'Raid launched'); if (r.ok) ui.marchHeroes = []; break; }
     case 'refreshtargets': await loadTargets(); break;
-    case 'scoutreal': {
-      const r = await net<Res & { intel?: Intel }>('ad_scout', { target: v });
-      if (r?.result?.ok && r.intel && ui.net) { ui.net.intel[v] = r.intel; toast('Scout report in'); } else if (r) toast(r.result?.reason ?? 'Scouting failed', true);
-      break;
-    }
-    case 'raidreal': {
-      const [q, hs] = fleetArgs();
-      const r = await net<Res>('ad_raid', { target: v, squad: q, hero: hs[0] ?? '' });
-      if (r?.result?.ok) { toast('Raid launched — they have been warned'); ui.marchHeroes = []; play('alarm'); void loadTargets(); } else if (r) toast(r.result?.reason ?? 'Raid failed', true);
-      break;
-    }
-    case 'allicreate': await alliAction('ad_alliance_create', { name: ui.forms.alliName, tag: ui.forms.alliTag }, 'Covenant founded!'); break;
-    case 'allijoin': await alliAction('ad_alliance_join', { id: v }, 'Welcome to the covenant!'); break;
-    case 'allileave': if (confirm('Leave your covenant?')) await alliAction('ad_alliance_leave', {}, 'You left the covenant'); break;
+    case 'netcovcreate': await covAction('ad_alliance_create', { name: ui.forms.covName, tag: ui.forms.covTag }, 'Covenant founded!'); break;
+    case 'netcovjoin': await covAction('ad_alliance_join', { id: v }, 'Welcome to the Covenant!'); break;
+    case 'netcovleave': if (confirm('Leave your Covenant?')) await covAction('ad_alliance_leave', {}, 'You left the Covenant'); break;
     case 'chatchan': if (ui.net) { ui.net.chat.channel = v as 'world' | 'alliance' | 'system'; ui.net.chat.messages = []; void loadChat(); } break;
     case 'chatsend': await sendChat(); break;
     case 'chatreport': {
@@ -490,7 +608,18 @@ app.addEventListener('click', async (ev) => {
     }
     case 'chatblock': if (confirm('Block this player? You will no longer see their messages.')) { await exec('block', v); toast('Player blocked'); void loadChat(); } break;
     case 'rename': { const r = await exec('rename', ui.forms.rename || state.commander); result(r, `You are now ${state.commander}`); if (r.ok) ui.forms.rename = ''; break; }
-    case 'relocate': result(await exec('relocate', v || ''), 'Dome relocated'); break;
+    case 'relocate': { const r = await exec('relocate', v || ''); result(r, 'Dome relocated'); if (r.ok) { ui.selectedTile = null; const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y); locateCoord(c.X, c.Y, false); } break; }
+    // Teleport the dome to an exact coordinate (a picked spot, or a staging spot on the Dead Zone).
+    case 'teleport': {
+      const [X, Y] = v.split(',').map(Number);
+      const r = await exec('teleport', X, Y);
+      result(r, `Dome teleported to (${X}, ${Y})${r.name ? ` · ${r.name}` : ''}`);
+      if (r.ok) { ui.selectedTile = null; locateCoord(X, Y, false); }
+      break;
+    }
+    case 'tribute': result(await exec('tribute'), 'Citadel Tribute collected'); break;
+    case 'gocitadel': { ui.modal = null; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = citadelTile(state)?.id ?? null; locateCoord(GRID / 2, GRID / 2); break; }
+    case 'jumphome': { ui.selectedTile = null; const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y); locateCoord(c.X, c.Y, false); break; }
     case 'marchauto': {
       ui.marchHeroes = A.bestHeroes(state, 3);
       const rallyNeed = v === 'rally' && state.troops.rally > 0 ? 1 : 0;
@@ -519,8 +648,8 @@ app.addEventListener('input', (ev) => {
   if (kind === 'notify') void enableNotifications((el as HTMLInputElement).checked).then((on) => { (el as HTMLInputElement).checked = on; if (!on) toast('Notifications are blocked in this browser', true); });
   if (kind === 'lang') { setLang(el.value as Lang); render(); }
   if (kind === 'f-rename') ui.forms.rename = el.value;
-  if (kind === 'f-alliname') ui.forms.alliName = el.value;
-  if (kind === 'f-allitag') ui.forms.alliTag = el.value.toUpperCase();
+  if (kind === 'f-covname') ui.forms.covName = el.value;
+  if (kind === 'f-covtag') ui.forms.covTag = el.value.toUpperCase();
   if (kind === 'f-chat') ui.forms.chat = el.value;
   const b = el.parentElement?.querySelector('b'); if (b && (el as HTMLInputElement).type === 'range') b.textContent = el.value;
 });
@@ -530,20 +659,15 @@ app.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && el.dataset.input === 'f-chat') { ev.preventDefault(); void sendChat(); }
 });
 
-let pbLast = 0;
 let last = performance.now(), lastSave = 0, lastRender = 0, lastHeardLog = state.now, lastChatPoll = 0, lastTargetsPoll = 0;
 function loop(now: number) {
   const dt = Math.min(5000, now - last);
   last = now;
-  // Expedition battle playback: one round every 0.9s at ×1.
-  if (ui.modal?.kind === 'playback') {
-    const m = ui.modal, r = state.reports.find((x) => x.id === m.id), total = r?.battle.rounds.length ?? 0;
-    if (r && m.round < total && now - pbLast >= 900 / m.speed) { pbLast = now; ui.modal = { ...m, round: m.round + 1 }; if (m.round + 1 >= total) play(r.won ? 'win' : 'lose'); render(); }
-  }
   const prev = state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
   const events = advance(state, state.now + dt * ui.timeScale);
   sync?.tick(Date.now());
-  if (sync?.status === 'online' && ui.tab === 'alliance' && Date.now() - lastChatPoll > 5000) { lastChatPoll = Date.now(); void loadChat(); }
+  watchNewReports();
+  if (sync?.status === 'online' && ui.tab === 'covenant' && Date.now() - lastChatPoll > 5000) { lastChatPoll = Date.now(); void loadChat(); }
   if (sync?.status === 'online' && ui.tab === 'raids' && Date.now() - lastTargetsPoll > 30000) { lastTargetsPoll = Date.now(); void loadTargets(); }
   for (let i = state.log.length - 1; i >= 0; i--) {
     const l = state.log[i];
@@ -559,7 +683,7 @@ function loop(now: number) {
   setTimeout(() => requestAnimationFrame(loop), 250);
 }
 window.addEventListener('beforeunload', persist);
-document.addEventListener('visibilitychange', () => { persist(); scheduleNotifications(state, 0); });
+document.addEventListener('visibilitychange', () => { persist(); scheduleNotifications(state, 0); if (!document.hidden) nextQueuedBattle(); });
 
 // PWA: offline shell + install prompt (production only, so dev reloads stay fresh).
 let installPrompt: (Event & { prompt: () => Promise<void> }) | null = null;

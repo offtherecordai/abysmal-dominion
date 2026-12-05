@@ -1,5 +1,5 @@
 /**
- * Text moderation shared by client and server: commander names, alliance names/tags and chat.
+ * Text moderation shared by client and server: commander names, Covenant names/tags and chat.
  * A short built-in word list masks the most common abuse; the server also rate-limits and accepts reports.
  */
 const BLOCKED = [

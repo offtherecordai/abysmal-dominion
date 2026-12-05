@@ -1,6 +1,6 @@
 /**
  * Raids between real players. The game server loads both saves and calls these functions; they reuse the same
- * battle, loot, shield and history rules as raids on simulated rivals (pvp.ts), so balance stays in one place.
+ * battle, loot, Ghost Veil and history rules as raids on simulated rivals (pvp.ts), so balance stays in one place.
  */
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
 import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops';
@@ -10,8 +10,10 @@ import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
 import { addWounded, canAfford, level, obeliskLevel, shortfall, spend, vaultProtected } from './economy';
 import { isRecruited } from './heroes';
 import { award, passXp } from './progress';
-import { CARRY_PER_TROOP, DEFEAT_SHIELD_MIN, RAID_LOOT_PCT, protectedNow, scoutCost } from './pvp';
-import { HOUR, MIN, log, type GameState, type March } from './state';
+import { CARRY_PER_TROOP, RAID_LOOT_PCT, scoutCost } from './pvp';
+import { HOUR, log, type GameState, type March } from './state';
+import { EMERGENCY_VEIL_MIN, VEIL_BOUNCE, emergencyVeil, shatterVeil, veilGate, veiled } from './veil';
+import { igniteBreach, lostTrail } from './breach';
 
 /** Raids are only allowed between commanders within this many Magma Core levels (no farming new players). */
 export const REAL_RAID_LEVEL_RANGE = 5;
@@ -23,7 +25,10 @@ export const REAL_RAIDS_PER_DAY = 6;
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
 
 export interface RealTargetInfo {
-  id: string; name: string; obelisk: number; power: number; protected: boolean; alliance: string | null;
+  id: string; name: string; obelisk: number; power: number;
+  /** Under a Ghost Veil (and until when): cannot be scouted or raided. */
+  protected: boolean; veilUntil?: number;
+  alliance: string | null;
   inRange: boolean; travelSec: number;
 }
 
@@ -37,7 +42,7 @@ export function realTravelSeconds(a: string, b: string): number {
 
 export function realTargetInfo(me: GameState, meId: string, other: GameState, otherId: string, name: string): RealTargetInfo {
   return {
-    id: otherId, name, obelisk: obeliskLevel(other), power: Math.round(totalPower(other)), protected: protectedNow(other),
+    id: otherId, name, obelisk: obeliskLevel(other), power: Math.round(totalPower(other)), protected: veiled(other), veilUntil: veiled(other) ? other.pvp.veilUntil : 0,
     alliance: other.alliance?.tag ?? null, inRange: Math.abs(obeliskLevel(other) - obeliskLevel(me)) <= REAL_RAID_LEVEL_RANGE,
     travelSec: realTravelSeconds(meId, otherId),
   };
@@ -57,9 +62,14 @@ export function realLootable(def: GameState): ResourceBag {
 }
 export interface ScoutIntel { troops: Squad; defensePower: number; lootable: ResourceBag; at: number }
 
-export function scoutReal(att: GameState, def: GameState, defId: string, defName: string): ActionResult & { intel?: ScoutIntel } {
+/** A recon probe on a real dome. Veiled domes cannot be probed; a veiled scout shatters their own veil first (`shatter`). */
+export function scoutReal(att: GameState, def: GameState, defId: string, defName: string, shatter = false): ActionResult & { intel?: ScoutIntel } {
+  if (veiled(def)) return fail(VEIL_BOUNCE);
   const cost = scoutCost(att);
   if (!canAfford(att, cost)) return { ok: false, reason: 'Not enough resources', short: shortfall(att, cost) };
+  const gate = veilGate(att, shatter);
+  if (!gate.ok) return gate;
+  shatterVeil(att);
   spend(att, cost);
   att.pvp.scouted[defId] = att.now;
   const intel: ScoutIntel = { troops: { ...def.troops }, defensePower: armyPower(def.troops, defenseMods(def)), lootable: realLootable(def), at: att.now };
@@ -68,13 +78,13 @@ export function scoutReal(att: GameState, def: GameState, defId: string, defName
 }
 
 export function realRaidsAgainst(def: GameState): number {
-  return def.pvp.history.filter((h) => h.dir === 'in' && h.real && h.at > def.now - 24 * HOUR).length + (def.pvp.realIncoming?.length ?? 0);
+  return def.pvp.history.filter((h) => h.dir === 'in' && h.real && !h.veil && h.at > def.now - 24 * HOUR).length + (def.pvp.realIncoming?.length ?? 0);
 }
 
-export function canRaidReal(att: GameState, def: GameState, squad: Squad, heroId: string | null, sameAlliance: boolean): ActionResult {
-  if (sameAlliance) return fail('You cannot raid a covenant member');
+export function canRaidReal(att: GameState, def: GameState, squad: Squad, heroId: string | null, sameCovenant: boolean, shatter = false): ActionResult {
+  if (sameCovenant) return fail('You cannot raid a Covenant member');
   if (Math.abs(obeliskLevel(def) - obeliskLevel(att)) > REAL_RAID_LEVEL_RANGE) return fail(`Only commanders within ${REAL_RAID_LEVEL_RANGE} Magma Core levels can be raided`);
-  if (protectedNow(def)) return fail('That dome is protected by a shield');
+  if (veiled(def)) return fail(VEIL_BOUNCE);
   if (realRaidsAgainst(def) >= REAL_RAIDS_PER_DAY) return fail('That commander has been raided enough today');
   if ((def.pvp.realIncoming ?? []).some((r) => att.marches.some((m) => m.raidId === r.raidId && !m.resolved))) return fail('You already have a raid on the way there');
   if (att.marches.filter((m) => m.returnAt > att.now || (m.target.type === 'realplayer' && !m.resolved)).length >= marchSlots(att)) return fail('No free march queues');
@@ -83,22 +93,22 @@ export function canRaidReal(att: GameState, def: GameState, squad: Squad, heroId
   if (size > marchCapacity(att, heroId)) return fail(`March capacity ${marchCapacity(att, heroId)}`);
   for (const c of TROOP_CLASSES) if (squad[c] > att.troops[c]) return fail('Not enough troops at home');
   if (heroId && (!isRecruited(att.heroes[heroId]) || heroBusy(att, heroId))) return fail('Hero unavailable');
-  return { ok: true };
+  // Last: a veiled attacker has to agree to shatter their own Ghost Veil.
+  return veilGate(att, shatter);
 }
 
 /** Start a raid: troops leave the attacker, the defender is warned. Call canRaidReal first. */
 export function launchRealRaid(att: GameState, attId: string, attName: string, def: GameState, defId: string, defName: string, squad: Squad, heroId: string | null, raidId: string) {
   const travel = realTravelSeconds(attId, defId);
-  const broke = protectedNow(att);
-  att.pvp.shieldUntil = Math.min(att.pvp.shieldUntil, att.now);
-  att.pvp.peaceUntil = Math.min(att.pvp.peaceUntil, att.now);
+  shatterVeil(att);
   for (const c of TROOP_CLASSES) att.troops[c] -= squad[c];
   att.marches.push({ id: raidId, raidId, targetName: defName, target: { type: 'realplayer', id: defId }, squad: { ...squad }, heroId, departAt: att.now, arriveAt: att.now + travel * 1000, returnAt: att.now + travel * 2000, resolved: false });
-  log(att, `Raid launched on ${defName}${broke ? ' — your shield and peace protection are gone.' : '.'}`);
+  log(att, `Raid launched on ${defName}.`);
   (def.pvp.realIncoming ??= []).push({ raidId, attackerId: attId, attackerName: attName, troops: squadSize(squad), arriveAt: att.now + travel * 1000 });
-  log(def, `⚠ ${attName} is marching on your dome with ${squadSize(squad)} subs! Arrives in ${Math.round(travel / 60)} min — raise a shield or reinforce.`);
+  log(def, `⚠ ${attName} is marching on your dome with ${squadSize(squad)} subs! Arrives in ${Math.round(travel / 60)} min — raise a Ghost Veil or reinforce.`);
 }
 
+/** `bounced`: the defender was under a Ghost Veil on arrival, so there was no battle. */
 export interface RealRaidOutcome { attackerWon: boolean; bounced: boolean; loot: ResourceBag }
 
 /** Settle a raid that has arrived. Mutates both saves; the server writes them together. */
@@ -106,9 +116,18 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
   m.resolved = true;
   def.pvp.realIncoming = (def.pvp.realIncoming ?? []).filter((r) => r.raidId !== m.raidId);
   const loot: ResourceBag = {};
-  if (protectedNow(def)) {
-    log(att, `Your raid on ${defName} broke against a dome shield. The fleet is returning.`);
-    log(def, `${attName}'s raid broke against your dome shield.`);
+  // The defender's hull gave out and the dome was force-teleported after this fleet sailed: it finds empty water.
+  if (lostTrail(def, m.departAt)) {
+    log(att, `${defName}'s dome is gone from that coordinate: your fleet found empty water and is returning.`);
+    return { attackerWon: false, bounced: true, loot };
+  }
+  if (veiled(def)) {
+    log(att, `${VEIL_BOUNCE}: your raid on ${defName} bounced harmlessly and the fleet is returning.`);
+    log(def, `${VEIL_BOUNCE}: ${attName}'s fleet bounced harmlessly off your veil.`);
+    att.pvp.history.unshift({ at: att.now, dir: 'out', name: defName, won: false, loot, real: true, veil: true });
+    def.pvp.history.unshift({ at: def.now, dir: 'in', name: attName, won: true, loot, real: true, veil: true });
+    att.pvp.history.length = Math.min(att.pvp.history.length, 20);
+    def.pvp.history.length = Math.min(def.pvp.history.length, 20);
     return { attackerWon: false, bounced: true, loot };
   }
   const home = { ...def.troops };
@@ -135,12 +154,14 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
     const ratio = total > 0 ? Math.min(1, carry / total) : 0;
     for (const r of RESOURCE_IDS) { loot[r] = Math.floor((avail[r] ?? 0) * ratio); def.resources[r] -= loot[r]!; carry -= loot[r]!; }
     m.loot = [{ type: 'resources', bag: loot }];
-    def.pvp.shieldUntil = Math.max(def.pvp.shieldUntil, def.now + DEFEAT_SHIELD_MIN * MIN);
+    // No Ghost Veil stood in the way, so the defender's hull is breached: it burns for 30 minutes (core/breach.ts).
+    igniteBreach(def, attName);
+    emergencyVeil(def);
     att.pvp.wins++; att.stats.raidsWon++;
     passXp(att, 40);
     const sum = RESOURCE_IDS.reduce((a, r) => a + (loot[r] ?? 0), 0).toLocaleString();
     log(att, `Raid on ${defName} succeeded — hauling ${sum} resources home.`);
-    log(def, `Your dome was raided by ${attName}. ${defDead} subs lost, ${sum} resources taken. A ${DEFEAT_SHIELD_MIN}-minute emergency shield is up.`);
+    log(def, `Your dome was raided by ${attName}. ${defDead} subs lost, ${sum} resources taken. A ${EMERGENCY_VEIL_MIN}-minute Emergency Ghost Veil is up.`);
     maybeTrigger(def, 'battle_lost', { enemyPower: rep.attackerPower });
   } else {
     log(att, `Raid on ${defName} was repelled.`);

@@ -22,7 +22,7 @@ export type BranchId = 'vent' | 'dome' | 'ballistics';
 export interface BranchDef { id: BranchId; name: string; tagline: string; icon: string }
 export const BRANCHES: BranchDef[] = [
   { id: 'vent', name: 'Vent Extraction', tagline: 'Hourly Kelp, Gas and Ore output, Supply Vault capacity and Trench Map gathering.', icon: '⛽' },
-  { id: 'dome', name: 'Dome Integrity', tagline: 'Construction and Trench Engineering speed, Medbay triage, heat retention and hull resilience.', icon: '🛡' },
+  { id: 'dome', name: 'Dome Integrity', tagline: 'Construction and Trench Engineering speed, Medbay triage, heat retention and hull resilience.', icon: '🔩' },
   { id: 'ballistics', name: 'Trench Ballistics', tagline: 'Torpedo yield, harpoon velocity, submarine hull armor and rally / sweep capacity.', icon: '🎯' },
 ];
 export const BRANCH_BY_ID = Object.fromEntries(BRANCHES.map((b) => [b.id, b])) as Record<BranchId, BranchDef>;

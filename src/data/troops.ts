@@ -59,7 +59,7 @@ export const TROOPS: Record<TroopClass, TroopDef> = {
   },
   rally: {
     cls: 'rally', name: 'Abyssal Rally Vessel', short: 'Rally Vessel', role: 'Command sub · rallies',
-    blurb: 'High-capacity command submarine with a covenant relay. Needed to lead or join Trench Kraken rallies.',
+    blurb: 'High-capacity command submarine with a Covenant relay. Needed to lead or join Trench Kraken rallies.',
     attack: 8, defense: 14, hp: 80, trainTime: 9, speed: 0.95, cargo: 40, unlock: 3,
     cost: { obsidian: 120, ventgas: 90, rations: 70, orichalcum: 10 }, upkeep: 2,
   },

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../src/core/world';
-import { BEAM_HALF, BEAM_RANGE, inCone, monsterSpawns, tilePos, worldSize } from '../src/ui/seamap';
+import { SCAN_RADIUS, SWEEP_RANGE, inCircle, monsterSpawns, tilePos, worldSize } from '../src/ui/seamap';
 import { SEA_MONSTERS } from '../src/data/content';
 import { deserialize, serialize } from '../src/core/save';
 import { newGame, type March } from '../src/core/state';
 import { runCommand } from '../src/core/commands';
+import { advance } from '../src/core/tick';
 
 describe('open-ocean map layout', () => {
   const w = createWorld(12345);
@@ -26,26 +27,25 @@ describe('open-ocean map layout', () => {
 });
 
 describe('Leviathans and Krakens on the open ocean', () => {
-  it('scatters every Leviathan and Kraken on its own open-water spot', () => {
-    const w = createWorld(777);
-    const spawns = monsterSpawns(w);
+  it('scatters the live monsters on their own open-water spots, every kind present', () => {
+    const g = newGame(); advance(g, g.now);
+    const spawns = monsterSpawns(g);
     for (const b of SEA_MONSTERS) expect(spawns.some((s) => s.def.id === b.id), b.id).toBe(true);
     expect(spawns.every((s) => s.key.startsWith('monster:'))).toBe(true);
     expect(new Set(spawns.map((s) => `${Math.round(s.x)},${Math.round(s.y)}`)).size).toBe(spawns.length);
   });
 });
 
-describe('searchlight cone', () => {
-  it('lights what is ahead of the beam and within range, and nothing behind or beside it', () => {
-    expect(inCone(0, 0, 0, 300, 0)).toBe(true);
-    expect(inCone(0, 0, 0, 300, Math.tan(BEAM_HALF * 0.9) * 300)).toBe(true);
-    expect(inCone(0, 0, 0, 300, Math.tan(BEAM_HALF * 1.2) * 300)).toBe(false);
-    expect(inCone(0, 0, 0, -300, 0)).toBe(false);
-    expect(inCone(0, 0, 0, BEAM_RANGE + 1, 0)).toBe(false);
+describe('searchlight scan pulse', () => {
+  it('lights everything within the circle in every direction, and nothing past its edge', () => {
+    for (const a of [0, 1, 2, 3, 4, 5, 6]) {
+      expect(inCircle(100, 100, 100 + Math.cos(a) * (SCAN_RADIUS - 1), 100 + Math.sin(a) * (SCAN_RADIUS - 1))).toBe(true);
+      expect(inCircle(100, 100, 100 + Math.cos(a) * (SCAN_RADIUS + 1), 100 + Math.sin(a) * (SCAN_RADIUS + 1))).toBe(false);
+    }
   });
-  it('handles beams pointing across the ±180° seam', () => {
-    expect(inCone(0, 0, Math.PI - 0.05, -300, -10)).toBe(true);
-    expect(inCone(0, 0, -Math.PI + 0.05, -300, 10)).toBe(true);
+  it('the SWEEP ping reaches farther than the SCAN light', () => {
+    expect(SWEEP_RANGE).toBeGreaterThan(SCAN_RADIUS);
+    expect(inCircle(0, 0, SCAN_RADIUS + 200, 0, SWEEP_RANGE)).toBe(true);
   });
 });
 

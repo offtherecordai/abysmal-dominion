@@ -4,6 +4,7 @@ import { RESEARCH, RESEARCH_BY_ID, type EffectKind } from '../data/research';
 import { RESOURCE_IDS, emptyBag, type FullResourceBag, type ResourceBag, type ResourceId } from '../data/resources';
 import { TROOPS, TROOP_TIERS, squadSize, squadSpeed, type Squad, type TroopClass } from '../data/troops';
 import { DOCTRINE_BY_ID, type DoctrineId } from '../data/covenant';
+import { reignPct } from './reign';
 import { heroBonus } from './heroes';
 import { vipPerks } from '../monetization/vip';
 import type { GameState } from './state';
@@ -61,7 +62,7 @@ export function covenantBonus(state: GameState, id: DoctrineId): number {
  */
 export function marchTravel(state: GameState, seconds: number, squad?: Partial<Squad>, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'march') * (i === 0 ? 1 : 0.5), 0);
-  const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + heroPct;
+  const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct;
   const hull = squad && squadSize(squad) > 0 ? squadSpeed(squad) : 1;
   return Math.max(5, Math.round(seconds / ((1 + pct / 100) * hull)));
 }
@@ -184,7 +185,7 @@ export const integrityMult = (integrity: number) => (integrity >= 70 ? 1 : 0.35 
 // ---------------- Production ----------------
 export function productionPerHour(state: GameState): FullResourceBag {
   const out = emptyBag();
-  const mult = (1 + (researchBonus(state, 'production') + vipPerks(state).productionPct) / 100) * integrityMult(state.thermal.integrity);
+  const mult = (1 + (researchBonus(state, 'production') + vipPerks(state).productionPct + reignPct(state, 'prod')) / 100) * integrityMult(state.thermal.integrity);
   const templeBonus = 1 + level(state, 'temple') * 0.03;
   const resMult = Object.fromEntries(RESOURCE_IDS.map((r) => [r, 1 + researchBonus(state, 'resProduction', r) / 100])) as Record<ResourceId, number>;
   for (const p of Object.values(state.plots)) {
@@ -218,7 +219,8 @@ export function accrue(state: GameState, dtSec: number) {
   // Thermal integrity
   const th = thermal(state);
   const h = dtSec / 3600;
-  if (th.heat >= th.demand) state.thermal.integrity = Math.min(100, state.thermal.integrity + 12 * h);
+  // A burning Thermal Breach (core/breach.ts) holds the hull where it is: no regeneration until it is out.
+  if (th.heat >= th.demand) { if (!(state.breach?.until > state.now)) state.thermal.integrity = Math.min(100, state.thermal.integrity + 12 * h); }
   else {
     const deficit = (th.demand - th.heat) / th.demand;
     const resist = Math.max(0.2, 1 - researchBonus(state, 'integrity') / 100);
@@ -246,9 +248,9 @@ export function accrue(state: GameState, dtSec: number) {
 /** The Searchlight pool: 120 Charge. */
 export const CHARGE_BASE_CAP = 120;
 export const CHARGE_REGEN_SEC = 300; // +1 Charge every 5 minutes
-export const SCAN_COST = 10; // focused beam for an aiming window
+export const SCAN_COST = 10; // circular light pulse round the view
 export const SWEEP_COST = 20; // 360° pulse ring
-export const SCAN_SECONDS = 18; // how long one Scan keeps the beam on
+export const SCAN_SECONDS = 45; // how long one Scan keeps its circle lit
 export const CELL_CHARGE = 30; // Small Battery Cell
 export const HEAVY_CHARGE = 100; // Heavy Battery Pack
 export const REFILL_CHARGE = 100; // Instant Crystal Refill
@@ -295,5 +297,5 @@ export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
 /** Gathering speed bonus (%): Deep Harvest doctrine, Abyssal Dredge Hydraulics, and the fleet's heroes' gather skills. */
 export function gatherBonus(state: GameState, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'gather') * (i === 0 ? 1 : 0.5), 0);
-  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + heroPct;
+  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + reignPct(state, 'gather') + heroPct;
 }

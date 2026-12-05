@@ -6,7 +6,7 @@ import { DOCTRINES, FOUNDED_COLOR } from '../data/covenant';
 
 export type NodeKind = 'kelp' | 'gas' | 'ore';
 export interface ResourceNode { id: string; kind: NodeKind; level: number; tileId: string; amount: number; max: number; respawnAt: number }
-export interface GatherState { nodes: ResourceNode[] }
+export interface GatherState { nodes: ResourceNode[]; /** Layout version: nodes are re-seeded by depth ring when it changes. */ v?: number }
 export const newGather = (): GatherState => ({ nodes: [] });
 
 export interface CovenantState {

@@ -1,4 +1,4 @@
-import { applyShield } from './pvp';
+import { grantVeil, tierForHours } from './veil';
 import { HERO_BY_ID } from '../data/heroes';
 import { TROOP_CLASSES } from '../data/troops';
 import type { Grant } from '../monetization/catalog';
@@ -51,7 +51,9 @@ export function applyGrant(state: GameState, g: Grant) {
       break;
     }
     case 'seasonPass': state.seasonPass.premium = true; break;
-    case 'shield': applyShield(state, g.hours); break;
+    case 'veil': grantVeil(state, g.tier, g.amount); break;
+    // Legacy grant (saved offers, old live-ops mail): hours of protection become the matching Ghost Veil item.
+    case 'shield': grantVeil(state, tierForHours(g.hours), 1); break;
     case 'skin': if (!state.skins.owned.includes(g.skinId)) state.skins.owned.push(g.skinId); break;
   }
 }

@@ -8,16 +8,20 @@ import { maybeTrigger } from '../monetization/offers';
 import { armyMods, processHelps, vipLogin } from './actions';
 import { fileReport, type ReportKind } from './reports';
 import { refreshGather, settleGather, NODE_NAME, nodeById } from './gather';
+import { defeatSpawn, refreshMonsters } from './spawns';
 import { tickCovenant } from './covenant';
 import { simulateBattle, armyPower } from './combat';
 import { accrue, addWounded, surgeAt } from './economy';
 import { processPvp, resolveRaid } from './pvp';
+import { VEIL_BOUNCE, tickVeil, tileVeil } from './veil';
+import { burnHull, settleBreach, thermalBreachActive } from './breach';
 import { contactById, refreshIntel, settleIntel } from './intel';
 import { applyGrants } from './grants';
 import { advanceTutorial, award, passXp, rolloverDaily } from './progress';
 import { nextRandom } from './rng';
 import { log, type GameState, type March } from './state';
 import { ownedVents, tileById } from './world';
+import { BATTLE_NAME, CITADEL_NAME, occupyCitadel, reinforceCitadel, tickCitadel } from './citadel';
 
 type TimedEvent = { at: number; run: () => void };
 
@@ -36,31 +40,50 @@ export function advance(state: GameState, now: number): number {
     events.push({ at: m.returnAt, run: () => returnMarch(state, m) });
   }
   const due = events.filter((e) => e.at <= now).sort((a, b) => a.at - b.at);
+  // Thermal Breach events (the burn running out, a forced teleport) count like any other, so the HUD and the map redraw.
+  let breachEvents = 0;
   for (const e of due) {
     const at = Math.max(e.at, state.now);
-    stepAccrue(state, at);
+    breachEvents += stepAccrue(state, at);
     e.run();
   }
-  stepAccrue(state, now);
+  breachEvents += stepAccrue(state, now);
   refreshIntel(state);
   refreshGather(state);
+  refreshMonsters(state);
+  tickCitadel(state);
   tickCovenant(state);
   rolloverDaily(state);
   vipLogin(state);
   surgeLog(state);
   rivalRaid(state);
+  // A Ghost Veil that ran out is logged once (and counts as an event, so the HUD and the map redraw).
+  const faded = tickVeil(state);
+  const burning = thermalBreachActive(state);
   processPvp(state);
+  // A hull that was already at 0 when the breach was lit gives out at once.
+  if (settleBreach(state)) breachEvents++;
+  if (thermalBreachActive(state) !== burning) breachEvents++;
   if (advanceTutorial(state) && state.tutorial.done) maybeTrigger(state, 'tutorial_done', {});
-  return due.length;
+  return due.length + (faded ? 1 : 0) + breachEvents;
 }
 
-/** Accrue in ≤10-minute steps so thermal integrity tracks surge windows accurately during offline catch-up. */
-function stepAccrue(state: GameState, to: number) {
+/**
+ * Accrue in ≤10-minute steps so thermal integrity tracks surge windows accurately during offline catch-up. While a
+ * Thermal Breach burns the steps shrink to a minute and stop exactly where the burn ends, so the hull gives out
+ * (or the burn runs out) at the right moment. Returns how many breach events fired.
+ */
+function stepAccrue(state: GameState, to: number): number {
+  let fired = 0;
   while (state.now < to) {
-    const next = Math.min(to, state.now + 600_000);
+    const burning = thermalBreachActive(state);
+    const next = burning ? Math.min(to, state.now + 60_000, state.breach.until) : Math.min(to, state.now + 600_000);
     accrue(state, (next - state.now) / 1000);
+    burnHull(state, next);
     state.now = next;
+    if (settleBreach(state)) fired++;
   }
+  return fired;
 }
 
 /** Dedupe key lives on the state (not a module variable) so one server process can host many players. */
@@ -160,6 +183,7 @@ function resolveMarch(state: GameState, m: March) {
     const won = rep.winner === 'attacker';
     if (won) {
       state.stats.monstersKilled++;
+      defeatSpawn(state, m.spawn);
       award(state, b.rally ? 'rally' : 'monster', 1); award(state, 'kill', squadSize(b.enemy));
       if (b.rally) state.stats.rallies++;
       passXp(state, b.rally ? 60 : 20);
@@ -169,16 +193,30 @@ function resolveMarch(state: GameState, m: March) {
       log(state, `Defeated by ${b.name}${lead}. Damaged subs limp home to the Trench Medbay.`);
       maybeTrigger(state, 'battle_lost', { enemyPower: armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 }) });
     }
-    fileReport(state, b.rally ? 'rally' : 'hunt', `${b.rally ? 'Kraken Rally' : 'Leviathan Hunt'}: ${b.name}`, rep, { ...cas, loot: m.loot ?? [], allies: m.allies });
+    fileReport(state, b.rally ? 'rally' : 'hunt', `${b.rally ? 'Kraken Rally' : 'Leviathan Hunt'}: ${b.name}`, rep, { ...cas, loot: m.loot ?? [], allies: m.allies,
+      scene: { mode: b.rally ? 'boss' : 'hunt', name: b.name, level: b.level, monster: b.id } });
     return;
   }
   const tile = tileById(state.world, m.target.id)!;
-  const sanct = tile.kind === 'sanctum';
-  const rep = simulateBattle(state, m.squad, mods, tile.garrison, { tier: tile.garrisonTier, attackPct: sanct ? 20 : 0, defensePct: sanct ? 20 : 0, hpPct: 0 });
+  // The dome raised a Ghost Veil while the fleet was sailing: it bounces harmlessly, no battle.
+  if (tile.kind === 'rival' && tileVeil(state, tile)) { log(state, `${VEIL_BOUNCE}: your fleet bounced harmlessly off ${tile.name} and is returning.`); return; }
+  const citadel = tile.kind === 'citadel';
+  if (citadel) {
+    // Bring the Battle Of The Abyss up to this moment, so the fleet meets whoever holds the Citadel right now.
+    tickCitadel(state);
+    if (!state.citadel?.live) { log(state, `The ${BATTLE_NAME} ended before your fleet arrived: ${CITADEL_NAME} is sealed. The fleet turns for home.`); return; }
+    if (tile.owner === 'player') { m.squad = reinforceCitadel(state, tile, m.squad); return; }
+  }
+  // A Citadel assault is a Covenant rally: the members who answered sail with you.
+  const army = fullSquad(m.squad);
+  if (citadel && m.allies) for (const k of TROOP_CLASSES) army[k] += Math.round(m.squad[k] * 0.8 * m.allies);
+  const rep = simulateBattle(state, army, mods, tile.garrison, { tier: tile.garrisonTier, attackPct: citadel ? 20 : 0, defensePct: citadel ? 20 : 0, hpPct: 0 });
+  // Your own share of the survivors (the rally's losses are spread evenly).
   const survivors = { ...rep.attackerEnd };
+  if (citadel && m.allies) for (const c of TROOP_CLASSES) survivors[c] = Math.min(m.squad[c], Math.round(m.squad[c] * (army[c] ? rep.attackerEnd[c] / army[c] : 0)));
   const damaged = emptySquad(), lost = emptySquad();
   for (const c of TROOP_CLASSES) {
-    const down = m.squad[c] - rep.attackerEnd[c], toBay = Math.floor(down * 0.5), sunk = addWounded(state, c, toBay);
+    const down = m.squad[c] - survivors[c], toBay = Math.floor(down * 0.5), sunk = addWounded(state, c, toBay);
     damaged[c] = toBay - sunk; lost[c] = down - damaged[c];
   }
   award(state, 'kill', squadSize(tile.garrison) - squadSize(rep.defenderEnd));
@@ -188,13 +226,16 @@ function resolveMarch(state: GameState, m: March) {
     for (const c of TROOP_CLASSES) { garrison[c] = Math.floor(survivors[c] / 3); survivors[c] -= garrison[c]; }
     tile.garrison = garrison; tile.garrisonTier = mods.tier;
     state.stats.tilesCaptured++; award(state, 'capture', 1); passXp(state, 30 * Math.max(1, tile.level));
-    log(state, sanct ? `THE CENTRAL SANCTUM HAS FALLEN to ${state.world.playerAlliance.name}${lead}!` : `${tile.name} claimed for ${state.world.playerAlliance.name}${lead}.`);
+    if (citadel) occupyCitadel(state, tile, m.squad, m.allies ?? 0);
+    log(state, citadel ? `${CITADEL_NAME.toUpperCase()} HAS FALLEN to ${state.world.playerAlliance.name}${lead}! Hold it: every second of occupation counts.` : `${tile.name} claimed for ${state.world.playerAlliance.name}${lead}.`);
   } else {
     tile.garrison = rep.defenderEnd;
     log(state, `Assault on ${tile.name} repelled.`);
     maybeTrigger(state, 'battle_lost', {});
   }
-  fileReport(state, 'assault', `Assault: ${tile.name}`, rep, { damaged, lost });
+  if (tile.kind === 'rival') (state.sieges ??= {})[tile.id] = { at: state.now, breached: rep.winner === 'attacker' };
+  fileReport(state, 'assault', `${citadel ? BATTLE_NAME : 'Assault'}: ${tile.name}`, rep, { damaged, lost, allies: citadel ? m.allies : undefined,
+    scene: { mode: 'siege', name: tile.name, level: tile.level, tile: tile.kind, outpost: tile.kind !== 'rival' && tile.kind !== 'citadel' } });
   m.squad = survivors;
 }
 
@@ -202,7 +243,8 @@ function resolveMarch(state: GameState, m: March) {
 function resolveIntel(state: GameState, m: March, mods: ReturnType<typeof armyMods>) {
   const c = contactById(state, m.target.id);
   if (!c) return;
-  if (c.kind === 'rescue' || c.kind === 'salvage') { settleIntel(state, m, true); return; }
+  if (c.kind === 'salvage') { settleIntel(state, m, true); return; }
+  if (c.kind === 'rescue') { resolveBeacon(state, m, mods, c); return; }
   const army = fullSquad(m.squad);
   if (m.allies) for (const k of TROOP_CLASSES) army[k] += Math.round(m.squad[k] * 0.8 * m.allies);
   const rep = simulateBattle(state, army, mods, c.enemy, { tier: c.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
@@ -216,7 +258,25 @@ function resolveIntel(state: GameState, m: March, mods: ReturnType<typeof armyMo
     passXp(state, c.kind === 'kraken' ? 60 : 20);
   }
   const kind: ReportKind = c.kind === 'kraken' ? 'rally' : 'intel';
-  fileReport(state, kind, `${c.kind === 'kraken' ? 'Kraken Rally' : 'Intel Hunt'}: ${c.name}`, rep, { ...cas, loot: won ? c.reward : [], allies: m.allies });
+  fileReport(state, kind, `${c.kind === 'kraken' ? 'Kraken Rally' : 'Intel Hunt'}: ${c.name}`, rep, { ...cas, loot: won ? c.reward : [], allies: m.allies,
+    scene: { mode: c.kind === 'kraken' ? 'boss' : 'hunt', name: c.name, level: c.level, monster: c.monsterId, kraken: c.kind === 'kraken' } });
+  settleIntel(state, m, won);
+}
+
+/**
+ * Distress Beacon: the fleet reaches the downed pod and trench scavengers ambush it. Ward them off and the
+ * beacon's reward is recovered (claim it on the Sonar Radar); lose and the beacon stays on the radar to retry.
+ * The ambush is sized to the fleet you sent (about a third of it), so a sensible dispatch nearly always wins.
+ */
+function resolveBeacon(state: GameState, m: March, mods: ReturnType<typeof armyMods>, c: NonNullable<ReturnType<typeof contactById>>) {
+  const size = Math.max(6, Math.round(squadSize(m.squad) * 0.34));
+  const ambush = { ironclad: Math.round(size * 0.2), rifleman: Math.round(size * 0.45), sapper: Math.round(size * 0.35), rally: 0 };
+  const rep = simulateBattle(state, m.squad, mods, ambush, { tier: Math.max(1, c.tier), attackPct: 0, defensePct: 0, hpPct: 0 });
+  const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(m.squad));
+  const cas = casualtiesFor(state, m, ratio, 0.8);
+  const won = rep.winner === 'attacker';
+  if (won) award(state, 'kill', squadSize(ambush));
+  fileReport(state, 'intel', `Distress Beacon: ${c.name}`, rep, { ...cas, loot: won ? c.reward : [], scene: { mode: 'beacon', name: c.name, level: c.level } });
   settleIntel(state, m, won);
 }
 

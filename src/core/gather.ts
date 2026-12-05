@@ -7,6 +7,7 @@ import type { ResourceId } from '../data/resources';
 import type { Grant } from '../monetization/catalog';
 import { HOUR, log, type GameState, type March } from './state';
 import { homeTile, tileById, type Tile } from './world';
+import { hash01, nodeSpot, tilePos, zoneAt, type Zone } from './mapgeo';
 
 export { newGather, type GatherState, type NodeKind, type ResourceNode } from './fresh';
 import { newGather, type NodeKind, type ResourceNode } from './fresh';
@@ -20,34 +21,41 @@ export const nodeMax = (kind: NodeKind, level: number) => Math.round((kind === '
 /** Deep Ore Veins (Lv 4+) also yield Abyssal Alloy: 8% of the ore hauled. */
 export const ALLOY_SHARE = 0.08;
 
-function hash01(key: string, salt = 0): number {
-  let h = 2166136261 ^ salt;
-  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
-  return ((h >>> 0) % 10000) / 10000;
-}
+const NODES_VERSION = 2;
+/** Node level by depth ring: starter nodes on the Outer Shelf, mid-level in the Mid-Trench, high-yield in the Abysmal Core. */
+export const RING_NODE_LEVEL: Record<Zone, [number, number]> = { outer: [1, 2], mid: [3, 4], core: [5, 5] };
 
-/** Twelve nodes (four of each kind) on open trench around your dome; richer the further out. Stable per world. */
+/**
+ * Twelve nodes (four of each kind) on open trench. Six starter nodes sit on the Outer Shelf near your dome, four
+ * mid-level nodes in the Mid-Trench, and two high-yield nodes in the Abysmal Core. Stable per world.
+ */
 export function ensureNodes(s: GameState) {
   s.gather ??= newGather();
-  if (s.gather.nodes.length) return;
-  const h = homeTile(s.world);
-  const dist = (t: Tile) => Math.hypot(t.x - h.x, t.y - h.y);
-  const pool = s.world.tiles.filter((t) => t.kind === 'trench' && dist(t) >= 1 && dist(t) <= 6.5)
+  if (s.gather.nodes.length && s.gather.v === NODES_VERSION) return;
+  // An older layout is re-seeded by ring once no fleet is out gathering.
+  if (s.gather.nodes.length && s.marches.some((m) => m.gather && m.returnAt > s.now)) return;
+  const h = tilePos(homeTile(s.world));
+  const dist = (t: Tile) => Math.hypot(tilePos(t).x - h.x, tilePos(t).y - h.y);
+  const pool = s.world.tiles.filter((t) => t.kind === 'trench')
     .sort((a, b) => hash01(`n${a.id}`, s.rngSeed & 0xffff) - hash01(`n${b.id}`, s.rngSeed & 0xffff));
+  // Outer Shelf: the six nearest your dome, so every kind has an easy node close to home.
+  const plan: [Zone, Tile[], number][] = [['outer', [...pool].sort((a, b) => dist(a) - dist(b)), 6], ['mid', pool, 4], ['core', pool, 2]];
   const kinds: NodeKind[] = ['kelp', 'gas', 'ore'];
-  const nodes: ResourceNode[] = [];
-  // Alternate near and far tiles so every kind has an easy node close to home.
-  const near = pool.filter((t) => dist(t) < 3.2), far = pool.filter((t) => dist(t) >= 3.2);
-  for (let i = 0; i < 12; i++) {
-    const src = i < 6 ? near : far;
-    const t = src.shift() ?? pool.find((x) => !nodes.some((n) => n.tileId === x.id));
-    if (!t) break;
-    const kind = kinds[i % 3];
-    const level = Math.max(1, Math.min(5, Math.round(dist(t) / 1.3)));
-    const max = nodeMax(kind, level);
-    nodes.push({ id: `node_${i}`, kind, level, tileId: t.id, amount: max, max, respawnAt: 0 });
+  const nodes: ResourceNode[] = [], used = new Set<string>();
+  for (const [zone, tiles, want] of plan) {
+    for (let k = 0; k < want; k++) {
+      const i = nodes.length, id = `node_${i}`, kind = kinds[i % 3];
+      // The ring is read where the node itself sits (a little off its tile), so its level always matches the ring it shows in.
+      const ringOf = (t: Tile) => { const p = nodeSpot(t, id); return zoneAt(p.x, p.y); };
+      const t = tiles.find((x) => !used.has(x.id) && ringOf(x) === zone) ?? pool.find((x) => !used.has(x.id));
+      if (!t) break;
+      used.add(t.id);
+      const [lo, hi] = RING_NODE_LEVEL[ringOf(t)], level = lo + Math.floor(hash01(`lv${t.id}`, s.rngSeed & 0xffff) * (hi - lo + 1));
+      const max = nodeMax(kind, level);
+      nodes.push({ id, kind, level, tileId: t.id, amount: max, max, respawnAt: 0 });
+    }
   }
-  s.gather.nodes = nodes;
+  s.gather = { nodes, v: NODES_VERSION };
 }
 
 export const nodeById = (s: GameState, id: string) => s.gather?.nodes.find((n) => n.id === id);

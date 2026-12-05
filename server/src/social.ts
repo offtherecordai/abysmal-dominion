@@ -56,14 +56,15 @@ export function handleTargets(ctx: nkruntime.Context, nk: nkruntime.Nakama, now:
 
 export function handleScout(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse & { intel?: ScoutIntel; result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
-  const req = parse<{ target?: unknown }>(payload);
+  // `shatter`: the scout is under a Ghost Veil and has agreed to break it.
+  const req = parse<{ target?: unknown; shatter?: unknown }>(payload);
   if (!isUserId(req.target) || req.target === me) throw new GameError('Pick a commander to scout');
-  const target = req.target;
+  const target = req.target, shatter = req.shatter === true;
   const { state, out } = transact(nk, ctx, now, (s, tx) => {
     const def = peek(nk, target, tx.now);
     if (!def) return { ok: false, reason: 'Commander not found' };
     if (!realTargetInfo(s, me, def, target, '').inRange) return { ok: false, reason: 'Out of range' };
-    return scoutReal(s, def, target, boardName(def, target));
+    return scoutReal(s, def, target, boardName(def, target), shatter);
   }, logger);
   return { state, serverNow: state.now, intel: (out as { intel?: ScoutIntel }).intel, result: { ok: out.ok, reason: out.ok ? undefined : out.reason } };
 }
@@ -82,7 +83,7 @@ function parseSquad(v: unknown): Squad {
 
 export function handleRaid(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
-  const req = parse<{ target?: unknown; squad?: unknown; hero?: unknown }>(payload);
+  const req = parse<{ target?: unknown; squad?: unknown; hero?: unknown; shatter?: unknown }>(payload);
   if (!isUserId(req.target) || req.target === me) throw new GameError('Pick a commander to raid');
   const target = req.target, squad = parseSquad(req.squad);
   const hero = typeof req.hero === 'string' && req.hero ? req.hero : null;
@@ -91,7 +92,7 @@ export function handleRaid(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload
     if (hero && (!Object.prototype.hasOwnProperty.call(s.heroes, hero) || !isRecruited(s.heroes[hero]))) return { ok: false, reason: 'Hero unavailable' };
     const def = tx.other(target);
     if (!def) return { ok: false, reason: 'Commander not found' };
-    const chk = canRaidReal(s, def, squad, hero, !!myG && myG === theirG);
+    const chk = canRaidReal(s, def, squad, hero, !!myG && myG === theirG, req.shatter === true);
     if (!chk.ok) return chk;
     launchRealRaid(s, me, boardName(s, me), def, target, boardName(def, target), squad, hero, uid('raid'));
     logger?.info('raid launched %s -> %s', me, target);
@@ -141,7 +142,7 @@ export function handleAllianceCreate(ctx: nkruntime.Context, nk: nkruntime.Nakam
   const tag = validName(typeof req.tag === 'string' ? req.tag.toUpperCase() : req.tag, 2, 4, /^[A-Z0-9]+$/);
   if (!tag.ok) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Tag: use 2–4 letters or numbers' } };
   const desc = cleanChat(req.description) ?? '';
-  if (myGroup(nk, me)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current covenant first' } };
+  if (myGroup(nk, me)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current Covenant first' } };
   let failure: string | null = null;
   transact(nk, ctx, now, (s) => {
     failure = null;
@@ -149,10 +150,10 @@ export function handleAllianceCreate(ctx: nkruntime.Context, nk: nkruntime.Nakam
     let g: nkruntime.Group;
     const existing = (nk.groupsList(name.value, undefined, undefined, undefined, 1).groups ?? []).find((x) => x.name === name.value);
     if (existing && existing.creatorId === me) g = existing; // retry after a save conflict
-    else if (existing) { failure = 'That covenant name is taken'; return; }
+    else if (existing) { failure = 'That Covenant name is taken'; return; }
     else {
       try { g = nk.groupCreate(me, name.value, me, 'en', desc, '', true, { tag: tag.value }, ALLIANCE_MAX_MEMBERS); }
-      catch { failure = 'That covenant name is taken'; return; }
+      catch { failure = 'That Covenant name is taken'; return; }
     }
     s.gems -= ALLIANCE_COST_GEMS;
     s.alliance = allianceOf(g);
@@ -163,12 +164,12 @@ export function handleAllianceCreate(ctx: nkruntime.Context, nk: nkruntime.Nakam
 export function handleAllianceJoin(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): AlliancesResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
   const req = parse<{ id?: unknown }>(payload);
-  if (!isUserId(req.id)) throw new GameError('Pick a covenant');
-  if (myGroup(nk, me)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current covenant first' } };
+  if (!isUserId(req.id)) throw new GameError('Pick a Covenant');
+  if (myGroup(nk, me)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current Covenant first' } };
   const [g] = nk.groupsGetId([req.id]);
   if (!g) throw new GameError('Covenant not found', NOT_FOUND);
-  if (!g.open) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'That covenant is invite-only' } };
-  if (g.edgeCount >= g.maxCount) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'That covenant is full' } };
+  if (!g.open) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'That Covenant is invite-only' } };
+  if (g.edgeCount >= g.maxCount) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'That Covenant is full' } };
   nk.groupUserJoin(g.id, me, ctx.username);
   logger?.info('alliance join %s -> %s', me, g.id);
   return { ...handleAlliances(ctx, nk, now, logger), result: { ok: true } };
@@ -177,7 +178,7 @@ export function handleAllianceJoin(ctx: nkruntime.Context, nk: nkruntime.Nakama,
 export function handleAllianceLeave(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): AlliancesResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
   const g = myGroup(nk, me);
-  if (!g) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'You are not in a covenant' } };
+  if (!g) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'You are not in a Covenant' } };
   const members = (nk.groupUsersList(g.group.id, 100).groupUsers ?? []).filter((u) => u.state <= 2);
   const others = members.filter((u) => u.user.userId !== me);
   if (!others.length) nk.groupDelete(g.group.id);
@@ -201,7 +202,7 @@ function channelFor(nk: nkruntime.Nakama, me: string, channel: unknown): string 
   if (channel === 'world') return nk.channelIdBuild(me, 'world', ROOM);
   if (channel === 'alliance') {
     const g = myGroup(nk, me);
-    if (!g) throw new GameError('Join a covenant to use covenant chat', PERMISSION);
+    if (!g) throw new GameError('Join a Covenant to use Covenant chat', PERMISSION);
     return nk.channelIdBuild(me, g.group.id, GROUP);
   }
   throw new GameError('Unknown channel');
@@ -258,13 +259,13 @@ export function handleChatReport(ctx: nkruntime.Context, nk: nkruntime.Nakama, p
 
 // ---------------------------------------------------------------- Testing helpers (ALLOW_DEV_RESET=true only)
 
-/** Shortcuts for automated tests and local play-testing: end newcomer peace, add troops, make your raids arrive now. */
+/** Shortcuts for automated tests and local play-testing: drop the Newcomer Ghost Veil (`endPeace`), add troops, make your raids arrive now. */
 export function handleDev(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse {
   if ((ctx.env ?? {}).ALLOW_DEV_RESET !== 'true') throw new GameError('Testing helpers are disabled on this server', PERMISSION);
   const me = requireUser(ctx);
   const req = parse<{ endPeace?: boolean; troops?: number; arriveNow?: boolean; gems?: number; resources?: number }>(payload);
   const { state } = transact(nk, ctx, now, (s, tx) => {
-    if (req.endPeace) { s.pvp.peaceUntil = Math.min(s.pvp.peaceUntil, s.now); s.pvp.shieldUntil = Math.min(s.pvp.shieldUntil, s.now); }
+    if (req.endPeace) { s.pvp.veilUntil = Math.min(s.pvp.veilUntil, s.now); s.pvp.veilKind = null; s.pvp.veilCooldownUntil = 0; }
     if (typeof req.troops === 'number' && req.troops > 0 && req.troops <= 5000) for (const c of TROOP_CLASSES) s.troops[c] += Math.floor(req.troops);
     if (typeof req.resources === 'number' && req.resources > 0 && req.resources <= 1e6) for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] += Math.floor(req.resources);
     if (typeof req.gems === 'number' && req.gems > 0 && req.gems <= 100000) s.gems += Math.floor(req.gems);

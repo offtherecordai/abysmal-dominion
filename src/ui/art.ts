@@ -79,6 +79,13 @@ const NODE_FILE: Record<NodeKind, string> = { kelp: 'kelp_grove', gas: 'gas_vent
 const GEAR_FILES: GearSlot[] = ['helm', 'harpoon', 'exosuit', 'rebreather'];
 export const KRAKEN_ART = 'map/kraken.png';
 export const BEACON_ART = 'map/distress_beacon.png';
+/** Optional painted Ghost Veil dome (transparent PNG, 4:3, rim on the bottom edge). Without it ui/veilfx.ts draws the dome. */
+export const VEIL_ART = 'map/ghost_veil.png';
+/**
+ * The Thermal-Breach dome (square, transparent, plasma jets fading out inside its own box): it replaces your Home
+ * Dome on the Trench Map while the hull burns. Cut from assets/art/2118.jpg by tools/thermal-breach-sprite.py.
+ */
+export const BREACH_ART = 'map/thermal_breach.webp';
 /** Every optional painted file the game looks for at startup. */
 /** Painted Covenant doctrine icons (public/sprites/doctrines/<id>.png, 256² transparent); missing ones keep the line icon. */
 export const DOCTRINE_FILES = ['torpedo', 'hull', 'drydock', 'medbay', 'currents', 'harvest'].map((d) => `doctrines/${d}.png`);
@@ -87,7 +94,7 @@ export const ART_FILES = [
   ...Object.values(SUB_FILE).map((f) => `subs/${f}.png`),
   ...GEAR_FILES.map((g) => `gear/${g}.png`),
   ...Object.values(NODE_FILE).map((f) => `map/${f}.png`),
-  KRAKEN_ART, BEACON_ART,
+  KRAKEN_ART, BEACON_ART, VEIL_ART, BREACH_ART,
   ...DOCTRINE_FILES,
 ];
 const artFound = new Set<string>();
