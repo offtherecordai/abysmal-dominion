@@ -18,10 +18,20 @@ describe('Trench Map camera: one layer, no seams', () => {
     for (const part of ['sea-terrain', 'sea-floor', 'sea-rings', 'sea-obj', 'sea-dark', 'sea-light', 'sea-routes']) expect(world, part).toContain(part);
   });
 
+  it('keeps the view centred when the zoom is pushed past its limits', () => {
+    const size = worldSize(createWorld(1)), vw = 412, vh = 734, p = fromCoord(160, 105);
+    for (const z of [0.01, 0.05, 50]) {
+      camera.z = 0.6; camera.x = vw / 2 - p.x * 0.6; camera.y = vh / 2 - p.y * 0.6; clampCam(vw, vh, size);
+      // ask for a zoom outside the range, centred on the same spot, many times over (a long pinch)
+      for (let i = 0; i < 40; i++) { camera.z = z; camera.x = vw / 2 - p.x * z; camera.y = vh / 2 - p.y * z; clampCam(vw, vh, size); }
+      expect(toCoord((vw / 2 - camera.x) / camera.z, (vh / 2 - camera.y) / camera.z), `z${z}`).toEqual({ X: 160, Y: 105 });
+    }
+  });
+
   it('lets the centre of the view reach every coordinate from 0 to 299, with overscroll, at any zoom', () => {
     const size = worldSize(createWorld(1));
     const centre = (vw: number, vh: number) => toCoord((vw / 2 - camera.x) / camera.z, (vh / 2 - camera.y) / camera.z);
-    for (const [vw, vh] of [[412, 734], [1280, 720]]) for (const z of [0.1, 0.2, 0.3, 0.55, 1, 1.8]) {
+    for (const [vw, vh] of [[412, 734], [1280, 720]]) for (const z of [0.1, 0.2, 0.3, 0.55, 1, 1.4]) {
       for (const [X, Y] of [[0, 0], [GRID - 1, 0], [0, GRID - 1], [GRID - 1, GRID - 1], [150, 150], [51, 244]]) {
         const p = fromCoord(X, Y);
         // the zoom has a floor (the whole grid fits the short side): settle it first, then aim

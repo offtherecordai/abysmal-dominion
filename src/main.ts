@@ -35,11 +35,11 @@ import { tintWarmEmoji } from './ui/html';
 import type { GearSlot } from './data/heroes';
 import { kcAuto, kcFold, kcReplay, kcSelect, kcStep, mountKillCam } from './ui/killcam';
 import { inGrid } from './ui/coords';
-import { bindSeaMap, locateCoord, pingCoord, locateIntel, locateMonster, locateNode, mountSeaMap, refreshSeaMap, revealArrival } from './ui/seamap';
+import { bindSeaMap, closeJump, seaMapBusy, locateCoord, pingCoord, locateIntel, locateMonster, locateNode, mountSeaMap, refreshSeaMap, revealArrival } from './ui/seamap';
 import { citadelTile } from './core/citadel';
 import { GRID, tilePos, toCoord } from './core/mapgeo';
 import { homeTile } from './core/world';
-import { battleOpen, openBattle, watchable } from './ui/battle';
+import { battleOpen, closeBattle, openBattle, watchable } from './ui/battle';
 import { installVeilArt } from './ui/veilfx';
 import { hullPct } from './core/breach';
 import { refreshBreach } from './ui/breach';
@@ -245,6 +245,7 @@ function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
 }
 
 function render() {
+  trackTab();
   const stripX = app.querySelector('.hs-strip')?.scrollLeft;
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => scrollMemo.set(el.dataset.keep!, { l: el.scrollLeft, t: el.scrollTop }));
   popBreachNotice();
@@ -809,6 +810,7 @@ app.addEventListener('keydown', (ev) => {
 });
 
 let last = performance.now(), lastSave = 0, lastRender = 0, lastHeardLog = state.now, lastChatPoll = 0, lastTargetsPoll = 0;
+let renderOwed = false;
 function loop(now: number) {
   const dt = Math.min(5000, now - last);
   last = now;
@@ -828,11 +830,56 @@ function loop(now: number) {
   lastHeardLog = state.log[0]?.at ?? lastHeardLog;
   const changed = prev !== state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
   const interacting = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT';
-  if ((events > 0 || changed || now - lastRender > 15000) && !interacting) { render(); lastRender = now; } else refreshLive();
+  // A re-render rebuilds the whole Trench Map. While the player is dragging or zooming it, that is a dropped
+  // frame and a flash of unpainted seabed, so the render waits for the gesture to finish.
+  const mapBusy = ui.tab === 'map' && seaMapBusy();
+  if (events > 0 || changed || now - lastRender > 15000) renderOwed = true;
+  if (renderOwed && !interacting && !mapBusy) { renderOwed = false; render(); lastRender = now; } else refreshLive();
   if (now - lastSave > 5000) { persist(); lastSave = now; }
   setTimeout(() => requestAnimationFrame(loop), 250);
 }
 window.addEventListener('beforeunload', persist);
+
+// ---------------- System Back (Android back button / browser back) ----------------
+// One spare history entry sits above the page. Back pops it; the game then closes whatever is on top, or steps
+// back a tab, and puts the spare entry back. Only at the root with nothing open does Back leave the app, and
+// then only on a second press.
+const tabTrail: Tab[] = [];
+let trailTab: Tab = ui.tab, steppingBack = false, exitArmed = 0;
+/** Remember the tabs visited, so Back can retrace them. Called on every render. */
+function trackTab() {
+  if (ui.tab === trailTab) return;
+  if (!steppingBack && tabTrail[tabTrail.length - 1] !== trailTab) { tabTrail.push(trailTab); if (tabTrail.length > 12) tabTrail.shift(); }
+  trailTab = ui.tab;
+}
+const pressAct = (act: string, v = '') => { const b = document.createElement('button'); b.hidden = true; b.dataset.act = act; b.dataset.v = v; app.appendChild(b); b.click(); b.remove(); };
+/** Undo one step of navigation. False when the game is at its root view with nothing open. */
+function goBack(): boolean {
+  if (battleOpen()) { closeBattle(); return true; }
+  if (ui.modal) { pressAct('closemodal'); return true; }
+  if (ui.tab === 'map' && closeJump()) return true;
+  if (ui.queuesOpen) { ui.queuesOpen = false; render(); return true; }
+  if (ui.motdOpen) { ui.motdOpen = false; render(); return true; }
+  if (ui.eng?.node) { ui.eng = { ...ui.eng, node: null }; render(); return true; }
+  if (ui.eng) { ui.eng = null; render(); return true; }
+  if (ui.fleet) { ui.fleet = null; render(); return true; }
+  if (ui.tab === 'map' && (ui.selectedTile || ui.mapPanel || ui.relocating)) { ui.selectedTile = null; ui.mapPanel = null; ui.relocating = false; render(); return true; }
+  if (ui.tab === 'base' && ui.sheet) { ui.sheet = false; render(); return true; }
+  if (ui.tab === 'heroes' && ui.heroDetail) { ui.heroDetail = false; render(); return true; }
+  const prev = tabTrail.pop();
+  if (prev && prev !== ui.tab) { steppingBack = true; try { pressAct('tab', prev); } finally { steppingBack = false; } return true; }
+  if (ui.tab !== 'base') { steppingBack = true; try { pressAct('tab', 'base'); } finally { steppingBack = false; } return true; }
+  return false;
+}
+const armBack = () => { try { if (!history.state?.adBack) history.pushState({ adBack: true }, ''); } catch { /* history unavailable */ } };
+armBack();
+window.addEventListener('popstate', () => {
+  if (goBack()) { armBack(); return; }
+  // Root view, nothing open: a second Back within a moment leaves; otherwise the guard comes back.
+  toast('Press Back again to exit');
+  clearTimeout(exitArmed);
+  exitArmed = window.setTimeout(armBack, 2500);
+});
 document.addEventListener('visibilitychange', () => { persist(); scheduleNotifications(state, 0); if (!document.hidden) nextQueuedBattle(); });
 
 // PWA: offline shell + install prompt (production only, so dev reloads stay fresh).

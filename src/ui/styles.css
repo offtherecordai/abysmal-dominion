@@ -3220,3 +3220,37 @@ body { margin: 0; padding: 0; }
 .rec-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .rec-in { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; text-transform: uppercase; }
 .rec-err { margin-top: 10px; color: #b9a4ff; font-weight: 600; }
+
+/* Dispatch sheets (hunt, gather, raid): the whole sheet fits between the coordinate bar and the tab bar, so nothing scrolls. */
+.md-art { width: 72px; height: 72px; object-fit: contain; }
+.map-sheet:has(.mc) { max-height: calc(100% - 116px); touch-action: pan-x; }
+.map-sheet:has(.mc) > .bs-body { padding: 8px 10px 8px; overscroll-behavior: none; scrollbar-width: none; }
+.map-sheet:has(.mc) .card { padding: 8px 10px; margin: 0 0 6px; }
+.map-sheet:has(.mc) .card.mt { margin-top: 0; margin-bottom: 0; }
+.map-sheet:has(.mc) .md-art { width: 50px; height: 50px; }
+.map-sheet:has(.mc) .md-head h3 { margin: 0 0 2px; padding-right: 34px; }
+.map-sheet:has(.mc) .md-head .row-flex { gap: 10px; align-items: center; }
+.map-sheet:has(.mc) .md-head .kv { grid-template-columns: auto 1fr auto 1fr; gap: 2px 8px; margin: 6px 0; font-size: 14px; }
+.map-sheet:has(.mc) .md-head .kv dd { text-align: left; font-weight: 700; }
+.map-sheet:has(.mc) .mc { gap: 5px; }
+.map-sheet:has(.mc) .mc-hero { width: 42px; height: 52px; }
+.map-sheet:has(.mc) .mc-lbl { margin-bottom: 3px; }
+.map-sheet:has(.mc) .mc-row { min-height: 22px; }
+.map-sheet:has(.mc) .mc-acts .btn { min-height: 40px; }
+.screen-map, .map-screen { overscroll-behavior: none; }
+@media (max-height: 680px) {
+  .map-sheet:has(.mc) .mc-hero { width: 36px; height: 44px; }
+  .map-sheet:has(.mc) .md-art { width: 40px; height: 40px; }
+  .map-sheet:has(.mc) .md-head .kv { margin: 3px 0; }
+  .map-sheet:has(.mc) .mc { gap: 4px; }
+}
+
+/* Mid-zoom the world is one composited layer that only gets rescaled; it is redrawn sharp when the zoom rests. */
+.seamap.zooming .sea-world { will-change: transform; }
+.seamap.zooming .sea-obj, .seamap.zooming .sea-obj * { transition: none !important; }
+.seamap.zooming .sea-world *, .seamap.zooming .sea-world *::before, .seamap.zooming .sea-world *::after, .seamap.zooming .sea-mist i { animation-play-state: paused !important; }
+
+/* The water darkens under the top HUD, so a pin or label sliding beneath the Searchlight bar fades out instead of
+   showing as a sliver cut off by the bar's edge. */
+.sea-topfade { position: absolute; left: 0; right: 0; top: 0; height: 132px; z-index: 3; pointer-events: none;
+  background: linear-gradient(180deg, #04101ff5 0, #04101ff0 76px, #04101f99 96px, #04101f00 132px); }

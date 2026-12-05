@@ -553,7 +553,7 @@ const monsterPower = (b: (typeof SEA_MONSTERS)[number]) => armyPower(b.enemy, { 
 /** Leviathan / Kraken sheet: a hunt costs its Searchlight Charge; a Kraken is a 5-minute covenant rally. */
 function monsterDetail(s: GameState, ui: UiState, b: (typeof SEA_MONSTERS)[number], spawnId?: string): string {
   const travel = b.rally ? 60 + b.level * 5 : 30 + b.level * 8;
-  return `<div class="card"><div class="row-flex"><img src="${sprite(monsterArt(b))}" style="width:72px;height:72px;object-fit:contain" alt=""><div><h3>${esc(b.name)}</h3><div class="meta">${b.rally ? 'Trench Kraken · Covenant rally' : 'Trench Leviathan'} · Lv ${b.level}</div></div></div>
+  return `<div class="card md-head"><div class="row-flex"><img class="md-art" src="${sprite(monsterArt(b))}" alt=""><div><h3>${esc(b.name)}</h3><div class="meta">${b.rally ? 'Trench Kraken · Covenant rally' : 'Trench Leviathan'} · Lv ${b.level}</div></div></div>
     <dl class="kv"><dt>Power</dt><dd>⚔ ${fmtNum(monsterPower(b))}</dd><dt>Charge</dt><dd>⚡ ${b.stamina}</dd>${b.rally ? '<dt>Rally</dt><dd>Gathers 5:00 · members join with Rally Vessels</dd>' : ''}</dl>${chips(b.reward)}</div>
     <div class="card mt">${marchComposer(s, ui, { act: 'monster', target: spawnId ? `${b.id}:${spawnId}` : b.id, charge: b.stamina, travel, label: b.rally ? '📯 Start Rally' : '🎯 Hunt', rally: b.rally, reason: b.rally && !inCovenant(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>`;
 }

@@ -486,7 +486,7 @@ function updateExplored() {
 // ---------------- Camera (kept outside the HTML so pan/zoom survive re-renders) ----------------
 interface Cam { x: number; y: number; z: number; ready: boolean }
 const cam: Cam = { x: 0, y: 0, z: 1, ready: false };
-const Z_MIN = 0.1, Z_MAX = 1.8;
+const Z_MIN = 0.1, Z_MAX = 1.4;
 
 // The guide card on the map: closing it is remembered on this device.
 const HINT_KEY = 'ad.map.hint.off';
@@ -531,10 +531,13 @@ export const OVERSCROLL = { x: 0.12, y: 0.24 };
  * view shows dark open water.
  */
 export function clampCam(vw: number, vh: number, size: number) {
+  // Read the view's centre before touching the zoom, so pulling the zoom back into range keeps that centre in
+  // place instead of scaling the view about the world's (0, 0) corner.
+  const z0 = cam.z > 0 ? cam.z : 1, wx = (vw / 2 - cam.x) / z0, wy = (vh / 2 - cam.y) / z0;
   cam.z = Math.min(Z_MAX, Math.max(zoomFloor(vw, vh, size), cam.z));
   // The grid runs from coordinate 0 to GRID - 1; the bounds are the centres of those edge coordinates.
   const lo = fromCoord(0, 0).x, hi = fromCoord(GRID - 1, GRID - 1).x, ox = (vw * OVERSCROLL.x) / cam.z, oy = (vh * OVERSCROLL.y) / cam.z;
-  const cx = Math.min(hi + ox, Math.max(lo - ox, (vw / 2 - cam.x) / cam.z)), cy = Math.min(hi + oy, Math.max(lo - oy, (vh / 2 - cam.y) / cam.z));
+  const cx = Math.min(hi + ox, Math.max(lo - ox, wx)), cy = Math.min(hi + oy, Math.max(lo - oy, wy));
   cam.x = vw / 2 - cx * cam.z; cam.y = vh / 2 - cy * cam.z;
 }
 
@@ -543,10 +546,38 @@ function applyCam() {
   if (!vp || !world) return;
   clampCam(vp.clientWidth, vp.clientHeight, Number(world.dataset.size));
   world.style.transform = camTransform(cam.x, cam.y, cam.z);
+  // While the zoom is moving, the frame is nothing but that one transform: the compositor scales the layer it
+  // already has. Everything that depends on the zoom level (pin and label sizes, the strategic view, sharper
+  // terrain tiles) restyles and repaints the whole map, so it waits until the zoom rests, or has moved a long way.
+  const zooming = cam.z !== lastZ; lastZ = cam.z;
+  if (zooming && detail.z && Math.max(cam.z / detail.z, detail.z / cam.z) < DETAIL_DRIFT) {
+    if (!vp.classList.contains('zooming')) vp.classList.add('zooming');
+    clearTimeout(detail.timer);
+    detail.timer = setTimeout(settleZoom, ZOOM_REST_MS);
+  } else if (zooming || !detail.z) applyDetail(vp, world);
+  else if (!vp.classList.contains('zooming')) syncTerrain(vp, cam);
+  syncCoord(vp);
+}
+/** The zoom the map's zoom-dependent styling was last worked out for. */
+const detail: { z: number; timer: ReturnType<typeof setTimeout> | undefined } = { z: 0, timer: undefined };
+let lastZ = 0;
+/** A zoom gesture counts as over this long after its last change. */
+const ZOOM_REST_MS = 130;
+/** Past this much zoom change since the last restyle, pins are resized mid-gesture so they never look far off. */
+const DETAIL_DRIFT = 1.7;
+/** The zoom-dependent styling to write into freshly built map HTML: what is on screen now, not a half-finished pinch. */
+const detailZ = () => detail.z || cam.z;
+function applyDetail(vp: HTMLElement, world: HTMLElement) {
+  clearTimeout(detail.timer);
+  detail.z = cam.z;
   world.style.setProperty('--iz', (1 / cam.z).toFixed(3));
   vp.classList.toggle('strategic', cam.z < STRAT_Z);
+  vp.classList.remove('zooming');
   syncTerrain(vp, cam);
-  syncCoord(vp);
+}
+function settleZoom() {
+  const vp = viewport(), world = vp?.querySelector<HTMLElement>('.sea-world');
+  if (vp && world) applyDetail(vp, world);
 }
 
 // ---------------- Coordinates: live (X, Y) readout and the coordinate jump ----------------
@@ -633,7 +664,7 @@ function camTo(x: number, y: number, z = cam.z, oy = 0.5, dur = 560) {
   const vp = viewport(); if (!vp) return;
   inertia = null;
   const vw = vp.clientWidth, vh = vp.clientHeight;
-  tween = { fx: (vw / 2 - cam.x) / cam.z, fy: (vh * oy - cam.y) / cam.z, fz: cam.z, tx: x, ty: y, tz: Math.min(Z_MAX, Math.max(Z_MIN, z)), oy, t0: performance.now(), dur };
+  tween = { fx: (vw / 2 - cam.x) / cam.z, fy: (vh * oy - cam.y) / cam.z, fz: cam.z, tx: x, ty: y, tz: allowedZoom(vp, z), oy, t0: performance.now(), dur };
 }
 function stepTween(vp: HTMLElement, now: number) {
   if (!tween) return;
@@ -654,8 +685,19 @@ function focus(x: number, y: number) {
   applyCam();
 }
 
+/**
+ * The zoom the view will really end up at. Anchor math must use this, not a looser range: computing the pan for a
+ * zoom the clamp then refuses leaves the pan and the zoom out of step, and the view slides toward (0, 0).
+ */
+function allowedZoom(vp: HTMLElement, z: number) {
+  const size = Number(vp.querySelector<HTMLElement>('.sea-world')?.dataset.size) || 0;
+  return Math.min(Z_MAX, Math.max(size ? zoomFloor(vp.clientWidth, vp.clientHeight, size) : Z_MIN, z));
+}
+
+/** Zoom by `factor`, keeping the world point under view position (px, py) where it is. */
 function zoomAt(factor: number, px: number, py: number) {
-  const z = Math.min(Z_MAX, Math.max(Z_MIN, cam.z * factor));
+  const vp = viewport(); if (!vp) return;
+  const z = allowedZoom(vp, cam.z * factor);
   cam.x = px - ((px - cam.x) * z) / cam.z;
   cam.y = py - ((py - cam.y) * z) / cam.z;
   cam.z = z;
@@ -1110,8 +1152,8 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const span = (f.n + 2) * FOG, px = Math.round(span * RES);
   const layer = (cls: string) => `<canvas class="${cls}" width="${px}" height="${px}" style="left:${-FOG}px;top:${-FOG}px;width:${span}px;height:${span}px" aria-hidden="true"></canvas>`;
 
-  return `<div class="seamap${beam.on ? ' beam-on' : ''}${cam.z < STRAT_Z ? ' strategic' : ''}" data-act="seafloor">
-    <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / cam.z).toFixed(3)}">
+  return `<div class="seamap${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
+    <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">
       ${terrainHtml()}
       <svg class="sea-floor" viewBox="0 0 ${size} ${size}" aria-hidden="true">${deadZone(size)}</svg>
       ${staged}${selPin}${pingHtml()}${objects}
@@ -1122,7 +1164,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       ${subs}
       ${beam.on ? scanZoneHtml() : ''}
     </div>
-    <div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div>
+    <div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div><div class="sea-topfade" aria-hidden="true"></div>
     <div class="sea-snow" aria-hidden="true">${snow}</div>
     ${popMarch ? subPopHtml(s, popMarch, s.now) : ''}
     ${hintHtml()}
@@ -1171,17 +1213,59 @@ export function mountSeaMap(s: GameState) {
  * root (the map's HTML is replaced on every render). A drag swallows the click that follows it; a
  * tap on charted open seafloor selects the nearest open-trench spot (for relocation).
  */
+/** Fingers currently on the map (set by the gesture handlers). */
+let touching = 0;
+/**
+ * True while the player is moving the map: touching it, mid-zoom, or while it glides. A full re-render replaces
+ * the map's HTML, which costs a long frame and re-decodes the seabed, so the game holds routine re-renders until
+ * this is false again.
+ */
+export function seaMapBusy(): boolean {
+  return touching > 0 || !!tween || !!inertia || !!viewport()?.classList.contains('zooming');
+}
+
+/** Close the coordinate search if it is open; true when something closed (the system Back button uses this). */
+export function closeJump(): boolean {
+  if (!jump.open) return false;
+  jump.open = false; jump.err = ''; jump.note = '';
+  const vp = viewport(); if (vp) syncJump(vp);
+  return true;
+}
+
 export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale: () => number, seaHooks: SeaHooks) {
   getState = state; getScale = timeScale; hooks = seaHooks;
   const ui = (el: HTMLElement) => !!el.closest('.sea-hud, .sub-pop, .rl, .sj-slot, .sh-x');
   const pts = new Map<number, { x: number; y: number }>();
-  let moved = 0, pinch = 0;
+  let moved = 0;
 
   // Drag: the map follows the finger one screen pixel for one screen pixel at every zoom (the camera offset is in
   // screen pixels, so no zoom factor is involved). Moves are applied once per frame, and a flick keeps gliding.
-  let dirty = false, mid: { x: number; y: number } | null = null;
+  let dirty = false, grab: { d: number; z: number; wx: number; wy: number } | null = null;
   const vel = { x: 0, y: 0, t: 0 };
-  const flush = () => { if (dirty) { dirty = false; applyCam(); } };
+  let pinchDirty = false;
+  /** Where the two fingers are now: their spread, and their midpoint in view coordinates. */
+  const fingers = (vp: HTMLElement) => {
+    const [a, b] = [...pts.values()], r = vp.getBoundingClientRect();
+    return { d: Math.hypot(a!.x - b!.x, a!.y - b!.y), x: (a!.x + b!.x) / 2 - r.left, y: (a!.y + b!.y) / 2 - r.top };
+  };
+  /** The second finger has just landed: note the spread, the zoom, and the world point under the midpoint. */
+  const pinchStart = (vp: HTMLElement) => {
+    const f = fingers(vp);
+    grab = f.d > 0 ? { d: f.d, z: cam.z, wx: (f.x - cam.x) / cam.z, wy: (f.y - cam.y) / cam.z } : null;
+  };
+  // The pinch is measured against how it began, never against the previous frame: the world point that was under
+  // the fingers' midpoint at the start stays under the midpoint, and the zoom is the starting zoom times how far
+  // the fingers have spread. Nothing accumulates, so closing the fingers again retraces the way in exactly,
+  // including after running into a zoom limit.
+  const pinchStep = () => {
+    pinchDirty = false;
+    const vp = viewport(); if (!vp || pts.size !== 2) return;
+    if (!grab) { pinchStart(vp); return; }
+    const f = fingers(vp); if (f.d <= 0) return;
+    const z = allowedZoom(vp, (grab.z * f.d) / grab.d);
+    cam.z = z; cam.x = f.x - grab.wx * z; cam.y = f.y - grab.wy * z;
+  };
+  const flush = () => { if (dirty) { dirty = false; if (pinchDirty) pinchStep(); applyCam(); } };
   const queue = () => { if (!dirty) { dirty = true; requestAnimationFrame(flush); } };
   const glide = (t: number) => {
     if (!inertia) return;
@@ -1202,9 +1286,10 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
     if (pts.size === 0) moved = 0;
     // A tap on a sub opens its card: it never starts a drag or aims the beam.
     if ((e.target as HTMLElement).closest('.sea-sub')) { e.stopPropagation(); return; }
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); touching = pts.size;
     tween = null; inertia = null; // a touch takes the camera back from any glide
-    vel.x = vel.y = 0; vel.t = performance.now(); pinch = 0; mid = null;
+    vel.x = vel.y = 0; vel.t = performance.now(); grab = null;
+    if (pts.size === 2) { const v = viewport(); if (v) pinchStart(v); }
     vp.classList.add('dragging');
   });
   window.addEventListener('pointermove', (e) => {
@@ -1220,16 +1305,13 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
       queue();
     } else if (pts.size === 2) {
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const [a, b] = [...pts.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y), r = vp.getBoundingClientRect(), m = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
-      // Two fingers zoom about their midpoint and carry the map with it, so pinching and panning work together.
-      if (mid) { cam.x += m.x - mid.x; cam.y += m.y - mid.y; }
-      if (pinch) zoomAt(d / pinch, m.x, m.y); else queue();
-      pinch = d; mid = m; moved += 10;
+      // Each finger reports on its own; the pinch is worked out once per frame from both, so a half-updated pair
+      // never nudges the map sideways.
+      pinchDirty = true; moved += 10; queue();
     }
   });
   const end = (e: PointerEvent) => {
-    const had = pts.size, was = pts.delete(e.pointerId); pinch = 0; mid = null;
+    const had = pts.size, was = pts.delete(e.pointerId); grab = null; touching = pts.size;
     if (!was) return;
     // Lifting one of two fingers hands the drag to the other without a jump or a fling.
     const idle = performance.now() - vel.t; // a finger that stopped before lifting does not fling the map
