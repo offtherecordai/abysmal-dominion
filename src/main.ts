@@ -209,12 +209,16 @@ function popBreachNotice() {
   if (!ui.modal || ui.modal.kind === 'breach') { ui.modal = { kind: 'breachnotice' }; play('alarm'); }
 }
 
+/** When the offer pop-up last opened by itself: its Buy button ignores taps for a moment, so a tap meant for the button underneath cannot buy. */
+let offerPoppedAt = 0;
+const OFFER_TAP_GUARD_MS = 800;
 function popQueuedOffer() {
-  if (ui.modal) return;
+  // No sales pop-ups over the tutorial: queued offers wait (they stay on the alert rail's Offer chip).
+  if (ui.modal || !state.tutorial.done) return;
   while (state.popups.queue.length) {
     const id = state.popups.queue.shift()!;
     const o = state.offers.find((x) => x.id === id && !x.purchased && x.expiresAt > state.now);
-    if (o) { ui.modal = { kind: 'offer', id }; shop.trackShown(o); return; }
+    if (o) { ui.modal = { kind: 'offer', id }; offerPoppedAt = performance.now(); shop.trackShown(o); return; }
   }
 }
 
@@ -491,7 +495,7 @@ app.addEventListener('click', async (ev) => {
   const SFX: Record<string, Sfx> = { build: 'build', buildnew: 'build', research: 'build', train: 'build', claimquest: 'claim', chapterchest: 'complete', claimdaily: 'claim', dailymilestone: 'claim', claimlogin: 'claim', supply: 'claim', eventclaim: 'claim', claimidle: 'claim', claimcard: 'claim', passclaim: 'claim', beaconfree: 'claim' };
   play(SFX[act] ?? 'click');
   switch (act) {
-    case 'tab': if (v !== 'map') ui.relocating = false; if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'alliance') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
+    case 'tab': if (v !== 'map') ui.relocating = false; if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'covenant') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
     case 'skip': if (DEV_TOOLS && ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
     case 'selplot': {
@@ -556,7 +560,7 @@ app.addEventListener('click', async (ev) => {
     case 'startrally': ui.tab = 'map'; ui.mapPanel = 'hunts'; ui.selectedTile = null; break;
     case 'queues': ui.queuesOpen = !ui.queuesOpen; break;
     case 'motd': ui.motdOpen = !ui.motdOpen; break;
-    case 'mappanel': ui.mapPanel = v === 'hunts' ? 'hunts' : null; if (v) ui.selectedTile = null; break;
+    case 'mappanel': ui.mapPanel = v === 'hunts' || v === 'gather' ? v : null; if (v) ui.selectedTile = null; break;
     case 'questgo': {
       const st = P.TUTORIAL[state.tutorial.step];
       if (st) { ui.eng = null; ui.tab = st.tab as Tab; ui.queuesOpen = false; ui.mapPanel = null; forgetPaneScroll(); if (st.target.startsWith('build-')) { ui.selectedPlot = st.target.slice(6); ui.sheet = true; centerCityOn = ui.selectedPlot; } else ui.sheet = false; }
@@ -595,7 +599,7 @@ app.addEventListener('click', async (ev) => {
     case 'crystalrefill': result(await exec('crystalrefill'), `⚡ +${E.REFILL_CHARGE} Searchlight Charge`); break;
     case 'storecat': ui.storeCat = v as StoreCategory | 'all'; break;
     case 'buy': purchased(await buy(v)); break;
-    case 'buyoffer': if (purchased(await buy(v))) ui.modal = null; break;
+    case 'buyoffer': if (performance.now() - offerPoppedAt < OFFER_TAP_GUARD_MS) break; if (purchased(await buy(v))) ui.modal = null; break;
     case 'claimcard': result(await exec('claimcard', v), 'Supply card claimed'); break;
     case 'passclaim': result(await exec('passclaim', Number(v), el.dataset.track), 'Reward claimed'); break;
     case 'equipskin': result(await exec('equipskin', v), 'Dome skin equipped'); break;
@@ -809,13 +813,17 @@ app.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && el.dataset.input === 'f-chat') { ev.preventDefault(); void sendChat(); }
 });
 
-let last = performance.now(), lastSave = 0, lastRender = 0, lastHeardLog = state.now, lastChatPoll = 0, lastTargetsPoll = 0;
+let last = performance.now(), lastWall = Date.now(), lastSave = 0, lastRender = 0, lastHeardLog = state.now, lastChatPoll = 0, lastTargetsPoll = 0;
 let renderOwed = false;
 function loop(now: number) {
-  const dt = Math.min(5000, now - last);
+  // A long gap means the tab was hidden or the device slept (frames stop while hidden): catch the game up by the
+  // real time away, as a fresh launch does. Ordinary frames stay capped and follow the dev clock speed.
+  const wall = Date.now(), away = wall - lastWall;
+  lastWall = wall;
+  const step = away > 5000 ? away : Math.min(5000, now - last) * ui.timeScale;
   last = now;
   const prev = state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
-  const events = advance(state, state.now + dt * ui.timeScale);
+  const events = advance(state, state.now + step);
   // On the Trench Map other commanders' domes matter: sync every 15 s there (a socket push syncs at once).
   sync?.tick(Date.now(), ui.tab === 'map' ? 15_000 : 60_000);
   watchNewReports();

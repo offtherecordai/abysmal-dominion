@@ -167,6 +167,8 @@ export function hudTop(s: GameState, ui: UiState): string {
 /** Compact alert icons on the right edge of the screen: surges, raids and limited offers (these replace the old stacked banners). */
 export function alertRail(s: GameState, ui: UiState): string {
   const out: string[] = [];
+  // The rail floats over the two HUD screens only. On list screens it sat on top of tabs, values and buttons and took their taps.
+  const hud = ui.tab === 'base' || ui.tab === 'map';
   // The Ghost Veil buff rides the rail on the two HUD screens; menu panes carry it on the avatar badge instead.
   const gv = ui.tab === 'base' || ui.tab === 'map' ? veilChip(s) : ''; if (gv) out.push(gv);
   // A burning dome: the burn timer and hull reading, on the same two screens.
@@ -188,7 +190,7 @@ export function alertRail(s: GameState, ui: UiState): string {
   }
   for (const o of activeOffers(s).slice(-3)) out.push(`<button class="al-chip offer" data-act="openoffer" data-v="${o.id}" title="${esc(o.title)}"><span class="al-ico">${o.valuePct}%</span><b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b><small>Offer</small></button>`);
   const dev = ui.dev ? `<div class="devclock dev-float">${[1, 60, 600].map((x) => `<button data-act="timescale" data-v="${x}" class="${ui.timeScale === x ? 'on' : ''}">×${x}</button>`).join('')}<button data-act="skip" data-v="3600">+1h</button></div>` : '';
-  return (out.length ? `<div class="alert-rail">${out.join('')}</div>` : '') + dev;
+  return (out.length && hud ? `<div class="alert-rail">${out.join('')}</div>` : '') + dev;
 }
 
 /** The floating Quest Tracker: the tutorial step, else the next chapter quest. The MOTD folds into its 📣 button. */
