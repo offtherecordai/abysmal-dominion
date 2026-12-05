@@ -11,7 +11,7 @@ import './ui/styles.css';
 import { PLOT_BY_ID } from './data/dome';
 import { TROOP_CLASSES, type TroopClass } from './data/troops';
 import { RANDOM_COMMANDS, runCommand, sanitizeSquad, type CommandResult } from './core/commands';
-import { GameServer, serverConfig } from './net/server';
+import { GameServer, REQUEST_TIMEOUT_MS, serverConfig } from './net/server';
 import { SyncEngine } from './net/sync';
 import * as A from './core/actions';
 import { armyPower } from './core/combat';
@@ -25,7 +25,7 @@ import { play, setAudio, unlockAudio, type Sfx } from './platform/audio';
 import { enableNotifications, schedule as scheduleNotifications } from './platform/notify';
 import { setLang, type Lang } from './platform/i18n';
 import { loadLiveOps, pendingMail } from './platform/liveops';
-import { browserStore, load, save } from './core/save';
+import { browserStore, load, loadFailed, save } from './core/save';
 import { newGame, type GameState } from './core/state';
 import { advance } from './core/tick';
 import { SKU_BY_ID, type StoreCategory } from './monetization/catalog';
@@ -53,7 +53,7 @@ import { engineeringOverlay } from './ui/engineering';
 import { startCoreFx } from './ui/corefx';
 import { RESEARCH_BY_ID, type BranchId } from './data/research';
 import {
-  alertRail, covenantView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView,
+  alertBar, alertRail, covenantView, bottomDock, hudTop, queuesDrawer, questPill, raidsView, baseView, clampSquad, eventsView, expeditionView, heroesView, mapView, modalHtml, questsView,
   storeView, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
 } from './ui/views';
 
@@ -75,8 +75,13 @@ if (!netCfg) try {
 const shop = new StoreService();
 shop.onEvent((e) => { if (import.meta.env.DEV) console.debug('[store]', e); });
 
+/** The screen named in ?tab=, if it is one the game has; anything else opens the Dominion. */
+function startTab(raw: string | null): Tab {
+  const t = raw === 'alliance' ? 'covenant' : raw;
+  return (['base', 'quests', 'events', 'expedition', 'heroes', 'barracks', 'research', 'map', 'raids', 'covenant', 'store'] as Tab[]).find((x) => x === t) ?? 'base';
+}
 const ui: UiState = {
-  tab: ((params.get('tab') === 'alliance' ? 'covenant' : params.get('tab')) as Tab) ?? 'base', selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'rory', storeCat: 'all',
+  tab: startTab(params.get('tab')), selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'rory', storeCat: 'all',
   march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10, rally: 1 }, board: 'power',
   covTab: 'assist', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
@@ -113,6 +118,8 @@ function toast(msg: string, err = false) {
   toastTimer = window.setTimeout(() => el.remove(), 2600);
 }
 const result = (r: { ok: boolean; reason?: string }, okMsg?: string) => { if (!r.ok) toast(r.reason ?? 'Not possible', true); else if (okMsg) toast(okMsg); };
+
+if (loadFailed && !netCfg) toast('Your saved game could not be read, so a new one was started. A backup copy of the old save was kept on this device.', true);
 
 const gameServer = netCfg ? new GameServer(netCfg) : null;
 const sync = gameServer ? new SyncEngine(gameServer, {
@@ -274,11 +281,12 @@ function render() {
   const focusKey = focused?.dataset?.input && focused.type === 'text' ? focused.dataset.input : null;
   const caret = focusKey ? [focused!.selectionStart, focused!.selectionEnd] as const : null;
   const withQueues = ui.tab === 'base' || ui.tab === 'map';
-  app.innerHTML = `${hudTop(state, ui)}
+  app.innerHTML = `${hudTop(state, ui)}${alertBar(state, ui)}
     <div class="screen-wrap tab-${ui.tab}"><main class="screen screen-${ui.tab}">${main}</main>
       ${alertRail(state, ui)}${(ui.sheet || ui.eng || ui.fleet) && ui.tab === 'base' ? '' : questPill(state, ui)}${withQueues && !ui.fleet ? queuesDrawer(state, ui) : ''}${ui.tab === 'base' ? engineeringOverlay(state, ui.eng) : ''}${ui.tab === 'base' && ui.fleet ? (ui.fleet.view === 'drydock' ? drydockOverlay(state, ui.fleet, ui.trainCount) : medbayOverlay(state, ui.repairN)) : ''}</div>
     ${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
   tintWarmEmoji(app);
+  markPending();
   // Building sheet: leave room to pan the city's bottom row clear of it (set before scroll positions are restored).
   const city = ui.tab === 'base' ? app.querySelector<HTMLElement>('.city') : null;
   const sheetEl = city && ui.sheet ? app.querySelector<HTMLElement>('.bsheet') : null;
@@ -484,10 +492,55 @@ const expFight = async () => {
 };
 const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { if (r.ok) play('coin'); toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${r.reason === 'insufficient_gems' ? 'not enough Crystals' : (r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok; };
 
-app.addEventListener('click', async (ev) => {
+/**
+ * Actions that wait on the server (or start a battle): the tapped button is disabled and shows a spinner and this
+ * label until the answer arrives, so it cannot be sent twice.
+ */
+const PENDING_LABEL: Record<string, string> = {
+  recruit: 'Recruiting…', train: 'Commissioning…', repair: 'Repairing…', monster: 'Deploying…', gather: 'Deploying…', rallyjoin: 'Deploying…', rallystart: 'Deploying…',
+  attacktile: 'Deploying…', raid: 'Deploying…', raidreal: 'Deploying…', scout: 'Scouting…', scoutreal: 'Scouting…', veilproceed: 'Deploying…',
+  bounty: 'Deploying…', expfight: 'Deploying…', arena: 'Deploying…', confirmbuy: 'Purchasing…',
+};
+/** A little longer than the request timeout (net/server.ts), so the server's own failure message normally arrives first. */
+const PENDING_TIMEOUT_MS = REQUEST_TIMEOUT_MS + 1000;
+let pendingAct: { act: string; v: string; n: string; label: string } | null = null;
+const pendingWas = new WeakMap<HTMLElement, string>();
+/** Dress the pending action's button(s); called after every render, which rebuilds them. */
+function markPending() {
+  if (!pendingAct) return;
+  for (const b of app.querySelectorAll<HTMLButtonElement>(`button[data-act="${pendingAct.act}"]`)) {
+    if (b.disabled || pendingWas.has(b)) continue;
+    // The tapped button shows the spinner; its siblings (×10 beside ×1, other targets) are only locked.
+    const tapped = (b.dataset.v ?? '') === pendingAct.v && (b.dataset.n ?? '') === pendingAct.n;
+    pendingWas.set(b, b.innerHTML);
+    b.disabled = true; b.classList.add('is-pending');
+    if (tapped) { b.setAttribute('aria-busy', 'true'); b.innerHTML = `<span class="btn-spin" aria-hidden="true"></span>${pendingAct.label}`; }
+  }
+}
+function clearPending() {
+  pendingAct = null;
+  for (const b of app.querySelectorAll<HTMLButtonElement>('button.is-pending')) {
+    const html = pendingWas.get(b);
+    if (html !== undefined) b.innerHTML = html;
+    pendingWas.delete(b); b.disabled = false; b.classList.remove('is-pending'); b.removeAttribute('aria-busy');
+  }
+}
+app.addEventListener('click', (ev) => {
+  const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
+  const label = el && !(el as HTMLButtonElement).disabled ? PENDING_LABEL[el.dataset.act!] : undefined;
+  if (el?.classList.contains('is-pending')) return;
+  if (!el || !label) { void handleClick(ev); return; }
+  if (pendingAct) return; // one server action at a time
+  const mine = pendingAct = { act: el.dataset.act!, v: el.dataset.v ?? '', n: el.dataset.n ?? '', label };
+  markPending();
+  // Fallback: no answer at all. Free the button and say so (the request's own timeout normally reports first).
+  const timer = window.setTimeout(() => { if (pendingAct === mine) { clearPending(); toast('Server unreachable', true); } }, PENDING_TIMEOUT_MS);
+  void handleClick(ev).finally(() => { clearTimeout(timer); if (pendingAct === mine) clearPending(); });
+});
+async function handleClick(ev: MouseEvent) {
   const target = ev.target as HTMLElement;
   const el = target.closest<HTMLElement>('[data-act]');
-  if (!el || (el as HTMLButtonElement).disabled) return;
+  if (!el || ((el as HTMLButtonElement).disabled && !el.classList.contains('is-pending'))) return;
   if (el.classList.contains('modal-back') && target.closest('[data-stop]')) return;
   const v = el.dataset.v ?? '';
   unlockAudio();
@@ -598,8 +651,10 @@ app.addEventListener('click', async (ev) => {
     case 'usebattery': { const r = await exec('usebattery', v || 'pack'); result(r, `🔋 +${v === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE} Searchlight Charge`); break; }
     case 'crystalrefill': result(await exec('crystalrefill'), `⚡ +${E.REFILL_CHARGE} Searchlight Charge`); break;
     case 'storecat': ui.storeCat = v as StoreCategory | 'all'; break;
-    case 'buy': purchased(await buy(v)); break;
-    case 'buyoffer': if (performance.now() - offerPoppedAt < OFFER_TAP_GUARD_MS) break; if (purchased(await buy(v))) ui.modal = null; break;
+    // Every paid pack asks first: the confirmation lists exactly what is bought and for how much. Free claims go straight through.
+    case 'buy': if (SKU_BY_ID[v.startsWith('sku:') ? v.slice(4) : v]?.price.kind === 'free') purchased(await buy(v)); else ui.modal = { kind: 'confirmbuy', ref: v }; break;
+    case 'buyoffer': if (performance.now() - offerPoppedAt < OFFER_TAP_GUARD_MS) break; ui.modal = { kind: 'confirmbuy', ref: v, offer: true }; break;
+    case 'confirmbuy': { const c = ui.modal; if (c?.kind !== 'confirmbuy') break; const r = await buy(c.ref); if (purchased(r) && ui.modal === c) ui.modal = null; break; }
     case 'claimcard': result(await exec('claimcard', v), 'Supply card claimed'); break;
     case 'passclaim': result(await exec('passclaim', Number(v), el.dataset.track), 'Reward claimed'); break;
     case 'equipskin': result(await exec('equipskin', v), 'Dome skin equipped'); break;
@@ -785,7 +840,7 @@ app.addEventListener('click', async (ev) => {
   advance(state, state.now);
   persist();
   render();
-});
+}
 
 app.addEventListener('input', (ev) => {
   const el = ev.target as HTMLInputElement | HTMLSelectElement;
@@ -889,6 +944,17 @@ window.addEventListener('popstate', () => {
   exitArmed = window.setTimeout(armBack, 2500);
 });
 document.addEventListener('visibilitychange', () => { persist(); scheduleNotifications(state, 0); if (!document.hidden) nextQueuedBattle(); });
+
+// A picture that cannot load (offline, before it was ever cached) becomes a neutral placeholder tile, not a broken-image icon.
+const IMG_FALLBACK = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0d2331"/><path d="M14 44l12-14 9 10 6-7 9 11z" fill="#1d4a5f"/><circle cx="43" cy="22" r="5" fill="#1d4a5f"/></svg>')}`;
+document.addEventListener('error', (e) => {
+  const img = e.target as HTMLImageElement;
+  if (img?.tagName !== 'IMG' || img.dataset.fallback) return;
+  img.dataset.fallback = '1';
+  // A missing sharp seabed tile just leaves the low-detail seabed under it showing.
+  if (/\/terrain\//.test(img.src)) { img.style.visibility = 'hidden'; return; }
+  img.classList.add('img-missing'); img.src = IMG_FALLBACK;
+}, true);
 
 // PWA: offline shell + install prompt (production only, so dev reloads stay fresh).
 let installPrompt: (Event & { prompt: () => Promise<void> }) | null = null;

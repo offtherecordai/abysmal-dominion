@@ -518,9 +518,10 @@ export const camera = cam;
 
 /**
  * The trench is vast: zoomed all the way out, the seabed is still this many screens across (measured on the
- * screen's short side), so the whole plateau never shrinks into one view.
+ * screen's short side), so the whole plateau never shrinks into one view. Two screens leaves room to pull back from
+ * the opening view on every screen size (at 3.5 a desktop window opened already at the limit, so zooming out did nothing).
  */
-export const WORLD_SCREENS = 3.5;
+export const WORLD_SCREENS = 2;
 export const zoomFloor = (vw: number, vh: number, size: number) => Math.min(0.9, Math.max(Z_MIN, (WORLD_SCREENS * Math.min(vw, vh)) / size));
 /** How far past the grid's edge the centre of the view may travel, as a share of the view: enough to bring an edge tile clear of the HUD. */
 export const OVERSCROLL = { x: 0.12, y: 0.24 };
@@ -1115,7 +1116,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const badge = `<b>[${esc(d.tag)}]</b>${small ? 'Ally' : 'Raider'}${guarded ? `<i class="pin-guard">${guardIcon}Guarded</i>` : flagged ? predPin : ''}`;
     return { y: p.y, html: `<button class="sea-obj wdome ${d.role} pinned known${guarded ? ' guarded' : ''}${small ? '' : ' rogue'}${flagged ? ' flagged' : ''}${o.selectedTile === key ? ' sel' : ''}${loc(key)}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('city', small ? 'Allied Dome' : flagged ? Wd.PREDATOR_TITLE : 'Raider', name, 0)}${at(p.x, p.y, name)}width:${small ? 104 : 150}px;z-index:${Math.round(p.y)}">
       <span class="sea-ring owned"></span><span class="sea-target" aria-hidden="true"></span>${guarded ? '<span class="wd-shield" aria-hidden="true"></span>' : ''}<img src="${sprite(artKey)}" alt="" draggable="false">${chip}${pin(sprite(artKey), p.x, p.y, badge)}
-      <span class="sea-tag"><b>[${esc(d.tag)}]</b>${esc(d.name)}</span></button>` };
+      <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span></button>` };
   });
   // Other commanders' domes in this sector (online): the server publishes them, and moves them when they teleport.
   const sector = (s.sector?.domes ?? []).map((d) => {
