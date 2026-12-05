@@ -5,7 +5,7 @@ import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '..
 import { fmtClock, fmtEta } from '../core/format';
 import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
 import { NODE_NAME } from '../core/gather';
-import { syncTerrain, terrainHtml } from './terrain';
+import { drawSeabed, seabedHtml, setSeabedOverlay } from './terrain';
 import { CENTER, GRID, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, worldSize } from '../core/mapgeo';
 import { BATTLE_NAME, CITADEL_NAME, LORD_TITLE, citadelStatus, citadelTile, landingCheck, stagedDomes } from '../core/citadel';
 import { tileVeil, veilClock } from '../core/veil';
@@ -545,6 +545,7 @@ function applyCam() {
   if (!vp || !world) return;
   clampCam(vp.clientWidth, vp.clientHeight, Number(world.dataset.size));
   world.style.transform = camTransform(cam.x, cam.y, cam.z);
+  drawSeabed(vp, cam, Number(world.dataset.size));
   // While the zoom is moving, the frame is nothing but that one transform: the compositor scales the layer it
   // already has. Everything that depends on the zoom level (pin and label sizes, the strategic view, sharper
   // terrain tiles) restyles and repaints the whole map, so it waits until the zoom rests, or has moved a long way.
@@ -554,7 +555,6 @@ function applyCam() {
     clearTimeout(detail.timer);
     detail.timer = setTimeout(settleZoom, ZOOM_REST_MS);
   } else if (zooming || !detail.z) applyDetail(vp, world);
-  else if (!vp.classList.contains('zooming')) syncTerrain(vp, cam);
   syncCoord(vp);
 }
 /** The zoom the map's zoom-dependent styling was last worked out for. */
@@ -579,7 +579,6 @@ function applyDetail(vp: HTMLElement, world: HTMLElement) {
   vp.classList.toggle('strategic', cam.z < STRAT_Z);
   vp.classList.toggle('edge-far', cam.z < EDGE_FAR_Z);
   vp.classList.remove('zooming');
-  syncTerrain(vp, cam);
 }
 function settleZoom() {
   const vp = viewport(), world = vp?.querySelector<HTMLElement>('.sea-world');
@@ -981,6 +980,20 @@ function deadZone(size: number): string {
   return deadZoneCache.svg;
 }
 
+/** The Dead Zone's markings as a picture for the seabed canvas (ui/terrain.ts), at about 1.3 pixels per world unit. */
+const DZ_CSS = `.dz-spoke{stroke:#7dd3fc;stroke-opacity:.07;stroke-width:2}.dz-lane{fill:none;stroke:#7dd3fc;stroke-opacity:.18;stroke-width:2;stroke-dasharray:4 12}
+.dz-pad{fill:#0a1c30;fill-opacity:.7;stroke:#38bdf8;stroke-opacity:.3;stroke-width:1.5}.dz-rim{fill:none;stroke:#67e8f9;stroke-opacity:.45;stroke-width:6}
+.dz-core-rim{fill:none;stroke:#a78bfa;stroke-opacity:.7;stroke-width:5}.dz-conduit{stroke-width:5;stroke-linecap:round;stroke-opacity:.6}.dz-conduit.c0{stroke:#22d3ee}.dz-conduit.c1{stroke:#a78bfa}
+.dz-node.c0{fill:#a5f3fc}.dz-node.c1{fill:#ddd6fe}`;
+export function deadZoneSvg(size: number): { svg: string; x: number; y: number; w: number } {
+  const r = R_DEAD + 70, x = CENTER - r, w = 2 * r;
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${x} ${w} ${w}" width="1600" height="1600"><style>${DZ_CSS}</style>${deadZone(size)}</svg>`, x, y: x, w };
+}
+function placeDeadZone(size: number) {
+  const d = deadZoneSvg(size);
+  setSeabedOverlay(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(d.svg)}`, d.x, d.y, d.w, d.w);
+}
+
 // ---------------- HTML ----------------
 export interface SeaMapOpts { selectedTile: string | null; homeColor: string; ownerColor: (owner: string) => string | undefined; ownerTag: (owner: string) => string; intelAlerts?: number; /** Relocation preview mode (Exact Teleport). */ relocating?: boolean;
   /** An Abyssal Pressure Storm is overhead: darker current sweeps and sonar static over the map (under the controls). */ storm?: boolean;
@@ -1165,8 +1178,6 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const layer = (cls: string, shown = true) => `<canvas class="${cls}" width="${px}" height="${px}" style="left:${-FOG}px;top:${-FOG}px;width:${span}px;height:${span}px${shown ? '' : ';display:none'}" aria-hidden="true"></canvas>`;
 
   const worldHtml = () => `<div class="sea-edge" aria-hidden="true">${['n', 's', 'w', 'e'].map((side) => [8, 29, 50, 71, 92].map((at) => `<b class="${side}${at === 50 ? ' c' : ''}" style="--at:${at}%">Edge of the charted trench</b>`).join('')).join('')}</div>
-      ${terrainHtml()}
-      <svg class="sea-floor" viewBox="0 0 ${size} ${size}" aria-hidden="true">${deadZone(size)}</svg>
       ${staged}${selPin}${pingHtml()}${objects}
       ${layer('sea-dark')}
       ${ringsSvg(size)}
@@ -1176,7 +1187,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       ${beam.on ? scanZoneHtml() : ''}`;
 
   return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detailZ() < EDGE_FAR_Z ? ' edge-far' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
-    <div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">${o.soft ? `${selPin}${o.selectedTile && !spot ? `<button class="sea-obj sel" data-v="${esc(o.selectedTile)}"></button>` : ''}` : worldHtml()}
+    ${seabedHtml()}<div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">${o.soft ? `${selPin}${o.selectedTile && !spot ? `<button class="sea-obj sel" data-v="${esc(o.selectedTile)}"></button>` : ''}` : worldHtml()}
     </div>
     ${o.storm ? '<div class="sea-storm" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>' : ''}<div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div>
     <div class="sea-snow" aria-hidden="true">${snow}</div>
@@ -1208,6 +1219,7 @@ export function mountSeaMap(s: GameState, soft = false) {
   const vp = viewport(); if (!vp) return;
   // Soft: the world layer was kept as it stood (SeaMapOpts.soft), so its fog, lights and object index still hold.
   if (!soft) { ensureFog(s); computeLights(s); indexObjects(vp); }
+  placeDeadZone(Number(vp.querySelector<HTMLElement>('.sea-world')?.dataset.size) || 0);
   if (!cam.ready) {
     cam.z = vp.clientWidth < 600 ? 0.5 : 0.62;
     cam.ready = true;

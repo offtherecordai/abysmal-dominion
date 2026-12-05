@@ -300,7 +300,9 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
    size however far the map is zoomed out, which on a phone is several hundred megabytes on the World Map and makes
    it drop tiles (blank bands across the map and the HUD). */
 .sea-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; }
-.sea-floor, .sea-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The seabed (ui/terrain.ts): one canvas the size of the view, under the world layer. */
+.sea-bed { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.sea-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sea-routes { z-index: 5100; pointer-events: none; overflow: visible; }
 .sea-dark, .sea-light { position: absolute; pointer-events: none; }
 /* The darkness sits ABOVE every map object (their z-index is their y, under 5000). */
@@ -2188,12 +2190,7 @@ body { margin: 0; padding: 0; }
 
 /* ---- Trench Map seabed: the painted terrain (ui/terrain.ts), anchored in world units under everything else ---- */
 .seamap, .map-screen .seamap { background: #012046; box-shadow: inset 0 0 60px #0206108c; }
-.sea-terrain { position: absolute; pointer-events: none; }
-.sea-terrain .st-lo, .sea-terrain .st-hi { position: absolute; inset: 0; }
-.sea-terrain img { position: absolute; display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
-.sea-terrain img:not([src]) { visibility: hidden; }
 /* The zoomed-out World Map shows the half-resolution quarters only: no reason to hold 64 sharp tiles in memory there. */
-.seamap.strategic .sea-terrain .st-hi { display: none; }
 /* Fog: three soft teal/cyan haze layers drifting at different speeds over a depth gradient (screen space, under the HUD). */
 .sea-mist { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden;
   /* One layer carries the fade under the top HUD (a pin sliding beneath the Searchlight bar fades out instead of
@@ -2624,13 +2621,6 @@ body { margin: 0; padding: 0; }
 .seamap.strategic .cit-plate { font-size: 0; padding: calc(3px * var(--iz, 1)) calc(8px * var(--iz, 1)); }
 .seamap.strategic .cit-plate strong { font-size: calc(10.5px * var(--iz, 1)); } .seamap.strategic .cp-lord { font-size: calc(9.5px * var(--iz, 1)); } .seamap.strategic .cp-when { font-size: calc(9.5px * var(--iz, 1)); }
 /* ---- The Dead Zone (on the seabed, under the fog) ---- */
-.sea-floor .dz-spoke { stroke: #7dd3fc; stroke-opacity: .07; stroke-width: 2; }
-.sea-floor .dz-lane { fill: none; stroke: #7dd3fc; stroke-opacity: .18; stroke-width: 2; stroke-dasharray: 4 12; }
-.sea-floor .dz-pad { fill: #0a1c30; fill-opacity: .7; stroke: #38bdf8; stroke-opacity: .3; stroke-width: 1.5; }
-.sea-floor .dz-rim { fill: none; stroke: #67e8f9; stroke-opacity: .45; stroke-width: 6; }
-.sea-floor .dz-core-rim { fill: none; stroke: #a78bfa; stroke-opacity: .7; stroke-width: 5; }
-.sea-floor .dz-conduit { stroke-width: 5; stroke-linecap: round; stroke-opacity: .6; } .sea-floor .dz-conduit.c0 { stroke: #22d3ee; } .sea-floor .dz-conduit.c1 { stroke: #a78bfa; }
-.sea-floor .dz-node.c0 { fill: #a5f3fc; } .sea-floor .dz-node.c1 { fill: #ddd6fe; }
 /* ---- The Sunken Citadel: always in view, lit by its own plasma vortex ---- */
 .sea-obj.citadel { transform: translate(-50%, -69%); opacity: 1; visibility: visible; pointer-events: auto; }
 .sea-obj.citadel > img { filter: drop-shadow(0 16px 18px #000b) drop-shadow(0 0 28px #7c3aed66); }
@@ -3212,7 +3202,6 @@ body { margin: 0; padding: 0; }
 .city .stage.art::after { height: max(calc(66px + var(--sheet-h, 0px)), var(--gap)); }
 
 /* The seabed's rim: stepped shelves fading into the abyss, drawn over the painting and under everything else. */
-.sea-rim { position: absolute; display: block; max-width: none; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 
 /* Marching subs point along their course (the turn is on .sea-sub itself, about its centre on the route line), so
    the hit area, the selection ring and the wake all turn with the hull. A gentle bob keeps the hull on the line. */
@@ -3327,7 +3316,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .mc-row { grid-template-columns: 40px minmax(66px, 84px) 1fr 44px; }
 .sea-obj .sea-tag { max-width: calc(240px * var(--iz, 1)); }
 /* V10: past the charted grid the map shows a marked boundary (a lit rim, darker uncharted water and a label), not a blank void. */
-.sea-edge { position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: 4px; box-shadow: 0 0 0 3px #38bdf877, 0 0 0 3000px #0a2238e6; }
+.sea-edge { position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: 4px; }
 .sea-edge b { position: absolute; font-family: var(--font-display); font-weight: 600; font-size: calc(15px * var(--iz, 1)); letter-spacing: .26em; text-transform: uppercase; color: #7fd0f5cc; white-space: nowrap; }
 .sea-edge b.n { left: var(--at); top: 0; transform: translate(-50%, -180%); } .sea-edge b.s { left: var(--at); bottom: 0; transform: translate(-50%, 180%); }
 .seamap.edge-far .sea-edge b:not(.c) { display: none; }
