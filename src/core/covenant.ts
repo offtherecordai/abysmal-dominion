@@ -220,11 +220,11 @@ const KRAKEN_TRAVEL = (s: GameState, level: number, squad: Squad, heroIds: strin
 
 /**
  * Lead a Trench Kraken rally: a Kraken on the map (Searchlight Charge) or a Sonar Radar Kraken sighting (free).
- * Needs a Covenant and at least one Abyssal Rally Vessel. The fleet waits 5 minutes for members, then launches.
+ * Needs a Covenant and at least one Goliath. The fleet waits 5 minutes for members, then launches.
  */
 export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id: string }, squad: Squad, heroIds: string[], spawnId?: string): ActionResult {
   if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant to lead rallies' };
-  if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'A Trench Kraken rally needs at least 1 Abyssal Rally Vessel' };
+  if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'A Trench Kraken rally needs at least 1 Goliath' };
   const chk = checkFleet(s, squad, heroIds);
   if (!chk.ok) return chk;
   let level: number, name: string, spawn: string | undefined;
@@ -255,13 +255,13 @@ export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id
   return { ok: true };
 }
 
-/** Join a member's rally while it gathers. Needs at least one Abyssal Rally Vessel in your contingent. */
+/** Join a member's rally while it gathers. Needs at least one Goliath in your contingent. */
 export function joinRally(s: GameState, rallyId: string, squad: Squad, heroIds: string[]): ActionResult {
   if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant first' };
   const r = openRallies(s, fleetPower(s, squad, heroIds)).find((x) => x.id === rallyId);
   if (!r) return { ok: false, reason: 'That rally has already launched' };
   if (r.joined) return { ok: false, reason: 'You already joined this rally' };
-  if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'Joining a rally needs at least 1 Abyssal Rally Vessel' };
+  if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'Joining a rally needs at least 1 Goliath' };
   const chk = checkFleet(s, squad, heroIds);
   if (!chk.ok) return chk;
   const b = SEA_MONSTERS.find((x) => x.id === r.bossId)!;

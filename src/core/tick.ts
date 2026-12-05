@@ -183,7 +183,7 @@ function resolveMarch(state: GameState, m: March) {
     // Rally: the Covenant members who answered add their own fleets (each ~80% of yours).
     const army = fullSquad(m.squad);
     if (m.allies) for (const c of TROOP_CLASSES) army[c] += Math.round(m.squad[c] * 0.8 * m.allies);
-    const rep = simulateBattle(state, army, mods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+    const rep = simulateBattle(state, army, mods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0, fortified: true });
     const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(army));
     const won = rep.winner === 'attacker';
     // A first hunt, or a win over a far weaker Leviathan, costs repairs but no hulls: every sub knocked out is
@@ -220,7 +220,7 @@ function resolveMarch(state: GameState, m: March) {
   // A Citadel assault is a Covenant rally: the members who answered sail with you.
   const army = fullSquad(m.squad);
   if (citadel && m.allies) for (const k of TROOP_CLASSES) army[k] += Math.round(m.squad[k] * 0.8 * m.allies);
-  const rep = simulateBattle(state, army, mods, tile.garrison, { tier: tile.garrisonTier, attackPct: citadel ? 20 : 0, defensePct: citadel ? 20 : 0, hpPct: 0 });
+  const rep = simulateBattle(state, army, mods, tile.garrison, { tier: tile.garrisonTier, attackPct: citadel ? 20 : 0, defensePct: citadel ? 20 : 0, hpPct: 0, fortified: true });
   // Your own share of the survivors (the rally's losses are spread evenly).
   const survivors = { ...rep.attackerEnd };
   if (citadel && m.allies) for (const c of TROOP_CLASSES) survivors[c] = Math.min(m.squad[c], Math.round(m.squad[c] * (army[c] ? rep.attackerEnd[c] / army[c] : 0)));
@@ -257,7 +257,7 @@ function resolveIntel(state: GameState, m: March, mods: ReturnType<typeof armyMo
   if (c.kind === 'rescue') { resolveBeacon(state, m, mods, c); return; }
   const army = fullSquad(m.squad);
   if (m.allies) for (const k of TROOP_CLASSES) army[k] += Math.round(m.squad[k] * 0.8 * m.allies);
-  const rep = simulateBattle(state, army, mods, c.enemy, { tier: c.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+  const rep = simulateBattle(state, army, mods, c.enemy, { tier: c.tier, attackPct: 0, defensePct: 0, hpPct: 0, fortified: true });
   const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(army));
   const cas = casualtiesFor(state, m, ratio, 0.7);
   const won = rep.winner === 'attacker';

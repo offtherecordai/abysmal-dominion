@@ -105,7 +105,7 @@ function challenge(s: GameState, tile: Tile, b: LiveBattle, cycle: number) {
     // Your Covenant holds it: a real battle against the garrison you posted.
     const g = garrisonFor(s, attacker.id), k = 0.7 + roll(63) * 0.4;
     const atk: Squad = { ironclad: Math.round(g.ironclad * k), rifleman: Math.round(g.rifleman * k), sapper: Math.round(g.sapper * k), rally: 0 };
-    const rep = simulateBattle(s, atk, { tier: 3, attackPct: 0, defensePct: 0, hpPct: 0 }, tile.garrison, { tier: tile.garrisonTier, attackPct: 15, defensePct: 15, hpPct: 0 });
+    const rep = simulateBattle(s, atk, { tier: 3, attackPct: 0, defensePct: 0, hpPct: 0 }, tile.garrison, { tier: tile.garrisonTier, attackPct: 15, defensePct: 15, hpPct: 0, fortified: true });
     if (rep.winner === 'attacker') {
       setHolder(b, tile, attacker.id); tile.garrison = garrisonFor(s, attacker.id); tile.garrisonTier = 4;
       log(s, `[${attacker.tag}] stormed ${CITADEL_NAME} and broke your Covenant's garrison! Rally to retake it.`);

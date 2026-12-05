@@ -146,7 +146,7 @@ export function findQueue(s: GameState, id: string): QueueItem | null {
 }
 
 // ---------------- Trench Medbay: hull repair ----------------
-/** Split a batch of n across the damaged classes in proportion (Dreadnoughts first on ties). */
+/** Split a batch of n across the damaged classes in proportion (Hullguards first on ties). */
 export function repairBatch(wounded: Squad, n: number): Squad {
   const total = squadSize(wounded), out = emptySquad();
   if (total <= 0 || n <= 0) return out;
@@ -301,11 +301,9 @@ export function totalPower(s: GameState): number {
   return Math.round(p);
 }
 export const marchSlots = (s: GameState) => 1 + (level(s, 'subdock') > 0 ? 1 + Math.floor(level(s, 'subdock') / 6) : 0) + vipPerks(s).extraMarches;
-/** Each Abyssal Rally Vessel in a fleet raises its capacity by this many hulls. */
-export const RALLY_CAPACITY = 15;
-/** Subs one fleet can carry: Drydock and Fleet Command Berth levels, Leviathan Strike Protocols, and Rally Vessels aboard. */
-export const marchCapacity = (s: GameState, _heroIds?: HeroArg, squad?: Partial<Squad>) =>
-  Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + researchBonus(s, 'marchCapacity') / 100)) + (squad?.rally ?? 0) * RALLY_CAPACITY;
+/** Troops one fleet can carry: Drydock and Fleet Command Berth levels and Leviathan Strike Protocols. */
+export const marchCapacity = (s: GameState, _heroIds?: HeroArg, _squad?: Partial<Squad>) =>
+  Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + researchBonus(s, 'marchCapacity') / 100));
 export const heroBusy = (s: GameState, id: string) => s.marches.some((m) => (m.heroIds ?? [m.heroId]).includes(id) && m.returnAt > s.now);
 
 /** Searchlight Charge for attacks and sweeps (the old stamina pool now runs on the Searchlight). */
@@ -400,7 +398,7 @@ export function sendGather(s: GameState, nodeId: string, squad: Squad, heroArg: 
   const arriveAt = s.now + plan.travel * 1000, holdUntil = arriveAt + plan.seconds * 1000;
   const m = takeFleet(s, { type: 'node', id: nodeId }, squad, heroIds, { arriveAt, holdUntil, returnAt: holdUntil + plan.travel * 1000 });
   m.gather = { nodeId, res: NODE_RES[n.kind], amount: plan.amount };
-  log(s, `Gathering fleet sent: ${squadSize(squad)} subs for up to ${plan.amount.toLocaleString('en-US')} resources.`);
+  log(s, `Gathering fleet sent: ${squadSize(squad)} troops for up to ${plan.amount.toLocaleString('en-US')} resources.`);
   return OK;
 }
 

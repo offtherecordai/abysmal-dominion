@@ -181,7 +181,7 @@ let drawerShown = false;
 export function queuesDrawer(s: GameState, ui: UiState): string {
   const { busy, total } = queueCounts(s);
   const idle = s.queues.build.length < A.builderSlots(s);
-  const fab = `<button class="q-fab${ui.queuesOpen ? ' on' : ''}" data-act="queues" title="Builders, research, commissioning, repairs and marches"><span class="q-ico" aria-hidden="true">⚒</span><span>Queues</span><b>(${busy}/${total})</b>${idle ? '<i class="q-idle" title="A builder is idle"></i>' : ''}</button>`;
+  const fab = `<button class="q-fab${ui.queuesOpen ? ' on' : ''}" data-act="queues" title="Builders, research, training, repairs and marches"><span class="q-ico" aria-hidden="true">⚒</span><span>Queues</span><b>(${busy}/${total})</b>${idle ? '<i class="q-idle" title="A builder is idle"></i>' : ''}</button>`;
   if (!ui.queuesOpen) { drawerShown = false; return busy ? fab : ''; }
   const enter = drawerShown ? '' : ' enter';
   drawerShown = true;
@@ -190,8 +190,8 @@ export function queuesDrawer(s: GameState, ui: UiState): string {
   for (let i = builds.length; i < slots; i++) builds.push(`<div class="slot-empty">Builder ${i + 1} idle</div>`);
   if (slots < 2) builds.push(`<div class="slot-locked"><span>🔒 Builder Drone</span><button class="btn sm" data-act="gotostore" data-v="builder">Unlock</button></div>`);
   const rq = s.queues.research ? queueBox(s, s.queues.research, `⚙ ${RESEARCH_BY_ID[s.queues.research.target]?.name ?? 'Project'} → Lv ${s.queues.research.amount}`) : `<div class="slot-empty">Engineering bay idle</div>`;
-  const tq = s.queues.train ? queueBox(s, s.queues.train, `⚓ ${s.queues.train.amount}× ${TROOPS[s.queues.train.target as TroopClass]?.name ?? 'subs'}`) : `<div class="slot-empty">Drydock idle</div>`;
-  const hq = s.queues.repair ? queueBox(s, s.queues.repair, `✚ Repairing ${fmtNum(s.queues.repair.amount)} subs`) : `<div class="slot-empty">Medbay idle${squadSize(s.wounded) ? ` · ${fmtNum(squadSize(s.wounded))} damaged` : ''}</div>`;
+  const tq = s.queues.train ? queueBox(s, s.queues.train, `⚓ ${s.queues.train.amount}× ${TROOPS[s.queues.train.target as TroopClass]?.name ?? 'troops'}`) : `<div class="slot-empty">Drydock idle</div>`;
+  const hq = s.queues.repair ? queueBox(s, s.queues.repair, `✚ Repairing ${fmtNum(s.queues.repair.amount)} troops`) : `<div class="slot-empty">Medbay idle${squadSize(s.wounded) ? ` · ${fmtNum(squadSize(s.wounded))} damaged` : ''}</div>`;
   const marches = s.marches.map((m) => {
     const name = marchLabel(s, m);
     const waiting = s.now < m.departAt, out = s.now < m.arriveAt, holding = !out && m.holdUntil != null && s.now < m.holdUntil;

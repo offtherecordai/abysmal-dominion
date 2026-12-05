@@ -19,7 +19,7 @@ export function upcoming(s: GameState): Reminder[] {
   const out: Reminder[] = [];
   for (const q of s.queues.build) out.push({ at: q.endAt, title: 'Construction complete', body: `${BUILDINGS[q.building!].name} reached Lv ${q.amount}.`, tag: `b-${q.id}` });
   if (s.queues.research) out.push({ at: s.queues.research.endAt, title: 'Trench Engineering complete', body: 'The Research Archive finished a project.', tag: 'research' });
-  if (s.queues.train) out.push({ at: s.queues.train.endAt, title: 'Subs commissioned', body: `${s.queues.train.amount} submarines left the Drydock.`, tag: 'train' });
+  if (s.queues.train) out.push({ at: s.queues.train.endAt, title: 'Troops ready', body: `${s.queues.train.amount} troops reported from the Drydock.`, tag: 'train' });
   if (s.queues.repair) out.push({ at: s.queues.repair.endAt, title: 'Repairs complete', body: `${s.queues.repair.amount} subs are back in service.`, tag: 'repair' });
   const missing = chargeCap(s) - s.charge;
   if (missing > 0) out.push({ at: s.now + missing * CHARGE_REGEN_SEC * 1000, title: 'Searchlight charged', body: 'Your Searchlight is full. Leviathans await.', tag: 'stamina' });

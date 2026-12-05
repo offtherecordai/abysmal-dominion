@@ -163,7 +163,7 @@ function ralliesTab(s: GameState, ui: CovUi): string {
     const sel = ui.rallyJoin === r.id;
     return `<div class="cv-rally${sel ? ' sel' : ''}"><div class="row"><b>${esc(r.leader)} → ${esc(b.name)} <small>Lv ${b.level}</small></b><span class="cv-rt">Launch <b data-until="${r.launchAt}">${fmtTime((r.launchAt - s.now) / 1000)}</b></span></div>
       <div class="fl-bar"><div data-bar="${r.startAt},${r.launchAt}" style="width:0%"></div></div>
-      <div class="row"><span class="meta">${r.joiners.filter((j) => j.at <= s.now).length + 1}/${r.joiners.length + 1} joined · needs 1+ Rally Vessel</span>${r.joined ? '<span class="tag">Joined</span>' : `<button class="btn sm" data-act="rallypick" data-v="${sel ? '' : r.id}">${sel ? 'Close' : 'Join'}</button>`}</div>
+      <div class="row"><span class="meta">${r.joiners.filter((j) => j.at <= s.now).length + 1}/${r.joiners.length + 1} joined · needs 1+ Goliath</span>${r.joined ? '<span class="tag">Joined</span>' : `<button class="btn sm" data-act="rallypick" data-v="${sel ? '' : r.id}">${sel ? 'Close' : 'Join'}</button>`}</div>
       ${sel && !r.joined ? marchComposer(s, ui, { act: 'rallyjoin', target: r.id, travel: 60 + b.level * 5, label: 'Join Rally', rally: true }) : ''}</div>`;
   }).join('');
   return `<div class="cv-rallies">${mineHtml ? `<h3>Your rallies</h3>${mineHtml}` : ''}

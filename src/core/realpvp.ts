@@ -51,7 +51,7 @@ export function realTargetInfo(me: GameState, meId: string, other: GameState, ot
 
 const defenseMods = (def: GameState): ArmyModifiers => {
   const mods = armyMods(def, bestHero(def));
-  return { ...mods, defensePct: mods.defensePct + level(def, 'dome') * 1.5, hpPct: mods.hpPct + level(def, 'dome') };
+  return { ...mods, defensePct: mods.defensePct + level(def, 'dome') * 1.5, hpPct: mods.hpPct + level(def, 'dome'), fortified: true };
 };
 
 /** What a scout report reveals about a real player's dome. */
@@ -106,7 +106,7 @@ export function launchRealRaid(att: GameState, attId: string, attName: string, d
   att.marches.push({ id: raidId, raidId, targetName: defName, target: { type: 'realplayer', id: defId }, squad: { ...squad }, heroId, departAt: att.now, arriveAt: att.now + travel * 1000, returnAt: att.now + travel * 2000, resolved: false });
   log(att, `Raid launched on ${defName}.`);
   (def.pvp.realIncoming ??= []).push({ raidId, attackerId: attId, attackerName: attName, troops: squadSize(squad), arriveAt: att.now + travel * 1000 });
-  log(def, `⚠ ${attName} is marching on your dome with ${squadSize(squad)} subs! Arrives in ${Math.round(travel / 60)} min — raise a Ghost Veil or reinforce.`);
+  log(def, `⚠ ${attName} is marching on your dome with ${squadSize(squad)} troops! Arrives in ${Math.round(travel / 60)} min — raise a Ghost Veil or reinforce.`);
 }
 
 /** `bounced`: the defender was under a Ghost Veil on arrival, so there was no battle. */
@@ -165,7 +165,7 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
     passXp(att, 40);
     const sum = RESOURCE_IDS.reduce((a, r) => a + (loot[r] ?? 0), 0).toLocaleString();
     log(att, `Raid on ${defName} succeeded — hauling ${sum} resources home.`);
-    log(def, `Your dome was raided by ${attName}. ${defDead} subs lost, ${sum} resources taken. A ${EMERGENCY_VEIL_MIN}-minute Emergency Ghost Veil is up.`);
+    log(def, `Your dome was raided by ${attName}. ${defDead} troops lost, ${sum} resources taken. A ${EMERGENCY_VEIL_MIN}-minute Emergency Ghost Veil is up.`);
     maybeTrigger(def, 'battle_lost', { enemyPower: rep.attackerPower });
   } else {
     log(att, `Raid on ${defName} was repelled.`);

@@ -1,7 +1,7 @@
 /**
  * Harvestable resource nodes on the Trench Map: Bioluminescent Kelp Groves (Kelp Rations), Hydrothermal Gas Vents
  * (Hydrothermal Gas) and Abyssal Ore Veins (Abyssal Ore, plus Abyssal Alloy from deep veins). A fleet sails out,
- * fills its cargo holds (Bathyal Scouts carry the most), and auto-returns with the haul. A drained node regrows.
+ * fills its cargo holds (Divers carry the most), and auto-returns with the haul. A drained node regrows.
  */
 import type { ResourceId } from '../data/resources';
 import type { Grant } from '../monetization/catalog';

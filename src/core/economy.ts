@@ -58,7 +58,7 @@ export function covenantBonus(state: GameState, id: DoctrineId): number {
 }
 /**
  * Fleet travel time: Cavitation-Free Propellers, Swift Currents and the heroes' march bonuses (Rebreathers and
- * march skills) speed it up; a fleet sails at its slowest hull (Bathyal Scouts are fastest).
+ * march skills) speed it up; a fleet sails at its slowest troop (Divers are fastest).
  */
 export function marchTravel(state: GameState, seconds: number, squad?: Partial<Squad>, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'march') * (i === 0 ? 1 : 0.5), 0);

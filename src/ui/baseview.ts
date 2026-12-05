@@ -14,7 +14,7 @@ import type { UiState } from './types';
 
 /** Buildings that open their own screen from the building sheet. */
 const BUILDING_SCREEN: Partial<Record<string, { act: string; v: string; label: string }>> = {
-  barracks: { act: 'openfleet', v: 'drydock', label: 'Commission Subs' }, dome: { act: 'openfleet', v: 'medbay', label: 'Repair Bay' },
+  barracks: { act: 'openfleet', v: 'drydock', label: 'Train Troops' }, dome: { act: 'openfleet', v: 'medbay', label: 'Repair Bay' },
   archive: { act: 'tab', v: 'research', label: '⚙ Trench Engineering' }, subdock: { act: 'tab', v: 'expedition', label: 'Expedition' },
   hall: { act: 'radar', v: '', label: '📡 Sonar Radar' }, relicbeacon: { act: 'tab', v: 'heroes', label: 'Heroes' },
 };

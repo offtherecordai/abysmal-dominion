@@ -101,7 +101,7 @@ function openEngineering(branch?: BranchId) {
 /** Open the Submarine Drydock or Trench Medbay overlay over the Dominion. */
 function openFleet(view: 'drydock' | 'medbay') {
   ui.tab = 'base'; ui.sheet = false; ui.queuesOpen = false; ui.eng = null; ui.modal = null;
-  ui.fleet = { view, cls: ui.fleet?.cls ?? 'sapper' };
+  ui.fleet = { view, cls: ui.fleet?.cls ?? 'ironclad' };
 }
 if (ui.tab === 'research') openEngineering();
 if ((ui.tab as string) === 'barracks') openFleet('drydock');
@@ -570,7 +570,7 @@ const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { if (
  * label until the answer arrives, so it cannot be sent twice.
  */
 const PENDING_LABEL: Record<string, string> = {
-  recruit: 'Recruiting…', train: 'Commissioning…', repair: 'Repairing…', monster: 'Deploying…', gather: 'Deploying…', rallyjoin: 'Deploying…', rallystart: 'Deploying…',
+  recruit: 'Recruiting…', train: 'Training…', repair: 'Repairing…', monster: 'Deploying…', gather: 'Deploying…', rallyjoin: 'Deploying…', rallystart: 'Deploying…',
   attacktile: 'Deploying…', raid: 'Deploying…', raidreal: 'Deploying…', scout: 'Scouting…', scoutreal: 'Scouting…', veilproceed: 'Deploying…',
   bounty: 'Deploying…', expfight: 'Deploying…', arena: 'Deploying…', confirmbuy: 'Purchasing…',
 };

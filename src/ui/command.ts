@@ -30,7 +30,7 @@ export interface ComposerOpts {
   travel?: number;
   /** Launch button text. */
   label?: string;
-  /** Rally launches need at least one Abyssal Rally Vessel. */
+  /** Rally launches need at least one Goliath. */
   rally?: boolean;
   /** Gathering: show the cargo haul and time at the node. */
   node?: ResourceNode;
@@ -72,7 +72,7 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
   const travel = o.travel != null ? E.marchTravel(s, o.travel, q, heroes) : null;
   const over = n > cap, noRally = o.rally && q.rally < 1;
   const chargeShort = (o.charge ?? 0) > s.charge;
-  const reason = o.reason ?? (n <= 0 ? 'Add some subs to the fleet' : over ? `Over capacity: ${n}/${cap}` : noRally ? 'A Kraken rally needs at least 1 Abyssal Rally Vessel' : chargeShort ? `Needs ${o.charge} Searchlight Charge` : '');
+  const reason = o.reason ?? (n <= 0 ? 'Add some subs to the fleet' : over ? `Over capacity: ${n}/${cap}` : noRally ? 'A Kraken rally needs at least 1 Goliath' : chargeShort ? `Needs ${o.charge} Searchlight Charge` : '');
   let gather = '';
   if (o.node) {
     const plan = A.gatherPlan(s, o.node.id, q, heroes);
@@ -105,7 +105,7 @@ export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
   return `<div class="nd k-${n.kind}">
     <div class="nd-head"><span class="nd-art">${nodeSvg(n.kind)}</span><div class="grow"><h3>${esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)} · ${fmtNum(Math.round(gatherRate(n.level) * (1 + E.gatherBonus(s, fleetHeroes(s, ui.marchHeroes)) / 100) * 60))}/min</div></div></div>
     <div class="nd-fill"><div class="row"><span>${n.amount > 0 ? 'Reserves' : `Regrows in <b data-until="${n.respawnAt}">${fmtTime((n.respawnAt - s.now) / 1000)}</b>`}</span><b>${fmtNum(n.amount)} / ${fmtNum(n.max)}</b></div><div class="fl-bar"><div style="width:${pct}%"></div></div></div>
-    <p class="meta">No battle and no Searchlight Charge. Bathyal Scouts carry the most cargo; Deep Harvest doctrine, Dredge Hydraulics and hero gathering skills speed it up.${n.kind === 'ore' && n.level >= 4 ? ' Lv 4+ veins also yield Abyssal Alloy.' : ''}</p>
+    <p class="meta">No battle and no Searchlight Charge. Divers carry the most cargo; Deep Harvest doctrine, Dredge Hydraulics and hero gathering skills speed it up.${n.kind === 'ore' && n.level >= 4 ? ' Lv 4+ veins also yield Abyssal Alloy.' : ''}</p>
     ${status || (n.amount > 0 ? marchComposer(s, ui, { act: 'gather', target: n.id, travel: t ? travelSeconds(s.world, t) : 0, label: 'Gather', node: n }) : '')}</div>`;
 }
 
@@ -149,11 +149,11 @@ export function reportView(s: GameState, r: CombatReport): string {
     ${killCamHtml(r, watch)}
     ${hangarHtml(r)}
     ${timelineHtml(r)}
-    <div class="rv-note">${r.noLosses ? 'Expedition battles are simulations: no subs are lost.' : dmgN || lostN ? `${dmgN ? `<b>${fmtNum(dmgN)}</b> damaged subs docked at the Trench Medbay for repair. ` : ''}${lostN ? `<b>${fmtNum(lostN)}</b> sank (Medbay full or hull breached).` : ''} ${dmgN ? '<button class="btn sm" data-act="openmedbay">Open Medbay</button>' : ''}` : 'No subs damaged.'}</div>
+    <div class="rv-note">${r.noLosses ? 'Expedition battles are simulations: no troops are lost.' : dmgN || lostN ? `${dmgN ? `<b>${fmtNum(dmgN)}</b> wounded troops are at the Trench Medbay for repair. ` : ''}${lostN ? `<b>${fmtNum(lostN)}</b> lost (Medbay full or the line broke).` : ''} ${dmgN ? '<button class="btn sm" data-act="openmedbay">Open Medbay</button>' : ''}` : 'No troops wounded.'}</div>
     <section class="kc-sec${ledger ? ' shut' : ''}"><button class="kc-sech" data-act="kcfold" data-v="ledger" aria-expanded="${!ledger}"><b>Fleet Ledger</b><small>${fmtNum(b.attackerPower)} vs ${fmtNum(b.defenderPower)} power</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       ${ledger ? '' : `<div class="rv-power"><span><small>Your fleet</small><b>${fmtNum(b.attackerPower)}</b></span><i>vs</i><span><small>Enemy</small><b>${fmtNum(b.defenderPower)}</b></span></div>
-      <table class="rv-table"><thead>${r.noLosses ? '<tr><th>Your subs</th><th>Sent</th><th>Downed</th><th>Back</th><th>Lost</th></tr>' : '<tr><th>Your subs</th><th>Sent</th><th>Afloat</th><th>Damaged</th><th>Lost</th></tr>'}</thead><tbody>${r.noLosses ? simRow : fleetRow('Your subs', b.attackerStart, b.attackerEnd, r.damaged, r.lost)}</tbody></table>
-      <table class="rv-table enemy"><thead><tr><th>Enemy</th><th>Start</th><th>Left</th><th>Sunk</th><th></th></tr></thead><tbody>${fleetRow('Enemy', b.defenderStart, b.defenderEnd)}</tbody></table>`}</section>
+      <table class="rv-table"><thead>${r.noLosses ? '<tr><th>Your troops</th><th>Sent</th><th>Downed</th><th>Back</th><th>Lost</th></tr>' : '<tr><th>Your troops</th><th>Sent</th><th>Afloat</th><th>Damaged</th><th>Lost</th></tr>'}</thead><tbody>${r.noLosses ? simRow : fleetRow('Your troops', b.attackerStart, b.attackerEnd, r.damaged, r.lost)}</tbody></table>
+      <table class="rv-table enemy"><thead><tr><th>Enemy</th><th>Start</th><th>Left</th><th>Lost</th><th></th></tr></thead><tbody>${fleetRow('Enemy', b.defenderStart, b.defenderEnd)}</tbody></table>`}</section>
     ${r.loot.length ? `<h3>Spoils</h3>${chips(r.loot)}` : ''}
     <button class="linkbtn mt" data-act="reports">‹ All reports</button></div>`;
 }

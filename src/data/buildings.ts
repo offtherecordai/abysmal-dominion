@@ -37,7 +37,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     description: 'Triage and hull repair bay. Level raises repair capacity and repair speed; its crew galleys add Kelp Ration output.',
     baseCost: { obsidian: 110, orichalcum: 8 }, produces: { resource: 'rations', perHour: 80 } },
   barracks: { id: 'barracks', name: 'Submarine Drydock', maxLevel: 30, timeScale: 0.5, obeliskReq: 1, sprite: 'barracks',
-    description: 'Commissions Bathyal Scouts, Torpedo Strikers, Trench Dreadnoughts and Abyssal Rally Vessels. Level unlocks hull tiers and batch size.',
+    description: 'Trains and outfits Hullguards, Spearheads, Divers and Goliaths, and berths the submarines that carry them. Level unlocks troop tiers and batch size.',
     baseCost: { obsidian: 140, rations: 90, orichalcum: 8 } },
   quarry: { id: 'quarry', name: 'Abyssal Ore Crusher', maxLevel: 30, timeScale: 0.3, obeliskReq: 1, sprite: 'quarry', openPlot: true,
     description: 'Grinds trench-floor basalt into Abyssal Ore.', baseCost: { ventgas: 70, rations: 40 }, produces: { resource: 'obsidian', perHour: 260 } },

@@ -14,7 +14,10 @@ import { SEA_MONSTERS } from '../data/content';
 import type { IntelContact } from '../core/intel';
 
 // ---------------- Submarines ----------------
-export const CLASS_COLOR: Record<TroopClass, string> = { sapper: '#34f5a4', rifleman: '#38d6ff', ironclad: '#60a5fa', rally: '#b794ff' };
+/** One colour per troop type, all from the deep-sea palette: cobalt Diver, cyan Spearhead, brass Hullguard, violet Goliath. */
+export const CLASS_COLOR: Record<TroopClass, string> = { sapper: '#5b8cff', rifleman: '#38d6ff', ironclad: '#d9b160', rally: '#b794ff' };
+/** Painted portrait of each troop type (public/sprites/troops, cut from assets/art/troop-roster-concept.jpg). */
+export const TROOP_ART: Record<TroopClass, string> = { ironclad: 'troops/hullguard.webp', rifleman: 'troops/spearhead.webp', sapper: 'troops/diver.webp', rally: 'troops/goliath.webp' };
 const SUB_PARTS: Record<TroopClass, string> = {
   sapper: `<path class="hull" d="M10 32C14 22 40 20 70 21L96 23C108 24 114 29 114 32S108 40 96 41L70 43C40 44 14 42 10 32Z"/>
     <path class="hull" d="M52 21L56 12H70L74 21Z"/><rect class="pod" x="38" y="40" width="38" height="8" rx="4"/>

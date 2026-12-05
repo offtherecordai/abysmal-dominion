@@ -153,7 +153,7 @@ export function wardenDomeCard(s: GameState, ui: ComposerUi, d: Wd.WardenDome): 
       : bound ? `<p class="wd-state guard">${guardIcon}<span><b>Guard Fleet on its way</b><small>Arrives in ${until(s, bound.arriveAt)}</small></span></p>`
       : d.safeUntil > s.now ? `<p class="wd-state safe">${guardIcon}<span><b>Recovering</b><small>Force-teleported after a Thermal Breach: no raids for ${until(s, d.safeUntil)}</small></span></p>` : '';
     return `${head}<dl class="kv"><dt>Coordinates</dt><dd>(${d.X}, ${d.Y}) · ${esc(Wd.domePlace(d))}</dd><dt>Commander power</dt><dd>${fmtNum(d.power)}</dd><dt>Hull</dt><dd>${Math.round(d.hull)}%</dd></dl>${state}
-      <p class="meta">A smaller dome of your Covenant. Post a Guard Fleet and it fights for the dome with your subs, heroes and research for ${Wd.GUARD_HOURS} hours.</p></div>
+      <p class="meta">A smaller dome of your Covenant. Post a Guard Fleet and it fights for the dome with your troops, heroes and research for ${Wd.GUARD_HOURS} hours.</p></div>
       ${bound ? `<div class="card mt"><button class="btn sm ghost" data-act="recall" data-v="${bound.id}">Recall Guard Fleet</button></div>`
         : `<div class="card mt">${marchComposer(s, ui, { act: 'guard', target: d.id, travel: Wd.travelToDome(s, d), label: 'Dispatch Guard Fleet' })}</div>`}`;
   }

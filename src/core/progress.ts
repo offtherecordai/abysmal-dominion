@@ -146,7 +146,7 @@ export interface TutorialStep { text: string; short: string; tab: string; target
 export const TUTORIAL: TutorialStep[] = [
   { text: 'The cold is creeping in. Tap the Magma Core and upgrade it — it only takes 10 seconds.', short: 'Upgrade the Magma Core', tab: 'base', target: 'build-p_obelisk', done: (s) => obeliskLevel(s) >= 2 },
   { text: 'Quest complete! Open Quests and claim your reward.', short: 'Claim your first quest reward', tab: 'quests', target: 'quest-c1a', done: (s) => s.quests.claimed.includes('c1a') },
-  { text: 'Commission submarines in the Submarine Drydock to defend the dome.', short: 'Commission submarines', tab: 'barracks', target: 'train', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
+  { text: 'Train Hullguards, Spearheads or Divers in the Submarine Drydock to defend the dome.', short: 'Train troops', tab: 'barracks', target: 'train', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
   { text: 'Launch your first Trench Expedition battle.', short: 'Win your first Expedition battle', tab: 'expedition', target: 'exp-fight', done: (s) => s.expedition.stage >= 1 },
   { text: 'Use your free Silver Relic Key to recruit a hero.', short: 'Recruit a hero with your Silver Key', tab: 'heroes', target: 'recruit-silver', done: (s) => s.stats.recruits >= 1 },
 ];

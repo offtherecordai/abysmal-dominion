@@ -239,7 +239,7 @@ export function recallGuard(s: GameState, m: March) {
 /** The fleet a dome of a given power can put to sea, and the mods it fights with. */
 export function domeFleet(d: WardenDome): { squad: Squad; mods: ArmyModifiers } {
   const tier = Math.max(1, Math.min(5, Math.round(Math.log10(Math.max(1000, d.power)) - 1.6)));
-  const mods: ArmyModifiers = { tier, attackPct: 0, defensePct: 0, hpPct: 0 };
+  const mods: ArmyModifiers = { tier, attackPct: 0, defensePct: 0, hpPct: 0, fortified: true };
   const per = armyPower({ ironclad: 1, rifleman: 1, sapper: 1, rally: 0 }, mods) / 3;
   const n = Math.max(12, Math.round((d.power * 0.6) / per));
   return { squad: { ironclad: Math.round(n * 0.4), rifleman: Math.round(n * 0.35), sapper: Math.max(0, n - Math.round(n * 0.4) - Math.round(n * 0.35)), rally: 0 }, mods };

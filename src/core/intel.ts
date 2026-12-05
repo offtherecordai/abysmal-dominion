@@ -96,7 +96,7 @@ function makeContact(s: GameState, tile: Tile, lv: number, force?: IntelKind): I
   const base = { id, rarity, tileId: tile.id, status: 'new' as const, seen: false, tier: 1, enemy: NONE };
   if (rarity === 'mythic') {
     const m = MON(lv >= 10 ? 'colossus' : 'sentinel');
-    return { ...base, kind: 'kraken', name: m.name, blurb: 'A Trench Kraken surfaced on long-range sonar. Launch a Covenant Rally with your Rally Vessel before it sinks back into the deep.',
+    return { ...base, kind: 'kraken', name: m.name, blurb: 'A Trench Kraken surfaced on long-range sonar. Launch a Covenant Rally with a Goliath before it sinks back into the deep.',
       monsterId: m.id, level: m.level, enemy: scaleSquad(m.enemy, k), tier: m.tier,
       reward: withShards([...m.reward, { type: 'gems', amount: 100 }], 10) };
   }

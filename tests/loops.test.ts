@@ -21,7 +21,7 @@ const game = () => { const s = rich(newGame(T0)); s.troops = { sapper: 200, rifl
 const hero = (s: GameState, id: string, stars = 2) => { s.heroes[id] = { id, stars, level: 5, xp: 0, shards: 0, skills: [1, 1, 1], gear: {} }; };
 
 describe('Submarine Drydock', () => {
-  it('commissions the four classes; the Rally Vessel unlocks at Drydock Lv 3', () => {
+  it('trains the four troop types; the Goliath unlocks at Drydock Lv 3', () => {
     const s = game();
     s.plots.p_barracks.level = 1;
     expect(runCommand(s, { t: 'train', a: ['rally', 1] }).ok).toBe(false);
@@ -171,13 +171,13 @@ describe('Covenant', () => {
     expect(s.covenant.doctrines.drydock.level).toBeGreaterThan(0);
     expect(E.covenantBonus(s, 'drydock')).toBe(s.covenant.doctrines.drydock.level * DOCTRINE_BY_ID.drydock.pctPerLevel);
   });
-  it('Kraken rallies need a Rally Vessel, gather for 5 minutes, then launch', () => {
+  it('Kraken rallies need a Goliath, gather for 5 minutes, then launch', () => {
     const s = game();
     const kraken = SEA_MONSTERS.find((b) => b.rally)!;
     const squad = { sapper: 50, rifleman: 50, ironclad: 50, rally: 0 };
     expect(C.startRally(s, { type: 'monster', id: kraken.id }, { ...squad, rally: 1 }, []).ok).toBe(false); // no covenant
     runCommand(s, { t: 'covjoin', a: ['hdv'] });
-    expect(C.startRally(s, { type: 'monster', id: kraken.id }, squad, []).ok).toBe(false); // no Rally Vessel
+    expect(C.startRally(s, { type: 'monster', id: kraken.id }, squad, []).ok).toBe(false); // no Goliath
     expect(runCommand(s, { t: 'march', a: ['monster', kraken.id, { ...squad, rally: 1 }, []] }).ok).toBe(true);
     const m = s.marches[0];
     expect(m.departAt - s.now).toBe(RALLY_WINDOW_MS);
@@ -231,7 +231,7 @@ describe('Expedition and reports', () => {
 });
 
 describe('save migration', () => {
-  it('an old save gets Rally Vessel slots, Combat Manuals and a Covenant', () => {
+  it('an old save gets Goliath slots, Combat Manuals and a Covenant', () => {
     const s = newGame(T0);
     const raw = JSON.parse(serialize(s));
     delete raw.covenant; delete raw.gather; delete raw.reports; delete raw.combatManuals; delete raw.armory;

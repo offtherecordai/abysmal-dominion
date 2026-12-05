@@ -192,7 +192,7 @@ export function migrateResearch(s: GameState): GameState {
 }
 
 /**
- * Saves from before the fleet, Medbay, gathering, Covenant and report systems: every squad gets a Rally Vessel count,
+ * Saves from before the fleet, Medbay, gathering, Covenant and report systems: every squad gets a Goliath count,
  * the repair bay and Armory appear, older marches get their hero list, and players who were already sailing with the
  * default Covenant stay in it. Combat Manuals are seeded so existing heroes can level with the new XP system.
  */
@@ -209,7 +209,7 @@ export function migrateFleet(s: GameState, fresh: boolean): GameState {
       const pa = s.world?.playerAlliance;
       out.covenant = { ...out.covenant, id: 'brt', name: pa?.name ?? 'Brass Tide', tag: pa?.tag ?? 'BRT', color: pa?.color ?? '#19d3ff', joinedAt: s.now, lastTick: s.now };
     }
-    log(out, 'Fleet refit: your crews now sail four submarine classes. The Trench Medbay repairs damaged hulls, and +60 Combat Manuals arrived for your heroes.');
+    log(out, 'Fleet refit: your submarines now carry four troop types: Hullguards, Spearheads, Divers and Goliaths. The Trench Medbay patches up the wounded, and +60 Combat Manuals arrived for your heroes.');
   }
   return out;
 }

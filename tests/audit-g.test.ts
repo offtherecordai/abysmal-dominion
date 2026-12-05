@@ -49,3 +49,19 @@ describe('audit gameplay fixes', () => {
     expect(forecast(500, 1000).cls).toBe('bad');
   });
 });
+
+describe('troop roster', () => {
+  it('uses the four official names and subtitles', async () => {
+    const { TROOPS } = await import('../src/data/troops');
+    expect([TROOPS.ironclad, TROOPS.rifleman, TROOPS.sapper, TROOPS.rally].map((t) => `${t.name} / ${t.sub}`)).toEqual([
+      'Hullguard / Front Plate', 'Spearhead / Tactical Weave', 'Diver / Thruster-Harness', 'Goliath / Heavy Scrap & Steel',
+    ]);
+  });
+  it('Goliaths hit harder against Leviathans and fortified positions', async () => {
+    const { simulateBattle } = await import('../src/core/combat');
+    const mods = { tier: 1, attackPct: 0, defensePct: 0, hpPct: 0 };
+    const foe = { ironclad: 60, rifleman: 0, sapper: 0, rally: 0 }, mine = { ironclad: 0, rifleman: 0, sapper: 0, rally: 10 };
+    const open = simulateBattle({ rngSeed: 7 }, mine, mods, foe, mods), siege = simulateBattle({ rngSeed: 7 }, mine, mods, foe, { ...mods, fortified: true });
+    expect(siege.rounds[0].defenderLosses.ironclad).toBeGreaterThan(open.rounds[0].defenderLosses.ironclad);
+  });
+});
