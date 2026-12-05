@@ -387,7 +387,10 @@ function cityZoomFloor(city: HTMLElement): number {
   return Math.min(1, Math.max(CITY_ZOOM_MIN, city.clientWidth / (base * CITY_ART_RATIO), city.clientHeight / base));
 }
 function applyCityZoom(city: HTMLElement) {
-  cityZoom = Math.min(CITY_ZOOM_MAX, Math.max(cityZoomFloor(city), cityZoom));
+  // A draw while the page has no size (app in the background, mid-rotation) must not touch the zoom: 0 / 0 here
+  // would leave it NaN for the rest of the visit, and the painting, sized from it, would collapse to nothing.
+  if (!Number.isFinite(cityZoom)) cityZoom = 1;
+  if (city.clientWidth > 0 && city.clientHeight > 0) cityZoom = Math.min(CITY_ZOOM_MAX, Math.max(cityZoomFloor(city), cityZoom));
   city.style.setProperty('--cz', cityZoom.toFixed(4));
 }
 /** Zoom the city so the point of the painting under (px, py) (view coordinates) stays under it. */
@@ -1082,7 +1085,9 @@ window.addEventListener('popstate', () => {
   clearTimeout(exitArmed);
   exitArmed = window.setTimeout(armBack, 2500);
 });
-document.addEventListener('visibilitychange', () => { persist(); scheduleNotifications(state, 0); if (!document.hidden) nextQueuedBattle(); });
+document.addEventListener('visibilitychange', () => { persist(); scheduleNotifications(state, 0); if (!document.hidden) { nextQueuedBattle(); requestAnimationFrame(() => render()); } });
+// The city's zoom floor depends on the screen's size: fit it again when the size changes (rotation, split screen).
+window.addEventListener('resize', () => { const city = app.querySelector<HTMLElement>('.city'); if (city) applyCityZoom(city); });
 
 // A picture that cannot load (offline, before it was ever cached) becomes a neutral placeholder tile, not a broken-image icon.
 const IMG_FALLBACK = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0d2331"/><path d="M14 44l12-14 9 10 6-7 9 11z" fill="#1d4a5f"/><circle cx="43" cy="22" r="5" fill="#1d4a5f"/></svg>')}`;
