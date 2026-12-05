@@ -105,7 +105,7 @@ describe('server module', () => {
     handleLoad(ctxFor('p2'), nk, () => T0 + HOUR);
     const lb = handleLeaderboard(ctxFor('p2'), nk, JSON.stringify({ board: 'obelisk' }));
     expect(lb.rows[0]).toMatchObject({ rank: 1, value: 2, you: true });
-    expect(lb.rows[0].name).toMatch(/ P2$/);
+    expect(lb.rows[0].name).toMatch(/^[A-Z][a-z]+-[0-9A-Z]{3}$/);
     expect(lb.you?.rank).toBe(1);
     expect(handleLeaderboard(ctxFor('p1'), nk, JSON.stringify({ board: 'bogus' })).board).toBe('power');
   });

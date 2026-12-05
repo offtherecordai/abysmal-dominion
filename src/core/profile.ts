@@ -18,9 +18,45 @@ const fail = (reason: string): ProfileResult => ({ ok: false, reason });
 const coreLevel = (s: GameState) => s.plots?.p_obelisk?.level ?? 1;
 
 // ---------------- Names ----------------
+/** The placeholder a new save starts with. On a game server nobody keeps it: every commander gets a callsign of their own. */
+export const DEFAULT_COMMANDER = 'Commander';
+/** Two names are the same name when these match: case and outer spaces do not count. The display keeps the chosen casing. */
+export const nameKey = (name: unknown) => `${name ?? ''}`.trim().toLowerCase();
+export const NAME_TAKEN = 'That name is already taken on this server';
+const CALLSIGNS = ['Fathom', 'Hadal', 'Benthic', 'Riptide', 'Nautilus', 'Abyss', 'Trench', 'Brine', 'Kelp', 'Sonar', 'Bathys', 'Undertow', 'Maelstrom', 'Pelagic', 'Coral', 'Tidal'];
+const hash = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const code = (n: number) => (n % 46656).toString(36).toUpperCase().padStart(3, '0');
+/** A deep-sea callsign nobody in `taken` (name keys) holds, e.g. `Fathom-7KQ`. The same `seed` gives the same first choice. */
+export function uniqueCallsign(seed: string, taken: ReadonlySet<string>): string {
+  const h = hash(seed);
+  for (let i = 0; ; i++) {
+    const name = `${CALLSIGNS[(h + i * 7) % CALLSIGNS.length]}-${code((h >>> 4) + i * 7919)}${i >= 200 ? i : ''}`;
+    if (!taken.has(nameKey(name))) return name;
+  }
+}
+/** Up to three free names close to the one that was refused. */
+export function suggestNames(want: string, taken: ReadonlySet<string>): string[] {
+  const out: string[] = [], h = hash(nameKey(want));
+  for (let i = 0; out.length < 3 && i < 60; i++) {
+    const tail = i < 3 ? `${(h + i * 37) % 90 + 10}` : `-${code(h + i * 7919)}`;
+    const name = `${want.slice(0, NAME_MAX - tail.length).trim()}${tail}`;
+    if (!taken.has(nameKey(name)) && !out.includes(name) && validName(name, NAME_MIN, NAME_MAX).ok) out.push(name);
+  }
+  return out;
+}
+/**
+ * Rename the commander. On a game server the request carries every other commander's name (`sector.names`, stamped
+ * by the server from the world registry), and a name someone else holds is refused with free alternatives.
+ */
 export function setCommanderName(s: GameState, raw: unknown): ProfileResult {
   const v = validName(raw, NAME_MIN, NAME_MAX);
   if (!v.ok) return fail(v.reason);
+  const names = s.sector?.names;
+  if (names && nameKey(v.value) !== nameKey(s.commander)) {
+    const taken = new Set(names);
+    taken.add(nameKey(DEFAULT_COMMANDER));
+    if (taken.has(nameKey(v.value))) { const alt = suggestNames(v.value, taken); return fail(`${NAME_TAKEN}${alt.length ? `. Try ${alt.join(', ')}` : ''}`); }
+  }
   s.commander = v.value;
   return { ok: true, name: v.value };
 }

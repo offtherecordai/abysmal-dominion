@@ -17,7 +17,8 @@
 import { tilePos, toCoord } from '../../src/core/mapgeo';
 import type { GameState, SectorDome } from '../../src/core/state';
 import { homeTile } from '../../src/core/world';
-import { playerTag } from '../../src/core/profile';
+import { DEFAULT_COMMANDER, nameKey, playerTag, uniqueCallsign } from '../../src/core/profile';
+import { log } from '../../src/core/state';
 
 export const WORLD_COLLECTION = 'world';
 export const DOMES_KEY = 'domes';
@@ -59,8 +60,31 @@ export function sectorDomes(reg: Registry, userId: string, points: { X: number; 
  * Put the other commanders' domes on a player's state before their commands run: the ones near their dome and
  * near any coordinate they are trying to teleport to and, for a Random Teleport, every occupied coordinate.
  */
-export function stampSector(s: GameState, reg: Registry, userId: string, now: number, want: { points?: { X: number; Y: number }[]; all?: boolean } = {}) {
+/** The name keys every other commander holds. The registry is the reservation list: one name, one commander. */
+export function takenNames(reg: Registry, userId: string): Set<string> {
+  const out = new Set<string>();
+  for (const id of Object.keys(reg.domes)) if (id !== userId) out.add(nameKey(reg.domes[id].name));
+  return out;
+}
+/**
+ * No two commanders share a name. A commander still carrying the placeholder, or a name another commander holds
+ * (a new arrival, or the later account of two that matched before names were unique), is given a callsign of
+ * their own. They can change it in the Commander Profile. Returns true when the name changed.
+ */
+export function ensureUniqueName(s: GameState, reg: Registry, userId: string): boolean {
+  const key = nameKey(s.commander), mine = reg.domes[userId];
+  let clash = !key || key === nameKey(DEFAULT_COMMANDER);
+  if (!clash) for (const id of Object.keys(reg.domes)) {
+    if (id !== userId && nameKey(reg.domes[id].name) === key && (!mine || nameKey(mine.name) !== key || id < userId)) { clash = true; break; }
+  }
+  if (!clash) return false;
+  s.commander = uniqueCallsign(userId, takenNames(reg, userId));
+  log(s, `Your callsign is ${s.commander}. Change it any time in the Commander Profile.`);
+  return true;
+}
+export function stampSector(s: GameState, reg: Registry, userId: string, now: number, want: { points?: { X: number; Y: number }[]; all?: boolean; names?: boolean } = {}) {
   s.sector = { at: now, domes: sectorDomes(reg, userId, [coordOf(s), ...(want.points ?? [])]) };
+  if (want.names) s.sector.names = [...takenNames(reg, userId)];
   if (want.all) s.sector.taken = Object.keys(reg.domes).filter((id) => id !== userId).map((id) => [reg.domes[id].X, reg.domes[id].Y] as [number, number]);
 }
 /** After the commands ran: trim the stamp back to the player's own sector (the save keeps only that). */
@@ -68,22 +92,22 @@ export function trimSector(s: GameState, reg: Registry, userId: string, now: num
   s.sector = { at: now, domes: sectorDomes(reg, userId, [coordOf(s)]) };
 }
 
-export interface Move { from: { X: number; Y: number } | null; to: { X: number; Y: number }; name: string; tag: string }
-/** Record where this player's dome stands now. Returns the move when the coordinate changed, else null. */
+export interface Move { from: { X: number; Y: number } | null; to: { X: number; Y: number }; name: string; tag: string; /** The dome stayed put: only its name or Covenant tag changed. */ renamed?: boolean }
+/** Record where this player's dome stands now and under which name. Returns what the sector must hear about: a move, or a new name or tag. */
 export function registerDome(reg: Registry, userId: string, s: GameState, now: number): { changed: boolean; move: Move | null } {
   const at = coordOf(s), name = `${s.commander}`.slice(0, 24), tag = playerTag(s), had = reg.domes[userId];
   if (had && had.X === at.X && had.Y === at.Y && had.name === name && had.tag === tag) return { changed: false, move: null };
   if (!had && Object.keys(reg.domes).length >= MAX_DOMES) return { changed: false, move: null };
   reg.domes[userId] = { X: at.X, Y: at.Y, name, tag, at: now };
   const moved = !had || had.X !== at.X || had.Y !== at.Y;
-  return { changed: true, move: moved ? { from: had ? { X: had.X, Y: had.Y } : null, to: at, name, tag } : null };
+  return { changed: true, move: moved ? { from: had ? { X: had.X, Y: had.Y } : null, to: at, name, tag } : { from: at, to: at, name, tag, renamed: true } };
 }
 /** Tell every commander in the old or the new sector that a dome left one coordinate and appeared on another. */
 export function broadcastMove(nk: nkruntime.Nakama, reg: Registry, userId: string, m: Move, logger?: nkruntime.Logger): number {
   const to = Object.keys(reg.domes).filter((id) => id !== userId && (near(reg.domes[id], m.to) || (!!m.from && near(reg.domes[id], m.from))));
   if (!to.length) return 0;
   try {
-    nk.notificationsSend(to.slice(0, 200).map((id) => ({ userId: id, subject: 'dome_moved', content: { id: userId, name: m.name, tag: m.tag, from: m.from, to: m.to }, code: DOME_MOVED, persistent: false })));
+    nk.notificationsSend(to.slice(0, 200).map((id) => ({ userId: id, subject: 'dome_moved', content: { id: userId, name: m.name, tag: m.tag, from: m.from, to: m.to, renamed: !!m.renamed }, code: DOME_MOVED, persistent: false })));
   } catch (e) { logger?.warn('dome broadcast failed: %v', String(e)); }
   return to.length;
 }

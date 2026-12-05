@@ -42,7 +42,7 @@ export async function enableNotifications(on: boolean): Promise<boolean> {
 }
 
 async function show(r: Reminder) {
-  const opts = { body: r.body, tag: r.tag, icon: '/icons/icon-192x192.png', badge: '/icons/icon-192x192.png' };
+  const opts = { body: r.body, tag: r.tag, icon: '/icons/icon-192x192.png?v=2', badge: '/icons/icon-192x192.png?v=2' };
   const reg = await navigator.serviceWorker?.getRegistration?.();
   if (reg) reg.showNotification(r.title, opts); else new Notification(r.title, opts);
 }

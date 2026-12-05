@@ -228,7 +228,7 @@ describe('server: validation, registry and broadcast', () => {
 
   it('reads dome moves from a socket message', () => {
     const msg = JSON.stringify({ notifications: { notifications: [{ code: DOME_MOVED, content: JSON.stringify({ id: 'u', name: 'Vex', tag: 'ABC', from: { X: 1, Y: 2 }, to: { X: 30, Y: 40 } }) }, { code: 7, content: '{}' }] } });
-    expect(domeMoves(msg)).toEqual([{ id: 'u', name: 'Vex', tag: 'ABC', from: { X: 1, Y: 2 }, to: { X: 30, Y: 40 } }]);
+    expect(domeMoves(msg)).toEqual([{ id: 'u', name: 'Vex', tag: 'ABC', from: { X: 1, Y: 2 }, to: { X: 30, Y: 40 }, renamed: false }]);
     expect(domeMoves('not json')).toEqual([]); expect(domeMoves('{"notifications":{"notifications":[{"code":101,"content":"{}"}]}}')).toEqual([]);
     expect(socketUrl('https://game.example', 'a b')).toBe('wss://game.example/ws?lang=en&status=false&format=json&token=a%20b');
     expect(socketUrl('', 't', 'http://localhost:7350')).toBe('ws://localhost:7350/ws?lang=en&status=false&format=json&token=t');

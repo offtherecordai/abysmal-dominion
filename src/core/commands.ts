@@ -211,7 +211,8 @@ export const COMMANDS: Record<string, Handler> = {
 
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
 // `teleport` waits too: online, only the server knows where other commanders' domes stand.
-export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'arena', 'relocate', 'teleport', 'intelrefresh']);
+// `rename` waits as well: only the server knows which names are taken.
+export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'arena', 'relocate', 'teleport', 'intelrefresh', 'rename']);
 
 export function runCommand(s: GameState, cmd: Command): CommandResult {
   if (!cmd || typeof cmd.t !== 'string' || !Object.prototype.hasOwnProperty.call(COMMANDS, cmd.t)) return no('Unknown command');

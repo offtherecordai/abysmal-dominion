@@ -144,7 +144,7 @@ export interface GameState {
    * your dome (drawn on the Trench Map); `taken` is every occupied coordinate, present only while the server
    * validates a teleport.
    */
-  sector?: { at: number; domes: SectorDome[]; taken?: [number, number][] };
+  sector?: { at: number; domes: SectorDome[]; taken?: [number, number][]; /** Every other commander's name key, present only while the server runs a rename. */ names?: string[] };
   resources: FullResourceBag; gems: number; stamina: number;
   /**
    * Searchlight Charge (like stamina: +1 every 5 minutes up to the cap; items may push it past the cap),

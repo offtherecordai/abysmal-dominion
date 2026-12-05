@@ -12,7 +12,7 @@ import { log, newGame, type GameState } from '../../src/core/state';
 import { dropOrphanIncoming, resolveRealRaid } from '../../src/core/realpvp';
 import { advance } from '../../src/core/tick';
 import { domeOverlapped, settleOverlap } from '../../src/core/citadel';
-import { broadcastMove, coordOf, readRegistry, registerDome, registryWrite, stampSector, trimSector } from './sectors';
+import { broadcastMove, coordOf, ensureUniqueName, readRegistry, registerDome, registryWrite, stampSector, trimSector } from './sectors';
 import { deliverPaid, minorSpendCapHit, planPaid, type PaidPlan } from '../../src/monetization/store';
 import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/liveops';
 
@@ -67,8 +67,9 @@ const writeReq = (userId: string, l: Loaded): nkruntime.StorageWriteRequest =>
   // Optimistic concurrency: the write fails if another request saved first ('*' = must not exist yet).
   ({ collection: COLLECTION, key: KEY, userId, value: l.state as unknown as Record<string, unknown>, version: l.version, permissionRead: 1, permissionWrite: 0 });
 
-/** Leaderboard name: the in-game commander name plus a short tag from the account id, so equal names stay distinguishable. */
-export const boardName = (s: GameState, userId: string) => `${String(s.commander || 'Commander').slice(0, 24)} ${userId.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase()}`;
+/** The name other players see (leaderboards, rosters, chat, reports). Names are unique per server, so it needs no account suffix. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const boardName = (s: GameState, _userId: string) => String(s.commander || 'Commander').slice(0, 24);
 
 function publishScores(nk: nkruntime.Nakama, userId: string, s: GameState, logger?: nkruntime.Logger) {
   const username = boardName(s, userId);
@@ -130,7 +131,7 @@ export function stampOwner(s: GameState, ctx: nkruntime.Context) {
 }
 
 /** What a request needs to know about other commanders' domes before its commands run. */
-export interface SectorWant { points?: { X: number; Y: number }[]; all?: boolean }
+export interface SectorWant { points?: { X: number; Y: number }[]; all?: boolean; /** A rename is in the request: it is checked against every commander's name. */ names?: boolean }
 
 /** Load → settle raids → mutate → save (atomically, with all touched saves), retrying when requests race. */
 export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: () => number, fn: (s: GameState, tx: Tx) => T, logger?: nkruntime.Logger, want: SectorWant = {}): { state: GameState; out: T } {
@@ -143,7 +144,9 @@ export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: (
     // Other commanders' domes: the placement rule the commands run reads them from the state, so a teleport
     // cannot land on one. A dome that is new to the registry is checked against every dome.
     const reg = readRegistry(nk), before = coordOf(tx.state), isNew = !reg.domes[ctx.userId];
-    stampSector(tx.state, reg, ctx.userId, t, { points: want.points, all: want.all || isNew });
+    // One name per commander: the registry holds every name and is saved in the same atomic write as this save.
+    ensureUniqueName(tx.state, reg, ctx.userId);
+    stampSector(tx.state, reg, ctx.userId, t, { points: want.points, all: want.all || isNew, names: want.names });
     if (isNew) settleOverlap(tx.state);
     settleRaids(tx);
     const out = fn(tx.state, tx);
@@ -181,6 +184,7 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
   const want: SectorWant = { points: [], all: false };
   for (const c of req.cmds) {
     if (c?.t === 'relocate') want.all = true;
+    if (c?.t === 'rename') want.names = true;
     if (c?.t === 'teleport' && Array.isArray(c.a) && Number.isInteger(c.a[0]) && Number.isInteger(c.a[1])) want.points!.push({ X: c.a[0] as number, Y: c.a[1] as number });
   }
   const { state, out } = transact(nk, ctx, now, (s) => req.cmds!.map((c) => runCommand(s, c)), logger, want);
@@ -237,7 +241,9 @@ export function handleLeaderboard(ctx: nkruntime.Context, nk: nkruntime.Nakama, 
   const req = parse<{ board?: string }>(payload);
   const board = (BOARDS as readonly string[]).includes(req.board ?? '') ? (req.board as BoardId) : 'power';
   const list = nk.leaderboardRecordsList(board, ctx.userId ? [ctx.userId] : null, 50);
-  const row = (r: nkruntime.LeaderboardRecord, i?: number): BoardRowOut => ({ rank: Number(r.rank) || (i ?? -1) + 1, name: r.username ?? 'Commander', value: Number(r.score), you: r.ownerId === ctx.userId });
+  // Names come from the world registry, so a rename shows at once even when the score (and so the record) did not change.
+  const domes = readRegistry(nk).domes;
+  const row = (r: nkruntime.LeaderboardRecord, i?: number): BoardRowOut => ({ rank: Number(r.rank) || (i ?? -1) + 1, name: domes[r.ownerId]?.name ?? r.username ?? 'Commander', value: Number(r.score), you: r.ownerId === ctx.userId });
   const rows = (list.records ?? []).map((r, i) => row(r, i));
   const own = (list.ownerRecords ?? [])[0];
   const you = own ? (Number(own.rank) ? row(own) : rows.find((r) => r.you) ?? null) : null;

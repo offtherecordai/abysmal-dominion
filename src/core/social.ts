@@ -9,6 +9,18 @@ const LAST = ['Deepwell', 'Brinehart', 'Vane', 'Kettle', 'Ashgrove', 'Marrow', '
 const TAGS = ['ASH', 'TDL', 'GRM', 'BRT', 'ABY', 'KRK'];
 
 /** Simulated server population — grows over time so ranks keep moving (live server would replace this). */
+/** Rival `i`'s name. No two of the simulated commanders share one: a repeat takes the next free surname. */
+const RIVAL_NAMES = (() => {
+  const out: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    const seed = (i * 2654435761) >>> 0;
+    let k = 0, name = '';
+    do { name = `${FIRST[seed % FIRST.length]} ${LAST[((seed >>> 5) + k++) % LAST.length]}`; } while (out.includes(name) && k <= LAST.length);
+    out.push(out.includes(name) ? `${name} ${i + 1}` : name);
+  }
+  return out;
+})();
+const rivalName = (i: number) => RIVAL_NAMES[i];
 export function rivals(s: GameState) {
   const hours = (s.now - s.createdAt) / HOUR;
   return Array.from({ length: 40 }, (_, i) => {
@@ -16,7 +28,7 @@ export function rivals(s: GameState) {
     const base = 4000 * Math.pow(1.11, 39 - i) * (0.85 + (seed % 100) / 330);
     const power = Math.round(base * (1 + hours * 0.015));
     const obelisk = Math.min(30, Math.max(1, Math.round(Math.log(power / 2500) / Math.log(1.45))));
-    return { name: `${FIRST[seed % FIRST.length]} ${LAST[(seed >>> 5) % LAST.length]}`, covenant: TAGS[(seed >>> 9) % TAGS.length], power, obelisk, arena: Math.round(900 + power / 900) };
+    return { name: rivalName(i), covenant: TAGS[(seed >>> 9) % TAGS.length], power, obelisk, arena: Math.round(900 + power / 900) };
   });
 }
 

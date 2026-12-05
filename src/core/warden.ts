@@ -160,8 +160,13 @@ export function spawnDome(s: GameState, role: WardenDome['role'], test = false):
   if (!at) return null;
   const mine = Math.max(1200, totalPower(s));
   const names = role === 'bully' ? BULLY_NAMES : SMALL_NAMES;
+  // Every dome on the map answers to its own name: take the next unused one, and number it once the list runs out.
+  const used = new Set(w.domes.map((x) => x.name)), first = Math.floor(roll(s, `name${n}`) * names.length);
+  let name = names[first];
+  for (let i = 1; used.has(name) && i < names.length; i++) name = names[(first + i) % names.length];
+  if (used.has(name)) name = `${names[first]} ${n}`;
   const d: WardenDome = {
-    id: `wd${n}`, name: names[Math.floor(roll(s, `name${n}`) * names.length)], tag: role === 'bully' ? 'KRK' : (s.alliance?.tag ?? (s.covenant?.id ? s.covenant.tag : s.world.playerAlliance.tag)),
+    id: `wd${n}`, name, tag: role === 'bully' ? 'KRK' : (s.alliance?.tag ?? (s.covenant?.id ? s.covenant.tag : s.world.playerAlliance.tag)),
     // A test bully towers over everyone; a prowling predator is sized so a well-led Guard Fleet can beat it.
     power: Math.round(role === 'bully' ? mine * (test ? 3 : 0.9 + roll(s, `pow${n}`) * 0.5) : mine * 0.2),
     X: at.X, Y: at.Y, role, test: test || undefined,

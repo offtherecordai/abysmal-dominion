@@ -762,7 +762,7 @@ render();
 requestAnimationFrame(loop);
 startCoreFx();
 void loadLiveOps(state).then((ok) => { if (ok) render(); });
-if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.tab === 'map') toast(`${m.tag ? `[${m.tag}] ` : ''}${m.name} teleported to (${m.to.X}, ${m.to.Y})`); });
+if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.tab === 'map' && !m.renamed) toast(`${m.tag ? `[${m.tag}] ` : ''}${m.name} teleported to (${m.to.X}, ${m.to.Y})`); });
 if (sync) void sync.start().then((ok) => {
   if (ok && !state.introSeen) ui.modal = { kind: 'intro' };
   render();

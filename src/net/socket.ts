@@ -7,7 +7,7 @@
 import type { GameServer } from './server';
 
 export const DOME_MOVED = 101;
-export interface DomeMoved { id: string; name: string; tag: string; from: { X: number; Y: number } | null; to: { X: number; Y: number } }
+export interface DomeMoved { id: string; name: string; tag: string; from: { X: number; Y: number } | null; to: { X: number; Y: number }; /** Only the name or tag changed. */ renamed?: boolean }
 
 /** Pull the dome moves out of one socket message (Nakama's JSON envelope: `{ notifications: { notifications: [...] } }`). */
 export function domeMoves(raw: string): DomeMoved[] {
@@ -15,7 +15,7 @@ export function domeMoves(raw: string): DomeMoved[] {
     const list = (JSON.parse(raw) as { notifications?: { notifications?: { code?: number; content?: string | Record<string, unknown> }[] } }).notifications?.notifications ?? [];
     return list.filter((n) => Number(n.code) === DOME_MOVED).flatMap((n) => {
       const c = (typeof n.content === 'string' ? JSON.parse(n.content) : n.content) as Partial<DomeMoved> | undefined;
-      return c && c.to && Number.isInteger(c.to.X) && Number.isInteger(c.to.Y) ? [{ id: String(c.id ?? ''), name: String(c.name ?? 'Commander'), tag: String(c.tag ?? ''), from: c.from ?? null, to: c.to }] : [];
+      return c && c.to && Number.isInteger(c.to.X) && Number.isInteger(c.to.Y) ? [{ id: String(c.id ?? ''), name: String(c.name ?? 'Commander'), tag: String(c.tag ?? ''), from: c.from ?? null, to: c.to, renamed: !!c.renamed }] : [];
     });
   } catch { return []; }
 }
