@@ -118,8 +118,11 @@ export function settleRaids(tx: Tx) {
   for (const o of tx.others.values()) advance(o.state, tx.now);
 }
 
-/** The account ids the server treats as the game's owner (OWNER_USER_IDS, comma separated). */
-export const ownerIds = (ctx: nkruntime.Context) => String((ctx.env ?? {}).OWNER_USER_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+/**
+ * The account ids the server treats as the game's owner (OWNER_USER_IDS). Ids may be separated by semicolons,
+ * spaces or commas; prefer semicolons, because a comma inside a Nakama --runtime.env value can be split apart.
+ */
+export const ownerIds = (ctx: nkruntime.Context) => String((ctx.env ?? {}).OWNER_USER_IDS ?? '').split(/[\s,;|]+/).map((x) => x.trim()).filter(Boolean);
 export function stampOwner(s: GameState, ctx: nkruntime.Context) {
   const owner = !!ctx.userId && ownerIds(ctx).includes(ctx.userId);
   s.isDeveloperOwner = owner;

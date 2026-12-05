@@ -2,7 +2,7 @@
  * Nakama entry point. Nakama's JavaScript runtime looks up `InitModule` and every registered RPC by name in the
  * script's global scope, so these stay top-level function declarations (the build strips ES module syntax).
  */
-import { GameError, handleAct, handleLeaderboard, handleLoad, handlePurchase, handleReset, setupLeaderboards } from './game';
+import { GameError, ownerIds, handleAct, handleLeaderboard, handleLoad, handlePurchase, handleReset, setupLeaderboards } from './game';
 import {
   handleAllianceCreate, handleAllianceJoin, handleAllianceLeave, handleAlliances, handleChatList, handleChatReport, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
 } from './social';
@@ -70,7 +70,8 @@ function rpcDev(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.
   return wrap(logger, () => handleDev(ctx, nk, payload, now, logger));
 }
 
-export function InitModule(_ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
+export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
+  logger.info('Owner accounts configured: ' + ownerIds(ctx).length);
   setupLeaderboards(nk, logger);
   initializer.registerRpc('ad_load', rpcLoad);
   initializer.registerRpc('ad_act', rpcAct);

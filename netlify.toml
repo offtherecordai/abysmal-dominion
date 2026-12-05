@@ -2,5 +2,5 @@
 # VITE_SERVER_KEY is the public client key that ships inside every copy of the game; it is not a secret.
 # The build command and publish folder stay as set in the Netlify site settings.
 [build.environment]
-  VITE_SERVER_URL = "https://static.231.178.217.95.clients.your-server.de"
+  VITE_SERVER_URL = "https://play.abysmaldominion.com"
   VITE_SERVER_KEY = "67cf423e853d44e7e384ae7086f1a599dcfb1ed0ac1082cd"

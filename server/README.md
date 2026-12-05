@@ -183,6 +183,6 @@ push notifications from the server, and account linking (email/Apple/Google sign
 
 ## Owner tools
 
-Set `OWNER_USER_IDS` (comma-separated Nakama user ids) in the server environment (`start.sh` and
+Set `OWNER_USER_IDS` (Nakama user ids separated by semicolons) in the server environment (`start.sh` and
 `docker-compose.yml` pass it through). The server marks those accounts `isDeveloperOwner` on every request and clears
 the flag for everyone else, so the `enforcer` grant command works only for them whatever a client sends.

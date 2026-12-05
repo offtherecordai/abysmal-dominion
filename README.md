@@ -265,7 +265,7 @@ exclusive Warden Aegis) recolour the dome inside your Dominion and tint the map 
 build, for a save marked `isDeveloperOwner`, or by tapping the crest on the Commander Profile seven times and entering
 the owner key. Build with `VITE_DEV_KEY=<key>` to enable that trigger: only the key's SHA-256 goes in the bundle
 (`vite.config.ts`), never the key, and a build without it has no trigger. Online, the game server decides: set
-`OWNER_USER_IDS` (comma-separated account ids; the panel shows yours) and the server stamps the owner flag itself on
+`OWNER_USER_IDS` (account ids separated by semicolons; the panel shows yours) and the server stamps the owner flag itself on
 every request, so the `enforcer` command is refused for everyone else. Grants: all frames and skins, capped
 resources, +10 of every Ghost Veil tier, a maxed Magma Core with full hull and Searchlight, Enforcer Overdrive
 (+400% fleet stats), and test domes (a bully and a small dome) near your own.
