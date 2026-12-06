@@ -17,6 +17,7 @@ import { deliverPaid, minorSpendCapHit, planPaid, type PaidPlan } from '../../sr
 import { storeProductId } from '../../src/monetization/storeids';
 import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/liveops';
 import { CRUCIBLE_BOARD, publishOps, settleTrialPayouts } from './ops';
+import { RETIRED_BOARDS } from './retired';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
@@ -245,7 +246,8 @@ export function handlePurchase(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
 export interface BoardRowOut { rank: number; name: string; value: number; you: boolean }
 export function handleLeaderboard(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string): { board: BoardId; rows: BoardRowOut[]; you: BoardRowOut | null } {
   const req = parse<{ board?: string }>(payload);
-  const board = ([...BOARDS, CRUCIBLE_BOARD] as readonly string[]).includes(req.board ?? '') ? (req.board as BoardId) : 'power';
+  const asked = RETIRED_BOARDS[req.board ?? ''] ?? req.board ?? '';
+  const board = ([...BOARDS, CRUCIBLE_BOARD] as readonly string[]).includes(asked) ? (asked as BoardId) : 'power';
   const list = nk.leaderboardRecordsList(board, ctx.userId ? [ctx.userId] : null, 50);
   // Names come from the world registry, so a rename shows at once even when the score (and so the record) did not change.
   const domes = readRegistry(nk).domes;

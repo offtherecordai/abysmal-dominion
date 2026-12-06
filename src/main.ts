@@ -1029,7 +1029,7 @@ async function handleClick(ev: MouseEvent) {
     case 'train': result(await exec('train', v, Math.floor(ui.trainCount[v] ?? 10))); break;
     case 'heal': result(await exec('heal')); break;
     case 'accelerator': result(await exec('accelerator', v, Math.floor(Number(el.dataset.min)))); break;
-    case 'gemfinish': result(await exec('gemfinish', v)); break;
+    case 'crystalfinish': result(await exec('crystalfinish', v)); break;
     case 'freefinish': result(await exec('freefinish', v)); break;
     case 'help': result(await exec('help', v), 'Covenant help requested'); break;
     case 'gotostore': ui.modal = null; ui.tab = 'store'; ui.storeCat = v as StoreCategory; break;

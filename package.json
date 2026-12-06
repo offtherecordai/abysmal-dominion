@@ -25,7 +25,8 @@
     "app:build": "node tools/app-build.mjs",
     "app:ios": "cap open ios",
     "app:android": "cap open android",
-    "app:icons": "python3 tools/app-icons.py"
+    "app:icons": "python3 tools/app-icons.py",
+    "store:ids": "vite-node tools/store-ids.ts"
   },
   "devDependencies": {
     "@capacitor/android": "9.1.0",

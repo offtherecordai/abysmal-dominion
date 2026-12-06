@@ -80,7 +80,7 @@ function projectActs(s: GameState, compact: boolean): string {
   return `${free ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free</button>` : ''}
     ${!q.helpRequested ? `<button class="btn sm en-help" data-act="help" data-v="${q.id}" title="Ask your Covenant to help">${HELP_ICO}${compact ? '' : ' Help'}</button>` : `<span class="en-helps" title="Covenant helps">${HELP_ICO} ${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>`}
     <button class="btn sm ghost" data-act="accelerator" data-v="${q.id}" data-min="60" ${s.acceleratorMinutes ? '' : 'disabled'} title="Use 1h of Hydro-Accelerators (${fmtTime(s.acceleratorMinutes * 60)} left)">−1h</button>
-    <button class="btn sm" data-act="gemfinish" data-v="${q.id}" title="Finish now"><i class="cry" aria-hidden="true"></i> ${A.crystalsToFinish(left)}</button>`;
+    <button class="btn sm" data-act="crystalfinish" data-v="${q.id}" title="Finish now"><i class="cry" aria-hidden="true"></i> ${A.crystalsToFinish(left)}</button>`;
 }
 
 function strip(s: GameState): string {

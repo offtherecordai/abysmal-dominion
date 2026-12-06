@@ -28,7 +28,7 @@ function queueStrip(s: GameState, q: QueueItem | null, label: string, sub: strin
       <div class="fl-bar"><div data-bar="${q.startAt},${q.endAt}" style="width:${Math.min(100, ((s.now - q.startAt) / Math.max(1, q.endAt - q.startAt)) * 100)}%"></div></div></div>
     <div class="fl-strip-acts">${A.canFreeFinish(s, q) ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free</button>` : ''}${help}
       <button class="btn sm ghost" data-act="accelerator" data-v="${q.id}" data-min="60" ${s.acceleratorMinutes ? '' : 'disabled'}>−1h</button>
-      <button class="btn sm fl-crystal" data-act="gemfinish" data-v="${q.id}" ${s.crystals >= crystals ? '' : 'disabled'} title="Finish now with Crystals">${CRY}${crystals}</button></div></div>`;
+      <button class="btn sm fl-crystal" data-act="crystalfinish" data-v="${q.id}" ${s.crystals >= crystals ? '' : 'disabled'} title="Finish now with Crystals">${CRY}${crystals}</button></div></div>`;
 }
 
 const head = (title: string, sub: string, plot: string) => `<header class="fl-head">

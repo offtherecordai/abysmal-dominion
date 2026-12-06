@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SKU_BY_ID, type Sku } from '../src/monetization/catalog';
 import { NativeStoreProvider, type CdvGlobal } from '../src/monetization/native-payments';
 import { StoreService } from '../src/monetization/store';
-import { STORE_PRODUCT_IDS } from '../src/monetization/storeids';
+import { STORE_PRODUCT_IDS, storeProductId } from '../src/monetization/storeids';
 import { DELETE_CONFIRM } from '../server/src/social';
 import { DELETE_WORD } from '../src/ui/modals';
 import { newGame } from '../src/core/state';
@@ -33,7 +33,7 @@ function fakeCdv(os: 'ios' | 'android') {
       when() { const w = { approved: (cb: (t: unknown) => void) => { approvedCb = cb; return w; }, productUpdated: () => w }; return w as never; },
       error: () => undefined,
       get: (id) => (registered.some((r) => r.id === id) ? {
-        id, canPurchase: true, pricing: { price: id === 'crystals_100' ? '1,09 €' : '$9.99' },
+        id, canPurchase: true, pricing: { price: id === storeProductId({ id: 'crystals_100', usd: 0.99 }) ? '1,09 €' : '$9.99' },
         getOffer: () => ({ order: async () => { if (orderAnswer) return orderAnswer; if (approveOnOrder) approvedCb(tx(id)); return undefined; } }),
       } : undefined),
     },
@@ -83,7 +83,7 @@ describe('App Store / Google Play provider', () => {
     await p.init();
     const r = await p.charge(real('crystals_1200'));
     const body = JSON.parse(p.receiptFor(r.receiptId!)!);
-    expect(JSON.parse(body.json)).toMatchObject({ productId: 'crystals_1200', purchaseToken: 'tokT1' });
+    expect(JSON.parse(body.json)).toMatchObject({ productId: storeProductId({ id: 'crystals_1200', usd: 9.99 }), purchaseToken: 'tokT1' });
     expect(body.signature).toBe('SIG');
     expect(p.id).toBe('google');
     await p.settle(r.receiptId!, { ok: false, reason: 'receipt already used' });

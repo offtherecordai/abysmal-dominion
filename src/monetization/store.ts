@@ -6,7 +6,7 @@ import { CATALOG, SKU_BY_ID, type Grant, type Sku } from './catalog';
 import { paidRandomAllowed } from './compliance';
 import { AcceptAllValidator, MockPaymentProvider, type PaymentProvider, type ReceiptValidator } from './payments';
 import { VIP_POINTS_PER_USD, vipLevel } from './vip';
-import { storeProductId } from './storeids';
+import { currentSkuRef, storeProductId } from './storeids';
 
 export type StoreEvent =
   | { type: 'purchase_start'; sku: string } | { type: 'purchase_success'; sku: string; usd: number; receiptId: string }
@@ -75,6 +75,7 @@ export function purchaseSoft(s: GameState, skuId: string): PurchaseOutcome {
 export interface PaidPlan { id: string; usd: number; name: string; grants: Grant[]; commit: () => void }
 export function planPaid(s: GameState, ref: string): PaidPlan | { fail: FailReason } {
   if (ref.startsWith('sku:')) ref = ref.slice(4);
+  ref = currentSkuRef(ref);
   const sku = SKU_BY_ID[ref];
   if (sku) {
     if (sku.price.kind !== 'real') return { fail: 'unknown_sku' };

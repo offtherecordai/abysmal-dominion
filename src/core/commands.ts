@@ -3,6 +3,7 @@
  * feedback; the game server runs the *same* functions authoritatively. Arguments arrive as untrusted JSON,
  * so every handler validates types and ranges before touching state.
  */
+import { RETIRED_COMMANDS } from './retired';
 import { activateOverdrive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import type { EventId } from '../data/content';
@@ -130,7 +131,7 @@ export const COMMANDS: Record<string, Handler> = {
   train: (s, a) => res(A.startTraining(s, oneOf(a, 0, TROOP_CLASSES), int(a, 1, 1, 100_000))),
   heal: (s) => res(A.healWounded(s)),
   accelerator: (s, a) => finishTimers(s, res(A.useAccelerator(s, str(a, 0), int(a, 1, 1, 1_000_000)))),
-  gemfinish: (s, a) => finishTimers(s, res(A.finishWithCrystals(s, str(a, 0)))),
+  crystalfinish: (s, a) => finishTimers(s, res(A.finishWithCrystals(s, str(a, 0)))),
   freefinish: (s, a) => finishTimers(s, res(A.freeFinish(s, str(a, 0)))),
   help: (s, a) => res(A.requestHelp(s, str(a, 0))),
   buy: (s, a) => { const r = purchaseSoft(s, str(a, 0)); return r.ok ? ok(r.name) : no(r.reason); },
@@ -282,6 +283,7 @@ export const COMMANDS: Record<string, Handler> = {
 export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'xfight', 'crucible', 'odivebox', 'citrelay', 'relocate', 'teleport', 'intelrefresh', 'rename']);
 
 export function runCommand(s: GameState, cmd: Command): CommandResult {
+  if (cmd && typeof cmd.t === 'string' && Object.prototype.hasOwnProperty.call(RETIRED_COMMANDS, cmd.t)) cmd = { ...cmd, t: RETIRED_COMMANDS[cmd.t] };
   if (!cmd || typeof cmd.t !== 'string' || !Object.prototype.hasOwnProperty.call(COMMANDS, cmd.t)) return no('Unknown command');
   const args = Array.isArray(cmd.a) ? cmd.a : [];
   try {

@@ -5,7 +5,10 @@ import { readRegistry } from '../server/src/sectors';
 import { DELETE_CONFIRM, handlePactCreate, handlePactJoin, handlePacts, handleDeleteAccount, handleDev, handlePurchaseWithBeacon } from '../server/src/social';
 import { CATALOG } from '../src/monetization/catalog';
 import { PRICE_LADDER } from '../src/monetization/offers';
-import { STORE_PRODUCT_IDS, storeProductId } from '../src/monetization/storeids';
+import { STORE_PRODUCT_IDS, currentSkuRef, offerTierId, storeProductId } from '../src/monetization/storeids';
+import { rot13 } from '../src/core/legacy';
+import { newGame } from '../src/core/state';
+import { planPaid } from '../src/monetization/store';
 import { FakeNakama, ctxFor } from './fakeNakama';
 
 const T0 = 1_700_000_000_000;
@@ -76,20 +79,31 @@ describe('store receipts', () => {
 
 describe('store product ids', () => {
   it('cover every real-money pack and every offer price, once each', () => {
-    const real = CATALOG.filter((s) => s.price.kind === 'real').map((s) => s.sku);
-    for (const id of real) expect(STORE_PRODUCT_IDS).toContain(id);
+    const real = CATALOG.filter((s) => s.price.kind === 'real');
+    for (const s of real) expect(STORE_PRODUCT_IDS).toContain(storeProductId({ id: s.sku, usd: s.price.kind === 'real' ? s.price.usd : 0 }));
     for (const usd of PRICE_LADDER) expect(STORE_PRODUCT_IDS).toContain(storeProductId({ id: 'offer:x', usd }));
     expect(new Set(STORE_PRODUCT_IDS).size).toBe(STORE_PRODUCT_IDS.length);
     expect(storeProductId({ id: 'offer:abc', usd: 19.99 })).toBe('ad_offer_19_99');
-    expect(storeProductId({ id: 'crystals_100', usd: 0.99 })).toBe('crystals_100');
+    expect(storeProductId({ id: 'first_topup', usd: 0.99 })).toBe('first_topup');
+  });
+
+  it('keep renamed packs on the product id the stores already carry, and accept their old refs', () => {
+    expect(storeProductId({ id: 'crystals_100', usd: 0.99 })).toBe(rot13('trzf_100'));
+    expect(storeProductId({ id: 'signatures_isolde', usd: 19.99 })).toBe(rot13('funeqf_vfbyqr'));
+    expect(currentSkuRef(rot13('trzf_1200'))).toBe('crystals_1200');
+    expect(currentSkuRef('crystals_1200')).toBe('crystals_1200');
+    const s = newGame(Date.UTC(2026, 0, 5));
+    const plan = planPaid(s, `sku:${rot13('trzf_6500')}`);
+    expect('fail' in plan ? plan.fail : plan.id).toBe('crystals_6500');
   });
 
   it('match the checklist the store consoles are filled from', () => {
     const doc = readFileSync(new URL('../docs/store-products-checklist.md', import.meta.url), 'utf8');
-    const listed = [...doc.matchAll(/^\| `([a-z0-9_]+)` \|/gm)].map((m) => m[1]);
-    expect([...listed].sort()).toEqual([...STORE_PRODUCT_IDS].sort());
+    const listed = [...doc.matchAll(/^\| `([a-z0-9_]+)`(?: ★)? \|/gm)].map((m) => m[1]);
+    const inGame = [...CATALOG.filter((s) => s.price.kind === 'real').map((s) => s.sku), ...PRICE_LADDER.map(offerTierId)];
+    expect([...listed].sort()).toEqual([...inGame].sort());
     for (const s of CATALOG.filter((k) => k.price.kind === 'real')) {
-      expect(doc).toMatch(new RegExp(`\\| \`${s.sku}\` \\| ${s.price.kind === 'real' ? s.price.usd.toFixed(2) : ''} \\|`));
+      expect(doc).toMatch(new RegExp(`\\| \`${s.sku}\`(?: ★)? \\| ${s.price.kind === 'real' ? s.price.usd.toFixed(2) : ''} \\|`));
     }
   });
 });

@@ -6,7 +6,7 @@
  *
  * The retired words are kept ROT13-encoded so this file, like the rest of the codebase, never spells them out.
  */
-const rot13 = (t: string) => t.replace(/[a-z]/gi, (c) => { const b = c <= 'Z' ? 65 : 97; return String.fromCharCode(((c.charCodeAt(0) - b + 13) % 26) + b); });
+export const rot13 = (t: string) => t.replace(/[a-z]/gi, (c) => { const b = c <= 'Z' ? 65 : 97; return String.fromCharCode(((c.charCodeAt(0) - b + 13) % 26) + b); });
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const I = '[A-Za-z0-9_$]';
 

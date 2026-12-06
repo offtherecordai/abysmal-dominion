@@ -43,7 +43,7 @@ describe('Submarine Drydock', () => {
     const s = game();
     runCommand(s, { t: 'train', a: ['sapper', 50] });
     const crystals = s.crystals, before = s.troops.sapper;
-    expect(runCommand(s, { t: 'gemfinish', a: [s.queues.train!.id] }).ok).toBe(true);
+    expect(runCommand(s, { t: 'crystalfinish', a: [s.queues.train!.id] }).ok).toBe(true);
     expect(s.crystals).toBeLessThan(crystals);
     expect(s.troops.sapper).toBe(before + 50);
   });

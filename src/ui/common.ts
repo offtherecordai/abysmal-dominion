@@ -59,7 +59,7 @@ export function queueBox(s: GameState, q: QueueItem, label: string) {
     <div class="acts">${free ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free finish</button>` : ''}
       ${q.kind !== 'train' && inCovenant(s) && !q.helpRequested ? `<button class="btn sm ally" data-act="help" data-v="${q.id}">🤝 Help</button>` : q.helpRequested ? `<span class="meta">🤝 ${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>` : ''}
       <button class="btn sm ghost" data-act="accelerator" data-v="${q.id}" data-min="60" ${s.acceleratorMinutes ? '' : 'disabled'}>-1h</button>
-      <button class="btn sm" data-act="gemfinish" data-v="${q.id}"><i class="cry" aria-hidden="true"></i> ${A.crystalsToFinish(left / 1000)}</button></div></div>`;
+      <button class="btn sm" data-act="crystalfinish" data-v="${q.id}"><i class="cry" aria-hidden="true"></i> ${A.crystalsToFinish(left / 1000)}</button></div></div>`;
 }
 
 /** Busy / total across builders, the Archive, the Drydock, the Medbay and march queues. */

@@ -11,8 +11,8 @@ declare namespace nkruntime {
     collection: string; key: string; userId: string; value: Record<string, unknown>;
     version?: string; permissionRead?: 0 | 1 | 2; permissionWrite?: 0 | 1;
   }
-  interface LeaderboardRecord { ownerId: string; username?: string; score: number; rank: number; metadata?: Record<string, unknown> }
-  interface LeaderboardRecordList { records?: LeaderboardRecord[]; ownerRecords?: LeaderboardRecord[] }
+  interface LeaderboardRecord { ownerId: string; username?: string; score: number; subscore?: number; rank: number; metadata?: Record<string, unknown> }
+  interface LeaderboardRecordList { records?: LeaderboardRecord[]; ownerRecords?: LeaderboardRecord[]; nextCursor?: string }
   interface ValidatedPurchase { productId: string; transactionId: string; seenBefore: boolean; purchaseTime?: number }
   interface ValidatePurchaseResponse { validatedPurchases?: ValidatedPurchase[] }
   interface Nakama {

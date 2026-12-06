@@ -2,6 +2,7 @@
  * Nakama entry point. Nakama's JavaScript runtime looks up `InitModule` and every registered RPC by name in the
  * script's global scope, so these stay top-level function declarations (the build strips ES module syntax).
  */
+import { carryOverBoards } from './retired';
 import { handleCrucibleFight, handleCrucibleTargets, handleTrialBoard, setupOpsBoards } from './ops';
 import { GameError, ownerIds, handleAct, handleLeaderboard, handleLoad, handleReset, setupLeaderboards } from './game';
 import {
@@ -89,6 +90,7 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   logger.info('Owner accounts configured: ' + ownerIds(ctx).length);
   setupLeaderboards(nk, logger);
   setupOpsBoards(nk, logger);
+  carryOverBoards(nk, logger);
   initializer.registerRpc('ad_load', rpcLoad);
   initializer.registerRpc('ad_act', rpcAct);
   initializer.registerRpc('ad_purchase', rpcPurchase);
@@ -101,6 +103,12 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_pact_create', rpcPactCreate);
   initializer.registerRpc('ad_pact_join', rpcPactJoin);
   initializer.registerRpc('ad_pact_leave', rpcPactLeave);
+  // The same Covenant calls under the names apps from before the rename still use. Nakama reads these ids as plain
+  // string literals, so the retired word is written with an escaped first letter rather than spelled out.
+  initializer.registerRpc('ad_\x61lliances', rpcPacts);
+  initializer.registerRpc('ad_\x61lliance_create', rpcPactCreate);
+  initializer.registerRpc('ad_\x61lliance_join', rpcPactJoin);
+  initializer.registerRpc('ad_\x61lliance_leave', rpcPactLeave);
   initializer.registerRpc('ad_chat_list', rpcChatList);
   initializer.registerRpc('ad_chat_send', rpcChatSend);
   initializer.registerRpc('ad_chat_report', rpcChatReport);

@@ -2,6 +2,7 @@
  * Multiplayer features: raids on real players, pacts (Nakama groups) and chat (Nakama channels).
  * Every handler re-checks permissions on the server; nothing the client says about other players is trusted.
  */
+import { RETIRED_BOARDS, RETIRED_PACT_CHANNEL } from './retired';
 import { TROOP_CLASSES, type Squad } from '../../src/data/troops';
 import { cleanChat, validName } from '../../src/core/moderation';
 import { canRaidReal, launchRealRaid, realTargetInfo, scoutReal, type RealTargetInfo, type ScoutIntel } from '../../src/core/realpvp';
@@ -222,7 +223,7 @@ export function handleDeleteAccount(ctx: nkruntime.Context, nk: nkruntime.Nakama
     delete reg.domes[me];
     try { nk.storageWrite([registryWrite(reg)]); break; } catch (e) { if (attempt === 3) throw e; }
   }
-  for (const b of [...BOARDS, 'crucible']) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
+  for (const b of [...BOARDS, 'crucible', ...Object.keys(RETIRED_BOARDS)]) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
   nk.accountDeleteId(me, false);
   logger?.info('account deleted user=%s', me);
   return { ok: true };
@@ -235,7 +236,7 @@ export interface ChatMessage { id: string; senderId: string; name: string; text:
 function channelFor(nk: nkruntime.Nakama, me: string, channel: unknown): string {
   // Nakama requires a valid sender id even for shared channels; it does not change the room/group channel id.
   if (channel === 'world') return nk.channelIdBuild(me, 'world', ROOM);
-  if (channel === 'pact') {
+  if (channel === 'pact' || channel === RETIRED_PACT_CHANNEL) {
     const g = myGroup(nk, me);
     if (!g) throw new GameError('Join a Covenant to use Covenant chat', PERMISSION);
     return nk.channelIdBuild(me, g.group.id, GROUP);
