@@ -4,6 +4,8 @@
  * Battles open in ui/expbattle.ts; the rules live in core/ops.
  */
 import { freighterArt, type FreighterUi } from './freighter';
+import type { SurgeView } from './surgeui';
+import * as Su from '../core/systems/covenantSurge';
 import * as Fr from '../core/ops/freighterEscort';
 import { HERO_BY_ID } from '../data/heroes';
 import { chapterName, chapterOf, stageDef } from '../data/sublevel';
@@ -21,7 +23,7 @@ import { chips } from './common';
 import { CRY, esc, sprite } from './html';
 import { squadStrip } from './sublevel';
 
-export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial' | 'freighter';
+export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial' | 'freighter' | 'surge';
 export interface TrialBoardView { day: number; solo: { rank: number; name: string; tag: string; score: number; you: boolean }[]; covenants: { rank: number; tag: string; total: number; you: boolean }[]; you: { rank: number; score: number } | null }
 export interface OpsUi {
   crucibleTab: 'battle' | 'shop' | 'ranks';
@@ -34,6 +36,8 @@ export interface OpsUi {
   ping: number | null;
   /** Sunken Freighter Escort (ui/freighter.ts). */
   freighter?: FreighterUi;
+  /** Benthic Surge standings from the server (ui/surgeui.ts). */
+  surge?: SurgeView | null;
 }
 export const newOpsUi = (): OpsUi => ({ crucibleTab: 'battle', real: null, diveTab: 'run', trialTab: 'fight', board: null, ping: null });
 
@@ -64,7 +68,21 @@ export function hubScreen(s: GameState, back: string): string {
       ${freighterCard(s)}
       ${card('', 'k-citadel', 'guardian_colossus', 'The Sunken Citadel', cit, w.active && c.live ? 'Live' : '', 'gocitadel')}
     </div>
+    <h3 class="to-sect">Command Programs</h3>
+    <div class="ex-body to-grid to-programs">${programCards(s)}</div>
     <p class="meta to-foot">Daily counters reset at 00:00 UTC · ${untilUtcMidnight(s.now)}</p></section>`;
+}
+
+/** The long-term Command Programs (core/systems/): one card each. */
+function programCards(s: GameState): string {
+  const prog = (mode: string, glyph: string, title: string, line: string, badge = '') =>
+    `<button class="to-card to-prog k-${mode}" data-act="xmode" data-v="${mode}"><span class="to-glyph" aria-hidden="true">${glyph}</span>
+      <span class="to-txt"><b>${title}</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}</button>`;
+  const su = Su.surge(s), ph = Su.phase(s);
+  const surgeLine = ph === 'live' ? `Wave ${Math.max(1, Su.nextWave(s))} of ${Su.WAVES} · ${fmtNum(su.merits)} Merits` : ph === 'scheduled' ? `Fissures open in ${fmtTime((su.event!.startAt - s.now) / 1000)}` : '20-wave Covenant defense';
+  return [
+    prog('surge', '<svg viewBox="0 0 24 24"><path d="M2 16c3-3 5-3 8 0s5 3 8 0 3-2 4-1"/><path d="M2 11c3-3 5-3 8 0s5 3 8 0 3-2 4-1"/><path d="M12 2v5"/></svg>', 'Benthic Surge', surgeLine, ph === 'live' ? 'Live' : ph === 'scheduled' ? 'Soon' : ''),
+  ].join('');
 }
 
 /** The hub card: freighters at sea, permits left, and raids waiting for an answer. */

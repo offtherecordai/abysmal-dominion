@@ -27,6 +27,8 @@ import { newExpUi, type ExpPanel, type SquadTarget } from './ui/sublevel';
 import { crucibleList, type OpsMode, type TrialBoardView } from './ui/trenchops';
 import * as Ar from './core/ops/crucible';
 import * as Fr from './core/ops/freighterEscort';
+import * as Su from './core/systems/covenantSurge';
+import type { SurgeView } from './ui/surgeui';
 import { laneList, newFreighterUi, probeFreighterArt, type FreighterTab } from './ui/freighter';
 import * as Dv from './core/ops/rogueliteDive';
 import * as So from './core/ops/sonarSalvage';
@@ -672,6 +674,11 @@ async function openCrucible(idx: number) {
   });
 }
 const frUi = () => (opsUi().freighter ??= newFreighterUi());
+async function loadSurge() {
+  if (!gameServer || !state.pact?.id) return;
+  const r = await net<SurgeView>('ad_surge_status');
+  if (r) { opsUi().surge = r; render(); }
+}
 async function loadFreighterTargets() {
   const r = await net<{ rivals: Fr.RivalFreighter[] }>('ad_freighter_targets');
   if (r) { frUi().real = r.rivals ?? []; render(); }
@@ -996,6 +1003,12 @@ async function handleClick(ev: MouseEvent) {
       if (v === 'crucible') { void exec('ocruciblepay'); void loadCrucibleTargets(); }
       if (v === 'trial') void loadTrialBoard();
       if (v === 'freighter') void loadFreighterTargets();
+      if (v === 'surge') void loadSurge();
+      break;
+    }
+    case 'gosys': {
+      ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = v as OpsMode; forgetPaneScroll();
+      if (v === 'surge') void loadSurge();
       break;
     }
     // ---- Sunken Freighter Escort ----
@@ -1022,6 +1035,30 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'ofrradar': { const r = await exec('ofrradar'); if (!r.ok) toast(r.reason ?? 'Recharging', true); else void loadFreighterTargets(); break; }
     case 'ofrraid': await openAmbush(Number(v)); return;
+    // ---- Benthic Surge ----
+    case 'surgestart': {
+      if (gameServer && state.pact?.id) {
+        const res = await net<{ result: { ok: boolean; reason?: string } }>('ad_surge_start', { delay: Number(v) });
+        if (res?.result.ok) { toast(Number(v) ? 'Surge scheduled: your Covenant has been warned' : 'The fissures are opening!'); void loadSurge(); }
+        break;
+      }
+      const r = await exec('surgestart', Number(v));
+      if (r.ok) toast(Number(r.name) > state.now + 60_000 ? `Surge set for ${fmtTime((Number(r.name) - state.now) / 1000)} from now` : 'The fissures are opening!'); else toast(r.reason ?? 'Not possible', true);
+      break;
+    }
+    case 'surgehelp': {
+      const [who, sub] = v.split('|');
+      if (gameServer && state.pact?.id) {
+        const res = await net<{ result: { ok: boolean; reason?: string; name?: string } }>('ad_surge_help', { target: who, sub });
+        if (res) { if (res.result.ok) toast(`Your ${sub === 'rally' ? 'Rally' : 'Sentinel'} Submarine is guarding ${res.result.name}`); else toast(res.result.reason ?? 'Not possible', true); void loadSurge(); }
+        break;
+      }
+      const r = await exec('surgehelp', who, sub);
+      if (r.ok) toast(`Your ${sub === 'rally' ? 'Rally' : 'Sentinel'} Submarine is guarding ${r.name}`); else toast(r.reason ?? 'Not possible', true);
+      break;
+    }
+    case 'surgecache': { const t0 = Number(v), g = Su.cacheReward(state, t0); const r = await exec('surgecache', t0); if (r.ok) ui.modal = { kind: 'xreward', title: 'Containment Cache', grants: g }; else toast(r.reason ?? 'Not yet', true); break; }
+    case 'surgechest': { const g = Su.chestReward(state); const r = await exec('surgechest'); if (r.ok) ui.modal = { kind: 'xreward', title: 'Covenant Sector Chest', grants: g }; else toast(r.reason ?? 'Not yet', true); break; }
     case 'ofrrevenge': await openRevenge(v); return;
     case 'gocrucible': ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = 'crucible'; void exec('ocruciblepay'); void loadCrucibleTargets(); forgetPaneScroll(); break;
     case 'ocrucibletab': opsUi().crucibleTab = v as 'battle'; break;
@@ -1519,5 +1556,5 @@ setTimeout(bootReady, BOOT_MAX_MS);
 
 if (DEV_TOOLS) (window as unknown as { ad: unknown }).ad = { music: musicDebug,
   get state() { return state; }, set state(s: GameState) { state = s; },
-  render, ui, reset() { state = newGame(); render(); },
+  render, ui, exec: (t: string, ...a: unknown[]) => exec(t, ...a).then((r) => { render(); return r; }), reset() { state = newGame(); render(); },
 };

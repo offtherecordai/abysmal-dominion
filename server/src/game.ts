@@ -4,7 +4,7 @@
  * Nothing here trusts a state blob from the client — clients only ever send commands.
  */
 import liveopsJson from '../../public/liveops.json';
-import { runCommand, type Command, type CommandResult } from '../../src/core/commands';
+import { ONLINE_BLOCKED, runCommand, type Command, type CommandResult } from '../../src/core/commands';
 import { totalPower } from '../../src/core/actions';
 import { magmaCoreLevel } from '../../src/core/economy';
 import { deserialize } from '../../src/core/save';
@@ -19,6 +19,7 @@ import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/li
 import { CRUCIBLE_BOARD, publishOps, settleTrialPayouts } from './ops';
 import { RETIRED_BOARDS } from './retired';
 import { publishFreighter } from './freighter';
+import { syncSurge } from './surge';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
@@ -156,6 +157,7 @@ export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: (
     if (isNew) settleOverlap(tx.state);
     settleRaids(tx);
     settleTrialPayouts(nk, ctx.userId, tx.state, logger);
+    syncSurge(nk, ctx.userId, tx.state, logger);
     const out = fn(tx.state, tx);
     // A move nobody validated (a forced teleport while the clock advanced) must not leave two domes on one spot.
     const after = coordOf(tx.state);
@@ -194,7 +196,7 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     if (c?.t === 'rename') want.names = true;
     if (c?.t === 'teleport' && Array.isArray(c.a) && Number.isInteger(c.a[0]) && Number.isInteger(c.a[1])) want.points!.push({ X: c.a[0] as number, Y: c.a[1] as number });
   }
-  const { state, out } = transact(nk, ctx, now, (s) => req.cmds!.map((c) => runCommand(s, c)), logger, want);
+  const { state, out } = transact(nk, ctx, now, (s) => req.cmds!.map((c) => (c && ONLINE_BLOCKED.has(c.t) ? { ok: false, reason: 'Not available online' } : runCommand(s, c))), logger, want);
   return { state, serverNow: state.now, results: out };
 }
 

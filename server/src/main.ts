@@ -2,6 +2,7 @@
  * Nakama entry point. Nakama's JavaScript runtime looks up `InitModule` and every registered RPC by name in the
  * script's global scope, so these stay top-level function declarations (the build strips ES module syntax).
  */
+import { handleSurgeHelp, handleSurgeStart, handleSurgeStatus } from './surge';
 import { carryOverBoards } from './retired';
 import { handleFreighterBackup, handleFreighterRaid, handleFreighterTargets, setupFreighterBoard } from './freighter';
 import { handleCrucibleFight, handleCrucibleTargets, handleTrialBoard, setupOpsBoards } from './ops';
@@ -92,6 +93,15 @@ function rpcFreighterTargets(ctx: nkruntime.Context, logger: nkruntime.Logger, n
 function rpcFreighterRaid(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handleFreighterRaid(ctx, nk, payload, now, logger));
 }
+function rpcSurgeStart(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleSurgeStart(ctx, nk, payload, now, logger));
+}
+function rpcSurgeHelp(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleSurgeHelp(ctx, nk, payload, now, logger));
+}
+function rpcSurgeStatus(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleSurgeStatus(ctx, nk, now));
+}
 function rpcFreighterBackup(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handleFreighterBackup(ctx, nk, payload, now, logger));
 }
@@ -131,5 +141,8 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_freighter_targets', rpcFreighterTargets);
   initializer.registerRpc('ad_freighter_raid', rpcFreighterRaid);
   initializer.registerRpc('ad_freighter_backup', rpcFreighterBackup);
+  initializer.registerRpc('ad_surge_start', rpcSurgeStart);
+  initializer.registerRpc('ad_surge_help', rpcSurgeHelp);
+  initializer.registerRpc('ad_surge_status', rpcSurgeStatus);
   logger.info('Abysmal Dominion module loaded');
 }

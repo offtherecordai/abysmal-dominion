@@ -1,6 +1,7 @@
 import { newSublevel, type SublevelState } from './expstate';
 import type { MaterialId } from '../data/materials';
 import { newOps, type OpsState } from './ops/state';
+import { newSystems, type SystemsState } from './systems/state';
 import type { MonsterPop } from './spawns';
 import type { CitadelState } from './reign';
 import type { BuildingId } from '../data/buildings';
@@ -190,6 +191,8 @@ export interface GameState {
   sublevel: SublevelState;
   /** Trench Ops side-modes: Crucible, Deep-Core Dive, Sonar Salvage, Leviathan Trial (core/ops/). */
   ops: OpsState;
+  /** Command Programs: Benthic Surge, Symbionts, Pressure Rig, Trench Directive, Observation Vault (core/systems/). */
+  systems: SystemsState;
   crucible: { rating: number; day: number; attempts: number };
   tutorial: { step: number; done: boolean };
   introSeen: boolean;
@@ -261,6 +264,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     events: { points: {}, claimed: {} },
     sublevel: newSublevel(now),
     ops: newOps(),
+    systems: newSystems(),
     crucible: { rating: 1000, day: dayIndex(now), attempts: 0 },
     tutorial: { step: 0, done: false }, introSeen: false, mailClaimed: [],
     monthlyCards: { basic: { until: 0, lastClaimDay: -1 }, elite: { until: 0, lastClaimDay: -1 } },

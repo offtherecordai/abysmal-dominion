@@ -150,7 +150,7 @@ function realCovenantPanel(s: GameState, ui: UiState): string {
     left = `<div class="card"><h3>[${esc(m.tag)}] ${esc(m.name)} · ${m.members}/${m.max}</h3>${m.description ? `<p class="meta">${esc(m.description)}</p>` : ''}
       <table class="board">${m.roster.map((r) => `<tr class="${r.you ? 'you' : ''}"><td>${r.role === 'leader' ? crownIcon : r.role === 'officer' ? '★' : ''}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td>Lv ${r.magmacore}</td><td>${fmtNum(r.power)}</td></tr>`).join('')}</table>
       <p class="meta mt">Covenant members can't raid each other. Help timers still come from your crew.</p>
-      <button class="btn sm ghost mt" data-act="netcovleave">Leave Covenant</button></div>`;
+      <button class="btn sm glow mt" data-act="gosys" data-v="surge">Benthic Surge</button> <button class="btn sm ghost mt" data-act="netcovleave">Leave Covenant</button></div>`;
   } else {
     left = `<div class="card"><h3>Join a Covenant</h3>${a.open.map((g) => `<div class="quest"><div class="grow"><b>[${esc(g.tag)}] ${esc(g.name)}</b> <span class="meta">${g.members}/${g.max} members</span>${g.description ? `<div class="meta">${esc(g.description)}</div>` : ''}</div><button class="btn sm" data-act="netcovjoin" data-v="${g.id}">Join</button></div>`).join('') || '<p class="meta">No open Covenants yet: found the first one!</p>'}
       <h3 class="mt">Found a Covenant · 500 <i class="cry" aria-hidden="true"></i></h3>

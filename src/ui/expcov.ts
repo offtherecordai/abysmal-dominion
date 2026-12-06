@@ -129,7 +129,7 @@ export function covenantScreen(s: GameState, ui: CovUi, rankings: string, crucib
   return `<section class="cv-screen">
     <header class="cv-head" style="--cc:${c.color}"><button class="hs2-back" data-act="tab" data-v="base" aria-label="Back">«</button><div class="cv-badge">${esc(c.tag)}</div>
       <div class="grow"><h2>${esc(c.name)}</h2><p class="sub" title="${C.donationsLeft(s)} donations and ${C.assistsLeft(s)} assists left today">${members} members · Honor ${fmtNum(c.honor)}</p></div>
-      <button class="btn sm ghost" data-act="covleave">Leave</button></header>
+      <button class="btn sm glow cv-surge" data-act="gosys" data-v="surge">Surge</button><button class="btn sm ghost" data-act="covleave">Leave</button></header>
     ${reignStrip(s)}<nav class="cv-tabs">${tabs.map(([t, l]) => `<button class="${ui.covTab === t ? 'on' : ''}" data-act="covtab" data-v="${t}">${l}${badge(t)}</button>`).join('')}</nav>
     <div class="cv-body" data-keep="pane">${body}</div></section>`;
 }

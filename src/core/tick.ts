@@ -24,6 +24,7 @@ import { log, type GameState, type March } from './state';
 import { resolveDomeMarch, tickWarden } from './warden';
 import { ownedVents, tileById } from './world';
 import { settleFreighters } from './ops/freighterEscort';
+import { settleSurge } from './systems/covenantSurge';
 import { BATTLE_NAME, CITADEL_NAME, occupyCitadel, reinforceCitadel, tickCitadel } from './citadel';
 
 type TimedEvent = { at: number; run: () => void };
@@ -56,6 +57,7 @@ export function advance(state: GameState, now: number): number {
   refreshMonsters(state);
   tickCitadel(state);
   settleFreighters(state);
+  settleSurge(state);
   tickWarden(state);
   tickCovenant(state);
   const stormEvents = tickStorm(state) ? 1 : 0;

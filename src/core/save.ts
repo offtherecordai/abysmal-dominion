@@ -1,3 +1,4 @@
+import { normalizeSystems } from './systems/state';
 import { isMaterial } from '../data/materials';
 import { modernizeSaveText } from './legacy';
 import { normalizeSublevel } from './expstate';
@@ -207,6 +208,7 @@ export function migrateFleet(s: GameState, fresh: boolean): GameState {
     queues: { ...s.queues, repair: s.queues.repair ?? null },
     sublevel: normalizeSublevel(s.sublevel, s.now ?? Date.now()),
     ops: normalizeOps(s.ops),
+    systems: normalizeSystems(s.systems),
     materials: normalizeMaterials(s.materials),
   };
   if (fresh) {

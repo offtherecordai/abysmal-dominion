@@ -4,6 +4,7 @@
  * so every handler validates types and ranges before touching state.
  */
 import * as Fr from './ops/freighterEscort';
+import * as Su from './systems/covenantSurge';
 import { RETIRED_COMMANDS } from './retired';
 import { activateOverdrive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
@@ -277,6 +278,16 @@ export const COMMANDS: Record<string, Handler> = {
   domename: (s, a) => named(Pf.setDomeName(s, a[0])),
   badgeequip: (s, a) => named(Pf.equipBadge(s, str(a, 0))),
   badgeunlock: (s, a) => named(Pf.unlockBadge(s, str(a, 0))),
+  // ---- Benthic Surge (offline; online the server schedules and carries reinforcements) ----
+  surgestart: (s, a) => { const r = Su.scheduleSurge(s, int(a, 0, 0, 720)); return r.ok ? { ok: true, name: String(r.startAt) } : no(r.reason); },
+  surgehelp: (s, a) => {
+    const m = C.covMembers(s, A.totalPower(s)).find((x) => x.id === str(a, 0));
+    if (!m) return no('Pick a teammate');
+    const r = Su.reinforce(s, m.id, m.name, oneOf(a, 1, ['sentinel', 'rally'] as const));
+    return r.ok ? ok(m.name) : no(r.reason);
+  },
+  surgecache: (s, a) => named(((r) => (r.ok ? { ok: true as const } : r))(Su.claimCache(s, int(a, 0, 0, 9)))),
+  surgechest: (s) => named(((r) => (r.ok ? { ok: true as const } : r))(Su.claimChest(s))),
   skinunlock: (s, a) => named(Pf.unlockSkin(s, str(a, 0))),
   // Anti-bully: post a Guard Fleet on an allied or smaller dome, or strike an Abyssal Predator's dome.
   guard: (s, a) => res(Wd.sendGuard(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
@@ -286,6 +297,9 @@ export const COMMANDS: Record<string, Handler> = {
   block: (s, a) => { const id = str(a, 0); const b = (s.blocked ??= []); if (!b.includes(id)) b.push(id); if (b.length > 200) b.shift(); return ok(); },
   unblock: (s, a) => { const id = str(a, 0); s.blocked = (s.blocked ?? []).filter((x) => x !== id); return ok(); },
 };
+
+/** Offline-only commands: online, the game server runs these through their own calls (server/src/surge.ts). */
+export const ONLINE_BLOCKED = new Set(['surgestart', 'surgehelp']);
 
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
 // `teleport` waits too: online, only the server knows where other commanders' domes stand.
