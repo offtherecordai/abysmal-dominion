@@ -13,6 +13,11 @@ import { purchaseSoft } from '../monetization/store';
 import { claimMail } from '../platform/liveops';
 import * as A from './actions';
 import * as X from './expedition';
+import * as Ar from './ops/arena';
+import * as Dv from './ops/rogueliteDive';
+import * as So from './ops/sonarSalvage';
+import * as Tr from './ops/leviathanTrial';
+import { DECREES, TITLES, type Decree, type TitleId } from './reign';
 import type { Tap } from './expsim';
 import * as I from './intel';
 import { enhanceGear, equipGear, isRecruited, levelUp, masterGear, recruit, skillUp, starUp, unequipGear, type RecruitResult } from './heroes';
@@ -115,6 +120,7 @@ const EVENT_IDS = SERVER_EVENTS.map((e) => e.id) as EventId[];
 P.registerPowerFn(A.totalPower);
 
 type Handler = (s: GameState, a: unknown[]) => CommandResult;
+const loose = (r: { ok: boolean; reason?: string; name?: string }): CommandResult => (r.ok ? { ok: true, name: r.name } : no(r.reason ?? 'Not possible right now'));
 const named = (r: { ok: true; name?: string } | { ok: false; reason: string }): CommandResult => (r.ok ? { ok: true, name: r.name } : { ok: false, reason: r.reason });
 
 export const COMMANDS: Record<string, Handler> = {
@@ -180,6 +186,35 @@ export const COMMANDS: Record<string, Handler> = {
   xmile: (s, a) => named(X.claimMilestone(s, int(a, 0, 1, 1_000_000), oneOf(a, 1, ['free', 'pass'] as const))),
   xskill: (s, a) => named(X.upgradeSkill(s, str(a, 0))),
   xforge: (s, a) => named(X.forgeGear(s, gearSlot(a, 0))),
+  // ---- Trench Ops: Abyssal Arena ----
+  oarenasquad: (s, a) => named(Ar.setArenaSquad(s, oneOf(a, 0, ['attack', 'defense'] as const), formationArg(s, a, 1))),
+  oarenarefresh: (s) => named(Ar.refreshTargets(s)),
+  oarenapass: (s) => named(Ar.buyPass(s)),
+  // A simulated challenger (0-2); fights against real commanders go through the ad_arena_fight RPC.
+  oarena: (s, a) => { const r = Ar.arenaFight(s, Ar.botOpponent(s, int(a, 0, 0, 2)), taps(a, 1)); return r.ok ? { ok: true, won: r.won, name: `${r.delta}:${r.tokens}` } : no(r.reason); },
+  oarenashop: (s, a) => named(Ar.buyArenaShop(s, str(a, 0))),
+  oarenapay: (s) => { Ar.payouts(s); return ok(); },
+  // ---- Trench Ops: Deep-Core Dive ----
+  odive: (s) => named(Dv.startDive(s)),
+  odivesquad: (s, a) => named(Dv.setDiveSquad(s, formationArg(s, a, 0))),
+  odivenode: (s, a) => { const r = Dv.enterNode(s, str(a, 0), taps(a, 1)); return r.ok ? { ok: true, won: r.won, name: r.kind } : no(r.reason); },
+  odiverelic: (s, a) => named(Dv.pickRelic(s, str(a, 0))),
+  odivevent: (s, a) => named(Dv.useVent(s, oneOf(a, 0, ['heal', 'revive'] as const), str(a, 1, true))),
+  odivebox: (s, a) => { const r = Dv.blackbox(s, oneOf(a, 0, ['vault', 'strip'] as const)); return r.ok ? { ok: true, name: r.relic ?? (r.hurt ? 'hurt' : r.pearls ? `pearls:${r.pearls}` : '') } : no(r.reason); },
+  odiveabandon: (s) => named(Dv.abandonDive(s)),
+  odiveshop: (s, a) => named(Dv.buyDiveShop(s, str(a, 0))),
+  // ---- Trench Ops: Sonar Salvage ----
+  osonar: (s, a) => { const r = So.pulse(s, int(a, 0, 0, So.CELLS - 1)); return r.ok ? { ok: true, name: `${r.cell}:${r.ring}` } : no(r.reason); },
+  oclaw: (s, a) => named(So.extract(s, int(a, 0, 0, So.CELLS - 1))),
+  odescend: (s) => named(So.descend(s)),
+  // ---- Trench Ops: Leviathan Trial ----
+  otrial: (s, a) => { const r = Tr.fightTrial(s, taps(a, 0)); return r.ok ? { ok: true, won: true, name: String(r.damage) } : no(r.reason); },
+  oblitz: (s) => { const r = Tr.quickBlitz(s); return r.ok ? { ok: true, name: String(r.damage) } : no(r.reason); },
+  // ---- The Sunken Citadel: Relay Towers and the Command Panel ----
+  citrelay: (s, a) => { const r = Cit.stormRelay(s, int(a, 0, 0, Cit.RELAY_TOWERS - 1), A.armyMods(s, A.bestHeroes(s))); return r.ok ? { ok: true, won: r.won } : no(r.reason ?? 'Cannot storm that tower'); },
+  citdecree: (s, a) => loose(Cit.issueDecree(s, oneOf(a, 0, Object.keys(DECREES) as Decree[]))),
+  cittitle: (s, a) => loose(Cit.appointTitle(s, oneOf(a, 0, Object.keys(TITLES) as TitleId[]), str(a, 1))),
+  citspoils: (s, a) => loose(Cit.awardSpoils(s, str(a, 0))),
   arena: (s, a) => { const r = A.arenaFight(s, int(a, 0, 0, A.arenaOpponents(s).length - 1)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
   // 'beast' is what clients cached before the Sea Monster rename still send.
   march: (s, a) => {
@@ -244,7 +279,7 @@ export const COMMANDS: Record<string, Handler> = {
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
 // `teleport` waits too: online, only the server knows where other commanders' domes stand.
 // `rename` waits as well: only the server knows which names are taken.
-export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'xfight', 'arena', 'relocate', 'teleport', 'intelrefresh', 'rename']);
+export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'xfight', 'arena', 'odivebox', 'citrelay', 'relocate', 'teleport', 'intelrefresh', 'rename']);
 
 export function runCommand(s: GameState, cmd: Command): CommandResult {
   if (!cmd || typeof cmd.t !== 'string' || !Object.prototype.hasOwnProperty.call(COMMANDS, cmd.t)) return no('Unknown command');

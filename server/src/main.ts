@@ -2,6 +2,7 @@
  * Nakama entry point. Nakama's JavaScript runtime looks up `InitModule` and every registered RPC by name in the
  * script's global scope, so these stay top-level function declarations (the build strips ES module syntax).
  */
+import { handleArenaFight, handleArenaTargets, handleTrialBoard, setupOpsBoards } from './ops';
 import { GameError, ownerIds, handleAct, handleLeaderboard, handleLoad, handleReset, setupLeaderboards } from './game';
 import {
   handleAllianceCreate, handleAllianceJoin, handleAllianceLeave, handleAlliances, handleChatList, handleChatReport, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
@@ -74,9 +75,20 @@ function rpcDev(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.
   return wrap(logger, () => handleDev(ctx, nk, payload, now, logger));
 }
 
+function rpcArenaTargets(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleArenaTargets(ctx, nk, now));
+}
+function rpcArenaFight(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleArenaFight(ctx, nk, payload, now, logger));
+}
+function rpcTrialBoard(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleTrialBoard(ctx, nk, now));
+}
+
 export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
   logger.info('Owner accounts configured: ' + ownerIds(ctx).length);
   setupLeaderboards(nk, logger);
+  setupOpsBoards(nk, logger);
   initializer.registerRpc('ad_load', rpcLoad);
   initializer.registerRpc('ad_act', rpcAct);
   initializer.registerRpc('ad_purchase', rpcPurchase);
@@ -94,5 +106,8 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_chat_report', rpcChatReport);
   initializer.registerRpc('ad_dev', rpcDev);
   initializer.registerRpc('ad_delete_account', rpcDeleteAccount);
+  initializer.registerRpc('ad_arena_targets', rpcArenaTargets);
+  initializer.registerRpc('ad_arena_fight', rpcArenaFight);
+  initializer.registerRpc('ad_trial_board', rpcTrialBoard);
   logger.info('Abysmal Dominion module loaded');
 }

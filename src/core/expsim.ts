@@ -24,6 +24,14 @@ export interface UnitSpec {
   escort?: { cls: TroopClass; n: number };
   ult?: { kind: UltKind; pct: number; name: string };
   passive?: { kind: PassiveKind; pct: number; name: string };
+  /** Start below full hull / with some energy (the Deep-Core Dive carries both between fights). */
+  hp0?: number; energy0?: number;
+  /** Run-only boosts (Dive relics): % damage, crit chance, crit damage, healing received, damage reflected. */
+  dmgPct?: number; critPct?: number; critDmgPct?: number; healPct?: number; thornsPct?: number;
+  /** Extra damage taken from a troop class (the Dreadnought's plates crack under Spearhead fire). */
+  takenBy?: Partial<Record<TroopClass, number>>;
+  /** A Leviathan Trial boss's signature mechanic. */
+  mech?: 'kraken' | 'dreadnought' | 'angler';
 }
 
 export interface Unit extends UnitSpec {
@@ -44,6 +52,8 @@ export type BattleEvent =
   | { k: 'stun'; t: number; ticks: number }
   | { k: 'rally'; t: number; pct: number }
   | { k: 'die'; u: number }
+  /** Trial boss mechanics: tentacles stun the frontline, the blinding pulse drains backline energy. Countered when an AoE / shield answered it. */
+  | { k: 'mech'; a: number; kind: 'tentacles' | 'blind'; t: number[]; countered: boolean }
   | { k: 'end'; won: boolean; timeout: boolean };
 
 /** A tap on an Ultimate in Manual mode: [the tick it lands on, the ally's unit index]. */
@@ -74,18 +84,25 @@ export class ExpBattle {
   /** Every tap that fired or is waiting, for the server to replay. */
   readonly taps: Tap[] = [];
   private pending = new Set<number>();
+  /** Score attack (Leviathan Trial): the boss cannot die; the fight runs to the timer or a wipe. */
+  readonly score: boolean;
+  /** Damage your squad has dealt (hull plus shields). */
+  dealt = 0;
+  /** Last tick an AoE Ultimate went off (it clears the Kraken's tentacles). */
+  private lastAoe = -1e9;
   private replay: Map<number, number[]>;
   private rnd: () => number;
 
-  constructor(specs: UnitSpec[], seed: number, opts: { manual?: boolean; taps?: Tap[] } = {}) {
+  constructor(specs: UnitSpec[], seed: number, opts: { manual?: boolean; taps?: Tap[]; score?: boolean } = {}) {
     const ordered = [...specs.filter((u) => u.side === 'a').sort((x, y) => x.slot - y.slot), ...specs.filter((u) => u.side === 'e').sort((x, y) => x.slot - y.slot)];
     this.units = ordered.map((u, i) => ({
-      ...u, i, hp: u.maxHp, shield: 0, energy: 0,
+      ...u, i, hp: Math.max(1, Math.min(u.maxHp, u.hp0 ?? u.maxHp)), shield: 0, energy: Math.max(0, Math.min(100, u.energy0 ?? 0)),
       // Staggered first swings, so the line does not fire as one.
       cd: Math.round(ATTACK_INTERVAL[u.cls] * TICKS_PER_SECOND * (0.35 + 0.12 * u.slot)),
       stunUntil: 0, rallyUntil: 0, rallyPct: 0, alive: true,
     }));
     this.manual = !!opts.manual;
+    this.score = !!opts.score;
     this.rnd = mulberry(seed);
     this.replay = new Map();
     for (const [t, i] of opts.taps ?? []) {
@@ -96,7 +113,7 @@ export class ExpBattle {
     // Hull auras apply from the start.
     for (const side of ['a', 'e'] as const) {
       const aura = this.side(side).reduce((s, u) => s + (u.passive?.kind === 'hpAura' ? u.passive.pct : 0), 0);
-      if (aura) for (const u of this.side(side)) { u.maxHp = Math.round(u.maxHp * (1 + aura / 100)); u.hp = u.maxHp; }
+      if (aura) for (const u of this.side(side)) { const f = u.hp / u.maxHp; u.maxHp = Math.round(u.maxHp * (1 + aura / 100)); u.hp = Math.max(1, Math.round(u.maxHp * f)); }
     }
   }
 
@@ -126,10 +143,11 @@ export class ExpBattle {
     const ev: BattleEvent[] = [];
     this.tick++;
     for (const i of this.replay.get(this.tick) ?? []) { const u = this.units[i]; if (u && u.side === 'a' && u.ult) this.pending.add(i); }
+    this.mechanics(ev);
     for (const u of this.units) {
       if (!u.alive) continue;
       if (u.passive?.kind === 'regen' && this.tick % REGEN_EVERY === 0 && u.hp < u.maxHp) {
-        const amt = Math.min(u.maxHp - u.hp, u.maxHp * (u.passive.pct / 5) / 100);
+        const amt = Math.min(u.maxHp - u.hp, u.maxHp * (u.passive.pct / 5) / 100 * (1 + (u.healPct ?? 0) / 100));
         if (amt > 0) { u.hp += amt; ev.push({ k: 'heal', t: u.i, amt: Math.round(amt) }); }
       }
       if (u.stunUntil > this.tick) continue;
@@ -146,7 +164,7 @@ export class ExpBattle {
         }
       }
     }
-    if (this.tick >= MAX_TICKS && !this.done) { this.done = true; this.won = false; this.timeout = true; ev.push({ k: 'end', won: false, timeout: true }); }
+    if (this.tick >= MAX_TICKS && !this.done) { this.done = true; this.won = this.score; this.timeout = true; ev.push({ k: 'end', won: this.score, timeout: true }); }
     return ev;
   }
 
@@ -185,7 +203,9 @@ export class ExpBattle {
 
   /** Deal `mult` × attack to t. Returns the hull damage, the shield soaked, crit and counter. */
   private hurt(a: Unit, t: Unit, mult: number, _ev: BattleEvent[], opts: { noCrit?: boolean; pierce?: boolean } = {}) {
-    let atk = a.atk * mult * (1 + this.aura(a.side, 'atkAura') / 100);
+    let atk = a.atk * mult * (1 + this.aura(a.side, 'atkAura') / 100) * (1 + (a.dmgPct ?? 0) / 100);
+    const by = t.takenBy?.[a.cls];
+    if (by) atk *= 1 + by / 100;
     if (a.rallyUntil > this.tick) atk *= 1 + a.rallyPct / 100;
     let adv: -1 | 0 | 1 = 0;
     if (BEATS[a.cls] === t.cls) { atk *= 1 + COUNTER_PCT / 100; adv = 1; }
@@ -197,23 +217,26 @@ export class ExpBattle {
     if (opts.pierce) def *= 0.5;
     let crit = false;
     if (!opts.noCrit) {
-      const chance = CRIT_CHANCE + (a.passive?.kind === 'bossCrit' && t.boss ? a.passive.pct / 100 : 0);
+      const chance = CRIT_CHANCE + (a.critPct ?? 0) / 100 + (a.passive?.kind === 'bossCrit' && t.boss ? a.passive.pct / 100 : 0);
       crit = this.rnd() < chance;
     }
     const spread = 0.92 + this.rnd() * 0.16;
-    let dmg = atk * (100 / (100 + def)) * spread * (crit ? CRIT_MULT : 1);
+    let dmg = atk * (100 / (100 + def)) * spread * (crit ? CRIT_MULT + (a.critDmgPct ?? 0) / 100 : 1);
     dmg = Math.max(1, Math.round(dmg));
     let shield = 0;
     if (t.shield > 0) { shield = Math.min(t.shield, dmg); t.shield -= shield; dmg -= shield; }
     t.hp -= dmg;
+    if (a.side === 'a') this.dealt += dmg + shield;
+    if (this.score && t.side === 'e') t.hp = t.maxHp; // the Trial's Leviathan cannot be killed
     return { dmg, shield, crit, adv };
   }
 
   /** Energy for being hit, thorns, and the kill. */
   private afterHit(a: Unit, t: Unit, taken: number, ev: BattleEvent[]) {
     this.gain(t, (taken / t.maxHp) * ENERGY_PER_HIT);
-    if (t.passive?.kind === 'thorns' && t.alive && a.alive && t.hp > 0) {
-      const back = Math.max(1, Math.round(taken * t.passive.pct / 100));
+    const reflect = (t.passive?.kind === 'thorns' ? t.passive.pct : 0) + (t.thornsPct ?? 0);
+    if (reflect > 0 && t.alive && a.alive && t.hp > 0 && a.cls !== 'rifleman') {
+      const back = Math.max(1, Math.round(taken * reflect / 100));
       a.hp -= back;
       ev.push({ k: 'dmg', a: t.i, t: a.i, dmg: back, crit: false, adv: 0, shield: 0, src: 'thorns' });
       if (a.hp <= 0) this.kill(a, ev);
@@ -232,6 +255,7 @@ export class ExpBattle {
     if (this.done) return true;
     const e = this.alive('e').length, a = this.alive('a').length;
     if (e && a) return false;
+    if (this.score && a) return false;
     this.done = true; this.won = e === 0;
     ev.push({ k: 'end', won: this.won, timeout: false });
     return true;
@@ -242,6 +266,25 @@ export class ExpBattle {
     const r = this.hurt(a, t, mult, ev, { noCrit: src !== 'barrage' && src !== 'pierce', pierce: opts.pierce });
     ev.push({ k: 'dmg', a: a.i, t: t.i, dmg: r.dmg, crit: r.crit, adv: r.adv, shield: r.shield, src });
     this.afterHit(a, t, r.dmg + r.shield, ev);
+  }
+
+  /** Trial bosses: the Kraken's tentacles every 8 s, the Angler's blinding pulse every 10 s. */
+  private mechanics(ev: BattleEvent[]) {
+    for (const b of this.units) {
+      if (!b.alive || !b.mech || b.stunUntil > this.tick) continue;
+      if (b.mech === 'kraken' && this.tick % 80 === 0) {
+        const front = this.alive('a').filter((f) => f.slot < 2);
+        const countered = this.tick - this.lastAoe <= 80;
+        ev.push({ k: 'mech', a: b.i, kind: 'tentacles', t: front.map((f) => f.i), countered });
+        if (!countered) for (const f of front) { f.stunUntil = Math.max(f.stunUntil, this.tick + 30); ev.push({ k: 'stun', t: f.i, ticks: 30 }); }
+      }
+      if (b.mech === 'angler' && this.tick % 100 === 0) {
+        const back = this.alive('a').filter((f) => f.slot >= 2);
+        const countered = this.alive('a').some((f) => f.shield > 0);
+        ev.push({ k: 'mech', a: b.i, kind: 'blind', t: back.map((f) => f.i), countered });
+        if (!countered) for (const f of back) f.energy = Math.max(0, f.energy - 50);
+      }
+    }
   }
 
   private fireUlt(u: Unit, ev: BattleEvent[]) {
@@ -258,6 +301,7 @@ export class ExpBattle {
     const p = ult.pct / 100;
     switch (ult.kind) {
       case 'shockwave':
+        this.lastAoe = this.tick;
         ev.push({ k: 'ult', a: u.i, kind: ult.kind, t: foes.map((f) => f.i) });
         for (const f of foes) this.strike(u, f, p, 'shockwave', ev);
         break;
@@ -295,14 +339,14 @@ export class ExpBattle {
       case 'repair':
         ev.push({ k: 'ult', a: u.i, kind: ult.kind, t: friends.map((f) => f.i) });
         for (const f of friends) {
-          const amt = Math.min(f.maxHp - f.hp, u.atk * p);
+          const amt = Math.min(f.maxHp - f.hp, u.atk * p * (1 + (f.healPct ?? 0) / 100));
           if (amt > 0) { f.hp += amt; ev.push({ k: 'heal', t: f.i, amt: Math.round(amt) }); }
         }
         break;
       case 'pierce': {
         const t = foes.reduce((m, f) => (f.hp > m.hp ? f : m), foes[0]);
         ev.push({ k: 'ult', a: u.i, kind: ult.kind, t: t ? [t.i] : [] });
-        if (t) this.strike(u, t, p, 'pierce', ev, { pierce: true });
+        if (t) this.strike(u, t, t.mech === 'dreadnought' ? p * 1.5 : p, 'pierce', ev, { pierce: true });
         break;
       }
       case 'rally':

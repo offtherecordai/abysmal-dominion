@@ -24,7 +24,7 @@ export type Modal =
   /** Account deletion: the player types DELETE to confirm. */
   | { kind: 'deleteacct'; busy?: boolean; err?: string }
   /** Abyssal Expedition: the squad editor (a draft of the 5 slots and the slot being filled) and a reward pop-up. */
-  | { kind: 'xsquad'; draft: string[]; pick: number | null; g: number } | { kind: 'xreward'; title: string; grants: Grant[]; note?: string } | null;
+  | { kind: 'xsquad'; draft: string[]; pick: number | null; g: number; target?: 'exp' | 'attack' | 'defense' | 'dive' } | { kind: 'xreward'; title: string; grants: Grant[]; note?: string } | null;
 
 export interface UiState {
   /** Relocation preview mode: every tap on the Trench Map places the Exact Teleport footprint. */

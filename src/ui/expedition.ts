@@ -10,6 +10,7 @@ import { GEAR_DEFS, GEAR_SLOTS, HEROES, HERO_BY_ID } from '../data/heroes';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { TROOPS, type TroopClass } from '../data/troops';
 import * as X from '../core/expedition';
+import * as Dv from '../core/ops/rogueliteDive';
 import { fmtNum, fmtTime } from '../core/format';
 import { heroPower, isRecruited } from '../core/heroes';
 import type { GameState } from '../core/state';
@@ -18,10 +19,11 @@ import { CLASS_COLOR, RARITY_COLOR, classIcon, heroPortrait, heroShort } from '.
 import { chips, tutClass } from './common';
 import { CRY, esc, sprite } from './html';
 import type { UiState } from './types';
+import { arenaScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScreen, type OpsMode, type OpsUi } from './trenchops';
 
 export type ExpPanel = 'road' | 'miles' | 'skills';
-export interface ExpUi { panel: ExpPanel; chapter: number | null; sel: number | null }
-export const newExpUi = (): ExpUi => ({ panel: 'road', chapter: null, sel: null });
+export interface ExpUi { panel: ExpPanel; chapter: number | null; sel: number | null; mode: OpsMode; ops: OpsUi }
+export const newExpUi = (): ExpUi => ({ panel: 'road', chapter: null, sel: null, mode: 'hub', ops: newOpsUi() });
 
 const CLASS_NAME = (c: TroopClass) => TROOPS[c].name;
 const fmtRate = (v: number) => (v >= 10 ? fmtNum(Math.round(v)) : v >= 1 ? v.toFixed(1) : v.toFixed(2));
@@ -200,22 +202,38 @@ function skillsPanel(s: GameState): string {
 
 export function expeditionScreen(s: GameState, ui: UiState, back: string): string {
   const xu = ui.xp ?? newExpUi();
+  xu.ops ??= newOpsUi();
+  switch (xu.mode ?? 'hub') {
+    case 'hub': return hubScreen(s, back);
+    case 'arena': return arenaScreen(s, xu.ops);
+    case 'dive': return diveScreen(s, xu.ops);
+    case 'sonar': return sonarScreen(s, xu.ops);
+    case 'trial': return trialScreen(s, xu.ops);
+  }
   const e = X.exp(s), next = e.stage + 1;
   const miles = X.unclaimedMilestones(s);
   const tabs = ([['road', 'Stage Road'], ['miles', 'Milestones'], ['skills', 'Skills & Forge']] as const)
     .map(([k, n]) => `<button class="xt${xu.panel === k ? ' on' : ''}" data-act="xpanel" data-v="${k}">${n}${k === 'miles' && miles ? `<i class="dot">${miles}</i>` : ''}</button>`).join('');
   const body = xu.panel === 'miles' ? milesPanel(s) : xu.panel === 'skills' ? skillsPanel(s) : roadPanel(s, ui, xu);
   return `<section class="ex-screen xp-screen">
-    <header class="ex-head"><button class="hs2-back" data-act="tab" data-v="${back}" aria-label="Back">«</button>
+    <header class="ex-head"><button class="hs2-back" data-act="xmode" data-v="hub" aria-label="Back">«</button>
       <div class="grow"><h2>Abyssal Expedition</h2><p class="sub">Next: ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))} · ${fmtNum(depthMeters(next))} m</p></div></header>
     <nav class="xt-row">${tabs}</nav>
     <div class="ex-body xp-body">${body}</div></section>`;
 }
 
 // ---------------- Squad editor ----------------
-export function squadModal(s: GameState, draft: string[], pick: number | null, g: number): string {
+export type SquadTarget = 'exp' | 'attack' | 'defense' | 'dive';
+const SQUAD_TITLE: Record<SquadTarget, [string, string]> = {
+  exp: ['Expedition Squad', 'Two frontline, three backline. Frontliners take the hits; Divers in the enemy line flank your backline. Tap a slot, then a hero.'],
+  attack: ['Arena Attack Squad', 'The five heroes you challenge with. Two frontline, three backline. Tap a slot, then a hero.'],
+  defense: ['Arena Defense Squad', 'Other commanders fight these five while you are away. Put your toughest heroes in front.'],
+  dive: ['Dive Squad', 'Swap injured or fallen heroes for fresh ones. Fallen heroes stay down until a Thermal Vent.'],
+};
+export function squadModal(s: GameState, draft: string[], pick: number | null, g: number, target: SquadTarget = 'exp'): string {
   const st = stageDef(g);
-  const enemyCls = new Set(st.enemies.map((e) => e.cls));
+  const enemyCls = new Set(target === 'exp' ? st.enemies.map((e) => e.cls) : []);
+  const run = target === 'dive' ? Dv.dive(s) : null;
   const power = X.squadPower(s, draft);
   const slot = (i: number) => {
     const id = draft[i];
@@ -228,13 +246,15 @@ export function squadModal(s: GameState, draft: string[], pick: number | null, g
   const list = roster.map((h) => {
     const at = draft.indexOf(h.id);
     const good = BEATS[h.specialty] && enemyCls.has(BEATS[h.specialty]!);
-    return `<button class="xq-hero${at >= 0 ? ' in' : ''}" data-act="xqhero" data-v="${h.id}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'xq-img')}${classIcon(h.specialty)}
+    const fallen = !!run && (run.heroes[h.id]?.hp ?? 1) <= 0;
+    return `<button class="xq-hero${at >= 0 ? ' in' : ''}${fallen ? ' fallen' : ''}" ${fallen ? 'disabled' : ''} data-act="xqhero" data-v="${h.id}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'xq-img')}${classIcon(h.specialty)}
       <small>${esc(heroShort(h.id))}</small><em>${fmtNum(heroPower(s.heroes[h.id]!))}</em>${good ? '<i class="xq-good">Counter</i>' : ''}${at >= 0 ? `<i class="xq-at">${at < 2 ? 'F' : 'B'}${at < 2 ? at + 1 : at - 1}</i>` : ''}</button>`;
   }).join('');
-  return `<div class="xq"><h2>Expedition Squad</h2>
-    <p class="sub">Two frontline, three backline. Frontliners take the hits; Divers in the enemy line flank your backline. Tap a slot, then a hero.</p>
+  const [title, sub] = SQUAD_TITLE[target];
+  return `<div class="xq"><h2>${title}</h2>
+    <p class="sub">${sub}</p>
     <div class="xq-lines"><div class="xq-line"><small>Frontline</small><div>${slot(0)}${slot(1)}</div></div><div class="xq-line"><small>Backline</small><div>${slot(2)}${slot(3)}${slot(4)}</div></div></div>
-    <div class="row xq-pow"><span>Squad power <b>${fmtNum(power)}</b></span><span class="meta">${st.label} recommends ${fmtNum(X.stagePower(g))}</span></div>
+    <div class="row xq-pow"><span>Squad power <b>${fmtNum(power)}</b></span>${target === 'exp' ? `<span class="meta">${st.label} recommends ${fmtNum(X.stagePower(g))}</span>` : ''}</div>
     <div class="xq-roster">${list || '<p class="meta">Recruit heroes at the Beacon first.</p>'}</div>
     <div class="xc-acts"><button class="btn ghost" data-act="xqauto">Auto-fill</button><button class="btn ghost" data-act="xqclear">Clear</button><button class="btn glow" data-act="xqsave">Save squad</button></div></div>`;
 }

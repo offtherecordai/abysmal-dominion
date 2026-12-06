@@ -8,6 +8,12 @@
  * leader is crowned Lord Abyss until the next battle. The whole Covenant gets Citadel perks and a daily tribute,
  * and every commander in the trench gets the Abyssal Tithe.
  *
+ * Every 14 days the battle opens for six hours. Four Relay Towers ring the Citadel: a Covenant that holds the
+ * Citadel without its towers is beamed by every tower a rival holds (−5% garrison every 30 seconds per tower).
+ * A Covenant that holds the Citadel for three hours uncontested (no rival on any tower) wins at once; otherwise
+ * the longest cumulative hold wins when the window closes. Lord Abyss then runs the Command Panel: one decree a
+ * day for the whole trench, four cabinet titles, two debuff titles, and the Citadel Spoils Chests.
+ *
  * Rival Covenants are simulated, deterministically from the save and the battle clock, so the game server
  * computes the same battle. The day before each battle is the Muster: Covenants teleport their domes onto the
  * Dead Zone's perimeter.
@@ -18,7 +24,8 @@ import { simulateBattle } from './combat';
 import { covMembers, inCovenant } from './covenant';
 import { applyGrants } from './grants';
 import { CENTER, GRID, R_CITADEL_CORE, R_DEAD, R_MID as R_OUTER_SHELF, TILE_WIDTH, centerDist, fromCoord, hash01, inDeadZone, nodePos, placeName, tilePos, toCoord, worldSize } from './mapgeo';
-import { newCitadel, yourCovenantReigns, youAreLordAbyss, type CitadelState, type LiveBattle } from './reign';
+import { DECREES, TITLES, TITLE_IDS, newCitadel, yourCovenantReigns, youAreLordAbyss, type CitadelState, type Decree, type LiveBattle, type TitleId } from './reign';
+import type { ArmyModifiers } from './combat';
 import { liveMonsters, monsterWidth, rehomeMonsters } from './spawns';
 import { DAY, HOUR, MIN, dayIndex, log, type GameState } from './state';
 import { nextRandom } from './rng';
@@ -29,8 +36,14 @@ import { SEA_MONSTERS } from '../data/content';
 export { CITADEL_NAME } from './world';
 export const BATTLE_NAME = 'Battle Of The Abyss';
 export const LORD_TITLE = 'Lord Abyss';
-/** One battle every 30 days; the first opens a week after the trench does. */
-export const BATTLE_PERIOD = 30 * DAY;
+/** One battle every 14 days; the first opens a week after the trench does. */
+export const BATTLE_PERIOD = 14 * DAY;
+/** Hold the Citadel this long with no rival on a Relay Tower and the battle is won outright. */
+export const UNCONTESTED_WIN = 3 * HOUR;
+export const RELAY_TOWERS = 4;
+export const RELAY_NAMES = ['North Relay', 'East Relay', 'South Relay', 'West Relay'];
+/** Each rival-held tower beams the Citadel's garrison: −5% every 30 seconds. */
+export const BEAM_PCT = 5, BEAM_EVERY = 30_000;
 export const BATTLE_DURATION = 6 * HOUR;
 export const FIRST_BATTLE_AFTER = 7 * DAY;
 /** The day before a battle: Covenants teleport in and stage on the Dead Zone. */
@@ -86,7 +99,7 @@ function garrisonFor(s: GameState, id: string): Squad {
 
 // ---------------- The battle ----------------
 function startBattle(s: GameState, c: CitadelState, tile: Tile, cycle: number, startAt: number) {
-  c.live = { holder: tile.owner === 'neutral' ? null : tile.owner, held: {}, simAt: startAt, step: 0, startAt, endAt: startAt + BATTLE_DURATION };
+  c.live = { holder: tile.owner === 'neutral' ? null : tile.owner, held: {}, simAt: startAt, step: 0, startAt, endAt: startAt + BATTLE_DURATION, towers: Array(RELAY_TOWERS).fill(null), clean: {} };
   c.cycle = cycle - 1; c.last = undefined;
   log(s, `⚔ The ${BATTLE_NAME} has begun! Covenants are storming ${CITADEL_NAME} at (${GRID / 2}, ${GRID / 2}).`);
 }
@@ -95,6 +108,7 @@ function setHolder(b: LiveBattle, tile: Tile, id: string) { b.holder = id; tile.
 /** One rival assault on the Citadel (every ten minutes of battle, more often than not). */
 function challenge(s: GameState, tile: Tile, b: LiveBattle, cycle: number) {
   const roll = (salt: number) => hash01(`${s.rngSeed}:cit:${cycle}:${b.step}`, salt);
+  contestTowers(s, b, roll);
   if (roll(61) > 0.55) return; // a quiet spell
   const rivals = s.world.alliances.filter((a) => a.id !== b.holder);
   if (!rivals.length) return;
@@ -121,10 +135,46 @@ function challenge(s: GameState, tile: Tile, b: LiveBattle, cycle: number) {
   }
 }
 
+/** Rivals fight over the Relay Towers each assault: the holder's own wardens and your towers are harder to shift. */
+function contestTowers(s: GameState, b: LiveBattle, roll: (salt: number) => number) {
+  const towers = (b.towers ??= Array(RELAY_TOWERS).fill(null));
+  const rivals = s.world.alliances; if (!rivals.length) return;
+  const total = rivals.reduce((n, a) => n + a.power, 0);
+  for (let i = 0; i < RELAY_TOWERS; i++) {
+    const p = towers[i] === 'player' ? 0.18 : towers[i] === null ? 0.4 : 0.3;
+    if (roll(80 + i) > p) continue;
+    let pick = roll(90 + i) * total, who = rivals[0].id;
+    for (const a of rivals) { if (pick < a.power) { who = a.id; break; } pick -= a.power; }
+    towers[i] = who;
+  }
+}
+/** Relay Towers held by someone other than the Citadel's holder. */
+export const hostileTowers = (b: LiveBattle) => (b.towers ?? []).filter((t) => t && t !== b.holder).length;
+
 function simulate(s: GameState, tile: Tile, b: LiveBattle, cycle: number, to: number) {
   while (b.simAt < to) {
     const stepEnd = b.startAt + (b.step + 1) * STEP, until = Math.min(to, stepEnd);
-    if (b.holder) b.held[b.holder] = (b.held[b.holder] ?? 0) + (until - b.simAt);
+    const span = until - b.simAt, hostile = hostileTowers(b);
+    if (b.holder) {
+      b.held[b.holder] = (b.held[b.holder] ?? 0) + span;
+      const clean = (b.clean ??= {});
+      if (!hostile) {
+        clean[b.holder] = (clean[b.holder] ?? 0) + span;
+        if (clean[b.holder] >= UNCONTESTED_WIN) {
+          // Three hours uncontested: the battle ends the moment the mark is reached.
+          const over = clean[b.holder] - UNCONTESTED_WIN;
+          clean[b.holder] = UNCONTESTED_WIN; b.held[b.holder] -= over;
+          b.decided = b.holder; b.endAt = until - over; b.simAt = b.endAt;
+          return;
+        }
+      }
+      // The beam: your garrison wears down while rivals hold towers.
+      if (b.holder === 'player' && hostile) {
+        const k = Math.pow(1 - BEAM_PCT / 100, (span / BEAM_EVERY) * hostile);
+        for (const c of TROOP_CLASSES) tile.garrison[c] = Math.floor((tile.garrison[c] ?? 0) * k);
+        if (squadSize(tile.garrison) < 1) { b.holder = null; tile.owner = 'neutral'; log(s, `The Relay Tower beams burned out your garrison at ${CITADEL_NAME}. Take the towers back!`); }
+      }
+    }
     b.simAt = until;
     if (until < stepEnd) break; // mid-step: the next assault has not landed yet
     b.step++;
@@ -142,13 +192,15 @@ export const RANK_REWARDS: Grant[][] = [
 function conclude(s: GameState, c: CitadelState, tile: Tile, cycle: number) {
   const b = c.live!;
   const ranked = Object.entries(b.held).filter(([, ms]) => ms > 0).sort((x, y) => y[1] - x[1]);
-  const winner = ranked[0]?.[0] ?? b.holder ?? [...s.world.alliances].sort((x, y) => y.power - x.power)[0].id;
+  const winner = b.decided ?? ranked[0]?.[0] ?? b.holder ?? [...s.world.alliances].sort((x, y) => y.power - x.power)[0].id;
   const w = contender(s, winner);
   c.reign = { cycle, covenant: winner, tag: w.tag, name: w.name, lord: w.leader, you: winner === 'player' && w.you, crownedAt: b.endAt, held: ranked[0]?.[1] ?? 0 };
   c.history = [{ cycle, tag: w.tag, name: w.name, lord: w.leader }, ...c.history].slice(0, 12);
   if (tile.owner !== winner) { tile.owner = winner; if (winner !== 'player') { tile.garrison = garrisonFor(s, winner); tile.garrisonTier = 4; } }
   c.live = null; c.cycle = cycle; c.tributeDay = -1;
-  log(s, `♛ The ${BATTLE_NAME} is over. [${w.tag}] ${w.name} held ${CITADEL_NAME} longest: ${w.leader} is crowned ${LORD_TITLE}.`);
+  log(s, b.decided ? `♛ [${w.tag}] ${w.name} held ${CITADEL_NAME} for three hours uncontested and ended the ${BATTLE_NAME}: ${w.leader} is crowned ${LORD_TITLE}.` : `♛ The ${BATTLE_NAME} is over. [${w.tag}] ${w.name} held ${CITADEL_NAME} longest: ${w.leader} is crowned ${LORD_TITLE}.`);
+  c.titles = { cycle, holders: {} }; c.spoils = { cycle, left: winner === 'player' && w.you ? SPOILS_PER_REIGN : 0, mine: 0 };
+  if (winner !== 'player') rivalCabinet(s, c, cycle, ranked.findIndex(([id]) => id === 'player'));
   const yr = ranked.findIndex(([id]) => id === 'player');
   if (yr >= 0) {
     c.last = { cycle, rank: yr + 1, held: ranked[yr][1], of: Math.max(ranked.length, s.world.alliances.length + 1) }; // out of every Covenant in the trench, yours included
@@ -191,8 +243,104 @@ export const citadelAllies = (s: GameState) => (inCovenant(s) ? 4 + Math.floor(h
 export function citadelGate(s: GameState): { ok: boolean; reason?: string } {
   const w = battleWindow(s);
   if (!w.active) return { ok: false, reason: `${CITADEL_NAME} is sealed until the next ${BATTLE_NAME}` };
+  if (!citadelOf(s).live) return { ok: false, reason: `The ${BATTLE_NAME} is already decided` };
   if (!inCovenant(s)) return { ok: false, reason: `Join a Covenant to fight in the ${BATTLE_NAME}` };
   return { ok: true };
+}
+
+// ---------------- Relay Towers ----------------
+/** The wardens or rival garrison on a Relay Tower. */
+export function towerGarrison(s: GameState, i: number): Squad {
+  const b = citadelOf(s).live, who = b?.towers?.[i] ?? null;
+  const base = who && who !== 'player' ? garrisonFor(s, who) : { ironclad: 500, rifleman: 400, sapper: 300, rally: 0 };
+  return { ironclad: Math.round(base.ironclad * 0.45), rifleman: Math.round(base.rifleman * 0.45), sapper: Math.round(base.sapper * 0.45), rally: 0 };
+}
+/**
+ * Storm a Relay Tower with your Covenant: your home fleet and the members who answer the rally fight the tower's
+ * garrison at once. Losses come out of your troops (half of them wounded, not lost).
+ */
+export function stormRelay(s: GameState, i: number, mods: ArmyModifiers): { ok: boolean; reason?: string; won?: boolean; lost?: number } {
+  const gate = citadelGate(s); if (!gate.ok) return gate;
+  const b = citadelOf(s).live!;
+  if (!Number.isInteger(i) || i < 0 || i >= RELAY_TOWERS) return { ok: false, reason: 'No such Relay Tower' };
+  if (b.towers?.[i] === 'player') return { ok: false, reason: 'Your Covenant already holds that tower' };
+  const sent: Squad = { ...emptySquad() };
+  for (const k of TROOP_CLASSES) if (k !== 'rally') sent[k] = Math.floor((s.troops[k] ?? 0) * 0.5);
+  if (squadSize(sent) < 10) return { ok: false, reason: 'Train more submarines first: a tower assault needs at least 10' };
+  const allies = citadelAllies(s), k = 1 + allies * 0.35;
+  const army: Squad = { ...sent }; for (const c of TROOP_CLASSES) army[c] = Math.round(army[c] * k);
+  const rep = simulateBattle(s, army, mods, towerGarrison(s, i), { tier: 4, attackPct: 10, defensePct: 10, hpPct: 0, fortified: true });
+  let lost = 0;
+  for (const c of TROOP_CLASSES) {
+    if (c === 'rally') continue;
+    const gone = Math.round(Math.max(0, army[c] - rep.attackerEnd[c]) / k);
+    s.troops[c] = Math.max(0, s.troops[c] - gone); s.wounded[c] = (s.wounded[c] ?? 0) + Math.floor(gone / 2); lost += gone;
+  }
+  const won = rep.winner === 'attacker';
+  (b.towers ??= Array(RELAY_TOWERS).fill(null));
+  if (won) b.towers[i] = 'player';
+  log(s, won ? `Your Covenant stormed the ${RELAY_NAMES[i]}: its beam now guards ${CITADEL_NAME} for you.` : `The assault on the ${RELAY_NAMES[i]} was thrown back.`);
+  return { ok: true, won, lost };
+}
+
+// ---------------- The Command Panel (Lord Abyss) ----------------
+export const SPOILS_PER_REIGN = 10;
+export const SPOILS_CHEST: Grant[] = [{ type: 'gems', amount: 150 }, { type: 'silverKeys', amount: 2 }, { type: 'speedupMinutes', amount: 180 }];
+const lordGate = (s: GameState) => (youAreLordAbyss(s) ? { ok: true as const } : { ok: false as const, reason: `Only ${LORD_TITLE} sits at the Command Panel` });
+/** Today's decree, chosen by Lord Abyss once per UTC day. A rival Lord picks one too. */
+export function decreeToday(s: GameState): Decree | null {
+  const c = citadelOf(s), day = dayIndex(s.now);
+  if (!c.reign) return null;
+  if (c.decree?.day === day) return c.decree.kind;
+  if (!youAreLordAbyss(s)) { const kinds = Object.keys(DECREES) as Decree[]; c.decree = { day, kind: kinds[Math.floor(hash01(`${s.rngSeed}:decree:${day}`, 7) * kinds.length)] }; return c.decree.kind; }
+  return null;
+}
+export function issueDecree(s: GameState, kind: Decree): { ok: boolean; reason?: string } {
+  const g = lordGate(s); if (!g.ok) return g;
+  if (!DECREES[kind]) return { ok: false, reason: 'No such decree' };
+  const c = citadelOf(s), day = dayIndex(s.now);
+  if (c.decree?.day === day) return { ok: false, reason: 'Today\'s decree is already issued: a new one at 00:00 UTC' };
+  c.decree = { day, kind };
+  log(s, `${LORD_TITLE} decrees: +${DECREES[kind].pct}% ${DECREES[kind].text} for every commander in the trench today.`);
+  return { ok: true };
+}
+/** Appoint a title: to yourself (cabinet only), a member of your Covenant (cabinet) or a rival commander (debuff). */
+export function appointTitle(s: GameState, id: TitleId, holder: string): { ok: boolean; reason?: string } {
+  const g = lordGate(s); if (!g.ok) return g;
+  const t = TITLES[id]; if (!t) return { ok: false, reason: 'No such title' };
+  if (typeof holder !== 'string' || !holder || holder.length > 40) return { ok: false, reason: 'Choose a commander' };
+  if (t.debuff && holder === 'player') return { ok: false, reason: 'You cannot curse yourself' };
+  const c = citadelOf(s), cycle = c.reign!.cycle;
+  if (c.titles?.cycle !== cycle) c.titles = { cycle, holders: {} };
+  for (const k of TITLE_IDS) if (c.titles.holders[k] === holder) delete c.titles.holders[k]; // one title each
+  c.titles.holders[id] = holder;
+  log(s, `${LORD_TITLE} names ${holder === 'player' ? 'you' : holder} ${t.name}.`);
+  return { ok: true };
+}
+/** Award a Citadel Spoils Chest: to yourself (once a reign) or to a member of your Covenant. */
+export function awardSpoils(s: GameState, to: string): { ok: boolean; reason?: string; grants?: Grant[] } {
+  const g = lordGate(s); if (!g.ok) return g;
+  const c = citadelOf(s), cycle = c.reign!.cycle;
+  if (c.spoils?.cycle !== cycle) c.spoils = { cycle, left: SPOILS_PER_REIGN, mine: 0 };
+  if (c.spoils.left < 1) return { ok: false, reason: 'Every Citadel Spoils Chest of this reign is awarded' };
+  if (to === 'player') {
+    if (c.spoils.mine >= 1) return { ok: false, reason: `${LORD_TITLE} keeps one chest a reign` };
+    c.spoils.left--; c.spoils.mine++;
+    applyGrants(s, SPOILS_CHEST);
+    return { ok: true, grants: SPOILS_CHEST };
+  }
+  if (typeof to !== 'string' || !to || to.length > 40) return { ok: false, reason: 'Choose a commander' };
+  c.spoils.left--;
+  log(s, `A Citadel Spoils Chest goes to ${to}.`);
+  return { ok: true };
+}
+/** A rival Lord fills the cabinet: if your Covenant ran them close, you may well be marked. */
+function rivalCabinet(s: GameState, c: CitadelState, cycle: number, yourRank: number) {
+  const roll = (salt: number) => hash01(`${s.rngSeed}:cabinet:${cycle}`, salt);
+  const holders: Partial<Record<TitleId, string>> = { admiral: nameFor(`cab:${cycle}:1`), engineer: nameFor(`cab:${cycle}:2`), tactician: nameFor(`cab:${cycle}:3`), warden: nameFor(`cab:${cycle}:4`), marked: nameFor(`cab:${cycle}:5`), rusted: nameFor(`cab:${cycle}:6`) };
+  if (yourRank === 1 && roll(1) < 0.5) holders[roll(2) < 0.5 ? 'marked' : 'rusted'] = 'player';
+  c.titles = { cycle, holders };
+  if (Object.values(holders).includes('player')) log(s, `The new ${LORD_TITLE} has branded you: check the Citadel's Command Panel.`);
 }
 /** Your rally took the Citadel: your Covenant occupies it, and members garrison it alongside your subs. */
 export function occupyCitadel(s: GameState, tile: Tile, sent: Squad, allies: number) {

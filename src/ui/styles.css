@@ -2122,6 +2122,118 @@ body { margin: 0; padding: 0; }
 .xb-acts .btn { flex: 1 1 auto; }
 @media (max-height: 640px) { .xb-hring { width: 46px; height: 46px; } .xb-h em { display: none; } }
 
+/* ======================= Trench Ops (hub, Arena, Deep-Core Dive, Sonar Salvage, Leviathan Trial) ======================= */
+.xb-score { font-family: var(--font-display); font-size: 22px; color: #c4b5fd; text-shadow: 0 0 12px #8b5cf6; font-variant-numeric: tabular-nums; margin-right: 6px; }
+.to-screen .ex-body { display: flex; flex-direction: column; gap: 8px; }
+.to-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.to-card { position: relative; display: flex; align-items: center; gap: 10px; min-height: 84px; padding: 8px 12px 8px 8px; text-align: left; border-radius: 14px; border: 1px solid #2f86c4; color: var(--text);
+  background: linear-gradient(120deg, #0b2a50f2, #061a33f5 60%, #12083af0); box-shadow: inset 0 1px 0 #7fd8ff1a; overflow: hidden; }
+.to-card::after { content: ''; position: absolute; inset: auto -20% -60% 40%; height: 120%; background: radial-gradient(closest-side, #22d3ee22, transparent); pointer-events: none; }
+.to-card.k-arena { border-color: #7c5cff; background: linear-gradient(120deg, #1a1050f2, #0a1838f5 60%); }
+.to-card.k-dive { border-color: #2dd4bf; background: linear-gradient(120deg, #06324af2, #04182ef5 60%); }
+.to-card.k-sonar { border-color: #38bdf8; }
+.to-card.k-trial { border-color: #a855f7; background: linear-gradient(120deg, #200a44f2, #081a36f5 60%); }
+.to-card.k-citadel { border-color: #4fe3a0; background: linear-gradient(120deg, #06302cf2, #061a33f5 60%); }
+.to-art { flex: 0 0 68px; height: 68px; border-radius: 12px; background: #030c1c center / cover no-repeat; border: 1px solid #ffffff1f; box-shadow: 0 0 16px #00b4ff33; }
+.to-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.to-txt b { font-family: var(--font-display); font-size: 16px; letter-spacing: .05em; text-transform: uppercase; }
+.to-txt small { color: var(--muted); font-size: 12px; line-height: 1.3; }
+.to-badge { position: absolute; top: 6px; right: 8px; padding: 1px 8px; border-radius: 9px; font-style: normal; font-size: 11px; color: #04131f; background: #5eead4; box-shadow: 0 0 10px #2dd4bf88; }
+.to-foot { text-align: center; padding: 6px 0 12px; }
+/* Arena */
+.ar-rank { display: flex; align-items: center; gap: 8px; padding: 2px 12px 6px; font-size: 12px; color: var(--muted); }
+.ar-rank b { color: #c4b5fd; font-family: var(--font-display); letter-spacing: .05em; text-transform: uppercase; }
+.ar-bar { flex: 1 1 auto; height: 6px; border-radius: 3px; background: #0a1d31; overflow: hidden; border: 1px solid #312e81; }
+.ar-bar i { display: block; height: 100%; background: linear-gradient(90deg, #6366f1, #a78bfa); box-shadow: 0 0 8px #a78bfa; }
+.ar-squads .row { margin-top: 4px; }
+.ar-opp { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #ffffff12; }
+.ar-opp.real .ar-ava { box-shadow: 0 0 0 2px #2dd4bf, 0 0 12px #2dd4bf66; }
+.ar-ava { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; background: #030c1c; object-fit: cover; }
+.ar-opp .grow { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.ar-opp small { color: var(--muted); font-size: 11px; }
+.ar-tag { font-style: normal; color: #5eead4; }
+.ar-fronts { display: flex; gap: 4px; }
+.ar-front { position: relative; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; border: 1px solid var(--rc, #1f5a8a); }
+.ar-front .cls-ico { position: absolute; right: -3px; bottom: -3px; transform: scale(.5); }
+.ar-fimg { width: 100%; height: 100%; object-fit: cover; }
+.ar-left { margin-top: 6px; align-items: center !important; flex-wrap: wrap; }
+.ar-shop { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #ffffff10; }
+.ar-shop .grow { display: flex; flex-direction: column; }
+.ar-shop small { color: var(--muted); font-size: 11px; }
+.ar-shop.done { opacity: .55; }
+.ar-tier { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid #ffffff10; }
+.ar-tier.on { background: linear-gradient(90deg, #4c1d9533, transparent); border-radius: 8px; }
+.ar-tn { flex: 0 0 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #1e1b4b; color: #c4b5fd; font-family: var(--font-display); }
+.ar-tier .grow { display: flex; flex-direction: column; gap: 2px; }
+.ar-tier small { color: var(--muted); font-size: 11px; }
+/* Deep-Core Dive */
+.dv-heroes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0; }
+.dv-h { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--muted); }
+.dv-h.empty { min-height: 60px; border: 1px dashed #1f5a8a; border-radius: 10px; }
+.dv-img { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--rc, #1f5a8a); object-fit: cover; }
+.dv-h.dead .dv-img { filter: grayscale(1) brightness(.5); }
+.dv-h em { position: absolute; top: 14px; font-style: normal; font-size: 10px; color: #fca5a5; background: #2b0b16cc; padding: 0 4px; border-radius: 4px; }
+.dv-hp, .dv-en { display: block; width: 100%; height: 4px; border-radius: 2px; background: #0a1d31; overflow: hidden; }
+.dv-hp u, .dv-en u { display: block; height: 100%; text-decoration: none; }
+.dv-hp u { background: linear-gradient(90deg, #22c55e, #4fe3a0); }
+.dv-en u { background: linear-gradient(90deg, #6366f1, #a78bfa); }
+.dv-map { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 4px; background: radial-gradient(ellipse at 50% 100%, #2dd4bf14, transparent 70%); }
+.dv-row { display: flex; justify-content: space-evenly; gap: 6px; }
+.dv-node { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 74px; padding: 6px 2px; border-radius: 12px; border: 1px solid #1f4a6e; background: #061a33; color: #9fc6e0; }
+.dv-node span { font-size: 18px; line-height: 1; }
+.dv-node small { font-size: 9px; letter-spacing: .03em; text-transform: uppercase; }
+.dv-node.open { border-color: #5eead4; color: #fff; box-shadow: 0 0 12px #2dd4bf66; animation: dv-pulse 1.8s ease-in-out infinite; }
+.dv-node.done { border-color: #1e6b5c; background: #06302c; color: #5eead4; opacity: .75; }
+.dv-node.cur { border-color: #7ff3ff; background: #0e4f7a; color: #fff; box-shadow: 0 0 14px #38d6ff99; }
+.dv-node.lock { opacity: .45; }
+.dv-node.k-elite span { color: #c4b5fd; } .dv-node.k-boss span { color: #a78bfa; } .dv-node.k-vent span { color: #4fe3a0; } .dv-node.k-blackbox span { color: #7dd3fc; }
+.dv-node.k-boss { width: 110px; border-width: 2px; }
+@keyframes dv-pulse { 50% { box-shadow: 0 0 22px #2dd4bfaa; } }
+.dv-relics { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.dv-relic { padding: 2px 8px; border-radius: 9px; border: 1px solid var(--rc); color: var(--rc); background: color-mix(in srgb, var(--rc) 12%, #061a33); font-size: 11px; }
+.dv-choice { border-color: #a78bfa; box-shadow: 0 0 18px #8b5cf644; }
+.dv-draft { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+.dv-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; border-radius: 12px; border: 2px solid var(--rc); color: var(--text); text-align: left; background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 22%, #061a33), #030c1c); box-shadow: 0 0 14px color-mix(in srgb, var(--rc) 40%, transparent); }
+.dv-card em { font-style: normal; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--rc); }
+.dv-card b { font-family: var(--font-display); font-size: 14px; }
+.dv-card small { color: var(--muted); font-size: 11px; line-height: 1.3; }
+.dv-choice .btn small { display: block; font-size: 10px; opacity: .8; }
+.xq-hero.fallen { filter: grayscale(1); opacity: .45; }
+/* Sonar Salvage */
+.sn-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; max-width: 420px; margin: 4px auto 8px; }
+.sn-cell { position: relative; aspect-ratio: 1; border-radius: 8px; display: grid; place-items: center; border: 1px solid #12385a; background: #071a2e; }
+.sn-cell.fog { background: radial-gradient(circle at 50% 40%, #0d2a48, #040f1d); border-color: #1d4f7a; cursor: pointer; }
+.sn-cell.fog:not(:disabled):hover { border-color: #5eead4; box-shadow: 0 0 10px #2dd4bf55 inset; }
+.sn-cell.r-teal { box-shadow: inset 0 0 0 2px #2dd4bf88, inset 0 0 14px #2dd4bf33; }
+.sn-cell.r-purple { box-shadow: inset 0 0 0 2px #a78bfa, inset 0 0 16px #8b5cf666; }
+.sn-cell.r-red { box-shadow: inset 0 0 0 2px #f43f5e, inset 0 0 16px #f43f5e55; }
+.sn-cell.ping::after { content: ''; position: absolute; inset: -2px; border-radius: 10px; border: 2px solid #7ff3ff; animation: sn-ping 1s ease-out forwards; pointer-events: none; }
+@keyframes sn-ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+.sn-mine { color: #fb7185; font-size: 18px; } .sn-beacon { color: #c4b5fd; font-size: 20px; text-shadow: 0 0 10px #a78bfa; } .sn-taken { color: #4fe3a0; }
+.sn-claw { padding: 2px 6px; border-radius: 6px; border: 1px solid #a78bfa; background: #2e1065; color: #fff; font-size: 10px; }
+.sn-legend { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; font-size: 11px; color: var(--muted); }
+.sn-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.sn-legend .r-teal::before { background: #2dd4bf; } .sn-legend .r-purple::before { background: #a78bfa; } .sn-legend .r-red::before { background: #f43f5e; }
+body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
+@keyframes sn-shake { 20% { transform: translate(-6px, 2px); } 40% { transform: translate(5px, -3px); } 60% { transform: translate(-4px, 1px); } 80% { transform: translate(3px, 0); } }
+/* Leviathan Trial */
+.tr-boss { display: flex; gap: 10px; align-items: center; border-color: #a855f7; background: radial-gradient(ellipse at 15% 50%, #6d28d933, transparent 60%), linear-gradient(180deg, #120a36f2, #061a33f5); }
+.tr-boss.k-kraken { border-color: #2dd4bf; } .tr-boss.k-dreadnought { border-color: #38bdf8; }
+.tr-art { flex: 0 0 96px; width: 96px; height: 96px; object-fit: contain; filter: drop-shadow(0 0 14px #8b5cf6aa); }
+.tr-txt h3 { margin: 2px 0 4px; }
+.tr-txt small { color: #c4b5fd; text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
+.lb-row { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid #ffffff10; font-size: 13px; }
+.lb-row.you { background: linear-gradient(90deg, #0e4f7a66, transparent); border-radius: 6px; }
+.lb-row em { font-style: normal; color: #7ff3ff; font-variant-numeric: tabular-nums; }
+/* Sunken Citadel: Relay Towers and the Command Panel */
+.ct-relays { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.ct-relay { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--oc) 60%, #1d4f7a); background: color-mix(in srgb, var(--oc) 10%, #061a33); }
+.ct-relay small { color: var(--muted); font-size: 11px; }
+.ct-relay.hostile { box-shadow: 0 0 12px #f43f5e44; }
+.ct-relay.you { box-shadow: 0 0 12px #2dd4bf55; }
+.ct-relay em { font-style: normal; font-size: 11px; color: #4fe3a0; }
+.ct-buff.debuff b { color: #fda4af; }
+
 /* ======================= Covenant ======================= */
 .screen-covenant { padding: 0; }
 .cv-screen { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 900px; margin: 0 auto; padding: 6px 8px 0; }

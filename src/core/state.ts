@@ -1,4 +1,5 @@
 import { newExpedition, type ExpeditionState } from './expstate';
+import { newOps, type OpsState } from './ops/state';
 import type { MonsterPop } from './spawns';
 import type { CitadelState } from './reign';
 import type { BuildingId } from '../data/buildings';
@@ -184,11 +185,15 @@ export interface GameState {
   events: { points: Record<string, number>; claimed: Record<string, number[]> };
   /** Abyssal Expedition: stage road progress, the 5-hero formation, the Idle Salvage Pod and Depth Milestones (core/expedition.ts). */
   expedition: ExpeditionState;
+  /** Trench Ops side-modes: Arena, Deep-Core Dive, Sonar Salvage, Leviathan Trial (core/ops/). */
+  ops: OpsState;
   arena: { rating: number; day: number; attempts: number };
   tutorial: { step: number; done: boolean };
   introSeen: boolean;
   /** Live-ops compensation/mail ids already claimed. */
   mailClaimed: string[];
+  /** Personal mail from the game server (leaderboard payouts), claimed like live-ops mail. */
+  inbox?: { id: string; title: string; body: string; grants: Grant[]; until: string }[];
   monthlyCards: Record<'basic' | 'elite', { until: number; lastClaimDay: number }>;
   seasonPass: { season: number; startedAt: number; xp: number; premium: boolean; claimedFree: number[]; claimedPremium: number[] };
   skins: { owned: string[]; equipped: string };
@@ -252,6 +257,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     bounties: { done: [] },
     events: { points: {}, claimed: {} },
     expedition: newExpedition(now),
+    ops: newOps(),
     arena: { rating: 1000, day: dayIndex(now), attempts: 0 },
     tutorial: { step: 0, done: false }, introSeen: false, mailClaimed: [],
     monthlyCards: { basic: { until: 0, lastClaimDay: -1 }, elite: { until: 0, lastClaimDay: -1 } },

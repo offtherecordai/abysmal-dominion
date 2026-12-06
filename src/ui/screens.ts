@@ -18,6 +18,7 @@ import { heroesScreen } from './heroui';
 import { marchComposer } from './command';
 import { covenantScreen } from './expcov';
 import { expeditionScreen } from './expedition';
+import * as Ar from '../core/ops/arena';
 import * as V from '../core/pvp';
 import * as G from '../core/veil';
 import { veilRivalRow, veilStatus, veilTimer } from './veil';
@@ -125,13 +126,12 @@ function rankingsHtml(s: GameState, ui: UiState): { board: string; arena: string
   const live = ui.net?.boards[ui.board];
   const liveTable = live ? `<table class="board">${live.rows.slice(0, 10).concat(live.you && live.you.rank > 10 ? [live.you] : []).map((r) => `<tr class="${r.you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td></td><td>${fmtV(r.value)}</td></tr>`).join('') || '<tr><td class="meta">No ranked players yet</td></tr>'}</table>
       <div class="meta mt">Live server ranking${live.you ? ` · your rank <b>#${live.you.rank}</b>` : ''}</div>` : '';
-  const opps = A.arenaOpponents(s);
   return { board: `<div class="card"><h3>Leaderboards</h3>
       <div class="store-cats">${(['power', 'obelisk', 'arena'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'active' : ''}">${b === 'power' ? 'Global Power' : b === 'obelisk' ? 'Magma Core Level' : 'Arena Rating'}</button>`).join('')}</div>
       ${liveTable || `<table class="board">${rows.map((r) => `<tr class="${(r as { you?: boolean }).you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}</td><td>${r.covenant ? `[${r.covenant}]` : ''}</td><td>${fmtV(r.value)}</td></tr>`).join('')}</table>
       <div class="meta mt">Your rank: <b>#${lb.yourRank}</b>${lb.nextGap ? ` · ${fmtV(lb.nextGap)} more to pass #${lb.yourRank - 1}` : ''}</div>`}</div>`,
-    arena: `<div class="card"><h3>Arena · ${A.arenaAttemptsLeft(s)}/${A.ARENA_DAILY} attempts today</h3><p class="meta">Rating ${s.arena.rating}. Attempts reset daily.</p>
-      ${opps.map((o, i) => `<div class="quest"><div class="grow"><b>${esc(o.name)}</b> <span class="meta">rating ${o.rating} · power ${fmtNum(o.power)}</span></div><button class="btn sm" data-act="arena" data-v="${i}" ${A.arenaAttemptsLeft(s) ? '' : 'disabled'}>Fight</button></div>`).join('')}
+    arena: `<div class="card"><h3>Abyssal Arena · ${Ar.attemptsLeft(s)} challenge${Ar.attemptsLeft(s) === 1 ? '' : 's'} left</h3><p class="meta">${esc(Ar.TIERS[Ar.tierOf(s.arena.rating)].name)} · rating ${fmtNum(s.arena.rating)}. Ranked 5v5 hero duels against other commanders' defense squads, in Trench Ops.</p>
+      <button class="btn glow sm" data-act="goarena">Open the Arena</button>
       ${reportCard(s)}</div>` };
 }
 export function covenantView(s: GameState, ui: UiState): string {

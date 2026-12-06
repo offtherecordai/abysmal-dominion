@@ -64,13 +64,14 @@ export function setLiveOpsGlobals(cfg: LiveOpsConfig) {
 }
 
 export const activeMotd = (s: GameState) => (current.motd && Date.parse(current.motd.until) > s.now ? current.motd.text : null);
-export const pendingMail = (s: GameState) => (current.mail ?? []).filter((m) => Date.parse(m.until) > s.now && !s.mailClaimed.includes(m.id));
+export const pendingMail = (s: GameState) => [...(current.mail ?? []), ...(s.inbox ?? [])].filter((m) => Date.parse(m.until) > s.now && !s.mailClaimed.includes(m.id));
 
 export function claimMail(s: GameState, id: string): boolean {
   const m = pendingMail(s).find((x) => x.id === id);
   if (!m) return false;
   applyGrants(s, m.grants);
   s.mailClaimed.push(m.id);
+  if (s.inbox) s.inbox = s.inbox.filter((x) => x.id !== m.id);
   log(s, `Mail claimed: ${m.title}.`);
   return true;
 }

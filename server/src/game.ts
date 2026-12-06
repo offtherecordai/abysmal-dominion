@@ -16,13 +16,14 @@ import { broadcastMove, coordOf, ensureUniqueName, readRegistry, registerDome, r
 import { deliverPaid, minorSpendCapHit, planPaid, type PaidPlan } from '../../src/monetization/store';
 import { storeProductId } from '../../src/monetization/storeids';
 import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/liveops';
+import { ARENA_BOARD, publishOps, settleTrialPayouts } from './ops';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
 export const MAX_COMMANDS = 40;
 export const MAX_PAYLOAD = 32 * 1024;
 export const BOARDS = ['power', 'obelisk'] as const;
-export type BoardId = (typeof BOARDS)[number];
+export type BoardId = (typeof BOARDS)[number] | 'arena';
 
 const LIVEOPS = validate(liveopsJson);
 // Must run while the module loads: Nakama freezes module-level objects once InitModule has returned.
@@ -78,6 +79,7 @@ function publishScores(nk: nkruntime.Nakama, userId: string, s: GameState, logge
     nk.leaderboardRecordWrite('power', userId, username, Math.round(totalPower(s)), 0, { obelisk: obeliskLevel(s) });
     nk.leaderboardRecordWrite('obelisk', userId, username, obeliskLevel(s), 0, null);
   } catch (e) { logger?.warn('leaderboard write failed: %v', String(e)); }
+  publishOps(nk, userId, s, logger);
 }
 
 /**
@@ -150,6 +152,7 @@ export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: (
     stampSector(tx.state, reg, ctx.userId, t, { points: want.points, all: want.all || isNew, names: want.names });
     if (isNew) settleOverlap(tx.state);
     settleRaids(tx);
+    settleTrialPayouts(nk, ctx.userId, tx.state, logger);
     const out = fn(tx.state, tx);
     // A move nobody validated (a forced teleport while the clock advanced) must not leave two domes on one spot.
     const after = coordOf(tx.state);
@@ -242,7 +245,7 @@ export function handlePurchase(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
 export interface BoardRowOut { rank: number; name: string; value: number; you: boolean }
 export function handleLeaderboard(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string): { board: BoardId; rows: BoardRowOut[]; you: BoardRowOut | null } {
   const req = parse<{ board?: string }>(payload);
-  const board = (BOARDS as readonly string[]).includes(req.board ?? '') ? (req.board as BoardId) : 'power';
+  const board = ([...BOARDS, ARENA_BOARD] as readonly string[]).includes(req.board ?? '') ? (req.board as BoardId) : 'power';
   const list = nk.leaderboardRecordsList(board, ctx.userId ? [ctx.userId] : null, 50);
   // Names come from the world registry, so a rename shows at once even when the score (and so the record) did not change.
   const domes = readRegistry(nk).domes;

@@ -66,7 +66,7 @@ describe('300 × 300 Trench World Map', () => {
 });
 
 describe('Battle Of The Abyss', () => {
-  it('opens a week in, runs six hours, and returns every 30 days, with a Muster day before', () => {
+  it('opens a week in, runs six hours, and returns every 14 days, with a Muster day before', () => {
     const s = game(), start = battleStart(s);
     expect(battleWindow(s)).toMatchObject({ cycle: 0, startAt: start, phase: 'peace', active: false });
     expect(citadelGate(s).ok).toBe(false);

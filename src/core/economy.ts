@@ -89,14 +89,14 @@ export function buildingCost(id: BuildingId, toLevel: number) { return scaled(BU
 
 export function buildingTime(state: GameState, id: BuildingId, toLevel: number): number {
   const raw = obeliskSeconds(toLevel) * BUILDINGS[id].timeScale;
-  const speed = researchBonus(state, 'buildSpeed') + vipPerks(state).buildSpeedPct;
+  const speed = researchBonus(state, 'buildSpeed') + vipPerks(state).buildSpeedPct + reignPct(state, 'build');
   return Math.max(3, Math.round((raw / (1 + speed / 100)) * conservationMult(state)));
 }
 
 export function researchCost(id: string, toLevel: number) { return scaled(RESEARCH_BY_ID[id].baseCost, toLevel + 2); }
 export function researchTime(state: GameState, id: string, toLevel: number): number {
   const raw = RESEARCH_BY_ID[id].baseTime * Math.pow(1.7, toLevel - 1);
-  const speed = researchBonus(state, 'researchSpeed') + vipPerks(state).researchSpeedPct + (state.skins.equipped === 'obelisk_eclipse' ? 2 : 0);
+  const speed = researchBonus(state, 'researchSpeed') + vipPerks(state).researchSpeedPct + (state.skins.equipped === 'obelisk_eclipse' ? 2 : 0) + reignPct(state, 'research');
   return Math.max(3, Math.round(raw / (1 + speed / 100)));
 }
 
@@ -294,7 +294,7 @@ export function trainCost(state: GameState, cls: TroopClass, count: number): Ful
   return out;
 }
 export function trainTime(state: GameState, cls: TroopClass, count: number): number {
-  const speed = researchBonus(state, 'trainSpeed') + vipPerks(state).trainSpeedPct + covenantBonus(state, 'drydock');
+  const speed = researchBonus(state, 'trainSpeed') + vipPerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train');
   return Math.max(2, Math.round(((TROOPS[cls].trainTime * troopTier(state).costMult * count) / (1 + speed / 100)) * conservationMult(state)));
 }
 export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;

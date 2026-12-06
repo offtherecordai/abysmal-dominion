@@ -222,7 +222,7 @@ export function handleDeleteAccount(ctx: nkruntime.Context, nk: nkruntime.Nakama
     delete reg.domes[me];
     try { nk.storageWrite([registryWrite(reg)]); break; } catch (e) { if (attempt === 3) throw e; }
   }
-  for (const b of BOARDS) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
+  for (const b of [...BOARDS, 'arena']) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
   nk.accountDeleteId(me, false);
   logger?.info('account deleted user=%s', me);
   return { ok: true };

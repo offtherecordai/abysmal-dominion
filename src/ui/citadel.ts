@@ -8,12 +8,14 @@ import * as A from '../core/actions';
 import {
   BATTLE_DURATION, BATTLE_NAME, BATTLE_PERIOD, CITADEL_NAME, LORD_SHARE, LORD_TITLE, MUSTER, RANK_REWARDS, STAGING_COST_GEMS, TRIBUTE,
   citadelGate, citadelStatus, citadelTile, contender, stagingSpot, standings, teleportCheck, tributeReady,
+  RELAY_NAMES, SPOILS_CHEST, SPOILS_PER_REIGN, UNCONTESTED_WIN, BEAM_PCT, decreeToday, hostileTowers, towerGarrison,
   TELEPORT_ITEMS, fleetsOut, isStagingJump, landingCheck, teleportCount, type TeleportKind,
 } from '../core/citadel';
-import { inCovenant } from '../core/covenant';
+import { covMembers, inCovenant } from '../core/covenant';
+import { squadSize } from '../data/troops';
 import { fmtClock, fmtNum, fmtTime } from '../core/format';
 import { CENTER, GRID, R_CITADEL_CORE, ZONE_BLURB, ZONE_NAME, centerDist, fromCoord, inDeadZone, placeName, tilePos, toCoord, zoneAt } from '../core/mapgeo';
-import { COVENANT_PERKS, REALM_PROD_PCT, youAreLordAbyss, yourCovenantReigns } from '../core/reign';
+import { COVENANT_PERKS, DECREES, REALM_PROD_PCT, TITLES, TITLE_IDS, youAreLordAbyss, yourCovenantReigns, yourTitle, type Decree } from '../core/reign';
 import { DAY, HOUR, type GameState } from '../core/state';
 import { homeTile, travelSeconds } from '../core/world';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
@@ -43,6 +45,46 @@ function buffRows(s: GameState): string {
 const grantText = (gs: Grant[]) => gs.map((g) => (g.type === 'gems' ? `${g.amount} Crystals` : g.type === 'silverKeys' ? `${g.amount} Silver Key${g.amount === 1 ? '' : 's'}` : g.type === 'speedupMinutes' ? `${g.amount >= 120 ? `${g.amount / 60}h` : `${g.amount}m`} speedups`
   : g.type === 'resources' ? RESOURCE_IDS.filter((k) => g.bag[k]).map((k) => `${fmtNum(g.bag[k]!)} ${RESOURCES[k].short}`).join(', ') : '')).filter(Boolean).join(' · ');
 
+/** The four Relay Towers in a live battle, and the uncontested-hold clocks. */
+function relayHtml(s: GameState): string {
+  const b = s.citadel?.live; if (!b) return '';
+  const gate = citadelGate(s), hostile = hostileTowers(b);
+  const towers = RELAY_NAMES.map((name, i) => {
+    const who = b.towers?.[i] ?? null, c = who ? contender(s, who) : null, mine = who === 'player';
+    return `<div class="ct-relay${mine ? ' you' : ''}${who && who !== b.holder ? ' hostile' : ''}" style="--oc:${c?.color ?? '#3b6b7a'}"><b>${name}</b>
+      <small>${c ? `${tagHtml(c)} ${mine ? 'Your Covenant' : esc(c.name)}` : 'Tower wardens'} · ${fmtNum(squadSize(towerGarrison(s, i)))} guards</small>
+      ${mine ? '<em class="on">Held</em>' : `<button class="btn sm" data-act="citrelay" data-v="${i}" ${gate.ok ? '' : 'disabled'}>Storm</button>`}</div>`;
+  }).join('');
+  const clean = b.clean ?? {}, best = Object.entries(clean).sort((x, y) => y[1] - x[1])[0];
+  return `<h4 class="ct-h">Relay Towers <span>${hostile ? `${hostile} beaming the holder: −${BEAM_PCT}% garrison every 30 s each` : 'the holder is uncontested'}</span></h4>
+    <div class="ct-relays">${towers}</div>
+    <p class="meta">Hold the Citadel for ${Math.round(UNCONTESTED_WIN / HOUR)} hours with no rival on any tower and the battle is won at once.${best ? ` Closest: ${tagHtml(contender(s, best[0]))} ${fmtClock(best[1] / 1000)} uncontested.` : ''} Storming a tower sends half your home fleet with the Covenant members who answer; losses come home wounded or sunk.</p>`;
+}
+/** Lord Abyss's Command Panel: the daily decree, the cabinet and debuff titles, and the Spoils Chests. */
+function commandPanel(s: GameState): string {
+  const c = s.citadel, r = c?.reign; if (!c || !r) return '';
+  const lord = youAreLordAbyss(s), today = decreeToday(s), mine = yourTitle(s);
+  const decree = (Object.keys(DECREES) as Decree[]).map((k) => {
+    const d = DECREES[k], on = today === k;
+    return `<div class="ct-buff${on ? ' trib' : ''}"><span class="grow"><b>${d.name}</b><small>+${d.pct}% ${d.text} for every commander today</small></span>${on ? '<em class="on">Issued</em>' : lord && !today ? `<button class="btn sm" data-act="citdecree" data-v="${k}">Decree</button>` : ''}</div>`;
+  }).join('');
+  const holders = c.titles?.cycle === r.cycle ? c.titles.holders : {};
+  const members = lord ? covMembers(s, 0).slice(0, 8) : [];
+  const titles = TITLE_IDS.map((id) => {
+    const t = TITLES[id], h = holders[id];
+    const name = h === 'player' ? '<b class="ok">You</b>' : h ? esc(h) : '<i class="meta">Vacant</i>';
+    const pick = lord ? (t.debuff ? `<button class="btn sm ghost" data-act="cittitle" data-v="${id}" data-who="${esc(contender(s, s.world.alliances[0]?.id ?? '').leader)}">Brand a rival</button>`
+      : `<button class="btn sm ghost" data-act="cittitle" data-v="${id}" data-who="player">Take</button>${members[0] ? `<button class="btn sm ghost" data-act="cittitle" data-v="${id}" data-who="${esc(members[TITLE_IDS.indexOf(id) % members.length].name)}">Give ${esc(members[TITLE_IDS.indexOf(id) % members.length].name.split(' ')[0])}</button>` : ''}`) : '';
+    return `<div class="ct-buff${t.debuff ? ' debuff' : ''}"><span class="grow"><b>${t.name}</b><small>${t.pct > 0 ? '+' : ''}${t.pct}% ${t.kind === 'hp' ? 'hull HP' : t.kind === 'march' ? 'march speed' : t.kind === 'build' ? 'construction speed' : t.kind === 'research' ? 'research speed' : t.kind === 'gather' ? 'gathering' : 'fleet attack'} · ${name}</small></span>${pick}</div>`;
+  }).join('');
+  const sp = c.spoils?.cycle === r.cycle ? c.spoils : { left: lord ? SPOILS_PER_REIGN : 0, mine: 0 };
+  const spoils = lord ? `<div class="ct-buff trib"><span class="grow"><b>Citadel Spoils Chests · ${sp.left} left</b><small>Each: ${grantText(SPOILS_CHEST)}. Keep one, award the rest to your Covenant.</small></span>
+      <button class="btn sm" data-act="citspoils" data-v="player" ${sp.left && !sp.mine ? '' : 'disabled'}>Keep one</button>${members[0] ? `<button class="btn sm ghost" data-act="citspoils" data-v="${esc(members[0].name)}" ${sp.left ? '' : 'disabled'}>Award ${esc(members[0].name.split(' ')[0])}</button>` : ''}</div>` : '';
+  return `<h4 class="ct-h">Command Panel <span>${lord ? 'you sit at the panel' : `run by ${LORD_TITLE} ${esc(r.lord)}`}</span></h4>
+    ${mine ? `<p class="ct-last">You hold the title <b>${TITLES[mine].name}</b> this reign.</p>` : ''}
+    <div class="ct-buffs">${decree}</div><div class="ct-buffs">${titles}</div>${spoils}`;
+}
+
 /** Stage your dome on the Dead Zone: the teleport offer shown in the drawer. */
 function stagingHtml(s: GameState): string {
   const hp = tilePos(homeTile(s.world)), hc = toCoord(hp.x, hp.y);
@@ -66,7 +108,7 @@ export function citadelDrawer(s: GameState, ui: ComposerUi): string {
   let fight = '';
   if (st.phase === 'battle') {
     const rows = standings(s), top = Math.max(1, rows[0]?.held ?? 1);
-    fight = `<h4 class="ct-h">Occupation standings <span>total time held</span></h4><div class="ct-rank">${rows.map((x, i) => `<div class="ct-row${x.c.id === 'player' ? ' you' : ''}${x.holding ? ' hold' : ''}" style="--oc:${x.c.color}">
+    fight = `${relayHtml(s)}<h4 class="ct-h">Occupation standings <span>total time held</span></h4><div class="ct-rank">${rows.map((x, i) => `<div class="ct-row${x.c.id === 'player' ? ' you' : ''}${x.holding ? ' hold' : ''}" style="--oc:${x.c.color}">
         <i class="ct-n">${i + 1}</i><span class="grow"><b>${tagHtml(x.c)} ${esc(x.c.name)}</b><span class="ct-bar"><i style="width:${Math.round((x.held / top) * 100)}%"></i></span></span>
         <span class="ct-held">${fmtClock(x.held / 1000)}${x.holding ? '<em>Holding</em>' : ''}</span></div>`).join('')}</div>
       <div class="card mt ct-rally">${marchComposer(s, ui, { act: 'attacktile', target: t.id, reason: gate.ok ? undefined : gate.reason, charge: A.ASSAULT_CHARGE, travel: travelSeconds(s.world, t), label: yoursHolds ? '⚓ Reinforce the Garrison' : '⚔ Rally Assault' })}
@@ -87,9 +129,10 @@ export function citadelDrawer(s: GameState, ui: ComposerUi): string {
     ${fight}${last}
     ${stagingHtml(s)}
     <h4 class="ct-h">Reign buffs <span>until the next battle</span></h4><div class="ct-buffs">${buffRows(s)}${tribute}</div>
+    ${commandPanel(s)}
     <h4 class="ct-h">${BATTLE_NAME} <span>every ${Math.round(BATTLE_PERIOD / DAY)} days · ${Math.round(BATTLE_DURATION / HOUR)} hours</span></h4>
     <ol class="ct-rules"><li>Covenants rally on the Citadel. A winning rally occupies it and posts a garrison.</li><li>While a Covenant occupies it, its occupation clock runs. Rivals storm the gates to take it back.</li>
-      <li>When the battle ends, the Covenant with the longest total occupation wins, and its leader is crowned <b>${LORD_TITLE}</b>.</li><li>Rewards by place: ${RANK_REWARDS.map((g, i) => `<b>#${i + 1}</b> ${grantText(g)}`).join(' · ')}.</li></ol>
+      <li>Four Relay Towers beam whoever holds the Citadel without them. Hold it ${Math.round(UNCONTESTED_WIN / HOUR)} hours uncontested to win outright.</li><li>Otherwise, when the battle ends, the Covenant with the longest total occupation wins, and its leader is crowned <b>${LORD_TITLE}</b>.</li><li>Rewards by place: ${RANK_REWARDS.map((g, i) => `<b>#${i + 1}</b> ${grantText(g)}`).join(' · ')}.</li></ol>
     ${hall}</div>`;
 }
 

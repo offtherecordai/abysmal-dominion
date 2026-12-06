@@ -23,7 +23,12 @@ import * as E from './core/economy';
 import { SEA_MONSTERS } from './data/content';
 import * as X from './core/expedition';
 import { forgeLevel, milestone, stageDef } from './data/expedition';
-import { newExpUi, type ExpPanel } from './ui/expedition';
+import { newExpUi, type ExpPanel, type SquadTarget } from './ui/expedition';
+import { arenaList, type OpsMode, type TrialBoardView } from './ui/trenchops';
+import * as Ar from './core/ops/arena';
+import * as Dv from './core/ops/rogueliteDive';
+import * as So from './core/ops/sonarSalvage';
+import * as Tr from './core/ops/leviathanTrial';
 import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { isRecruited, starUpCost } from './core/heroes';
 import * as P from './core/progress';
@@ -33,7 +38,7 @@ import { enableNotifications, schedule as scheduleNotifications } from './platfo
 import { setLang, type Lang } from './platform/i18n';
 import { loadLiveOps, pendingMail } from './platform/liveops';
 import { browserStore, load, loadFailed, save } from './core/save';
-import { newGame, type GameState } from './core/state';
+import { dayIndex, newGame, type GameState } from './core/state';
 import { advance } from './core/tick';
 import { SKU_BY_ID, type StoreCategory } from './monetization/catalog';
 import { StoreService } from './monetization/store';
@@ -598,11 +603,18 @@ async function openExp(g: number) {
   try { M = await import('./ui/expbattle'); } catch { toast('Could not load the battle. Check your connection.', true); return; }
   const st = stageDef(g);
   M.openExpBattle({
-    battle: X.battleFor(state, g, { manual: true }), stage: st, canSkip: X.canQuick(state, g), manual: localStorage.getItem(EXP_MANUAL_KEY) === '1',
-    submit: async (taps) => { const r = await exec('xfight', g, 'manual', taps); render(); return { ok: r.ok, won: r.won, first: r.name === 'first', reason: r.reason }; },
-    rewards: (first) => (first ? st.firstClear : []),
-    hint: () => X.showUpgradeHint(state),
-    hasNext: () => true,
+    battle: X.battleFor(state, g, { manual: true }), head: { label: st.label, name: st.name, hue: 190 + (st.chapter * 23) % 80, seed: st.chapter * 13 + 5 },
+    canSkip: X.canQuick(state, g), manual: localStorage.getItem(EXP_MANUAL_KEY) === '1', backLabel: 'Back to the road',
+    submit: async (taps) => {
+      const r = await exec('xfight', g, 'manual', taps); render();
+      if (!r.ok) return { ok: false, reason: r.reason };
+      const first = r.name === 'first';
+      return {
+        ok: true, won: r.won, grants: first ? st.firstClear : [], grantsLabel: 'First clear',
+        lines: r.won ? (first ? undefined : ['Already cleared: replays give no rewards.']) : [`${r.won ? '' : 'The squad was pushed back.'} Retries are free.`],
+        hint: !r.won && X.showUpgradeHint(state), next: r.won && first ? 'Next stage ▸' : undefined,
+      };
+    },
     next: () => { xpUi().sel = null; void openExp(X.exp(state).stage + 1); },
     retry: () => { void openExp(g); },
     act: (a, v) => pressAct(a, v),
@@ -610,6 +622,92 @@ async function openExp(g: number) {
     setManual: (on) => localStorage.setItem(EXP_MANUAL_KEY, on ? '1' : '0'),
   });
 }
+// ---------------- Trench Ops ----------------
+const opsUi = () => xpUi().ops;
+async function loadArenaTargets() {
+  const r = await net<{ opponents: Ar.ArenaOpponent[] }>('ad_arena_targets');
+  if (r) { opsUi().real = r.opponents ?? []; render(); }
+}
+async function loadTrialBoard() {
+  const r = await net<TrialBoardView>('ad_trial_board');
+  if (r) { opsUi().board = r; render(); }
+}
+type BattleMod = typeof import('./ui/expbattle');
+async function battleModule(): Promise<BattleMod | null> {
+  try { return await import('./ui/expbattle'); } catch { toast('Could not load the battle. Check your connection.', true); return null; }
+}
+const battleCommon = (retry: () => void) => ({
+  manual: localStorage.getItem(EXP_MANUAL_KEY) === '1', next: () => render(), retry,
+  act: (a: string, v: string) => pressAct(a, v), closed: () => render(), setManual: (on: boolean) => localStorage.setItem(EXP_MANUAL_KEY, on ? '1' : '0'),
+});
+/** An Arena challenge: a simulated challenger through the command table, a real commander through ad_arena_fight. */
+async function openArena(idx: number) {
+  const opp = arenaList(state, opsUi())[idx];
+  if (!opp) return;
+  if (!Ar.attackUnits(state).length) { toast('Put at least one hero in your attack squad', true); return; }
+  const M = await battleModule(); if (!M) return;
+  M.openExpBattle({
+    ...battleCommon(() => void openArena(idx)),
+    battle: Ar.arenaBattle(state, opp), head: { label: 'Arena', name: `vs ${opp.name}`, hue: 265, seed: 41 + idx },
+    canSkip: true, backLabel: 'Back to the Arena',
+    submit: async (taps) => {
+      let r: { ok: boolean; reason?: string; won?: boolean; delta?: number; tokens?: number };
+      if (opp.real) {
+        const res = await net<{ result: typeof r }>('ad_arena_fight', { target: opp.id.slice(5), taps });
+        if (!res) return { ok: false, reason: 'The game server did not answer' };
+        r = res.result;
+      } else {
+        const c = await exec('oarena', idx, taps);
+        const [delta, tokens] = (c.name ?? '0:0').split(':').map(Number);
+        r = { ok: c.ok, reason: c.reason, won: c.won, delta, tokens };
+      }
+      render();
+      if (!r.ok) return { ok: false, reason: r.reason };
+      const d = r.delta ?? 0;
+      return { ok: true, won: r.won, lines: [`Rating ${d >= 0 ? '+' : ''}${d} · now ${fmtNum(state.arena.rating)} (${Ar.TIERS[Ar.tierOf(state.arena.rating)].name})`, ...(r.tokens ? [`+${r.tokens} Arena Tokens`] : [])] };
+    },
+  });
+}
+/** A Deep-Core Dive fight: hull and energy carry on; a win offers a relic draft back on the dive screen. */
+async function openDive(nodeId: string) {
+  const b = Dv.diveBattle(state, nodeId);
+  if (!b) return;
+  const M = await battleModule(); if (!M) return;
+  const run = Dv.dive(state)!, node = Dv.nodesOf(run).find((n) => n.id === nodeId)!;
+  M.openExpBattle({
+    ...battleCommon(() => void openDive(nodeId)),
+    battle: b, head: { label: `Floor ${run.floor}`, name: node.kind === 'boss' ? 'Floor Guardian' : node.kind === 'elite' ? 'Elite pack' : 'Skirmish', hue: 160 + run.floor * 30, seed: 70 + run.floor * 7 + node.layer },
+    canSkip: false, backLabel: 'Back to the dive',
+    submit: async (taps) => {
+      const r = await exec('odivenode', nodeId, taps); render();
+      if (!r.ok) return { ok: false, reason: r.reason };
+      const after = Dv.dive(state);
+      return r.won
+        ? { ok: true, won: true, grants: node.kind === 'boss' ? Dv.FLOOR_REWARD(run.floor) : [], grantsLabel: 'Floor Guardian', lines: [`+${Dv.PEARLS[node.kind as 'skirmish']} Abyssal Pearls`, after?.done ? 'The Deep Core is breached!' : 'Choose a relic on the dive map.'] }
+        : { ok: true, won: false, lines: ['The squad fell back. Hull damage stays: swap in fresh heroes, or try again.'] };
+    },
+  });
+}
+async function openTrial() {
+  if (!X.squadUnits(state).length) { toast('Put at least one hero in your squad', true); return; }
+  const M = await battleModule(); if (!M) return;
+  const boss = Tr.bossOfDay(dayIndex(state.now));
+  M.openExpBattle({
+    ...battleCommon(() => void openTrial()),
+    battle: Tr.trialBattle(state), head: { label: 'Trial', name: boss.name, hue: boss.id === 'dreadnought' ? 200 : boss.id === 'angler' ? 280 : 175, seed: 97 },
+    score: true, canSkip: true, backLabel: 'Back to the Trial',
+    submit: async (taps) => {
+      const before = Tr.trial(state).chests.length;
+      const r = await exec('otrial', taps); render();
+      if (!r.ok) return { ok: false, reason: r.reason };
+      const o = Tr.trial(state), opened = Tr.THRESHOLDS.filter((t) => o.chests.includes(t.at)).slice(before);
+      void loadTrialBoard();
+      return { ok: true, won: true, title: `${fmtNum(Number(r.name))} damage`, lines: [`Today's best: ${fmtNum(o.best)}`, `${Tr.TRIAL_ATTEMPTS - o.attempts} attempts left today`], grants: opened.flatMap((t) => t.grants), grantsLabel: 'Damage chests' };
+    },
+  });
+}
+const shake = () => { document.body.classList.remove('sn-shake'); void document.body.offsetWidth; document.body.classList.add('sn-shake'); setTimeout(() => document.body.classList.remove('sn-shake'), 500); };
+
 const purchased = (r: { ok: boolean; reason?: string; name?: string }) => {
   if (r.reason === 'payment_cancelled') return false;
   if (r.reason === 'payment_pending') { toast('Payment pending: your pack arrives as soon as the store confirms it.'); return false; }
@@ -798,7 +896,8 @@ async function handleClick(ev: MouseEvent) {
     case 'xqclear': if (ui.modal?.kind === 'xsquad') { ui.modal.draft = ['', '', '', '', '']; ui.modal.pick = 0; } break;
     case 'xqsave': {
       if (ui.modal?.kind !== 'xsquad') break;
-      const r = await exec('xformation', ui.modal.draft);
+      const tg = ui.modal.target ?? 'exp';
+      const r = tg === 'exp' ? await exec('xformation', ui.modal.draft) : tg === 'dive' ? await exec('odivesquad', ui.modal.draft) : await exec('oarenasquad', tg, ui.modal.draft);
       if (r.ok) { ui.modal = null; toast('Squad saved'); } else toast(r.reason ?? 'Not saved', true);
       break;
     }
@@ -832,6 +931,62 @@ async function handleClick(ev: MouseEvent) {
     case 'xskill': result(await exec('xskill', v), 'Expedition skill trained'); break;
     case 'xforge': { const lvl = forgeLevel(X.exp(state).stage); result(await exec('xforge', v), `Forged a +${lvl} piece into the Armory`); break; }
     case 'xstrike': ui.storeCat = 'featured'; pressAct('tab', 'store'); break;
+    // ---- Trench Ops ----
+    case 'xmode': {
+      xpUi().mode = v as OpsMode; forgetPaneScroll();
+      if (v === 'arena') { void exec('oarenapay'); void loadArenaTargets(); }
+      if (v === 'trial') void loadTrialBoard();
+      break;
+    }
+    case 'goarena': ui.modal = null; ui.tab = 'expedition'; xpUi().mode = 'arena'; void exec('oarenapay'); void loadArenaTargets(); forgetPaneScroll(); break;
+    case 'oarenatab': opsUi().arenaTab = v as 'battle'; break;
+    case 'odivetab': opsUi().diveTab = v as 'run'; break;
+    case 'otrialtab': opsUi().trialTab = v as 'fight'; if (v !== 'fight') void loadTrialBoard(); break;
+    case 'osquad': {
+      const target = v as SquadTarget;
+      const draft = target === 'attack' ? Ar.attackSquad(state) : target === 'defense' ? Ar.defenseSquad(state) : Dv.dive(state)?.squad ?? X.formation(state);
+      ui.modal = { kind: 'xsquad', draft: [...draft], pick: null, g: X.exp(state).stage + 1, target };
+      break;
+    }
+    case 'oarenarefresh': { const r = await exec('oarenarefresh'); if (!r.ok) toast(r.reason ?? 'Recharging', true); else void loadArenaTargets(); break; }
+    case 'oarenapass': result(await exec('oarenapass'), 'Arena Sonar Pass: +1 challenge today'); break;
+    case 'oarenashop': { const it = Ar.ARENA_SHOP.find((x) => x.id === v); const r = await exec('oarenashop', v); if (r.ok && it) ui.modal = { kind: 'xreward', title: 'Arena Exchange', grants: it.grants }; else result(r); break; }
+    case 'oarenafight': await openArena(Number(v)); return;
+    case 'odivestart': result(await exec('odive'), 'The dive begins'); break;
+    case 'odivego': {
+      const run = Dv.dive(state), node = run && Dv.nodesOf(run).find((n) => n.id === v);
+      if (!node) break;
+      if (node.kind === 'vent' || node.kind === 'blackbox') { result(await exec('odivenode', v)); break; }
+      await openDive(v); return;
+    }
+    case 'odiverelic': result(await exec('odiverelic', v), `Relic taken: ${Dv.RELIC_BY_ID[v]?.name ?? ''}`); break;
+    case 'odivevent': result(await exec('odivevent', v, el.dataset.hero ?? ''), v === 'heal' ? 'The squad mends at the vent' : 'A fallen hero rejoins the dive'); break;
+    case 'odivebox': {
+      const r = await exec('odivebox', v);
+      if (!r.ok) { toast(r.reason ?? 'Not possible', true); break; }
+      toast(r.name === 'hurt' ? 'The vault was rigged: −15% hull to the squad' : r.name?.startsWith('pearls') ? '+8 Abyssal Pearls stripped from the hull' : `The vault held ${Dv.RELIC_BY_ID[r.name ?? '']?.name ?? 'a relic'}!`, r.name === 'hurt');
+      break;
+    }
+    case 'odiveabandon': if (confirm('Abandon this dive? Relics and progress are lost; a new dive can start at once.')) result(await exec('odiveabandon'), 'Dive abandoned'); break;
+    case 'odiveshop': { const it = Dv.DIVE_SHOP.find((x) => x.id === v); const r = await exec('odiveshop', v); if (r.ok && it) ui.modal = { kind: 'xreward', title: 'Dive Armory', grants: it.grants }; else result(r); break; }
+    case 'osonar': {
+      const i = Number(v), r = await exec('osonar', i);
+      if (!r.ok) { toast(r.reason ?? 'Not possible', true); break; }
+      opsUi().ping = i;
+      const [cell] = (r.name ?? '').split(':');
+      if (cell === 'mine') { shake(); toast('A mine! The blast cost an extra Sonar Charge', true); }
+      else if (cell === 'beacon') ui.modal = { kind: 'xreward', title: 'Master Beacon found', grants: So.BEACON_LOOT(So.sonar(state).depth), note: 'The next Sonar Depth is open.' };
+      else if (cell === 'cache') toast('A buried cache! Lift it with a Deep-Claw');
+      break;
+    }
+    case 'oclaw': { const i = Number(v), grants = So.cacheLoot(So.sonar(state).depth, i); const r = await exec('oclaw', i); if (r.ok) ui.modal = { kind: 'xreward', title: So.CACHE_NAMES[i % 4], grants }; else result(r); break; }
+    case 'odescend': result(await exec('odescend'), `Descending to Sonar Depth ${So.sonar(state).depth + 1}`); break;
+    case 'otrialfight': await openTrial(); return;
+    case 'oblitz': { const r = await exec('oblitz'); if (r.ok) { toast(`Quick Blitz: ${fmtNum(Number(r.name))} damage filed`); void loadTrialBoard(); } else result(r); break; }
+    case 'citrelay': { const r = await exec('citrelay', Number(v)); if (r.ok) toast(r.won ? 'Relay Tower taken!' : 'The tower held. Regroup and storm it again.', !r.won); else result(r); break; }
+    case 'citdecree': result(await exec('citdecree', v), 'Decree issued to the whole trench'); break;
+    case 'cittitle': { const who = el.dataset.who ?? 'player'; result(await exec('cittitle', v, who), 'Title appointed'); break; }
+    case 'citspoils': result(await exec('citspoils', v), 'Citadel Spoils Chest awarded'); break;
     case 'covjoin': result(await exec('covjoin', v), `Welcome to the Covenant!`); break;
     case 'covfound': { const r = await exec('covfound', ui.forms.covName, ui.forms.covTag); result(r, 'Covenant founded!'); if (r.ok) { ui.forms.covName = ''; ui.forms.covTag = ''; } break; }
     case 'covleave': if (confirm('Leave your Covenant? Doctrine bonuses stop applying.')) result(await exec('covleave'), 'You left the Covenant'); break;

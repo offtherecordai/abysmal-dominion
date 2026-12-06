@@ -9,7 +9,7 @@
  * player can switch between the two mid-fight and the server can replay exactly what happened from the list of taps.
  * Strictly cool colours: cyan, teal and violet on deep blue.
  */
-import { TICKS_PER_SECOND, MAX_TICKS, type StageDef } from '../data/expedition';
+import { TICKS_PER_SECOND, MAX_TICKS } from '../data/expedition';
 import { HERO_BY_ID } from '../data/heroes';
 import type { TroopClass } from '../data/troops';
 import type { BattleEvent, ExpBattle, Tap, Unit } from '../core/expsim';
@@ -21,19 +21,32 @@ import { CLASS_COLOR, RARITY_COLOR, TROOP_ART, heroShort } from './art';
 import { chips } from './common';
 import { esc, sprite } from './html';
 
+/** What the game decided, and what the result panel shows. */
+export interface BattleOutcome {
+  ok: boolean; won?: boolean; reason?: string;
+  /** Panel heading (default Victory / Defeat) and extra lines under it. */
+  title?: string; lines?: string[];
+  grants?: Grant[]; grantsLabel?: string;
+  /** Show the "Upgrade your squad" suggestions. */
+  hint?: boolean;
+  /** Label of a forward button (next stage, next node); no button when missing. */
+  next?: string;
+  /** Label of the retry button; false hides it. */
+  retry?: string | false;
+}
 export interface ExpBattleOpts {
   battle: ExpBattle;
-  stage: StageDef;
-  /** Skip is offered once the squad has 125% of the recommended power. */
+  head: { label: string; name: string; hue: number; seed: number };
+  /** Score attack: a live damage counter, and the timer is the goal. */
+  score?: boolean;
+  /** Skip is offered once the squad has 125% of the recommended power (and always in a score attack). */
   canSkip: boolean;
   /** The player chose Manual last time. */
   manual: boolean;
+  /** Label of the button that closes the result panel. */
+  backLabel?: string;
   /** Send the fight to the game (server or offline core) and get the decided result. */
-  submit(taps: Tap[]): Promise<{ ok: boolean; won?: boolean; first?: boolean; reason?: string }>;
-  rewards(first: boolean): Grant[];
-  /** After a loss: show the "Upgrade Squad" suggestions. */
-  hint(): boolean;
-  hasNext(): boolean;
+  submit(taps: Tap[], dealt: number): Promise<BattleOutcome>;
   next(): void;
   retry(): void;
   /** A button in the result panel that opens another screen (heroes, skills, store). */
@@ -63,7 +76,7 @@ export const expBattleOpen = () => !!open;
 
 export function openExpBattle(o: ExpBattleOpts) {
   open?.close();
-  const b = o.battle, st = o.stage;
+  const b = o.battle, st = o.head;
   let speed = Number(localStorage.getItem(SPEED_KEY)) === 2 ? 2 : 1;
   let auto = !o.manual;
   let skipping = false, ended = false, closed = false;
@@ -71,10 +84,10 @@ export function openExpBattle(o: ExpBattleOpts) {
   const root = document.createElement('div');
   root.className = 'xb';
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', `Expedition battle ${st.label}`);
+  root.setAttribute('aria-label', `Battle ${st.label}`);
   const allies = b.units.filter((u) => u.side === 'a');
   root.innerHTML = `<canvas class="xb-bg" aria-hidden="true"></canvas><canvas class="xb-cv" aria-hidden="true"></canvas>
-    <div class="xb-top"><div class="xb-title"><b>${esc(st.label)}</b><span>${esc(st.name)}</span></div><b class="xb-timer">1:30</b>
+    <div class="xb-top"><div class="xb-title"><b>${esc(st.label)}</b><span>${esc(st.name)}</span></div>${o.score ? '<b class="xb-score">0</b>' : ''}<b class="xb-timer">1:30</b>
       <div class="xb-ctrl"><button data-xb="speed" aria-label="Battle speed">${speed}x</button><button data-xb="auto" class="${auto ? 'on' : ''}">${auto ? 'Auto' : 'Manual'}</button>
         ${o.canSkip ? '<button data-xb="skip">Skip ⏭</button>' : ''}<button data-xb="exit" aria-label="Retreat">✕</button></div></div>
     <div class="xb-banner" aria-live="polite"></div>
@@ -96,7 +109,7 @@ export function openExpBattle(o: ExpBattleOpts) {
   function layout() {
     W = root.clientWidth; H = root.clientHeight; dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    paintSeabed(bg, W, H, 190 + (st.chapter * 23) % 80, st.chapter * 13 + 5);
+    paintSeabed(bg, W, H, st.hue, st.seed);
     const top0 = Math.min(110, H * 0.14), bottom = Math.min(130, H * 0.17);
     // On a tall phone the two lines would sit far apart: keep the field no taller than it is wide, centred.
     const room = H - top0 - bottom, ah = Math.min(room, W * 1.15), top = top0 + (room - ah) / 2;
@@ -299,6 +312,7 @@ export function openExpBattle(o: ExpBattleOpts) {
   // ---- HUD ----
   function hud() {
     const left = Math.max(0, Math.ceil((MAX_TICKS - b.tick) / TICKS_PER_SECOND));
+    if (o.score) $<HTMLElement>('.xb-score').textContent = fmtNum(Math.round(b.dealt));
     $<HTMLElement>('.xb-timer').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     for (const btn of heroBtns) {
       const u = b.units[Number(btn.dataset.v)];
@@ -344,35 +358,36 @@ export function openExpBattle(o: ExpBattleOpts) {
     if (ended) return;
     ended = true;
     const localWon = b.won;
-    banner(localWon ? 'STAGE CLEARED' : b.timeout ? 'OUT OF AIR' : 'THE SQUAD FELL BACK', localWon ? 'win' : 'loss');
+    banner(o.score ? `${fmtNum(Math.round(b.dealt))} DAMAGE` : localWon ? 'STAGE CLEARED' : b.timeout ? 'OUT OF AIR' : 'THE SQUAD FELL BACK', localWon ? 'win' : 'loss');
     const res = $<HTMLDivElement>('.xb-result');
     setTimeout(() => {
       if (closed) return;
       res.hidden = false;
       res.innerHTML = `<div class="xb-panel"><span class="btn-spin" aria-hidden="true"></span> Recording the dive…</div>`;
-      void o.submit(b.taps).then((r) => { if (!closed) showResult(r, localWon); });
+      void o.submit(b.taps, b.dealt).then((r) => { if (!closed) showResult(r, localWon); });
     }, skipping ? 150 : 1100 / speed);
   }
 
-  function showResult(r: { ok: boolean; won?: boolean; first?: boolean; reason?: string }, localWon: boolean) {
+  function showResult(r: BattleOutcome, localWon: boolean) {
     const res = $<HTMLDivElement>('.xb-result');
+    const back = esc(o.backLabel ?? 'Back');
     if (!r.ok) {
       res.innerHTML = `<div class="xb-panel loss"><h2>Not recorded</h2><p class="meta">${esc(r.reason ?? 'Try again in a moment.')}</p>
-        <div class="xb-acts"><button class="btn ghost" data-xb="close">Back to the road</button><button class="btn glow" data-xb="retry">Retry</button></div></div>`;
+        <div class="xb-acts"><button class="btn ghost" data-xb="close">${back}</button><button class="btn glow" data-xb="retry">Retry</button></div></div>`;
       return;
     }
     const won = !!r.won;
-    const grants = won ? o.rewards(!!r.first) : [];
-    const hint = !won && o.hint();
     const alive = allies.filter((u) => u.alive).length;
+    const lines = r.lines ?? (o.score ? [] : won ? [`${alive}/${allies.length} heroes standing · ${(b.tick / TICKS_PER_SECOND).toFixed(1)} s`] : [`${b.timeout ? 'Ninety seconds passed and the air ran out.' : 'The squad was pushed back.'}`]);
+    const retry = r.retry === false ? '' : `<button class="btn${r.next ? ' ghost' : ' glow'}" data-xb="retry">${esc(r.retry ?? (won ? 'Replay' : 'Retry'))}</button>`;
     res.innerHTML = `<div class="xb-panel ${won ? 'win' : 'loss'}">
-      <h2>${won ? 'Victory' : 'Defeat'}</h2><p class="xb-sub">${esc(st.label)} · ${esc(st.name)}</p>
-      ${won ? `<p class="meta">${alive}/${allies.length} heroes standing · ${(b.tick / TICKS_PER_SECOND).toFixed(1)} s</p>` : `<p class="meta">${b.timeout ? 'Ninety seconds passed and the air ran out.' : 'The squad was pushed back.'} Retries are free.</p>`}
-      ${won !== localWon ? '<p class="meta">The server\'s replay decided this result.</p>' : ''}
-      ${grants.length ? `<div class="meta">First clear</div>${chips(grants)}` : won ? '<p class="meta">Already cleared: replays give no rewards.</p>' : ''}
-      ${hint ? `<div class="xb-hint"><b>Upgrade your squad</b><p class="meta">This Leviathan has held twice. Grow stronger: every stage stays open.</p>
+      <h2>${esc(r.title ?? (won ? 'Victory' : 'Defeat'))}</h2><p class="xb-sub">${esc(st.label)} · ${esc(st.name)}</p>
+      ${lines.map((l) => `<p class="meta">${esc(l)}</p>`).join('')}
+      ${!o.score && won !== localWon ? '<p class="meta">The server\'s replay decided this result.</p>' : ''}
+      ${r.grants?.length ? `<div class="meta">${esc(r.grantsLabel ?? 'Rewards')}</div>${chips(r.grants)}` : ''}
+      ${r.hint ? `<div class="xb-hint"><b>Upgrade your squad</b><p class="meta">This one has held twice. Grow stronger: nothing is ever locked.</p>
         <div class="xb-acts"><button class="btn sm" data-xb="go" data-act="tab" data-v="heroes">Level heroes &amp; gear</button><button class="btn sm ghost" data-xb="go" data-act="xpanel" data-v="skills">Expedition skills</button><button class="btn sm ghost" data-xb="go" data-act="xstrike" data-v="">Trench Strike Bundle</button></div></div>` : ''}
-      <div class="xb-acts"><button class="btn ghost" data-xb="close">Back to the road</button>${won && r.first && o.hasNext() ? '<button class="btn glow" data-xb="next">Next stage ▸</button>' : `<button class="btn glow" data-xb="retry">${won ? 'Replay' : 'Retry'}</button>`}</div></div>`;
+      <div class="xb-acts"><button class="btn ghost" data-xb="close">${back}</button>${retry}${r.next ? `<button class="btn glow" data-xb="next">${esc(r.next)}</button>` : ''}</div></div>`;
   }
 
   function close() {

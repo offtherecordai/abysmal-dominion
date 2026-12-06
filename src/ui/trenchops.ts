@@ -1,0 +1,229 @@
+/**
+ * Trench Ops: the hub of solo and asynchronous modes inside the Expedition tab (the Stage Road, the Abyssal Arena,
+ * the Deep-Core Dive, Sonar Salvage, the Leviathan Trial, and a door to the Sunken Citadel), and each mode's screen.
+ * Battles open in ui/expbattle.ts; the rules live in core/ops.
+ */
+import { HERO_BY_ID } from '../data/heroes';
+import { chapterName, chapterOf, stageDef } from '../data/expedition';
+import * as X from '../core/expedition';
+import * as Ar from '../core/ops/arena';
+import * as Dv from '../core/ops/rogueliteDive';
+import * as So from '../core/ops/sonarSalvage';
+import * as Tr from '../core/ops/leviathanTrial';
+import { ops } from '../core/ops/state';
+import { battleWindow, citadelOf } from '../core/citadel';
+import { fmtNum, fmtTime } from '../core/format';
+import { DAY, dayIndex, type GameState } from '../core/state';
+import { RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
+import { chips } from './common';
+import { CRY, esc, sprite } from './html';
+import { squadStrip } from './expedition';
+
+export type OpsMode = 'hub' | 'road' | 'arena' | 'dive' | 'sonar' | 'trial';
+export interface TrialBoardView { day: number; solo: { rank: number; name: string; tag: string; score: number; you: boolean }[]; covenants: { rank: number; tag: string; total: number; you: boolean }[]; you: { rank: number; score: number } | null }
+export interface OpsUi {
+  arenaTab: 'battle' | 'shop' | 'ranks';
+  /** Real commanders from the game server (null: not asked yet, or offline). */
+  real: Ar.ArenaOpponent[] | null;
+  diveTab: 'run' | 'armory';
+  trialTab: 'fight' | 'solo' | 'covenant';
+  board: TrialBoardView | null;
+  /** The last Sonar pulse, for the ring animation. */
+  ping: number | null;
+}
+export const newOpsUi = (): OpsUi => ({ arenaTab: 'battle', real: null, diveTab: 'run', trialTab: 'fight', board: null, ping: null });
+
+const untilUtcMidnight = (now: number) => fmtTime(((dayIndex(now) + 1) * DAY - now) / 1000);
+const head = (title: string, sub: string, back = 'xmode', backV = 'hub') => `<header class="ex-head"><button class="hs2-back" data-act="${back}" data-v="${backV}" aria-label="Back">«</button>
+  <div class="grow"><h2>${title}</h2><p class="sub">${sub}</p></div></header>`;
+const tabs = (act: string, cur: string, list: [string, string][]) => `<nav class="xt-row">${list.map(([k, n]) => `<button class="xt${cur === k ? ' on' : ''}" data-act="${act}" data-v="${k}">${n}</button>`).join('')}</nav>`;
+
+// ---------------- Hub ----------------
+export function hubScreen(s: GameState, back: string): string {
+  const e = X.exp(s), next = e.stage + 1, sal = X.salvage(s);
+  const left = Ar.attemptsLeft(s), tier = Ar.TIERS[Ar.tierOf(s.arena.rating)];
+  const run = Dv.dive(s), cycleEnd = (Dv.diveCycle(s.now) + 1) * Dv.CYCLE_MS;
+  const so = So.sonar(s), tr = Tr.trial(s), boss = Tr.bossOfDay(dayIndex(s.now));
+  const w = battleWindow(s), c = citadelOf(s);
+  const card = (mode: string, cls: string, art: string, title: string, line: string, badge = '', act = 'xmode') =>
+    `<button class="to-card ${cls}" data-act="${act}" data-v="${mode}"><span class="to-art" style="background-image:url('${sprite(art)}')"></span>
+      <span class="to-txt"><b>${title}</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}</button>`;
+  const cit = w.active && c.live ? `Battle under way · ${fmtTime((Math.min(w.endAt, c.live.endAt) - s.now) / 1000)} left` : `${w.phase === 'muster' ? 'Muster' : 'Next battle'} in ${fmtTime((w.startAt - s.now) / 1000)}`;
+  return `<section class="ex-screen to-screen">
+    ${head('Trench Ops', 'Solo dives, ranked duels and the deep salvage grounds', 'tab', back)}
+    <div class="ex-body to-grid">
+      ${card('road', 'k-road', 'boss_maw_cluster', 'Abyssal Expedition', `Next ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))}`, sal.full ? 'Pod full' : sal.minutes >= 60 ? 'Salvage' : '')}
+      ${card('arena', 'k-arena', 'guardian_colossus', 'Abyssal Arena', `${tier.name} · ${fmtNum(s.arena.rating)} rating · ${left} challenge${left === 1 ? '' : 's'} left`, left ? `${left}` : '')}
+      ${card('dive', 'k-dive', 'beast_angler', 'Deep-Core Dive', run ? (run.done ? 'Dive complete · resets in ' : `Floor ${run.floor} of ${Dv.FLOORS} · resets in `) + fmtTime((cycleEnd - s.now) / 1000) : `Three floors, twelve nodes each · resets in ${fmtTime((cycleEnd - s.now) / 1000)}`, run && !run.done ? 'Live' : !run ? 'New' : '')}
+      ${card('sonar', 'k-sonar', 'boss_carrion_crab', 'Sonar Salvage', `Depth ${so.depth} · ${so.charges} charge${so.charges === 1 ? '' : 's'} · ${so.claws} Deep-Claw${so.claws === 1 ? '' : 's'}`, so.charges ? `${so.charges}` : '')}
+      ${card('trial', 'k-trial', boss.sprite, 'Leviathan Trial', `${esc(boss.name)} · best ${fmtNum(tr.best)}`, Tr.TRIAL_ATTEMPTS - tr.attempts ? `${Tr.TRIAL_ATTEMPTS - tr.attempts}` : '')}
+      ${card('', 'k-citadel', 'guardian_colossus', 'The Sunken Citadel', cit, w.active && c.live ? 'Live' : '', 'gocitadel')}
+    </div>
+    <p class="meta to-foot">Daily counters reset at 00:00 UTC · ${untilUtcMidnight(s.now)}</p></section>`;
+}
+
+// ---------------- Abyssal Arena ----------------
+/** The three opponents on screen: real commanders first, simulated challengers fill the rest. */
+export function arenaList(s: GameState, ou: OpsUi): Ar.ArenaOpponent[] {
+  const real = (ou.real ?? []).slice(0, 3), bots = Ar.botOpponents(s);
+  return [...real, ...bots.slice(0, 3 - real.length)];
+}
+function opponentRow(o: Ar.ArenaOpponent, i: number, can: boolean): string {
+  const lead = o.front[0] ?? o.units[0]?.id;
+  const ava = lead && HERO_BY_ID[lead] ? heroPortrait(lead, 'ar-ava') : '<span class="ar-ava"></span>';
+  const front = o.front.map((id) => (HERO_BY_ID[id] ? `<span class="ar-front" style="--rc:${RARITY_COLOR[HERO_BY_ID[id].rarity]}">${heroPortrait(id, 'ar-fimg')}${classIcon(HERO_BY_ID[id].specialty)}</span>` : '')).join('');
+  return `<div class="ar-opp${o.real ? ' real' : ''}">${ava}
+    <span class="grow"><b>${o.tag ? `<i class="ar-tag">[${esc(o.tag)}]</i> ` : ''}${esc(o.name)}</b><small>${fmtNum(o.rating)} rating · ${esc(Ar.TIERS[Ar.tierOf(o.rating)].name)} · power ${fmtNum(o.power)}${o.real ? '' : ' · sim'}</small><span class="ar-fronts">${front}</span></span>
+    <button class="btn glow sm" data-act="oarenafight" data-v="${i}" ${can ? '' : 'disabled'}>Challenge</button></div>`;
+}
+function arenaBattleTab(s: GameState, ou: OpsUi): string {
+  const o = ops(s).arena, left = Ar.attemptsLeft(s), wait = Math.max(0, o.refreshAt - s.now);
+  const passN = o.passes.day === dayIndex(s.now) ? o.passes.n : 0, passCost = Ar.PASS_GEMS[passN];
+  const list = arenaList(s, ou);
+  return `<section class="ex-card ar-squads">
+      <div class="row"><h3>Attack squad</h3><button class="btn sm ghost" data-act="osquad" data-v="attack">Edit</button></div>${squadStrip(s, Ar.attackSquad(s), 'osquad" data-v="attack')}
+      <div class="row"><h3>Defense squad</h3><button class="btn sm ghost" data-act="osquad" data-v="defense">Edit</button></div>${squadStrip(s, Ar.defenseSquad(s), 'osquad" data-v="defense')}
+      <p class="meta">Other commanders fight your defense squad while you are away. An empty attack squad uses your Expedition squad.</p></section>
+    <section class="ex-card ar-list">
+      <div class="row"><h3>Opponents</h3><button class="btn sm" data-act="oarenarefresh" ${wait ? 'disabled' : ''}>${wait ? `Sonar ${Math.ceil(wait / 1000)}s` : '⟳ Refresh'}</button></div>
+      ${list.map((x, i) => opponentRow(x, i, left > 0)).join('')}
+      <div class="row ar-left"><span>Challenges left today <b>${left}</b> <small class="meta">(${Ar.ARENA_DAILY} free · reset in ${untilUtcMidnight(s.now)})</small></span>
+        ${passCost !== undefined ? `<button class="btn sm ghost" data-act="oarenapass">+1 Sonar Pass · ${CRY}${passCost}</button>` : '<small class="meta">No more passes today</small>'}</div></section>`;
+}
+function arenaShopTab(s: GameState): string {
+  const o = ops(s).arena, week = Math.floor((s.now + 3 * DAY) / (7 * DAY)), bought = o.shop.week === week ? o.shop.bought : {};
+  return `<section class="ex-card"><div class="row"><h3>Arena Exchange</h3><span class="meta"><b>${fmtNum(o.tokens)}</b> Arena Tokens</span></div>
+    <p class="meta">Stock refills every Monday at 00:00 UTC.</p>
+    ${Ar.ARENA_SHOP.map((it) => { const n = bought[it.id] ?? 0, out = n >= it.limit; return `<div class="ar-shop"><span class="grow"><b>${esc(it.name)}</b><small>${n}/${it.limit} this week</small></span><button class="btn sm" data-act="oarenashop" data-v="${it.id}" ${out || o.tokens < it.cost ? 'disabled' : ''}>${out ? 'Sold out' : `${fmtNum(it.cost)} tokens`}</button></div>`; }).join('')}</section>`;
+}
+function arenaRanksTab(s: GameState): string {
+  const cur = Ar.tierOf(s.arena.rating);
+  return `<section class="ex-card"><div class="row"><h3>Rank tiers</h3></div>
+    <p class="meta">Daily rank payout: Arena Tokens and Crystals for the tier you hold at 00:00 UTC. Weekly season chest: your best tier of the week, every Monday.</p>
+    ${Ar.TIERS.map((t, i) => `<div class="ar-tier${i === cur ? ' on' : ''}"><span class="ar-tn">${i + 1}</span><span class="grow"><b>${esc(t.name)}</b><small>${t.from ? `${fmtNum(t.from)}+ rating` : 'Starting tier'} · ${t.tokens} tokens a win · daily ${Ar.DAILY_TOKENS(i)} tokens</small>${chips([...t.daily, ...t.week])}</span></div>`).join('')}</section>`;
+}
+export function arenaScreen(s: GameState, ou: OpsUi): string {
+  const t = Ar.tierOf(s.arena.rating), tier = Ar.TIERS[t], nextT = Ar.TIERS[t + 1];
+  const pct = nextT ? Math.max(0, Math.min(100, ((s.arena.rating - tier.from) / (nextT.from - tier.from)) * 100)) : 100;
+  const body = ou.arenaTab === 'shop' ? arenaShopTab(s) : ou.arenaTab === 'ranks' ? arenaRanksTab(s) : arenaBattleTab(s, ou);
+  return `<section class="ex-screen to-screen">${head('Abyssal Arena', `${esc(tier.name)} · ${fmtNum(s.arena.rating)} rating · ${fmtNum(ops(s).arena.tokens)} Arena Tokens`)}
+    <div class="ar-rank"><b>${esc(tier.name)}</b><span class="ar-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${nextT ? `${fmtNum(nextT.from - s.arena.rating)} to ${esc(nextT.name)}` : 'The highest tier'}</small></div>
+    ${tabs('oarenatab', ou.arenaTab, [['battle', 'Battle'], ['shop', 'Exchange'], ['ranks', 'Ranks']])}
+    <div class="ex-body">${body}</div></section>`;
+}
+
+// ---------------- Deep-Core Dive ----------------
+const RELIC_COLOR: Record<Dv.RelicRarity, string> = { blue: '#38bdf8', purple: '#a78bfa', gold: '#d8b76a' };
+const NODE_ICON: Record<Dv.NodeKind, string> = { skirmish: '⚔', elite: '✦', vent: '♨', blackbox: '▣', boss: '♛' };
+const NODE_NAME: Record<Dv.NodeKind, string> = { skirmish: 'Skirmish', elite: 'Elite', vent: 'Thermal Vent', blackbox: 'Sunken Blackbox', boss: 'Floor Guardian' };
+const relicChip = (id: string) => { const r = Dv.RELIC_BY_ID[id]; return r ? `<span class="dv-relic" style="--rc:${RELIC_COLOR[r.rarity]}" title="${esc(r.text)}"><b>${esc(r.name)}</b></span>` : ''; };
+function diveMap(run: NonNullable<ReturnType<typeof Dv.dive>>): string {
+  const nodes = Dv.nodesOf(run), open = new Set(Dv.openNodes(run).map((n) => n.id)), cur = Dv.currentNode(run);
+  const blocked = !!(run.draft || run.event || run.done);
+  const rows = Dv.LAYERS.map((_, layer) => `<div class="dv-row">${nodes.filter((n) => n.layer === layer).map((n) => {
+    const st = run.path.includes(n.id) ? (cur?.id === n.id ? 'cur' : 'done') : open.has(n.id) && !blocked ? 'open' : 'lock';
+    const nxt = cur && cur.next.includes(n.id) ? ' next' : '';
+    return `<button class="dv-node k-${n.kind} ${st}${nxt}" ${st === 'open' ? `data-act="odivego" data-v="${n.id}"` : 'disabled'} title="${NODE_NAME[n.kind]}"><span>${NODE_ICON[n.kind]}</span><small>${NODE_NAME[n.kind]}</small></button>`;
+  }).join('')}</div>`).join('');
+  return `<div class="dv-map">${rows}</div>`;
+}
+function diveHeroes(run: NonNullable<ReturnType<typeof Dv.dive>>): string {
+  return `<div class="dv-heroes">${run.squad.map((id) => {
+    if (!id) return '<span class="dv-h empty"></span>';
+    const h = run.heroes[id] ?? { hp: 1, energy: 0 }, dead = h.hp <= 0;
+    return `<span class="dv-h${dead ? ' dead' : ''}" style="--rc:${RARITY_COLOR[HERO_BY_ID[id].rarity]}">${heroPortrait(id, 'dv-img')}<small>${esc(heroShort(id))}</small>
+      <i class="dv-hp"><u style="width:${Math.round(h.hp * 100)}%"></u></i><i class="dv-en"><u style="width:${Math.round(h.energy)}%"></u></i>${dead ? '<em>Fallen</em>' : ''}</span>`;
+  }).join('')}</div>`;
+}
+function diveChoice(run: NonNullable<ReturnType<typeof Dv.dive>>): string {
+  if (run.done) return `<section class="ex-card dv-choice"><h3>The core is breached</h3><p class="meta">All ${Dv.FLOORS} floors cleared. A new dive opens when the trench resets.</p></section>`;
+  if (run.draft) return `<section class="ex-card dv-choice"><h3>Choose a relic</h3><p class="meta">Relics stack for the rest of this dive.</p><div class="dv-draft">${run.draft.map((id) => {
+    const r = Dv.RELIC_BY_ID[id];
+    return `<button class="dv-card" style="--rc:${RELIC_COLOR[r.rarity]}" data-act="odiverelic" data-v="${id}"><em>${r.rarity}</em><b>${esc(r.name)}</b><small>${esc(r.text)}</small></button>`;
+  }).join('')}</div></section>`;
+  if (run.event) return `<section class="ex-card dv-choice"><h3>Sunken Blackbox</h3><p class="meta">A flight recorder wedged in the silt, still humming. Its vault could hold anything.</p>
+    <div class="xc-acts"><button class="btn glow" data-act="odivebox" data-v="vault">Crack the vault<small>60%: a gold relic · else −15% hull to the squad</small></button><button class="btn" data-act="odivebox" data-v="strip">Strip the hull<small>+8 Abyssal Pearls, no risk</small></button></div></section>`;
+  const cur = Dv.currentNode(run);
+  if (cur?.kind === 'vent' && run.vented !== cur.id) {
+    const fallen = Object.entries(run.heroes).filter(([, h]) => h.hp <= 0).map(([id]) => id);
+    return `<section class="ex-card dv-choice"><h3>Thermal Vent</h3><p class="meta">Warm water pours from the crust. Rest here once.</p>
+      <div class="xc-acts"><button class="btn glow" data-act="odivevent" data-v="heal">Mend<small>+50% hull and +50 energy to every living hero</small></button>
+      ${fallen.map((id) => `<button class="btn" data-act="odivevent" data-v="revive" data-hero="${id}">Revive ${esc(heroShort(id))}<small>Back at 40% hull</small></button>`).join('')}</div></section>`;
+  }
+  return '';
+}
+export function diveScreen(s: GameState, ou: OpsUi): string {
+  const d = ops(s).dive, run = Dv.dive(s), end = (Dv.diveCycle(s.now) + 1) * Dv.CYCLE_MS;
+  const sub = `${fmtNum(d.pearls)} Abyssal Pearls · resets in ${fmtTime((end - s.now) / 1000)}`;
+  let body: string;
+  if (ou.diveTab === 'armory') {
+    const bought = d.shop.cycle === Dv.diveCycle(s.now) ? d.shop.bought : {};
+    body = `<section class="ex-card"><div class="row"><h3>Dive Armory</h3><span class="meta"><b>${fmtNum(d.pearls)}</b> Abyssal Pearls</span></div><p class="meta">Stock refills with every new dive.</p>
+      ${Dv.DIVE_SHOP.map((it) => { const n = bought[it.id] ?? 0, out = n >= it.limit; return `<div class="ar-shop"><span class="grow"><b>${esc(it.name)}</b><small>${n}/${it.limit} this dive</small></span><button class="btn sm" data-act="odiveshop" data-v="${it.id}" ${out || d.pearls < it.cost ? 'disabled' : ''}>${out ? 'Sold out' : `${it.cost} pearls`}</button></div>`; }).join('')}</section>`;
+  } else if (!run) {
+    body = `<section class="ex-card dv-intro"><h3>Descend to the Deep Core</h3>
+      <p class="meta">Three floors of twelve branching nodes. Hull and energy carry from fight to fight, fallen heroes stay down until a Thermal Vent, and every win drafts one of three stacking relics. Floor Guardians pay Crystals and manuals; every fight pays Abyssal Pearls for the Armory.</p>
+      <p class="meta">Best: ${d.best ? `floor ${d.best}` : 'no floor cleared yet'}.</p>
+      <div class="xc-acts"><button class="btn ghost" data-act="xsquad">Squad</button><button class="btn glow" data-act="odivestart" ${X.squadUnits(s).length ? '' : 'disabled'}>Begin the dive</button></div></section>`;
+  } else {
+    body = `${diveChoice(run)}
+      <section class="ex-card"><div class="row"><h3>Floor ${run.floor} of ${Dv.FLOORS}</h3><button class="btn sm ghost" data-act="osquad" data-v="dive" ${run.done ? 'disabled' : ''}>Swap heroes</button></div>
+      ${diveHeroes(run)}${diveMap(run)}</section>
+      <section class="ex-card"><div class="row"><h3>Relics</h3><span class="meta">${run.relics.length}</span></div><div class="dv-relics">${run.relics.map(relicChip).join('') || '<small class="meta">None yet: win a fight to draft one.</small>'}</div>
+      <div class="xc-acts"><button class="btn sm ghost danger" data-act="odiveabandon">Abandon dive</button></div></section>`;
+  }
+  return `<section class="ex-screen to-screen">${head('Deep-Core Dive', sub)}${tabs('odivetab', ou.diveTab, [['run', 'The Dive'], ['armory', 'Dive Armory']])}<div class="ex-body">${body}</div></section>`;
+}
+
+// ---------------- Sonar Salvage ----------------
+export function sonarScreen(s: GameState, ou: OpsUi): string {
+  const o = So.sonar(s), cells = So.cellsOf(s);
+  const grid = cells.map((c, i) => {
+    if (!o.revealed.includes(i)) return `<button class="sn-cell fog" data-act="osonar" data-v="${i}" ${o.charges ? '' : 'disabled'} aria-label="Pulse tile ${i + 1}"></button>`;
+    const ring = So.ringOf(cells, i), ping = ou.ping === i ? ' ping' : '';
+    const inner = c === 'mine' ? '<b class="sn-mine">✸</b>' : c === 'beacon' ? '<b class="sn-beacon">◎</b>'
+      : c === 'cache' ? (o.taken.includes(i) ? '<b class="sn-taken">✓</b>' : `<button class="sn-claw" data-act="oclaw" data-v="${i}" ${o.claws ? '' : 'disabled'}>Claw</button>`) : '';
+    return `<div class="sn-cell r-${ring} k-${c}${ping}">${inner}</div>`;
+  }).join('');
+  const share = Math.round(So.clearedShare(o) * 100);
+  return `<section class="ex-screen to-screen">${head('Sonar Salvage', `Depth ${o.depth} · ${o.charges} Sonar Charge${o.charges === 1 ? '' : 's'} · ${o.claws} Deep-Claw${o.claws === 1 ? '' : 's'} · refills in ${untilUtcMidnight(s.now)}`)}
+    <div class="ex-body"><section class="ex-card sn-wrap">
+      <div class="sn-grid">${grid}</div>
+      <div class="sn-legend"><span class="r-teal">Empty seabed nearby</span><span class="r-purple">Cache or beacon nearby</span><span class="r-red">Mine or vent nearby</span></div>
+      <p class="meta">Each pulse clears a tile and rings it by its eight neighbours. A mine costs an extra charge. Lift caches with a Deep-Claw: ${So.CACHE_NAMES.join(', ')}.</p>
+      <div class="row"><span>Seabed cleared <b>${share}%</b> · Master Beacon ${o.beacon ? '<b class="ok">found</b>' : 'hidden'}</span>
+        <button class="btn sm glow" data-act="odescend" ${So.canDescend(o) ? '' : 'disabled'}>Descend to depth ${o.depth + 1}</button></div>
+      ${So.canDescend(o) ? '' : `<small class="meta">Find the Master Beacon or clear ${Math.round(So.CLEAR_TO_DESCEND * 100)}% to descend.</small>`}
+    </section></div></section>`;
+}
+
+// ---------------- Leviathan Trial ----------------
+export function trialScreen(s: GameState, ou: OpsUi): string {
+  const o = Tr.trial(s), boss = Tr.bossOfDay(dayIndex(s.now)), left = Tr.TRIAL_ATTEMPTS - o.attempts;
+  const next = Tr.THRESHOLDS.find((t) => o.best < t.at);
+  const board = ou.board;
+  let body: string;
+  if (ou.trialTab === 'solo' || ou.trialTab === 'covenant') {
+    const rows = !board ? '<p class="meta">Connect to the game server to see today\'s boards.</p>'
+      : ou.trialTab === 'solo' ? (board.solo.length ? board.solo.map((r) => `<div class="lb-row${r.you ? ' you' : ''}"><b>#${r.rank}</b><span class="grow">${r.tag ? `[${esc(r.tag)}] ` : ''}${esc(r.name)}</span><em>${fmtNum(r.score)}</em></div>`).join('') : '<p class="meta">Nobody has scored yet today.</p>')
+        : (board.covenants.length ? board.covenants.map((r) => `<div class="lb-row${r.you ? ' you' : ''}"><b>#${r.rank}</b><span class="grow">[${esc(r.tag || '???')}]</span><em>${fmtNum(r.total)}</em></div>`).join('') : '<p class="meta">No Covenant has scored yet today.</p>');
+    const table = ou.trialTab === 'solo' ? Tr.SOLO_PAYOUT : Tr.COVENANT_PAYOUT;
+    body = `<section class="ex-card"><div class="row"><h3>${ou.trialTab === 'solo' ? 'Commanders' : 'Covenants'} · today</h3>${board?.you ? `<span class="meta">You: #${board.you.rank} · ${fmtNum(board.you.score)}</span>` : ''}</div>${rows}</section>
+      <section class="ex-card"><h3>Daily payout (by mail after 00:00 UTC)</h3>${table.map((t, i) => `<div class="ar-shop"><span class="grow"><b>${t.upTo === Infinity ? 'Every other score' : i === 0 ? '#1' : `Top ${t.upTo}`}</b></span>${chips(t.grants)}</div>`).join('')}
+      ${ou.trialTab === 'covenant' ? '<p class="meta">A Covenant scores the sum of its members\' best runs.</p>' : ''}</section>`;
+  } else {
+    body = `<section class="ex-card tr-boss k-${boss.id}"><img class="tr-art" src="${sprite(boss.sprite)}" alt="" draggable="false">
+        <div class="tr-txt"><small>Today's Leviathan · ${esc(boss.title)}</small><h3>${esc(boss.name)}</h3><p class="meta"><b>Mechanic:</b> ${esc(boss.mechanic)}</p><p class="meta"><b>Counter:</b> ${esc(boss.counter)}</p></div></section>
+      <section class="ex-card"><div class="ex-vs"><span><small>Today's best</small><b>${fmtNum(o.best)}</b></span><i>·</i><span><small>Attempts left</small><b>${left} / ${Tr.TRIAL_ATTEMPTS}</b></span></div>
+        <p class="meta">The Leviathan cannot die. Deal all the damage you can in 90 seconds.</p>
+        <div class="xc-acts"><button class="btn ghost" data-act="xsquad">Squad</button>
+          <button class="btn glow" data-act="otrialfight" ${left > 0 && X.squadUnits(s).length ? '' : 'disabled'}>⚔ Fight</button>
+          <button class="btn" data-act="oblitz" ${left > 0 && o.manual && o.best > 0 ? '' : 'disabled'} title="Records 95% of today's best">⏭ Quick Blitz ${o.best ? fmtNum(Math.floor(o.best * Tr.BLITZ_SHARE)) : ''}</button></div>
+        ${o.manual ? '' : '<small class="meta">Quick Blitz opens after one fought run today.</small>'}</section>
+      <section class="ex-card"><div class="row"><h3>Damage chests</h3>${next ? `<span class="meta">Next at ${fmtNum(next.at)}</span>` : '<span class="meta">All open</span>'}</div>
+        ${Tr.THRESHOLDS.map((t) => `<div class="ar-shop${o.chests.includes(t.at) ? ' done' : ''}"><span class="grow"><b>${fmtNum(t.at)}</b><small>${o.chests.includes(t.at) ? 'Opened' : 'Locked'}</small></span>${chips(t.grants)}</div>`).join('')}</section>
+      ${o.history.length ? `<section class="ex-card"><h3>Recent days</h3>${o.history.slice(0, 5).map((h) => `<div class="lb-row"><span class="grow">${esc(Tr.bossOfDay(h.day).name)}</span><em>${fmtNum(h.best)}</em></div>`).join('')}</section>` : ''}`;
+  }
+  return `<section class="ex-screen to-screen">${head('Leviathan Trial', `${esc(boss.name)} · rotates in ${untilUtcMidnight(s.now)}`)}
+    ${tabs('otrialtab', ou.trialTab, [['fight', 'Fight'], ['solo', 'Solo board'], ['covenant', 'Covenant board']])}<div class="ex-body">${body}</div></section>`;
+}
