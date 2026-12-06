@@ -43,6 +43,7 @@ import * as Dv from './core/ops/rogueliteDive';
 import * as So from './core/ops/sonarSalvage';
 import * as Tr from './core/ops/leviathanTrial';
 import { fmtCompact, fmtNum, fmtTime } from './core/format';
+import { RESOURCES, type ResourceId } from './data/resources';
 import { isRecruited, starUpCost } from './core/heroes';
 import * as P from './core/progress';
 import * as G from './core/veil';
@@ -1093,7 +1094,7 @@ async function handleClick(ev: MouseEvent) {
         if (!res.result.ok) { toast(res.result.reason ?? 'Not possible', true); break; }
       } else { const r = await exec('vaultpulse', v); if (!r.ok) { toast(r.reason ?? 'Not possible', true); break; } }
       if (vu.view?.id === v) vu.view.pinged = true;
-      toast(`Sonar Pulse sent: you both receive ${Object.entries(Vt.PULSE_GIFT).map(([k, n]) => `${n} ${k}`).join(' and ')}`);
+      toast(`Sonar Pulse sent: you both receive ${Object.entries(Vt.PULSE_GIFT).map(([k, n]) => `${fmtNum(n ?? 0)} ${RESOURCES[k as ResourceId].short}`).join(' and ')}`);
       break;
     }
     // ---- Commander Pressure Rig ----
