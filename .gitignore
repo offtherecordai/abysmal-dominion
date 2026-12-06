@@ -10,3 +10,4 @@ dist-qa/
 
 # full-resolution verification captures (regenerated locally)
 docs/screenshots/
+dist-app

@@ -6,12 +6,13 @@ import { CATALOG, SKU_BY_ID, type Grant, type Sku } from './catalog';
 import { paidRandomAllowed } from './compliance';
 import { AcceptAllValidator, MockPaymentProvider, type PaymentProvider, type ReceiptValidator } from './payments';
 import { VIP_POINTS_PER_USD, vipLevel } from './vip';
+import { storeProductId } from './storeids';
 
 export type StoreEvent =
   | { type: 'purchase_start'; sku: string } | { type: 'purchase_success'; sku: string; usd: number; receiptId: string }
   | { type: 'purchase_fail'; sku: string; reason: string } | { type: 'offer_shown'; offer: string; trigger: string; usd: number };
 
-export type FailReason = 'unknown_sku' | 'limit_reached' | 'insufficient_gems' | 'payment_failed' | 'invalid_receipt' | 'locked' | 'spend_cap' | 'region_restricted' | 'expired' | 'requires_payment';
+export type FailReason = 'unknown_sku' | 'limit_reached' | 'insufficient_gems' | 'payment_failed' | 'payment_cancelled' | 'payment_pending' | 'store_unavailable' | 'invalid_receipt' | 'locked' | 'spend_cap' | 'region_restricted' | 'expired' | 'requires_payment';
 export type PurchaseOutcome = { ok: true; name: string } | { ok: false; reason: FailReason };
 
 export function purchasesRemaining(s: GameState, sku: Sku): number {
@@ -111,11 +112,19 @@ export function deliverPaid(s: GameState, plan: PaidPlan, receiptId: string, pro
 
 export class StoreService {
   private listeners: ((e: StoreEvent) => void)[] = [];
-  constructor(private readonly provider: PaymentProvider = new MockPaymentProvider(), private readonly validator: ReceiptValidator = new AcceptAllValidator()) {}
+  constructor(private provider: PaymentProvider = new MockPaymentProvider(), private readonly validator: ReceiptValidator = new AcceptAllValidator()) {}
+  /** The apps swap in the App Store / Google Play provider once the store plugin has loaded. */
+  useProvider(p: PaymentProvider) { this.provider = p; }
   onEvent(fn: (e: StoreEvent) => void) { this.listeners.push(fn); return () => { this.listeners = this.listeners.filter((l) => l !== fn); }; }
   emit(e: StoreEvent) { for (const l of this.listeners) l(e); }
   get providerId() { return this.provider.id; }
   displayPrice(sku: Sku) { return sku.price.kind === 'free' ? 'FREE' : this.provider.displayPrice(sku); }
+  /** Price label for a personalised offer: the store's local price for its price tier when there is one. */
+  offerPrice(usd: number) { return this.provider.priceFor?.(storeProductId({ id: 'offer:', usd }), usd) ?? `$${usd.toFixed(2)}`; }
+  /** What the game server should check for a payment made by chargeOnly. */
+  receiptFor(receiptId: string) { return this.provider.receiptFor?.(receiptId) ?? receiptId; }
+  /** Report the server's answer so the platform transaction can be closed. */
+  settle(receiptId: string, res: { ok: boolean; reason?: string }) { return this.provider.settle?.(receiptId, res) ?? Promise.resolve(); }
   listOffers(s: GameState) { return CATALOG.filter((x) => skuVisible(s, x)); }
 
   /** Charge the platform for a real-money SKU or offer and return the receipt, without delivering (server mode delivers). */
@@ -125,7 +134,10 @@ export class StoreService {
     if (minorSpendCapHit(s, plan.usd)) return this.fail(ref, 'spend_cap') as { ok: false; reason: FailReason };
     const pseudo = { sku: plan.id, name: plan.name, category: 'offers', description: '', price: { kind: 'real', usd: plan.usd }, grants: plan.grants } as Sku;
     const r = await this.provider.charge(pseudo);
-    if (!r.ok || !r.receiptId) return this.fail(ref, 'payment_failed') as { ok: false; reason: FailReason };
+    if (!r.ok || !r.receiptId) {
+      const why: FailReason = r.error === 'cancelled' ? 'payment_cancelled' : r.error === 'pending' ? 'payment_pending' : r.error === 'unavailable' ? 'store_unavailable' : 'payment_failed';
+      return this.fail(ref, why) as { ok: false; reason: FailReason };
+    }
     return { ok: true, receiptId: r.receiptId };
   }
 

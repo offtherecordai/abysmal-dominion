@@ -21,7 +21,7 @@ export function offerCard(s: GameState, o: ActiveOffer, store: StoreService) {
   void store;
   return `<div class="offer hot"><span class="tag badge">${o.valuePct}% VALUE!</span><h4>${esc(o.title)}</h4><p>${esc(o.subtitle)}</p>${chips(o.grants)}
     <div class="meta">Expires in <b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></div>
-    <button class="btn" data-act="buyoffer" data-v="${o.id}">$${o.usd.toFixed(2)}</button></div>`;
+    <button class="btn" data-act="buyoffer" data-v="${o.id}">${esc(store.offerPrice(o.usd))}</button></div>`;
 }
 
 function skuCard(s: GameState, sku: Sku, store: StoreService) {
@@ -63,7 +63,7 @@ export function storeView(s: GameState, ui: UiState, store: StoreService): strin
       : sk.source === 'pass' ? '<span class="meta">Season Relic Pass reward</span>' : sk.source === 'crystals' && sk.gems ? `<button class="btn sm" data-act="skinunlock" data-v="${sk.id}" ${s.gems < sk.gems ? 'disabled' : ''}>${CRY}${fmtNum(sk.gems)}</button>` : sk.sku ? `<button class="btn sm" data-act="buy" data-v="${sk.sku}">${store.displayPrice(store.listOffers(s).find((x) => x.sku === sk.sku) ?? ({ price: { kind: 'free' } } as Sku))}</button>` : '';
     return `<div class="tile-card skin">${sw}<h4>${esc(sk.name)}</h4><div class="meta">${esc(sk.description)}</div>${sk.bonus ? `<div class="meta">${esc(sk.bonus)}</div>` : ''}${cta}</div>`;
   }).join('')}</div>` : '';
-  return pane(ui, `Abyssal Exchange`, `Demo store: no real charges.${paidRandomAllowed(s.compliance) ? '' : ' Randomized items are hidden in your region.'}`, `
+  return pane(ui, `Abyssal Exchange`, `${store.providerId === 'mock' ? 'Demo store: no real charges.' : 'Supplies for your dominion.'}${paidRandomAllowed(s.compliance) ? '' : ' Randomized items are hidden in your region.'}`, `
     <div class="store-cats" data-keep="storecats">${cats.map((c) => `<button data-act="storecat" data-v="${c.id}" class="${ui.storeCat === c.id ? 'active' : ''}">${c.n}</button>`).join('')}</div>
     ${show('offers') && offers.length ? `<h3 class="sect">⏳ Limited-time offers</h3><div class="grid">${offers.map((o) => offerCard(s, o, store)).join('')}</div>` : ''}
     ${show('vip') || show('monthly') ? `<div class="two-col">${show('vip') ? vipCard : ''}<div>${show('monthly') ? cards : ''}</div></div>` : ''}
@@ -74,12 +74,12 @@ export function storeView(s: GameState, ui: UiState, store: StoreService): strin
 }
 
 /** Body of the limited-offer pop-up; empty if the offer has gone. */
-export function offerModal(s: GameState, id: string): string {
+export function offerModal(s: GameState, id: string, store: StoreService): string {
   const o = s.offers.find((x) => x.id === id);
   if (!o) return '';
   return `<div class="popup"><div class="burst">${o.valuePct}%<small>VALUE!</small></div><h2>${esc(o.title)}</h2><p class="sub">${esc(o.subtitle)}</p>${chips(o.grants)}
       <div class="meta mt">Offer ends in <b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></div>
-      <button class="btn big mt" data-act="buyoffer" data-v="${o.id}">Buy $${o.usd.toFixed(2)}</button><button class="linkbtn mt" data-act="closemodal">Maybe later</button></div>`;
+      <button class="btn big mt" data-act="buyoffer" data-v="${o.id}">Buy ${esc(store.offerPrice(o.usd))}</button><button class="linkbtn mt" data-act="closemodal">Maybe later</button></div>`;
 }
 
 /** Body of the purchase confirmation; empty if the item no longer exists. */
@@ -88,7 +88,7 @@ export function confirmBuyModal(s: GameState, ref: string, offer: boolean, store
   const sku = o ? undefined : SKU_BY_ID[ref.startsWith('sku:') ? ref.slice(4) : ref];
   if (!o && !sku) return '';
   const name = o ? o.title : sku!.name, grants = o ? o.grants : sku!.grants;
-  const price = o ? `$${o.usd.toFixed(2)}` : priceHtml(store.displayPrice(sku!));
+  const price = o ? esc(store.offerPrice(o.usd)) : priceHtml(store.displayPrice(sku!));
   const note = o ? o.subtitle : sku!.description;
   return `<div class="confirm-buy"><small class="cb-eyebrow">Confirm purchase</small><h2>${esc(name)}</h2>${note ? `<p class="sub">${esc(note)}</p>` : ''}
     <h4>You receive</h4><ul class="cb-items">${grants.map((g) => `<li>${grantLabel(g)}</li>`).join('')}</ul>

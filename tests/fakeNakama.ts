@@ -94,6 +94,16 @@ export class FakeNakama implements nkruntime.Nakama {
 
   purchaseValidateApple() { return this.validate(); }
   purchaseValidateGoogle() { return this.validate(); }
+
+  // ---- accounts
+  deleted: string[] = [];
+  leaderboardRecordDelete(id: string, ownerId: string) { this.boards.get(id)?.delete(ownerId); }
+  /** Like Nakama: the account's own storage objects and group memberships go with it. */
+  accountDeleteId(userId: string) {
+    for (const k of [...this.storage.keys()]) if (k.startsWith(`${userId}/`)) this.storage.delete(k);
+    for (const g of this.groups.values()) g.members.delete(userId);
+    this.deleted.push(userId);
+  }
 }
 
 export const ctxFor = (userId: string, env: Record<string, string> = {}): nkruntime.Context => ({ userId, username: `user_${userId.slice(0, 4)}`, env });

@@ -39,10 +39,14 @@ services:
       ALLOW_DEV_RESET: ${ALLOW_DEV_RESET:-false}
       # Account ids (comma separated) that may use the owner / Enforcer tools. Empty = nobody.
       OWNER_USER_IDS: ${OWNER_USER_IDS:-}
+      # App Store "App-Specific Shared Secret" (App Store Connect > the app > App Information). Empty = Apple purchases off.
+      APPLE_SHARED_SECRET: ${APPLE_SHARED_SECRET:-}
     volumes:
       - ./build:/nakama/data/modules:ro
       - ./local.yml:/nakama/data/local.yml:ro
       - ./start.sh:/nakama/data/start.sh:ro
+      # Google Play service-account key (google-play-key.json) for Google purchases. Never committed.
+      - ./secrets:/nakama/data/secrets:ro
     # Only reachable from this machine. In production players connect through Caddy (HTTPS);
     # reach the admin console with an SSH tunnel: ssh -L 7351:localhost:7351 you@your-server
     ports:

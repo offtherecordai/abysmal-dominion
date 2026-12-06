@@ -14,6 +14,7 @@ import { advance } from '../../src/core/tick';
 import { domeOverlapped, settleOverlap } from '../../src/core/citadel';
 import { broadcastMove, coordOf, ensureUniqueName, readRegistry, registerDome, registryWrite, stampSector, trimSector } from './sectors';
 import { deliverPaid, minorSpendCapHit, planPaid, type PaidPlan } from '../../src/monetization/store';
+import { storeProductId } from '../../src/monetization/storeids';
 import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/liveops';
 
 export const COLLECTION = 'dominion';
@@ -192,9 +193,9 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
 }
 
 /** Store product id the platform must sell for a plan: SKUs map 1:1, dynamic offers map to a price tier. */
-export function storeProductId(plan: PaidPlan): string {
-  return plan.id.startsWith('offer:') ? `ad_offer_${plan.usd.toFixed(2).replace('.', '_')}` : plan.id;
-}
+export { storeProductId };
+/** An Apple app receipt grows with each unfinished purchase (finished consumables leave it); Google's is far smaller. Fits in MAX_PAYLOAD. */
+export const MAX_RECEIPT = 30_000;
 
 type Verify = (plan: PaidPlan) => { ok: true; receiptId: string } | { ok: false; reason: string };
 
@@ -209,9 +210,11 @@ function verifier(ctx: nkruntime.Context, nk: nkruntime.Nakama, provider: string
       try {
         res = provider === 'apple' ? nk.purchaseValidateApple(ctx.userId, receipt, true) : nk.purchaseValidateGoogle(ctx.userId, receipt, true);
       } catch { return { ok: false, reason: 'receipt rejected by the store' }; }
-      const p = (res.validatedPurchases ?? []).find((x) => x.productId === storeProductId(plan));
-      if (!p) return { ok: false, reason: 'receipt is for a different product' };
-      if (p.seenBefore) return { ok: false, reason: 'receipt already used' };
+      // One Apple receipt can hold several unfinished purchases of the same product: spend one not used before.
+      const same = (res.validatedPurchases ?? []).filter((x) => x.productId === storeProductId(plan));
+      const p = same.find((x) => !x.seenBefore);
+      if (!same.length) return { ok: false, reason: 'receipt is for a different product' };
+      if (!p) return { ok: false, reason: 'receipt already used' };
       return { ok: true, receiptId: `${provider}:${p.transactionId}` };
     };
   }
@@ -220,7 +223,7 @@ function verifier(ctx: nkruntime.Context, nk: nkruntime.Nakama, provider: string
 
 export function handlePurchase(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse {
   const req = parse<{ ref?: unknown; provider?: unknown; receipt?: unknown }>(payload);
-  if (typeof req.ref !== 'string' || typeof req.provider !== 'string' || typeof req.receipt !== 'string' || req.receipt.length > 16_000) throw new GameError('ref, provider and receipt are required');
+  if (typeof req.ref !== 'string' || typeof req.provider !== 'string' || typeof req.receipt !== 'string' || req.receipt.length > MAX_RECEIPT) throw new GameError('ref, provider and receipt are required');
   const verify = verifier(ctx, nk, req.provider, req.receipt);
   const provider = req.provider, ref = req.ref;
   const { state, out } = transact(nk, ctx, now, (s) => {

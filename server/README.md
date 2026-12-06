@@ -131,17 +131,15 @@ ssh -L 7351:localhost:7351 root@YOUR_IP
 
 ## Real-money payments
 
-The server verifies receipts with Nakama's built-in Apple and Google validation. To turn it on:
+The server verifies receipts with Nakama's built-in Apple and Google validation. The apps already do their part: `src/monetization/native-payments.ts` buys through StoreKit / Google Play Billing and
+sends the receipt to `ad_purchase` with provider `apple` or `google`. To turn it on, the server needs:
 
-1. Create the in-app products in App Store Connect / Google Play Console. Product IDs must match the store SKU ids in
-   `src/monetization/catalog.ts` (e.g. `builder_drone`); contextual pop-up offers use price-tier products named
-   `ad_offer_0_99`, `ad_offer_4_99`, … (`storeProductId()` in `server/src/game.ts`).
-2. Add the store credentials to Nakama's config (`iap.apple.shared_password`, `iap.google.client_email`,
-   `iap.google.private_key`) — see Nakama's *In-app Purchase Validation* docs.
-3. Replace `MockPaymentProvider` in the client with a StoreKit / Play Billing adapter that returns the receipt
-   (the game already sends it to `ad_purchase` with provider `apple` or `google`).
+1. The in-app products, created in App Store Connect and Google Play Console with the ids in
+   `docs/store-products-checklist.md` (`storeProductId()` in `src/monetization/storeids.ts`).
+2. The store credentials: `APPLE_SHARED_SECRET` in `.env`, and Google's service-account key saved as
+   `server/secrets/google-play-key.json`. `start.sh` passes both to Nakama. Step by step: `docs/native-apps.md`, step 4.
 
-Until then, keep `ALLOW_MOCK_PAYMENTS=false` on any public server so nobody can "buy" things for free.
+Always keep `ALLOW_MOCK_PAYMENTS=false` on any public server so nobody can "buy" things for free.
 
 ---
 

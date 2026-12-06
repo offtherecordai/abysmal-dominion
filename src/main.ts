@@ -13,7 +13,10 @@ import './ui/styles.css';
 import { PLOT_BY_ID } from './data/dome';
 import { TROOP_CLASSES, type TroopClass } from './data/troops';
 import { RANDOM_COMMANDS, runCommand, sanitizeSquad, type CommandResult } from './core/commands';
-import { GameServer, REQUEST_TIMEOUT_MS, serverConfig } from './net/server';
+import { GameServer, REQUEST_TIMEOUT_MS, forgetDevice, serverConfig } from './net/server';
+import { nativeStore } from './monetization/native-payments';
+import { isNativeApp } from './platform/native';
+import { DELETE_WORD } from './ui/modals';
 import { OFFLINE_REASON, SyncEngine } from './net/sync';
 import * as A from './core/actions';
 import { armyPower } from './core/combat';
@@ -88,7 +91,7 @@ const ui: UiState = {
   covTab: 'assist', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
   net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, covenants: null, chat: { channel: 'world', messages: [] } } : null,
-  forms: { rename: '', covName: '', covTag: '', chat: '', domeName: '', devKey: '', recover: '' },
+  forms: { rename: '', covName: '', covTag: '', chat: '', domeName: '', devKey: '', recover: '', delConfirm: '' },
   relocating: false,
 };
 
@@ -203,7 +206,30 @@ async function buy(ref: string): Promise<{ ok: boolean; reason?: string; name?: 
   if (!sync) return sku ? shop.purchase(state, skuId) : shop.purchaseOffer(state, ref);
   const charged = await shop.chargeOnly(state, ref);
   if (!charged.ok) return charged;
-  return sync.purchase(ref, shop.providerId, charged.receiptId);
+  const res = await sync.purchase(ref, shop.providerId, shop.receiptFor(charged.receiptId));
+  void shop.settle(charged.receiptId, res);
+  return res;
+}
+
+/**
+ * The apps sell through the App Store / Google Play. A payment the store approved while nobody was waiting for it
+ * (the app closed mid-purchase, or a bank approval that came later) is delivered here, one at a time.
+ */
+let orphanChain: Promise<unknown> = Promise.resolve();
+function startNativeStore() {
+  void nativeStore(render).then((p) => {
+    if (!p) return;
+    shop.useProvider(p);
+    p.onOrphan((u) => {
+      orphanChain = orphanChain.then(async () => {
+        if (!sync) return;
+        const res = await sync.purchase(u.ref, p.id, u.receipt);
+        await p.settle(u.handle, res);
+        if (res.ok) { toast(`Purchase delivered: ${res.name ?? ''}`); render(); }
+      }).catch(() => undefined);
+    });
+    return p.init();
+  }).catch((e) => console.warn('[store] could not start', e));
 }
 
 /** Server-mode helpers: every call reports failures as a toast instead of throwing. */
@@ -568,7 +594,12 @@ const expFight = async () => {
   if (rep) { seenReports.add(rep.id); showBattle(rep, () => void expFight()); }
   void exec('reportsread');
 };
-const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${r.reason === 'insufficient_gems' ? 'not enough Crystals' : (r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok; };
+const purchased = (r: { ok: boolean; reason?: string; name?: string }) => {
+  if (r.reason === 'payment_cancelled') return false;
+  if (r.reason === 'payment_pending') { toast('Payment pending: your pack arrives as soon as the store confirms it.'); return false; }
+  if (r.reason === 'store_unavailable') { toast('The store is not available right now. Try again in a moment.', true); return false; }
+  toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${r.reason === 'insufficient_gems' ? 'not enough Crystals' : (r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok;
+};
 
 /**
  * Actions that wait on the server (or start a battle): the tapped button is disabled and shows a spinner and this
@@ -577,10 +608,11 @@ const purchased = (r: { ok: boolean; reason?: string; name?: string }) => { toas
 const PENDING_LABEL: Record<string, string> = {
   recruit: 'Recruiting…', train: 'Training…', repair: 'Repairing…', monster: 'Deploying…', gather: 'Deploying…', rallyjoin: 'Deploying…', rallystart: 'Deploying…',
   attacktile: 'Deploying…', raid: 'Deploying…', raidreal: 'Deploying…', scout: 'Scouting…', scoutreal: 'Scouting…', veilproceed: 'Deploying…',
-  bounty: 'Deploying…', expfight: 'Deploying…', arena: 'Deploying…', confirmbuy: 'Purchasing…',
+  bounty: 'Deploying…', expfight: 'Deploying…', arena: 'Deploying…', confirmbuy: 'Purchasing…', delacctgo: 'Deleting…',
 };
 /** A little longer than the request timeout (net/server.ts), so the server's own failure message normally arrives first. */
 const PENDING_TIMEOUT_MS = REQUEST_TIMEOUT_MS + 1000;
+const STORE_SHEET_TIMEOUT_MS = 10 * 60_000;
 /** Set by a map tap that cannot change what is in the world (select, open a panel, edit a fleet): see render(). */
 let softMap = false;
 const SOFT_MAP_ACTS = new Set(['seltile', 'mappanel', 'closesheet', 'marchhero', 'marchauto', 'queues', 'motd']);
@@ -668,7 +700,9 @@ app.addEventListener('click', (ev) => {
   const mine = pendingAct = { act: el.dataset.act!, v: el.dataset.v ?? '', n: el.dataset.n ?? '', label };
   markPending();
   // Fallback: no answer at all. Free the button and say so (the request's own timeout normally reports first).
-  const timer = window.setTimeout(() => { if (pendingAct === mine) { clearPending(); toast('Server unreachable', true); } }, PENDING_TIMEOUT_MS);
+  // A store's payment sheet stays up as long as the player needs it: only the server's own timeout applies there.
+  const wait = mine.act === 'confirmbuy' && shop.providerId !== 'mock' ? STORE_SHEET_TIMEOUT_MS : PENDING_TIMEOUT_MS;
+  const timer = window.setTimeout(() => { if (pendingAct === mine) { clearPending(); toast('Server unreachable', true); } }, wait);
   void handleClick(ev).finally(() => { clearTimeout(timer); if (pendingAct === mine) clearPending(); });
 });
 async function handleClick(ev: MouseEvent) {
@@ -921,6 +955,23 @@ async function handleClick(ev: MouseEvent) {
       try { await navigator.clipboard.writeText(ui.modal.code); toast('Recovery code copied'); } catch { toast('Copy failed. Write the code down instead.', true); }
       return;
     }
+    case 'delacct': ui.forms.delConfirm = ''; ui.modal = { kind: 'deleteacct' }; break;
+    case 'delacctgo': {
+      if (!gameServer || !sync || ui.modal?.kind !== 'deleteacct' || ui.modal.busy) break;
+      if (ui.forms.delConfirm.trim().toUpperCase() !== DELETE_WORD) { ui.modal = { kind: 'deleteacct', err: `Type ${DELETE_WORD} to confirm.` }; break; }
+      ui.modal = { kind: 'deleteacct', busy: true }; render();
+      try {
+        await sync.settle();
+        await sync.call('ad_delete_account', { confirm: DELETE_WORD });
+        // This device starts over with a new commander.
+        forgetDevice();
+        try { if (SAVE_KEY) localStorage.removeItem(SAVE_KEY); } catch { /* nothing cached */ }
+        toast('Account deleted');
+        location.reload();
+        return;
+      } catch (e) { if (ui.modal?.kind === 'deleteacct') ui.modal = { kind: 'deleteacct', err: (e as Error).message }; }
+      break;
+    }
     case 'recrestore': {
       if (!gameServer || ui.modal?.kind !== 'recovery' || ui.modal.busy) break;
       const keep = ui.modal.code;
@@ -995,6 +1046,7 @@ app.addEventListener('input', (ev) => {
   if (kind === 'f-domeName') ui.forms.domeName = el.value;
   if (kind === 'f-devKey') ui.forms.devKey = el.value;
   if (kind === 'f-recover') ui.forms.recover = el.value;
+  if (kind === 'f-delconfirm') ui.forms.delConfirm = el.value;
   if (kind === 'f-covname') ui.forms.covName = el.value;
   if (kind === 'f-covtag') ui.forms.covTag = el.value.toUpperCase();
   if (kind === 'f-chat') ui.forms.chat = el.value;
@@ -1133,7 +1185,7 @@ if (boot) {
 // PWA: offline shell + install prompt (production only, so dev reloads stay fresh).
 let installPrompt: (Event & { prompt: () => Promise<void> }) | null = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e as typeof installPrompt; });
-if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* non-fatal */ });
+if (import.meta.env.PROD && !isNativeApp() && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* non-fatal */ });
 // Fetch the Trench Map's code once the first screen is up, so opening the map later does not wait on the network.
 // The other screens and the Store follow the same way; a screen opened before its code lands shows a loading panel.
 onLazyReady(render);
@@ -1151,6 +1203,7 @@ if (sync) void sync.start().then((ok) => {
   if (ok && !state.introSeen) ui.modal = { kind: 'intro' };
   render();
 }).finally(gameLoaded);
+if (sync && isNativeApp()) startNativeStore();
 else requestAnimationFrame(gameLoaded);
 // Never hold the player on the loading screen: past this the game shows its own connection status.
 setTimeout(bootReady, BOOT_MAX_MS);
