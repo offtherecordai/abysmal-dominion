@@ -19,6 +19,7 @@ import { SEA_MONSTERS, SERVER_EVENTS } from '../data/content';
 import { GEAR_SLOTS, LEGACY_GEAR_SLOT, type GearSlot } from '../data/heroes';
 import { TROOP_CLASSES, type Squad, type TroopClass } from '../data/troops';
 import { purchaseSoft } from '../monetization/store';
+import { offerSeen } from '../monetization/offers';
 import { claimMail } from '../platform/liveops';
 import * as A from './actions';
 import * as X from './sublevel';
@@ -284,6 +285,7 @@ export const COMMANDS: Record<string, Handler> = {
   domename: (s, a) => named(Pf.setDomeName(s, a[0])),
   badgeequip: (s, a) => named(Pf.equipBadge(s, str(a, 0))),
   badgeunlock: (s, a) => named(Pf.unlockBadge(s, str(a, 0))),
+  offerseen: (s, a) => { offerSeen(s, str(a, 0)); return ok(); },
   // ---- Dome Observation Vault ----
   vaultexpand: (s, a) => named(Vt.expand(s, oneOf(a, 0, ['drills', 'alloy'] as const))),
   vaultbuy: (s, a) => named(Vt.buy(s, str(a, 0))),

@@ -315,14 +315,20 @@ function popBreachNotice() {
 
 /** When the offer pop-up last opened by itself: its Buy button ignores taps for a moment, so a tap meant for the button underneath cannot buy. */
 let offerPoppedAt = 0;
+/** Offers already popped this session: one never pops twice, whatever a sync hands back. */
+const shownOffers = new Set<string>();
 const OFFER_TAP_GUARD_MS = 800;
 function popQueuedOffer() {
   // No sales pop-ups over the tutorial: queued offers wait (they stay on the alert rail's Offer chip).
   if (ui.modal || !state.tutorial.done) return;
   while (state.popups.queue.length) {
-    const id = state.popups.queue.shift()!;
+    const id = state.popups.queue[0];
+    // Recorded as a command, so the server's save forgets it too; the session set covers the moment before it syncs.
+    void exec('offerseen', id);
+    if (state.popups.queue[0] === id) state.popups.queue.shift();
+    if (shownOffers.has(id)) continue;
     const o = state.offers.find((x) => x.id === id && !x.purchased && x.expiresAt > state.now);
-    if (o) { ui.modal = { kind: 'offer', id }; offerPoppedAt = performance.now(); shop.trackShown(o); return; }
+    if (o) { shownOffers.add(id); ui.modal = { kind: 'offer', id }; offerPoppedAt = performance.now(); shop.trackShown(o); return; }
   }
 }
 

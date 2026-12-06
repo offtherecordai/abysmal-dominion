@@ -118,4 +118,12 @@ export function maybeTrigger(s: GameState, trigger: OfferTrigger, ctx: TriggerCt
   return offer;
 }
 
+/**
+ * The pop-up for `id` has been shown: take it, and anything stale, off the queue. Sent as a command so the server's
+ * copy of the save drops it too (otherwise every sync hands the client the same queue back and it pops again).
+ */
+export function offerSeen(s: GameState, id: string) {
+  s.popups.queue = s.popups.queue.filter((q) => q !== id && s.offers.some((o) => o.id === q && !o.purchased && o.expiresAt > s.now));
+}
+
 export const activeOffers = (s: GameState) => s.offers.filter((o) => !o.purchased && o.expiresAt > s.now);

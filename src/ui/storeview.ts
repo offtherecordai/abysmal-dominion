@@ -77,7 +77,9 @@ export function storeView(s: GameState, ui: UiState, store: StoreService): strin
 export function offerModal(s: GameState, id: string, store: StoreService): string {
   const o = s.offers.find((x) => x.id === id);
   if (!o) return '';
-  return `<div class="popup"><div class="burst">${o.valuePct}%<small>VALUE!</small></div><h2>${esc(o.title)}</h2><p class="sub">${esc(o.subtitle)}</p>${chips(o.grants)}
+  // A store pack's words come from the catalog as it is now, not the copy saved when the offer was made.
+  const sku = o.id.startsWith('sku:') ? SKU_BY_ID[o.id.slice(4)] : undefined;
+  return `<div class="popup"><div class="burst">${o.valuePct}%<small>VALUE!</small></div><h2>${esc(sku?.name ?? o.title)}</h2><p class="sub">${esc(sku?.description ?? o.subtitle)}</p>${chips(o.grants)}
       <div class="meta mt">Offer ends in <b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></div>
       <button class="btn big mt" data-act="buyoffer" data-v="${o.id}">Buy ${esc(store.offerPrice(o.usd))}</button><button class="linkbtn mt" data-act="closemodal">Maybe later</button></div>`;
 }
