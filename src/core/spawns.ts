@@ -34,6 +34,8 @@ export interface MonsterSpawn {
   expired?: boolean;
   /** A storm boss: the Abyssal Pressure Storm (its id) it surfaced with. It leaves the map when that storm ends. */
   storm?: number;
+  /** Its replacement found no room last time: it looks again from this time on (see RETRY_MS). */
+  retryAt?: number;
 }
 export interface MonsterPop { v: number; seq: number; spawns: MonsterSpawn[]; /** The storm whose bosses have been seeded. */ stormFor?: number }
 
@@ -71,7 +73,10 @@ const RING_DEFS: Record<Zone, Record<SpawnRole, string[]>> = {
 const RING_BAND: Record<Zone, [number, number]> = { core: [R_DEAD + 60, R_CORE], mid: [R_CORE, R_MID], outer: [R_MID, Infinity] };
 /** Where a full ring overflows to. */
 const RING_NEXT: Record<Zone, Zone[]> = { core: ['mid'], mid: ['outer', 'core'], outer: ['mid'] };
-const DEF = (id: string) => SEA_MONSTERS.find((d) => d.id === id)!;
+/** How long a replacement that found no room waits before it looks again (game time). */
+export const RETRY_MS = 10_000;
+const DEF_BY_ID = new Map(SEA_MONSTERS.map((d) => [d.id, d] as const));
+const DEF = (id: string) => DEF_BY_ID.get(id)!;
 /** Drawn width of a monster's picture, in world units (the map draws them at this size). */
 export const monsterWidth = (d: SeaMonsterDef) => (d.rally && d.kind === 'guardian' && d.level >= 12 ? 200 : d.kind === 'guardian' ? 150 : 84 + d.level * 6);
 export const minGap = (a: SeaMonsterDef, b: SeaMonsterDef) => (SPACING * (monsterWidth(a) + monsterWidth(b))) / 2;
@@ -104,45 +109,76 @@ function pickDef(s: GameState, id: string, role: SpawnRole, zone: 'home' | 'map'
  * every location. The home ring packs tight (the snuggest valid spot, so all nine fit inside one SCAN);
  * the open trench takes the first valid spot (an even, natural scatter). Returns null if none fits.
  */
+/**
+ * A fast, repeatable stream of numbers in [0, 1) for one placement, seeded from its key (FNV-1a, then mulberry32).
+ * Placement draws hundreds of candidates; hashing a fresh string for every one was most of the game server's CPU.
+ */
+function stream(key: string): () => number {
+  let a = 2166136261;
+  for (let i = 0; i < key.length; i++) a = Math.imul(a ^ key.charCodeAt(i), 16777619);
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Find a spot for a new monster: the first candidate in the open trench that keeps its spacing from every monster and
+ * location, or round the Home Dome the tightest such fit. Kept lean because it runs on the game server for every
+ * player on every request that brings a monster back: sizes are looked up once, a candidate is dropped at the first
+ * thing it is too close to, and distances are compared squared.
+ */
 function place(s: GameState, id: string, def: SeaMonsterDef, zone: 'home' | 'map', ring: Zone, live: MonsterSpawn[], obs: { x: number; y: number; w: number }[], clear = 0.62, avoid?: { x: number; y: number }, avoidK = SPACING, tight = 1) {
   const home = tilePos(homeTile(s.world)), size = worldSize(s.world), w = monsterWidth(def);
   const lo = PAD * 0.55, hi = size - PAD * 0.55;
   const [bandLo, bandHi] = RING_BAND[ring], dead = R_DEAD + 40 + w / 2;
+  // Everything to keep clear of, with the gap each one needs: monsters first (the usual reason a spot fails).
+  const n = live.length + obs.length, X: number[] = new Array(n), Y: number[] = new Array(n), G: number[] = new Array(n);
+  live.forEach((o, k) => { X[k] = o.x; Y[k] = o.y; G[k] = minGap(def, DEF(o.def)) * tight; });
+  obs.forEach((o, j) => { const k = live.length + j; X[k] = o.x; Y[k] = o.y; G[k] = clear * (w + o.w); });
+  const liveGap = live.map((o) => minGap(def, DEF(o.def)));
+  const avoidD = avoidK * w, homeR = HOME_RING + 140;
+  const rnd = stream(`${s.rngSeed}:${id}`);
   let best: { x: number; y: number } | null = null, bestRoom = -Infinity;
   const tries = zone === 'home' ? 500 : 400;
   for (let i = 0; i < tries; i++) {
+    // Three draws per candidate whichever way it is made, so each candidate's numbers stay the same.
+    const r1 = rnd(), r2 = rnd(), r3 = rnd();
     let x: number, y: number;
     if (zone === 'home') {
-      const a = hash01(`${s.rngSeed}:${id}:a${i}`, 11) * Math.PI * 2;
-      const r = Math.sqrt(HOME_CLEAR ** 2 + hash01(`${s.rngSeed}:${id}:r${i}`, 12) * (HOME_RING ** 2 - HOME_CLEAR ** 2));
+      const a = r1 * Math.PI * 2, r = Math.sqrt(HOME_CLEAR ** 2 + r2 * (HOME_RING ** 2 - HOME_CLEAR ** 2));
       x = home.x + Math.cos(a) * r; y = home.y + Math.sin(a) * r;
     } else if (i % 2 && live.length) {
       // Gap-finding (as in Poisson-disc sampling): try just outside a random monster's spacing ring.
-      const o = live[Math.floor(hash01(`${s.rngSeed}:${id}:n${i}`, 15) * live.length)], g = minGap(def, DEF(o.def));
-      const a = hash01(`${s.rngSeed}:${id}:a${i}`, 16) * Math.PI * 2, r = g * (1.01 + hash01(`${s.rngSeed}:${id}:r${i}`, 17) * 0.4);
+      const k = Math.floor(r3 * live.length), o = live[k];
+      const a = r1 * Math.PI * 2, r = liveGap[k] * (1.01 + r2 * 0.4);
       x = o.x + Math.cos(a) * r; y = o.y + Math.sin(a) * r;
     } else if (Number.isFinite(bandHi)) {
       // An even scatter across the ring's annulus.
-      const a = hash01(`${s.rngSeed}:${id}:x${i}`, 13) * Math.PI * 2;
-      const r = Math.sqrt(bandLo ** 2 + hash01(`${s.rngSeed}:${id}:y${i}`, 14) * (bandHi ** 2 - bandLo ** 2));
+      const a = r1 * Math.PI * 2, r = Math.sqrt(bandLo ** 2 + r2 * (bandHi ** 2 - bandLo ** 2));
       x = CENTER + Math.cos(a) * r; y = CENTER + Math.sin(a) * r;
     } else {
-      x = lo + hash01(`${s.rngSeed}:${id}:x${i}`, 13) * (hi - lo); y = lo + hash01(`${s.rngSeed}:${id}:y${i}`, 14) * (hi - lo);
+      x = lo + r1 * (hi - lo); y = lo + r2 * (hi - lo);
     }
     if (x < lo || y < lo || x > hi || y > hi) continue;
     const rc = centerDist(x, y);
     if (rc < dead) continue; // the Dead Zone stays barren
     if (zone === 'map') {
       if (rc < bandLo || rc > bandHi) continue;
-      if (Math.hypot(x - home.x, y - home.y) < HOME_RING + 140) continue; // the open trench leaves the home ring alone
+      const hx = x - home.x, hy = y - home.y;
+      if (hx * hx + hy * hy < homeR * homeR) continue; // the open trench leaves the home ring alone
     }
-    if (avoid && Math.hypot(avoid.x - x, avoid.y - y) < avoidK * w) continue; // never back on the spot just cleared
-    let room = Infinity;
-    for (const o of live) room = Math.min(room, Math.hypot(o.x - x, o.y - y) - minGap(def, DEF(o.def)) * tight);
-    for (const o of obs) room = Math.min(room, Math.hypot(o.x - x, o.y - y) - clear * (w + o.w));
-    if (room < 0) continue;
+    if (avoid) { const ax = avoid.x - x, ay = avoid.y - y; if (ax * ax + ay * ay < avoidD * avoidD) continue; } // never back on the spot just cleared
+    let ok = true;
+    for (let k = 0; k < n; k++) { const dx = X[k] - x, dy = Y[k] - y, g = G[k]; if (g > 0 && dx * dx + dy * dy < g * g) { ok = false; break; } }
+    if (!ok) continue;
     if (zone === 'map') return { x, y };
-    if (-room > bestRoom) { bestRoom = -room; best = { x, y }; } // tightest fit wins
+    // Round the dome the tightest fit wins: the smallest clearance to anything.
+    let room = Infinity;
+    for (let k = 0; k < n; k++) room = Math.min(room, Math.sqrt((X[k] - x) ** 2 + (Y[k] - y) ** 2) - G[k]);
+    if (-room > bestRoom) { bestRoom = -room; best = { x, y }; }
   }
   return best;
 }
@@ -226,14 +262,19 @@ export function refreshMonsters(s: GameState) {
   // The storm has passed: its bosses are gone at once (a fleet already sailing at one still finds it).
   for (const sp of pop.spawns) if (stormy(sp) && alive(sp) && (st.phase !== 'active' || sp.storm !== st.id)) { sp.diedAt = s.now; sp.expired = true; sp.replaced = true; }
   const respawn = (sp: MonsterSpawn) => {
+    // A replacement that found no room waits a little before searching again: the search is the costliest thing the
+    // game server does, and retrying it on every request kept the server's processor busy enough to drop players.
+    if ((sp.retryAt ?? 0) > s.now) return;
     if (stormy(sp)) {
       // A beaten storm boss resurfaces elsewhere while its storm lasts, and not at all once it is over.
       if (st.phase !== 'active' || sp.storm !== st.id || spawnStorm(s, pop, st.id, sp.def, sp.zone, sp.ring ?? 'outer', sp)) sp.replaced = true;
+      else sp.retryAt = s.now + RETRY_MS;
       return;
     }
     const late = s.now >= (sp.diedAt ?? 0) + RESPAWN_MAX_MS;
     const ring = sp.ring ?? zoneAt(sp.x, sp.y);
     if (spawnOne(s, pop, sp.role, sp.zone, ring, undefined, sp) || (late && [1, 0.5, 0.25].some((k) => spawnOne(s, pop, sp.role, sp.zone, ring, undefined, sp, k)))) sp.replaced = true;
+    else sp.retryAt = s.now + RETRY_MS;
   };
   // Roaming off: a monster past its lifetime that no fleet is heading for leaves, and its replacement is due as usual.
   for (const sp of pop.spawns) {
