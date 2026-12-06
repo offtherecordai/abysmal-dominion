@@ -1,0 +1,105 @@
+/**
+ * Covenant territory on the Trench Map: the Abyssal Bastion, Sonar Pylons, the Leviathan Lure, Diplomacy & Accords,
+ * Tactical Pins and the Quartermaster Vault. Distances are in map coordinates (0..299; one coordinate = 10 world units).
+ */
+import type { Grant } from '../monetization/catalog';
+
+// ---------------- Diplomacy & Accords ----------------
+export type Accord = 'allied' | 'truce' | 'neutral' | 'hostile';
+export const ACCORDS: readonly Accord[] = ['allied', 'truce', 'neutral', 'hostile'];
+export const ACCORD_NAME: Record<Accord, string> = { allied: 'Allied', truce: 'Truce / NAP', neutral: 'Neutral', hostile: 'Hostile' };
+/** Teal-green allies, amber truce, slate-blue neutral, crimson for Hostile Covenants (amber and crimson are asked for by the design). */
+export const ACCORD_COLOR: Record<Accord, string> = { allied: '#2dd4bf', truce: '#f5b84b', neutral: '#7c93b8', hostile: '#f43f5e' };
+export const ACCORD_BLURB: Record<Accord, string> = {
+  allied: 'Attacks are blocked both ways; Guard Fleets may stand watch on their domes, and their captains share Strata Pockets with you.',
+  truce: 'A non-aggression pact: any attack asks you to confirm before your fleet sails.',
+  neutral: 'No accord. Fair game, but no special standing.',
+  hostile: 'Crimson nameplates and glowing hulls. Their strongholds can be rallied in one tap.',
+};
+
+// ---------------- Structures ----------------
+export type StructureKind = 'bastion' | 'pylon' | 'lure';
+export const STRUCTURE_NAME: Record<StructureKind, string> = { bastion: 'Abyssal Bastion', pylon: 'Sonar Pylon', lure: 'Leviathan Lure' };
+export const STRUCTURE_BLURB: Record<StructureKind, string> = {
+  bastion: 'The Covenant\'s anchor on the seabed. Projects the first glowing Territory Perimeter; every Sonar Pylon chains back to it.',
+  pylon: 'Extends the illuminated grid. Must stand within reach of the Bastion or another Pylon; acoustic tethers link them.',
+  lure: 'An acoustic and thermal lure inside the grid. Members feed it Bio-Cores; at full charge leadership calls a 30-minute Abyssal Hunt.',
+};
+/** Paid from the Covenant Alloy & Isotope Reserves. */
+export const STRUCTURE_COST: Record<StructureKind, { orichalcum: number; isotope: number }> = {
+  bastion: { orichalcum: 12000, isotope: 3000 },
+  pylon: { orichalcum: 3000, isotope: 800 },
+  lure: { orichalcum: 6000, isotope: 1800 },
+};
+/** Territory radius each structure projects (map coordinates). The Lure projects none. */
+export const STRUCTURE_RADIUS: Record<StructureKind, number> = { bastion: 22, pylon: 15, lure: 0 };
+/** Closest two structures may stand, centre to centre. */
+export const STRUCTURE_GAP = 12;
+/** Seabed each structure covers (world units): domes cannot land on it. */
+export const STRUCTURE_FOOT: Record<StructureKind, number> = { bastion: 80, pylon: 30, lure: 55 };
+export const PYLON_MAX = 8;
+/** A new Pylon must stand this far inside the reach of the structure it chains to (so the perimeters overlap). */
+export const PYLON_OVERLAP = 4;
+
+// ---------------- Dome Cluster ----------------
+export const CLUSTER = { dredgePct: 15, garrisonPct: 20, defensePct: 10 } as const;
+
+// ---------------- Reserves ----------------
+/** Contributions from your own stores to the Covenant Alloy & Isotope Reserves (Honor for each). */
+export interface ReservePacket { id: 'alloy' | 'isotope'; res: 'orichalcum' | 'isotope'; amount: number; honor: number }
+export const RESERVE_PACKETS: ReservePacket[] = [
+  { id: 'alloy', res: 'orichalcum', amount: 500, honor: 25 },
+  { id: 'isotope', res: 'isotope', amount: 120, honor: 30 },
+];
+export const CONTRIBUTIONS_PER_DAY = 20;
+/** What each fellow member pours into the reserves per hour (simulated members). */
+export const RESERVE_PER_MEMBER_HOUR = { orichalcum: 25, isotope: 6 } as const;
+export const RESERVE_CAP = { orichalcum: 90000, isotope: 24000 } as const;
+/** A founded Covenant's charter: enough for its Bastion and one Pylon. */
+export const CHARTER_RESERVES = { orichalcum: 15000, isotope: 3800 } as const;
+
+// ---------------- Ranks ----------------
+/** Lifetime Honor that earns a rank in a Covenant you joined (founders are R5). R4 and R5 are officers. */
+export const RANK_HONOR = { R3: 150, R4: 600 } as const;
+
+// ---------------- Tactical Pins ----------------
+export type PinKind = 'anchor' | 'target' | 'defend';
+export const PIN_KINDS: readonly PinKind[] = ['anchor', 'target', 'defend'];
+export const PIN_NAME: Record<PinKind, string> = { anchor: 'Cluster Anchor', target: 'Primary Target', defend: 'Defend / Garrison' };
+export const PIN_BLURB: Record<PinKind, string> = {
+  anchor: 'Where members should relocate their Home Domes to group up.',
+  target: 'An enemy Dome, Bastion or Leviathan to focus.',
+  defend: 'A friendly structure or Strata Pocket that needs reinforcement.',
+};
+export const PIN_COLOR: Record<PinKind, string> = { anchor: '#22d3ee', target: '#f43f5e', defend: '#34d399' };
+export const PIN_MAX = 5;
+
+// ---------------- Leviathan Lure & Abyssal Hunt ----------------
+export const LURE = {
+  /** Charge (%) per Bio-Core donated. */ perCore: 0.5,
+  /** Charge (%) the other members add per hour. */ membersPerHour: 2,
+  /** Most Bio-Cores you can feed the Lure per day. */ coresPerDay: 120,
+  huntMs: 30 * 60_000,
+  /** Every Behemoth rally musters for five minutes. */ rallyMs: 5 * 60_000,
+  /** Share of the Behemoth's hull the other members' rallies strip every five minutes. */ membersShare: 0.07,
+} as const;
+export const BEHEMOTH_NAME = 'Trench Behemoth';
+/** Every Behemoth rally that lands brings these back (BioTags, Rig Plating and Abyssal Pearls). */
+export const BEHEMOTH_STRIKE: Grant[] = [
+  { type: 'tagDraw', rarity: 'epic', amount: 1 }, { type: 'material', id: 'rigPlating', amount: 3 }, { type: 'pearls', amount: 4 },
+];
+/** Felling the Behemoth before the 30 minutes run out: one chest for every member who struck it. */
+export const BEHEMOTH_FELLED: Grant[] = [
+  { type: 'tagDraw', rarity: 'epic', amount: 3 }, { type: 'material', id: 'rigPlating', amount: 8 }, { type: 'pearls', amount: 15 },
+];
+
+// ---------------- Quartermaster Vault (personal merit shop) ----------------
+export interface QmItem { id: string; name: string; honor: number; perDay: number; grant: Grant }
+export const QM_ITEMS: QmItem[] = [
+  { id: 'exact_tp', name: 'Exact Teleport', honor: 900, perDay: 1, grant: { type: 'teleport', kind: 'exact', amount: 1 } },
+  { id: 'cores', name: 'Bio-Cores ×20', honor: 120, perDay: 5, grant: { type: 'material', id: 'bioCores', amount: 20 } },
+  { id: 'plating', name: 'Rig Plating ×5', honor: 200, perDay: 3, grant: { type: 'material', id: 'rigPlating', amount: 5 } },
+  { id: 'beacon', name: 'Standard Relay Beacon', honor: 260, perDay: 2, grant: { type: 'silverKeys', amount: 1 } },
+  { id: 'accel', name: '30-min Hydro-Accelerator', honor: 80, perDay: 10, grant: { type: 'acceleratorMinutes', amount: 30 } },
+  { id: 'isotope', name: 'Abyssal Isotope ×300', honor: 150, perDay: 5, grant: { type: 'resources', bag: { isotope: 300 } } },
+];

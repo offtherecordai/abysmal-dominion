@@ -15,6 +15,7 @@
  * The rules live here so the browser and the game server agree on them. Nothing here uses the seeded RNG: every
  * roll is a hash of the save's birth time and a serial, so it does not disturb battles, recruits or relocation.
  */
+import { clusterPct } from './accord';
 import { armyMods, checkFleet, takeFleet, totalPower } from './actions';
 import { landingCheck } from './citadel';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
@@ -202,7 +203,8 @@ export function sendGuard(s: GameState, domeId: string, squad: Squad, heroIds: s
   if (guardBound(s, domeId)) return fail('A Guard Fleet of yours already protects this dome');
   const chk = checkFleet(s, squad, heroIds);
   if (!chk.ok) return fail(chk.reason ?? 'Fleet unavailable');
-  const travel = marchTravel(s, travelToDome(s, d), squad, heroIds);
+  // A Dome Cluster sends its Guard Fleets out faster (+20% garrison reinforcement speed).
+  const travel = Math.max(5, Math.round(marchTravel(s, travelToDome(s, d), squad, heroIds) / (1 + clusterPct(s, 'garrisonPct') / 100)));
   const arriveAt = s.now + travel * 1000, holdUntil = arriveAt + GUARD_HOURS * HOUR;
   const m = takeFleet(s, { type: 'dome', id: domeId }, squad, heroIds, { arriveAt, holdUntil, returnAt: holdUntil + travel * 1000 });
   m.guard = { domeId, mode: 'guard', at: domePos(d) };

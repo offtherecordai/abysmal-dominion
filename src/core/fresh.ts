@@ -30,3 +30,28 @@ export const newCovenant = (): CovenantState => ({
   id: null, name: '', tag: '', color: FOUNDED_COLOR, joinedAt: 0, founded: false, honor: 0,
   doctrines: freshDoctrines(), assist: { day: -1, count: 0, helped: [] }, donations: { day: -1, count: 0 }, lastTick: 0, joined: [],
 });
+
+/** Covenant territory (core/territory.ts): structures on the seabed, the reserves that pay for them, Accords and pins. */
+export type StructureKindLite = 'bastion' | 'pylon' | 'lure';
+export interface TerrStructure { id: string; kind: StructureKindLite; X: number; Y: number; builtAt: number; by: string }
+export type PinKindLite = 'anchor' | 'target' | 'defend';
+export interface TacticalPin { id: string; kind: PinKindLite; X: number; Y: number; label: string; by: string; at: number }
+/** A 30-minute Abyssal Hunt: a Trench Behemoth summoned at the Lure. `hp` is out of `maxHp` hull points. */
+export interface AbyssalHunt { startAt: number; endAt: number; maxHp: number; hp: number; tickAt: number; strikes: number; over?: boolean }
+export type AccordLite = 'allied' | 'truce' | 'neutral' | 'hostile';
+export interface TerritoryState {
+  /** The Covenant this territory belongs to: it resets when you join, found or leave one. */ covId: string | null;
+  structures: TerrStructure[];
+  /** Covenant Alloy & Isotope Reserves. */ reserves: { orichalcum: number; isotope: number };
+  tickAt: number;
+  /** Diplomacy by Covenant tag (missing = Neutral). */ accords: Record<string, AccordLite>;
+  pins: TacticalPin[];
+  lure: { charge: number; hunt: AbyssalHunt | null; fed: { day: number; count: number } };
+  contrib: { day: number; count: number };
+  /** Quartermaster Vault: Honor spent, and today's purchases by item. */ merit: { spent: number; day: number; bought: Record<string, number> };
+  serial: number;
+}
+export const newTerritory = (covId: string | null = null, now = 0): TerritoryState => ({
+  covId, structures: [], reserves: { orichalcum: 0, isotope: 0 }, tickAt: now, accords: {}, pins: [],
+  lure: { charge: 0, hunt: null, fed: { day: -1, count: 0 } }, contrib: { day: -1, count: 0 }, merit: { spent: 0, day: -1, bought: {} }, serial: 0,
+});

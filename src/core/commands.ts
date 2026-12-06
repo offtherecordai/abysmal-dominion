@@ -32,6 +32,8 @@ import type { Tap } from './expsim';
 import * as I from './intel';
 import { convertBlanks, enhanceGear, equipGear, isRecruited, levelUp, masterGear, promote, recruitHero, relayScan, skillUp, unequipGear, type ScanResult } from './heroes';
 import * as C from './covenant';
+import * as Te from './territory';
+import { ACCORDS, PIN_KINDS } from '../data/territory';
 import * as Cit from './citadel';
 import { markReportsRead } from './reports';
 import * as P from './progress';
@@ -251,9 +253,21 @@ export const COMMANDS: Record<string, Handler> = {
   repair: (s, a) => res(A.startRepair(s, squad(a, 0))),
   instantrepair: (s, a) => res(A.instantRepair(s, squad(a, 0))),
   reportsread: (s) => { markReportsRead(s); return ok(); },
-  covjoin: (s, a) => res(C.joinCovenant(s, str(a, 0))),
-  covfound: (s, a) => res(C.foundCovenant(s, str(a, 0), str(a, 1))),
-  covleave: (s) => res(C.leaveCovenant(s)),
+  covjoin: (s, a) => { const r = C.joinCovenant(s, str(a, 0)); Te.syncTerritory(s); return res(r); },
+  covfound: (s, a) => { const r = C.foundCovenant(s, str(a, 0), str(a, 1)); Te.syncTerritory(s); return res(r); },
+  covleave: (s) => { const r = C.leaveCovenant(s); Te.syncTerritory(s); return res(r); },
+  // Covenant territory (core/territory.ts): structures, reserves, Accords, Tactical Pins, the Lure and its Hunt, the Quartermaster Vault.
+  tbuild: (s, a) => res(Te.buildStructure(s, oneOf(a, 0, ['bastion', 'pylon', 'lure'] as const), int(a, 1, 0, 299), int(a, 2, 0, 299))),
+  tdismantle: (s, a) => res(Te.dismantle(s, str(a, 0))),
+  tcontrib: (s, a) => res(Te.contribute(s, oneOf(a, 0, ['alloy', 'isotope'] as const))),
+  accord: (s, a) => res(Te.setAccord(s, str(a, 0), oneOf(a, 1, ACCORDS))),
+  pindrop: (s, a) => res(Te.dropPin(s, oneOf(a, 0, PIN_KINDS), int(a, 1, 0, 299), int(a, 2, 0, 299), str(a, 3, true))),
+  pinclear: (s, a) => res(Te.clearPin(s, str(a, 0))),
+  lurefeed: (s, a) => res(Te.feedLure(s, int(a, 0, 1, 10000))),
+  huntstart: (s) => res(Te.startHunt(s)),
+  behemoth: (s, a) => res(Te.rallyBehemoth(s, squad(a, 0), heroes(s, a, 1))),
+  rallyhostile: (s, a) => res(Te.rallyHostile(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
+  qmbuy: (s, a) => res(Te.qmBuy(s, str(a, 0))),
   assistall: (s) => { const r = C.assistAll(s, A.totalPower(s)); return r.ok ? ok(`${r.helped}:${Math.round((r.shavedMs ?? 0) / 1000)}`) : no(r.reason); },
   donate: (s, a) => res(C.donate(s, str(a, 0), str(a, 1))),
   rallyjoin: (s, a) => res(C.joinRally(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),

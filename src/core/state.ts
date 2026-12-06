@@ -15,10 +15,10 @@ import { DEFAULT_COMPLIANCE, type ComplianceConfig } from '../monetization/compl
 import type { Grant } from '../monetization/catalog';
 import { createWorld, type WorldState } from './world';
 import type { ResourceId } from '../data/resources';
-import { newCovenant, newGather } from './fresh';
+import { newCovenant, newGather, newTerritory } from './fresh';
 import type { BattleReport } from './combat';
 import type { IntelState } from './intel';
-import type { CovenantState, GatherState } from './fresh';
+import type { CovenantState, GatherState, TerritoryState } from './fresh';
 import type { CombatReport } from './reports';
 import type { VeilKind, VeilTier } from './veil';
 import type { WardenState } from './warden';
@@ -57,7 +57,7 @@ export interface PlotState { building: BuildingId | null; level: number }
 
 export interface March {
   /** 'player' = simulated rival; 'realplayer' = another account on the game server (id = their user id). */
-  id: string; target: { type: 'monster' | 'tile' | 'player' | 'realplayer' | 'intel' | 'node' | 'dome'; id: string }; squad: Squad;
+  id: string; target: { type: 'monster' | 'tile' | 'player' | 'realplayer' | 'intel' | 'node' | 'dome' | 'lure'; id: string }; squad: Squad;
   /** For a hunt or rally: which monster on the map (MonsterSpawn id) the fleet sails at. */
   spawn?: string;
   /** Lead hero (heroIds[0]); kept for older saves and the game server. */
@@ -231,6 +231,8 @@ export interface GameState {
   storm?: StormState;
   /** The offline Covenant (server mode keeps the real one in `pact`). */
   covenant: CovenantState;
+  /** Covenant territory on the Trench Map: Bastion, Sonar Pylons, Leviathan Lure, Accords and Tactical Pins (core/territory.ts). */
+  territory: TerritoryState;
   /** Readable combat reports, newest first. */
   reports: CombatReport[];
   pvp: PvpState;
@@ -282,7 +284,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     offers: [], offerLog: {}, popups: { day: dayIndex(now), count: 0, lastAt: 0, queue: [] }, seenTier: 1,
     purchases: [], purchaseCounters: {}, totalSpendUsd: 0,
     compliance: { ...DEFAULT_COMPLIANCE },
-    world: createWorld(seed), marches: [], gather: newGather(), covenant: newCovenant(), reports: [], pvp: newPvp(now),
+    world: createWorld(seed), marches: [], gather: newGather(), covenant: newCovenant(), territory: newTerritory(null, now), reports: [], pvp: newPvp(now),
     log: [{ at: now, text: 'The Magma Core sputters to life inside a patched pressure dome. The cold presses in.' }],
   };
 }

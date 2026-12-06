@@ -15,7 +15,7 @@ export const CRYSTAL_VALUE = {
 } as const;
 
 /** Crystal value of one unit of each crafting material. */
-export const MATERIAL_VALUE: Record<MaterialId, number> = { transitVouchers: 40, rigPlating: 6, isotopeSlivers: 4, schematics: 120, probeCatalysts: 25, helixSamples: 60, nutrientSlurry: 2, boreDrills: 30 };
+export const MATERIAL_VALUE: Record<MaterialId, number> = { transitVouchers: 40, rigPlating: 6, isotopeSlivers: 4, schematics: 120, probeCatalysts: 25, helixSamples: 60, nutrientSlurry: 2, boreDrills: 30, bioCores: 3 };
 
 export function grantValue(g: Grant): number {
   switch (g.type) {

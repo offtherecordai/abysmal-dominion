@@ -22,6 +22,8 @@ import type { Grant } from '../monetization/catalog';
 import { emptySquad, squadSize, TROOP_CLASSES, type Squad } from '../data/troops';
 import { simulateBattle } from './combat';
 import { covMembers, inCovenant } from './covenant';
+import { terr } from './accord';
+import { STRUCTURE_FOOT, STRUCTURE_NAME } from '../data/territory';
 import { applyGrants } from './grants';
 import { CENTER, GRID, R_CITADEL_CORE, R_DEAD, R_MID as R_OUTER_SHELF, TILE_WIDTH, centerDist, fromCoord, hash01, inDeadZone, nodePos, placeName, tilePos, toCoord, worldSize } from './mapgeo';
 import { DECREES, TITLES, TITLE_IDS, newCitadel, yourCovenantReigns, youAreLordAbyss, type CitadelState, type Decree, type LiveBattle, type TitleId } from './reign';
@@ -421,7 +423,7 @@ export const DOME_GAP = DOME_W + 20;
  * and live sea monsters (Leviathans and Trench Krakens). The Dead Zone itself is open.
  * Shared by both teleport items, the staging jump and the forced teleport after a Thermal Breach (core/breach.ts).
  */
-export function landingCheck(s: GameState, X: number, Y: number): { ok: boolean; reason?: string } {
+export function landingCheck(s: GameState, X: number, Y: number, forStructure = false): { ok: boolean; reason?: string } {
   if (!Number.isInteger(X) || !Number.isInteger(Y) || X < 0 || Y < 0 || X >= GRID || Y >= GRID) return { ok: false, reason: `Out of bounds: coordinates run from 0 to ${GRID - 1}` };
   const { x, y } = fromCoord(X, Y), size = worldSize(s.world);
   if (x < 90 || y < 110 || x > size - 90 || y > size - 60) return { ok: false, reason: 'Too close to the edge of the trench' };
@@ -441,6 +443,8 @@ export function landingCheck(s: GameState, X: number, Y: number): { ok: boolean;
   for (const d of s.sector?.domes ?? []) { const p = fromCoord(d.X, d.Y); if (Math.hypot(p.x - x, p.y - y) < DOME_GAP) return { ok: false, reason: `Commander ${d.name}'s dome stands here` }; }
   for (const c of s.sector?.taken ?? []) { const p = fromCoord(c[0], c[1]); if (Math.hypot(p.x - x, p.y - y) < DOME_GAP) return { ok: false, reason: `Another commander's dome stands here` }; }
   for (const n of s.gather?.nodes ?? []) { const p = nodePos(s.world, n); if (p && Math.hypot(p.x - x, p.y - y) < 120) return { ok: false, reason: 'A Strata Pocket is in the way' }; }
+  // Your Covenant's Bastion, Pylons and Lure stand on the seabed too (structures keep their own spacing: core/territory.ts).
+  if (!forStructure) for (const st of terr(s)?.structures ?? []) { const p = fromCoord(st.X, st.Y); if (Math.hypot(p.x - x, p.y - y) < DOME_W / 2 + STRUCTURE_FOOT[st.kind] + 10) return { ok: false, reason: `The ${STRUCTURE_NAME[st.kind]} stands here` }; }
   for (const m of liveMonsters(s)) {
     const d = SEA_MONSTERS.find((q) => q.id === m.def);
     if (d && Math.hypot(m.x - x, m.y - y) < (DOME_W + monsterWidth(d)) * 0.55) return { ok: false, reason: 'Something large holds that water' }; // never names it: that would be a free scan

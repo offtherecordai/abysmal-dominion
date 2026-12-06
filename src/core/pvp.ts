@@ -4,6 +4,7 @@
  * Opponents come from the simulated server population (`rivals`); a live server replaces `pvpTargets`
  * and the incoming-raid scheduler with real players while keeping every rule here.
  */
+import { ALLIED_BLOCK, clusterPct, standing } from './accord';
 import { fileReport } from './reports';
 import { domeTierFor } from '../data/dome';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
@@ -86,6 +87,7 @@ export function launchRaid(s: GameState, id: string, squad: Squad, heroId: strin
   const t = targetById(s, id);
   if (!t) return { ok: false, reason: 'Target out of range' };
   if (t.veiled) return { ok: false, reason: VEIL_BOUNCE };
+  if (standing(s, t.covenant) === 'allied') return { ok: false, reason: ALLIED_BLOCK(t.covenant) };
   if (s.marches.filter((m) => m.returnAt > s.now).length >= marchSlots(s)) return { ok: false, reason: 'No free march queues' };
   const size = squadSize(squad);
   if (size <= 0) return { ok: false, reason: 'Assign some subs' };
@@ -180,7 +182,7 @@ export function processPvp(s: GameState) {
 
 function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
   const mods = armyMods(s, bestHero(s));
-  const def: ArmyModifiers = { ...mods, defensePct: mods.defensePct + level(s, 'dome') * 1.5, hpPct: mods.hpPct + level(s, 'dome'), fortified: true };
+  const def: ArmyModifiers = { ...mods, defensePct: mods.defensePct + level(s, 'dome') * 1.5 + clusterPct(s, 'defensePct'), hpPct: mods.hpPct + level(s, 'dome'), fortified: true };
   const home = { ...s.troops };
   const rep = simulateBattle(s, inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }, squadSize(home) ? home : emptySquad(), def);
   s.lastReport = { ...rep, title: `Defense vs ${inc.attacker}` };

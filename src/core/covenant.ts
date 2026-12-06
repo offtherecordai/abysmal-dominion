@@ -187,7 +187,7 @@ export function tickCovenant(s: GameState) {
 export interface OpenRally { id: string; leader: string; bossId: string; startAt: number; launchAt: number; joiners: { name: string; power: number; at: number }[]; joined: boolean }
 const RALLY_SLOT = 10 * MIN;
 /** Members who answer a rally, and when (all within the 5-minute window). */
-function rallyJoiners(s: GameState, key: string, startAt: number, yourPower: number, skip?: string) {
+export function rallyJoiners(s: GameState, key: string, startAt: number, yourPower: number, skip?: string) {
   const members = covMembers(s, yourPower).filter((m) => m.name !== skip);
   const n = Math.min(members.length, 3 + (hash(`${key}n`) % 4));
   const picked: typeof members = [];

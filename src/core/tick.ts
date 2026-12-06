@@ -11,6 +11,7 @@ import { fileReport, type ReportKind } from './reports';
 import { challengersDuring, clearSlot, cutDredge, occupantAt, refreshGather, settleGather, NODE_NAME, nodeById, type PocketOccupant, type ResourceNode } from './gather';
 import { defeatSpawn, refreshMonsters } from './spawns';
 import { tickCovenant } from './covenant';
+import { bioCoresFor, resolveBehemoth, tickTerritory } from './territory';
 import { simulateBattle, armyPower } from './combat';
 import { accrue, addWounded, surgeAt } from './economy';
 import { processPvp, resolveRaid } from './pvp';
@@ -65,6 +66,7 @@ export function advance(state: GameState, now: number): number {
   syncDirective(state);
   tickWarden(state);
   tickCovenant(state);
+  tickTerritory(state);
   const stormEvents = tickStorm(state) ? 1 : 0;
   rolloverDaily(state);
   vipLogin(state);
@@ -183,6 +185,8 @@ function resolveMarch(state: GameState, m: March) {
   m.squad = fullSquad(m.squad);
   // Guard Fleets and strikes on predators (core/warden.ts).
   if (m.target.type === 'dome') { resolveDomeMarch(state, m); return; }
+  // A Covenant rally on the Trench Behemoth of an Abyssal Hunt (core/territory.ts).
+  if (m.target.type === 'lure') { resolveBehemoth(state, m); return; }
   const heroIds = m.heroIds ?? (m.heroId ? [m.heroId] : []);
   const mods = armyMods(state, heroIds);
   const lead = heroIds[0] && HERO_BY_ID[heroIds[0]] ? ` under ${HERO_BY_ID[heroIds[0]].name}` : '';
@@ -213,7 +217,7 @@ function resolveMarch(state: GameState, m: March) {
       if (b.rally) state.stats.rallies++;
       passXp(state, b.rally ? 60 : 20);
       // Hunts feed the Symbionts: Nutrient Slurry from every kill, Helix Samples from the bigger ones.
-      m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }, { type: 'material', id: 'nutrientSlurry', amount: b.rally ? 40 : 6 + b.level * 2 }, ...(b.rally || b.level >= 4 ? [{ type: 'material' as const, id: 'helixSamples' as const, amount: b.rally ? 8 : Math.ceil(b.level / 4) }] : []),
+      m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }, { type: 'material', id: 'nutrientSlurry', amount: b.rally ? 40 : 6 + b.level * 2 }, { type: 'material', id: 'bioCores', amount: bioCoresFor(b.id) }, ...(b.rally || b.level >= 4 ? [{ type: 'material' as const, id: 'helixSamples' as const, amount: b.rally ? 8 : Math.ceil(b.level / 4) }] : []),
         // BioTags of a random hero: 1-2 Standard from a hunt, 1 Veteran from a big one, 3 Veteran from a Kraken rally.
         { type: 'tagDraw' as const, rarity: b.rally || b.level >= 8 ? 'epic' as const : 'rare' as const, amount: b.rally ? 3 : b.level >= 8 ? 1 : b.level >= 4 ? 2 : 1 }];
       // Core Overdrive: +20% on the resources a hunt brings home.
@@ -241,13 +245,14 @@ function resolveMarch(state: GameState, m: March) {
     if (!state.citadel?.live) { log(state, `The ${BATTLE_NAME} ended before your fleet arrived: ${CITADEL_NAME} is sealed. The fleet turns for home.`); return; }
     if (tile.owner === 'player') { m.squad = reinforceCitadel(state, tile, m.squad); return; }
   }
-  // A Citadel assault is a Covenant rally: the members who answered sail with you.
+  // A Citadel assault is a Covenant rally, and so is a one-tap rally on a Hostile outpost: the members who answered sail with you.
+  const rallied = (citadel || !!m.rally) && !!m.allies;
   const army = fullSquad(m.squad);
-  if (citadel && m.allies) for (const k of TROOP_CLASSES) army[k] += Math.round(m.squad[k] * 0.8 * m.allies);
+  if (rallied) for (const k of TROOP_CLASSES) army[k] += Math.round(m.squad[k] * 0.8 * m.allies!);
   const rep = simulateBattle(state, army, mods, tile.garrison, { tier: tile.garrisonTier, attackPct: citadel ? 20 : 0, defensePct: citadel ? 20 : 0, hpPct: 0, fortified: true });
   // Your own share of the survivors (the rally's losses are spread evenly).
   const survivors = { ...rep.attackerEnd };
-  if (citadel && m.allies) for (const c of TROOP_CLASSES) survivors[c] = Math.min(m.squad[c], Math.round(m.squad[c] * (army[c] ? rep.attackerEnd[c] / army[c] : 0)));
+  if (rallied) for (const c of TROOP_CLASSES) survivors[c] = Math.min(m.squad[c], Math.round(m.squad[c] * (army[c] ? rep.attackerEnd[c] / army[c] : 0)));
   const damaged = emptySquad(), lost = emptySquad();
   for (const c of TROOP_CLASSES) {
     const down = m.squad[c] - survivors[c], toBay = Math.floor(down * 0.5), sunk = addWounded(state, c, toBay);
@@ -268,7 +273,7 @@ function resolveMarch(state: GameState, m: March) {
     maybeTrigger(state, 'battle_lost', {});
   }
   if (tile.kind === 'rival') (state.sieges ??= {})[tile.id] = { at: state.now, breached: rep.winner === 'attacker' };
-  fileReport(state, 'assault', `${citadel ? BATTLE_NAME : 'Assault'}: ${tile.name}`, rep, { damaged, lost, allies: citadel ? m.allies : undefined,
+  fileReport(state, 'assault', `${citadel ? BATTLE_NAME : 'Assault'}: ${tile.name}`, rep, { damaged, lost, allies: rallied ? m.allies : undefined,
     scene: { mode: 'siege', name: tile.name, level: tile.level, tile: tile.kind, outpost: tile.kind !== 'rival' && tile.kind !== 'citadel' } });
   m.squad = survivors;
 }

@@ -1,4 +1,5 @@
 import { classMods } from './systems/bonuses';
+import { ALLIED_BLOCK, ownerTag, standing } from './accord';
 import { SURGE_NODE, isSurgeNode } from './storm';
 import { BUILDINGS, OPEN_PLOT_BUILDINGS, type BuildingId } from '../data/buildings';
 import { huntTarget } from './spawns';
@@ -363,6 +364,8 @@ export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: 
     const t = tileById(s.world, target.id);
     if (!t) return fail('Unknown location');
     if (tileVeil(s, t) && t.kind !== 'home') return fail(VEIL_BOUNCE);
+    const otag = ownerTag(s, t.owner);
+    if (otag && standing(s, otag) === 'allied') return fail(ALLIED_BLOCK(otag));
     const ok = canAttackTile(s.world, t);
     if (!ok.ok) return fail(ok.reason!);
     if (t.kind === 'citadel') { const gate = citadelGate(s); if (!gate.ok) return fail(gate.reason!); allies = citadelAllies(s); }

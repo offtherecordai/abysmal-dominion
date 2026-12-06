@@ -10,6 +10,7 @@
  * arriving squad fights the anchored one (core/tick.ts resolveContest), and a rival who reaches a pocket you are
  * dredging fights you for it. The loser retreats home; the winner keeps (or takes over) the pocket.
  */
+import { standing } from './accord';
 import { OVERDRIVE, SURGE_NODE, SURGE_NODE_NAME, isSurgeNode, overdriveOn, scoreSurge } from './storm';
 import type { ResourceId } from '../data/resources';
 import type { Grant } from '../monetization/catalog';
@@ -111,7 +112,9 @@ export function occupantInSlot(s: GameState, n: ResourceNode, k: number): Pocket
   const pacts = s.world.pacts;
   const tag = ally ? s.covenant!.tag || s.world.playerPact.tag : pacts.length ? pacts[Math.floor(h('p') * pacts.length)].tag : 'DRK';
   const { squad, tier } = captainSquad(s, n, k);
-  return { slot: k, side: ally ? 'ally' : 'rival', tag, name: `${CAPTAIN_FIRST[fi]} ${CAPTAIN_LAST[li]}`, squad, tier,
+  // A captain of a Covenant you hold an Allied Accord with shares the pocket like your own Covenant's (no contest).
+  const friendly = ally || standing(s, tag) === 'allied';
+  return { slot: k, side: friendly ? 'ally' : 'rival', tag, name: `${CAPTAIN_FIRST[fi]} ${CAPTAIN_LAST[li]}`, squad, tier,
     power: Math.round(armyPower(squad, { tier, attackPct: 0, defensePct: 0, hpPct: 0 })), from, until, rate: gatherRate(n.level, n.kind) * (0.8 + h('r') * 0.5) };
 }
 /**
