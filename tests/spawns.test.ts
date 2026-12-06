@@ -52,7 +52,10 @@ describe('monster population', () => {
     for (const m of liveMonsters(s).filter((x) => x.zone === 'map').slice(0, 25)) defeatSpawn(s, m.id);
     expect(liveMonsters(s).length).toBeGreaterThanOrEqual(MAP_FLOOR);
     advance(s, s.now + RESPAWN_MAX_MS + 1000);
-    expect(liveMonsters(s).length).toBeGreaterThanOrEqual(before);
+    // Everything is back, except that in a trench filled close to capacity one big boss may find no gap that keeps
+    // the spacing: it waits (looking again every RETRY_MS) until a monster roams off and leaves room.
+    expect(liveMonsters(s).length).toBeGreaterThanOrEqual(before - 1);
+    expect(s.monsters!.spawns.filter((x) => x.diedAt !== undefined && !x.replaced).every((x) => x.role === 'boss')).toBe(true);
     expect(liveMonsters(s).length).toBeLessThanOrEqual(MAP_CAP);
   });
 
@@ -90,5 +93,24 @@ describe('monster population', () => {
     expect(now.filter((m) => first.has(m.id)).length).toBe(0);
     expect(now.length).toBeGreaterThanOrEqual(60);
     expect(nearHome(s).length).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('monster placement cost', () => {
+  it('keeps the clock catching up cheap: monster respawns are the costliest work the game server does', () => {
+    // On the game server this code runs in a JavaScript engine many times slower than a browser's. Placement used to
+    // take tens of milliseconds here for an hour of play (seconds there), which pegged the server and dropped players.
+    const s = game(4242);
+    let t = s.now;
+    const t0 = performance.now();
+    for (let i = 0; i < 180; i++) { t += 60_000; advance(s, t); }
+    expect(performance.now() - t0).toBeLessThan(400);
+  });
+
+  it('a replacement with no room waits RETRY_MS before it searches again', () => {
+    const s = game(11);
+    for (const m of liveMonsters(s).filter((x) => x.zone === 'map').slice(0, 25)) defeatSpawn(s, m.id);
+    advance(s, s.now + RESPAWN_MAX_MS + 1000);
+    for (const sp of s.monsters!.spawns.filter((x) => x.diedAt !== undefined && !x.replaced)) expect(sp.retryAt).toBeGreaterThan(s.now);
   });
 });
