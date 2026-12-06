@@ -3,6 +3,7 @@
  * script's global scope, so these stay top-level function declarations (the build strips ES module syntax).
  */
 import { carryOverBoards } from './retired';
+import { handleFreighterBackup, handleFreighterRaid, handleFreighterTargets, setupFreighterBoard } from './freighter';
 import { handleCrucibleFight, handleCrucibleTargets, handleTrialBoard, setupOpsBoards } from './ops';
 import { GameError, ownerIds, handleAct, handleLeaderboard, handleLoad, handleReset, setupLeaderboards } from './game';
 import {
@@ -85,11 +86,21 @@ function rpcCrucibleFight(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: 
 function rpcTrialBoard(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
   return wrap(logger, () => handleTrialBoard(ctx, nk, now));
 }
+function rpcFreighterTargets(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleFreighterTargets(ctx, nk, now));
+}
+function rpcFreighterRaid(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleFreighterRaid(ctx, nk, payload, now, logger));
+}
+function rpcFreighterBackup(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleFreighterBackup(ctx, nk, payload, now, logger));
+}
 
 export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
   logger.info('Owner accounts configured: ' + ownerIds(ctx).length);
   setupLeaderboards(nk, logger);
   setupOpsBoards(nk, logger);
+  setupFreighterBoard(nk, logger);
   carryOverBoards(nk, logger);
   initializer.registerRpc('ad_load', rpcLoad);
   initializer.registerRpc('ad_act', rpcAct);
@@ -117,5 +128,8 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_crucible_targets', rpcCrucibleTargets);
   initializer.registerRpc('ad_crucible_fight', rpcCrucibleFight);
   initializer.registerRpc('ad_trial_board', rpcTrialBoard);
+  initializer.registerRpc('ad_freighter_targets', rpcFreighterTargets);
+  initializer.registerRpc('ad_freighter_raid', rpcFreighterRaid);
+  initializer.registerRpc('ad_freighter_backup', rpcFreighterBackup);
   logger.info('Abysmal Dominion module loaded');
 }

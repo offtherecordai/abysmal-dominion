@@ -3702,3 +3702,55 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .seamap.strategic .sea-obj.sieged .sea-pin2 { clip-path: inset(-135% -45% -45% -45%); }
 /* A pin far outside the view (seamap.ts cullFx) runs no effects: a running effect holds a graphics layer even off screen. */
 .sea-obj.far *, .sea-obj.far::before, .sea-obj.far::after, .sea-obj.far *::before, .sea-obj.far *::after { animation: none !important; }
+
+/* ---------------- Sunken Freighter Escort ---------------- */
+.to-card.k-freighter { border-color: #3b82f6; background: linear-gradient(120deg, #0a2350f2, #05162ef5 60%, #0a2a3af0); }
+.to-art.fe-hubart { display: grid; place-items: center; background: radial-gradient(80% 70% at 50% 60%, #0e3a6a, #030c1c); }
+.fe-screen { position: relative; background:
+  var(--lane, linear-gradient(180deg, transparent, transparent)) center / cover no-repeat,
+  radial-gradient(70% 40% at 20% 0%, #1b4f8a44, transparent 70%),
+  repeating-linear-gradient(100deg, transparent 0 46px, #2dd4bf08 46px 48px),
+  linear-gradient(180deg, #051326, #020910 80%); }
+.fe-body { display: flex; flex-direction: column; gap: 8px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.fe-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.fe-permit { padding: 3px 10px; border-radius: 10px; border: 1px solid #1f5a8a; background: #061a33cc; font-size: 12px; color: #9fc6e0; }
+.fe-permit b { color: #fff; font-size: 14px; }
+.fe-card { position: relative; padding: 9px 10px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--fc, #2f86c4) 70%, #0b2a50);
+  background: linear-gradient(180deg, #ffffff0d, #ffffff00 30%), linear-gradient(160deg, color-mix(in srgb, var(--fc, #2f86c4) 14%, #071a33f5), #04122af5);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--fc, #2f86c4) 18%, transparent); display: flex; flex-direction: column; gap: 6px; }
+.fe-card .row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.fe-card .row b { font-family: var(--font-display); letter-spacing: .05em; text-transform: uppercase; }
+.fe-mhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fe-mhead .grow { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fe-mhead small { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.fe-mhead .meta { text-transform: none; letter-spacing: 0; font-size: 12px; margin: 0; }
+.fe-art { flex: 0 0 auto; display: inline-grid; place-items: center; width: 118px; height: 50px; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--fc) 55%, transparent)); }
+.fe-art svg, .fe-art img { width: 100%; height: 100%; object-fit: contain; }
+.fe-art.sm { width: 84px; height: 36px; }
+.fe-art.hub { width: 64px; height: 30px; }
+.fe-tier { align-self: flex-start; font-style: normal; font-family: var(--font-display); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--fc);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--fc) 60%, transparent); }
+.fe-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fe-acts .meta { font-size: 11px; }
+.fe-subs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fe-sub { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 8px; border-radius: 10px; border: 1px solid #1f5a8a; background: #061a33; color: #9fc6e0; text-align: left; }
+.fe-sub b { font-family: var(--font-display); letter-spacing: .05em; text-transform: uppercase; color: #dbeafe; }
+.fe-sub small { font-size: 11px; }
+.fe-sub.on { border-color: #38d6ff; background: linear-gradient(180deg, #0f4f86, #0a2a4c); box-shadow: inset 0 2px 0 #7fe6ff55, 0 0 12px #00c8ff33; }
+.fe-launch { width: 100%; }
+.fe-h { margin: 6px 2px 0; font-family: var(--font-display); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: #7fb7da; }
+.fe-empty { text-align: center; padding: 8px; }
+.fe-eta { font-family: var(--font-display); font-size: 15px; color: #e0f2fe; white-space: nowrap; }
+.fe-bar { height: 6px; }
+.fe-bar > div { background: linear-gradient(90deg, color-mix(in srgb, var(--fc) 60%, #0ea5e9), var(--fc)); }
+.fe-backup.on { font-size: 12px; color: #5eead4; }
+.fe-done { flex-direction: row; align-items: center; opacity: .8; }
+.fe-rival.real { box-shadow: 0 0 0 1px #2dd4bf88, 0 0 18px #2dd4bf33; }
+.fe-odds.fav { color: #4ade80; } .fe-odds.even { color: #7dd3fc; } .fe-odds.hard { color: #f87171; }
+.fe-foot { text-align: center; font-size: 11px; }
+.fe-log { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid #1f4a72; background: #061a33d9; }
+.fe-log .grow { min-width: 0; font-size: 13px; }
+.fe-log .chips { margin-top: 4px; }
+.fe-ico { flex: 0 0 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: #0b2a50; font-size: 14px; }
+.fe-log.k-raided { border-color: #b4536a; } .fe-log.k-raided .fe-ico { background: #3a0f1f; }
+.fe-log.k-delivered .fe-ico, .fe-log.k-repelled .fe-ico, .fe-log.k-ambush-won .fe-ico, .fe-log.k-revenge-won .fe-ico { background: #063a3a; }

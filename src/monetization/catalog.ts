@@ -1,4 +1,5 @@
 import type { ResourceBag } from '../data/resources';
+import type { MaterialId } from '../data/materials';
 import type { GearSlot } from '../data/heroes';
 import type { Squad } from '../data/troops';
 import type { VeilTier } from '../core/veil';
@@ -32,6 +33,8 @@ export type Grant =
   | { type: 'gearChest'; level: number }
   | { type: 'depthPass' }
   | { type: 'skin'; skinId: string }
+  /** Crafting materials (data/materials.ts): Rig Plating, Isotope Slivers, Transit Vouchers and the rest. */
+  | { type: 'material'; id: MaterialId; amount: number }
   /** Ghost Veil consumables for the inventory (core/veil.ts). */
   | { type: 'veil'; tier: VeilTier; amount: number }
   /** Dome teleport items (core/citadel.ts). */

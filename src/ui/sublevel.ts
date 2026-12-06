@@ -2,6 +2,7 @@
  * Sub-Level Push screens: the depth strata (a winding trench of numbered nodes), the stage card, the 5-hero squad,
  * the Idle Salvage Pod, Depth Milestones, Sortie Skills and the Blueprint forge. The live battle is ui/expbattle.ts.
  */
+import { freighterScreen, newFreighterUi } from './freighter';
 import {
   BEATS, EXP_SKILL_COST, EXP_SKILL_MAX, FORGE_BLUEPRINTS, NODES_PER_CHAPTER, PASSIVE_TEXT, QUICK_RATIO, SALVAGE_CAP_HOURS, ULT_TEXT,
   chapterName, chapterOf, depthMeters, depthText, gateName, pressureAtm, stratumLabel, expSkillOf, forgeLevel, milestonesThrough, nodeOf, passivePct, salvagePerMinute, stageDef, ultPct, type StageDef,
@@ -210,6 +211,7 @@ export function sublevelScreen(s: GameState, ui: UiState, back: string): string 
     case 'dive': return diveScreen(s, xu.ops);
     case 'sonar': return sonarScreen(s, xu.ops);
     case 'trial': return trialScreen(s, xu.ops);
+    case 'freighter': return freighterScreen(s, xu.ops.freighter ??= newFreighterUi(), !!ui.net);
   }
   const e = X.exp(s), next = e.stage + 1;
   const miles = X.unclaimedMilestones(s);
@@ -224,11 +226,12 @@ export function sublevelScreen(s: GameState, ui: UiState, back: string): string 
 }
 
 // ---------------- Squad editor ----------------
-export type SquadTarget = 'exp' | 'attack' | 'defense' | 'dive';
+export type SquadTarget = 'exp' | 'attack' | 'defense' | 'dive' | 'escort';
 const SQUAD_TITLE: Record<SquadTarget, [string, string]> = {
   exp: ['Strike Squad', 'Two frontline, three backline. Frontliners take the hits; Divers in the enemy line flank your backline. Tap a slot, then a hero.'],
   attack: ['Crucible Attack Squad', 'The five heroes you challenge with. Two frontline, three backline. Tap a slot, then a hero.'],
   defense: ['Crucible Defense Squad', 'Other commanders fight these five while you are away. Put your toughest heroes in front.'],
+  escort: ['Escort Squad', 'These five guard your Sunken Freighter on its 4-hour transit. Raiders fight them; heroes stay free for every other mode.'],
   dive: ['Dive Squad', 'Swap injured or fallen heroes for fresh ones. Fallen heroes stay down until a Thermal Vent.'],
 };
 export function squadModal(s: GameState, draft: string[], pick: number | null, g: number, target: SquadTarget = 'exp'): string {

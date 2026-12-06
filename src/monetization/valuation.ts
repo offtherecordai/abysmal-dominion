@@ -1,4 +1,5 @@
 import { HERO_BY_ID } from '../data/heroes';
+import type { MaterialId } from '../data/materials';
 import { VEILS, tierForHours } from '../core/veil';
 import type { Grant } from './catalog';
 
@@ -12,6 +13,9 @@ export const CRYSTAL_VALUE = {
   heroUnlock: { rare: 400, epic: 1200, mythic: 3000 }, gearPerLevel: 30, gearPerStar: 250,
   builderDroneDay: 40, builderDronePermanent: 2500, skin: 1500, seasonPass: 6000,
 } as const;
+
+/** Crystal value of one unit of each crafting material. */
+export const MATERIAL_VALUE: Record<MaterialId, number> = { transitVouchers: 40, rigPlating: 6, isotopeSlivers: 4, schematics: 120, probeCatalysts: 25, helixSamples: 60, nutrientSlurry: 2, boreDrills: 30 };
 
 export function grantValue(g: Grant): number {
   switch (g.type) {
@@ -43,6 +47,7 @@ export function grantValue(g: Grant): number {
     case 'veil': return (VEILS[g.tier]?.value ?? 0) * g.amount;
     case 'teleport': return (g.kind === 'exact' ? 1500 : 200) * g.amount;
     case 'shield': return VEILS[tierForHours(g.hours)].value;
+    case 'material': return g.amount * MATERIAL_VALUE[g.id];
   }
 }
 

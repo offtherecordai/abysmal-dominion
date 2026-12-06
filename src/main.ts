@@ -26,6 +26,8 @@ import { depthText, forgeLevel, milestone, stageDef } from './data/sublevel';
 import { newExpUi, type ExpPanel, type SquadTarget } from './ui/sublevel';
 import { crucibleList, type OpsMode, type TrialBoardView } from './ui/trenchops';
 import * as Ar from './core/ops/crucible';
+import * as Fr from './core/ops/freighterEscort';
+import { laneList, newFreighterUi, probeFreighterArt, type FreighterTab } from './ui/freighter';
 import * as Dv from './core/ops/rogueliteDive';
 import * as So from './core/ops/sonarSalvage';
 import * as Tr from './core/ops/leviathanTrial';
@@ -40,7 +42,8 @@ import { loadLiveOps, pendingMail } from './platform/liveops';
 import { browserStore, load, loadFailed, save } from './core/save';
 import { dayIndex, newGame, type GameState } from './core/state';
 import { advance } from './core/tick';
-import { SKU_BY_ID, type StoreCategory } from './monetization/catalog';
+import { SKU_BY_ID, type Grant, type StoreCategory } from './monetization/catalog';
+import type { Tap } from './core/expsim';
 import { StoreService } from './monetization/store';
 import type { Board } from './core/social';
 import { tintWarmEmoji } from './ui/html';
@@ -668,6 +671,62 @@ async function openCrucible(idx: number) {
     },
   });
 }
+const frUi = () => (opsUi().freighter ??= newFreighterUi());
+async function loadFreighterTargets() {
+  const r = await net<{ rivals: Fr.RivalFreighter[] }>('ad_freighter_targets');
+  if (r) { frUi().real = r.rivals ?? []; render(); }
+}
+type RaidRes = { ok: boolean; reason?: string; won?: boolean; took?: Grant[] };
+/** The battle for an ambush or a Revenge Raid: the same seeded fight the rules (and the server) play. */
+async function openRaidBattle(target: Fr.RivalFreighter, retry: () => void, send: (taps: Tap[]) => Promise<RaidRes>, revenge = false) {
+  if (!Fr.strikeUnits(state).length) { toast('Put at least one hero in your Strike Squad', true); return; }
+  const M = await battleModule(); if (!M) return;
+  M.openExpBattle({
+    ...battleCommon(retry),
+    battle: Fr.raidBattle(state, target.units, target.id), head: { label: revenge ? 'Revenge Raid' : 'Ambush', name: `vs ${target.captain}`, hue: 200 + target.tier * 30, seed: 53 + target.tier },
+    canSkip: true, backLabel: 'Back to the Shipping Lane', winBanner: 'CARGO SEIZED',
+    submit: async (taps) => {
+      const r = await send(taps); render();
+      if (!r.ok) return { ok: false, reason: r.reason };
+      return r.won
+        ? { ok: true, won: true, title: 'Cargo Seized', grants: r.took ?? [], grantsLabel: '20% of the cargo' }
+        : { ok: true, won: false, title: 'Ambush Repelled', lines: [`${target.captain}'s escort held. ${revenge ? 'The Revenge Raid is spent.' : 'The permit is spent.'}`] };
+    },
+  });
+}
+async function openAmbush(idx: number) {
+  const target = laneList(state, frUi())[idx];
+  if (!target) return;
+  await openRaidBattle(target, () => void openAmbush(idx), async (taps) => {
+    if (target.real && target.owner) {
+      const res = await net<{ result: RaidRes }>('ad_freighter_raid', { target: target.owner, fid: target.id.split(':')[2], taps });
+      return res ? res.result : { ok: false, reason: 'The game server did not answer' };
+    }
+    const botIdx = Fr.botRivals(state).findIndex((b) => b.id === target.id);
+    const c = await exec('ofrraid', botIdx, taps);
+    return { ok: c.ok, reason: c.reason, won: c.won, took: c.ok && c.won ? Fr.freighter(state).log[0]?.grants : [] };
+  });
+}
+async function openRevenge(entryId: string) {
+  const e = Fr.freighter(state).log.find((x) => x.id === entryId);
+  if (!e?.revenge) return;
+  if (e.real) {
+    const r = await net<{ rivals: Fr.RivalFreighter[] }>('ad_freighter_targets');
+    const target = r?.rivals.find((x) => x.owner === e.who);
+    if (!target) { toast(`${e.name} has no freighter you can reach right now`, true); return; }
+    await openRaidBattle(target, () => void openRevenge(entryId), async (taps) => {
+      const res = await net<{ result: RaidRes }>('ad_freighter_raid', { target: e.who, revenge: entryId, taps });
+      return res ? res.result : { ok: false, reason: 'The game server did not answer' };
+    }, true);
+    return;
+  }
+  const target = Fr.revengeTarget(state, entryId);
+  if (!target) return;
+  await openRaidBattle(target, () => void openRevenge(entryId), async (taps) => {
+    const c = await exec('ofrrevenge', entryId, taps);
+    return { ok: c.ok, reason: c.reason, won: c.won, took: c.ok && c.won ? Fr.freighter(state).log[0]?.grants : [] };
+  }, true);
+}
 /** A Deep-Core Dive fight: hull and energy carry on; a win offers a relic draft back on the dive screen. */
 async function openDive(nodeId: string) {
   const b = Dv.diveBattle(state, nodeId);
@@ -897,7 +956,7 @@ async function handleClick(ev: MouseEvent) {
     case 'xqsave': {
       if (ui.modal?.kind !== 'xsquad') break;
       const tg = ui.modal.target ?? 'exp';
-      const r = tg === 'exp' ? await exec('xformation', ui.modal.draft) : tg === 'dive' ? await exec('odivesquad', ui.modal.draft) : await exec('ocruciblesquad', tg, ui.modal.draft);
+      const r = tg === 'exp' ? await exec('xformation', ui.modal.draft) : tg === 'dive' ? await exec('odivesquad', ui.modal.draft) : tg === 'escort' ? await exec('ofrescort', ui.modal.draft) : await exec('ocruciblesquad', tg, ui.modal.draft);
       if (r.ok) { ui.modal = null; toast('Squad saved'); } else toast(r.reason ?? 'Not saved', true);
       break;
     }
@@ -936,8 +995,34 @@ async function handleClick(ev: MouseEvent) {
       xpUi().mode = v as OpsMode; forgetPaneScroll();
       if (v === 'crucible') { void exec('ocruciblepay'); void loadCrucibleTargets(); }
       if (v === 'trial') void loadTrialBoard();
+      if (v === 'freighter') void loadFreighterTargets();
       break;
     }
+    // ---- Sunken Freighter Escort ----
+    case 'ofrtab': frUi().tab = v as FreighterTab; forgetPaneScroll(); if (v === 'lane') void loadFreighterTargets(); break;
+    case 'ofredit': ui.modal = { kind: 'xsquad', draft: [...Fr.escortSquad(state)], pick: null, g: X.exp(state).stage + 1, target: 'escort' }; break;
+    case 'ofrsub': await exec('ofrsub', v); break;
+    case 'ofrupgrade': {
+      const r = await exec('ofrupgrade', v);
+      if (!r.ok) { toast(r.reason ?? 'Not possible', true); break; }
+      const [tier, rose] = (r.name ?? '0:0').split(':').map(Number);
+      toast(rose ? `Manifest upgraded: ${Fr.CARGO_TIERS[tier as Fr.CargoTier].name}!` : 'The manifest held: roll again for a better one');
+      break;
+    }
+    case 'ofrlaunch': result(await exec('ofrlaunch'), 'Freighter launched: it reaches port in 4 hours'); break;
+    case 'ofrbackup': {
+      if (gameServer && state.pact?.id) {
+        const res = await net<{ result: { ok: boolean; reason?: string; name?: string } }>('ad_freighter_backup', { fid: v });
+        if (!res) { toast('The game server did not answer', true); break; }
+        if (res.result.ok) toast(`${res.result.name} is guarding your freighter`); else toast(res.result.reason ?? 'No backup available', true);
+        break;
+      }
+      result(await exec('ofrbackup', v), 'A Covenant teammate is guarding your freighter');
+      break;
+    }
+    case 'ofrradar': { const r = await exec('ofrradar'); if (!r.ok) toast(r.reason ?? 'Recharging', true); else void loadFreighterTargets(); break; }
+    case 'ofrraid': await openAmbush(Number(v)); return;
+    case 'ofrrevenge': await openRevenge(v); return;
     case 'gocrucible': ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = 'crucible'; void exec('ocruciblepay'); void loadCrucibleTargets(); forgetPaneScroll(); break;
     case 'ocrucibletab': opsUi().crucibleTab = v as 'battle'; break;
     case 'odivetab': opsUi().diveTab = v as 'run'; break;
@@ -1416,6 +1501,7 @@ const warm = () => { void loadSea().catch(() => undefined); void loadLazy('scree
 if (ui.tab === 'map') void loadSea();
 if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 4000 }); else setTimeout(warm, 1500);
 probeArt(render);
+probeFreighterArt(render);
 render();
 const musicLoaded = preloadMusic(); // download the theme while the loading screen is up, so the tap that dismisses it starts the music at once
 requestAnimationFrame(loop);

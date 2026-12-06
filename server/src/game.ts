@@ -18,6 +18,7 @@ import { storeProductId } from '../../src/monetization/storeids';
 import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/liveops';
 import { CRUCIBLE_BOARD, publishOps, settleTrialPayouts } from './ops';
 import { RETIRED_BOARDS } from './retired';
+import { publishFreighter } from './freighter';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
@@ -81,6 +82,7 @@ function publishScores(nk: nkruntime.Nakama, userId: string, s: GameState, logge
     nk.leaderboardRecordWrite('magmacore', userId, username, magmaCoreLevel(s), 0, null);
   } catch (e) { logger?.warn('leaderboard write failed: %v', String(e)); }
   publishOps(nk, userId, s, logger);
+  publishFreighter(nk, userId, s, logger);
 }
 
 /**

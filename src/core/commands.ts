@@ -3,6 +3,7 @@
  * feedback; the game server runs the *same* functions authoritatively. Arguments arrive as untrusted JSON,
  * so every handler validates types and ranges before touching state.
  */
+import * as Fr from './ops/freighterEscort';
 import { RETIRED_COMMANDS } from './retired';
 import { activateOverdrive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
@@ -204,6 +205,15 @@ export const COMMANDS: Record<string, Handler> = {
   odivebox: (s, a) => { const r = Dv.blackbox(s, oneOf(a, 0, ['vault', 'strip'] as const)); return r.ok ? { ok: true, name: r.relic ?? (r.hurt ? 'hurt' : r.pearls ? `pearls:${r.pearls}` : '') } : no(r.reason); },
   odiveabandon: (s) => named(Dv.abandonDive(s)),
   odiveshop: (s, a) => named(Dv.buyDiveShop(s, str(a, 0))),
+  // Sunken Freighter Escort (core/ops/freighterEscort.ts).
+  ofrupgrade: (s, a) => { const r = Fr.upgradeManifest(s, oneOf(a, 0, ['voucher', 'crystals'] as const)); return r.ok ? { ok: true, name: `${r.tier}:${r.rose ? 1 : 0}` } : no(r.reason); },
+  ofrsub: (s, a) => named(Fr.setEscortSub(s, str(a, 0))),
+  ofrescort: (s, a) => named(Fr.setEscort(s, formationArg(s, a, 0))),
+  ofrlaunch: (s) => { const r = Fr.launch(s); return r.ok ? { ok: true, name: r.id } : no(r.reason); },
+  ofrbackup: (s, a) => named(Fr.simulatedBackup(s, str(a, 0), C.inCovenant(s) ? C.covMembers(s, A.totalPower(s)).map((m) => ({ name: m.name, power: m.power })) : [])),
+  ofrradar: (s) => named(Fr.refreshRadar(s)),
+  ofrraid: (s, a) => { const t = Fr.botRivals(s)[int(a, 0, 0, 3)]; const r = Fr.ambush(s, t, taps(a, 1)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
+  ofrrevenge: (s, a) => { const r = Fr.revenge(s, str(a, 0), taps(a, 1)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
   // ---- Trench Ops: Sonar Salvage ----
   osonar: (s, a) => { const r = So.pulse(s, int(a, 0, 0, So.CELLS - 1)); return r.ok ? { ok: true, name: `${r.cell}:${r.ring}` } : no(r.reason); },
   oclaw: (s, a) => named(So.extract(s, int(a, 0, 0, So.CELLS - 1))),

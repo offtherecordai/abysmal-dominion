@@ -3,6 +3,8 @@
  * the Deep-Core Dive, Sonar Salvage, the Leviathan Trial, and a door to the Sunken Citadel), and each mode's screen.
  * Battles open in ui/expbattle.ts; the rules live in core/ops.
  */
+import { freighterArt, type FreighterUi } from './freighter';
+import * as Fr from '../core/ops/freighterEscort';
 import { HERO_BY_ID } from '../data/heroes';
 import { chapterName, chapterOf, stageDef } from '../data/sublevel';
 import * as X from '../core/sublevel';
@@ -19,7 +21,7 @@ import { chips } from './common';
 import { CRY, esc, sprite } from './html';
 import { squadStrip } from './sublevel';
 
-export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial';
+export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial' | 'freighter';
 export interface TrialBoardView { day: number; solo: { rank: number; name: string; tag: string; score: number; you: boolean }[]; covenants: { rank: number; tag: string; total: number; you: boolean }[]; you: { rank: number; score: number } | null }
 export interface OpsUi {
   crucibleTab: 'battle' | 'shop' | 'ranks';
@@ -30,6 +32,8 @@ export interface OpsUi {
   board: TrialBoardView | null;
   /** The last Sonar pulse, for the ring animation. */
   ping: number | null;
+  /** Sunken Freighter Escort (ui/freighter.ts). */
+  freighter?: FreighterUi;
 }
 export const newOpsUi = (): OpsUi => ({ crucibleTab: 'battle', real: null, diveTab: 'run', trialTab: 'fight', board: null, ping: null });
 
@@ -57,9 +61,20 @@ export function hubScreen(s: GameState, back: string): string {
       ${card('dive', 'k-dive', 'beast_angler', 'Deep-Core Dive', run ? (run.done ? 'Dive complete · resets in ' : `Floor ${run.floor} of ${Dv.FLOORS} · resets in `) + fmtTime((cycleEnd - s.now) / 1000) : `Three floors, twelve nodes each · resets in ${fmtTime((cycleEnd - s.now) / 1000)}`, run && !run.done ? 'Live' : !run ? 'New' : '')}
       ${card('sonar', 'k-sonar', 'boss_carrion_crab', 'Sonar Salvage', `Depth ${so.depth} · ${so.charges} charge${so.charges === 1 ? '' : 's'} · ${so.claws} Deep-Claw${so.claws === 1 ? '' : 's'}`, so.charges ? `${so.charges}` : '')}
       ${card('trial', 'k-trial', boss.sprite, 'Leviathan Trial', `${esc(boss.name)} · best ${fmtNum(tr.best)}`, Tr.TRIAL_ATTEMPTS - tr.attempts ? `${Tr.TRIAL_ATTEMPTS - tr.attempts}` : '')}
+      ${freighterCard(s)}
       ${card('', 'k-citadel', 'guardian_colossus', 'The Sunken Citadel', cit, w.active && c.live ? 'Live' : '', 'gocitadel')}
     </div>
     <p class="meta to-foot">Daily counters reset at 00:00 UTC · ${untilUtcMidnight(s.now)}</p></section>`;
+}
+
+/** The hub card: freighters at sea, permits left, and raids waiting for an answer. */
+function freighterCard(s: GameState): string {
+  const sea = Fr.atSea(s), left = Fr.dispatchesLeft(s), raids = Fr.raidsLeft(s), revenge = Fr.freighter(s).log.filter((e) => e.revenge).length;
+  const next = sea.slice().sort((a, b) => a.arriveAt - b.arriveAt)[0];
+  const line = next ? `${sea.length} at sea · next in port in ${fmtTime((next.arriveAt - s.now) / 1000)} · ${raids} ambush${raids === 1 ? '' : 'es'} left` : `${left} dispatch${left === 1 ? '' : 'es'} · ${raids} ambush${raids === 1 ? '' : 'es'} left today`;
+  const badge = revenge ? 'Revenge' : left ? `${left}` : '';
+  return `<button class="to-card k-freighter" data-act="xmode" data-v="freighter"><span class="to-art fe-hubart">${freighterArt(next?.tier ?? Fr.freighter(s).manifest, 'fe-art hub')}</span>
+    <span class="to-txt"><b>Sunken Freighter Escort</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}</button>`;
 }
 
 // ---------------- Abyssal Crucible ----------------

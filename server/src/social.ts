@@ -31,7 +31,7 @@ const isUserId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f
 /** Read another player's save without taking part in the write (scouting, listings). */
 const peek = (nk: nkruntime.Nakama, userId: string, now: number) => loadState(nk, userId, now, true)?.state ?? null;
 
-function myGroup(nk: nkruntime.Nakama, userId: string): { group: nkruntime.Group; state: number } | null {
+export function myGroup(nk: nkruntime.Nakama, userId: string): { group: nkruntime.Group; state: number } | null {
   const list = nk.userGroupsList(userId, 10).userGroups ?? [];
   return list.find((g) => g.state <= 2) ?? null; // 0 superadmin, 1 admin, 2 member (3 = join request)
 }
@@ -113,7 +113,7 @@ export interface PactsResponse { mine: (PactSummary & { roster: PactMember[] }) 
 
 const summary = (g: nkruntime.Group): PactSummary => ({ id: g.id, name: g.name, tag: String(g.metadata?.tag ?? ''), description: g.description ?? '', members: g.edgeCount, max: g.maxCount });
 
-function roster(nk: nkruntime.Nakama, groupId: string, me: string, t: number): PactMember[] {
+export function roster(nk: nkruntime.Nakama, groupId: string, me: string, t: number): PactMember[] {
   const users = nk.groupUsersList(groupId, 100).groupUsers ?? [];
   return users.filter((u) => u.state <= 2).map((u) => {
     const s = peek(nk, u.user.userId, t);
@@ -223,7 +223,7 @@ export function handleDeleteAccount(ctx: nkruntime.Context, nk: nkruntime.Nakama
     delete reg.domes[me];
     try { nk.storageWrite([registryWrite(reg)]); break; } catch (e) { if (attempt === 3) throw e; }
   }
-  for (const b of [...BOARDS, 'crucible', ...Object.keys(RETIRED_BOARDS)]) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
+  for (const b of [...BOARDS, 'crucible', 'freighters', ...Object.keys(RETIRED_BOARDS)]) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
   nk.accountDeleteId(me, false);
   logger?.info('account deleted user=%s', me);
   return { ok: true };

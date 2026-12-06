@@ -1,3 +1,4 @@
+import { isMaterial } from '../data/materials';
 import { modernizeSaveText } from './legacy';
 import { normalizeSublevel } from './expstate';
 import { normalizeOps } from './ops/state';
@@ -206,6 +207,7 @@ export function migrateFleet(s: GameState, fresh: boolean): GameState {
     queues: { ...s.queues, repair: s.queues.repair ?? null },
     sublevel: normalizeSublevel(s.sublevel, s.now ?? Date.now()),
     ops: normalizeOps(s.ops),
+    materials: normalizeMaterials(s.materials),
   };
   if (fresh) {
     out.combatManuals = (s.combatManuals ?? 0) + 60;
@@ -277,3 +279,10 @@ export function save(store: SaveStore | null, state: GameState, key = KEY) {
   try { store?.set(key, serialize(state)); } catch { /* quota / private mode — keep playing */ }
 }
 export function wipe(store: SaveStore | null) { try { store?.remove(KEY); } catch { /* ignore */ } }
+
+/** Only known material ids with whole, non-negative counts. */
+function normalizeMaterials(raw: unknown): GameState['materials'] {
+  const out: GameState['materials'] = {};
+  if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (isMaterial(k) && typeof v === 'number' && v > 0) out[k] = Math.floor(v);
+  return out;
+}

@@ -1,7 +1,7 @@
 /** In-memory stand-in for the slice of the Nakama runtime the server module uses. */
 export class FakeNakama implements nkruntime.Nakama {
   storage = new Map<string, { value: Record<string, unknown>; version: string }>();
-  boards = new Map<string, Map<string, { username?: string; score: number }>>();
+  boards = new Map<string, Map<string, { username?: string; score: number; metadata?: Record<string, unknown> }>>();
   validated: nkruntime.ValidatedPurchase[] = [];
   private seen = new Set<string>();
   private v = 0;
@@ -25,15 +25,15 @@ export class FakeNakama implements nkruntime.Nakama {
     });
   }
   leaderboardCreate(id: string) { if (!this.boards.has(id)) this.boards.set(id, new Map()); }
-  leaderboardRecordWrite(id: string, ownerId: string, username?: string, score = 0) {
+  leaderboardRecordWrite(id: string, ownerId: string, username?: string, score = 0, _subscore = 0, metadata: Record<string, unknown> | null = null) {
     const b = this.boards.get(id); if (!b) throw new Error('no board');
     const prev = b.get(ownerId);
-    if (!prev || score > prev.score) b.set(ownerId, { username, score });
+    if (!prev || score > prev.score) b.set(ownerId, { username, score, metadata: metadata ?? undefined });
     return { ownerId, username, score, rank: 0 };
   }
   leaderboardRecordsList(id: string, ownerIds?: string[] | null, limit = 50): nkruntime.LeaderboardRecordList {
     const rows = [...(this.boards.get(id) ?? new Map()).entries()].sort((a, b) => b[1].score - a[1].score)
-      .map(([ownerId, r], i) => ({ ownerId, username: r.username, score: r.score, rank: i + 1 }));
+      .map(([ownerId, r], i) => ({ ownerId, username: r.username, score: r.score, rank: i + 1, metadata: r.metadata }));
     return { records: rows.slice(0, limit), ownerRecords: rows.filter((r) => ownerIds?.includes(r.ownerId)) };
   }
   private validate(): nkruntime.ValidatePurchaseResponse {

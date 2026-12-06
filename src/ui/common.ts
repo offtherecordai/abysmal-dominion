@@ -1,4 +1,5 @@
 /** Small pieces every screen shares: reward chips, badges, the pane frame, queue bars and the legal links. */
+import { MATERIALS } from '../data/materials';
 import { SKIN_BY_ID } from '../data/dome';
 import { GEAR_DEFS, GEAR_TIERS, gearTier, HERO_BY_ID } from '../data/heroes';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
@@ -42,6 +43,7 @@ export const grantLabel = (g: Grant): string => {
     case 'teleport': return `${g.amount > 1 ? `${g.amount}× ` : ''}${g.kind === 'exact' ? 'Exact Teleport' : 'Random Teleport'}`;
     case 'veil': return `${g.amount > 1 ? `${g.amount}× ` : ''}${G.VEILS[g.tier]?.name ?? 'Ghost Veil'}`;
     case 'shield': return G.VEILS[G.tierForHours(g.hours)].name;
+    case 'material': return `${MATERIALS[g.id].icon} ${fmtNum(g.amount)} ${MATERIALS[g.id].name}`;
   }
 };
 export const chips = (gs: Grant[]) => `<div class="chips">${gs.map((g) => `<span>${g.type === 'fuelCells' ? itemIcon('fuel_cell') : ''}${grantLabel(g)}</span>`).join('')}</div>`;

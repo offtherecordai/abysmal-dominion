@@ -1,4 +1,5 @@
 import { newSublevel, type SublevelState } from './expstate';
+import type { MaterialId } from '../data/materials';
 import { newOps, type OpsState } from './ops/state';
 import type { MonsterPop } from './spawns';
 import type { CitadelState } from './reign';
@@ -169,6 +170,8 @@ export interface GameState {
   armory: GearItem[];
   pity: { silverEpic: number; goldMythic: number };
   acceleratorMinutes: number;
+  /** Crafting materials by id (data/materials.ts). */
+  materials: Partial<Record<MaterialId, number>>;
   /** Ghost Veil consumables in the inventory, by duration tier (core/veil.ts). */
   veils: Record<VeilTier, number>;
   vipPoints: number;
@@ -247,7 +250,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     queues: { build: [], research: null, train: null, repair: null }, builderDroneUntil: 0,
     heroes: { rory: { id: 'rory', stars: 1, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} } },
     silverKeys: 1, goldKeys: 0, universalSignatures: 0, skillManuals: 0, relicEssence: 0, combatManuals: 20, armory: [], pity: { silverEpic: 0, goldMythic: 0 },
-    acceleratorMinutes: 30, veils: { '2h': 0, '8h': 1, '24h': 0, '3d': 0, '7d': 0, '30d': 0 }, vipPoints: 0,
+    acceleratorMinutes: 30, materials: {}, veils: { '2h': 0, '8h': 1, '24h': 0, '3d': 0, '7d': 0, '30d': 0 }, vipPoints: 0,
     thermal: { integrity: 100, gasOut: false }, breach: newBreach(),
     stats: zeroStats(),
     daily: { day: dayIndex(now), base: zeroStats(), claimed: [], milestonesClaimed: [] },
