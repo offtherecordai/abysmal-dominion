@@ -7,6 +7,8 @@ import { freighterArt, type FreighterUi } from './freighter';
 import type { SurgeView } from './surgeui';
 import type { RigUi } from './rig';
 import type { DirectiveUi } from './directive';
+import type { VaultUi } from './vault';
+import * as Vt from '../core/systems/pressureVault';
 import * as Dr from '../core/systems/trenchDirective';
 import * as Rg from '../core/systems/pressureRig';
 import * as Su from '../core/systems/covenantSurge';
@@ -28,7 +30,7 @@ import { chips } from './common';
 import { CRY, esc, sprite } from './html';
 import { squadStrip } from './sublevel';
 
-export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial' | 'freighter' | 'surge' | 'symbiont' | 'rig' | 'directive';
+export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial' | 'freighter' | 'surge' | 'symbiont' | 'rig' | 'directive' | 'vault';
 export interface TrialBoardView { day: number; solo: { rank: number; name: string; tag: string; score: number; you: boolean }[]; covenants: { rank: number; tag: string; total: number; you: boolean }[]; you: { rank: number; score: number } | null }
 export interface OpsUi {
   crucibleTab: 'battle' | 'shop' | 'ranks';
@@ -47,6 +49,8 @@ export interface OpsUi {
   rig?: RigUi;
   /** Trench Directive tab and boards (ui/directive.ts). */
   directive?: DirectiveUi;
+  /** Observation Vault tab, selected pad and visits (ui/vault.ts). */
+  vault?: VaultUi;
 }
 export const newOpsUi = (): OpsUi => ({ crucibleTab: 'battle', real: null, diveTab: 'run', trialTab: 'fight', board: null, ping: null });
 
@@ -94,7 +98,12 @@ function programCards(s: GameState): string {
     prog('symbiont', '<svg viewBox="0 0 24 24"><path d="M3 14c3-5 6 1 9-2s5-6 8-3c1.5 1.5 1 3-1 3"/><circle cx="19" cy="9" r=".8"/><path d="M7 13l1.5-2 1 1.5 1.5-2"/></svg>', 'Symbionts &amp; Probes', symLine(s), Pb.pulseOn(s) ? 'Pulse' : ''),
     prog('rig', '<svg viewBox="0 0 24 24"><path d="M12 2c3 0 4.5 2 4.5 4.5S15 10 12 10 7.5 9 7.5 6.5 9 2 12 2z"/><path d="M6 21l1-8 5-2 5 2 1 8"/><path d="M9.5 6h5"/></svg>', 'Pressure Rig', rigLine(s), Rg.resonance(s).three ? 'Resonance' : ''),
     prog('directive', '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><path d="M8 4l2-2 2 2"/></svg>', 'Trench Directive', dirLine(s), dirBadge(s)),
+    prog('vault', '<svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V11a7 7 0 0 1 14 0v9"/><path d="M9 20v-4h6v4"/><circle cx="12" cy="10" r="1.6"/></svg>', 'Observation Vault', vaultLine(s)),
   ].join('');
+}
+function vaultLine(s: GameState): string {
+  const v = Vt.vault(s), r = Vt.rating(v);
+  return `Habitation Rating ${fmtNum(r)} · ${Vt.RATING_TIERS[Vt.ratingTier(r)].name} · ${Vt.placed(v).length}/${v.sectors * 4} pads`;
 }
 function dirLine(s: GameState): string {
   const ph = Dr.phaseOf(dayIndex(s.now)), d = Dr.directive(s);

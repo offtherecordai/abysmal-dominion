@@ -7,6 +7,7 @@ import { TROOP_CLASSES, type TroopClass } from '../../data/troops';
 import type { GameState } from '../state';
 import * as Pb from './benthicProbes';
 import * as Rg from './pressureRig';
+import * as Vt from './pressureVault';
 
 export interface ClassPct { attack: number; defense: number; hp: number }
 export type ClassMods = Record<TroopClass, ClassPct>;
@@ -20,9 +21,15 @@ export function classMods(s: GameState): ClassMods {
   if (!s.systems) return out;
   add(out, Pb.marchClassPct(s));
   add(out, Rg.classPct(s));
+  const vb = Vt.buffs(s);
+  for (const c of TROOP_CLASSES) { out[c].attack += vb.attack; out[c].defense += vb.defense; }
+  out.ironclad.hp += vb.hullguardHp;
   return out;
 }
 export const scanPct = (s: GameState) => (s.systems ? Pb.scanPct(s) : 0);
-export const gatherPct = (s: GameState) => (s.systems ? Pb.gatherPct(s) : 0);
+export const gatherPct = (s: GameState) => (s.systems ? Pb.gatherPct(s) + Vt.buffs(s).gather : 0);
+/** Magma Core Output and Drydock repair speed (percent) from the Observation Vault. */
+export const productionPct = (s: GameState) => (s.systems ? Vt.buffs(s).production : 0);
+export const repairPct = (s: GameState) => (s.systems ? Vt.buffs(s).repair : 0);
 /** Fleet cruise speed (percent): the Rig's six-piece Resonance. */
-export const marchPct = (s: GameState) => (s.systems ? Rg.marchPct(s) : 0);
+export const marchPct = (s: GameState) => (s.systems ? Rg.marchPct(s) + Vt.buffs(s).march : 0);

@@ -73,8 +73,23 @@ export interface DirectiveState {
 }
 export const newDirective = (): DirectiveState => ({ cycle: -1, day: -1, base: 0, today: 0, scores: [0, 0, 0, 0, 0], pods: [], spent: { accel: 0, bio: 0, manuals: 0, slurry: 0 }, paidDays: [], paidCycles: [], owedDays: [], owedCycles: [], history: [] });
 
-export interface SystemsState { surge: SurgeState; probes: ProbesState; rig: RigState; directive: DirectiveState }
-export const newSystems = (): SystemsState => ({ surge: newSurge(), probes: newProbes(), rig: newRig(), directive: newDirective() });
+// ---------------- Dome Observation Vault ----------------
+export const VAULT_PADS = 16;
+export interface VaultState {
+  /** Expansion sectors cleared (1-4; four mounting pads each). */
+  sectors: number;
+  /** What stands on each pad (item ids). */
+  pads: (string | null)[];
+  /** Coral and monuments bought (trophies unlock from achievements). */
+  owned: string[];
+  /** Sonar Pulse / Commendations: today's sends, and how many this Vault has received. */
+  day: number; sent: string[]; got: number;
+  log: { at: number; from: string }[];
+}
+export const newVault = (): VaultState => ({ sectors: 1, pads: Array.from({ length: VAULT_PADS }, () => null), owned: [], day: -1, sent: [], got: 0, log: [] });
+
+export interface SystemsState { surge: SurgeState; probes: ProbesState; rig: RigState; directive: DirectiveState; vault: VaultState }
+export const newSystems = (): SystemsState => ({ surge: newSurge(), probes: newProbes(), rig: newRig(), directive: newDirective(), vault: newVault() });
 
 const arr = <T>(v: unknown, keep: (x: T) => boolean, max: number): T[] => (Array.isArray(v) ? (v as T[]).filter((x) => x && keep(x)).slice(-max) : []);
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -124,11 +139,19 @@ export function normalizeSystems(raw: Partial<SystemsState> | undefined): System
   dr.owedDays = arr<DirectiveState['owedDays'][number]>(dr.owedDays, (x) => Number.isInteger(x.day), 5);
   dr.owedCycles = arr<DirectiveState['owedCycles'][number]>(dr.owedCycles, (x) => Number.isInteger(x.cycle), 3);
   dr.history = arr<DirectiveState['history'][number]>(dr.history, (x) => Number.isInteger(x.cycle), 8);
-  return { surge: su, probes: pr, rig: { pieces, isotopes, nextIso }, directive: dr };
+  const vr = { ...b.vault, ...(r.vault ?? {}) } as VaultState;
+  vr.sectors = Math.max(1, Math.min(4, Math.floor(num(vr.sectors, 1))));
+  const seen = new Set<string>();
+  vr.pads = Array.from({ length: VAULT_PADS }, (_, i) => { const v = Array.isArray(vr.pads) ? vr.pads[i] : null; if (typeof v !== 'string' || seen.has(v) || i >= vr.sectors * 4) return null; seen.add(v); return v; });
+  vr.owned = arr<string>(vr.owned, (x) => typeof x === 'string', 40);
+  vr.day = num(vr.day, -1); vr.got = Math.max(0, num(vr.got));
+  vr.sent = arr<string>(vr.sent, (x) => typeof x === 'string', 10);
+  vr.log = Array.isArray(vr.log) ? vr.log.filter((x) => x && typeof x.from === 'string').slice(0, 20) : [];
+  return { surge: su, probes: pr, rig: { pieces, isotopes, nextIso }, directive: dr, vault: vr };
 }
 /** The Command Programs state, created or repaired in place. */
 export function systems(s: GameState): SystemsState {
   const o = s.systems as SystemsState | undefined;
-  if (!o || !o.surge || !o.probes || !o.rig || !o.directive) s.systems = normalizeSystems(o);
+  if (!o || !o.surge || !o.probes || !o.rig || !o.directive || !o.vault) s.systems = normalizeSystems(o);
   return s.systems;
 }

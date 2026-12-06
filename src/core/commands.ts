@@ -9,6 +9,7 @@ import * as Pb from './systems/benthicProbes';
 import { ISOTOPE_KINDS, RIG_SLOTS, SYMBIONT_IDS } from './systems/state';
 import * as Rg from './systems/pressureRig';
 import * as Dr from './systems/trenchDirective';
+import * as Vt from './systems/pressureVault';
 import { applyGrants } from './grants';
 import { RETIRED_COMMANDS } from './retired';
 import { activateOverdrive } from './storm';
@@ -283,6 +284,16 @@ export const COMMANDS: Record<string, Handler> = {
   domename: (s, a) => named(Pf.setDomeName(s, a[0])),
   badgeequip: (s, a) => named(Pf.equipBadge(s, str(a, 0))),
   badgeunlock: (s, a) => named(Pf.unlockBadge(s, str(a, 0))),
+  // ---- Dome Observation Vault ----
+  vaultexpand: (s, a) => named(Vt.expand(s, oneOf(a, 0, ['drills', 'alloy'] as const))),
+  vaultbuy: (s, a) => named(Vt.buy(s, str(a, 0))),
+  vaultplace: (s, a) => named(Vt.place(s, int(a, 0, 0, 15), str(a, 1, true))),
+  vaultpulse: (s, a) => {
+    const id = str(a, 0);
+    const m = C.covMembers(s, A.totalPower(s)).find((x) => x.id === id) ?? (s.sector?.domes ?? []).find((d) => d.id === id) ?? V.pvpTargets(s).find((t) => t.id === id);
+    if (!m) return no('Pick a commander');
+    return named(Vt.sendPulse(s, id));
+  },
   // ---- 5-Day Trench Directive ----
   dirpod: (s, a) => { const r = Dr.claimPod(s, int(a, 0, 0, 2)); if (!r.ok) return no(r.reason); applyGrants(s, r.grants); return ok(); },
   dirsettle: (s) => { Dr.settleOffline(s); return ok(); },
@@ -318,7 +329,7 @@ export const COMMANDS: Record<string, Handler> = {
 };
 
 /** Offline-only commands: online, the game server runs these through their own calls (server/src/surge.ts). */
-export const ONLINE_BLOCKED = new Set(['surgestart', 'surgehelp', 'dirsettle']);
+export const ONLINE_BLOCKED = new Set(['surgestart', 'surgehelp', 'dirsettle', 'vaultpulse']);
 
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
 // `teleport` waits too: online, only the server knows where other commanders' domes stand.

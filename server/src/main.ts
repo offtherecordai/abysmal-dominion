@@ -2,6 +2,7 @@
  * Nakama entry point. Nakama's JavaScript runtime looks up `InitModule` and every registered RPC by name in the
  * script's global scope, so these stay top-level function declarations (the build strips ES module syntax).
  */
+import { handleVaultPulse, handleVaultView } from './vault';
 import { handleDirectiveBoard } from './directive';
 import { handleSurgeHelp, handleSurgeStart, handleSurgeStatus } from './surge';
 import { carryOverBoards } from './retired';
@@ -97,6 +98,12 @@ function rpcFreighterRaid(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: 
 function rpcDirectiveBoard(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
   return wrap(logger, () => handleDirectiveBoard(ctx, nk, now));
 }
+function rpcVaultView(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleVaultView(ctx, nk, payload, now));
+}
+function rpcVaultPulse(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleVaultPulse(ctx, nk, payload, now, logger));
+}
 function rpcSurgeStart(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handleSurgeStart(ctx, nk, payload, now, logger));
 }
@@ -149,5 +156,7 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_surge_help', rpcSurgeHelp);
   initializer.registerRpc('ad_surge_status', rpcSurgeStatus);
   initializer.registerRpc('ad_directive_board', rpcDirectiveBoard);
+  initializer.registerRpc('ad_vault_view', rpcVaultView);
+  initializer.registerRpc('ad_vault_pulse', rpcVaultPulse);
   logger.info('Abysmal Dominion module loaded');
 }

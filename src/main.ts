@@ -33,6 +33,9 @@ import type { RigSlot, SymbiontId } from './core/systems/state';
 import { newRigUi } from './ui/rig';
 import * as Dr from './core/systems/trenchDirective';
 import { newDirectiveUi, type DirectiveBoard, type DirectiveUi } from './ui/directive';
+import * as Vt from './core/systems/pressureVault';
+import { newVaultUi, type VaultUi, type VaultVisit } from './ui/vault';
+import { covMembers } from './core/covenant';
 import { scanPct as sysScanPct } from './core/systems/bonuses';
 import type { SurgeView } from './ui/surgeui';
 import { laneList, newFreighterUi, probeFreighterArt, type FreighterTab } from './ui/freighter';
@@ -683,6 +686,26 @@ async function openCrucible(idx: number) {
 const frUi = () => (opsUi().freighter ??= newFreighterUi());
 const rgUi = () => (opsUi().rig ??= newRigUi());
 const drUi = () => (opsUi().directive ??= newDirectiveUi());
+const vtUi = () => (opsUi().vault ??= newVaultUi());
+/** Online: the Covenant roster (less you) is the Visit list. */
+async function loadVaultRoster() {
+  if (!gameServer || !ui.net) return;
+  if (!ui.net.covenants) await loadCovenants();
+  vtUi().roster = (ui.net?.covenants?.mine?.roster ?? []).filter((m) => !m.you).map((m) => ({ id: m.id, name: m.name, power: m.power }));
+  render();
+}
+async function openVault(id: string, name: string, power: number) {
+  const vu = vtUi();
+  ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = 'vault'; vu.tab = 'visit'; forgetPaneScroll();
+  if (gameServer) {
+    const r = await net<VaultVisit>('ad_vault_view', { target: id });
+    if (r) vu.view = r;
+  } else {
+    const v = Vt.neighbourVault(id, power || A.totalPower(state));
+    const tag = covMembers(state, A.totalPower(state)).some((m) => m.id === id) ? state.covenant?.tag ?? '' : '';
+    vu.view = { id, name, tag, vault: v, rating: Vt.rating(v), pinged: Vt.vault(state).day === Math.floor(state.now / 86_400_000) && Vt.vault(state).sent.includes(id) };
+  }
+}
 async function loadDirectiveBoard() {
   if (!gameServer) return;
   const r = await net<DirectiveBoard>('ad_directive_board');
@@ -1019,6 +1042,7 @@ async function handleClick(ev: MouseEvent) {
       if (v === 'freighter') void loadFreighterTargets();
       if (v === 'surge') void loadSurge();
       if (v === 'directive') void loadDirectiveBoard();
+      if (v === 'vault' && vtUi().tab === 'visit') void loadVaultRoster();
       break;
     }
     case 'gosys': {
@@ -1053,6 +1077,25 @@ async function handleClick(ev: MouseEvent) {
     // ---- 5-Day Trench Directive ----
     case 'dirtab': drUi().tab = v as DirectiveUi['tab']; forgetPaneScroll(); if (v !== 'today') void loadDirectiveBoard(); break;
     case 'dirpod': { const ph = Dr.phaseOf(Math.floor(state.now / 86_400_000)), g = Dr.podReward(ph, Number(v)); const r = await exec('dirpod', Number(v)); if (r.ok) ui.modal = { kind: 'xreward', title: 'Directive Supply Pod', grants: g }; else toast(r.reason ?? 'Not yet', true); break; }
+    // ---- Dome Observation Vault ----
+    case 'vaulttab': { const vu = vtUi(); vu.tab = v as VaultUi['tab']; vu.view = null; vu.pad = null; forgetPaneScroll(); if (v === 'visit') void loadVaultRoster(); break; }
+    case 'vaultpad': { const vu = vtUi(), i = Number(v); vu.pad = vu.pad === i ? null : i; break; }
+    case 'vaultplace': { const [pad, id] = v.split('|'); const r = await exec('vaultplace', Number(pad), id ?? ''); if (r.ok) { vtUi().pad = null; toast(id ? `${Vt.ITEM_BY_ID[id]?.name ?? 'Piece'} mounted` : 'Pad cleared'); } else toast(r.reason ?? 'Not possible', true); break; }
+    case 'vaultbuy': result(await exec('vaultbuy', v), `${Vt.ITEM_BY_ID[v]?.name ?? 'Piece'} added to your Vault`); break;
+    case 'vaultexpand': result(await exec('vaultexpand', v), 'A new sector of the cavern is open'); break;
+    case 'vaultvisit': { const [id, name, power] = v.split('|'); await openVault(id, name ?? 'Commander', Number(power) || 0); break; }
+    case 'vaultback': vtUi().view = null; forgetPaneScroll(); break;
+    case 'vaultpulse': {
+      const vu = vtUi();
+      if (gameServer) {
+        const res = await net<Res>('ad_vault_pulse', { target: v });
+        if (!res?.result) break;
+        if (!res.result.ok) { toast(res.result.reason ?? 'Not possible', true); break; }
+      } else { const r = await exec('vaultpulse', v); if (!r.ok) { toast(r.reason ?? 'Not possible', true); break; } }
+      if (vu.view?.id === v) vu.view.pinged = true;
+      toast(`Sonar Pulse sent: you both receive ${Object.entries(Vt.PULSE_GIFT).map(([k, n]) => `${n} ${k}`).join(' and ')}`);
+      break;
+    }
     // ---- Commander Pressure Rig ----
     case 'rigsel': rgUi().sel = v as RigSlot; break;
     case 'isosel': { const id = Number(v); rgUi().iso = rgUi().iso === id ? null : id; break; }

@@ -1,4 +1,4 @@
-import { gatherPct as sysGatherPct, marchPct as sysMarchPct } from './systems/bonuses';
+import { gatherPct as sysGatherPct, marchPct as sysMarchPct, productionPct as sysProductionPct, repairPct as sysRepairPct } from './systems/bonuses';
 import { OVERDRIVE, STORM_GAS_PCT, STORM_MARCH_SLOW_PCT, conservationMult, overdriveOn, stormActive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { domeTierFor } from '../data/dome';
@@ -111,7 +111,7 @@ export function storageCap(state: GameState): number {
 /** Damaged subs beyond this capacity sink outright: keeps repairs (and Medbay upgrades) meaningful. */
 export const hospitalCap = (s: GameState) => Math.round((250 + level(s, 'dome') * 160) * (1 + researchBonus(s, 'hospitalCap') / 100));
 /** Repair speed bonus: +3% per Medbay level, Field Medics doctrine. */
-export const repairSpeedPct = (s: GameState) => level(s, 'dome') * 3 + covenantBonus(s, 'medbay');
+export const repairSpeedPct = (s: GameState) => level(s, 'dome') * 3 + covenantBonus(s, 'medbay') + sysRepairPct(s);
 /** Seconds to repair a batch of damaged subs. */
 export function repairTime(s: GameState, squad: Partial<Squad>): number {
   const tier = troopTier(s);
@@ -191,7 +191,7 @@ export const integrityMult = (integrity: number) => (integrity >= 70 ? 1 : 0.35 
 // ---------------- Production ----------------
 export function productionPerHour(state: GameState): FullResourceBag {
   const out = emptyBag();
-  const mult = (1 + (researchBonus(state, 'production') + vipPerks(state).productionPct + reignPct(state, 'prod')) / 100) * integrityMult(state.thermal.integrity);
+  const mult = (1 + (researchBonus(state, 'production') + vipPerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state)) / 100) * integrityMult(state.thermal.integrity);
   const templeBonus = 1 + level(state, 'temple') * 0.03;
   const resMult = Object.fromEntries(RESOURCE_IDS.map((r) => [r, 1 + researchBonus(state, 'resProduction', r) / 100])) as Record<ResourceId, number>;
   for (const p of Object.values(state.plots)) {
