@@ -13,13 +13,13 @@ describe('Trench Map camera: one layer, no seams', () => {
     for (const v of [m[1], m[2]]) expect(Math.abs(Number(v) * 2.625 - Math.round(Number(v) * 2.625))).toBeLessThan(1e-6);
     const map = seaMapHtml(newGame(3), opts);
     expect(map).toMatch(/class="sea-world"[^>]*transform:translate3d\(/);
-    // rings and their labels, domes, pins, fog and routes all sit inside that one container (the seabed is a canvas under it)
-    const world = map.slice(map.indexOf('class="sea-world"'), map.indexOf('class="sea-mist"'));
-    for (const part of ['sea-rings', 'sea-obj', 'sea-dark', 'sea-light']) expect(world, part).toContain(part);
-    // Screen-sized layers cost a phone graphics memory: with no fleet out and no Scan lit, the routes layer is left
-    // out and the glow layer is hidden.
-    expect(world).not.toContain('sea-routes');
-    expect(world).toMatch(/class="sea-light"[^>]*display:none/);
+    // rings and their labels, domes and pins all sit inside that one container
+    const world = map.slice(map.indexOf('class="sea-world"'));
+    for (const part of ['sea-rings', 'sea-obj']) expect(world, part).toContain(part);
+    // Layers cost a phone graphics memory. The seabed, the depth darkness, the Scan's glow and the edge labels are all
+    // painted into one screen-sized canvas under the world; with no fleet out the routes layer is left out.
+    expect(map).toContain('class="sea-bed"');
+    for (const gone of ['sea-dark', 'sea-light', 'sea-edge', 'sea-routes', 'sea-topfade']) expect(map, gone).not.toContain(gone);
   });
 
   it('keeps the view centred when the zoom is pushed past its limits', () => {

@@ -58,8 +58,8 @@ export function tilesInView(cam: { x: number; y: number; z: number }, vw: number
 /** The seabed canvas. Goes inside `.seamap`, before `.sea-world`. */
 export const seabedHtml = () => '<canvas class="sea-bed" aria-hidden="true"></canvas>';
 
-/** Canvas pixels per CSS pixel: the painting's own detail is about one pixel per world unit, so 2 loses nothing. */
-const RES_CAP = 2;
+/** Canvas pixels per CSS pixel: the painting's own detail is about one pixel per world unit, so 1.5 loses nothing. */
+const RES_CAP = 1.5;
 /** Most sharp tiles kept decoded; past it, those far from the view are let go. */
 const KEEP_TILES = 36;
 /** Pictures by file name. A load that finishes redraws the canvas. */
@@ -81,6 +81,17 @@ export function setSeabedOverlay(src: string, x: number, y: number, w: number, h
   overlay = { name: `overlay:${src.length}:${x}`, src, x, y, w, h };
   requestRedraw();
 }
+
+/**
+ * The depth darkness and the Scan's glow, painted by seamap.ts in world units straight after the seabed. As canvases
+ * inside the world layer they sat between the map's pins in paint order, and the browser had to give every pin
+ * drawn over them a graphics layer of its own: on a phone that used up the graphics memory and the map blinked.
+ */
+type Painter = (ctx: CanvasRenderingContext2D) => void;
+let darkPainter: Painter | null = null;
+export function setSeabedDark(p: Painter | null) { darkPainter = p; }
+/** Repaint now with the last camera (the darkness or the glow changed). */
+export function redrawSeabed() { if (last?.vp.isConnected) drawSeabed(last.vp, last.cam, last.size); }
 
 let last: { vp: HTMLElement; cam: { x: number; y: number; z: number }; size: number } | null = null;
 let queued = 0;
@@ -120,10 +131,35 @@ export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: numb
   ctx.fillStyle = '#0a2238e6';
   ctx.beginPath(); ctx.rect(-far, -far, size + 2 * far, size + 2 * far); ctx.rect(0, 0, size, size); ctx.fill('evenodd');
   ctx.strokeStyle = '#38bdf877'; ctx.lineWidth = 3; ctx.strokeRect(-1.5, -1.5, size + 3, size + 3);
+  if (darkPainter) { ctx.save(); darkPainter(ctx); ctx.restore(); }
+  drawHaze(ctx, W, H);
   // Let go of sharp tiles left far behind, so a long trip across the map never holds more than a screenful or two.
   const tiles = [...pics.keys()].filter((n) => n.startsWith('t'));
   if (tiles.length > KEEP_TILES) {
     const keep = new Set(tilesInView(cam, vw, vh, 1100));
     for (const n of tiles) if (!keep.has(n)) { const im = pics.get(n)!; im.onload = null; im.src = ''; pics.delete(n); }
   }
+}
+
+/** A soft elliptical patch, like CSS `radial-gradient(rx ry at cx cy, colour, transparent 70%)` on a w × h box at (x, y). */
+function patch(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cx: number, cy: number, rx: number, ry: number, colour: string, edge = 0.7) {
+  ctx.save(); ctx.translate(x + cx * w, y + cy * h); ctx.scale(rx * w, ry * h);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, colour); g.addColorStop(edge, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+}
+/**
+ * The water's mood over the seabed, in screen space: faint drifting-mist patches, a low haze and the edge vignette.
+ * They were a screen-sized layer of their own over the map; painted here they cost nothing.
+ */
+function drawHaze(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // The mist patches sat on a box 18% larger than the view on every side.
+  const bx = -0.18 * W, by = -0.18 * H, bw = 1.36 * W, bh = 1.36 * H;
+  for (const [cx, cy, rx, ry, c] of [[0.3, 0.4, 0.38, 0.26, 'rgba(56,189,248,.08)'], [0.72, 0.64, 0.3, 0.22, 'rgba(34,211,238,.063)'], [0.62, 0.3, 0.34, 0.24, 'rgba(103,232,249,.063)'],
+    [0.22, 0.72, 0.42, 0.28, 'rgba(59,130,246,.07)'], [0.5, 0.55, 0.5, 0.3, 'rgba(96,165,250,.047)']] as const) patch(ctx, bx, by, bw, bh, cx, cy, rx, ry, c);
+  const low = ctx.createLinearGradient(0, 0, 0, H); low.addColorStop(0.72, 'rgba(5,23,48,0)'); low.addColorStop(1, 'rgba(5,23,48,.22)');
+  ctx.fillStyle = low; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(0.5 * W, 0.45 * H); ctx.scale(0.9 * W, 0.8 * H);
+  const v = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); v.addColorStop(0.66, 'rgba(4,18,38,0)'); v.addColorStop(1, 'rgba(4,18,38,.4)');
+  ctx.fillStyle = v; ctx.fillRect(-2, -2, 4, 4); ctx.restore();
 }

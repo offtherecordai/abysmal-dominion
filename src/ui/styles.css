@@ -304,10 +304,7 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
 .sea-bed { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .sea-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sea-routes { z-index: 5100; pointer-events: none; overflow: visible; }
-.sea-dark, .sea-light { position: absolute; pointer-events: none; }
-/* The darkness sits ABOVE every map object (their z-index is their y, under 5000). */
-.sea-dark { z-index: 5000; }
-.sea-light { z-index: 5500; mix-blend-mode: screen; }
+/* The depth darkness and the Scan's glow are painted into the seabed canvas, under every pin (seamap.ts). */
 .sea-routes line { stroke-width: 3; stroke-dasharray: 10 12; fill: none; animation: seaRoute 1.4s linear infinite; }
 .sea-routes line.out { stroke: #ff5c8acc; }
 .sea-routes line.back { stroke: #7ff3ffaa; }
@@ -335,16 +332,13 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
   background: repeating-linear-gradient(105deg, transparent 0 60px, #7fe9ff10 60px 110px, transparent 110px 210px), radial-gradient(ellipse at 50% -10%, #4fd4ff33, transparent 60%), radial-gradient(ellipse at center, transparent 55%, #000a 100%);
   background-size: 200% 100%, 100% 100%, 100% 100%; animation: seaRays 18s ease-in-out infinite alternate; }
 @keyframes seaRays { to { background-position: 30% 0, 0 0, 0 0; } }
-.sea-snow { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.sea-snow i { position: absolute; top: -10px; width: 3px; height: 3px; border-radius: 50%; background: #cfefff; opacity: .35; animation: seaSnow linear infinite; }
-@keyframes seaSnow { to { transform: translate(30px, 720px); } }
+.sea-snow { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 @media (max-width: 640px) { .seamap { height: 62vh; } }
-@media (prefers-reduced-motion: reduce) { .sea-rays, .sea-snow i, .sea-sub img, .sea-routes line { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sea-rays, .sea-sub img, .sea-routes line { animation: none; } }
 
 /* Darkness, Leviathans & Krakens, Searchlight + explore HUD */
 .sea-obj { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s ease, visibility 0s linear .7s; }
 .sea-obj.lit, .sea-obj.inbeam { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .18s ease, visibility 0s; }
-.sea-obj.monster img { animation: seaBob 3.4s ease-in-out infinite; animation-delay: var(--bob, 0s); }
 .sea-explored b { color: #8ad8ff; }
 .sea-hint { position: absolute; left: 50%; top: 124px; transform: translateX(-50%); z-index: 10; max-width: min(90%, 460px); padding: 8px 14px; border-radius: 12px; background: #000c; border: 1px solid #7ff3ff55; color: #d8f6ff; font-size: 14px; font-weight: 600; text-align: center; pointer-events: none; transition: opacity .6s; }
 .sea-hint.gone { opacity: 0; }
@@ -530,7 +524,6 @@ h2, .card h3, .sect { color: var(--ice); text-shadow: 0 0 14px #00c8ff40; }
 
 /* ---- Trench Map atmosphere: midnight water, drifting marine snow, depth vignette ---- */
 .sea-snow { z-index: 3; }
-.sea-snow i { background: #cfe9ff; box-shadow: 0 0 3px #9fd8ff88; }
 .seamap::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: inherit;
   background: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 55%, #01060ecc 100%); }
 
@@ -2188,30 +2181,14 @@ body { margin: 0; padding: 0; }
 .sp-bi { font-size: 13px; line-height: 1; }
 @media (prefers-reduced-motion: reduce) { .sea-sub.sel::after, .sub-pop { animation: none; } }
 
-/* ---- Trench Map seabed: the painted terrain (ui/terrain.ts), anchored in world units under everything else ---- */
+/* ---- Trench Map seabed: painted into the .sea-bed canvas (ui/terrain.ts) under everything else ---- */
 .seamap, .map-screen .seamap { background: #012046; box-shadow: inset 0 0 60px #0206108c; }
-/* The zoomed-out World Map shows the half-resolution quarters only: no reason to hold 64 sharp tiles in memory there. */
-/* Fog: three soft teal/cyan haze layers drifting at different speeds over a depth gradient (screen space, under the HUD). */
-.sea-mist { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden;
-  /* One layer carries the fade under the top HUD (a pin sliding beneath the Searchlight bar fades out instead of
-     showing as a sliver cut off by its edge), the edge vignette and the low haze: each was a screen-sized layer
-     of its own, and a phone's graphics memory holds only a few of those while the map zooms. */
-  background: linear-gradient(180deg, #04101ff5 0, #04101ff0 76px, #04101f99 96px, #04101f00 132px) top / 100% 132px no-repeat,
-    radial-gradient(ellipse 90% 80% at 50% 45%, transparent 66%, #04122666 100%),
-    linear-gradient(180deg, #0000 0%, #0000 72%, #05173038 100%); }
-.seamap::after, .map-screen .seamap::after { content: none; }
-/* The mist holds still. A drifting mist layer is composited on its own, and every HUD panel, label and pin drawn over
-   it then needs a layer of its own too: on a phone that ran out of graphics memory mid-zoom (blank bands, missing
-   panels). Still, it paints into the map's own layer and costs nothing. */
-.sea-mist i { position: absolute; inset: -18%; }
-.sea-mist .m2, .sea-mist .m3 { display: none; }
-.sea-mist .m1 { background: radial-gradient(38% 26% at 30% 40%, #38bdf814, #0000 70%), radial-gradient(30% 22% at 72% 64%, #22d3ee10, #0000 70%), radial-gradient(34% 24% at 62% 30%, #67e8f910, #0000 70%), radial-gradient(42% 28% at 22% 72%, #3b82f612, #0000 70%), radial-gradient(50% 30% at 50% 55%, #60a5fa0c, #0000 70%); }
-.sea-mist .m2 { background: radial-gradient(34% 24% at 62% 30%, #67e8f910, #0000 70%), radial-gradient(42% 28% at 22% 72%, #3b82f612, #0000 70%); animation: mistB 63s ease-in-out infinite alternate; }
-.sea-mist .m3 { background: radial-gradient(50% 30% at 50% 55%, #60a5fa0c, #0000 70%), radial-gradient(26% 18% at 84% 22%, #7dd3fc0c, #0000 70%); animation: mistA 88s ease-in-out infinite alternate-reverse; }
-@keyframes mistA { from { transform: translate(-6%, 2%); } to { transform: translate(7%, -3%); } }
-@keyframes mistB { from { transform: translate(5%, -2%) scale(1.05); } to { transform: translate(-7%, 4%) scale(1); } }
-.map-screen .seamap::after, .seamap::after { background: radial-gradient(ellipse 90% 80% at 50% 45%, transparent 66%, #04122666 100%); }
-@media (prefers-reduced-motion: reduce) { .sea-mist i { animation: none; } }
+/* The fade under the top HUD: a pin sliding beneath the Searchlight bar fades out instead of showing as a sliver cut
+   off by its edge. Only this strip is a layer over the map; the haze and the vignette are painted into the seabed
+   canvas (ui/terrain.ts). */
+/* The dark band under the HUD at the top of the map is painted with the marine snow (seamap.ts drawSnow). */
+/* The vignette is painted into the seabed canvas: as an overlay it was one more screen-sized layer. */
+.map-screen .seamap::after, .seamap::after { content: none; }
 /* Subs stay legible when zoomed out: they grow a little as the view zooms out (capped). */
 .sea-sub { width: calc(84px * clamp(1, var(--iz, 1) * .8, 2.2)); }
 .sea-sub.recon { width: calc(92px * clamp(1, var(--iz, 1) * .8, 2.2)); }
@@ -2274,9 +2251,7 @@ body { margin: 0; padding: 0; }
 .seamap.strategic .sea-mode { opacity: 1; transform: translate(-50%, 0); }
 .seamap.strategic .sea-hint { opacity: 0; }
 .seamap.strategic .rl { display: none; }
-.seamap .sea-dark { transition: opacity .4s ease; }
-.seamap.strategic .sea-dark { opacity: .45; }
-.seamap.strategic .sea-light, .seamap.strategic .sea-scan-zone { opacity: .5 !important; }
+.seamap.strategic .sea-scan-zone { opacity: .5 !important; }
 /* Only pins (cities, Covenant territory, The Sunken Citadel, bosses) and charted nodes show; everything else waits for the close view. */
 .seamap.strategic .sea-obj:not(.pinned):not(.node.known):not(.node.located) { opacity: 0; visibility: hidden; pointer-events: none; }
 .seamap.strategic .sea-obj.pinned, .seamap.strategic .sea-obj.node.known, .seamap.strategic .sea-obj.node.located { opacity: 1; visibility: visible; pointer-events: auto; z-index: 5200 !important; animation: none; }
@@ -2305,14 +2280,9 @@ body { margin: 0; padding: 0; }
 @media (prefers-reduced-motion: reduce) { .sea-scan-zone::before, .rl-ping, .sea-scan-ring { animation: none; } }
 
 /* Roaming monsters: a slow patrol loop within a small leash of their spawn point (never enough to break spacing). */
-.sea-obj.monster { animation: monsterRoam var(--rd, 18s) ease-in-out var(--rdl, 0s) infinite; }
-.sea-obj.monster.sonar { animation: sonarFade 2.6s ease-in forwards, monsterRoam var(--rd, 18s) ease-in-out var(--rdl, 0s) infinite; }
-@keyframes monsterRoam {
-  0%, 100% { translate: 0 0; }
-  25% { translate: var(--rx) calc(var(--ry) * .5); }
-  50% { translate: calc(var(--rx) * .3) var(--ry); }
-  75% { translate: calc(var(--rx) * -.6) calc(var(--ry) * .4); }
-}
+/* Monsters hold their spot. Bobbing and patrolling, each was a composited layer, and every pin, label and badge drawn
+   over one needed a layer of its own: on a phone the map ran out of graphics memory and panels blinked out. */
+.sea-obj.monster.sonar { animation: sonarFade 2.6s ease-in forwards; }
 @media (prefers-reduced-motion: reduce) { .sea-obj.monster, .sea-obj.monster.sonar { animation: none; } }
 /* A monster's badge never runs wider than 2.3 of its sprite widths: with spawns ≥ 2.5 widths apart, neighbouring
    badges can't touch at any zoom (long names ellipsize; the level always shows first). */
@@ -2327,7 +2297,7 @@ body { margin: 0; padding: 0; }
   -webkit-mask-image: linear-gradient(to top, #000 30%, transparent); mask-image: linear-gradient(to top, #000 30%, transparent); animation: tbShimmer 1.6s ease-in-out infinite; }
 .tb-plume { left: var(--x); bottom: 42%; width: var(--w); height: 115%; translate: -50% 0; transform-origin: 50% 100%; border-radius: 50% 50% 40% 40% / 70% 70% 30% 30%;
   background: linear-gradient(to top, #f5fbff 0, var(--c) 14%, color-mix(in srgb, var(--c) 55%, transparent) 45%, transparent 92%); filter: blur(2.5px); mix-blend-mode: screen; opacity: 0;
-  animation: tbVent var(--d) cubic-bezier(.2, .7, .3, 1) var(--dl) infinite; will-change: transform, opacity; }
+  animation: tbVent var(--d) cubic-bezier(.2, .7, .3, 1) var(--dl) infinite; }
 .tb-svg { inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 2px #a78bfa) drop-shadow(0 0 4px #22d3ee88); }
 .tb-crack { fill: none; stroke: #e0e7ff; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; animation: tbCrack 1.8s ease-in-out infinite; }
 .tb-arc { fill: none; stroke: var(--ac); stroke-width: 1.6; stroke-linejoin: bevel; vector-effect: non-scaling-stroke; opacity: 0; animation: tbArc 1.3s steps(1) var(--dl) infinite; }
@@ -3251,7 +3221,7 @@ body { margin: 0; padding: 0; }
    graphics memory (see the note on .sea-world). */
 .seamap.zooming .sea-world { will-change: transform; }
 .seamap.zooming .sea-obj, .seamap.zooming .sea-obj * { transition: none !important; }
-.seamap.zooming .sea-world *, .seamap.zooming .sea-world *::before, .seamap.zooming .sea-world *::after, .seamap.zooming .sea-mist i { animation-play-state: paused !important; }
+.seamap.zooming .sea-world *, .seamap.zooming .sea-world *::before, .seamap.zooming .sea-world *::after { animation-play-state: paused !important; }
 
 
 /* ---- Alert slot on list screens: always present and always the same height, so alerts never move the page ---- */
@@ -3316,11 +3286,6 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .mc-row { grid-template-columns: 40px minmax(66px, 84px) 1fr 44px; }
 .sea-obj .sea-tag { max-width: calc(240px * var(--iz, 1)); }
 /* V10: past the charted grid the map shows a marked boundary (a lit rim, darker uncharted water and a label), not a blank void. */
-.sea-edge { position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: 4px; }
-.sea-edge b { position: absolute; font-family: var(--font-display); font-weight: 600; font-size: calc(15px * var(--iz, 1)); letter-spacing: .26em; text-transform: uppercase; color: #7fd0f5cc; white-space: nowrap; }
-.sea-edge b.n { left: var(--at); top: 0; transform: translate(-50%, -180%); } .sea-edge b.s { left: var(--at); bottom: 0; transform: translate(-50%, 180%); }
-.seamap.edge-far .sea-edge b:not(.c) { display: none; }
-.sea-edge b.w { left: 0; top: var(--at); transform-origin: 0 0; transform: rotate(-90deg) translate(-50%, -180%); } .sea-edge b.e { right: 0; top: var(--at); transform-origin: 100% 0; transform: rotate(90deg) translate(50%, -180%); }
 /* V12: the zoom tip matches the device. */
 .sh-pointer { display: none; }
 @media (hover: hover) and (pointer: fine) { .sh-touch { display: none; } .sh-pointer { display: inline; } }
@@ -3457,3 +3422,14 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .hunt-list:has(.hunt-strip) .hunt-row b { line-height: 1.15; } .hunt-list:has(.hunt-strip) .hunt-row small { line-height: 1.15; font-size: 11px; }
 .surge-node.k-kelp .node-art { filter: brightness(1.45) drop-shadow(0 0 8px #22d3ee88); }
 .bt-vortex .v1, .bt-vortex .v2 { -webkit-mask-image: radial-gradient(circle, #000 18%, #0000 66%); mask-image: radial-gradient(circle, #000 18%, #0000 66%); }
+
+/* Looping effects on the Trench Map. Each runs in a graphics layer of its own, and the browser must assume that layer
+   may cover anything painted after it, so every later pin, label, badge and panel over the map needed a layer too: on a
+   phone that ran out of graphics memory and parts of the map and its buttons blinked. Clipping each effect to a box
+   round its object (with room for its glow) bounds that to what is really near it. */
+.tb { clip-path: inset(-65% -18% -18% -18%); }
+.cit-fx { clip-path: inset(-40% -18% -18% -18%); }
+.gv { clip-path: inset(-26px); }
+.seamap.strategic .sea-obj.sieged .sea-pin2 { clip-path: inset(-135% -45% -45% -45%); }
+/* A pin far outside the view (seamap.ts cullFx) runs no effects: a running effect holds a graphics layer even off screen. */
+.sea-obj.far *, .sea-obj.far::before, .sea-obj.far::after, .sea-obj.far *::before, .sea-obj.far *::after { animation: none !important; }

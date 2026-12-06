@@ -5,7 +5,7 @@ import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '..
 import { fmtClock, fmtEta } from '../core/format';
 import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
 import { NODE_NAME } from '../core/gather';
-import { drawSeabed, seabedHtml, setSeabedOverlay } from './terrain';
+import { drawSeabed, redrawSeabed, seabedHtml, setSeabedDark, setSeabedOverlay } from './terrain';
 import { CENTER, GRID, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, worldSize } from '../core/mapgeo';
 import { BATTLE_NAME, CITADEL_NAME, LORD_TITLE, citadelStatus, citadelTile, landingCheck, stagedDomes } from '../core/citadel';
 import { tileVeil, veilClock } from '../core/veil';
@@ -373,6 +373,19 @@ function indexObjects(vp: HTMLElement) {
     el.classList.toggle('lit', lit); el.classList.toggle('known', o.known);
     objs.push(o);
     syncObj(o);
+  }  cullFx(vp);
+}
+/**
+ * Pins well outside the view stop their looping effects. A running effect holds a graphics layer even off screen,
+ * and the Citadel's vortex, a Ghost Veil and a breach's plumes are dozens of them: on a phone that used up the
+ * graphics memory and the map and its buttons blinked. The margin is wide, so an effect is running before it scrolls in.
+ */
+function cullFx(vp: HTMLElement) {
+  const z = cam.z > 0 ? cam.z : 1, vw = vp.clientWidth / z, vh = vp.clientHeight / z, m = 250 + 0.25 * Math.max(vw, vh);
+  const x0 = -cam.x / z - m, y0 = -cam.y / z - m, x1 = x0 + vw + 2 * m, y1 = y0 + vh + 2 * m;
+  for (const o of objs) {
+    const far = o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1;
+    if (o.el.classList.contains('far') !== far) o.el.classList.toggle('far', far);
   }
 }
 function syncObj(o: Obj) {
@@ -495,7 +508,7 @@ function hintHtml(): string {
 }
 /** Below this zoom the map switches to the strategic Trench World Map overview. */
 export const STRAT_Z = 0.3;
-/** Below this zoom the "Edge of the charted trench" labels grow longer than the gap between them: only the middle one per side shows. */
+/** Below this zoom the "Edge of the charted trench" labels grow longer than the gap between them: only the middle one per side is painted. */
 const EDGE_FAR_Z = 0.55;
 /** Zoom a tap on a world-map pin glides in to (the close tactical view). */
 const TACT_Z = 0.55;
@@ -546,6 +559,7 @@ function applyCam() {
   clampCam(vp.clientWidth, vp.clientHeight, Number(world.dataset.size));
   world.style.transform = camTransform(cam.x, cam.y, cam.z);
   drawSeabed(vp, cam, Number(world.dataset.size));
+  cullFx(vp);
   // While the zoom is moving, the frame is nothing but that one transform: the compositor scales the layer it
   // already has. Everything that depends on the zoom level (pin and label sizes, the strategic view, sharper
   // terrain tiles) restyles and repaints the whole map, so it waits until the zoom rests, or has moved a long way.
@@ -577,7 +591,7 @@ function applyDetail(vp: HTMLElement, world: HTMLElement) {
   detail.z = cam.z;
   world.style.setProperty('--iz', (1 / cam.z).toFixed(3));
   vp.classList.toggle('strategic', cam.z < STRAT_Z);
-  vp.classList.toggle('edge-far', cam.z < EDGE_FAR_Z);
+  redrawSeabed(); // the darkness is lighter on the strategic view
   vp.classList.remove('zooming');
 }
 function settleZoom() {
@@ -856,6 +870,44 @@ const toC = (v: number) => (v + FOG) * RES; // world units → darkness canvas p
 interface Lit { x: number; y: number; r: number; a: number }
 
 /** The depth fog over everything, with a soft-edged circle cleared where the SCAN is lit (the home glow is baked into `base`). */
+/**
+ * The darkness and the glow are drawn off screen at a quarter of a pixel per world unit, then painted into the
+ * seabed canvas under every pin (terrain.ts). Pins outside the light are hidden anyway; one that shows sits in light.
+ */
+// The darkness reaches one cell past every edge of the world, so no strip of seabed ever shows unlit.
+const offCanvas = () => (typeof document === 'undefined' ? ({ width: 0, height: 0, getContext: () => null } as unknown as HTMLCanvasElement) : document.createElement('canvas'));
+const darkCv = offCanvas(), glowCv = offCanvas();
+let glowOn = false;
+function paintDark(ctx: CanvasRenderingContext2D) {
+  if (!darkCv.width || !fog) return;
+  const span = darkCv.width / RES, strategic = !!viewport()?.classList.contains('strategic');
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.globalAlpha = strategic ? 0.45 : 1;
+  ctx.drawImage(darkCv, -FOG, -FOG, span, span);
+  if (glowOn) { ctx.globalAlpha = strategic ? 0.5 : 1; ctx.globalCompositeOperation = 'screen'; ctx.drawImage(glowCv, -FOG, -FOG, span, span); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  edgeLabels(ctx);
+}
+
+/**
+ * "Edge of the charted trench" along all four sides, just outside the grid, at a steady 15 screen pixels. Painted
+ * with the seabed: as rotated text in the world layer they split it into dozens of separate graphics layers.
+ */
+let edgeFont = '';
+function edgeLabels(ctx: CanvasRenderingContext2D) {
+  const size = Number(viewport()?.querySelector<HTMLElement>('.sea-world')?.dataset.size); if (!size) return;
+  edgeFont ||= `600 15px ${getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim() || 'sans-serif'}`;
+  const z = cam.z > 0 ? cam.z : 1, off = 23 / z;
+ctx.font = edgeFont; ctx.fillStyle = '#7fd0f5cc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0.26em';
+  const text = 'EDGE OF THE CHARTED TRENCH', ats = z < EDGE_FAR_Z ? [0.5] : [0.08, 0.29, 0.5, 0.71, 0.92];
+  for (const [side, rot] of [['n', 0], ['e', Math.PI / 2], ['s', 0], ['w', -Math.PI / 2]] as const) for (const at of ats) {
+    const x = side === 'n' || side === 's' ? at * size : side === 'w' ? -off : size + off;
+    const y = side === 'w' || side === 'e' ? at * size : side === 'n' ? -off : size + off;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(1 / z, 1 / z); ctx.fillText(text, 0, 0); ctx.restore();
+  }
+}
+
 function drawDark(canvas: HTMLCanvasElement, lit: Lit | null) {
   const ctx = canvas.getContext('2d'); if (!ctx || !base) return;
   ctx.globalCompositeOperation = 'source-over';
@@ -885,6 +937,42 @@ function drawGlow(canvas: HTMLCanvasElement, lit: Lit | null) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
+}
+
+// ---------------- Marine snow ----------------
+/**
+ * Specks drifting down over the whole view, painted into one small canvas each frame. As 46 separately animated
+ * elements they were 46 composited layers, and every panel and pin drawn over them needed a layer of its own too:
+ * on a phone that ran out of graphics memory and panels blinked out.
+ */
+const SNOW = Array.from({ length: 46 }, (_, i) => {
+  const k = `s${i}`, dur = 16 + hash01(k, 22) * 22;
+  return { x: hash01(k, 23), r: (1 + hash01(k, 21) * 2.4) / 2, a: 0.12 + hash01(k, 24) * 0.3, dur, off: hash01(k, 25) * dur };
+});
+/** The fall of one speck per cycle, in CSS pixels (the old keyframes: 30 across, 720 down, from 10 above the top). */
+const SNOW_FALL = { dx: 30, dy: 720 };
+function drawSnow(vp: HTMLElement, tSec: number) {
+  const cv = vp.querySelector<HTMLCanvasElement>('canvas.sea-snow'); if (!cv) return;
+  const vw = vp.clientWidth, vh = vp.clientHeight; if (!vw || !vh) return;
+  // One canvas pixel per CSS pixel: the specks are soft dots a few pixels wide.
+  if (cv.width !== vw || cv.height !== vh) { cv.width = vw; cv.height = vh; }
+  const ctx = cv.getContext('2d'); if (!ctx) return;
+  ctx.clearRect(0, 0, vw, vh);
+  // The dark band under the HUD at the top of the map (it was a screen-wide element and a layer of its own).
+  const fade = ctx.createLinearGradient(0, 0, 0, 132);
+  fade.addColorStop(0, '#04101ff5'); fade.addColorStop(76 / 132, '#04101ff0'); fade.addColorStop(96 / 132, '#04101f99'); fade.addColorStop(1, '#04101f00');
+  ctx.fillStyle = fade; ctx.fillRect(0, 0, vw, 132);
+  const still = reducedMotion();
+  for (const f of SNOW) {
+    const p = still ? f.off / f.dur : ((tSec + f.off) % f.dur) / f.dur;
+    const x = f.x * vw + p * SNOW_FALL.dx, y = -10 + p * SNOW_FALL.dy;
+    if (y > vh + 4) continue;
+    ctx.globalAlpha = f.a * 0.6; ctx.fillStyle = '#9fd8ff';
+    ctx.beginPath(); ctx.arc(x, y, f.r + 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = f.a; ctx.fillStyle = '#cfe9ff';
+    ctx.beginPath(); ctx.arc(x, y, f.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 // ---------------- Animation loop ----------------
@@ -918,19 +1006,22 @@ function animate(tNow: number) {
   updateCharge(vp);
   updateSonar(vp, pnow);
   drawRadar(vp, tNow / 1000);
+  drawSnow(vp, tNow / 1000);
 
   const lit: Lit | null = beam.on ? { x: beam.x, y: beam.y, r: scanRadius(pnow), a: scanAlpha(pnow) } : null;
   const zone = vp.querySelector<HTMLElement>('.sea-scan-zone');
   if (zone && lit) { zone.style.transform = `translate(-50%, -50%) scale(${(lit.r / SCAN_RADIUS).toFixed(3)})`; zone.style.opacity = lit.a.toFixed(2); }
   if (baseDirty) { buildBase(); lastKey = ''; }
 
-  const dark = vp.querySelector<HTMLCanvasElement>('.sea-dark'), glow = vp.querySelector<HTMLCanvasElement>('.sea-light');
   const key = lit ? `${lit.x.toFixed(0)},${lit.y.toFixed(0)},${lit.r.toFixed(0)},${lit.a.toFixed(2)}` : 'off';
-  if (dark && key !== lastKey) {
+  if (fog && key !== lastKey) {
     lastKey = key;
-    drawDark(dark, lit);
-    // The glow layer is empty unless a Scan is lit: hidden, it holds no graphics memory and the map needs no blending pass.
-    if (glow) { drawGlow(glow, lit); glow.style.display = lit ? '' : 'none'; }
+    const px = Math.round((fog.n + 2) * FOG * RES);
+    for (const c of [darkCv, glowCv]) if (c.width !== px) { c.width = px; c.height = px; }
+    drawDark(darkCv, lit);
+    glowOn = !!lit;
+    if (glowOn) drawGlow(glowCv, lit);
+    redrawSeabed();
     // Show what the lit circle holds right now; everything else drops back into the dark.
     for (const o of objs) lightObj(o, !!lit && lit.a > 0.3 && inCircle(lit.x, lit.y, o.x, o.y, lit.r));
   }
@@ -1001,11 +1092,6 @@ export interface SeaMapOpts { selectedTile: string | null; homeColor: string; ow
 /** Relocation preview mode: taps on anything on the map place the dome footprint there. */
 let placing = false;
 
-/** Gentle patrol drift: each monster wanders a small seeded loop (leash ≤ 26 world units) round its spawn point. */
-const roam = (key: string) => {
-  const a = hash01(key, 61) * Math.PI * 2, r = 14 + hash01(key, 62) * 12, d = 14 + hash01(key, 63) * 12;
-  return `--rx:${(Math.cos(a) * r).toFixed(1)}px;--ry:${(Math.sin(a) * r).toFixed(1)}px;--rd:${d.toFixed(1)}s;--rdl:-${(hash01(key, 64) * d).toFixed(1)}s`;
-};
 
 
 /**
@@ -1108,7 +1194,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const width = monsterWidth(b.def);
     const surge = isSurgeSpawn(s, b.id);
     const name = `Lv ${b.def.level} ${b.def.name}`, boss = b.def.rally || b.def.kind === 'guardian';
-    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', surge ? 'Storm Boss' : b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)};--bob:-${(hash01(b.key, 12) * 3).toFixed(2)}s;${b.def.storm?.still ? '' : roam(b.key)}">
+    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', surge ? 'Storm Boss' : b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)}">
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(b.def))}" alt="" draggable="false">${surge ? surgeAura(b.def) : ''}${boss ? pin(sprite(monsterArt(b.def)), b.x, b.y, `Lv ${b.def.level} ${esc(b.def.name.split(' ').pop()!)}`) : ''}
       <span class="sea-tag"><em>Lv ${b.def.level}</em>${esc(b.def.name)}</span></button>` };
   });
@@ -1168,29 +1254,18 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const popMarch = subPop ? s.marches.find((m) => m.id === subPop && m.returnAt > s.now) : undefined;
   if (subPop && !popMarch) subPop = null;
 
-  // Marine snow drifting down over the whole view, in and out of the light.
-  const snow = Array.from({ length: 46 }, (_, i) => {
-    const sz = 1 + hash01(`s${i}`, 21) * 2.4, dur = 16 + hash01(`s${i}`, 22) * 22;
-    return `<i style="left:${(hash01(`s${i}`, 23) * 100).toFixed(1)}%;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;opacity:${(0.12 + hash01(`s${i}`, 24) * 0.3).toFixed(2)};animation-duration:${dur.toFixed(1)}s;animation-delay:-${(hash01(`s${i}`, 25) * dur).toFixed(1)}s"></i>`;
-  }).join('');
-  // The darkness reaches one cell past every edge of the world, so no strip of seabed ever shows unlit.
-  const span = (f.n + 2) * FOG, px = Math.round(span * RES);
-  const layer = (cls: string, shown = true) => `<canvas class="${cls}" width="${px}" height="${px}" style="left:${-FOG}px;top:${-FOG}px;width:${span}px;height:${span}px${shown ? '' : ';display:none'}" aria-hidden="true"></canvas>`;
 
-  const worldHtml = () => `<div class="sea-edge" aria-hidden="true">${['n', 's', 'w', 'e'].map((side) => [8, 29, 50, 71, 92].map((at) => `<b class="${side}${at === 50 ? ' c' : ''}" style="--at:${at}%">Edge of the charted trench</b>`).join('')).join('')}</div>
-      ${staged}${selPin}${pingHtml()}${objects}
-      ${layer('sea-dark')}
+  const worldHtml = () => `${staged}${selPin}${pingHtml()}${objects}
       ${ringsSvg(size)}
       ${routes ? `<svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}</svg>` : ''}
-      ${layer('sea-light', beam.on)}
       ${subs}
       ${beam.on ? scanZoneHtml() : ''}`;
 
-  return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detailZ() < EDGE_FAR_Z ? ' edge-far' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
+  return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
     ${seabedHtml()}<div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">${o.soft ? `${selPin}${o.selectedTile && !spot ? `<button class="sea-obj sel" data-v="${esc(o.selectedTile)}"></button>` : ''}` : worldHtml()}
     </div>
-    ${o.storm ? '<div class="sea-storm" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>' : ''}<div class="sea-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div>
-    <div class="sea-snow" aria-hidden="true">${snow}</div>
+    ${o.storm ? '<div class="sea-storm" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>' : ''}
+    <canvas class="sea-snow" aria-hidden="true"></canvas>
     ${popMarch ? subPopHtml(s, popMarch, s.now) : ''}
     ${hintHtml()}
     <div class="sea-mode" aria-hidden="true"><b>Trench World Map</b><span>${GRID} × ${GRID} grid · tap a pin to zoom in</span></div>
@@ -1216,6 +1291,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
 
 /** Call after every render: positions the camera (first visit: your dome), lights the map and starts the animation. */
 export function mountSeaMap(s: GameState, soft = false) {
+  setSeabedDark(paintDark); // registered here, not at load: terrain.ts and this module import each other
   const vp = viewport(); if (!vp) return;
   // Soft: the world layer was kept as it stood (SeaMapOpts.soft), so its fog, lights and object index still hold.
   if (!soft) { ensureFog(s); computeLights(s); indexObjects(vp); }
