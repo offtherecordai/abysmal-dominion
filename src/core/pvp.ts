@@ -5,6 +5,7 @@
  * and the incoming-raid scheduler with real players while keeping every rule here.
  */
 import { ALLIED_BLOCK, clusterPct, standing } from './accord';
+import { garrisonPct, isRallyRaid, RALLY_MULT } from './sonar';
 import { fileReport } from './reports';
 import { domeTierFor } from '../data/dome';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
@@ -172,17 +173,19 @@ export function processPvp(s: GameState) {
     const strength = Math.max(800, home * (0.7 + nextRandom(s) * 0.6)) * (hunted ? PREDATOR_HUNT_MULT : 1);
     const tier = Math.min(5, domeTierFor(magmaCoreLevel(s)).tier);
     const per = armyPower({ ironclad: 1, rifleman: 1, sapper: 1, rally: 0 }, { tier, attackPct: 0, defensePct: 0, hpPct: 0 }) / 3;
-    const n = Math.max(20, Math.round(strength / per));
+    // Some raids come as a Covenant Rally: a heavier fleet (seeded from the raid itself, so the RNG stream is untouched).
+    const at = Math.max(s.now, p.nextIncomingAt), rally = isRallyRaid(r.name, at);
+    const n = Math.max(20, Math.round((strength * (rally ? RALLY_MULT : 1)) / per));
     const a = 0.25 + nextRandom(s) * 0.25, b = 0.25 + nextRandom(s) * 0.25;
     const squad: Squad = { ironclad: Math.round(n * a), rifleman: Math.round(n * b), sapper: Math.max(0, n - Math.round(n * a) - Math.round(n * b)), rally: 0 };
-    p.incoming = { attacker: r.name, pact: r.covenant, squad, tier, arriveAt: Math.max(s.now, p.nextIncomingAt), power: r.power };
-    log(s, hunted ? `⚠ Warden ${r.name} [${r.covenant}] is hunting you, Abyssal Predator: a reinforced fleet is marching on your dome!` : `⚠ ${r.name} [${r.covenant}] is marching on your dome!`);
+    p.incoming = { attacker: r.name, pact: r.covenant, squad, tier, arriveAt: at, power: r.power, ...(rally ? { rally: true } : {}) };
+    log(s, hunted ? `⚠ Warden ${r.name} [${r.covenant}] is hunting you, Abyssal Predator: a reinforced fleet is marching on your dome!` : rally ? `⚠ [${r.covenant}] ${r.name} launched a Covenant Rally on your dome!` : `⚠ ${r.name} [${r.covenant}] is marching on your dome!`);
   }
 }
 
 function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
   const mods = armyMods(s, bestHero(s));
-  const def: ArmyModifiers = { ...mods, defensePct: mods.defensePct + level(s, 'dome') * 1.5 + clusterPct(s, 'defensePct'), hpPct: mods.hpPct + level(s, 'dome'), fortified: true };
+  const def: ArmyModifiers = { ...mods, defensePct: mods.defensePct + level(s, 'dome') * 1.5 + clusterPct(s, 'defensePct') + garrisonPct(s), hpPct: mods.hpPct + level(s, 'dome'), fortified: true };
   const home = { ...s.troops };
   const rep = simulateBattle(s, inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }, squadSize(home) ? home : emptySquad(), def);
   s.lastReport = { ...rep, title: `Defense vs ${inc.attacker}` };

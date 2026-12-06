@@ -1,6 +1,7 @@
 import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
 import { accordChip, accordClass, pinGlyph, structureArt, territoryObjs, territorySvg } from './territory';
 import { spotCheck } from '../core/territory';
+import { threats, threatPath } from '../core/sonar';
 import { ownerTag as pactTag, ownTag, terr } from '../core/accord';
 import { PIN_NAME } from '../data/territory';
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
@@ -1298,6 +1299,16 @@ function animate(tNow: number) {
     el.classList.toggle('sel', el.dataset.march === subPop);
     el.style.transform = subTransform(p, easedRot(m.id, p.rot, mirrored));
   }
+  // Hostile submarines close in on their target.
+  const foeEls = vp.querySelectorAll<HTMLElement>('.sea-sub.foe');
+  if (foeEls.length) {
+    const live = threats({ ...s, now } as GameState);
+    for (const el of foeEls) {
+      const t = live.find((x) => x.id === el.dataset.foe), pth = t && threatPath(t, now);
+      if (!pth) { el.remove(); continue; }
+      el.style.transform = subTransform(fromCoord(pth.pos.X, pth.pos.Y), 0);
+    }
+  }
   updateSubPop(vp, s, now);
   if (tNow >= cargoAt) { cargoAt = tNow + 400; document.querySelectorAll<HTMLElement>('.crew-cargo').forEach((el) => cargoText(el, now)); } // the map and the pocket card
 
@@ -1567,6 +1578,11 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const dredging = new Set(s.marches.filter((m) => m.gather || m.target.type === 'node').map((m) => m.id));
   const routes = plans.map((p) => `<line x1="${p.from.x.toFixed(0)}" y1="${p.from.y.toFixed(0)}" x2="${p.to.x.toFixed(0)}" y2="${p.to.y.toFixed(0)}" class="${p.out ? 'out' : 'back'}${dredging.has(p.id) ? ' dredge' : ''}"/>`).join('');
   const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${p.flip ? ' flip' : ''}${p.left ? ' left' : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p, subRot.get(p.id) ?? easedRot(p.id, p.rot, true))}"><span class="sub-hit" aria-hidden="true"></span><i class="sub-wake" aria-hidden="true"></i><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
+  // Hostile locks on your Home Dome and held pockets: a crimson march trajectory and the enemy submarine on it.
+  const foes = o.soft ? [] : threats(s).flatMap((t) => { const pth = threatPath(t, s.now); return pth ? [{ t, ...pth }] : []; });
+  const foeLines = foes.map((f) => { const a = fromCoord(f.from.X, f.from.Y), b = fromCoord(f.to.X, f.to.Y); return `<line x1="${a.x.toFixed(0)}" y1="${a.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}" class="hostile${f.t.kind === 'rally' ? ' rally' : ''}"/>`; }).join('');
+  const foeSubs = foes.map((f) => { const p = fromCoord(f.pos.X, f.pos.Y), b = fromCoord(f.to.X, f.to.Y), flip = b.x < p.x;
+    return `<div class="sea-sub foe${f.t.kind === 'rally' ? ' rally' : ''}${flip ? ' flip' : ''}" data-foe="${esc(f.t.id)}" aria-label="Hostile submarine: [${esc(f.t.tag)}] ${esc(f.t.name)}" style="transform:${subTransform(p, 0)}"><i class="foe-ring" aria-hidden="true"></i><img src="${sprite(SUBS.breach.key)}" alt="" draggable="false"><span class="foe-tag">[${esc(f.t.tag)}] ${esc(f.t.name)}</span></div>`; }).join('');
   const popMarch = subPop ? s.marches.find((m) => m.id === subPop && m.returnAt > s.now) : undefined;
   if (subPop && !popMarch) subPop = null;
 
@@ -1574,8 +1590,8 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const worldHtml = () => `${territorySvg(s, size)}${staged}${selPin}${pingHtml()}${objects}
       ${crews.length ? `<svg class="sea-tethers" viewBox="0 0 ${size} ${size}" aria-hidden="true">${crews.map((c) => c.tether).join('')}</svg>${crews.map((c) => c.html).join('')}` : ''}
       ${ringsSvg(size)}
-      ${routes ? `<svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}</svg>` : ''}
-      ${subs}
+      ${routes || foeLines ? `<svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}${foeLines}</svg>` : ''}
+      ${subs}${foeSubs}
       ${beam.on ? scanZoneHtml() : ''}`;
 
   return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
@@ -1846,7 +1862,7 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
       else e.stopPropagation();
       return;
     }
-    const subEl = el.closest<HTMLElement>('.sea-sub');
+    const subEl = el.closest<HTMLElement>('.sea-sub[data-march]');
     if (subEl && el.closest('.seamap')) {
       e.stopPropagation(); e.preventDefault();
       if (moved > 6) return;

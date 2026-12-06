@@ -19,6 +19,7 @@ import { newCovenant, newGather, newTerritory } from './fresh';
 import type { BattleReport } from './combat';
 import type { IntelState } from './intel';
 import type { CovenantState, GatherState, TerritoryState } from './fresh';
+import type { SonarState } from './sonar';
 import type { CombatReport } from './reports';
 import type { VeilKind, VeilTier } from './veil';
 import type { WardenState } from './warden';
@@ -80,7 +81,7 @@ export interface March {
 }
 
 /** A raid by a real player that is on its way to this dome (server mode). */
-export interface RealIncoming { raidId: string; attackerId: string; attackerName: string; troops: number; arriveAt: number }
+export interface RealIncoming { raidId: string; attackerId: string; attackerName: string; troops: number; arriveAt: number; /** The attacker's Covenant tag, for the sonar alert. */ attackerTag?: string }
 
 export interface ActiveOffer {
   id: string; trigger: OfferTrigger; title: string; subtitle: string; usd: number; grants: Grant[];
@@ -98,7 +99,7 @@ export interface PvpState {
   /** Last time each target was raided by you (their loot refills over 6h). */
   raidedAt: Record<string, number>;
   nextIncomingAt: number;
-  incoming: { attacker: string; pact: string; squad: Squad; tier: number; arriveAt: number; /** The attacker's total power, for the anti-bully loot rule. */ power?: number } | null;
+  incoming: { attacker: string; pact: string; squad: Squad; tier: number; arriveAt: number; /** The attacker's total power, for the anti-bully loot rule. */ power?: number; /** A Covenant Rally: a heavier fleet, flagged red-and-amber on the sonar. */ rally?: boolean } | null;
   history: { at: number; dir: 'out' | 'in'; name: string; won: boolean; loot: ResourceBagLite; real?: boolean; veil?: boolean }[];
   wins: number;
   /** Server mode: raids launched by real players against this dome. */
@@ -233,6 +234,8 @@ export interface GameState {
   covenant: CovenantState;
   /** Covenant territory on the Trench Map: Bastion, Sonar Pylons, Leviathan Lure, Accords and Tactical Pins (core/territory.ts). */
   territory: TerritoryState;
+  /** Perimeter Sonar: Covenant garrisons called against hostile locks (core/sonar.ts). */
+  sonar?: SonarState;
   /** Readable combat reports, newest first. */
   reports: CombatReport[];
   pvp: PvpState;

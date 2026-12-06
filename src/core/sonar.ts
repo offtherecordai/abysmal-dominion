@@ -1,0 +1,136 @@
+/**
+ * Perimeter Sonar: every hostile lock on something of yours, gathered into one list for the screen-edge warning and
+ * the SONAR PERIMETER ALERT bar (ui/sonar.ts). Three kinds of target:
+ *
+ *  - Home Dome: a commander's raid (or a Covenant Rally) marching on your dome, simulated or a real player's.
+ *  - Strata Pocket: a rival captain due to reach a pocket your squad holds (or is sailing to hold).
+ *  - Freighter: a sector raider band closing on a Sunken Freighter you have at sea.
+ *
+ * It also answers a lock: Call Covenant Garrison sends your Covenant an urgent ping, and a fellow member's garrison
+ * march reaches the Home Dome a little later and stiffens its defense while the threat stands.
+ * Pure reads of the save except `callGarrison`, so the browser and the game server agree.
+ */
+import { hash01, toCoord, tilePos } from './mapgeo';
+import { challengersDuring, nodeById, nodeTile, NODE_NAME } from './gather';
+import { raiderBand, RAID_CAP, successfulRaids } from './ops/freighterEscort';
+import { ops } from './ops/state';
+import { log, type GameState } from './state';
+import { homeTile } from './world';
+
+export type ThreatTarget = 'dome' | 'pocket' | 'freighter';
+export const TARGET_NAME: Record<ThreatTarget, string> = { dome: 'Home Dome', pocket: 'Strata Pocket', freighter: 'Freighter' };
+export interface Threat {
+  id: string;
+  /** A lone hostile march, or a Covenant Rally (heavier). */ kind: 'march' | 'rally';
+  target: ThreatTarget;
+  /** The attacker's Covenant tag (may be empty) and captain name. */ tag: string; name: string;
+  arriveAt: number;
+  /** What is being struck, e.g. "Isotope Strata Pocket". */ label: string;
+  /** Map coordinate of the target, when it is on the Trench Map (freighters sail the shipping lanes, off the map). */ at: { X: number; Y: number } | null;
+  /** The pocket's id, or the freighter's. */ ref?: string;
+}
+
+/** Strata Pocket and freighter locks show this far ahead (Home Dome raids carry their own 15-minute warning). */
+export const POCKET_WARN_MS = 10 * 60_000;
+export const FREIGHTER_WARN_MS = 5 * 60_000;
+/** Under this, the edge pulse quickens. */
+export const URGENT_MS = 30_000;
+
+/** A raid is a Covenant Rally when its seed says so (a fixed property of that raid, so it never flickers). */
+export const isRallyRaid = (attacker: string, arriveAt: number) => hash01(`rally:${attacker}:${Math.floor(arriveAt / 1000)}`) < 0.3;
+/** A Covenant Rally brings this much more fleet than a lone march. */
+export const RALLY_MULT = 1.3;
+
+const coordOf = (p: { x: number; y: number }) => toCoord(p.x, p.y);
+
+/** Every hostile lock on your Home Dome, your held Strata Pockets and your freighters at sea, soonest first. */
+export function threats(s: GameState): Threat[] {
+  const out: Threat[] = [];
+  const home = coordOf(tilePos(homeTile(s.world)));
+  const inc = s.pvp.incoming;
+  if (inc && inc.arriveAt > s.now) {
+    out.push({ id: `dome:${inc.attacker}:${inc.arriveAt}`, kind: inc.rally ? 'rally' : 'march', target: 'dome', tag: inc.pact, name: inc.attacker, arriveAt: inc.arriveAt, label: TARGET_NAME.dome, at: home });
+  }
+  for (const r of s.pvp.realIncoming ?? []) {
+    if (r.arriveAt <= s.now) continue;
+    out.push({ id: `dome:${r.raidId}`, kind: 'march', target: 'dome', tag: r.attackerTag ?? '', name: r.attackerName, arriveAt: r.arriveAt, label: TARGET_NAME.dome, at: home });
+  }
+  // Pockets: rival captains due while your squad is anchored there (or will be by the time they come).
+  const seen = new Set<string>();
+  for (const m of s.marches) {
+    const id = m.gather?.nodeId;
+    if (!id || m.resolved || m.returnAt <= s.now || seen.has(id)) continue;
+    const n = nodeById(s, id);
+    if (!n) continue;
+    seen.add(id);
+    for (const o of challengersDuring(s, n, m, s.now, s.now + POCKET_WARN_MS)) {
+      if (o.from <= s.now) continue;
+      const t = nodeTile(s, n);
+      out.push({ id: `pocket:${n.id}:${o.slot}`, kind: 'march', target: 'pocket', tag: o.tag, name: o.name, arriveAt: o.from, label: `Lv ${n.level} ${NODE_NAME[n.kind]}`, at: t ? coordOf(tilePos(t)) : null, ref: n.id });
+    }
+  }
+  const f = ops(s).freighter;
+  for (const x of f?.fleet ?? []) {
+    if (x.delivered || x.ambushDone || !x.ambushAt || x.ambushAt <= s.now || x.ambushAt - s.now > FREIGHTER_WARN_MS || successfulRaids(x) >= RAID_CAP) continue;
+    const band = raiderBand(`raider:${x.id}:${f.seed}`);
+    out.push({ id: `freighter:${x.id}`, kind: 'march', target: 'freighter', tag: band.tag, name: band.name, arriveAt: x.ambushAt, label: 'Sunken Freighter', at: null, ref: x.id });
+  }
+  return out.sort((a, b) => a.arriveAt - b.arriveAt);
+}
+
+// ---------------- Call Covenant Garrison ----------------
+export interface GarrisonMarch {
+  /** The threat it answers. */ for: string;
+  name: string;
+  /** Only a Home Dome lock draws a garrison march; a pocket or freighter ping goes out to the Covenant alone. */ dome: boolean;
+  /** The member answers the ping at `sentAt`; the march reaches your Home Dome at `arriveAt` and stands until `until`. */
+  sentAt: number; arriveAt: number; until: number;
+}
+export interface SonarState { garrison: GarrisonMarch[] }
+export const newSonar = (): SonarState => ({ garrison: [] });
+/** Defense a fellow member's garrison adds to the Home Dome while it stands. */
+export const GARRISON_DEF_PCT = 15;
+const GARRISON_NAMES = ['Orla Fathom', 'Bren Tidewell', 'Ysa Coldmere', 'Tamsin Reef', 'Hollis Brine', 'Cato Vane', 'Mira Deepset', 'Juno Kelvar'];
+
+const sonar = (s: GameState): SonarState => (s.sonar ??= newSonar());
+export const garrisonFor = (s: GameState, threatId: string) => sonar(s).garrison.find((g) => g.for === threatId);
+/** A fellow member's garrison standing on your Home Dome right now. */
+export const garrisonPct = (s: GameState) => (sonar(s).garrison.some((g) => g.dome && g.arriveAt <= s.now && s.now < g.until) ? GARRISON_DEF_PCT : 0);
+/** Garrison marches already answered (sent) by now, for the teal shimmer. */
+export const garrisonsSent = (s: GameState) => sonar(s).garrison.filter((g) => g.dome && g.sentAt <= s.now && s.now < g.until);
+
+/**
+ * Ping your Covenant for reinforcements against one lock. Against a Home Dome lock a member answers within seconds and
+ * sails a garrison march to the dome (+15% defense while it stands); a pocket or freighter ping only goes to the Covenant.
+ */
+export function callGarrison(s: GameState, threatId: string): { ok: true; name: string } | { ok: false; reason: string } {
+  if (!s.covenant?.id) return { ok: false, reason: 'Join a Covenant to call a garrison' };
+  const t = threats(s).find((x) => x.id === threatId);
+  if (!t) return { ok: false, reason: 'That contact is gone from the sonar' };
+  if (garrisonFor(s, threatId)) return { ok: false, reason: 'Your Covenant already answered that ping' };
+  const h = (k: string) => hash01(`garrison:${threatId}:${k}`);
+  const name = GARRISON_NAMES[Math.floor(h('n') * GARRISON_NAMES.length)];
+  const sentAt = s.now + 4000 + Math.floor(h('s') * 8000);
+  // The march sails a minute or so, but never later than the threat when there is still time to beat it.
+  const sail = 30_000 + Math.floor(h('t') * 60_000), room = t.arriveAt - sentAt - 5000;
+  const arriveAt = sentAt + Math.max(5000, Math.min(sail, room > 5000 ? room : sail));
+  const g = sonar(s).garrison.filter((x) => x.until > s.now);
+  g.push({ for: threatId, name, dome: t.target === 'dome', sentAt, arriveAt, until: Math.max(arriveAt, t.arriveAt) + 60_000 });
+  sonar(s).garrison = g.slice(-8);
+  log(s, `📡 Sonar ping: your Covenant was called to garrison your ${t.target === 'dome' ? 'Home Dome' : t.label} against [${t.tag}] ${t.name}.`);
+  return { ok: true, name: t.target === 'dome' ? name : '' };
+}
+
+// ---------------- The hostile march on the Trench Map ----------------
+/** How long before arrival each kind of lock set sail (Home Dome raids are warned 15 minutes out). */
+const LEAD_MS: Record<ThreatTarget, number> = { dome: 15 * 60_000, pocket: POCKET_WARN_MS, freighter: FREIGHTER_WARN_MS };
+const GRID_MAX = 299;
+/** Where the hostile fleet sailed from and where it is now (map coordinates), for the red march trajectory. */
+export function threatPath(t: Threat, now: number): { from: { X: number; Y: number }; to: { X: number; Y: number }; pos: { X: number; Y: number }; k: number } | null {
+  if (!t.at) return null;
+  const a = hash01(`path:${t.id}`) * Math.PI * 2, d = 26 + hash01(`dist:${t.id}`) * 14;
+  const clamp = (v: number) => Math.max(0, Math.min(GRID_MAX, Math.round(v)));
+  const from = { X: clamp(t.at.X + Math.cos(a) * d), Y: clamp(t.at.Y + Math.sin(a) * d) };
+  const lead = LEAD_MS[t.target], k = Math.max(0, Math.min(1, 1 - (t.arriveAt - now) / lead));
+  return { from, to: t.at, pos: { X: from.X + (t.at.X - from.X) * k, Y: from.Y + (t.at.Y - from.Y) * k }, k };
+}

@@ -4314,3 +4314,90 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 /* Nine Covenant tabs: two rows on phones */
 .cv-tabs:has(> button:nth-child(6)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 400px) { .cv-tabs:has(> button:nth-child(6)) button { font-size: 9.5px; letter-spacing: 0; padding: 7px 1px; } }
+
+/* ================= Perimeter Sonar: screen-edge warning, SONAR PERIMETER ALERT bar, Defense Response Drawer ================= */
+.toast { z-index: 8100; }
+.sonar-bar-on .toast { top: calc(var(--sb-top, 56px) + 62px); }
+.sonar-edge { position: fixed; inset: 0; z-index: 9500; pointer-events: none; opacity: 0; transition: opacity .4s; }
+.sonar-edge.on { opacity: 1; }
+.sonar-edge { --e1: #f43f5e; --e2: #7c3aed; --pulse: 1.6s; }
+.sonar-edge.m-rally { --e1: #f43f5e; --e2: #f5b84b; --pulse: 1.1s; }
+.sonar-edge.urgent { --pulse: .55s; }
+.sonar-edge.m-ally { --e1: #2dd4bf; --e2: #22d3ee; z-index: 9501; }
+.se-side { position: absolute; top: 0; bottom: 0; width: min(18vw, 84px); display: flex; align-items: center; animation: sePulse var(--pulse) ease-in-out infinite; }
+.se-side.l { left: 0; justify-content: flex-start; background: linear-gradient(90deg, color-mix(in srgb, var(--e1) 62%, transparent), color-mix(in srgb, var(--e2) 30%, transparent) 38%, transparent); box-shadow: inset 6px 0 18px -4px var(--e1); }
+.se-side.r { right: 0; justify-content: flex-end; background: linear-gradient(270deg, color-mix(in srgb, var(--e1) 62%, transparent), color-mix(in srgb, var(--e2) 30%, transparent) 38%, transparent); box-shadow: inset -6px 0 18px -4px var(--e1); }
+/* Horizontal sonar sweep lines running down the edges. */
+.se-side::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(180deg, transparent 0 22px, color-mix(in srgb, var(--e1) 55%, transparent) 22px 23px); -webkit-mask: linear-gradient(90deg, #000, transparent); mask: linear-gradient(90deg, #000, transparent); animation: seSweep 2.4s linear infinite; }
+.se-side.r::before { -webkit-mask: linear-gradient(270deg, #000, transparent); mask: linear-gradient(270deg, #000, transparent); }
+.m-rally .se-side::before { background: repeating-linear-gradient(180deg, transparent 0 9px, color-mix(in srgb, var(--e2) 60%, transparent) 9px 11px, transparent 11px 14px, color-mix(in srgb, var(--e1) 55%, transparent) 14px 15px); animation-duration: 1.2s; }
+.se-chev { position: relative; font-style: normal; font-weight: 900; font-size: 22px; letter-spacing: -2px; padding: 0 6px; color: #ffe4e6; text-shadow: 0 0 8px var(--e1), 0 0 16px var(--e2); animation: seChev var(--pulse) ease-in-out infinite; }
+.se-side.r .se-chev { animation-name: seChevR; }
+.m-rally .se-chev { color: #fff3dc; }
+/* A faint sweep of the whole frame (hull-stress scanline). */
+.se-scan { position: absolute; left: 0; right: 0; height: 2px; top: 0; background: linear-gradient(90deg, var(--e1), transparent 25%, transparent 75%, var(--e1)); opacity: .55; animation: seScan 3.2s linear infinite; }
+.m-rally .se-scan { height: 3px; background: linear-gradient(90deg, var(--e2), transparent 30%, transparent 70%, var(--e2)); animation-duration: 1.8s; }
+.sonar-edge.m-ally.on .se-side { animation: seAlly 3s ease-out forwards; }
+@keyframes sePulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@keyframes seSweep { to { background-position: 0 46px; } }
+@keyframes seChev { 0%, 100% { transform: translateX(-4px); opacity: .45; } 50% { transform: translateX(6px); opacity: 1; } }
+@keyframes seChevR { 0%, 100% { transform: translateX(4px); opacity: .45; } 50% { transform: translateX(-6px); opacity: 1; } }
+@keyframes seScan { to { top: 100%; } }
+@keyframes seAlly { 0% { opacity: 0; } 15% { opacity: 1; } 40% { opacity: .6; } 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .se-side, .se-chev, .se-scan, .se-side::before { animation-duration: 4s !important; } }
+
+.sonar-bar-host { position: fixed; z-index: 9600; top: var(--sb-top, 56px); left: 50%; translate: -50% 0; width: min(440px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.sonar-bar, .sonar-drawer { pointer-events: auto; }
+.sonar-bar { display: flex; align-items: stretch; gap: 0; border-radius: 12px; overflow: hidden; border: 1.5px solid #f43f5e; background: linear-gradient(90deg, #2a0716f2, #12081ff2 55%, #061a2ef2); box-shadow: 0 0 18px #f43f5e66, inset 0 0 14px #7c3aed33; animation: sbGlow 1.6s ease-in-out infinite; }
+.sonar-bar.k-rally { border-color: #f5b84b; background: linear-gradient(90deg, #2f0b10f2, #2a1608f2 55%, #061a2ef2); box-shadow: 0 0 18px #f5b84b55, inset 0 0 14px #f43f5e44; }
+.sonar-bar.urgent { animation-duration: .55s; }
+@keyframes sbGlow { 50% { box-shadow: 0 0 26px #f43f5eaa, inset 0 0 18px #7c3aed55; } }
+.sb-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; background: none; color: #ffe4e6; font: inherit; text-align: left; cursor: pointer; }
+.sb-ico { flex: none; width: 30px; height: 30px; }
+.sb-radar { width: 100%; height: 100%; }
+.sb-radar circle { fill: none; stroke: #f43f5e88; stroke-width: 1.2; }
+.sb-radar .sb-sweep { fill: #f43f5e55; transform-origin: 16px 16px; animation: sbSweep 2s linear infinite; }
+.sb-radar .sb-blip { fill: #ffe4e6; stroke: none; animation: tsBeacon 1s ease-in-out infinite; }
+.k-rally .sb-radar circle { stroke: #f5b84b88; } .k-rally .sb-radar .sb-sweep { fill: #f5b84b55; }
+@keyframes sbSweep { to { transform: rotate(360deg); } }
+.sb-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.sb-txt b { font-family: var(--font-display); font-size: 11.5px; letter-spacing: .08em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 8px #f43f5e; }
+.k-rally .sb-txt b { text-shadow: 0 0 8px #f5b84b; }
+.sb-txt small { display: flex; gap: 5px; font-size: 12px; min-width: 0; }
+.sb-txt u { text-decoration: none; font-weight: 800; color: #fecdd3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sb-txt i { font-style: normal; color: #c4b5fd; white-space: nowrap; flex: none; }
+.sb-t { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
+.sb-t em { font-style: normal; font-size: 9px; letter-spacing: .14em; color: #fda4af; }
+.sb-t b { font-family: var(--font-display); font-size: 19px; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px #f43f5e; }
+.urgent .sb-t b { animation: tsBeacon .5s ease-in-out infinite; }
+.sb-more { font-style: normal; font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 999px; background: #f43f5e; color: #fff; margin-top: 2px; }
+.sb-ack { flex: none; width: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; border-left: 1px solid #ffffff22; background: #0009; color: #fff; font: inherit; cursor: pointer; }
+.sb-ack b { font-size: 12px; letter-spacing: .08em; } .sb-ack small { font-size: 9px; color: #fda4af; }
+.sb-ack.done { color: #7c93b8; cursor: default; }
+
+.sonar-drawer { border-radius: 14px; border: 1px solid #7c3aed99; background: #070d1ef5; box-shadow: 0 12px 28px #000c, 0 0 18px #7c3aed44; padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100dvh - var(--sb-top, 56px) - 150px); overflow-y: auto; }
+.sd-head { display: flex; align-items: center; gap: 8px; } .sd-head b { font-family: var(--font-display); letter-spacing: .1em; color: #e0f2fe; font-size: 13px; } .sd-head small { flex: 1; min-width: 0; color: #a9c8e6; font-size: 11.5px; }
+.sd-close { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #ffffff33; background: #0008; color: #fff; cursor: pointer; }
+.sd-acts { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.sd-act { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 11px; border-radius: 11px; border: 1.5px solid var(--sc); background: linear-gradient(90deg, color-mix(in srgb, var(--sc) 26%, #04122a), #04122a); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.sd-act b { font-family: var(--font-display); font-size: 14px; letter-spacing: .08em; } .sd-act small { font-size: 11.5px; color: #cfe6f5; }
+.sd-act:disabled { opacity: .62; cursor: default; }
+.sd-act.k-veil { --sc: #a78bfa; } .sd-act.k-garrison { --sc: #2dd4bf; } .sd-act.k-recall { --sc: #38bdf8; } .sd-act.k-view { --sc: #f43f5e; }
+.sd-list { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #ffffff14; padding-top: 6px; }
+.sd-row { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; padding: 5px 8px; border-radius: 9px; border: 1px solid #ffffff1a; background: #0b1730; color: #ffe4e6; font: inherit; text-align: left; cursor: pointer; }
+.sd-row span { font-weight: 800; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sd-row small { grid-row: 2; font-size: 11px; color: #a9c8e6; }
+.sd-row b { grid-row: 1 / 3; grid-column: 2; align-self: center; font-variant-numeric: tabular-nums; font-family: var(--font-display); }
+.sd-row.on { border-color: #f43f5e; } .sd-row.k-rally.on { border-color: #f5b84b; }
+
+/* The hostile march on the Trench Map */
+.sea-routes line.hostile { stroke: #f43f5e; stroke-width: 4; stroke-dasharray: 14 10; filter: drop-shadow(0 0 6px #f43f5e); animation: seaRoute .9s linear infinite; }
+.sea-routes line.hostile.rally { stroke: #f5b84b; filter: drop-shadow(0 0 6px #f43f5e); }
+.sea-sub.foe { pointer-events: none; width: 88px; }
+.sea-sub.foe img { filter: drop-shadow(0 0 4px #f43f5e) drop-shadow(0 0 12px #f43f5eaa) drop-shadow(0 14px 8px #0009) hue-rotate(-40deg) saturate(1.3); }
+.sea-sub.foe.flip img { transform: scaleX(-1); }
+.foe-ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 50px; translate: -50% -40%; border-radius: 50%; border: 2px solid #f43f5e; box-shadow: 0 0 14px #f43f5e; animation: crewRing 1.4s ease-in-out infinite; }
+.sea-sub.foe.rally .foe-ring { border-color: #f5b84b; }
+.foe-tag { position: absolute; left: 50%; top: 100%; translate: -50% 0; white-space: nowrap; padding: 1px 8px; border-radius: 999px; background: #000c; border: 1px solid #f43f5e; color: #ffe4e6; font-size: 16px; font-weight: 800; }
+.seamap.strategic .sea-sub.foe .foe-tag { font-size: calc(9px * var(--iz, 1)); }
+/* List screens make room for the alert bar instead of hiding their header under it (the Dominion and the map float it). */
+.sonar-bar-on .screen-wrap:not(.tab-base):not(.tab-map) { padding-top: 60px; }

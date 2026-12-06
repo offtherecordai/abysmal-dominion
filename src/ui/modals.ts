@@ -1,4 +1,5 @@
 /** Every pop-up: picks the body for the open modal and wraps it in the shared frame. */
+import { sonarPingOn } from '../platform/sonarping';
 import { truceModal } from './territory';
 import { isNativeApp } from '../platform/native';
 /** Must match the server's DELETE_CONFIRM (server/src/social.ts). */
@@ -52,7 +53,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'settings') {
     const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;
     body = `<h2>${t('settings.title')}</h2>${profileCard(s)}
-      ${tog('music', musicOn(), t('settings.music'))}${isNativeApp() ? '' : tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
+      ${tog('music', musicOn(), t('settings.music'))}${tog('sonarping', sonarPingOn(), 'Sonar alert ping', 'A deep sonar ping when a hostile fleet locks onto your Home Dome, a held Strata Pocket or a freighter')}${isNativeApp() ? '' : tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
       <label class="toggle"><span><b>Commander name</b><small>${Pf.NAME_RULE}</small></span><input class="txt" data-input="f-rename" maxlength="${Pf.NAME_MAX}" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>
       ${((langs) => langs.length > 1 ? `<label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${langs.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>` : '')(ui.dev ? LANGS : LANGS.filter((l) => READY_LANGS.includes(l.id)))}
       ${ui.net ? `<label class="toggle"><span><b>Account recovery</b><small>Save a code so you can get this account back on a new phone or browser</small></span><button class="btn sm" data-act="recovery">Open</button></label>` : ''}

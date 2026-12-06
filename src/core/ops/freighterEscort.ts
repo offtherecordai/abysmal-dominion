@@ -268,8 +268,12 @@ const RAIDER_TAGS = ['RFT', 'BRN', 'HDL', 'VNT', 'ABY', 'DRK', 'KLP', 'SLT'];
 const pushLog = (f: FreighterOps, e: Omit<TelemetryEntry, 'id'>) => { f.logSeq = (f.logSeq ?? 0) + 1; f.log.unshift({ ...e, id: `t${f.logSeq}` }); f.log = f.log.slice(0, LOG_MAX); };
 /** A simulated raider: name, tag and squad from a seed id. */
 export function raiderOf(seedId: string, ref: UnitSpec[], scale: number, side: 'a' | 'e') {
+  return { ...raiderBand(seedId), ...botUnits(ref, hash(seedId), scale, side) };
+}
+/** A simulated raider's name and tag alone (the sonar names the band before it strikes). */
+export function raiderBand(seedId: string) {
   const h = hash(seedId);
-  return { name: RAIDER_NAMES[Math.abs(h) % RAIDER_NAMES.length], tag: RAIDER_TAGS[Math.abs(h >> 5) % RAIDER_TAGS.length], ...botUnits(ref, h, scale, side) };
+  return { name: RAIDER_NAMES[Math.abs(h) % RAIDER_NAMES.length], tag: RAIDER_TAGS[Math.abs(h >> 5) % RAIDER_TAGS.length] };
 }
 
 /** Run every voyage forward: sector raiders strike when due, freighters reach port and unload. */

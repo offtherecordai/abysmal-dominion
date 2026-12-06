@@ -52,6 +52,9 @@ import { canRecruit, isRecruited, promoteCost } from './core/heroes';
 import * as P from './core/progress';
 import * as G from './core/veil';
 import { musicDebug, preloadMusic, setMusic, unlockAudio } from './platform/audio';
+import { setSonarPing } from './platform/sonarping';
+import { SonarAlertOverlay } from './ui/sonar';
+import * as Sn from './core/sonar';
 import { enableNotifications, schedule as scheduleNotifications } from './platform/notify';
 import { setLang, type Lang } from './platform/i18n';
 import { loadLiveOps, pendingMail } from './platform/liveops';
@@ -137,6 +140,11 @@ function openFleet(view: 'drydock' | 'medbay') {
 if (ui.tab === 'research') openEngineering();
 if ((ui.tab as string) === 'barracks') openFleet('drydock');
 const app = document.getElementById('app')!;
+// The Perimeter Sonar overlay sits beside #app, so full re-renders never wipe it (ui/sonar.ts).
+const sonarHost = document.createElement('div');
+app.after(sonarHost);
+const sonar = new SonarAlertOverlay(sonarHost);
+const updateSonar = () => sonar.update(state, { modalOpen: !!ui.modal, tab: ui.tab });
 let toastTimer = 0;
 function toast(msg: string, err = false, plain = false) {
   document.querySelector('.toast')?.remove();
@@ -432,6 +440,7 @@ function render() {
   const log = app.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
   if (scrollAfter) { app.querySelector(scrollAfter)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); scrollAfter = null; }
   installVeilArt();
+  updateSonar();
   if (ui.tab === 'map' && !sea.mod) void loadSea(); else sea.mod?.mountSeaMap(state, !!liveWorld);
   mountKillCam(state);
 }
@@ -961,6 +970,13 @@ function clearPending() {
     pendingWas.delete(b); b.disabled = false; b.classList.remove('is-pending'); b.removeAttribute('aria-busy');
   }
 }
+sonarHost.addEventListener('click', (ev) => {
+  const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
+  if (!el || (el as HTMLButtonElement).disabled) return;
+  // Any response but opening, closing or refocusing the drawer folds it away.
+  if (!/^sonar(drawer|focus|ack)$/.test(el.dataset.act ?? '')) sonar.closeDrawer();
+  void handleClick(ev);
+});
 app.addEventListener('click', (ev) => {
   const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
   const label = el && !(el as HTMLButtonElement).disabled ? PENDING_LABEL[el.dataset.act!] : undefined;
@@ -1382,6 +1398,31 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'veil': ui.modal = { kind: 'veil' }; break;
+    // Perimeter Sonar: the alert bar, its Defense Response Drawer and the ping.
+    case 'sonardrawer': sonar.toggleDrawer(); break;
+    case 'sonarfocus': sonar.setFocus(v); break;
+    case 'sonarack': sonar.acknowledge(state); break;
+    case 'sonarveil': {
+      const tier = G.VEIL_TIERS.find((t) => G.veilCount(state, t) > 0);
+      if (!tier) { ui.modal = { kind: 'veil' }; break; }
+      result(await exec('veiluse', tier), `🛡 ${G.VEILS[tier].name} raised over the Home Dome`);
+      break;
+    }
+    case 'sonargarrison': {
+      const t = Sn.threats(state).find((x) => x.id === v);
+      const r = await exec('sonargarrison', v);
+      if (!r.ok) { result(r, ''); break; }
+      const g = Sn.garrisonFor(state, v);
+      toast(g?.dome ? `📡 Garrison called · ${g.name} is sailing to your Home Dome` : '📡 Reinforcement ping sent to your Covenant');
+      // Online, the ping also goes out on the Covenant channel with the coordinates and the clock.
+      if (t && ui.net?.covenants?.mine) {
+        const left = Math.max(0, Math.ceil((t.arriveAt - state.now) / 1000));
+        const text = `📡 SONAR ALERT: ${t.tag ? `[${t.tag}] ` : ''}${t.name} → my ${t.target === 'pocket' ? t.label : Sn.TARGET_NAME[t.target]}${t.at ? ` (${t.at.X}, ${t.at.Y})` : ''} · T-${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · garrison requested!`;
+        void net('ad_chat_send', { channel: 'pact', text: text.slice(0, 200) });
+      }
+      break;
+    }
+    case 'sonarconvoy': ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = 'freighter' as OpsMode; frUi().tab = 'convoy'; forgetPaneScroll(); break;
     // Thermal Breach: the status screen (a tap on the burning dome or its chip), its two actions, and the forced-teleport notice.
     case 'breach': ui.modal = { kind: 'breach' }; break;
     case 'extinguish': result(await exec('extinguish'), 'Thermal Breach extinguished'); break;
@@ -1549,6 +1590,7 @@ app.addEventListener('input', (ev) => {
   if (kind === 'march') { ui.march[el.dataset.v as TroopClass] = Number(el.value); if (ui.tab === 'map') softMap = true; }
   if (kind === 'repair') ui.repairN = Number(el.value);
   if (kind === 'music') setMusic((el as HTMLInputElement).checked);
+  if (kind === 'sonarping') setSonarPing((el as HTMLInputElement).checked);
   if (kind === 'notify') void enableNotifications((el as HTMLInputElement).checked).then((on) => { (el as HTMLInputElement).checked = on; if (!on) toast('Notifications are blocked in this browser', true); });
   if (kind === 'lang') { setLang(el.value as Lang); render(); }
   if (kind === 'f-rename') ui.forms.rename = el.value;
@@ -1600,7 +1642,7 @@ function loop(now: number) {
   // frame and a flash of unpainted seabed, so the render waits for the gesture to finish.
   const mapBusy = ui.tab === 'map' && !!sea.mod?.seaMapBusy();
   if (events > 0 || changed || now - lastRender > 15000) renderOwed = true;
-  if (renderOwed && !interacting && !mapBusy) { renderOwed = false; render(); lastRender = now; } else refreshLive();
+  if (renderOwed && !interacting && !mapBusy) { renderOwed = false; render(); lastRender = now; } else { refreshLive(); updateSonar(); }
   if (now - lastSave > 5000) { persist(); lastSave = now; }
   setTimeout(() => requestAnimationFrame(loop), 250);
 }

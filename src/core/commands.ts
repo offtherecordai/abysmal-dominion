@@ -33,6 +33,7 @@ import * as I from './intel';
 import { convertBlanks, enhanceGear, equipGear, isRecruited, levelUp, masterGear, promote, recruitHero, relayScan, skillUp, unequipGear, type ScanResult } from './heroes';
 import * as C from './covenant';
 import * as Te from './territory';
+import * as Sn from './sonar';
 import { ACCORDS, PIN_KINDS } from '../data/territory';
 import * as Cit from './citadel';
 import { markReportsRead } from './reports';
@@ -267,6 +268,7 @@ export const COMMANDS: Record<string, Handler> = {
   huntstart: (s) => res(Te.startHunt(s)),
   behemoth: (s, a) => res(Te.rallyBehemoth(s, squad(a, 0), heroes(s, a, 1))),
   rallyhostile: (s, a) => res(Te.rallyHostile(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
+  sonargarrison: (s, a) => res(Sn.callGarrison(s, str(a, 0))),
   qmbuy: (s, a) => res(Te.qmBuy(s, str(a, 0))),
   assistall: (s) => { const r = C.assistAll(s, A.totalPower(s)); return r.ok ? ok(`${r.helped}:${Math.round((r.shavedMs ?? 0) / 1000)}`) : no(r.reason); },
   donate: (s, a) => res(C.donate(s, str(a, 0), str(a, 1))),

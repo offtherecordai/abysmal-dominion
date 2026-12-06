@@ -3,6 +3,7 @@
  * battle, loot, Ghost Veil and history rules as raids on simulated rivals (pvp.ts), so balance stays in one place.
  */
 import { clusterPct } from './accord';
+import { garrisonPct } from './sonar';
 import { isBullying, lootScale, noteRogue, recordStrike } from './warden';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
 import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops';
@@ -52,7 +53,7 @@ export function realTargetInfo(me: GameState, meId: string, other: GameState, ot
 
 const defenseMods = (def: GameState): ArmyModifiers => {
   const mods = armyMods(def, bestHero(def));
-  return { ...mods, defensePct: mods.defensePct + level(def, 'dome') * 1.5 + clusterPct(def, 'defensePct'), hpPct: mods.hpPct + level(def, 'dome'), fortified: true };
+  return { ...mods, defensePct: mods.defensePct + level(def, 'dome') * 1.5 + clusterPct(def, 'defensePct') + garrisonPct(def), hpPct: mods.hpPct + level(def, 'dome'), fortified: true };
 };
 
 /** What a scout report reveals about a real player's dome. */
@@ -106,7 +107,7 @@ export function launchRealRaid(att: GameState, attId: string, attName: string, d
   for (const c of TROOP_CLASSES) att.troops[c] -= squad[c];
   att.marches.push({ id: raidId, raidId, targetName: defName, target: { type: 'realplayer', id: defId }, squad: { ...squad }, heroId, departAt: att.now, arriveAt: att.now + travel * 1000, returnAt: att.now + travel * 2000, resolved: false });
   log(att, `Raid launched on ${defName}.`);
-  (def.pvp.realIncoming ??= []).push({ raidId, attackerId: attId, attackerName: attName, troops: squadSize(squad), arriveAt: att.now + travel * 1000 });
+  (def.pvp.realIncoming ??= []).push({ raidId, attackerId: attId, attackerName: attName, troops: squadSize(squad), arriveAt: att.now + travel * 1000, ...(att.covenant?.id ? { attackerTag: att.covenant.tag || att.world.playerPact.tag } : {}) });
   log(def, `⚠ ${attName} is marching on your dome with ${squadSize(squad)} troops! Arrives in ${Math.round(travel / 60)} min — raise a Ghost Veil or reinforce.`);
 }
 
