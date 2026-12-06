@@ -1,4 +1,7 @@
 /** Every pop-up: picks the body for the open modal and wraps it in the shared frame. */
+import { isNativeApp } from '../platform/native';
+/** Must match the server's DELETE_CONFIRM (server/src/social.ts). */
+export const DELETE_WORD = 'DELETE';
 import { stormModal } from './stormui';
 import { INTRO_LORE } from '../data/content';
 import { KEY_ODDS, PITY } from '../data/heroes';
@@ -29,7 +32,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   let body = '';
   if (m.kind === 'offer') {
     const id = m.id;
-    body = lazyHtml('store', (M) => M.offerModal(s, id));
+    body = lazyHtml('store', (M) => M.offerModal(s, id, store));
     if (!body) return '';
   } else if (m.kind === 'confirmbuy') {
     const ref = m.ref, offer = !!m.offer;
@@ -47,13 +50,24 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'settings') {
     const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;
     body = `<h2>${t('settings.title')}</h2>${profileCard(s)}
-      ${tog('music', musicOn(), t('settings.music'))}${tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
+      ${tog('music', musicOn(), t('settings.music'))}${isNativeApp() ? '' : tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
       <label class="toggle"><span><b>Commander name</b><small>${Pf.NAME_RULE}</small></span><input class="txt" data-input="f-rename" maxlength="${Pf.NAME_MAX}" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>
       ${((langs) => langs.length > 1 ? `<label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${langs.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>` : '')(ui.dev ? LANGS : LANGS.filter((l) => READY_LANGS.includes(l.id)))}
       ${ui.net ? `<label class="toggle"><span><b>Account recovery</b><small>Save a code so you can get this account back on a new phone or browser</small></span><button class="btn sm" data-act="recovery">Open</button></label>` : ''}
-      <div class="mt">${m.canInstall ? `<button class="btn glow" data-act="install">${t('settings.install')}</button>` : `<p class="meta">${t('settings.installed')}</p>`}</div>
+      ${isNativeApp() ? '' : `<div class="mt">${m.canInstall ? `<button class="btn glow" data-act="install">${t('settings.install')}</button>` : `<p class="meta">${t('settings.installed')}</p>`}</div>`}
       ${ui.dev ? `<p class="meta mt">Region: ${esc(s.compliance.region)} · Pop-up cap ${s.compliance.popupDailyCap}/day · Save v${s.version}</p>` : ''}${ui.net?.userId ? `<p class="meta mt">Player ID ${esc(ui.net.userId)}</p>` : ''}
+      ${ui.net ? `<label class="toggle"><span><b>Delete account</b><small>Erase this account and everything in it for good</small></span><button class="btn sm danger" data-act="delacct">Delete</button></label>` : ''}
       ${legalLinks()}`;
+  }
+  else if (m.kind === 'deleteacct') {
+    body = `<h2>Delete account</h2>
+      <p class="meta">This permanently erases your commander: your dome and everything in it, heroes, items, Crystals, unspent purchases, rankings and your place in your Covenant. If you lead a Covenant, leadership passes to its highest-ranked member. It cannot be undone, and a recovery code will no longer bring the account back.</p>
+      <div class="rec-box">
+        <b>Type ${DELETE_WORD} to confirm</b>
+        <input class="txt rec-in" data-input="f-delconfirm" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="${DELETE_WORD}" value="${esc(ui.forms.delConfirm)}">
+        <div class="rec-row"><button class="btn ghost" data-act="settings">Keep my account</button><button class="btn danger" data-act="delacctgo" ${m.busy ? 'disabled' : ''}>Delete forever</button></div>
+      </div>
+      ${m.err ? `<p class="rec-err">${esc(m.err)}</p>` : ''}`;
   }
   else if (m.kind === 'recovery') {
     const code = m.code;

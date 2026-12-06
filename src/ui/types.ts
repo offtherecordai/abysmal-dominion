@@ -18,7 +18,9 @@ export type Modal =
   | { kind: 'veil' } | { kind: 'veilconfirm'; tier: G.VeilTier } | { kind: 'veilshatter'; act: string; v: string }
   | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'profile' } | { kind: 'enforcer' } | { kind: 'enforcerkey' }
   /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
-  | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string } | null;
+  | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }
+  /** Account deletion: the player types DELETE to confirm. */
+  | { kind: 'deleteacct'; busy?: boolean; err?: string } | null;
 
 export interface UiState {
   /** Relocation preview mode: every tap on the Trench Map places the Exact Teleport footprint. */
@@ -30,7 +32,7 @@ export interface UiState {
   /** Present only when playing against a game server. */
   net: NetUi | null;
   /** Text-field drafts (commander name, Covenant form, chat). */
-  forms: { rename: string; covName: string; covTag: string; chat: string; domeName: string; devKey: string; recover: string };
+  forms: { rename: string; covName: string; covTag: string; chat: string; domeName: string; devKey: string; recover: string; delConfirm: string };
   /** Locked-viewport overlays: the Queues drawer, the MOTD bubble, the Dominion building sheet and the Trench Map hunts sheet. */
   queuesOpen?: boolean; motdOpen?: boolean; sheet?: boolean; mapPanel?: 'hunts' | 'gather' | null;
   /** Trench Engineering overlay (the Research Archive's tree): open branch and the node whose drawer is up. */

@@ -8,7 +8,8 @@ import type { Sku } from './catalog';
 export interface PaymentResult {
   ok: boolean;
   receiptId?: string;
-  error?: 'cancelled' | 'declined' | 'unavailable' | 'invalid_receipt';
+  /** pending: the store took the order but has not been paid yet (a bank or family approval); it is delivered when it is. */
+  error?: 'cancelled' | 'declined' | 'unavailable' | 'invalid_receipt' | 'pending';
 }
 
 export interface PaymentProvider {
@@ -16,6 +17,12 @@ export interface PaymentProvider {
   /** Localized display price for a SKU (platforms return their own price strings). */
   displayPrice(sku: Sku): string;
   charge(sku: Sku): Promise<PaymentResult>;
+  /** Store price for a product id (offers sell as one product per price). */
+  priceFor?(productId: string, usd: number): string;
+  /** What to send the game server for a payment, when that is not `receiptId` itself. */
+  receiptFor?(receiptId: string): string | undefined;
+  /** The server's answer for a payment: the provider closes the store transaction once it is delivered. */
+  settle?(receiptId: string, res: { ok: boolean; reason?: string }): Promise<void>;
 }
 
 /** Server-side receipt verification hook. In production this calls your backend; never trust the client. */

@@ -69,6 +69,11 @@ function deviceId(): string {
   }
 }
 
+/** Forget this device's account (after it was deleted): the next sign-in starts a new one. */
+export function forgetDevice() {
+  try { localStorage.removeItem(DEVICE_KEY); } catch { /* nothing stored */ }
+}
+
 export class GameServer {
   private token = '';
   constructor(readonly cfg: ServerConfig, private readonly fetchFn: typeof fetch = (...a) => fetch(...a)) {}

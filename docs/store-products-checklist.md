@@ -1,0 +1,60 @@
+# Abysmal Dominion — store products checklist
+
+Create these once in **App Store Connect** (In-App Purchases) and **Google Play Console** (Monetize → Products → In-app products).
+The **Product ID must match exactly**: the game server checks each receipt against these IDs.
+
+Create every product below as:
+
+- **Apple:** Consumable
+- **Google:** a one-time in-app product
+
+The game tracks its own purchase limits (one per lifetime, per week and so on), so none of them need to be subscriptions or non-consumables.
+
+## Fixed packs (26)
+
+| Product ID | Price (USD) | Name | Limit in game |
+|---|---|---|---|
+| `surge_overdrive_kit` | 1.99 | Surge Overdrive Kit | — (lights the Covenant Supply Beacon) |
+| `abyssal_fleet_supply` | 4.99 | Abyssal Fleet Supply | — (lights the Covenant Supply Beacon) |
+| `first_topup` | 0.99 | First Top-Up: Herald's Awakening | 1 lifetime |
+| `builder_drone` | 4.99 | Second Builder Drone · Permanent | 1 lifetime |
+| `builder_drone_intro` | 2.99 | Builder Drone · Intro Price | 1 lifetime |
+| `card_basic` | 4.99 | Supply Card | — |
+| `card_elite` | 9.99 | Elite Supply Card | — |
+| `relic_pass` | 19.99 | Season Relic Pass | 1 per season |
+| `gold_keys_5` | 9.99 | Gold Relic Key ×5 | — (random rewards) |
+| `gold_keys_30` | 49.99 | Gold Relic Key ×30 | — (random rewards) |
+| `shards_isolde` | 19.99 | Caspian Shard Chest | 2 per week |
+| `speed_m` | 9.99 | Speed-up Cache | — |
+| `speed_l` | 49.99 | Speed-up Vault | — |
+| `veil_7d` | 9.99 | Weekly Fortress Pack | 2 per week |
+| `veil_30d` | 29.99 | Monthly Sovereign Pack | 1 per week |
+| `battery_cells` | 1.99 | Abyssal Power Cells | — |
+| `battery_reactor` | 4.99 | Trench Reactor Core | — |
+| `gems_100` | 0.99 | Pouch of Crystals | — |
+| `gems_1200` | 9.99 | Chest of Crystals | — |
+| `gems_6500` | 49.99 | Hoard of Crystals | — |
+| `gems_14000` | 99.99 | Sovereign Treasury | — |
+| `vip_daily_pack` | 0.99 | VIP Daily Pack | 1 per day |
+| `vip_weekly_pack` | 4.99 | VIP Weekly Armory | 1 per week |
+| `vip_sovereign` | 99.99 | Sovereign Coffer | 1 per week (random rewards) |
+| `skin_leviathan` | 9.99 | Leviathan Bone Dome | 1 lifetime |
+| `skin_ember` | 14.99 | Abyssal Ember Dome | 1 lifetime |
+
+## Personalised offers (5)
+
+The game builds special offers on the fly at five fixed prices. Each price needs one product:
+
+| Product ID | Price (USD) |
+|---|---|
+| `ad_offer_0_99` | 0.99 |
+| `ad_offer_4_99` | 4.99 |
+| `ad_offer_19_99` | 19.99 |
+| `ad_offer_49_99` | 49.99 |
+| `ad_offer_99_99` | 99.99 |
+
+## Worth knowing
+
+- **Random rewards:** `gold_keys_5`, `gold_keys_30` and `vip_sovereign` give random rewards. Apple and Google require the odds to be shown to players, and some countries restrict paid random rewards. The game already blocks them where its compliance settings say so.
+- **Testers:** add your own Apple ID as a **Sandbox tester** (App Store Connect → Users and Access → Sandbox) and your Google account as a **License tester** (Play Console → Settings → License testing). Purchases from those accounts are free, and that is the safe way to test real purchases, including the Covenant Supply Beacon. Buy `surge_overdrive_kit` while two accounts share a covenant, and the other member should get a Supply Crate and a line in covenant chat.
+- **Server:** for Apple receipts, the Nakama server also needs your App Store shared secret, and for Google receipts a Google service-account key. These go in the server's settings, not in the game: `docs/native-apps.md`, step 4.

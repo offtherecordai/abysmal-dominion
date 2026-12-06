@@ -7,7 +7,8 @@ import { cleanChat, validName } from '../../src/core/moderation';
 import { canRaidReal, launchRealRaid, realTargetInfo, scoutReal, type RealTargetInfo, type ScoutIntel } from '../../src/core/realpvp';
 import { uid, type GameState } from '../../src/core/state';
 import { isRecruited } from '../../src/core/heroes';
-import { GameError, boardName, handlePurchase, loadState, transact, type SyncResponse } from './game';
+import { BOARDS, GameError, boardName, handlePurchase, loadState, transact, type SyncResponse } from './game';
+import { readRegistry, registryWrite } from './sectors';
 import { COVENANT_CRATE, SURGE_PACKS, receiveCrate } from '../../src/core/storm';
 import { SKU_BY_ID } from '../../src/monetization/catalog';
 import { obeliskLevel } from '../../src/core/economy';
@@ -179,8 +180,14 @@ export function handleAllianceJoin(ctx: nkruntime.Context, nk: nkruntime.Nakama,
 
 export function handleAllianceLeave(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): AlliancesResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
+  if (!leaveCovenant(nk, me, ctx.username)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'You are not in a Covenant' } };
+  return { ...handleAlliances(ctx, nk, now, logger), result: { ok: true } };
+}
+
+/** Take a player out of their Covenant: false when they were in none. The last member out closes it. */
+function leaveCovenant(nk: nkruntime.Nakama, me: string, username: string): boolean {
   const g = myGroup(nk, me);
-  if (!g) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'You are not in a Covenant' } };
+  if (!g) return false;
   const members = (nk.groupUsersList(g.group.id, 100).groupUsers ?? []).filter((u) => u.state <= 2);
   const others = members.filter((u) => u.user.userId !== me);
   if (!others.length) nk.groupDelete(g.group.id);
@@ -190,9 +197,35 @@ export function handleAllianceLeave(ctx: nkruntime.Context, nk: nkruntime.Nakama
       const heir = [...others].sort((a, b) => a.state - b.state)[0];
       for (let i = heir.state; i > 0; i--) nk.groupUsersPromote(g.group.id, [heir.user.userId]);
     }
-    nk.groupUserLeave(g.group.id, me, ctx.username);
+    nk.groupUserLeave(g.group.id, me, username);
   }
-  return { ...handleAlliances(ctx, nk, now, logger), result: { ok: true } };
+  return true;
+}
+
+// ---------------------------------------------------------------- Account deletion
+
+/** The word the player types to confirm. Apple and Google both require in-app account deletion. */
+export const DELETE_CONFIRM = 'DELETE';
+
+/**
+ * Delete the caller's account for good: Covenant (leadership handed on), dome on the Trench Map, leaderboard rows,
+ * then the Nakama account itself with its save and every other object it owns. Purchase records stay in Nakama's
+ * own purchase table, which the law and the stores' refund handling need.
+ */
+export function handleDeleteAccount(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, logger?: nkruntime.Logger): { ok: true } {
+  const me = requireUser(ctx);
+  if (parse<{ confirm?: unknown }>(payload).confirm !== DELETE_CONFIRM) throw new GameError(`Type ${DELETE_CONFIRM} to confirm`);
+  leaveCovenant(nk, me, ctx.username);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const reg = readRegistry(nk);
+    if (!reg.domes[me]) break;
+    delete reg.domes[me];
+    try { nk.storageWrite([registryWrite(reg)]); break; } catch (e) { if (attempt === 3) throw e; }
+  }
+  for (const b of BOARDS) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
+  nk.accountDeleteId(me, false);
+  logger?.info('account deleted user=%s', me);
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------- Chat
@@ -291,7 +324,8 @@ export function handleDev(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
  */
 export function handlePurchaseWithBeacon(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse & { crates?: number } {
   const out = handlePurchase(ctx, nk, payload, now, logger);
-  const ref = String(parse<{ ref?: unknown }>(payload).ref ?? '').replace(/^sku:/, '');
+  // handlePurchase already checked the size and shape: a store receipt is far larger than this file's 8 KB limit.
+  const ref = String((JSON.parse(payload) as { ref?: unknown }).ref ?? '').replace(/^sku:/, '');
   if (!out.purchase?.ok || !SURGE_PACKS.includes(ref) || !ctx.userId) return out;
   const me = ctx.userId, g = myGroup(nk, me);
   if (!g) return out;

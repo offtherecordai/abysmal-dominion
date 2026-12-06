@@ -1,0 +1,8 @@
+{
+  "appId": "com.tunnelight.abysmaldominion",
+  "appName": "Abysmal Dominion",
+  "webDir": "dist-app",
+  "backgroundColor": "#030a14",
+  "ios": { "contentInset": "never", "backgroundColor": "#030a14" },
+  "android": { "backgroundColor": "#030a14" }
+}

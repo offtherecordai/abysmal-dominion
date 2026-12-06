@@ -37,6 +37,8 @@ declare namespace nkruntime {
     notificationsSend(notifications: NotificationRequest[]): void;
     purchaseValidateApple(userId: string, receipt: string, persist?: boolean): ValidatePurchaseResponse;
     purchaseValidateGoogle(userId: string, receipt: string, persist?: boolean): ValidatePurchaseResponse;
+    leaderboardRecordDelete(id: string, ownerId: string): void;
+    accountDeleteId(userId: string, recorded?: boolean): void;
   }
   interface NotificationRequest { userId: string; subject: string; content: Record<string, unknown>; code: number; senderId?: string; persistent?: boolean }
   interface Group { id: string; creatorId: string; name: string; description: string; open: boolean; edgeCount: number; maxCount: number; metadata: Record<string, unknown> }
