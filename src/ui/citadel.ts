@@ -39,7 +39,7 @@ function buffRows(s: GameState): string {
   const income = t ? RESOURCE_IDS.filter((k) => t.income[k]).map((k) => `+${fmtNum(t.income[k]!)}/h ${RESOURCES[k].short}`).join(' · ') : '';
   const holder = st.holder ? (st.holder.id === 'player' ? '<em class="on">Yours</em>' : `<em>${tagHtml(st.holder)}</em>`) : '<em class="off">Unclaimed</em>';
   return `<div class="ct-buff"><span class="grow"><b>Abyssal Tithe</b><small>+${REALM_PROD_PCT}% resource production for every commander in the trench while a ${LORD_TITLE} reigns</small></span>${r ? '<em class="on">Active</em>' : '<em class="off">No ruler</em>'}</div>
-    <div class="ct-buff"><span class="grow"><b>Citadel Perks</b><small>The whole reigning Covenant: +${COVENANT_PERKS.attack}% fleet attack · +${COVENANT_PERKS.hp}% hull HP · +${COVENANT_PERKS.march}% march speed · +${COVENANT_PERKS.gather}% gathering</small></span>${who}</div>
+    <div class="ct-buff"><span class="grow"><b>Citadel Perks</b><small>The whole reigning Covenant: +${COVENANT_PERKS.attack}% fleet attack · +${COVENANT_PERKS.hp}% hull HP · +${COVENANT_PERKS.march}% march speed · +${COVENANT_PERKS.gather}% dredging</small></span>${who}</div>
     <div class="ct-buff"><span class="grow"><b>Citadel Vents</b><small>The Covenant holding the Citadel draws ${income}</small></span>${holder}</div>`;
 }
 const grantText = (gs: Grant[]) => gs.map((g) => (g.type === 'crystals' ? `${g.amount} Crystals` : g.type === 'silverKeys' ? `${g.amount} Standard Relay Beacon${g.amount === 1 ? '' : 's'}` : g.type === 'acceleratorMinutes' ? `${g.amount >= 120 ? `${g.amount / 60}h` : `${g.amount}m`} Hydro-Accelerators`
@@ -199,7 +199,7 @@ export function profileCard(s: GameState): string {
   return `<div class="prof${youAreLordAbyss(s) ? ' lord' : ''}"><span class="prof-ava" style="${artThumb('p_magmacore')}" aria-hidden="true">${youAreLordAbyss(s) ? `<i>${crownIcon}</i>` : ''}</span>
     <div class="grow"><b class="prof-name">${esc(s.commander)}</b>${nameplateHtml(s, 'prof-plate')}${title}
       <small>${c ? `${tagHtml(c)} ${esc(c.name)}` : 'No Covenant'} · Power ${fmtNum(A.totalPower(s))}</small><small>Dome at (${hc.X}, ${hc.Y}) · ${esc(placeName(hp.x, hp.y))}</small>
-      ${yourCovenantReigns(s) ? `<small class="prof-perk">Citadel Perks: +${COVENANT_PERKS.attack}% attack · +${COVENANT_PERKS.hp}% hull · +${COVENANT_PERKS.march}% march · +${COVENANT_PERKS.gather}% gathering</small>` : ''}</div></div>`;
+      ${yourCovenantReigns(s) ? `<small class="prof-perk">Citadel Perks: +${COVENANT_PERKS.attack}% attack · +${COVENANT_PERKS.hp}% hull · +${COVENANT_PERKS.march}% march · +${COVENANT_PERKS.gather}% dredging</small>` : ''}</div></div>`;
 }
 
 /** Shown on the Covenant screen while yours reigns. */

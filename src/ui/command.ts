@@ -1,6 +1,6 @@
 /**
  * Fleet command on the Trench Map: the march composer (up to 3 heroes plus a submarine composition),
- * resource node sheets for gathering, and readable combat reports.
+ * resource node sheets for dredging, and readable combat reports.
  */
 import { SURGE_NODE, SURGE_NODE_NAME, isSurgeNode } from '../core/storm';
 import { linkCoords } from './coords';
@@ -33,7 +33,7 @@ export interface ComposerOpts {
   label?: string;
   /** Rally launches need at least one Goliath. */
   rally?: boolean;
-  /** Gathering: show the cargo haul and time at the node. */
+  /** Dredging: show the cargo haul and time at the pocket. */
   node?: ResourceNode;
   /** Known power of the defender: adds a forecast line (omit when it is unknown, e.g. an unscouted dome). */
   enemyPower?: number;
