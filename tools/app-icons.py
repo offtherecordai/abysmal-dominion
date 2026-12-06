@@ -43,15 +43,19 @@ def splash(w, h):
     return out
 
 
-def replace(path, make):
+def replace(path, make, palette=False):
     w, h = Image.open(path).size
-    make(w, h).save(path, optimize=True)
+    im = make(w, h)
+    # Launch screens are mostly flat background: a 256-colour palette keeps them a fraction of the size.
+    if palette:
+        im = im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+    im.save(path, optimize=True)
 
 
 for p in glob.glob('ios/App/App/Assets.xcassets/AppIcon.appiconset/*.png'):
     replace(p, lambda w, h: icon(w))
 for p in glob.glob('ios/App/App/Assets.xcassets/Splash.imageset/*.png'):
-    replace(p, splash)
+    replace(p, splash, palette=True)
 
 res = 'android/app/src/main/res'
 for p in glob.glob(f'{res}/mipmap-*/ic_launcher.png'):
@@ -62,5 +66,5 @@ for p in glob.glob(f'{res}/mipmap-*/ic_launcher_round.png'):
 for p in glob.glob(f'{res}/mipmap-*/ic_launcher_foreground.png'):
     replace(p, lambda w, h: icon(w))
 for p in glob.glob(f'{res}/drawable*/splash.png'):
-    replace(p, splash)
+    replace(p, splash, palette=True)
 print('icons and launch screens written')
