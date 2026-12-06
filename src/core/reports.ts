@@ -4,10 +4,10 @@ import type { Grant } from '../monetization/catalog';
 import type { BattleReport } from './combat';
 import { uid, type GameState } from './state';
 
-export type ReportKind = 'hunt' | 'rally' | 'assault' | 'intel' | 'sublevel' | 'raid' | 'bounty' | 'crucible' | 'gather' | 'defense';
+export type ReportKind = 'hunt' | 'rally' | 'assault' | 'intel' | 'sublevel' | 'raid' | 'bounty' | 'crucible' | 'gather' | 'defense' | 'contest';
 
 /** How the battle scene stages a fight: each encounter type has its own pacing, layout and effects. */
-export type BattleMode = 'hunt' | 'siege' | 'boss' | 'sublevel' | 'beacon';
+export type BattleMode = 'hunt' | 'siege' | 'boss' | 'sublevel' | 'beacon' | 'contest';
 export interface BattleScene {
   mode: BattleMode; name: string; level?: number;
   /** Sea-monster id (for its art), a Kraken sighting, the map location kind, or an outpost rather than a dome. */

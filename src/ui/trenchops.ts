@@ -250,7 +250,7 @@ export function diveScreen(s: GameState, ou: OpsUi): string {
 export function sonarScreen(s: GameState, ou: OpsUi): string {
   const o = So.sonar(s), cells = So.cellsOf(s);
   const grid = cells.map((c, i) => {
-    if (!o.revealed.includes(i)) return `<button class="sn-cell fog" data-act="osonar" data-v="${i}" ${o.charges ? '' : 'disabled'} aria-label="Pulse tile ${i + 1}"></button>`;
+    if (!o.revealed.includes(i)) return `<button class="sn-cell fog" data-act="osonar" data-v="${i}" ${o.charges ? '' : 'disabled'} aria-label="Pulse cell ${i + 1}"></button>`;
     const ring = So.ringOf(cells, i), ping = ou.ping === i ? ' ping' : '';
     const inner = c === 'mine' ? '<b class="sn-mine">✸</b>' : c === 'beacon' ? '<b class="sn-beacon">◎</b>'
       : c === 'cache' ? (o.taken.includes(i) ? '<b class="sn-taken">✓</b>' : `<button class="sn-claw" data-act="oclaw" data-v="${i}" ${o.claws ? '' : 'disabled'}>Claw</button>`) : '';
@@ -261,7 +261,7 @@ export function sonarScreen(s: GameState, ou: OpsUi): string {
     <div class="ex-body"><section class="ex-card sn-wrap">
       <div class="sn-grid">${grid}</div>
       <div class="sn-legend"><span class="r-teal">Empty seabed nearby</span><span class="r-purple">Cache or beacon nearby</span><span class="r-red">Mine or vent nearby</span></div>
-      <p class="meta">Each pulse clears a tile and rings it by its eight neighbours. A mine costs an extra charge. Lift caches with a Deep-Claw: ${So.CACHE_NAMES.join(', ')}.</p>
+      <p class="meta">Each pulse clears a cell and rings it by its eight neighbours. A mine costs an extra charge. Lift caches with a Deep-Claw: ${So.CACHE_NAMES.join(', ')}.</p>
       <div class="row"><span>Seabed cleared <b>${share}%</b> · Master Beacon ${o.beacon ? '<b class="ok">found</b>' : 'hidden'}</span>
         <button class="btn sm glow" data-act="odescend" ${So.canDescend(o) ? '' : 'disabled'}>Descend to depth ${o.depth + 1}</button></div>
       ${So.canDescend(o) ? '' : `<small class="meta">Find the Master Beacon or clear ${Math.round(So.CLEAR_TO_DESCEND * 100)}% to descend.</small>`}

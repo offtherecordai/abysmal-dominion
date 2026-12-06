@@ -4,7 +4,8 @@ import type { GameState, March } from '../core/state';
 import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '../core/economy';
 import { fmtClock, fmtEta, fmtNum } from '../core/format';
 import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
-import { NODE_NAME, NODE_RES } from '../core/gather';
+import { NODE_NAME, NODE_RES, nodeAnchor, occupantAt, type PocketOccupant, type ResourceNode } from '../core/gather';
+import { squadCargo } from '../data/troops';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { grantLabel } from './common';
 import type { Grant } from '../monetization/catalog';
@@ -173,7 +174,7 @@ interface Contact { key: string; at: number; until: number }
 const contacts = { id: '', map: new Map<string, Contact>() };
 /** `open`: the drawer is showing. `fresh`: contacts added since the drawer was last opened (the button's pulse). */
 const radar = { hits: [] as RadarHit[], open: false, fresh: 0, filter: 'all' as 'all' | RGroup };
-const GROUPS: [RGroup | 'all', string][] = [['all', 'All'], ['monster', 'Monsters'], ['node', 'Nodes']];
+const GROUPS: [RGroup | 'all', string][] = [['all', 'All'], ['monster', 'Monsters'], ['node', 'Pockets']];
 let homeAt = { x: 0, y: 0 };
 let selKey: string | null = null;
 /** Sailing distance from your Home Dome, as shown on badges and in the radar list. */
@@ -264,7 +265,7 @@ function radarHtml(): string {
       <span class="rl-txt"><small>${esc(h.sub)}</small><b>${esc(name)}</b><span>(${c.X}, ${c.Y}) · ${meters(h.x, h.y)} ${bearing(h.x, h.y)} of Home Dome</span>${bits.length ? `<span class="rl-loot">${bits.map((t) => `<i>${esc(t)}</i>`).join('')}</span>` : ''}</span>
       <span class="rl-acts"><button class="rl-btn" data-radar="locate" data-v="${esc(h.key)}" data-rx="${h.x.toFixed(0)}" data-ry="${h.y.toFixed(0)}">Locate</button><button class="rl-btn go" data-radar="launch" data-act="seltile" data-v="${esc(h.key)}" data-rx="${h.x.toFixed(0)}" data-ry="${h.y.toFixed(0)}">Launch Sub</button></span></div>`;
   }).join('');
-  const empty = radar.hits.length ? 'No contacts of this kind yet.' : `No contacts yet. Use <b>Scan</b> (${SCAN_COST}) or <b>Sweep</b> (${SWEEP_COST}) to find Sea Monsters, Leviathans and Resource Nodes: whatever they reach stays on the map.`;
+  const empty = radar.hits.length ? 'No contacts of this kind yet.' : `No contacts yet. Use <b>Scan</b> (${SCAN_COST}) or <b>Sweep</b> (${SWEEP_COST}) to find Sea Monsters, Leviathans and Strata Pockets: whatever they reach stays on the map.`;
   return `<aside class="rl open" aria-label="Radar Contacts">
     <header class="rl-head"><span class="rl-ping" aria-hidden="true"></span><b>Radar Contacts</b><em>${radar.hits.length}</em>${radar.hits.length ? '<button class="rl-clear" data-radar="clear" title="Clear the list: contacts drop back into the dark">Clear</button>' : ''}<button class="rl-x" data-radar="toggle" aria-label="Close Radar Contacts">✕</button></header>
     <div class="rl-body"><div class="rl-chips" role="tablist">${tabs}</div><div class="rl-list">${rows || `<p class="rl-empty">${empty}</p>`}</div>
@@ -868,18 +869,29 @@ function marchTarget(s: GameState, m: March, home: { x: number; y: number }) {
  * the gap is where the on-map strike plays out.
  */
 function standOff(m: March, home: { x: number; y: number }, target: { x: number; y: number }) {
+  if (m.target.type === 'node') return pocketBerth(target, home, pocketWidth(m.target.id));
   if (m.target.type !== 'monster') return target;
   const def = SEA_MONSTERS.find((d) => d.id === m.target.id); if (!def) return target;
   const gap = monsterWidth(def) * 0.55 + 34, dx = target.x - home.x, dy = target.y - home.y, len = Math.hypot(dx, dy);
   if (len < gap * 1.6) return target;
   return { x: target.x - (dx / len) * gap, y: target.y - (dy / len) * gap };
 }
+/** Drawn width of a Strata Pocket's formation. */
+let pocketLevels = new Map<string, number>();
+const pocketWidth = (id: string) => 74 + (pocketLevels.get(id) ?? 1) * 4;
+/** Where a squad anchors beside a Strata Pocket: on the side facing your Home Dome, clear of the formation. */
+function pocketBerth(p: { x: number; y: number }, home: { x: number; y: number }, width: number) {
+  const dx = home.x - p.x, dy = home.y - p.y, len = Math.hypot(dx, dy) || 1, gap = width * 0.62 + 26;
+  return { x: p.x + (dx / len) * gap, y: p.y + (dy / len) * gap * 0.7 };
+}
 function subPlan(s: GameState, m: March, now: number): SubPlan {
   const home = tilePos(homeTile(s.world));
-  const target = standOff(m, home, marchTarget(s, m, home));
+  // During a pocket contest the arriving squad holds a little further out: the rival's submarine has the berth.
+  const target = enc?.march === m.id && enc.hold ? enc.hold : standOff(m, home, marchTarget(s, m, home));
   // During its on-map strike the fleet holds at the stand-off point, bow on the monster.
   if (enc?.march === m.id) now = Math.min(now, m.arriveAt - 1);
-  const out = now < m.arriveAt;
+  // A dredging squad counts as 'out' until it lifts anchor: it holds at its berth, bow on the pocket.
+  const out = now < (m.target.type === 'node' && m.holdUntil ? m.holdUntil : m.arriveAt);
   // A rally waits at home until it launches; a gathering fleet holds at its node until its cargo holds are full.
   const turn = m.recall ? (() => { const k = m.recall.k * m.recall.k * (3 - 2 * m.recall.k); return { x: home.x + (target.x - home.x) * k, y: home.y + (target.y - home.y) * k }; })() : target;
   const [a, b, t0, t1] = out ? [home, target, m.departAt, m.arriveAt] : [turn, home, m.recall?.at ?? m.holdUntil ?? m.arriveAt, m.returnAt];
@@ -926,12 +938,12 @@ function subPhase(s: GameState, m: March, now: number): { mission: string; left:
   if (now < m.arriveAt) {
     const t = m.target;
     const c = t.type === 'intel' ? s.intel.contacts.find((x) => x.id === t.id) : undefined;
-    const mission = m.rally ? 'Rally' : t.type === 'dome' ? (m.guard?.mode === 'strike' ? 'Strike' : 'Guard') : t.type === 'node' ? 'Gathering' : t.type === 'monster' ? 'Hunt' : t.type === 'tile' ? 'Assault'
+    const mission = m.rally ? 'Rally' : t.type === 'dome' ? (m.guard?.mode === 'strike' ? 'Strike' : 'Guard') : t.type === 'node' ? 'Dredging' : t.type === 'monster' ? 'Hunt' : t.type === 'tile' ? 'Assault'
       : t.type === 'player' || t.type === 'realplayer' ? 'Raid'
       : c ? ({ rescue: 'Rescue', salvage: 'Recon', hunt: 'Hunt', kraken: 'Rally' } as Record<string, string>)[c.kind] ?? 'Recon' : 'Recon';
     return { mission, left: (m.arriveAt - now) / 1000, until: 'until arrival' };
   }
-  if (m.holdUntil && now < m.holdUntil) return m.target.type === 'dome' ? { mission: 'Guarding', left: (m.holdUntil - now) / 1000, until: 'until the watch ends' } : { mission: 'Gathering', left: (m.holdUntil - now) / 1000, until: 'until holds are full' };
+  if (m.holdUntil && now < m.holdUntil) return m.target.type === 'dome' ? { mission: 'Guarding', left: (m.holdUntil - now) / 1000, until: 'until the watch ends' } : { mission: 'Dredging', left: (m.holdUntil - now) / 1000, until: 'until holds are full' };
   return { mission: m.recall ? 'Recalled' : 'Returning', left: (m.returnAt - now) / 1000, until: 'until home' };
 }
 
@@ -940,7 +952,7 @@ function subTarget(s: GameState, m: March): { name: string; icon: string } {
   const t = m.target, img = (key: string) => `<img src="${sprite(key)}" alt="" draggable="false">`;
   if (t.type === 'node') {
     const n = s.gather?.nodes.find((x) => x.id === t.id);
-    return n ? { name: `Lv ${n.level} ${NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, '')}`, icon: nodeSvg(n.kind) } : { name: 'Resource node', icon: '' };
+    return n ? { name: `Lv ${n.level} ${NODE_NAME[n.kind]}`, icon: nodeSvg(n.kind) } : { name: 'Strata Pocket', icon: '' };
   }
   if (t.type === 'intel') { const c = s.intel.contacts.find((x) => x.id === t.id); return c ? { name: c.name, icon: img(INTEL_ART(c)) } : { name: 'Sonar contact', icon: '' }; }
   if (t.type === 'monster') { const b = SEA_MONSTERS.find((x) => x.id === t.id); return b ? { name: `Lv ${b.level} ${b.name}`, icon: img(monsterArt(b)) } : { name: 'Sea monster', icon: '' }; }
@@ -1107,10 +1119,10 @@ function drawSnow(vp: HTMLElement, tSec: number) {
 
 // ---------------- On-map encounter: a hunting fleet reaches its monster ----------------
 /** The fleet whose strike is playing (its sub holds at the stand-off point while it does). */
-let enc: { march: string } | null = null;
+let enc: { march: string; hold?: { x: number; y: number } } | null = null;
 export const encounterActive = () => !!enc;
 
-export interface EncounterInfo { won: boolean; dealt: number; taken: number }
+export interface EncounterInfo { won: boolean; dealt: number; taken: number; /** Pocket contests: who holds the pocket, for the banner. */ label?: string }
 /**
  * Before the battle scene opens: pan the camera onto the fleet and its monster, then play the first exchange right
  * on the Trench Map. Torpedoes with glowing wakes cross the gap and burst on the hide, the monster lunges back and its
@@ -1119,21 +1131,28 @@ export interface EncounterInfo { won: boolean; dealt: number; taken: number }
  */
 export function mapEncounter(s: GameState, m: March, info: EncounterInfo, done: () => void): boolean {
   const vp = viewport(); if (!vp || !cam.ready || enc) return false;
-  const home = tilePos(homeTile(s.world)), mon = marchTarget(s, m, home), sub = standOff(m, home, mon);
-  const def = SEA_MONSTERS.find((d) => d.id === m.target.id); if (!def) return false;
-  enc = { march: m.id };
-  if (m.spawn) engaged.add(m.spawn);
+  const home = tilePos(homeTile(s.world)), pocket = m.target.type === 'node';
+  const def = pocket ? undefined : SEA_MONSTERS.find((d) => d.id === m.target.id);
+  if (!pocket && !def) return false;
+  let mon = marchTarget(s, m, home), sub = standOff(m, home, mon), hold: { x: number; y: number } | undefined;
+  if (pocket) {
+    // The rival's submarine sits on the berth; the challenger stops further out along the same line.
+    const p = mon, b = pocketBerth(p, home, pocketWidth(m.target.id)), dx = b.x - p.x, dy = b.y - p.y, len = Math.hypot(dx, dy) || 1;
+    mon = b; hold = { x: b.x + (dx / len) * 150, y: b.y + (dy / len) * 110 }; sub = hold;
+  }
+  const mw = def ? monsterWidth(def) : 92;
+  enc = { march: m.id, hold };
+  if (m.spawn && !pocket) engaged.add(m.spawn);
   // Frame both: centred on the gap, a little above the middle (the sheet sits below), close enough to read.
-  const vpw = vp.clientWidth, gapPx = Math.hypot(mon.x - sub.x, mon.y - sub.y) + monsterWidth(def);
+  const vpw = vp.clientWidth, gapPx = Math.hypot(mon.x - sub.x, mon.y - sub.y) + mw;
   camTo((sub.x + mon.x) / 2, (sub.y + mon.y) / 2, Math.min(1.1, Math.max(cam.z, 0.78, Math.min(1.1, (vpw * 0.6) / Math.max(1, gapPx)))), 0.42, 650);
   const layer = document.createElement('div');
   layer.className = 'se-enc'; layer.setAttribute('aria-hidden', 'false');
-  layer.innerHTML = `<div class="se-hud"><b>Contact</b><span>Lv ${def.level} ${esc(def.name)}</span><button class="se-skip" type="button">Skip ⏭</button></div>`;
+  layer.innerHTML = `<div class="se-hud"><b>${pocket ? 'Contest' : 'Contact'}</b><span>${pocket ? esc(info.label ?? 'Rival squad') : `Lv ${def!.level} ${esc(def!.name)}`}</span><button class="se-skip" type="button">Skip ⏭</button></div>`;
   document.body.appendChild(layer);
-  const monEl = () => vp.isConnected ? viewport()?.querySelector<HTMLElement>(`.sea-obj.monster[data-v="monster:${def.id}:${m.spawn}"]`) : null;
+  const monEl = () => (pocket ? viewport()?.querySelector<HTMLElement>(`.sea-crew[data-v="node:${CSS.escape(m.target.id)}"] .crew-sub`) : viewport()?.querySelector<HTMLElement>(`.sea-obj.monster[data-v="monster:${def!.id}:${m.spawn}"]`)) ?? null;
   const subEl = () => viewport()?.querySelector<HTMLElement>(`.sea-sub[data-march="${CSS.escape(m.id)}"]`);
   const scr = (p: { x: number; y: number }) => { const v = viewport(), r = v?.getBoundingClientRect(); return r ? { x: r.left + cam.x + p.x * cam.z, y: r.top + cam.y + p.y * cam.z } : { x: -999, y: -999 }; };
-  const mw = monsterWidth(def);
   // Everything that moves, stepped on one clock so Skip stops it all at once.
   interface Fx { t0: number; dur: number; step: (k: number) => void; end?: () => void }
   let fx: Fx[] = [], raf = 0, over = false;
@@ -1178,9 +1197,10 @@ export function mapEncounter(s: GameState, m: March, info: EncounterInfo, done: 
   // The monster strikes back: it lunges along the course and spits a bio-bolt that bursts on the hull.
   later(START + 1050, () => {
     const el = monEl();
-    if (el) { el.style.setProperty('--lx', `${(sub.x - mon.x) > 0 ? 1 : -1}`); el.classList.remove('se-lunge'); void el.offsetWidth; el.classList.add('se-lunge'); }
-    later(160, () => { const from = jitter(nose(0.82), 8), to = jitter(sub, 12); torpedo(from, to, 'foe', 380, 26, () => { splash(to, 'foe'); number(to, back, 'in'); hitFlash(subEl()); }); });
-    later(330, () => { const from = jitter(nose(0.8), 8), to = jitter(sub, 18); torpedo(from, to, 'foe', 400, 12, () => { splash(to, 'foe'); number(to, back, 'in'); }); });
+    if (el && !pocket) { el.style.setProperty('--lx', `${(sub.x - mon.x) > 0 ? 1 : -1}`); el.classList.remove('se-lunge'); void el.offsetWidth; el.classList.add('se-lunge'); }
+    const kind = pocket ? 'foe rival' : 'foe';
+    later(160, () => { const from = jitter(nose(0.82), 8), to = jitter(sub, 12); torpedo(from, to, kind, 380, 26, () => { splash(to, 'foe'); number(to, back, 'in'); hitFlash(subEl()); }); });
+    later(330, () => { const from = jitter(nose(0.8), 8), to = jitter(sub, 18); torpedo(from, to, kind, 400, 12, () => { splash(to, 'foe'); number(to, back, 'in'); }); });
   });
   later(START + 1700, () => { muzzle(nose(0.06)); const tg = hide(); torpedo(nose(0.06), tg, 'you heavy', 420, 28, () => { splash(tg, 'you big'); number(tg, volley, info.won ? 'crit' : 'out'); hitFlash(monEl()); }); });
   later(START + 2450, () => finish());
@@ -1205,9 +1225,46 @@ export function mapEncounter(s: GameState, m: March, info: EncounterInfo, done: 
 /** The battle scene for this monster has closed: it can leave the map now. */
 export function releaseEngaged(spawnId?: string) { if (spawnId) engaged.delete(spawnId); else engaged.clear(); }
 
+// ---------------- Strata Pocket occupants: berth, ring, tether, nameplate ----------------
+interface Crew { side: 'you' | 'ally' | 'rival'; html: string; tether: string }
+/** Live cargo line: lifted so far / hold, and the yield per hour (refreshed by the animation loop). */
+const cargoSpan = (from: number, perMs: number, total: number) => `<em class="crew-cargo" data-a="${from}" data-r="${perMs}" data-t="${total}"></em>`;
+function cargoText(el: HTMLElement, now: number) {
+  const a = Number(el.dataset.a), r = Number(el.dataset.r), t = Number(el.dataset.t);
+  const lifted = Math.max(0, Math.min(t, (now - a) * r));
+  const txt = `Dredging ${fmtNum(Math.floor(lifted))} / ${fmtNum(t)} · ${fmtNum(Math.round(r * 3_600_000))}/hr`;
+  if (el.textContent !== txt) el.textContent = txt;
+}
+/** The squad anchored on pocket `n`: yours (blue ring), a Covenant ally's (green) or a rival's (red). */
+function pocketCrew(s: GameState, n: ResourceNode, p: { x: number; y: number }, home: { x: number; y: number }): Crew | null {
+  // While a contest plays on the map, the rival stays on the berth (even if the battle already drove them off).
+  const contested = enc && s.marches.find((m) => m.id === enc!.march && m.target.type === 'node' && m.target.id === n.id);
+  if (contested) { const o = occupantAt(s, n, contested.arriveAt - 1, true, true); return o ? crewHtml(s, n, p, home, null, o) : null; }
+  const mine = nodeAnchor(s, n), occ = mine ? null : occupantAt(s, n);
+  if (!mine && !occ) return null;
+  return crewHtml(s, n, p, home, mine ?? null, occ);
+}
+function crewHtml(s: GameState, n: ResourceNode, p: { x: number; y: number }, home: { x: number; y: number }, mine: March | null, occ: PocketOccupant | null): Crew {
+  const side: Crew['side'] = mine ? 'you' : occ!.side;
+  const b = pocketBerth(p, home, 74 + n.level * 4);
+  const tag = mine ? (s.covenant?.id ? s.covenant.tag : '') : occ!.tag;
+  const name = mine ? s.commander : occ!.name;
+  const cargo = mine ? cargoSpan(mine.arriveAt, (mine.gather?.amount ?? 0) / Math.max(1, (mine.holdUntil ?? mine.arriveAt) - mine.arriveAt), mine.gather?.amount ?? 0)
+    : cargoSpan(occ!.from, occ!.rate / 1000, Math.min(n.amount, Math.floor(squadCargo(occ!.squad))));
+  // Your own submarine is the march's sprite (it holds at this berth); another captain's is drawn here, bow on the pocket.
+  const face = p.x >= b.x ? '' : ' flip';
+  const sub = mine ? '' : `<img class="crew-sub${face}" src="${sprite(SUBS.recon.key)}" alt="" draggable="false">`;
+  return {
+    side,
+    tether: `<line class="s-${side}" x1="${p.x.toFixed(0)}" y1="${p.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}"/>`,
+    html: `<div class="sea-crew s-${side}" data-v="node:${esc(n.id)}" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;z-index:${Math.round(b.y) + 1}"><i class="crew-ring" aria-hidden="true"></i>${sub}
+      <span class="crew-plate"><b>${tag ? `[${esc(tag)}] ` : ''}${esc(name)}</b>${cargo}</span></div>`,
+  };
+}
+
 // ---------------- Animation loop ----------------
 // Game time advances in 250 ms ticks; subs are drawn every frame between them.
-let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0;
+let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0, cargoAt = 0;
 let getState: (() => GameState) | null = null;
 let getScale: () => number = () => 1;
 
@@ -1229,6 +1286,7 @@ function animate(tNow: number) {
     el.style.transform = subTransform(p, easedRot(m.id, p.rot, mirrored));
   }
   updateSubPop(vp, s, now);
+  if (tNow >= cargoAt) { cargoAt = tNow + 400; document.querySelectorAll<HTMLElement>('.crew-cargo').forEach((el) => cargoText(el, now)); } // the map and the pocket card
 
   const pnow = performance.now();
   stepTween(vp, pnow);
@@ -1380,6 +1438,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const pin = (img: string, x: number, y: number, body: string) => `<span class="sea-pin2" aria-hidden="true"><img src="${img}" alt="" draggable="false"></span><span class="sea-badge">${body}${homeAt.x === x && homeAt.y === y ? '' : `<em>${meters(x, y)}</em>`}</span>`;
 
   // A soft render (see SeaMapOpts.soft) skips everything inside the world: the caller keeps the live one.
+  const crews: Crew[] = [];
   const objects = o.soft ? '' : (() => {
   const reign = s.citadel?.reign ?? null;
   // Commander & Dome customization: your nameplate frame and dome skin; the anti-bully flags on you and on rivals.
@@ -1441,15 +1500,18 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(INTEL_ART(c))}" alt="" draggable="false">
       <span class="sea-tag"><em>${c.kind === 'hunt' || c.kind === 'kraken' ? `Lv ${c.level}` : 'Contact'}</em>${esc(c.name)}</span></button>` }];
   });
+  pocketLevels = new Map((s.gather?.nodes ?? []).map((n) => [n.id, n.level]));
   const nodes = (s.gather?.nodes ?? []).flatMap((n) => {
     const p = nodePos(w, n); if (!p) return [];
     const key = `node:${n.id}`, working = s.marches.some((m) => m.gather?.nodeId === n.id && m.returnAt > s.now);
-    const lit = located.has(key) || working ? ' located' : known(p.x, p.y);
+    const crew = pocketCrew(s, n, p, homeAt);
+    if (crew) crews.push(crew);
+    const lit = located.has(key) || working || crew ? ' located' : known(p.x, p.y);
     const surge = isSurgeNode(s, n);
     const name = `Lv ${n.level} ${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind]}`;
-    return [{ y: p.y, html: `<button class="sea-obj node k-${n.kind}${surge ? ' surge' : ''}${n.amount <= 0 ? ' drained' : ''}${working ? ' working' : ''}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('node', 'Node', NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''), n.level)}${at(p.x, p.y, name)}width:${74 + n.level * 4}px;z-index:${Math.round(p.y)}">
+    return [{ y: p.y, html: `<button class="sea-obj node k-${n.kind}${surge ? ' surge' : ''}${n.amount <= 0 ? ' drained' : ''}${working ? ' working' : ''}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('node', crew ? (crew.side === 'you' ? 'Dredging' : crew.side === 'ally' ? 'Covenant ally' : 'Rival occupant') : 'Strata Pocket', NODE_NAME[n.kind], n.level)}${at(p.x, p.y, name)}width:${74 + n.level * 4}px;z-index:${Math.round(p.y)}">
       <span class="sea-target" aria-hidden="true"></span>${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}<span class="node-fill"><i style="width:${Math.round((n.amount / Math.max(1, n.max)) * 100)}%"></i></span>
-      <span class="sea-tag"><em>Lv ${n.level}</em>${esc(surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind].replace(/^(Bioluminescent|Hydrothermal|Abyssal) /, ''))}</span></button>` }];
+      <span class="sea-tag"><em>Lv ${n.level}</em>${esc(surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind])}</span></button>` }];
   });
   // Anti-bully: smaller allied domes (guard them) and high-power raiders (strike them). Always on the map.
   const wardens = (s.warden?.domes ?? []).map((d) => {
@@ -1484,13 +1546,16 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     return `<div class="sea-spot ${ok.ok ? 'clear' : 'blocked'}${placing ? ' placing' : ''}" style="left:${p.x}px;top:${p.y}px" role="status"><i></i>${placing ? `<img class="ss-ghost" src="${sprite(ART.home!.key)}" alt="" draggable="false">` : ''}<b>(${spot.X}, ${spot.Y})</b>${ok.ok ? '' : `<em class="ss-why">${esc(ok.reason ?? 'Blocked')}</em>`}</div>`; })() : '';
 
   const plans = o.soft ? [] : s.marches.map((m) => subPlan(s, m, s.now));
-  const routes = plans.map((p) => `<line x1="${p.from.x.toFixed(0)}" y1="${p.from.y.toFixed(0)}" x2="${p.to.x.toFixed(0)}" y2="${p.to.y.toFixed(0)}" class="${p.out ? 'out' : 'back'}"/>`).join('');
+  // Dredging deployments run on cyan / teal dashes; combat marches on red ones.
+  const dredging = new Set(s.marches.filter((m) => m.gather || m.target.type === 'node').map((m) => m.id));
+  const routes = plans.map((p) => `<line x1="${p.from.x.toFixed(0)}" y1="${p.from.y.toFixed(0)}" x2="${p.to.x.toFixed(0)}" y2="${p.to.y.toFixed(0)}" class="${p.out ? 'out' : 'back'}${dredging.has(p.id) ? ' dredge' : ''}"/>`).join('');
   const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${p.flip ? ' flip' : ''}${p.left ? ' left' : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p, subRot.get(p.id) ?? easedRot(p.id, p.rot, true))}"><span class="sub-hit" aria-hidden="true"></span><i class="sub-wake" aria-hidden="true"></i><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
   const popMarch = subPop ? s.marches.find((m) => m.id === subPop && m.returnAt > s.now) : undefined;
   if (subPop && !popMarch) subPop = null;
 
 
   const worldHtml = () => `${staged}${selPin}${pingHtml()}${objects}
+      ${crews.length ? `<svg class="sea-tethers" viewBox="0 0 ${size} ${size}" aria-hidden="true">${crews.map((c) => c.tether).join('')}</svg>${crews.map((c) => c.html).join('')}` : ''}
       ${ringsSvg(size)}
       ${routes ? `<svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}</svg>` : ''}
       ${subs}

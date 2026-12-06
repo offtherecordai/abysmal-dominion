@@ -118,7 +118,7 @@ function monsterDetail(s: GameState, ui: UiState, b: (typeof SEA_MONSTERS)[numbe
   const art = `<span class="md-art-wrap"><img class="md-art" src="${sprite(monsterArt(b))}" alt="">${sb ? surgeAura(b) : ''}</span>`;
   return `<div class="card md-head${sb ? ' storm-boss' : ''}"><div class="row-flex">${art}<div><h3>${esc(b.name)}</h3><div class="meta">${sb ? `${esc(sb.title)} · Storm ${b.rally ? 'Kraken · Covenant rally' : 'Leviathan'}` : b.rally ? 'Trench Kraken · Covenant rally' : 'Trench Leviathan'} · Lv ${b.level}</div></div></div>
     ${sb ? `<p class="sb-ability"><b>${esc(sb.ability)}</b> ${esc(sb.note)}</p>` : ''}
-    <dl class="kv"><dt>Power</dt><dd>⚔ ${fmtNum(monsterPower(b))}</dd><dt>Charge</dt><dd>⚡ ${b.stamina}</dd>${b.rally ? '<dt>Rally</dt><dd>Gathers 5:00 · members join with Goliaths</dd>' : ''}</dl>${chips(b.reward)}</div>
+    <dl class="kv"><dt>Power</dt><dd>⚔ ${fmtNum(monsterPower(b))}</dd><dt>Charge</dt><dd>⚡ ${b.stamina}</dd>${b.rally ? '<dt>Rally</dt><dd>Musters 5:00 · members join with Goliaths</dd>' : ''}</dl>${chips(b.reward)}</div>
     <div class="card mt">${marchComposer(s, ui, { act: 'monster', target: spawnId ? `${b.id}:${spawnId}` : b.id, charge: b.stamina, travel, label: b.rally ? '📯 Start Rally' : '🎯 Hunt', rally: b.rally, enemyPower: b.rally ? undefined : monsterPower(b), reason: b.rally && !inCovenant(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>`;
 }
 
@@ -169,11 +169,11 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
     <section class="bsheet map-sheet" aria-label="${esc(title)}"><header class="bs-head"><div class="bs-title"><h3>${title}</h3><span class="meta">${sub}</span></div><button class="bs-close" data-act="mappanel" data-v="" aria-label="Close">✕</button></header>
     <div class="bs-body" data-keep="sheet">${body}</div></section>`;
   const panels = ui.mapPanel === 'hunts' ? panel('Leviathans & Kraken Rallies', `Hunts cost Searchlight Charge · you have ⚡${Math.floor(s.charge)}`, `<div class="hunt-list">${monsters}</div>`)
-    : ui.mapPanel === 'gather' ? panel('Resource Nodes', 'Kelp Groves, Gas Vents and Ore Veins · no battle, no Charge', nodeList(s)) : '';
+    : ui.mapPanel === 'gather' ? panel('Strata Pockets', 'Ore, Thermal Gas, Alloy and Kelp pockets · one squad per pocket · no Charge', nodeList(s)) : '';
   const unread = unreadReports(s);
   return `<div class="map-screen${storm ? ' storm' : ''}">${sea}${stormGauge(s)}
     <div class="map-float r">
-      <button class="city-btn" data-act="mappanel" data-v="gather" title="Resource nodes: gather Kelp, Gas and Ore"><span aria-hidden="true">⛏</span><small>Gather</small></button>
+      <button class="city-btn" data-act="mappanel" data-v="gather" title="Strata Pockets: dredge Ore, Thermal Gas, Alloy and Kelp"><span aria-hidden="true">⛏</span><small>Dredge</small></button>
       <button class="city-btn" data-act="mappanel" data-v="hunts" title="Leviathans & Trench Kraken rallies"><span aria-hidden="true">🐙</span><small>Hunts</small></button>
       <button class="city-btn" data-act="reports" title="Combat reports"><span aria-hidden="true">📜</span><small>Reports</small>${unread ? `<i class="dot">${unread > 9 ? '9+' : unread}</i>` : ''}</button>
       <button class="city-btn" data-act="tab" data-v="raids" title="Raid other commanders"><span aria-hidden="true">🗡</span><small>Raids</small></button>

@@ -45,9 +45,9 @@ export interface BattleHooks {
   closed?(): void;
 }
 
-const LABEL: Record<BattleMode, string> = { hunt: 'Solo Hunt', siege: 'Dome Siege', boss: 'Rally Boss', sublevel: 'Sub-Level Push', beacon: 'Distress Beacon' };
+const LABEL: Record<BattleMode, string> = { hunt: 'Solo Hunt', siege: 'Dome Siege', boss: 'Rally Boss', sublevel: 'Sub-Level Push', beacon: 'Distress Beacon', contest: 'Pocket Contest' };
 /** Battle-clock milliseconds per round at 1x. */
-const ROUND_MS: Record<BattleMode, number> = { hunt: 780, siege: 1050, boss: 1320, sublevel: 860, beacon: 820 };
+const ROUND_MS: Record<BattleMode, number> = { hunt: 780, siege: 1050, boss: 1320, sublevel: 860, beacon: 820, contest: 820 };
 const HP_PER_SUB = 100;
 /** v2: every mode now opens at 1x (a stored 2x from the old Solo Hunt default is ignored); 2x is remembered once picked. */
 const SPEED_KEY = 'abysmal-dominion.battle-speed.v2';
@@ -117,7 +117,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   const outpost = !!sc.outpost;
   const waves = mode === 'sublevel' ? (sc.boss ? 3 : 2) : 1;
   const waveOf = (round: number) => Math.min(waves - 1, Math.floor(((round - 1) * waves) / n));
-  const hue = mode === 'sublevel' ? SECTOR_HUE[(Math.floor(((sc.stage ?? 1) - 1) / 10)) % SECTOR_HUE.length] : mode === 'siege' ? 250 : mode === 'boss' ? 270 : mode === 'beacon' ? 168 : 196;
+  const hue = mode === 'sublevel' ? SECTOR_HUE[(Math.floor(((sc.stage ?? 1) - 1) / 10)) % SECTOR_HUE.length] : mode === 'siege' ? 250 : mode === 'boss' ? 270 : mode === 'beacon' ? 168 : mode === 'contest' ? 204 : 196;
   let speed = 1;
   try { speed = Number(localStorage.getItem(`${SPEED_KEY}.${mode}`)) === 2 ? 2 : 1; } catch { /* private mode */ }
 
@@ -148,6 +148,11 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   } else if (mode === 'beacon') {
     foe = `<div class="bt-unit bt-pod" style="--x:70%;--y:52%">${GROUND}<i class="bt-ping"></i><i class="bt-ping p2"></i>${pic('map/distress_beacon.png')}<i class="bt-tractor"></i></div>
       ${[[58, 28], [86, 36], [84, 72]].map(([x, y], k) => `<div class="bt-unit bt-foe bt-amb" data-k="${k}" style="--x:${x}%;--y:${y}%;--dl:-${(k * 0.7).toFixed(1)}s"><i class="bt-shadow"></i>${pic(['beast_eel', 'map/beast_crab.png', 'map/beast_angler.png'][k])}</div>`).join('')}`;
+  } else if (mode === 'contest') {
+    // The rival captain's squad: one submarine per class they brought, mirrored to face your fleet.
+    const theirs = TROOP_CLASSES.filter((c) => (b.defenderStart[c] ?? 0) >= 0.5).slice(0, 3);
+    const SPOTS = [[72, 42], [86, 56], [70, 66]];
+    foe = (theirs.length ? theirs : ['rifleman' as TroopClass]).map((c, i) => `<div class="bt-unit bt-foe bt-esub c-${c}" style="--x:${SPOTS[i][0]}%;--y:${SPOTS[i][1]}%;--dl:-${(i * 0.5).toFixed(1)}s"><i class="bt-shadow"></i><i class="bt-lamp"></i>${subSvg(c, 'bt-subart')}</div>`).join('');
   } else {
     foe = `<div class="bt-unit bt-foe solo" style="--x:73%;--y:48%">${GROUND}${pic(foeArt(sc))}</div>`;
   }
@@ -185,7 +190,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
 
   // ---- Crucible: the seabed behind the fight and the particle layer over it ----
   const bg = $('.bt-bg'), pfx = crucibleFx($<HTMLCanvasElement>('.bt-fxc'));
-  const seed = { hunt: 11, siege: 23, boss: 37, sublevel: 41, beacon: 59 }[mode] + (mode === 'sublevel' ? Math.floor(((sc.stage ?? 1) - 1) / 10) : 0);
+  const seed = { hunt: 11, siege: 23, boss: 37, sublevel: 41, beacon: 59, contest: 67 }[mode] + (mode === 'sublevel' ? Math.floor(((sc.stage ?? 1) - 1) / 10) : 0);
   const usePainting = () => { bg.classList.add('painted'); bg.style.backgroundImage = `url("${CRUCIBLE_BG}")`; };
   const layout = () => { if (!bg.classList.contains('painted')) paintSeabed($<HTMLCanvasElement>('.bt-floor'), root.clientWidth, root.clientHeight, hue, seed); pfx.resize(); };
   if (cruciblePainted()) usePainting(); else void crucibleImage().then((ok) => { if (ok && alive) usePainting(); });
@@ -310,7 +315,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   }
 
   // ---- Volleys per mode ----
-  const COL = { you: '#67e8f9', burst: '#c4b5fd', foe: '#a78bfa', boss: '#c084fc', ambush: '#34d399', turret: '#818cf8' };
+  const COL = { you: '#67e8f9', burst: '#c4b5fd', foe: '#a78bfa', boss: '#c084fc', ambush: '#34d399', turret: '#818cf8', rival: '#f87171' };
   function yourVolley(t: number, dmg: number, burst: boolean, D: number) {
     const shooters = subs(); const targets = foes();
     if (!shooters.length || !targets.length) return;
@@ -356,6 +361,10 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
       return;
     }
     const attackers = foes(); if (!attackers.length) return;
+    if (mode === 'contest') {
+      attackers.forEach((a, k) => at(t + k * D * 0.07, () => { if (!a.isConnected) return; recoil(a, -1); shot(a, pick(k), COL.rival, D * 0.26, { cls: 'bolt', arc: 12 + k * 5, onHit: () => hitSub(pick(k), dmg / attackers.length) }); }));
+      return;
+    }
     const shots = mode === 'beacon' ? attackers.length : Math.min(2, attackers.length);
     for (let k = 0; k < shots; k++) at(t + k * D * 0.07, () => {
       const a = attackers[k % attackers.length]; if (!a.isConnected) return;
@@ -367,7 +376,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   // ---- Script the whole fight on the battle clock ----
   // Hunts and bosses open with the fleet gliding in from the left edge, so the first volley is a visible approach,
   // not a cut.
-  const glide = mode === 'hunt' || mode === 'boss' || mode === 'beacon';
+  const glide = mode === 'hunt' || mode === 'boss' || mode === 'beacon' || mode === 'contest';
   const OPEN = glide ? 1350 : 900;
   let T = OPEN;
   const D = ROUND_MS[mode];
@@ -404,7 +413,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     }
   }
   // Finale: the beast goes down (or the fleet breaks off) on screen before the result card covers the field.
-  const FINALE = mode === 'hunt' || mode === 'boss' ? 1150 : 500;
+  const FINALE = mode === 'hunt' || mode === 'boss' || mode === 'contest' ? 1150 : 500;
   at(T + 120, () => finale());
   at(T + FINALE, () => finish());
 
@@ -419,12 +428,13 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
       }));
       shake(stage, 'bt-quake');
       if (mode === 'hunt' || mode === 'boss') banner(mode === 'boss' ? 'Boss slain' : `${sc.name} slain`, 'win');
+      else if (mode === 'contest') banner('Rival squad retreats', 'win');
     } else {
       // The beast lands a last blow and the fleet breaks off toward the left edge.
       tgs.forEach((t) => { t.classList.remove('lunge'); void t.offsetWidth; t.classList.add('lunge'); });
       const units = subs(), far = -stage.clientWidth * 0.18;
       anim(900, (k) => { units.forEach((u) => { u.style.translate = `${far * k * k}px 0`; u.style.opacity = `${1 - k * 0.5}`; }); });
-      if (mode === 'hunt' || mode === 'boss') banner('Fleet breaking off', 'lose');
+      if (mode === 'hunt' || mode === 'boss' || mode === 'contest') banner(mode === 'contest' ? 'Squad retreating' : 'Fleet breaking off', 'lose');
     }
   }
 
@@ -441,8 +451,8 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     if (r.won) root.querySelectorAll('.bt-foe:not(.bt-amb)').forEach((f) => f.classList.add('down'));
         const dealt = foeStart - foeHp, taken = youStart - youHp;
     const subtitle = r.won
-      ? { hunt: 'Leviathan slain', siege: outpost ? 'Outpost taken' : 'Dome breached', boss: 'Boss slain', sublevel: 'Stratum breached', beacon: 'Beacon recovered' }[mode]
-      : { hunt: 'The Leviathan escaped', siege: 'Assault repelled', boss: 'The boss holds the deep', sublevel: 'The vanguard fell back', beacon: 'Beacon lost: still on the radar' }[mode];
+      ? { hunt: 'Leviathan slain', siege: outpost ? 'Outpost taken' : 'Dome breached', boss: 'Boss slain', sublevel: 'Stratum breached', beacon: 'Beacon recovered', contest: 'The Strata Pocket is yours' }[mode]
+      : { hunt: 'The Leviathan escaped', siege: 'Assault repelled', boss: 'The boss holds the deep', sublevel: 'The vanguard fell back', beacon: 'Beacon lost: still on the radar', contest: 'Your squad retreats to the Home Dome' }[mode];
     const lostSubs = squadSize(r.lost), dmgSubs = squadSize(r.damaged);
     const res = $('.bt-result');
     res.hidden = false;

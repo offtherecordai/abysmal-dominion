@@ -63,12 +63,12 @@ export function stormModal(s: GameState, store: StoreService, dev: boolean): str
       <li><b>High Winds and Violent Currents:</b> every march sails ${STORM_MARCH_SLOW_PCT}% slower during the storm.</li>
       <li><b>Nothing is ever lost.</b> If Gas or Kelp runs under ${LOW_FUEL}, the dome enters Low-Heat Conservation: new build and training jobs take ${LOW_HEAT_SLOW_PCT}% longer until you restock. No buildings, troops or progress are harmed.</li>
       <li><b>Storm bosses</b> surface on the Trench Map only while the storm is overhead, and are gone when it ends. Each drops Essence Stones, hero XP and a Core Fuel Cell. Exposed Thermal Vents and Sunken Salvage Pods gather ${SURGE_NODE.speedPct}% faster for ${SURGE_NODE.yieldPct}% more.</li>
-      <li>When it passes, the recovery log pays Gas and Kelp for every storm boss beaten and surge node gathered (3 targets: +${r3.ventgas} GAS, +${r3.rations} KELP, +${r3.essence} Essence Stone, +${r3.cells} Core Fuel Cell).</li>
+      <li>When it passes, the recovery log pays Gas and Kelp for every storm boss beaten and surge pocket dredged (3 targets: +${r3.ventgas} GAS, +${r3.rations} KELP, +${r3.essence} Essence Stone, +${r3.cells} Core Fuel Cell).</li>
     </ul>
     <h4>Storm bosses</h4>${bossList()}
     <h4>Prepare for free</h4>
     <p class="meta">Keep ${LOW_FUEL}+ Gas and Kelp in store, and have a fleet home. Each forecast issues one free Core Fuel Cell (while you hold fewer than ${MAX_FREE_CELLS}), and surge targets drop more.</p>
-    <div class="sm-od-box${od ? ' on' : ''}"><div class="grow"><b>Core Overdrive</b><small>2 hours: +${OVERDRIVE.marchPct}% march speed · +${OVERDRIVE.yieldPct}% hunt and gather yield · Searchlight recharges ${Math.round((OVERDRIVE.chargeMult - 1) * 100)}% faster</small><small>${itemIcon('fuel_cell')}Core Fuel Cells: <b>${st.fuelCells}</b></small></div>${odBtn}</div>
+    <div class="sm-od-box${od ? ' on' : ''}"><div class="grow"><b>Core Overdrive</b><small>2 hours: +${OVERDRIVE.marchPct}% march speed · +${OVERDRIVE.yieldPct}% hunt and dredging yield · Searchlight recharges ${Math.round((OVERDRIVE.chargeMult - 1) * 100)}% faster</small><small>${itemIcon('fuel_cell')}Core Fuel Cells: <b>${st.fuelCells}</b></small></div>${odBtn}</div>
     <h4>Surge Supply</h4>${packs(store)}
     ${dev ? `<div class="sm-dev"><small>Playtest: jump to</small>${(['forecast', 'active', 'cooldown'] as const).map((p) => `<button class="btn sm ghost" data-act="stormdebug" data-v="${p}">${p === 'cooldown' ? 'Recovery' : p === 'active' ? 'Active storm' : 'Forecast'}</button>`).join('')}<button class="btn sm ghost" data-act="stormdebug" data-v="cell">+1 Fuel Cell</button></div>` : ''}</div>`;
 }

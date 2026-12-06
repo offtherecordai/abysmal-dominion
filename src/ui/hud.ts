@@ -172,7 +172,7 @@ export function queueCounts(s: GameState) {
 /** What a march is doing, for the queues drawer. */
 function marchLabel(s: GameState, m: GameState['marches'][number]): string {
   if (m.target.type === 'dome') { const d = Wd.domeById(s, m.target.id); return `${m.guard?.mode === 'strike' ? 'Strike' : m.holdUntil && m.arriveAt <= s.now ? 'Guarding' : 'Guard'}: ${d?.name ?? m.targetName ?? 'dome'}`; }
-  if (m.target.type === 'node') { const n = nodeById(s, m.target.id); return `Gathering: ${n ? NODE_NAME[n.kind] : 'node'}`; }
+  if (m.target.type === 'node') { const n = nodeById(s, m.target.id); return `Dredging: ${n ? NODE_NAME[n.kind] : 'Strata Pocket'}`; }
   if (m.rally) return `${m.rally.you ? 'Rally' : 'Joined rally'}: ${m.targetName ?? 'Trench Kraken'}`;
   if (m.target.type === 'intel') return `Sonar Contact: ${m.targetName ?? 'contact'}`;
   if (m.target.type === 'monster') return SEA_MONSTERS.find((b) => b.id === m.target.id)?.name ?? 'Hunt';

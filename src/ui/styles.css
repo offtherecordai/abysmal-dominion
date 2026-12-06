@@ -4121,3 +4121,49 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-locring i:nth-child(2) { animation-delay: .35s; border-color: #67e8f9; } .sea-locring i:nth-child(3) { animation-delay: .7s; border-width: 2px; }
 @keyframes locRing { 0% { scale: .45; opacity: 0; } 20% { opacity: 1; } 100% { scale: 1.6; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sea-rbtn.fresh, .sea-locring i { animation: none; opacity: 1; scale: 1; } }
+
+/* ---- Pocket Contest (battle mode 'contest'): the rival captain's submarines, mirrored and red-lit ---- */
+.bt-esub { width: clamp(70px, 22vw, 120px); }
+.bt-esub { scale: -1 1; }
+.bt-esub .bt-subart { filter: hue-rotate(150deg) saturate(1.2) drop-shadow(0 0 1px #fecaca) drop-shadow(0 0 7px #f8717199); animation: btBob 2.9s ease-in-out var(--dl, 0s) infinite; }
+.bt-esub .bt-lamp { background: radial-gradient(circle, #fecaca, transparent 70%); }
+.bt-esub.down { opacity: .25; filter: grayscale(.8) brightness(.5); top: calc(var(--y) + 12%); transition: opacity 1.2s, filter 1.2s, top 1.6s; }
+
+/* ---- Strata Pockets: Alloy pockets are the ore formation in steel and silver ---- */
+.sea-obj.node.k-alloy { --nc: #c9d6e3; }
+.node-art.k-alloy, .node-svg.node-art.k-alloy { filter: hue-rotate(-75deg) saturate(.28) brightness(1.3) contrast(1.1) drop-shadow(0 0 8px #c9d6e388); }
+.sea-obj.node.drained .node-art.k-alloy { filter: hue-rotate(-75deg) saturate(.1) brightness(.6); }
+
+/* ---- Strata Pocket occupants (ui/seamap.ts pocketCrew): berth ring, tether beam, nameplate ---- */
+.sea-routes line.out { stroke: #ef4444cc; }
+.sea-routes line.dredge { stroke: #2dd4bfdd; stroke-dasharray: 8 9; filter: drop-shadow(0 0 4px #22d3ee); }
+.sea-tethers { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5090; pointer-events: none; overflow: visible; }
+.sea-tethers line { stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 3 7; animation: tether 0.9s linear infinite; }
+.sea-tethers line.s-you { stroke: #60a5fa; filter: drop-shadow(0 0 5px #3b82f6); }
+.sea-tethers line.s-ally { stroke: #34d399; filter: drop-shadow(0 0 5px #10b981); }
+.sea-tethers line.s-rival { stroke: #f87171; filter: drop-shadow(0 0 5px #ef4444); }
+@keyframes tether { to { stroke-dashoffset: -20; } }
+.sea-crew { position: absolute; width: 0; height: 0; pointer-events: none; }
+.sea-crew .crew-ring { position: absolute; left: 0; top: 0; width: 104px; height: 44px; translate: -50% -30%; border-radius: 50%; border: 3px solid var(--rc); box-shadow: 0 0 14px var(--rc), inset 0 0 12px color-mix(in srgb, var(--rc) 50%, transparent); animation: crewRing 2.4s ease-in-out infinite; }
+@keyframes crewRing { 50% { opacity: .6; scale: 1.06; } }
+.sea-crew.s-you { --rc: #3b82f6; } .sea-crew.s-ally { --rc: #10b981; } .sea-crew.s-rival { --rc: #ef4444; }
+.sea-crew .crew-sub { position: absolute; left: 0; top: 0; width: 92px; translate: -50% -60%; filter: drop-shadow(0 16px 9px #0009); animation: seaBob 3s ease-in-out infinite; }
+.sea-crew .crew-sub.flip { scale: -1 1; }
+.sea-crew.s-rival .crew-sub { filter: hue-rotate(150deg) saturate(1.2) drop-shadow(0 16px 9px #0009); }
+.sea-crew .crew-plate { position: absolute; left: 0; top: 30px; translate: -50% 0; display: grid; justify-items: center; gap: 1px; padding: 3px 9px 4px; border-radius: 9px; background: #031427e8; border: 1px solid var(--rc); box-shadow: 0 0 10px color-mix(in srgb, var(--rc) 45%, transparent); white-space: nowrap; scale: var(--iz, 1); transform-origin: 50% 0; }
+.sea-crew .crew-plate b { font-size: 12px; color: #f0f9ff; letter-spacing: .02em; }
+.sea-crew .crew-plate em { font-style: normal; font-size: 10px; font-weight: 700; color: color-mix(in srgb, var(--rc) 55%, #e0f2fe); text-transform: uppercase; letter-spacing: .05em; }
+.seamap.strategic .sea-crew .crew-plate em { display: none; }
+@media (prefers-reduced-motion: reduce) { .sea-tethers line, .sea-crew .crew-ring, .sea-crew .crew-sub { animation: none; } }
+
+/* ---- Strata Pocket card (ui/command.ts nodeDetail) ---- */
+.nd-run.s-you { --rc: #3b82f6; } .nd-run.s-ally { --rc: #10b981; } .nd-run.s-rival { --rc: #ef4444; }
+.nd-run[class*=" s-"] { border: 1px solid color-mix(in srgb, var(--rc) 70%, transparent); border-radius: 12px; padding: 9px 10px; background: color-mix(in srgb, var(--rc) 10%, #031427); box-shadow: 0 0 12px color-mix(in srgb, var(--rc) 25%, transparent); margin-top: 8px; display: grid; gap: 6px; }
+.nd-owner { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.nd-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--rc); box-shadow: 0 0 6px var(--rc); }
+.nd-run .crew-cargo { color: #e0f2fe; letter-spacing: .03em; text-transform: uppercase; font-size: 11.5px; }
+.nd-recall { justify-self: stretch; background: linear-gradient(180deg, #1d4ed8, #1e3a8a); border-color: #60a5fa; color: #eff6ff; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.nd-blocked { justify-self: stretch; text-transform: uppercase; letter-spacing: .1em; font-weight: 800; background: #052e22; border-color: #10b981; color: #a7f3d0; opacity: 1; cursor: not-allowed; }
+.nl-tag.s-you { background: #1e3a8a; color: #dbeafe; } .nl-tag.s-ally { background: #064e3b; color: #a7f3d0; } .nl-tag.s-rival { background: #7f1d1d; color: #fee2e2; }
+.se-torp.rival { background: radial-gradient(circle, #fff1f2 0 30%, #f87171 70%); box-shadow: 0 0 14px 4px #ef4444; }
+.sea-crew .crew-sub.se-hit { animation: seHit .32s ease-out; }

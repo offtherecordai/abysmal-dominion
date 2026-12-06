@@ -76,7 +76,7 @@ export function foundCovenant(s: GameState, name: string, tag: string): ActionRe
 }
 export function leaveCovenant(s: GameState): ActionResult {
   if (!inCovenant(s)) return { ok: false, reason: 'You are not in a Covenant' };
-  if (s.marches.some((m) => m.rally && m.departAt > s.now)) return { ok: false, reason: 'Finish or cancel your gathering rally first' };
+  if (s.marches.some((m) => m.rally && m.departAt > s.now)) return { ok: false, reason: 'Finish or cancel your mustering rally first' };
   log(s, `You left [${s.covenant.tag}] ${s.covenant.name}.`);
   s.covenant = { ...newCovenant(), honor: s.covenant.honor };
   return { ok: true };
@@ -251,7 +251,7 @@ export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id
   if (spawn) m.spawn = spawn;
   m.rally = { leader: s.commander, you: true, startAt: s.now, launchAt, joiners };
   if (target.type === 'intel') { const c = contactById(s, target.id)!; c.status = 'active'; c.marchId = m.id; c.seen = true; }
-  log(s, `Rally on ${name} is gathering: ${joiners.length} Covenant members answering, launch in 5:00.`);
+  log(s, `Rally on ${name} is mustering: ${joiners.length} Covenant members answering, launch in 5:00.`);
   return { ok: true };
 }
 

@@ -33,7 +33,7 @@ export function veilChip(s: GameState): string {
 /** What a veil allows and what breaks it. */
 const RULES = `<ul class="gv-rules">
   <li class="ok"><b>Blocked:</b> Dome Sieges, Rallies and Scout probes against your dome. Fleets already on the way bounce off harmlessly.</li>
-  <li class="ok"><b>Still yours:</b> hunt trench monsters, answer Stranded Pod beacons, gather, and sail in Covenant Hunts.</li>
+  <li class="ok"><b>Still yours:</b> hunt trench monsters, answer Stranded Pod beacons, dredge Strata Pockets, and sail in Covenant Hunts.</li>
   <li class="no"><b>Shatters the veil:</b> scouting or attacking another Commander, or marching on ${esc(CITADEL_NAME)} (${VEIL_COOLDOWN_MIN}-minute cooldown).</li></ul>`;
 
 /** Status block: what is up, for how long, and what it does. */

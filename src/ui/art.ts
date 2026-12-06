@@ -81,7 +81,8 @@ export function heroSvg(h: HeroDef, cls = ''): string {
 
 // ---------------- Drop-in painted art ----------------
 const SUB_FILE: Record<TroopClass, string> = { sapper: 'scout', rifleman: 'striker', ironclad: 'dreadnought', rally: 'rally' };
-const NODE_FILE: Record<NodeKind, string> = { kelp: 'kelp_grove', gas: 'gas_vent', ore: 'ore_vein' };
+/** Alloy Strata Pockets reuse the ore formation, recoloured to steel and silver in the stylesheet (.k-alloy). */
+const NODE_FILE: Record<NodeKind, string> = { kelp: 'kelp_grove', gas: 'gas_vent', ore: 'ore_vein', alloy: 'ore_vein' };
 const GEAR_FILES: GearSlot[] = ['helm', 'harpoon', 'exosuit', 'rebreather'];
 export const KRAKEN_ART = 'map/kraken.png';
 export const BEACON_ART = 'map/distress_beacon.png';
@@ -164,8 +165,8 @@ export const CLASS_ICON: Record<TroopClass, string> = {
 export const gearArt = (slot: GearSlot) => (artFound.has(`gear/${slot}.png`) ? `<img src="${sprite(`gear/${slot}.png`)}" alt="" draggable="false">` : GEAR_SVG[slot]);
 export const classIcon = (c: TroopClass) => `<i class="cls-ico" style="--sc:${CLASS_COLOR[c]}">${CLASS_ICON[c]}</i>`;
 
-// ---------------- Trench Map resource nodes ----------------
-export const NODE_COLOR: Record<NodeKind, string> = { kelp: '#34f5a4', gas: '#38d6ff', ore: '#b794ff' };
+// ---------------- Trench Map Strata Pockets: 3/4 seabed formations ----------------
+export const NODE_COLOR: Record<NodeKind, string> = { kelp: '#34f5a4', gas: '#38d6ff', ore: '#b794ff', alloy: '#c9d6e3' };
 const NODE_PARTS: Record<NodeKind, string> = {
   kelp: `<ellipse class="bed" cx="50" cy="88" rx="38" ry="9"/>
     <path class="frond" d="M30 88C24 66 34 52 28 30C38 46 40 66 36 88Z"/><path class="frond" d="M48 88C42 58 56 40 50 12C62 34 60 62 56 88Z"/>
@@ -179,6 +180,10 @@ const NODE_PARTS: Record<NodeKind, string> = {
     <path class="rock" d="M18 88L28 62L44 56L60 60L78 66L84 88Z"/>
     <path class="crystal" d="M36 66L42 36L50 62Z"/><path class="crystal" d="M48 64L58 22L66 62Z"/><path class="crystal" d="M64 70L72 46L78 72Z"/>
     <path class="glint" d="M58 26L60 44M42 40L44 54"/>`,
+  alloy: `<ellipse class="bed" cx="50" cy="88" rx="38" ry="9"/>
+    <path class="rock" d="M16 88L24 66L40 60L58 62L76 64L86 88Z"/><path class="rock" d="M40 60L50 52L64 56L58 62Z"/>
+    <path class="crystal" d="M30 70L34 50L40 68Z"/><path class="crystal" d="M42 66L46 30L54 64Z"/><path class="crystal" d="M54 66L62 40L68 66Z"/><path class="crystal" d="M66 72L72 54L76 72Z"/>
+    <path class="glint" d="M47 34L48 52M62 44L63 56"/>`,
 };
 export function nodeSvg(kind: NodeKind): string {
   const art = `map/${NODE_FILE[kind]}.png`;

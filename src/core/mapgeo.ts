@@ -30,7 +30,7 @@ export const ZONE_NAME: Record<Zone, string> = { core: 'Abysmal Core', mid: 'Mid
 export const ZONE_BLURB: Record<Zone, string> = {
   core: 'High-yield thermal vents, top-tier bosses and the Dead Zone round The Sunken Citadel.',
   mid: 'Mid-level resources, elite monster packs and Covenant territory.',
-  outer: 'Lower-level monsters, starter resource nodes and new-commander territory.',
+  outer: 'Lower-level monsters, starter Strata Pockets and new-commander territory.',
 };
 export const centerDist = (x: number, y: number) => Math.hypot(x - CENTER, y - CENTER);
 export const zoneAt = (x: number, y: number): Zone => { const r = centerDist(x, y); return r < R_CORE ? 'core' : r < R_MID ? 'mid' : 'outer'; };

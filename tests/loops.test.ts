@@ -144,7 +144,7 @@ describe('Trench Map: Searchlight costs and gathering', () => {
     const node = s.gather.nodes[0];
     expect(A.sendGather(s, node.id, { sapper: 10, rifleman: 0, ironclad: 0, rally: 0 }, []).ok).toBe(true);
     const again = A.sendGather(s, node.id, { sapper: 10, rifleman: 0, ironclad: 0, rally: 0 }, []);
-    expect(again.ok ? '' : again.reason).toMatch(/already working this node/);
+    expect(again.ok ? '' : again.reason).toMatch(/already holds this Strata Pocket/);
   });
 });
 

@@ -23,7 +23,7 @@ export const STORM_OFFSET_MS = (2 * 24 + 18) * HOUR;
 /** High winds and violent currents: every march sails this much slower while the storm is overhead. */
 export const STORM_MARCH_SLOW_PCT = 10;
 export const OVERDRIVE_MS = 2 * HOUR;
-/** Core Overdrive: +25% march speed, +20% hunt and gather yield, Searchlight recharges half again as fast. */
+/** Core Overdrive: +25% march speed, +20% hunt and dredging yield, Searchlight recharges half again as fast. */
 export const OVERDRIVE = { marchPct: 25, yieldPct: 20, chargeMult: 1.5 } as const;
 /** Extra Hydrothermal Gas the Magma Core burns while a storm is overhead. */
 export const STORM_GAS_PCT = 10;
@@ -96,7 +96,7 @@ export function activateOverdrive(s: GameState): { ok: true } | { ok: false; rea
   const st = mut(s);
   if (st.fuelCells < 1) return { ok: false, reason: 'Needs 1 Core Fuel Cell' };
   st.fuelCells--; st.overdriveUntil = s.now + OVERDRIVE_MS;
-  log(s, `Core Overdrive lit for 2 hours: +${OVERDRIVE.marchPct}% march speed, +${OVERDRIVE.yieldPct}% hunt and gather yield, faster Searchlight recharge.`);
+  log(s, `Core Overdrive lit for 2 hours: +${OVERDRIVE.marchPct}% march speed, +${OVERDRIVE.yieldPct}% hunt and dredging yield, faster Searchlight recharge.`);
   return { ok: true };
 }
 

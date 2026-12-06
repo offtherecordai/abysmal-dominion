@@ -3,12 +3,12 @@ import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { SEA_MONSTERS } from '../data/content';
 import { domeTierFor } from '../data/dome';
 import { RESEARCH_BY_ID } from '../data/research';
-import { TROOPS, TROOP_CLASSES, emptySquad, fullSquad, squadSize, type Squad, type TroopClass } from '../data/troops';
+import { TROOPS, TROOP_CLASSES, emptySquad, fullSquad, squadCargo, squadSize, type Squad, type TroopClass } from '../data/troops';
 import { HERO_BY_ID } from '../data/heroes';
 import { maybeTrigger } from '../monetization/offers';
 import { armyMods, processHelps, vipLogin } from './actions';
 import { fileReport, type ReportKind } from './reports';
-import { refreshGather, settleGather, NODE_NAME, nodeById } from './gather';
+import { challengersDuring, clearSlot, cutDredge, occupantAt, refreshGather, settleGather, NODE_NAME, nodeById, type PocketOccupant, type ResourceNode } from './gather';
 import { defeatSpawn, refreshMonsters } from './spawns';
 import { tickCovenant } from './covenant';
 import { simulateBattle, armyPower } from './combat';
@@ -43,6 +43,9 @@ export function advance(state: GameState, now: number): number {
   for (const m of state.marches) {
     if (!m.resolved) events.push({ at: m.arriveAt, run: () => resolveMarch(state, m) });
     events.push({ at: m.returnAt, run: () => returnMarch(state, m) });
+    // Rival captains reaching a Strata Pocket your squad is dredging: they fight you for it.
+    const n = m.gather && nodeById(state, m.gather.nodeId);
+    if (n) for (const o of challengersDuring(state, n, m, state.now, now)) events.push({ at: o.from, run: () => defendPocket(state, m, n, o) });
   }
   const due = events.filter((e) => e.at <= now).sort((a, b) => a.at - b.at);
   // Thermal Breach events (the burn running out, a forced teleport) count like any other, so the HUD and the map redraw.
@@ -184,7 +187,7 @@ function resolveMarch(state: GameState, m: March) {
   const mods = armyMods(state, heroIds);
   const lead = heroIds[0] && HERO_BY_ID[heroIds[0]] ? ` under ${HERO_BY_ID[heroIds[0]].name}` : '';
   if (m.target.type === 'player') { resolveRaid(state, m); return; }
-  if (m.target.type === 'node') { settleGather(state, m); return; }
+  if (m.target.type === 'node') { resolveDredge(state, m, mods, lead); return; }
   if (m.target.type === 'intel') { resolveIntel(state, m, mods); return; }
   if (m.target.type === 'monster') {
     const b = SEA_MONSTERS.find((x) => x.id === m.target.id)!;
@@ -311,6 +314,59 @@ function resolveBeacon(state: GameState, m: March, mods: ReturnType<typeof armyM
   settleIntel(state, m, won);
 }
 
+// ---------------- Strata Pockets: one occupant each, contested by battle ----------------
+/** The squad sails straight home with nothing: beaten off a pocket, or the pocket was closed to it. */
+function turnBack(m: March) {
+  const travel = Math.max(1000, m.returnAt - (m.holdUntil ?? m.arriveAt));
+  m.gather = undefined; m.loot = undefined; m.holdUntil = undefined;
+  m.returnAt = m.arriveAt + travel;
+}
+/** One pocket contest: your squad against another captain's. Your squad is always the report's first side. */
+function pocketBattle(state: GameState, m: March, mods: ReturnType<typeof armyMods>, n: ResourceNode, o: PocketOccupant, defending: boolean) {
+  const rep = simulateBattle(state, m.squad, mods, o.squad, { tier: o.tier, attackPct: 0, defensePct: defending ? 0 : 5, hpPct: 0 });
+  const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(m.squad));
+  const won = rep.winner === 'attacker';
+  const cas = casualtiesFor(state, m, ratio, 0.75);
+  if (won) award(state, 'kill', squadSize(o.squad));
+  const who = `[${o.tag}] ${o.name}`;
+  fileReport(state, 'contest', `${defending ? 'Pocket Defense' : 'Pocket Contest'}: ${NODE_NAME[n.kind]}`, rep, { ...cas, loot: [], scene: { mode: 'contest', name: who, level: n.level } });
+  return won;
+}
+/** Your squad reaches its pocket: dredge it, contest the rival anchored there, or turn back from a Covenant ally's. */
+function resolveDredge(state: GameState, m: March, mods: ReturnType<typeof armyMods>, lead: string) {
+  const n = m.gather && nodeById(state, m.gather.nodeId);
+  const o = n ? occupantAt(state, n, m.arriveAt, true) : null; // ignoreYou: this squad itself counts as anchored from now
+  if (!n || !o) { settleGather(state, m); return; }
+  const who = `[${o.tag}] ${o.name}`;
+  if (o.side === 'ally') { turnBack(m); log(state, `The ${NODE_NAME[n.kind]} is occupied by Covenant ally ${who}: your squad turns back.`); return; }
+  if (!pocketBattle(state, m, mods, n, o, false)) {
+    turnBack(m);
+    log(state, `Contest lost${lead}: ${who} holds the ${NODE_NAME[n.kind]} and your squad retreats to the Home Dome.`);
+    return;
+  }
+  clearSlot(state, n, o.slot);
+  // The survivors take over the pocket: what they can carry, dredged in proportionally less time.
+  const g = m.gather!, cap = Math.floor(squadCargo(m.squad));
+  if (cap < g.amount && m.holdUntil) { const k = cap / Math.max(1, g.amount); m.holdUntil = m.arriveAt + Math.max(5000, Math.round((m.holdUntil - m.arriveAt) * k)); g.amount = cap; }
+  log(state, `Contest won${lead}: ${who} retreats with their cargo and your squad takes over the ${NODE_NAME[n.kind]}.`);
+  if (g.amount > 0) settleGather(state, m); else turnBack(m);
+}
+/** A rival captain reaches the pocket your squad is dredging. Win and you keep dredging; lose and you retreat with what is lifted. */
+function defendPocket(state: GameState, m: March, n: ResourceNode, o: PocketOccupant) {
+  if (!m.gather || !m.resolved || m.holdUntil === undefined || m.holdUntil <= o.from || !state.marches.includes(m)) return;
+  if ((state.gather.cleared?.[n.id] ?? -1) >= o.slot) return;
+  const heroIds = m.heroIds ?? (m.heroId ? [m.heroId] : []);
+  const who = `[${o.tag}] ${o.name}`;
+  if (pocketBattle(state, m, armyMods(state, heroIds), n, o, true)) {
+    clearSlot(state, n, o.slot);
+    log(state, `${who} tried to take your ${NODE_NAME[n.kind]} and was driven off. Dredging continues.`);
+    if (squadSize(m.squad) < 0.5) cutDredge(state, m, o.from);
+    return;
+  }
+  const keep = cutDredge(state, m, o.from);
+  log(state, `${who} took your ${NODE_NAME[n.kind]}: your squad retreats to the Home Dome with ${keep.toLocaleString('en-US')} resources.`);
+}
+
 function returnMarch(state: GameState, m: March) {
   if (m.target.type === 'realplayer' && !m.resolved) return; // still waiting for the server to settle it
   if (!m.resolved) resolveMarch(state, m);
@@ -318,7 +374,7 @@ function returnMarch(state: GameState, m: March) {
   if (m.loot) applyGrants(state, m.loot);
   if (m.gather) {
     const n = nodeById(state, m.gather.nodeId);
-    log(state, `Gathering fleet home from the ${n ? NODE_NAME[n.kind] : 'node'} with ${m.gather.amount.toLocaleString('en-US')} resources.`);
+    log(state, `Dredging squad home from the ${n ? NODE_NAME[n.kind] : 'Strata Pocket'} with ${m.gather.amount.toLocaleString('en-US')} resources.`);
   }
   state.marches = state.marches.filter((x) => x.id !== m.id);
 }

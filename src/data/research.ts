@@ -9,7 +9,7 @@ export type ResearchEffect =
   | { kind: 'resProduction'; res: ResourceId; pct: number } // one resource's hourly output
   | { kind: 'production'; pct: number } // every resource's hourly output
   | { kind: 'storage'; pct: number } // Supply Vault / storage capacity
-  | { kind: 'tileYield'; pct: number } // Trench Map gathering: income from held vents and ruins
+  | { kind: 'tileYield'; pct: number } // income from held vents and ruins
   | { kind: 'gasEfficiency'; pct: number } // less Vent-Gas burned by the Magma Core and Thermal Exchangers
   | { kind: 'buildSpeed'; pct: number } | { kind: 'researchSpeed'; pct: number } | { kind: 'trainSpeed'; pct: number }
   | { kind: 'hospitalCap'; pct: number } | { kind: 'healCost'; pct: number } // Trench Medbay triage
@@ -21,7 +21,7 @@ export type EffectKind = ResearchEffect['kind'];
 export type BranchId = 'vent' | 'dome' | 'ballistics';
 export interface BranchDef { id: BranchId; name: string; tagline: string; icon: string }
 export const BRANCHES: BranchDef[] = [
-  { id: 'vent', name: 'Vent Extraction', tagline: 'Hourly Kelp, Gas and Ore output, Supply Vault capacity and Trench Map gathering.', icon: '⛽' },
+  { id: 'vent', name: 'Vent Extraction', tagline: 'Hourly Kelp, Gas and Ore output, Supply Vault capacity and held-outpost income.', icon: '⛽' },
   { id: 'dome', name: 'Dome Integrity', tagline: 'Construction and Trench Engineering speed, Medbay triage, heat retention and hull resilience.', icon: '🔩' },
   { id: 'ballistics', name: 'Trench Ballistics', tagline: 'Torpedo yield, harpoon velocity, submarine hull armor and rally / sweep capacity.', icon: '🎯' },
 ];
@@ -117,7 +117,7 @@ export function effectLabel(e: ResearchEffect, pct = e.pct): string {
     case 'resProduction': return `+${p} ${RES_LABEL[e.res]} output`;
     case 'production': return `+${p} all resource output`;
     case 'storage': return `+${p} Supply Vault capacity`;
-    case 'tileYield': return `+${p} Trench Map gathering`;
+    case 'tileYield': return `+${p} held-outpost income`;
     case 'gasEfficiency': return `−${p} Hydrothermal Gas burn`;
     case 'buildSpeed': return `+${p} construction speed`;
     case 'researchSpeed': return `+${p} Trench Engineering speed`;

@@ -440,7 +440,7 @@ export function landingCheck(s: GameState, X: number, Y: number): { ok: boolean;
   // Other commanders' domes (online): the server stamps the ones near you and near where you are going.
   for (const d of s.sector?.domes ?? []) { const p = fromCoord(d.X, d.Y); if (Math.hypot(p.x - x, p.y - y) < DOME_GAP) return { ok: false, reason: `Commander ${d.name}'s dome stands here` }; }
   for (const c of s.sector?.taken ?? []) { const p = fromCoord(c[0], c[1]); if (Math.hypot(p.x - x, p.y - y) < DOME_GAP) return { ok: false, reason: `Another commander's dome stands here` }; }
-  for (const n of s.gather?.nodes ?? []) { const p = nodePos(s.world, n); if (p && Math.hypot(p.x - x, p.y - y) < 120) return { ok: false, reason: 'A resource node is in the way' }; }
+  for (const n of s.gather?.nodes ?? []) { const p = nodePos(s.world, n); if (p && Math.hypot(p.x - x, p.y - y) < 120) return { ok: false, reason: 'A Strata Pocket is in the way' }; }
   for (const m of liveMonsters(s)) {
     const d = SEA_MONSTERS.find((q) => q.id === m.def);
     if (d && Math.hypot(m.x - x, m.y - y) < (DOME_W + monsterWidth(d)) * 0.55) return { ok: false, reason: 'Something large holds that water' }; // never names it: that would be a free scan

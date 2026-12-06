@@ -106,9 +106,9 @@ function ralliesTab(s: GameState, ui: CovUi): string {
       ${sel && !r.joined ? marchComposer(s, ui, { act: 'rallyjoin', target: r.id, travel: 60 + b.level * 5, label: 'Join Rally', rally: true }) : ''}</div>`;
   }).join('');
   return `<div class="cv-rallies">${mineHtml ? `<h3>Your rallies</h3>${mineHtml}` : ''}
-    <h3>Open rallies</h3>${openHtml || '<p class="meta">No rallies gathering. A member starts one about every 10 minutes.</p>'}
+    <h3>Open rallies</h3>${openHtml || '<p class="meta">No rallies mustering. A member starts one about every 10 minutes.</p>'}
     <button class="btn ghost mt" data-act="startrally">📯 Start a Kraken rally</button>
-    <p class="meta">Rallies gather for 5 minutes, then launch together. Every contingent needs at least one ${esc(TROOPS.rally.name)}.</p></div>`;
+    <p class="meta">Rallies muster for 5 minutes, then launch together. Every contingent needs at least one ${esc(TROOPS.rally.name)}.</p></div>`;
 }
 
 function membersTab(s: GameState): string {

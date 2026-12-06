@@ -13,7 +13,7 @@ export interface HeroSkill { name: string; kind: SkillKind; /** % per skill leve
 export const SKILL_SLOT_NAME = ['Trench Skill · Active', 'Trench Skill · Passive', 'Sortie Skill'] as const;
 export const SKILL_KIND_TEXT: Record<SkillKind, string> = {
   burst: 'fleet damage on rounds 1, 3 and 5', attack: 'attack', defense: 'defense', hp: 'hull HP',
-  sublevel: 'Sortie power', salvage: 'idle salvage loot', gather: 'gathering speed', march: 'march speed',
+  sublevel: 'Sortie power', salvage: 'idle salvage loot', gather: 'dredging speed', march: 'march speed',
 };
 
 /** Silhouette parts for the SVG portrait (until a painted PNG is dropped into public/sprites/heroes/<id>.png). */

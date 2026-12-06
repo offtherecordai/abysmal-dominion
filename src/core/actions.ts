@@ -13,7 +13,7 @@ import { PASS_TRACK, passLevel } from '../monetization/seasonPass';
 import { VIP_DAILY_LOGIN_POINTS, vipPerks } from '../monetization/vip';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
 import { fileReport } from './reports';
-import { NODE_RES, gatherRate, nodeById, nodeMarch, nodeTile } from './gather';
+import { NODE_NAME, NODE_RES, cutDredge, gatherRate, nodeById, nodeMarch, nodeTile, occupantAt } from './gather';
 import {
   addWounded, buildingCost, buildingTime, canAfford, covenantBonus, domeTier, gatherBonus, healCost, hospitalCap, level, marchTravel, maxTrainBatch, magmaCoreLevel, repairTime,
   researchBonus, researchCost, researchTime, shortfall, spend, staminaCap, trainCost, trainTime, troopTier,
@@ -361,7 +361,7 @@ export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: 
     travel = marchTravel(s, 20 + b.level * 6, squad, heroIds);
   } else {
     const t = tileById(s.world, target.id);
-    if (!t) return fail('Unknown tile');
+    if (!t) return fail('Unknown location');
     if (tileVeil(s, t) && t.kind !== 'home') return fail(VEIL_BOUNCE);
     const ok = canAttackTile(s.world, t);
     if (!ok.ok) return fail(ok.reason!);
@@ -379,22 +379,27 @@ export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: 
   return OK;
 }
 
-// ---------------- Gathering ----------------
-/** Seconds a fleet spends filling its holds at a node, and how much it brings home. */
+// ---------------- Dredging Strata Pockets (saves call them nodes) ----------------
+/** Seconds a squad spends dredging a pocket, and how much it brings home. */
 export function gatherPlan(s: GameState, nodeId: string, squad: Partial<Squad>, heroIds: string[]): { amount: number; seconds: number; travel: number } | null {
   const n = nodeById(s, nodeId), t = n && nodeTile(s, n);
   if (!n || !t) return null;
   const amount = Math.min(n.amount, Math.floor(squadCargo(squad)));
-  const rate = gatherRate(n.level) * (1 + gatherBonus(s, heroIds) / 100) * (isSurgeNode(s, n) ? 1 + SURGE_NODE.speedPct / 100 : 1);
+  const rate = gatherRate(n.level, n.kind) * (1 + gatherBonus(s, heroIds) / 100) * (isSurgeNode(s, n) ? 1 + SURGE_NODE.speedPct / 100 : 1);
   return { amount, seconds: Math.max(5, Math.ceil(amount / rate)), travel: marchTravel(s, travelSeconds(s.world, t), squad, heroIds) };
 }
-/** Send a fleet to a Kelp Grove, Gas Vent or Ore Vein. No battle and no Searchlight Charge; it returns by itself. */
+/**
+ * Send a squad to dredge a Strata Pocket. No Searchlight Charge; it sails home by itself when its holds are full.
+ * One occupant per pocket: never a second squad of yours, never onto a Covenant ally's pocket. A rival's pocket is
+ * contested when the squad arrives (core/tick.ts).
+ */
 export function sendGather(s: GameState, nodeId: string, squad: Squad, heroArg: HeroArg): ActionResult {
   const heroIds = heroList(heroArg);
   const n = nodeById(s, nodeId);
-  if (!n) return fail('That node is gone');
-  if (n.amount <= 0) return fail('This node is drained; it regrows soon');
-  if (nodeMarch(s, n)) return fail('Another of your fleets is already working this node');
+  if (!n) return fail('That Strata Pocket is gone');
+  if (n.amount <= 0) return fail('This Strata Pocket is drained; it refills soon');
+  if (nodeMarch(s, n)) return fail('One of your submarines already holds this Strata Pocket');
+  if (occupantAt(s, n)?.side === 'ally') return fail('Occupied by a Covenant ally');
   const chk = checkFleet(s, squad, heroIds);
   if (!chk.ok) return chk;
   const plan = gatherPlan(s, nodeId, squad, heroIds)!;
@@ -402,7 +407,8 @@ export function sendGather(s: GameState, nodeId: string, squad: Squad, heroArg: 
   const arriveAt = s.now + plan.travel * 1000, holdUntil = arriveAt + plan.seconds * 1000;
   const m = takeFleet(s, { type: 'node', id: nodeId }, squad, heroIds, { arriveAt, holdUntil, returnAt: holdUntil + plan.travel * 1000 });
   m.gather = { nodeId, res: NODE_RES[n.kind], amount: plan.amount };
-  log(s, `Gathering fleet sent: ${squadSize(squad)} troops for up to ${plan.amount.toLocaleString('en-US')} resources.`);
+  const rival = occupantAt(s, n);
+  log(s, rival ? `Contest launched on the ${NODE_NAME[n.kind]} held by [${rival.tag}] ${rival.name}: ${squadSize(squad)} submarines.` : `Dredging squad sent: ${squadSize(squad)} submarines for up to ${plan.amount.toLocaleString('en-US')} resources.`);
   return OK;
 }
 
@@ -414,8 +420,8 @@ export function canRecall(s: GameState, m: March): boolean {
 }
 /**
  * Turn a fleet round. Sailing out: it heads home from where it is, as long again as it has been out, with no
- * battle and no cargo. Gathering at a node: it leaves now with the share of the cargo already loaded, and the
- * rest stays in the node.
+ * battle and no cargo. Dredging a pocket: it leaves now with the share of the cargo already lifted, and the
+ * rest stays in the pocket.
  */
 export function recallMarch(s: GameState, id: string): ActionResult {
   const m = s.marches.find((x) => x.id === id);
@@ -435,15 +441,8 @@ export function recallMarch(s: GameState, id: string): ActionResult {
   }
   // A Guard Fleet on station simply sails home.
   if (m.guard) { const leg = Math.max(1000, m.arriveAt - m.departAt); m.holdUntil = undefined; m.returnAt = s.now + leg; log(s, 'Guard Fleet recalled: the dome it watched is no longer Guarded.'); return OK; }
-  const g = m.gather!, hold = m.holdUntil!;
-  const share = Math.min(1, Math.max(0, (s.now - m.arriveAt) / Math.max(1, hold - m.arriveAt)));
-  const keep = Math.floor(g.amount * share), n = nodeById(s, g.nodeId);
-  if (n) { n.amount = Math.min(n.max, n.amount + (g.amount - keep)); if (n.amount > 0) n.respawnAt = 0; }
-  g.amount = keep;
-  m.loot = m.loot?.map((l) => (l.type === 'resources' ? { ...l, bag: Object.fromEntries(Object.entries(l.bag).map(([k, v]) => [k, Math.floor((v ?? 0) * share)])) } : l));
-  const travel = m.returnAt - hold;
-  m.holdUntil = s.now; m.returnAt = s.now + travel;
-  log(s, `Gathering fleet recalled with ${keep.toLocaleString('en-US')} resources.`);
+  const keep = cutDredge(s, m, s.now);
+  log(s, `Dredging squad recalled with ${keep.toLocaleString('en-US')} resources.`);
   return OK;
 }
 

@@ -93,7 +93,7 @@ export const CATALOG: Sku[] = [
     description: 'Opens the second Depth Milestones track for good: Apex BioTags, a Gear Chest, Sortie Manuals and skill manuals at every milestone you clear, including the ones already behind you.',
     price: { kind: 'real', usd: 9.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'depthPass' }] },
   { sku: 'trench_strike_bundle', name: 'Trench Strike Bundle', category: 'featured', badge: 'SUB-LEVEL',
-    description: 'Squad upgrades for a stubborn boss node: Combat Manuals for hero levels, Sortie Manuals for Ultimates, Gear Blueprints and 300 Crystals.',
+    description: 'Squad upgrades for a stubborn boss stage: Combat Manuals for hero levels, Sortie Manuals for Ultimates, Gear Blueprints and 300 Crystals.',
     price: { kind: 'real', usd: 4.99 }, limit: { count: 2, window: 'weekly' },
     grants: [{ type: 'combatManuals', amount: 80 }, { type: 'expManuals', amount: 60 }, { type: 'blueprints', amount: 30 }, { type: 'crystals', amount: 300 }] },
 
@@ -135,7 +135,7 @@ export const CATALOG: Sku[] = [
     price: { kind: 'crystals', amount: 120 }, grants: [{ type: 'veil', tier: '2h', amount: 1 }] },
   { sku: 'veil_8h', name: '8-Hour Ghost Veil', category: 'veils', badge: '8H', description: 'Cover for a night at sea: your dome is hidden from raids and recon for 8 hours.',
     price: { kind: 'crystals', amount: 400 }, grants: [{ type: 'veil', tier: '8h', amount: 1 }] },
-  { sku: 'veil_24h', name: '24-Hour Ghost Veil', category: 'veils', badge: '24H', description: 'A full day under the veil. Hunt, gather and rally Krakens freely while it stands.',
+  { sku: 'veil_24h', name: '24-Hour Ghost Veil', category: 'veils', badge: '24H', description: 'A full day under the veil. Hunt, dredge and rally Krakens freely while it stands.',
     price: { kind: 'crystals', amount: 1000 }, grants: [{ type: 'veil', tier: '24h', amount: 1 }] },
   { sku: 'veil_3d', name: '3-Day Ghost Veil', category: 'veils', badge: '3D', description: 'Three days of protection for a long weekend away from the trench.',
     price: { kind: 'crystals', amount: 2500 }, grants: [{ type: 'veil', tier: '3d', amount: 1 }] },

@@ -12,7 +12,7 @@ import * as A from '../core/actions';
 import * as E from '../core/economy';
 import { fmtNum, fmtTime } from '../core/format';
 import { heroPower, isRecruited } from '../core/heroes';
-import { NODE_NAME, NODE_RES, gatherRate, nodeById, nodeMarch, nodeTile, type ResourceNode } from '../core/gather';
+import { NODE_NAME, NODE_RES, gatherRate, nodeById, nodeMarch, nodeTile, occupantAt, type ResourceNode } from '../core/gather';
 import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
 import { travelSeconds } from '../core/world';
@@ -77,7 +77,7 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
   let gather = '';
   if (o.node) {
     const plan = A.gatherPlan(s, o.node.id, q, heroes);
-    if (plan) gather = `<span><small>Haul</small><b>${fmtNum(plan.amount)} ${RESOURCES[NODE_RES[o.node.kind]].short}</b></span><span><small>At node</small><b>${fmtTime(plan.seconds)}</b></span>`;
+    if (plan) gather = `<span><small>Haul</small><b>${fmtNum(plan.amount)} ${RESOURCES[NODE_RES[o.node.kind]].short}</b></span><span><small>Dredging</small><b>${fmtTime(plan.seconds)}</b></span>`;
   }
   const fc = o.enemyPower != null && n > 0 ? forecast(A.fleetPower(s, q, heroes), o.enemyPower) : null;
   return `<div class="mc">
@@ -92,32 +92,58 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
     ${reason ? `<div class="reason">${esc(reason)}</div>` : ''}</div>`;
 }
 
-// ---------------- Resource nodes ----------------
+// ---------------- Strata Pockets (saves call them nodes) ----------------
+/** Live "Dredging lifted / hold · yield/hr" line, ticked by the map's animation loop (ui/seamap.ts cargoText). */
+const liveCargo = (from: number, perMs: number, total: number, now: number) => `<b class="crew-cargo" data-a="${from}" data-r="${perMs}" data-t="${total}">Dredging ${fmtNum(Math.floor(Math.max(0, Math.min(total, (now - from) * perMs))))} / ${fmtNum(total)} · ${fmtNum(Math.round(perMs * 3_600_000))}/hr</b>`;
+
 export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
-  const n = nodeById(s, id); if (!n) return '<div class="card"><p class="meta">That node has drifted out of range.</p></div>';
-  const t = nodeTile(s, n), res = NODE_RES[n.kind], m = nodeMarch(s, n);
+  const n = nodeById(s, id); if (!n) return '<div class="card"><p class="meta">That Strata Pocket has drifted out of range.</p></div>';
+  const t = nodeTile(s, n), res = NODE_RES[n.kind];
+  // Your squad bound for, anchored on, or just leaving this pocket.
+  const m = s.marches.find((x) => x.gather?.nodeId === n.id && x.returnAt > s.now) ?? s.marches.find((x) => x.target.type === 'node' && x.target.id === n.id && x.returnAt > s.now);
+  const occ = m && s.now >= m.arriveAt ? null : occupantAt(s, n);
   const pct = Math.round((n.amount / Math.max(1, n.max)) * 100), surge = isSurgeNode(s, n);
-  let status = '';
+  const rate = gatherRate(n.level, n.kind) * (1 + E.gatherBonus(s, fleetHeroes(s, ui.marchHeroes)) / 100) * (surge ? 1 + SURGE_NODE.speedPct / 100 : 1);
+  const tag = (x: string) => (x ? `[${esc(x)}] ` : '');
+  let action = '';
   if (m) {
-    const phase = s.now < m.arriveAt ? ['En route', m.arriveAt] : s.now < (m.holdUntil ?? m.arriveAt) ? ['Gathering', m.holdUntil!] : ['Returning', m.returnAt];
-    status = `<div class="nd-run"><div class="row"><b>${phase[0]}</b><span data-until="${phase[1]}">${fmtTime(((phase[1] as number) - s.now) / 1000)}</span></div>
-      <div class="fl-bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div><small>${fmtNum(m.gather?.amount ?? 0)} ${RESOURCES[res].short} in the holds · ${squadSize(m.squad)} subs</small></div>`;
+    const hold = m.holdUntil ?? m.arriveAt, anchored = !!m.gather && s.now >= m.arriveAt && s.now < hold;
+    const phase = s.now < m.arriveAt ? (occ?.side === 'rival' ? 'Contest en route' : 'En route') : anchored ? 'Dredging' : 'Returning';
+    const until = s.now < m.arriveAt ? m.arriveAt : anchored ? hold : m.returnAt;
+    const cargo = anchored && m.gather ? liveCargo(m.arriveAt, m.gather.amount / Math.max(1, hold - m.arriveAt), m.gather.amount, s.now) : `<b>${fmtNum(m.gather?.amount ?? 0)} ${RESOURCES[res].short} in the holds</b>`;
+    action = `<div class="nd-run s-you"><div class="row"><span class="nd-owner"><i class="nd-dot"></i>${tag(s.covenant?.id ? s.covenant.tag : '')}${esc(s.commander)} · ${phase}</span><span data-until="${until}">${fmtTime((until - s.now) / 1000)}</span></div>
+      <div class="fl-bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div><small>${cargo} · ${fmtNum(squadSize(m.squad))} submarines</small>
+      ${A.canRecall(s, m) ? `<button class="btn nd-recall" data-act="recall" data-v="${esc(m.id)}">Recall Sub</button>` : ''}
+      <p class="meta">One squad per Strata Pocket: this one is yours${anchored ? '' : ' while your squad holds the course'}.</p></div>`;
+  } else if (occ?.side === 'ally') {
+    action = `<div class="nd-run s-ally"><div class="row"><span class="nd-owner"><i class="nd-dot"></i>${tag(occ.tag)}${esc(occ.name)}</span><span>⚔ ${fmtNum(occ.power)}</span></div>
+      <small>${liveCargo(occ.from, occ.rate / 1000, Math.min(n.amount, Math.floor(squadCargo(occ.squad))), s.now)}</small>
+      <button class="btn nd-blocked" disabled>Occupied by Covenant ally</button>
+      <p class="meta">A member of your Covenant is dredging here. It frees up when they lift anchor <b data-until="${occ.until}">${fmtTime((occ.until - s.now) / 1000)}</b>.</p></div>`;
+  } else if (occ) {
+    action = `<div class="nd-run s-rival"><div class="row"><span class="nd-owner"><i class="nd-dot"></i>${tag(occ.tag)}${esc(occ.name)} · Rival occupant</span><span>⚔ ${fmtNum(occ.power)}</span></div>
+      <small>${liveCargo(occ.from, occ.rate / 1000, Math.min(n.amount, Math.floor(squadCargo(occ.squad))), s.now)}</small>
+      <p class="meta">Contest the pocket: your squad fights theirs when it arrives. Win and they retreat with their cargo while you take over; lose and your squad sails home empty.</p></div>
+      ${n.amount > 0 ? marchComposer(s, ui, { act: 'gather', target: n.id, travel: t ? travelSeconds(s.world, t) : 0, label: 'Contest / Attack', node: n, enemyPower: occ.power }) : ''}`;
+  } else if (n.amount > 0) {
+    action = marchComposer(s, ui, { act: 'gather', target: n.id, travel: t ? travelSeconds(s.world, t) : 0, label: 'Dredge', node: n });
   }
   return `<div class="nd k-${n.kind}">
-    <div class="nd-head"><span class="nd-art">${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}</span><div class="grow"><h3>${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)}${surge ? ` · +${SURGE_NODE.yieldPct}% yield` : ''} · ${fmtNum(Math.round(gatherRate(n.level) * (1 + E.gatherBonus(s, fleetHeroes(s, ui.marchHeroes)) / 100) * (surge ? 1 + SURGE_NODE.speedPct / 100 : 1) * 60))}/min</div></div></div>
-    <div class="nd-fill"><div class="row"><span>${n.amount > 0 ? 'Reserves' : `Regrows in <b data-until="${n.respawnAt}">${fmtTime((n.respawnAt - s.now) / 1000)}</b>`}</span><b>${fmtNum(n.amount)} / ${fmtNum(n.max)}</b></div><div class="fl-bar"><div style="width:${pct}%"></div></div></div>
-    <p class="meta">No battle and no Searchlight Charge. Divers carry the most cargo; Deep Harvest doctrine, Dredge Hydraulics and hero gathering skills speed it up.${n.kind === 'ore' && n.level >= 4 ? ' Lv 4+ veins also yield Abyssal Alloy.' : ''}</p>
-    ${status || (n.amount > 0 ? marchComposer(s, ui, { act: 'gather', target: n.id, travel: t ? travelSeconds(s.world, t) : 0, label: 'Gather', node: n }) : '')}</div>`;
+    <div class="nd-head"><span class="nd-art">${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}</span><div class="grow"><h3>${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)}${surge ? ` · +${SURGE_NODE.yieldPct}% yield` : ''} · ${fmtNum(Math.round(rate * 3600))}/hr</div></div></div>
+    <div class="nd-fill"><div class="row"><span>${n.amount > 0 ? 'Reserves' : `Refills in <b data-until="${n.respawnAt}">${fmtTime((n.respawnAt - s.now) / 1000)}</b>`}</span><b>${fmtNum(n.amount)} / ${fmtNum(n.max)}</b></div><div class="fl-bar"><div style="width:${pct}%"></div></div></div>
+    <p class="meta">No Searchlight Charge. Divers carry the most cargo; Deep Harvest doctrine, Dredge Hydraulics and hero dredging skills speed it up.${n.kind === 'ore' && n.level >= 4 ? ' Lv 4+ Ore Strata Pockets also yield Abyssal Alloy.' : ''}</p>
+    ${action}</div>`;
 }
 
-/** The Gather panel: every node, nearest first, with what is being worked. */
+/** The Strata Pockets panel: every pocket, nearest first, with who holds it. */
 export function nodeList(s: GameState): string {
   const nodes = [...(s.gather?.nodes ?? [])].map((n) => ({ n, d: (() => { const t = nodeTile(s, n); return t ? travelSeconds(s.world, t) : 0; })() })).sort((a, b) => a.d - b.d);
   return `<div class="nl">${nodes.map(({ n, d }) => {
-    const m = nodeMarch(s, n);
+    const m = nodeMarch(s, n), occ = m ? null : occupantAt(s, n);
+    const tag = m ? '<span class="nl-tag s-you">Dredging</span>' : occ?.side === 'ally' ? '<span class="nl-tag s-ally">Covenant ally</span>' : occ ? `<span class="nl-tag s-rival">[${esc(occ.tag)}] Occupied</span>` : '';
     return `<button class="nl-row k-${n.kind}${n.amount <= 0 ? ' drained' : ''}" data-act="locatenode" data-v="${n.id}"><span class="nl-art">${nodeSvg(n.kind)}</span>
       <span class="grow"><b>Lv ${n.level} ${esc(NODE_NAME[n.kind])}</b><small>${n.amount > 0 ? `${fmtNum(n.amount)} ${RESOURCES[NODE_RES[n.kind]].short}` : 'Drained'} · ${fmtTime(E.marchTravel(s, d))} away</small></span>
-      ${m ? '<span class="nl-tag">Working</span>' : ''}</button>`;
+      ${tag}</button>`;
   }).join('')}</div>`;
 }
 

@@ -526,7 +526,7 @@ async function launch(target: { type: 'monster' | 'tile'; id: string }, shatter 
   const rally = target.type === 'monster' && SEA_MONSTERS.find((b) => b.id === target.id.split(':')[0])?.rally;
   const r = await exec('march', target.type, target.id, ...fleetArgs(), shatter);
   if (veilAsk(r, 'attacktile', target.id)) return;
-  result(r, rally ? '📯 Rally gathering: members have 5 minutes to join' : 'Fleet launched');
+  result(r, rally ? '📯 Rally mustering: members have 5 minutes to join' : 'Fleet launched');
   if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; }
 }
 /**
@@ -593,8 +593,11 @@ function showBattle(r: CombatReport, next?: () => void) {
 let battleLoading = false;
 /** The fleet behind a fresh hunt report, still at (or just leaving) the monster it reached. */
 function huntMarch(r: CombatReport) {
+  if (state.now - r.at > 15_000) return undefined;
+  // A Strata Pocket contest your squad started on arrival (a rival reaching your pocket opens the battle view directly).
+  if (r.kind === 'contest' && r.title.startsWith('Pocket Contest')) return state.marches.find((m) => m.target.type === 'node' && Math.abs(m.arriveAt - r.at) < 5_000);
   const id = r.scene?.monster;
-  if (!id || (r.kind !== 'hunt' && r.kind !== 'rally') || state.now - r.at > 15_000) return undefined;
+  if (!id || (r.kind !== 'hunt' && r.kind !== 'rally')) return undefined;
   return state.marches.find((m) => m.target.type === 'monster' && m.target.id === id && Math.abs(m.arriveAt - r.at) < 5_000);
 }
 /**
@@ -608,8 +611,9 @@ function huntOnMap(r: CombatReport): boolean {
   const end = b.rounds[b.rounds.length - 1];
   const dealt = (sum(b.defenderStart) - sum(end?.defenderLeft ?? b.defenderStart)) * 100, taken = (sum(b.attackerStart) - sum(end?.attackerLeft ?? b.attackerStart)) * 100;
   battleLoading = true;
-  const ok = M.mapEncounter(state, m, { won: r.won, dealt: Math.max(100, dealt * 0.25), taken: Math.max(100, taken * 0.25) }, () => { battleLoading = false; showBattle(r); });
+  const ok = M.mapEncounter(state, m, { won: r.won, dealt: Math.max(100, dealt * 0.25), taken: Math.max(100, taken * 0.25), label: r.scene?.name }, () => { battleLoading = false; showBattle(r); });
   if (!ok) battleLoading = false;
+  else if (r.kind === 'contest') render(); // put the rival's submarine back on its berth for the clash
   return ok;
 }
 function nextQueuedBattle() {
@@ -998,7 +1002,7 @@ async function handleClick(ev: MouseEvent) {
     case 'locatenode': ui.mapPanel = null; ui.selectedTile = `node:${v}`; withSea((M) => M.locateNode(state, v)); break;
     case 'locatemonster': ui.mapPanel = null; ui.selectedTile = `monster:${v}`; withSea((M) => { ui.selectedTile = M.locateMonster(state, v) ?? `monster:${v}`; }); break;
     case 'recall': result(await exec('recall', v), '⟲ Fleet recalled'); break;
-    case 'gather': { const r = await exec('gather', v, ...fleetArgs()); result(r, '⛏ Gathering fleet sent'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
+    case 'gather': { const r = await exec('gather', v, ...fleetArgs()); result(r, '⛏ Dredging squad sent'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
     case 'herogrid': ui.heroDetail = false; break;
     case 'gearunequip': result(await exec('gearunequip', v, el.dataset.slot), 'Moved to the Armory'); break;
     case 'gearequip': { const r = await exec('gearequip', v, el.dataset.item); result(r, 'Equipped'); if (r.ok) ui.modal = null; break; }

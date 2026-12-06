@@ -4,9 +4,14 @@
  */
 import { DOCTRINES, FOUNDED_COLOR } from '../data/covenant';
 
-export type NodeKind = 'kelp' | 'gas' | 'ore';
+export type NodeKind = 'kelp' | 'gas' | 'ore' | 'alloy';
+/** A Strata Pocket on the Trench Map (saves call them nodes). `tileId`: the trench cell it sits beside. */
 export interface ResourceNode { id: string; kind: NodeKind; level: number; tileId: string; amount: number; max: number; respawnAt: number }
-export interface GatherState { nodes: ResourceNode[]; /** Layout version: nodes are re-seeded by depth ring when it changes. */ v?: number }
+export interface GatherState {
+  nodes: ResourceNode[]; /** Layout version: pockets are re-seeded by depth ring when it changes. */ v?: number;
+  /** Per pocket: the occupant window (slot number) that is over early: driven off by your fleet, or already contested. */
+  cleared?: Record<string, number>;
+}
 export const newGather = (): GatherState => ({ nodes: [] });
 
 export interface CovenantState {

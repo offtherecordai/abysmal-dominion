@@ -14,7 +14,7 @@ import { systems, VAULT_PADS, type VaultState } from './state';
 export type VaultBuff = 'production' | 'repair' | 'hullguardHp' | 'attack' | 'defense' | 'march' | 'gather';
 export const BUFF_TEXT: Record<VaultBuff, string> = {
   production: 'Magma Core Output', repair: 'Submarine Drydock Repair Speed', hullguardHp: 'Hullguard Hull HP', attack: 'All Crew Attack',
-  defense: 'All Crew Defense', march: 'Submarine Cruise Speed', gather: 'Harvesting Yield',
+  defense: 'All Crew Defense', march: 'Submarine Cruise Speed', gather: 'Dredging Yield',
 };
 export type VaultKind = 'trophy' | 'coral' | 'monument';
 export interface VaultItem {
