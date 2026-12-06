@@ -14,14 +14,14 @@ import type { Tab, UiState } from './types';
 
 export const grantLabel = (g: Grant): string => {
   switch (g.type) {
-    case 'gems': return `${CRY}${fmtNum(g.amount)} Crystals`;
+    case 'crystals': return `${CRY}${fmtNum(g.amount)} Crystals`;
     case 'batteryPacks': return `🔋 ${g.amount} Heavy Battery Pack${g.amount > 1 ? 's' : ''}`;
     case 'batteryCells': return `🔋 ${g.amount} Small Battery Cell${g.amount > 1 ? 's' : ''}`;
     case 'resources': return RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`).join(' · ');
-    case 'speedupMinutes': return `${fmtTime(g.amount * 60)} speed-ups`;
+    case 'acceleratorMinutes': return `${fmtTime(g.amount * 60)} Hydro-Accelerators`;
     case 'silverKeys': return `${g.amount} Silver Key${g.amount > 1 ? 's' : ''}`;
     case 'goldKeys': return `${g.amount} Gold Key${g.amount > 1 ? 's' : ''}`;
-    case 'heroShards': return `${g.amount} ${g.heroId === 'universal' ? 'universal' : HERO_BY_ID[g.heroId].name.split(' ')[0]} shards`;
+    case 'bioSignatures': return `${g.amount} ${g.heroId === 'universal' ? 'universal' : HERO_BY_ID[g.heroId].name.split(' ')[0]} Bio-Signatures`;
     case 'heroUnlock': return `${HERO_BY_ID[g.heroId].rarity.toUpperCase()} hero ${HERO_BY_ID[g.heroId].name}`;
     case 'gear': return `${GEAR_TIERS[gearTier(g.level) - 1].name} ${GEAR_DEFS[g.slot].label} +${g.level}${g.stars ? ` ${g.stars}★` : ''}`;
     case 'stamina': return `${g.amount} Searchlight Charge`;
@@ -58,8 +58,8 @@ export function queueBox(s: GameState, q: QueueItem, label: string) {
     <div class="bar"><div data-bar="${q.startAt},${q.endAt}" style="width:${total > 0 ? Math.min(100, ((total - left) / total) * 100) : 100}%"></div></div>
     <div class="acts">${free ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free finish</button>` : ''}
       ${q.kind !== 'train' && inCovenant(s) && !q.helpRequested ? `<button class="btn sm ally" data-act="help" data-v="${q.id}">🤝 Help</button>` : q.helpRequested ? `<span class="meta">🤝 ${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>` : ''}
-      <button class="btn sm ghost" data-act="speedup" data-v="${q.id}" data-min="60" ${s.speedupMinutes ? '' : 'disabled'}>-1h</button>
-      <button class="btn sm" data-act="gemfinish" data-v="${q.id}"><i class="cry" aria-hidden="true"></i> ${A.gemsToFinish(left / 1000)}</button></div></div>`;
+      <button class="btn sm ghost" data-act="accelerator" data-v="${q.id}" data-min="60" ${s.acceleratorMinutes ? '' : 'disabled'}>-1h</button>
+      <button class="btn sm" data-act="gemfinish" data-v="${q.id}"><i class="cry" aria-hidden="true"></i> ${A.crystalsToFinish(left / 1000)}</button></div></div>`;
 }
 
 /** Busy / total across builders, the Archive, the Drydock, the Medbay and march queues. */

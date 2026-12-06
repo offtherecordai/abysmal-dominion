@@ -4,7 +4,7 @@ import type { Grant } from '../monetization/catalog';
 import type { BattleReport } from './combat';
 import { uid, type GameState } from './state';
 
-export type ReportKind = 'hunt' | 'rally' | 'assault' | 'intel' | 'sublevel' | 'raid' | 'bounty' | 'arena' | 'gather' | 'defense';
+export type ReportKind = 'hunt' | 'rally' | 'assault' | 'intel' | 'sublevel' | 'raid' | 'bounty' | 'crucible' | 'gather' | 'defense';
 
 /** How the battle scene stages a fight: each encounter type has its own pacing, layout and effects. */
 export type BattleMode = 'hunt' | 'siege' | 'boss' | 'sublevel' | 'beacon';

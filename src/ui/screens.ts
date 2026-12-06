@@ -18,7 +18,7 @@ import { heroesScreen } from './heroui';
 import { marchComposer } from './command';
 import { covenantScreen } from './expcov';
 import { sublevelScreen } from './sublevel';
-import * as Ar from '../core/ops/arena';
+import * as Ar from '../core/ops/crucible';
 import * as V from '../core/pvp';
 import * as G from '../core/veil';
 import { veilRivalRow, veilStatus, veilTimer } from './veil';
@@ -117,27 +117,27 @@ export function beaconModal(s: GameState, ui: UiState) {
 }
 
 // ---------------- Covenant & leaderboards ----------------
-/** Leaderboards and the Arena: two cards, shown under the Covenant hub's Rankings and Arena tabs. */
-function rankingsHtml(s: GameState, ui: UiState): { board: string; arena: string } {
-  const you = { power: A.totalPower(s), obelisk: E.obeliskLevel(s), arena: s.arena.rating };
+/** Leaderboards and the Crucible: two cards, shown under the Covenant hub's Rankings and Crucible tabs. */
+function rankingsHtml(s: GameState, ui: UiState): { board: string; crucible: string } {
+  const you = { power: A.totalPower(s), magmacore: E.magmaCoreLevel(s), crucible: s.crucible.rating };
   const lb = leaderboard(s, ui.board, you);
-  const fmtV = (v: number) => (ui.board === 'obelisk' ? `Lv ${v}` : fmtNum(v));
+  const fmtV = (v: number) => (ui.board === 'magmacore' ? `Lv ${v}` : fmtNum(v));
   const rows = lb.rows.slice(0, 10).concat(lb.yourRank > 10 ? [lb.rows[lb.yourRank - 1]] : []);
   const live = ui.net?.boards[ui.board];
   const liveTable = live ? `<table class="board">${live.rows.slice(0, 10).concat(live.you && live.you.rank > 10 ? [live.you] : []).map((r) => `<tr class="${r.you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td></td><td>${fmtV(r.value)}</td></tr>`).join('') || '<tr><td class="meta">No ranked players yet</td></tr>'}</table>
       <div class="meta mt">Live server ranking${live.you ? ` · your rank <b>#${live.you.rank}</b>` : ''}</div>` : '';
   return { board: `<div class="card"><h3>Leaderboards</h3>
-      <div class="store-cats">${(['power', 'obelisk', 'arena'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'active' : ''}">${b === 'power' ? 'Global Power' : b === 'obelisk' ? 'Magma Core Level' : 'Arena Rating'}</button>`).join('')}</div>
+      <div class="store-cats">${(['power', 'magmacore', 'crucible'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'active' : ''}">${b === 'power' ? 'Global Power' : b === 'magmacore' ? 'Magma Core Level' : 'Crucible Rating'}</button>`).join('')}</div>
       ${liveTable || `<table class="board">${rows.map((r) => `<tr class="${(r as { you?: boolean }).you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}</td><td>${r.covenant ? `[${r.covenant}]` : ''}</td><td>${fmtV(r.value)}</td></tr>`).join('')}</table>
       <div class="meta mt">Your rank: <b>#${lb.yourRank}</b>${lb.nextGap ? ` · ${fmtV(lb.nextGap)} more to pass #${lb.yourRank - 1}` : ''}</div>`}</div>`,
-    arena: `<div class="card"><h3>Abyssal Arena · ${Ar.attemptsLeft(s)} challenge${Ar.attemptsLeft(s) === 1 ? '' : 's'} left</h3><p class="meta">${esc(Ar.TIERS[Ar.tierOf(s.arena.rating)].name)} · rating ${fmtNum(s.arena.rating)}. Ranked 5v5 hero duels against other commanders' defense squads, in Trench Ops.</p>
-      <button class="btn glow sm" data-act="goarena">Open the Arena</button>
+    crucible: `<div class="card"><h3>Abyssal Crucible · ${Ar.attemptsLeft(s)} challenge${Ar.attemptsLeft(s) === 1 ? '' : 's'} left</h3><p class="meta">${esc(Ar.TIERS[Ar.tierOf(s.crucible.rating)].name)} · rating ${fmtNum(s.crucible.rating)}. Ranked 5v5 hero duels against other commanders' defense squads, in Trench Ops.</p>
+      <button class="btn glow sm" data-act="gocrucible">Open the Crucible</button>
       ${reportCard(s)}</div>` };
 }
 export function covenantView(s: GameState, ui: UiState): string {
   const r = rankingsHtml(s, ui);
-  if (ui.net) return pane(ui, 'Covenant & Rankings', '', `${realCovenantPanel(s, ui)}<div class="two-col"><div>${r.board}</div><div>${r.arena}</div></div>`);
-  return covenantScreen(s, ui, r.board, r.arena);
+  if (ui.net) return pane(ui, 'Covenant & Rankings', '', `${realCovenantPanel(s, ui)}<div class="two-col"><div>${r.board}</div><div>${r.crucible}</div></div>`);
+  return covenantScreen(s, ui, r.board, r.crucible);
 }
 
 /** Server mode: your real Covenant (or the list to join / found one) and chat. */
@@ -148,14 +148,14 @@ function realCovenantPanel(s: GameState, ui: UiState): string {
   else if (a.mine) {
     const m = a.mine;
     left = `<div class="card"><h3>[${esc(m.tag)}] ${esc(m.name)} · ${m.members}/${m.max}</h3>${m.description ? `<p class="meta">${esc(m.description)}</p>` : ''}
-      <table class="board">${m.roster.map((r) => `<tr class="${r.you ? 'you' : ''}"><td>${r.role === 'leader' ? crownIcon : r.role === 'officer' ? '★' : ''}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td>Lv ${r.obelisk}</td><td>${fmtNum(r.power)}</td></tr>`).join('')}</table>
+      <table class="board">${m.roster.map((r) => `<tr class="${r.you ? 'you' : ''}"><td>${r.role === 'leader' ? crownIcon : r.role === 'officer' ? '★' : ''}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td>Lv ${r.magmacore}</td><td>${fmtNum(r.power)}</td></tr>`).join('')}</table>
       <p class="meta mt">Covenant members can't raid each other. Help timers still come from your crew.</p>
       <button class="btn sm ghost mt" data-act="netcovleave">Leave Covenant</button></div>`;
   } else {
     left = `<div class="card"><h3>Join a Covenant</h3>${a.open.map((g) => `<div class="quest"><div class="grow"><b>[${esc(g.tag)}] ${esc(g.name)}</b> <span class="meta">${g.members}/${g.max} members</span>${g.description ? `<div class="meta">${esc(g.description)}</div>` : ''}</div><button class="btn sm" data-act="netcovjoin" data-v="${g.id}">Join</button></div>`).join('') || '<p class="meta">No open Covenants yet: found the first one!</p>'}
       <h3 class="mt">Found a Covenant · 500 <i class="cry" aria-hidden="true"></i></h3>
       <div class="row-flex"><input class="txt grow" data-input="f-covname" maxlength="24" placeholder="Covenant name" value="${esc(ui.forms.covName)}"><input class="txt" style="width:80px" data-input="f-covtag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.covTag)}"></div>
-      <button class="btn mt" data-act="netcovcreate" ${s.gems < 500 ? 'disabled' : ''}>Found Covenant</button></div>`;
+      <button class="btn mt" data-act="netcovcreate" ${s.crystals < 500 ? 'disabled' : ''}>Found Covenant</button></div>`;
   }
   const c = net.chat;
   const canCovenant = !!a?.mine;
@@ -163,10 +163,10 @@ function realCovenantPanel(s: GameState, ui: UiState): string {
   const sysMsgs = s.log.slice(0, 40).map((l) => `<div class="chat-msg sys"><div class="chat-head"><b>SYSTEM</b> <span class="meta">${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div><div>${withItemIcons(linkCoords(l.text))}</div></div>`).join('');
   const msgs = c.messages.map((m) => `<div class="chat-msg ${m.you ? 'you' : ''}"><div class="chat-head"><b>${esc(m.name)}</b>${m.tag ? ` <span class="meta">[${esc(m.tag)}]</span>` : ''} <span class="meta">${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
       ${m.you ? '' : `<span class="grow"></span><button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block">🚫</button>`}</div><div class="chat-text">${withItemIcons(linkCoords(m.text))}</div></div>`).join('') || '<p class="meta">No messages yet. Say hello!</p>';
-  const chat = `<div class="card chat"><h3>Chat</h3><div class="store-cats"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'active' : ''}">WORLD</button><button data-act="chatchan" data-v="alliance" class="${c.channel === 'alliance' ? 'active' : ''}" ${canCovenant ? '' : 'disabled'}>COVENANT</button><button data-act="chatchan" data-v="system" class="${c.channel === 'system' ? 'active' : ''}">SYSTEM</button></div>
+  const chat = `<div class="card chat"><h3>Chat</h3><div class="store-cats"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'active' : ''}">WORLD</button><button data-act="chatchan" data-v="pact" class="${c.channel === 'pact' ? 'active' : ''}" ${canCovenant ? '' : 'disabled'}>COVENANT</button><button data-act="chatchan" data-v="system" class="${c.channel === 'system' ? 'active' : ''}">SYSTEM</button></div>
     <div class="chat-log">${c.channel === 'system' ? sysMsgs : msgs}</div>
     ${c.channel === 'system' ? '<p class="meta mt">System dispatches from your dome. Read only.</p>' : `<div class="row-flex mt"><input class="txt grow" data-input="f-chat" maxlength="200" placeholder="Message (be kind — reports are reviewed)" value="${esc(ui.forms.chat)}"><button class="btn sm" data-act="chatsend">Send</button></div>`}</div>`;
-  return `<p class="sub">Playing online as <b>${esc(s.commander)}</b>${s.alliance ? ` · [${esc(s.alliance.tag)}] ${esc(s.alliance.name)}` : ''} · change your name in ⚙ Settings.</p><div class="two-col">${left}${chat}</div>`;
+  return `<p class="sub">Playing online as <b>${esc(s.commander)}</b>${s.pact ? ` · [${esc(s.pact.tag)}] ${esc(s.pact.name)}` : ''} · change your name in ⚙ Settings.</p><div class="two-col">${left}${chat}</div>`;
 }
 
 
@@ -185,14 +185,14 @@ export function raidsView(s: GameState, ui: UiState): string {
   const list = targets.map((t) => {
     const sc = V.isScouted(s, t.id);
     const ep = armyPower(t.squad, t.defense);
-    return `<button class="hero-card target ${sel?.id === t.id ? 'sel' : ''}" data-act="seltarget" data-v="${t.id}"><div class="tgt-dome t${Math.min(5, Math.ceil(t.obelisk / 5.5))}"></div>
-      <div class="grow"><b>${esc(t.name)}</b> <span class="meta">[${t.covenant}]</span>${Wd.isRogue(s, t.name) ? `<span class="rogue-tag">${predatorIcon}Rogue</span>` : ''}<div class="meta">Magma Core Lv ${t.obelisk} · ${fmtTime(E.marchTravel(s, V.raidTravelSeconds(s, t)))} away</div>
+    return `<button class="hero-card target ${sel?.id === t.id ? 'sel' : ''}" data-act="seltarget" data-v="${t.id}"><div class="tgt-dome t${Math.min(5, Math.ceil(t.magmacore / 5.5))}"></div>
+      <div class="grow"><b>${esc(t.name)}</b> <span class="meta">[${t.covenant}]</span>${Wd.isRogue(s, t.name) ? `<span class="rogue-tag">${predatorIcon}Rogue</span>` : ''}<div class="meta">Magma Core Lv ${t.magmacore} · ${fmtTime(E.marchTravel(s, V.raidTravelSeconds(s, t)))} away</div>
       <div class="meta">${t.veiled ? `<span class="gv-tag">${veilIcon()}Ghost Veil · ${veilTimer(s, t.veilUntil)}</span>` : sc ? `⚔ ${fmtNum(ep)} · loot ~${fmtNum(RESOURCE_IDS.reduce((a, r) => a + (t.loot[r] ?? 0), 0) * V.RAID_LOOT_PCT * 2)}` : '❔ Unscouted'}</div></div></button>`;
   }).join('') || '<p class="meta">No commanders in range.</p>';
   let detail = '<div class="card"><h3>Pick a target</h3><p class="meta">Scout first: raiding blind is how armies die.</p></div>';
   if (sel) {
     const sc = V.isScouted(s, sel.id);
-    detail = `<div class="card"><h3>${esc(sel.name)} [${sel.covenant}]</h3><dl class="kv"><dt>Magma Core</dt><dd>Lv ${sel.obelisk} · ${esc(domeName(sel.obelisk))}</dd>
+    detail = `<div class="card"><h3>${esc(sel.name)} [${sel.covenant}]</h3><dl class="kv"><dt>Magma Core</dt><dd>Lv ${sel.magmacore} · ${esc(domeName(sel.magmacore))}</dd>
       <dt>Commander power</dt><dd>${fmtNum(sel.power)}</dd>
       ${Wd.isBullying(A.totalPower(s), sel.power) ? `<dt>Far weaker dome</dt><dd class="wd-weak">Plunder cut to ${Math.round(Wd.lootScale(A.totalPower(s), sel.power) * 100)}% · counts toward ${Wd.PREDATOR_TITLE}</dd>` : ''}
       ${sc ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${sel.squad[c]} ${c}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(armyPower(sel.squad, sel.defense))}</dd>
@@ -212,8 +212,8 @@ export function raidsView(s: GameState, ui: UiState): string {
 function realRaidPanel(s: GameState, ui: UiState): { list: string; detail: string | null } {
   const net = ui.net!;
   const items = net.targets == null ? '<p class="meta">Searching the trench…</p>'
-    : net.targets.map((t) => `<button class="hero-card target ${ui.selectedTarget === 'real:' + t.id ? 'sel' : ''}" data-act="seltarget" data-v="real:${t.id}"><div class="tgt-dome t${Math.min(5, Math.ceil(t.obelisk / 5.5))}"></div>
-      <div class="grow"><b>${esc(t.name)}</b> ${t.alliance ? `<span class="meta">[${esc(t.alliance)}]</span>` : ''}<div class="meta">Magma Core Lv ${t.obelisk} · ⚔ ${fmtNum(t.power)} · ${fmtTime(t.travelSec)} away</div>
+    : net.targets.map((t) => `<button class="hero-card target ${ui.selectedTarget === 'real:' + t.id ? 'sel' : ''}" data-act="seltarget" data-v="real:${t.id}"><div class="tgt-dome t${Math.min(5, Math.ceil(t.magmacore / 5.5))}"></div>
+      <div class="grow"><b>${esc(t.name)}</b> ${t.pact ? `<span class="meta">[${esc(t.pact)}]</span>` : ''}<div class="meta">Magma Core Lv ${t.magmacore} · ⚔ ${fmtNum(t.power)} · ${fmtTime(t.travelSec)} away</div>
       <div class="meta">${t.protected ? `<span class="gv-tag">${veilIcon()}Ghost Veil${t.veilUntil ? ` · ${veilTimer(s, t.veilUntil)}` : ''}</span>` : !t.inRange ? 'Out of range (±5 Magma Core levels)' : net.intel[t.id] ? `Scouted · defense ${fmtNum(net.intel[t.id].defensePower)}` : '❔ Unscouted'}</div></div></button>`).join('') || '<p class="meta">No other players yet — invite friends to the trench!</p>';
   const list = `<div class="card"><h3>Real commanders <button class="btn sm ghost" data-act="refreshtargets" style="float:right">↻</button></h3><div class="hero-list">${items}</div></div>`;
   const id = ui.selectedTarget?.startsWith('real:') ? ui.selectedTarget.slice(5) : null;
@@ -221,8 +221,8 @@ function realRaidPanel(s: GameState, ui: UiState): { list: string; detail: strin
   if (!t) return { list, detail: null };
   const intel = net.intel[t.id];
   const blocked = t.protected ? G.VEIL_BOUNCE : !t.inRange ? 'Target is out of range' : undefined;
-  const detail = `<div class="card"><h3>${esc(t.name)}${t.alliance ? ` [${esc(t.alliance)}]` : ''} <span class="pill net online" style="font-size:11px">Player</span></h3><dl class="kv">
-      <dt>Magma Core</dt><dd>Lv ${t.obelisk} · ${esc(domeName(t.obelisk))}</dd><dt>Commander power</dt><dd>${fmtNum(t.power)}</dd><dt>Travel</dt><dd>${fmtTime(t.travelSec)} — they will see you coming</dd>
+  const detail = `<div class="card"><h3>${esc(t.name)}${t.pact ? ` [${esc(t.pact)}]` : ''} <span class="pill net online" style="font-size:11px">Player</span></h3><dl class="kv">
+      <dt>Magma Core</dt><dd>Lv ${t.magmacore} · ${esc(domeName(t.magmacore))}</dd><dt>Commander power</dt><dd>${fmtNum(t.power)}</dd><dt>Travel</dt><dd>${fmtTime(t.travelSec)} — they will see you coming</dd>
       ${intel ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${fmtNum(intel.troops[c] ?? 0)} ${TROOPS[c].name}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(intel.defensePower)}</dd>
         ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum(intel.lootable[r] ?? 0)}</dd>`).join('')}` : '<dt>Garrison</dt><dd>Unknown — scout first</dd>'}</dl>
       <div class="row-flex mt">${costHtml(s, V.scoutCost(s))}<button class="btn sm ghost" data-act="scoutreal" data-v="${t.id}" ${t.inRange && !t.protected ? '' : 'disabled'}>📡 Scout</button></div>${t.protected ? veilRivalRow(s, t.veilUntil ?? 0) : ''}</div>

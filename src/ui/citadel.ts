@@ -6,7 +6,7 @@
 import { nameplateHtml } from './profile';
 import * as A from '../core/actions';
 import {
-  BATTLE_DURATION, BATTLE_NAME, BATTLE_PERIOD, CITADEL_NAME, LORD_SHARE, LORD_TITLE, MUSTER, RANK_REWARDS, STAGING_COST_GEMS, TRIBUTE,
+  BATTLE_DURATION, BATTLE_NAME, BATTLE_PERIOD, CITADEL_NAME, LORD_SHARE, LORD_TITLE, MUSTER, RANK_REWARDS, STAGING_COST_CRYSTALS, TRIBUTE,
   citadelGate, citadelStatus, citadelTile, contender, stagingSpot, standings, teleportCheck, tributeReady,
   RELAY_NAMES, SPOILS_CHEST, SPOILS_PER_REIGN, UNCONTESTED_WIN, BEAM_PCT, decreeToday, hostileTowers, towerGarrison,
   TELEPORT_ITEMS, fleetsOut, isStagingJump, landingCheck, teleportCount, type TeleportKind,
@@ -42,7 +42,7 @@ function buffRows(s: GameState): string {
     <div class="ct-buff"><span class="grow"><b>Citadel Perks</b><small>The whole reigning Covenant: +${COVENANT_PERKS.attack}% fleet attack · +${COVENANT_PERKS.hp}% hull HP · +${COVENANT_PERKS.march}% march speed · +${COVENANT_PERKS.gather}% gathering</small></span>${who}</div>
     <div class="ct-buff"><span class="grow"><b>Citadel Vents</b><small>The Covenant holding the Citadel draws ${income}</small></span>${holder}</div>`;
 }
-const grantText = (gs: Grant[]) => gs.map((g) => (g.type === 'gems' ? `${g.amount} Crystals` : g.type === 'silverKeys' ? `${g.amount} Silver Key${g.amount === 1 ? '' : 's'}` : g.type === 'speedupMinutes' ? `${g.amount >= 120 ? `${g.amount / 60}h` : `${g.amount}m`} speedups`
+const grantText = (gs: Grant[]) => gs.map((g) => (g.type === 'crystals' ? `${g.amount} Crystals` : g.type === 'silverKeys' ? `${g.amount} Silver Key${g.amount === 1 ? '' : 's'}` : g.type === 'acceleratorMinutes' ? `${g.amount >= 120 ? `${g.amount / 60}h` : `${g.amount}m`} Hydro-Accelerators`
   : g.type === 'resources' ? RESOURCE_IDS.filter((k) => g.bag[k]).map((k) => `${fmtNum(g.bag[k]!)} ${RESOURCES[k].short}`).join(', ') : '')).filter(Boolean).join(' · ');
 
 /** The four Relay Towers in a live battle, and the uncontested-hold clocks. */
@@ -73,7 +73,7 @@ function commandPanel(s: GameState): string {
   const titles = TITLE_IDS.map((id) => {
     const t = TITLES[id], h = holders[id];
     const name = h === 'player' ? '<b class="ok">You</b>' : h ? esc(h) : '<i class="meta">Vacant</i>';
-    const pick = lord ? (t.debuff ? `<button class="btn sm ghost" data-act="cittitle" data-v="${id}" data-who="${esc(contender(s, s.world.alliances[0]?.id ?? '').leader)}">Brand a rival</button>`
+    const pick = lord ? (t.debuff ? `<button class="btn sm ghost" data-act="cittitle" data-v="${id}" data-who="${esc(contender(s, s.world.pacts[0]?.id ?? '').leader)}">Brand a rival</button>`
       : `<button class="btn sm ghost" data-act="cittitle" data-v="${id}" data-who="player">Take</button>${members[0] ? `<button class="btn sm ghost" data-act="cittitle" data-v="${id}" data-who="${esc(members[TITLE_IDS.indexOf(id) % members.length].name)}">Give ${esc(members[TITLE_IDS.indexOf(id) % members.length].name.split(' ')[0])}</button>` : ''}`) : '';
     return `<div class="ct-buff${t.debuff ? ' debuff' : ''}"><span class="grow"><b>${t.name}</b><small>${t.pct > 0 ? '+' : ''}${t.pct}% ${t.kind === 'hp' ? 'hull HP' : t.kind === 'march' ? 'march speed' : t.kind === 'build' ? 'construction speed' : t.kind === 'research' ? 'research speed' : t.kind === 'gather' ? 'gathering' : 'fleet attack'} · ${name}</small></span>${pick}</div>`;
   }).join('');
@@ -92,7 +92,7 @@ function stagingHtml(s: GameState): string {
   const spot = stagingSpot(s), chk = spot ? teleportCheck(s, spot.X, spot.Y) : { ok: false, reason: 'The Dead Zone perimeter is full' };
   return `<div class="ct-stage"><span class="grow"><b>Stage on the Dead Zone</b><small>Teleport your dome to the flat seabed round the Citadel${spot ? ` at (${spot.X}, ${spot.Y})` : ''}: short marches for sieges and rallies. The inner core ring blocks teleports.</small>
       ${chk.ok ? '' : `<small class="ct-why">${esc(chk.reason ?? '')}</small>`}</span>
-    <button class="btn sm" data-act="teleport" data-v="${spot ? `${spot.X},${spot.Y}` : ''}" ${chk.ok ? '' : 'disabled'}>Teleport · ${CRY}${STAGING_COST_GEMS}</button></div>`;
+    <button class="btn sm" data-act="teleport" data-v="${spot ? `${spot.X},${spot.Y}` : ''}" ${chk.ok ? '' : 'disabled'}>Teleport · ${CRY}${STAGING_COST_CRYSTALS}</button></div>`;
 }
 
 /** The status / battle drawer for The Sunken Citadel. */
@@ -147,15 +147,15 @@ export function spotCard(s: GameState, X: number, Y: number, placing = false): s
   const core = centerDist(p.x, p.y) < R_CITADEL_CORE, dead = !core && inDeadZone(p.x, p.y);
   const blurb = core ? `The Citadel's inner ring. Teleports are blocked here: land on the Dead Zone round it.` : dead ? `Flat, barren seabed round ${CITADEL_NAME}, kept clear so Covenants can stage sieges and rallies.` : ZONE_BLURB[zone];
   const open = landingCheck(s, X, Y), chk = teleportCheck(s, X, Y), have = teleportCount(s, 'exact');
-  const staging = isStagingJump(X, Y) && s.gems >= STAGING_COST_GEMS;
+  const staging = isStagingJump(X, Y) && s.crystals >= STAGING_COST_CRYSTALS;
   const verdict = `<p class="tp-verdict ${open.ok ? 'ok' : 'bad'}" role="status">${footIcon(open.ok)}<span><b>${open.ok ? 'Clear seabed: your dome fits here' : 'Blocked'}</b>${open.ok ? '' : `<small>${esc(open.reason ?? '')}</small>`}</span></p>`;
   const needItem = open.ok && !chk.ok && /no Exact Teleport/.test(chk.reason ?? '');
   const cta = needItem
-    ? `<button class="btn" data-act="tpbuy" data-v="exact" ${s.gems >= TELEPORT_ITEMS.exact.gems ? '' : 'disabled'}>Buy Exact Teleport · ${CRY}${fmtNum(TELEPORT_ITEMS.exact.gems)}</button>`
-    : `<button class="btn${chk.ok ? ' glow' : ''}" data-act="teleport" data-v="${X},${Y}" ${chk.ok ? '' : 'disabled'}>Teleport Dome here · ${staging ? `${CRY}${STAGING_COST_GEMS}` : `Exact Teleport ×${have}`}</button>`;
+    ? `<button class="btn" data-act="tpbuy" data-v="exact" ${s.crystals >= TELEPORT_ITEMS.exact.crystals ? '' : 'disabled'}>Buy Exact Teleport · ${CRY}${fmtNum(TELEPORT_ITEMS.exact.crystals)}</button>`
+    : `<button class="btn${chk.ok ? ' glow' : ''}" data-act="teleport" data-v="${X},${Y}" ${chk.ok ? '' : 'disabled'}>Teleport Dome here · ${staging ? `${CRY}${STAGING_COST_CRYSTALS}` : `Exact Teleport ×${have}`}</button>`;
   const note = !open.ok ? 'Pick another spot: tap the seabed, or enter coordinates.'
     : !chk.ok ? esc(chk.reason ?? '')
-    : staging ? `Staging jump: ${STAGING_COST_GEMS} Crystals on the Dead Zone, no item needed.` : 'Spends 1 Exact Teleport once the dome has landed. Your monsters move with you; raiders lose track of it.';
+    : staging ? `Staging jump: ${STAGING_COST_CRYSTALS} Crystals on the Dead Zone, no item needed.` : 'Spends 1 Exact Teleport once the dome has landed. Your monsters move with you; raiders lose track of it.';
   return `<div class="card spot-card z-${core ? 'lock' : dead ? 'dead' : zone}${placing ? ' placing' : ''}"><h3><i class="sc-ret" aria-hidden="true"></i>(${X}, ${Y}) <span>${esc(place)}</span></h3><p class="meta">${blurb}</p>
     <dl class="kv"><dt>Depth ring</dt><dd>${ZONE_NAME[zone]}</dd><dt>From your dome</dt><dd>${metres(Math.hypot(p.x - hp.x, p.y - hp.y))}</dd><dt>To the Citadel</dt><dd>${metres(Math.hypot(p.x - CENTER, p.y - CENTER))}</dd></dl>
     ${verdict}${cta}
@@ -165,7 +165,7 @@ export function spotCard(s: GameState, X: number, Y: number, placing = false): s
 /** Your dome's card: the two teleport items, how many you hold, and how to use them. */
 export function teleportCard(s: GameState, placing: boolean): string {
   const out = fleetsOut(s), rnd = teleportCount(s, 'random'), ex = teleportCount(s, 'exact');
-  const buy = (k: TeleportKind) => `<button class="btn sm ghost" data-act="tpbuy" data-v="${k}" ${s.gems >= TELEPORT_ITEMS[k].gems ? '' : 'disabled'}>Buy · ${CRY}${fmtNum(TELEPORT_ITEMS[k].gems)}</button>`;
+  const buy = (k: TeleportKind) => `<button class="btn sm ghost" data-act="tpbuy" data-v="${k}" ${s.crystals >= TELEPORT_ITEMS[k].crystals ? '' : 'disabled'}>Buy · ${CRY}${fmtNum(TELEPORT_ITEMS[k].crystals)}</button>`;
   const row = (k: TeleportKind, n: number, use: string) => `<div class="tp-row"><span class="tp-ico ${k}" aria-hidden="true"></span><span class="grow"><b>${TELEPORT_ITEMS[k].name} <em>×${n}</em></b><small>${TELEPORT_ITEMS[k].description}</small></span><span class="tp-btns">${n > 0 ? use : ''}${buy(k)}</span></div>`;
   return `<div class="card mt tp-card"><h3>Teleport your dome</h3>
     ${row('random', rnd, `<button class="btn sm" data-act="relocate" ${out ? 'disabled' : ''}>Use</button>`)}
@@ -196,7 +196,7 @@ export function lordTitleHtml(s: GameState): string {
 /** Commander profile card (top of Settings): name, title, Covenant, power, and the reign's perks when they apply. */
 export function profileCard(s: GameState): string {
   const c = inCovenant(s) ? contender(s, 'player') : null, title = lordTitleHtml(s), hp = tilePos(homeTile(s.world)), hc = toCoord(hp.x, hp.y);
-  return `<div class="prof${youAreLordAbyss(s) ? ' lord' : ''}"><span class="prof-ava" style="${artThumb('p_obelisk')}" aria-hidden="true">${youAreLordAbyss(s) ? `<i>${crownIcon}</i>` : ''}</span>
+  return `<div class="prof${youAreLordAbyss(s) ? ' lord' : ''}"><span class="prof-ava" style="${artThumb('p_magmacore')}" aria-hidden="true">${youAreLordAbyss(s) ? `<i>${crownIcon}</i>` : ''}</span>
     <div class="grow"><b class="prof-name">${esc(s.commander)}</b>${nameplateHtml(s, 'prof-plate')}${title}
       <small>${c ? `${tagHtml(c)} ${esc(c.name)}` : 'No Covenant'} · Power ${fmtNum(A.totalPower(s))}</small><small>Dome at (${hc.X}, ${hc.Y}) · ${esc(placeName(hp.x, hp.y))}</small>
       ${yourCovenantReigns(s) ? `<small class="prof-perk">Citadel Perks: +${COVENANT_PERKS.attack}% attack · +${COVENANT_PERKS.hp}% hull · +${COVENANT_PERKS.march}% march · +${COVENANT_PERKS.gather}% gathering</small>` : ''}</div></div>`;

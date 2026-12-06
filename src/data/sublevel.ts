@@ -25,7 +25,7 @@ export const isBossStage = (g: number) => nodeOf(g) % 10 === 0;
 export const STRATA = [
   { name: 'Kelp Shelf', from: 250, to: 980 },
   { name: 'Vent Fields', from: 1000, to: 1800 },
-  { name: 'Bathyal Drop', from: 1850, to: 3000 },
+  { name: 'Midnight Drop', from: 1850, to: 3000 },
   { name: 'Abyssal Plain', from: 3050, to: 5500 },
   { name: 'Hadal Trench', from: 5550, to: 10900 },
 ] as const;
@@ -131,8 +131,8 @@ export function stageDef(g: number): StageDef {
 }
 
 function firstClearFor(g: number, kind: StageDef['kind']): Grant[] {
-  if (kind === 'boss') return [{ type: 'gems', amount: 80 + g * 3 }, { type: 'expManuals', amount: 10 + Math.floor(g / 4) }, { type: 'heroShards', heroId: 'universal', amount: 3 + Math.floor(g / 20) }, { type: 'blueprints', amount: 6 + Math.floor(g / 10) }];
-  if (kind === 'guard') return [{ type: 'gems', amount: 40 + g * 2 }, { type: 'combatManuals', amount: 6 + Math.floor(g / 5) }, { type: 'expManuals', amount: 5 + Math.floor(g / 8) }];
+  if (kind === 'boss') return [{ type: 'crystals', amount: 80 + g * 3 }, { type: 'expManuals', amount: 10 + Math.floor(g / 4) }, { type: 'bioSignatures', heroId: 'universal', amount: 3 + Math.floor(g / 20) }, { type: 'blueprints', amount: 6 + Math.floor(g / 10) }];
+  if (kind === 'guard') return [{ type: 'crystals', amount: 40 + g * 2 }, { type: 'combatManuals', amount: 6 + Math.floor(g / 5) }, { type: 'expManuals', amount: 5 + Math.floor(g / 8) }];
   return [{ type: 'resources', bag: { obsidian: 260 * g, ventgas: 200 * g, orichalcum: 6 * g } }, { type: 'combatManuals', amount: 2 + Math.floor(g / 10) }];
 }
 
@@ -207,7 +207,7 @@ export const passivePct = (kind: PassiveKind, level: number, rarity: keyof typeo
 export const SALVAGE_CAP_HOURS = 12;
 export const FAST_SALVAGE_HOURS = 2;
 /** Crystals for each extra Fast Salvage after the free one; the list's length is the daily limit of paid ones. */
-export const FAST_SALVAGE_GEMS = [50, 100, 150, 200, 300];
+export const FAST_SALVAGE_CRYSTALS = [50, 100, 150, 200, 300];
 export interface SalvageRate { heroXp: number; expManuals: number; blueprints: number; bag: ResourceBag }
 /** Per minute, from the deepest stage cleared. heroXp is counted in Combat Manuals (100 hero XP each). */
 export function salvagePerMinute(g: number): SalvageRate {
@@ -231,10 +231,10 @@ export interface Milestone { g: number; label: string; free: Grant[]; pass: Gran
 const MYTHICS = ['caspian', 'korrath', 'gideon', 'nerissa', 'vex'];
 export function milestone(g: number): Milestone {
   const i = g / MILESTONE_EVERY; // 1, 2, 3 …
-  const free: Grant[] = [{ type: 'gems', amount: 100 + i * 20 }, { type: 'combatManuals', amount: 10 + i * 4 }];
+  const free: Grant[] = [{ type: 'crystals', amount: 100 + i * 20 }, { type: 'combatManuals', amount: 10 + i * 4 }];
   if (i % 2 === 0) free.push({ type: 'silverKeys', amount: 1 + Math.floor(i / 6) });
   const pass: Grant[] = [
-    { type: 'heroShards', heroId: MYTHICS[(i - 1) % MYTHICS.length], amount: 5 + Math.floor(i / 2) },
+    { type: 'bioSignatures', heroId: MYTHICS[(i - 1) % MYTHICS.length], amount: 5 + Math.floor(i / 2) },
     { type: 'gearChest', level: Math.min(80, 10 + i * 4) },
     { type: 'expManuals', amount: 20 + i * 6 },
     { type: 'skillManuals', amount: 3 + Math.floor(i / 2) },

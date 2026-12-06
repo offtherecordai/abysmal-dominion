@@ -12,7 +12,7 @@ describe('tutorial & first-session dopamine', () => {
   it('completes in a few minutes and unlocks the First Top-Up offer', () => {
     P.registerPowerFn(totalPower);
     const s = newGame(T0);
-    startBuild(s, 'p_obelisk'); advance(s, s.now + 10_000);
+    startBuild(s, 'p_magmacore'); advance(s, s.now + 10_000);
     expect(P.claimQuest(s, 'c1a')).toBe(true);
     s.resources.rations = 1e6; s.resources.obsidian = 1e6;
     expect(startTraining(s, 'ironclad', 20).ok).toBe(true);
@@ -26,7 +26,7 @@ describe('tutorial & first-session dopamine', () => {
   });
   it('red dots light up for claimable quests and free chests', () => {
     const s = newGame(T0);
-    const b = P.badges(s, { canBuildSomething: true, idleBuilder: true, heroActions: 0, storeClaims: 0, sublevelReady: true, arenaLeft: 0, bountiesOpen: 0 });
+    const b = P.badges(s, { canBuildSomething: true, idleBuilder: true, heroActions: 0, storeClaims: 0, sublevelReady: true, crucibleLeft: 0, bountiesOpen: 0 });
     expect(b.quests).toBeGreaterThan(0); // login + supply chest available on day one
     expect(b.base).toBe(1);
   });

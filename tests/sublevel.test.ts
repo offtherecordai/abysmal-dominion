@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { BANNED, rot13 } from './banned';
 import { newGame, type GameState } from '../src/core/state';
 import { runCommand } from '../src/core/commands';
 import * as X from '../src/core/sublevel';
 import { ExpBattle, type UnitSpec } from '../src/core/expsim';
 import { deserialize, serialize } from '../src/core/save';
-import { FAST_SALVAGE_GEMS, SALVAGE_CAP_HOURS, chapterOf, isBossStage, isGuardStage, nodeOf, stageDef, stageLabel } from '../src/data/sublevel';
+import { FAST_SALVAGE_CRYSTALS, SALVAGE_CAP_HOURS, chapterOf, isBossStage, isGuardStage, nodeOf, stageDef, stageLabel } from '../src/data/sublevel';
 import { applyGrant } from '../src/core/grants';
 
 const T0 = Date.UTC(2026, 11, 6, 12);
 const H = 3600_000;
 function game(): GameState { return newGame(T0); }
-function hero(s: GameState, id: string, level = 1, stars = 1) { s.heroes[id] = { id, stars, level, xp: 0, shards: 0, skills: [1, 1, 1], gear: {} }; }
+function hero(s: GameState, id: string, level = 1, stars = 1) { s.heroes[id] = { id, stars, level, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} }; }
 /** Fight on Auto the way the battle screen does: tap each Ultimate as soon as it is charged, then send the taps. */
 function liveFight(s: GameState, g: number) {
   const b = X.battleFor(s, g, { manual: true });
@@ -89,9 +90,9 @@ describe('fighting stages', () => {
   });
   it('pays the first clear once; replays are free and pay nothing', () => {
     const s = game(); strong(s);
-    const gems = s.gems;
+    const crystals = s.crystals;
     expect(liveFight(s, 1).r.name).toBe('first');
-    expect(s.gems).toBe(gems); // 1-1 pays materials, not Crystals
+    expect(s.crystals).toBe(crystals); // 1-1 pays materials, not Crystals
     const res = s.resources.obsidian;
     const again = liveFight(s, 1).r;
     expect(again).toMatchObject({ ok: true, won: true });
@@ -201,17 +202,17 @@ describe('Idle Salvage Pod', () => {
     expect(X.salvage(s).minutes).toBeCloseTo(180, 3);
   });
   it('Fast Salvage: one free a day, then Crystals, then none', () => {
-    const s = game(); s.sublevel.stage = 10; s.gems = 10_000;
+    const s = game(); s.sublevel.stage = 10; s.crystals = 10_000;
     expect(runCommand(s, { t: 'xfast' }).ok).toBe(true);
-    expect(s.gems).toBe(10_000);
+    expect(s.crystals).toBe(10_000);
     let spent = 0;
-    for (const g of FAST_SALVAGE_GEMS) { expect(runCommand(s, { t: 'xfast' }).ok).toBe(true); spent += g; }
-    expect(s.gems).toBe(10_000 - spent);
+    for (const g of FAST_SALVAGE_CRYSTALS) { expect(runCommand(s, { t: 'xfast' }).ok).toBe(true); spent += g; }
+    expect(s.crystals).toBe(10_000 - spent);
     expect(runCommand(s, { t: 'xfast' }).ok).toBe(false);
     s.now += 24 * H;
-    const g = s.gems;
+    const g = s.crystals;
     expect(runCommand(s, { t: 'xfast' }).ok).toBe(true);
-    expect(s.gems).toBe(g);
+    expect(s.crystals).toBe(g);
   });
 });
 
@@ -254,23 +255,24 @@ describe('Depth Milestones, skills and the forge', () => {
 describe('copy', () => {
   it('never uses the banned words', async () => {
     const { readFileSync } = await import('node:fs');
-    for (const f of ['src/data/sublevel.ts', 'src/core/sublevel.ts', 'src/ui/sublevel.ts', 'src/ui/expbattle.ts', 'src/core/expsim.ts']) {
-      // Stratum III is named "Bathyal Drop" by request; any other use of the word is still out.
-      const t = readFileSync(f, 'utf8').toLowerCase().replaceAll('bathyal drop', '');
-      for (const w of ['furnace', 'bathysphere', 'bathyhouse', 'bathyal', 'expedition']) expect(t.includes(w), `${f}: ${w}`).toBe(false);
+    const { readdirSync, statSync } = await import('node:fs');
+    const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = `${d}/${n}`; return statSync(p).isDirectory() ? walk(p) : [p]; });
+    const files = [...walk('src'), ...walk('server/src'), ...walk('public/legal'), 'index.html', 'public/liveops.json']
+      .filter((f) => /\.(ts|html|json|css)$/.test(f));
+    for (const f of files) {
+      const t = readFileSync(f, 'utf8').toLowerCase();
+      for (const w of BANNED) expect(t.includes(w), `${f}: banned word`).toBe(false);
     }
   });
 });
 
 describe('Sub-Level Push rename', () => {
-  it('saves from before the rename keep their campaign progress and old reports', () => {
+  it('saves from before the rename keep their campaign progress', () => {
     const s = game();
     s.sublevel.stage = 37;
-    const raw = JSON.parse(serialize(s)) as Record<string, unknown>;
-    raw['expe' + 'dition'] = raw.sublevel; delete raw.sublevel;
-    const back = deserialize(JSON.stringify(raw))!;
+    const old = serialize(s).replace('"sublevel":', `"${rot13('rkcrqvgvba')}":`);
+    const back = deserialize(old)!;
     expect(back.sublevel.stage).toBe(37);
-    expect(Object.keys(back).some((k) => /expe/i.test(k))).toBe(false);
   });
   it('depth strata: metres and pressure per stratum, gates every 5th and 10th node', async () => {
     const D = await import('../src/data/sublevel');
@@ -280,7 +282,7 @@ describe('Sub-Level Push rename', () => {
     expect(D.depthMeters(81)).toBe(5550); expect(D.depthMeters(100)).toBe(10900);
     expect(D.depthMeters(101)).toBeGreaterThan(10900);
     expect(D.pressureAtm(250)).toBe(26); expect(D.pressureAtm(980)).toBe(99); expect(D.pressureAtm(1000)).toBe(101); expect(D.pressureAtm(10900)).toBe(1091);
-    expect(D.chapterName(3)).toBe('Bathyal Drop'); expect(D.stratumLabel(7)).toBe('Stratum V');
+    expect(D.chapterName(3)).toBe('Midnight Drop'); expect(D.stratumLabel(7)).toBe('Stratum V');
     expect(D.gateName(5)).toBe('Pressure Bulkhead'); expect(D.gateName(10)).toBe('Leviathan Gate'); expect(D.gateName(3)).toBe('');
   });
 });

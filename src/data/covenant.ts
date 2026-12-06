@@ -9,7 +9,7 @@ export const COVENANTS: CovenantDef[] = [
   { id: 'hdv', name: 'Hadal Vanguard', tag: 'HDV', motto: 'Kraken hunters. Goliaths required.', color: '#38bdf8', members: 22, powerMult: 1.15 },
 ];
 export const COVENANT_BY_ID = Object.fromEntries(COVENANTS.map((c) => [c.id, c])) as Record<string, CovenantDef>;
-export const FOUND_COST_GEMS = 300;
+export const FOUND_COST_CRYSTALS = 300;
 export const FOUNDED_COLOR = '#22d3ee';
 
 /** Covenant Doctrines: shared buffs every member enjoys. Members donate resources; the covenant levels them together. */

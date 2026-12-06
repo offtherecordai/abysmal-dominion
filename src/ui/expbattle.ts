@@ -1,8 +1,8 @@
 /**
- * The live Sub-Level Push battle: a side-view deep-sea arena on a canvas, five heroes (with their escort subs)
+ * The live Sub-Level Push battle: a side-view deep-sea crucible on a canvas, five heroes (with their escort subs)
  * on the left against the monsters on the right, played out tick by tick from the battle engine (core/expsim.ts).
  *
- * It lives in its own layer on <body>, outside the app's render cycle. The seabed is painted once (ui/arena.ts);
+ * It lives in its own layer on <body>, outside the app's render cycle. The seabed is painted once (ui/crucible.ts);
  * units, beams, rings and floating numbers are redrawn each frame on a second canvas; the controls are DOM.
  *
  * The battle always runs in Manual mode underneath: "Auto" simply taps each Ultimate the moment it is charged, so the
@@ -16,7 +16,7 @@ import type { BattleEvent, ExpBattle, Tap, Unit } from '../core/expsim';
 import { fmtNum } from '../core/format';
 import type { Grant } from '../monetization/catalog';
 import { setBattleAudio } from '../platform/audio';
-import { paintSeabed } from './arena';
+import { paintSeabed } from './crucible';
 import { CLASS_COLOR, RARITY_COLOR, TROOP_ART, heroShort } from './art';
 import { chips } from './common';
 import { esc, sprite } from './html';

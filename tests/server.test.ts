@@ -20,19 +20,19 @@ describe('command validation (untrusted input)', () => {
     }
     expect(s.troops).toEqual(before);
   });
-  it('rejects garbage speed-up amounts and out-of-range arena picks without corrupting state', () => {
+  it('rejects garbage Hydro-Accelerator amounts and out-of-range crucible picks without corrupting state', () => {
     const s = newGame(T0);
-    const mins = s.speedupMinutes;
-    expect(runCommand(s, { t: 'speedup', a: ['q_x', Number.NaN] }).ok).toBe(false);
-    expect(runCommand(s, { t: 'speedup', a: ['q_x', -60] }).ok).toBe(false);
-    expect(s.speedupMinutes).toBe(mins);
-    expect(runCommand(s, { t: 'arena', a: [99] })).toMatchObject({ ok: false });
+    const mins = s.acceleratorMinutes;
+    expect(runCommand(s, { t: 'accelerator', a: ['q_x', Number.NaN] }).ok).toBe(false);
+    expect(runCommand(s, { t: 'accelerator', a: ['q_x', -60] }).ok).toBe(false);
+    expect(s.acceleratorMinutes).toBe(mins);
+    expect(runCommand(s, { t: 'crucible', a: [99] })).toMatchObject({ ok: false });
   });
   it('blocks prototype keys and unknown commands', () => {
     const s = newGame(T0);
     for (const id of ['__proto__', 'toString', 'constructor', 'hasOwnProperty']) expect(runCommand(s, { t: 'build', a: [id] }).reason).toBe('Invalid request');
     expect(runCommand(s, { t: 'toString' }).reason).toBe('Unknown command');
-    expect(runCommand(s, { t: 'grantGems', a: [99999] }).reason).toBe('Unknown command');
+    expect(runCommand(s, { t: 'grantCrystals', a: [99999] }).reason).toBe('Unknown command');
   });
   it('refuses to deliver real-money SKUs through the command path', () => {
     const s = newGame(T0); s.tutorial.done = true;
@@ -40,7 +40,7 @@ describe('command validation (untrusted input)', () => {
   });
   it('runs a normal build command', () => {
     const s = newGame(T0);
-    expect(runCommand(s, { t: 'build', a: ['p_obelisk'] }).ok).toBe(true);
+    expect(runCommand(s, { t: 'build', a: ['p_magmacore'] }).ok).toBe(true);
     expect(s.queues.build).toHaveLength(1);
   });
 });
@@ -60,16 +60,16 @@ describe('server module', () => {
 
   it('advances time with the server clock, not the client', () => {
     const nk = setup(), ctx = ctxFor('u1');
-    handleAct(ctx, nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_obelisk'] }] }), () => T0);
+    handleAct(ctx, nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_magmacore'] }] }), () => T0);
     const later = handleLoad(ctx, nk, () => T0 + 2 * HOUR);
     expect(later.state.now).toBe(T0 + 2 * HOUR);
     expect(later.state.queues.build).toHaveLength(0);
-    expect(later.state.plots.p_obelisk.level).toBe(2);
+    expect(later.state.plots.p_magmacore.level).toBe(2);
   });
 
   it('applies commands in order and reports each result', () => {
     const nk = setup();
-    const r = handleAct(ctxFor('u2'), nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_obelisk'] }, { t: 'build', a: ['p_obelisk'] }, { t: 'nope' }] }), () => T0);
+    const r = handleAct(ctxFor('u2'), nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_magmacore'] }, { t: 'build', a: ['p_magmacore'] }, { t: 'nope' }] }), () => T0);
     expect(r.results!.map((x) => x.ok)).toEqual([true, false, false]);
   });
 
@@ -95,15 +95,15 @@ describe('server module', () => {
     const real = nk.storageWrite.bind(nk);
     let first = true;
     nk.storageWrite = (reqs) => { if (first) { first = false; throw new Error('version check failed'); } return real(reqs); };
-    expect(handleAct(ctx, nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_obelisk'] }] }), () => T0).results![0].ok).toBe(true);
+    expect(handleAct(ctx, nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_magmacore'] }] }), () => T0).results![0].ok).toBe(true);
   });
 
-  it('publishes power and obelisk leaderboards and lists them', () => {
+  it('publishes power and magmacore leaderboards and lists them', () => {
     const nk = setup();
     handleLoad(ctxFor('p1'), nk, () => T0);
-    handleAct(ctxFor('p2'), nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_obelisk'] }] }), () => T0);
+    handleAct(ctxFor('p2'), nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_magmacore'] }] }), () => T0);
     handleLoad(ctxFor('p2'), nk, () => T0 + HOUR);
-    const lb = handleLeaderboard(ctxFor('p2'), nk, JSON.stringify({ board: 'obelisk' }));
+    const lb = handleLeaderboard(ctxFor('p2'), nk, JSON.stringify({ board: 'magmacore' }));
     expect(lb.rows[0]).toMatchObject({ rank: 1, value: 2, you: true });
     expect(lb.rows[0].name).toMatch(/^[A-Z][a-z]+-[0-9A-Z]{3}$/);
     expect(lb.you?.rank).toBe(1);
@@ -120,7 +120,7 @@ describe('server module', () => {
     expect(ok.purchase).toMatchObject({ ok: true });
     expect(ok.state.builderDroneUntil).toBeGreaterThan(T0);
     expect(ok.state.purchases).toHaveLength(1);
-    const again = handlePurchase(mkCtx({ ALLOW_MOCK_PAYMENTS: 'true' }), nk, JSON.stringify({ ref: 'gem_pack_s', provider: 'mock', receipt: 'mock-builder_drone-1' }), () => T0);
+    const again = handlePurchase(mkCtx({ ALLOW_MOCK_PAYMENTS: 'true' }), nk, JSON.stringify({ ref: 'crystal_pack_s', provider: 'mock', receipt: 'mock-builder_drone-1' }), () => T0);
     expect(again.purchase?.ok).toBe(false);
   });
 
@@ -140,7 +140,7 @@ describe('server module', () => {
   it('reset is disabled unless the server enables it', () => {
     const nk = setup();
     expect(() => handleReset(ctxFor('r1'), nk, () => T0)).toThrow(/disabled/);
-    handleAct(ctxFor('r1'), nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_obelisk'] }] }), () => T0);
+    handleAct(ctxFor('r1'), nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_magmacore'] }] }), () => T0);
     expect(handleReset(ctxFor('r1', { ALLOW_DEV_RESET: 'true' }), nk, () => T0).state.queues.build).toHaveLength(0);
   });
 });
@@ -187,7 +187,7 @@ describe('client sync engine against the server module', () => {
     const sync = new SyncEngine(wire(nk, () => T0), { getState: () => state, setState: (s) => { state = s; }, onStatus: (s) => statuses.push(s) });
     expect(await sync.start()).toBe(true);
     expect(state.now).toBe(T0);
-    expect(sync.submit({ t: 'build', a: ['p_obelisk'] }).ok).toBe(true);
+    expect(sync.submit({ t: 'build', a: ['p_magmacore'] }).ok).toBe(true);
     expect(state.queues.build).toHaveLength(1);
     await new Promise((r) => setTimeout(r, 250));
     expect(sync.queued).toBe(0);
@@ -218,7 +218,7 @@ describe('client sync engine against the server module', () => {
     const sync = new SyncEngine(wire(nk, () => T0, { down: () => down }), { getState: () => state, setState: (s) => { state = s; }, onStatus: (s) => statuses.push(s) });
     await sync.start();
     down = true;
-    sync.submit({ t: 'build', a: ['p_obelisk'] });
+    sync.submit({ t: 'build', a: ['p_magmacore'] });
     await new Promise((r) => setTimeout(r, 250));
     expect(statuses.at(-1)).toBe('offline');
     expect(sync.queued).toBe(1);

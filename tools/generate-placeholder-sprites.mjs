@@ -40,7 +40,7 @@ const block = (x, y, w, h, fill = 'url(#sand)') => `<rect x="${x}" y="${y}" widt
 const glyphs = (x, y, n) => Array.from({ length: n }, (_, i) => `<path d="M${x + i * 14},${y} l5,-8 l5,8 m-5,-8 v14" stroke="#6b4f26" stroke-width="2" fill="none"/>`).join('');
 
 const SPRITES = {
-  obelisk: `${base(210)}
+  magmacore: `${base(210)}
     ${block(56, 168, 144, 40)}${glyphs(70, 192, 9)}
     <path d="M88,170 L104,40 L152,40 L168,170 Z" fill="url(#sand)" stroke="#3a2a14" stroke-width="4"/>
     <path d="M104,40 L128,8 L152,40 Z" fill="url(#brass)" stroke="#3a2a14" stroke-width="4"/>

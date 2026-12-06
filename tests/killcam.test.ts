@@ -77,7 +77,7 @@ describe('Kill Cam timeline', () => {
     expect(model({ id: 'm1', kind: 'assault', scene: { mode: 'siege', name: 'Rival Dome', tile: 'rival' } })).toBe('dome');
     expect(model({ id: 'm2', kind: 'hunt', scene: { mode: 'hunt', name: 'Angler', monster: 'angler' } })).toBe('beast');
     expect(model({ id: 'm3', kind: 'intel', scene: { mode: 'beacon', name: 'Stranded Pod' } })).toBe('pack');
-    expect(model({ id: 'm4', kind: 'arena', scene: undefined })).toBe('fleet');
+    expect(model({ id: 'm4', kind: 'crucible', scene: undefined })).toBe('fleet');
     expect(model({ id: 'm5', kind: 'sublevel', scene: { mode: 'sublevel', name: 'Stage 5', stage: 5, boss: true } })).toBe('beast');
   });
 

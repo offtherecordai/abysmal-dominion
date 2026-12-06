@@ -59,7 +59,7 @@ const GAUGE: Record<KcModel, [string, string]> = { kraken: ['Kraken', 'Boss HP']
 
 function modelOf(r: CombatReport): KcModel {
   const sc = sceneOf(r);
-  if (r.kind === 'arena') return 'fleet';
+  if (r.kind === 'crucible') return 'fleet';
   if (sc.mode === 'siege') return 'dome';
   if (sc.kraken || sc.mode === 'boss') return 'kraken';
   if (sc.mode === 'beacon') return 'pack';

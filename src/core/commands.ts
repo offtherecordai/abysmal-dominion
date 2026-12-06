@@ -13,7 +13,7 @@ import { purchaseSoft } from '../monetization/store';
 import { claimMail } from '../platform/liveops';
 import * as A from './actions';
 import * as X from './sublevel';
-import * as Ar from './ops/arena';
+import * as Ar from './ops/crucible';
 import * as Dv from './ops/rogueliteDive';
 import * as So from './ops/sonarSalvage';
 import * as Tr from './ops/leviathanTrial';
@@ -36,7 +36,7 @@ import { advance } from './tick';
 
 export interface Command { t: string; a?: unknown[] }
 export interface CommandResult { ok: boolean; reason?: string; won?: boolean; recruits?: RecruitSummary[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number }
-export interface RecruitSummary { name: string; rarity: RecruitResult['rarity']; dup: boolean; shards: number; pity: boolean; sprite: string; id?: string }
+export interface RecruitSummary { name: string; rarity: RecruitResult['rarity']; dup: boolean; signatures: number; pity: boolean; sprite: string; id?: string }
 
 class BadArgs extends Error {}
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
@@ -129,8 +129,8 @@ export const COMMANDS: Record<string, Handler> = {
   research: (s, a) => res(A.startResearch(s, str(a, 0))),
   train: (s, a) => res(A.startTraining(s, oneOf(a, 0, TROOP_CLASSES), int(a, 1, 1, 100_000))),
   heal: (s) => res(A.healWounded(s)),
-  speedup: (s, a) => finishTimers(s, res(A.useSpeedup(s, str(a, 0), int(a, 1, 1, 1_000_000)))),
-  gemfinish: (s, a) => finishTimers(s, res(A.finishWithGems(s, str(a, 0)))),
+  accelerator: (s, a) => finishTimers(s, res(A.useAccelerator(s, str(a, 0), int(a, 1, 1, 1_000_000)))),
+  gemfinish: (s, a) => finishTimers(s, res(A.finishWithCrystals(s, str(a, 0)))),
   freefinish: (s, a) => finishTimers(s, res(A.freeFinish(s, str(a, 0)))),
   help: (s, a) => res(A.requestHelp(s, str(a, 0))),
   buy: (s, a) => { const r = purchaseSoft(s, str(a, 0)); return r.ok ? ok(r.name) : no(r.reason); },
@@ -143,7 +143,7 @@ export const COMMANDS: Record<string, Handler> = {
     for (let i = 0; i < n; i++) {
       const r = recruit(s, key);
       if (!r) break;
-      recruits.push({ name: r.hero.name, rarity: r.rarity, dup: r.duplicate, shards: r.shards, pity: r.pity, sprite: r.hero.sprite ?? '', id: r.hero.id });
+      recruits.push({ name: r.hero.name, rarity: r.rarity, dup: r.duplicate, signatures: r.signatures, pity: r.pity, sprite: r.hero.sprite ?? '', id: r.hero.id });
     }
     return recruits.length ? { ok: true, recruits } : no(`No ${key} keys`);
   },
@@ -152,7 +152,7 @@ export const COMMANDS: Record<string, Handler> = {
   teleport: (s, a) => { const r = Cit.teleportDome(s, int(a, 0, 0, 299), int(a, 1, 0, 299)); return r.ok ? ok(r.name) : no(r.reason ?? 'Cannot teleport there'); },
   // The reigning Covenant's daily Citadel Tribute.
   tribute: (s) => { const r = Cit.claimTribute(s); return r.ok ? ok() : no(r.reason ?? 'Nothing to claim'); },
-  herostar: (s, a) => bool(starUp(s, str(a, 0)), 'Not enough shards'),
+  herostar: (s, a) => bool(starUp(s, str(a, 0)), 'Not enough Bio-Signatures'),
   // Feed Combat Manuals: one level, or up to `n` levels (999 = as far as the manuals and the cap allow).
   herolevel: (s, a) => { const n = a[1] === undefined ? 1 : int(a, 1, 1, 999); const d = levelUp(s, str(a, 0), n); return d ? ok(`+${d}`) : no('Not enough Combat Manuals (or the level cap is reached)'); },
   skillup: (s, a) => bool(skillUp(s, str(a, 0), int(a, 1, 0, 2) as 0 | 1 | 2), 'Cannot upgrade skill'),
@@ -186,14 +186,14 @@ export const COMMANDS: Record<string, Handler> = {
   xmile: (s, a) => named(X.claimMilestone(s, int(a, 0, 1, 1_000_000), oneOf(a, 1, ['free', 'pass'] as const))),
   xskill: (s, a) => named(X.upgradeSkill(s, str(a, 0))),
   xforge: (s, a) => named(X.forgeGear(s, gearSlot(a, 0))),
-  // ---- Trench Ops: Abyssal Arena ----
-  oarenasquad: (s, a) => named(Ar.setArenaSquad(s, oneOf(a, 0, ['attack', 'defense'] as const), formationArg(s, a, 1))),
-  oarenarefresh: (s) => named(Ar.refreshTargets(s)),
-  oarenapass: (s) => named(Ar.buyPass(s)),
-  // A simulated challenger (0-2); fights against real commanders go through the ad_arena_fight RPC.
-  oarena: (s, a) => { const r = Ar.arenaFight(s, Ar.botOpponent(s, int(a, 0, 0, 2)), taps(a, 1)); return r.ok ? { ok: true, won: r.won, name: `${r.delta}:${r.tokens}` } : no(r.reason); },
-  oarenashop: (s, a) => named(Ar.buyArenaShop(s, str(a, 0))),
-  oarenapay: (s) => { Ar.payouts(s); return ok(); },
+  // ---- Trench Ops: Abyssal Crucible ----
+  ocruciblesquad: (s, a) => named(Ar.setCrucibleSquad(s, oneOf(a, 0, ['attack', 'defense'] as const), formationArg(s, a, 1))),
+  ocruciblerefresh: (s) => named(Ar.refreshTargets(s)),
+  ocruciblepass: (s) => named(Ar.buyPass(s)),
+  // A simulated challenger (0-2); fights against real commanders go through the ad_crucible_fight RPC.
+  ocrucible: (s, a) => { const r = Ar.crucibleFight(s, Ar.botOpponent(s, int(a, 0, 0, 2)), taps(a, 1)); return r.ok ? { ok: true, won: r.won, name: `${r.delta}:${r.tokens}` } : no(r.reason); },
+  ocrucibleshop: (s, a) => named(Ar.buyCrucibleShop(s, str(a, 0))),
+  ocruciblepay: (s) => { Ar.payouts(s); return ok(); },
   // ---- Trench Ops: Deep-Core Dive ----
   odive: (s) => named(Dv.startDive(s)),
   odivesquad: (s, a) => named(Dv.setDiveSquad(s, formationArg(s, a, 0))),
@@ -215,7 +215,7 @@ export const COMMANDS: Record<string, Handler> = {
   citdecree: (s, a) => loose(Cit.issueDecree(s, oneOf(a, 0, Object.keys(DECREES) as Decree[]))),
   cittitle: (s, a) => loose(Cit.appointTitle(s, oneOf(a, 0, Object.keys(TITLES) as TitleId[]), str(a, 1))),
   citspoils: (s, a) => loose(Cit.awardSpoils(s, str(a, 0))),
-  arena: (s, a) => { const r = A.arenaFight(s, int(a, 0, 0, A.arenaOpponents(s).length - 1)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
+  crucible: (s, a) => { const r = A.crucibleFight(s, int(a, 0, 0, A.crucibleOpponents(s).length - 1)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
   // 'beast' is what clients cached before the Sea Monster rename still send.
   march: (s, a) => {
     const t = oneOf(a, 0, ['monster', 'beast', 'tile'] as const), type = t === 'beast' ? 'monster' : t;
@@ -279,7 +279,7 @@ export const COMMANDS: Record<string, Handler> = {
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
 // `teleport` waits too: online, only the server knows where other commanders' domes stand.
 // `rename` waits as well: only the server knows which names are taken.
-export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'xfight', 'arena', 'odivebox', 'citrelay', 'relocate', 'teleport', 'intelrefresh', 'rename']);
+export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'xfight', 'crucible', 'odivebox', 'citrelay', 'relocate', 'teleport', 'intelrefresh', 'rename']);
 
 export function runCommand(s: GameState, cmd: Command): CommandResult {
   if (!cmd || typeof cmd.t !== 'string' || !Object.prototype.hasOwnProperty.call(COMMANDS, cmd.t)) return no('Unknown command');

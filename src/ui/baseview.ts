@@ -49,7 +49,7 @@ function buildingSheet(s: GameState, ui: UiState): string {
     if (next <= d.maxLevel) stats.push(`<span><small>Upgrade</small><b>${fmtTime(E.buildingTime(s, b, next))}</b></span>`);
     const busy = s.queues.build.find((q) => q.target === pl.id);
     const scr = BUILDING_SCREEN[b];
-    const pv = b === 'obelisk' ? A.tierPreview(s) : null;
+    const pv = b === 'magmacore' ? A.tierPreview(s) : null;
     const art = buildingArt(b), thumb = artThumb(pl.id);
     head = `${art ? `<img class="bs-ico sprite" src="${art}" alt="" draggable="false">` : thumb ? `<span class="bs-ico art" style="${thumb}" aria-hidden="true"></span>` : ''}<div class="bs-title"><h3>${esc(d.name)}</h3><span class="meta">Level ${st.level} / ${d.maxLevel}${busy ? ` · upgrading <b data-until="${busy.endAt}">${fmtTime((busy.endAt - s.now) / 1000)}</b>` : ''}</span></div>`;
     body = `<p class="bs-desc">${esc(d.description)}</p>
@@ -58,7 +58,7 @@ function buildingSheet(s: GameState, ui: UiState): string {
       <div class="bs-acts">
         ${busy ? '' : canUp ? `<button class="btn upg${tutClass(ui, s, `build-${pl.id}`)}" data-act="build" data-v="${pl.id}" ${chk.ok || chk.short || chk.reason === 'All builders busy' ? '' : 'disabled'}>${st.level ? `▲ Upgrade · Lv ${next}` : 'Construct'}</button>` : '<span class="meta">Max level</span>'}
         ${scr && st.level ? `<button class="btn sapphire" data-act="${scr.act}" data-v="${scr.v}">${scr.label}</button>` : ''}
-        ${pv?.next ? `<button class="btn ghost" data-act="preview" title="Next tier: ${esc(pv.next.name)} at Lv ${pv.next.minObelisk}">✦ Tier Preview</button>` : ''}
+        ${pv?.next ? `<button class="btn ghost" data-act="preview" title="Next tier: ${esc(pv.next.name)} at Lv ${pv.next.minMagmaCore}">✦ Tier Preview</button>` : ''}
       </div>
       ${next <= d.maxLevel && !chk.ok && !busy ? `<div class="reason">${esc(chk.reason)}</div>` : ''}`;
   }
@@ -91,7 +91,7 @@ export function previewModal(s: GameState): string {
   const scene = domeScene(s, { tier: n, skin: s.skins.equipped, preview: true });
   const cur = domeScene(s, { tier: pv.current, skin: s.skins.equipped, preview: true, markNew: false });
   return `<h2>Next Dome Tier: ${esc(n.name)}</h2><p class="sub">${esc(n.description)}</p>
-    <div class="preview-grid"><div><div class="meta">NOW · Tier ${pv.current.tier}</div>${cur}</div><div><div class="meta" style="color:var(--glow)">AT MAGMA CORE LV ${n.minObelisk} · Tier ${n.tier}</div>${scene}</div></div>
+    <div class="preview-grid"><div><div class="meta">NOW · Tier ${pv.current.tier}</div>${cur}</div><div><div class="meta" style="color:var(--glow)">AT MAGMA CORE LV ${n.minMagmaCore} · Tier ${n.tier}</div>${scene}</div></div>
     <div class="row-flex mt"><div class="grow"><div class="chips">${n.features.map((f) => `<span>${esc(f)}</span>`).join('')}</div>
       ${pv.newBuildings.length ? `<div class="pv-new">${pv.newBuildings.map((b) => `<span class="pv-b">${buildingIcon(b, 'pv-ico')}<b>${esc(BUILDINGS[b].name)}</b></span>`).join('')}</div>` : ''}
       <div class="meta mt">Unlocks ${pv.newPlots} plots${pv.newBuildings.length ? ', including the structures above' : ''}. ${pv.levelsToGo} Magma Core level${pv.levelsToGo === 1 ? '' : 's'} to go.</div></div>

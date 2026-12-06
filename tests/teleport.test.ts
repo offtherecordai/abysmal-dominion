@@ -4,7 +4,7 @@ import { advance } from '../src/core/tick';
 import { runCommand } from '../src/core/commands';
 import { deserialize, serialize } from '../src/core/save';
 import {
-  DOME_GAP, STAGING_COST_GEMS, TELEPORT_ITEMS, landingCheck, randomLanding, stagingSpot, teleportCheck, teleportCount,
+  DOME_GAP, STAGING_COST_CRYSTALS, TELEPORT_ITEMS, landingCheck, randomLanding, stagingSpot, teleportCheck, teleportCount,
 } from '../src/core/citadel';
 import { abyssAt, footprintOverAbyss } from '../src/core/seabed';
 import { CENTER, GRID, R_CITADEL_CORE, centerDist, fromCoord, inDeadZone, nodePos, tilePos, toCoord } from '../src/core/mapgeo';
@@ -81,19 +81,19 @@ describe('placement rules (shared by the client preview and the server)', () => 
 
 describe('Exact Teleport', () => {
   it('moves the dome to the chosen coordinate and spends the item only then', () => {
-    const s = game(), at = clearNear(s, 200, 80), gems = s.gems;
+    const s = game(), at = clearNear(s, 200, 80), crystals = s.crystals;
     expect(teleportCount(s, 'exact')).toBe(1);
     // a blocked spot spends nothing
     expect(run(s, 'teleport', 150, 150).ok).toBe(false);
     expect(teleportCount(s, 'exact')).toBe(1); expect(coord(s)).not.toEqual({ X: 150, Y: 150 });
     const r = run(s, 'teleport', at.X, at.Y);
     expect(r.ok, r.reason).toBe(true);
-    expect(coord(s)).toEqual(at); expect(teleportCount(s, 'exact')).toBe(0); expect(s.gems).toBe(gems);
+    expect(coord(s)).toEqual(at); expect(teleportCount(s, 'exact')).toBe(0); expect(s.crystals).toBe(crystals);
     // no item left: refused, and one can be bought for Crystals
     const next = clearNear(s, 60, 60);
     expect(run(s, 'teleport', next.X, next.Y).reason).toMatch(/no Exact Teleport/);
-    s.gems = TELEPORT_ITEMS.exact.gems - 1; expect(run(s, 'tpbuy', 'exact').ok).toBe(false);
-    s.gems = TELEPORT_ITEMS.exact.gems; expect(run(s, 'tpbuy', 'exact').ok).toBe(true); expect(s.gems).toBe(0);
+    s.crystals = TELEPORT_ITEMS.exact.crystals - 1; expect(run(s, 'tpbuy', 'exact').ok).toBe(false);
+    s.crystals = TELEPORT_ITEMS.exact.crystals; expect(run(s, 'tpbuy', 'exact').ok).toBe(true); expect(s.crystals).toBe(0);
     expect(run(s, 'teleport', next.X, next.Y).ok).toBe(true);
     expect(run(s, 'tpbuy', 'nonsense').ok).toBe(false);
   });
@@ -108,9 +108,9 @@ describe('Exact Teleport', () => {
   });
 
   it('a staging jump onto the Dead Zone costs Crystals, not the item', () => {
-    const s = game(), spot = stagingSpot(s)!; s.gems = 500;
+    const s = game(), spot = stagingSpot(s)!; s.crystals = 500;
     expect(run(s, 'teleport', spot.X, spot.Y).ok).toBe(true);
-    expect(s.gems).toBe(500 - STAGING_COST_GEMS); expect(teleportCount(s, 'exact')).toBe(1);
+    expect(s.crystals).toBe(500 - STAGING_COST_CRYSTALS); expect(teleportCount(s, 'exact')).toBe(1);
   });
 
   it('previews the footprint: cyan and clear where it fits, red with the reason where it does not', () => {
@@ -130,11 +130,11 @@ describe('Random Teleport', () => {
   it('lands on clear seabed, clear of every object, and spends one item', () => {
     for (const seed of [T0, T0 + 7, T0 + 99]) {
       const s = newGame(seed); advance(s, s.now); s.tutorial.done = true; advance(s, s.now + MIN);
-      const from = coord(s), gems = s.gems;
+      const from = coord(s), crystals = s.crystals;
       const r = run(s, 'relocate');
       expect(r.ok, r.reason).toBe(true);
       const to = coord(s);
-      expect(to).not.toEqual(from); expect({ X: r.X, Y: r.Y }).toEqual(to); expect(teleportCount(s, 'random')).toBe(1); expect(s.gems).toBe(gems);
+      expect(to).not.toEqual(from); expect({ X: r.X, Y: r.Y }).toEqual(to); expect(teleportCount(s, 'random')).toBe(1); expect(s.crystals).toBe(crystals);
       const p = fromCoord(to.X, to.Y);
       expect(inDeadZone(p.x, p.y)).toBe(false); expect(centerDist(p.x, p.y)).toBeGreaterThan(R_CITADEL_CORE); expect(footprintOverAbyss(to.X, to.Y)).toBe(false);
       for (const t of s.world.tiles.filter((x) => x !== homeTile(s.world) && ['rival', 'vent', 'ruin'].includes(x.kind))) { const q = tilePos(t); expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeGreaterThan(80); }

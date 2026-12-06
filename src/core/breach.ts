@@ -14,7 +14,7 @@
  * ui/breach.ts.
  */
 import { landingCheck } from './citadel';
-import { obeliskLevel, researchBonus, spend } from './economy';
+import { magmaCoreLevel, researchBonus, spend } from './economy';
 import { GRID, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, tilePos, toCoord } from './mapgeo';
 import { nextRandom } from './rng';
 import { rehomeMonsters } from './spawns';
@@ -30,8 +30,8 @@ export const BREACH_DRAIN_PER_MIN = 2.5;
 /** Hull integrity the crew restores after a forced teleport. */
 export const BREACH_REBUILT_HULL = 40;
 /** Extinguishing costs this many Crystals per minute of burn left (rounded up), and never less than the floor. */
-export const EXTINGUISH_GEMS_PER_MIN = 4;
-export const EXTINGUISH_MIN_GEMS = 10;
+export const EXTINGUISH_CRYSTALS_PER_MIN = 4;
+export const EXTINGUISH_MIN_CRYSTALS = 10;
 
 export type BreachResult = { ok: true } | { ok: false; reason: string };
 const fail = (reason: string): BreachResult => ({ ok: false, reason });
@@ -97,21 +97,21 @@ export function settleBreach(s: GameState): boolean {
 }
 
 // ---------------- Extinguish and Repair ----------------
-export const extinguishCost = (s: GameState) => (thermalBreachActive(s) ? Math.max(EXTINGUISH_MIN_GEMS, Math.ceil(breachLeft(s) / MIN) * EXTINGUISH_GEMS_PER_MIN) : 0);
+export const extinguishCost = (s: GameState) => (thermalBreachActive(s) ? Math.max(EXTINGUISH_MIN_CRYSTALS, Math.ceil(breachLeft(s) / MIN) * EXTINGUISH_CRYSTALS_PER_MIN) : 0);
 
 /** Put the breach out at once. The hull keeps what integrity it has left. */
 export function extinguish(s: GameState): BreachResult {
   if (!thermalBreachActive(s)) return fail('There is no Thermal Breach to extinguish');
   const cost = extinguishCost(s);
-  if (s.gems < cost) return fail(`Extinguishing costs ${cost} Crystals`);
-  s.gems -= cost;
+  if (s.crystals < cost) return fail(`Extinguishing costs ${cost} Crystals`);
+  s.crystals -= cost;
   clear(s);
   log(s, `Thermal Breach extinguished: hull integrity holds at ${hullPct(s)}%.`);
   return { ok: true };
 }
 
 /** Abyssal Ore and Hydrothermal Gas for one hull point: bigger domes have more hull to patch. */
-export const repairRate = (s: GameState) => { const lv = Math.max(1, obeliskLevel(s)); return { obsidian: 8 + 4 * lv, ventgas: 5 + 3 * lv }; };
+export const repairRate = (s: GameState) => { const lv = Math.max(1, magmaCoreLevel(s)); return { obsidian: 8 + 4 * lv, ventgas: 5 + 3 * lv }; };
 
 export interface RepairQuote {
   /** Hull points missing, and how many of them the stores on hand can pay for. */

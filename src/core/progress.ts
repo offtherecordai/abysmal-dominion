@@ -3,7 +3,7 @@ import type { BuildingId } from '../data/buildings';
 import { HEROES } from '../data/heroes';
 import type { Grant } from '../monetization/catalog';
 import { vipPerks } from '../monetization/vip';
-import { level, obeliskLevel } from './economy';
+import { level, magmaCoreLevel } from './economy';
 import { applyGrants } from './grants';
 import { DAY, HOUR, STAT_KEYS, dayIndex, log, type GameState } from './state';
 
@@ -51,7 +51,7 @@ export function claimEventTier(s: GameState, id: EventId, tierIdx: number): bool
 export function questProgress(s: GameState, q: QuestDef): [number, number] {
   const g = q.goal;
   switch (g.kind) {
-    case 'obelisk': return [Math.min(obeliskLevel(s), g.level), g.level];
+    case 'magmacore': return [Math.min(magmaCoreLevel(s), g.level), g.level];
     case 'building': return [Math.min(level(s, g.building as BuildingId), g.level), g.level];
     case 'stat': return [Math.min(s.stats[g.stat], g.count), g.count];
     case 'stage': return [Math.min(s.sublevel.stage, g.stage), g.stage];
@@ -121,8 +121,8 @@ export function claimLogin(s: GameState): Grant[] | null {
 export const SUPPLY_CHEST_HOURS = 4;
 export const supplyChestReady = (s: GameState) => s.now >= s.chests.supplyReadyAt;
 export function supplyChestContents(s: GameState): Grant[] {
-  const o = Math.max(1, obeliskLevel(s));
-  return [{ type: 'resources', bag: { obsidian: 400 * o, ventgas: 350 * o, rations: 350 * o, orichalcum: o >= 6 ? 25 * o : 0 } }, { type: 'speedupMinutes', amount: 5 }];
+  const o = Math.max(1, magmaCoreLevel(s));
+  return [{ type: 'resources', bag: { obsidian: 400 * o, ventgas: 350 * o, rations: 350 * o, orichalcum: o >= 6 ? 25 * o : 0 } }, { type: 'acceleratorMinutes', amount: 5 }];
 }
 export function claimSupplyChest(s: GameState): boolean {
   if (!supplyChestReady(s)) return false;
@@ -137,21 +137,21 @@ export function claimBeaconFree(s: GameState): boolean {
 }
 export function vipChestGrants(s: GameState): Grant[] {
   const v = vipPerks(s);
-  return [{ type: 'gems', amount: v.dailyChestGems }, { type: 'stamina', amount: 10 + v.level * 5 }, { type: 'speedupMinutes', amount: 10 * v.level }];
+  return [{ type: 'crystals', amount: v.dailyChestCrystals }, { type: 'stamina', amount: 10 + v.level * 5 }, { type: 'acceleratorMinutes', amount: 10 * v.level }];
 }
 
 // ---------------- Tutorial ----------------
 /** `short` is the one-line label the floating Quest Tracker pill shows; `text` is the full hint. */
 export interface TutorialStep { text: string; short: string; tab: string; target: string; done: (s: GameState) => boolean }
 export const TUTORIAL: TutorialStep[] = [
-  { text: 'The cold is creeping in. Tap the Magma Core and upgrade it — it only takes 10 seconds.', short: 'Upgrade the Magma Core', tab: 'base', target: 'build-p_obelisk', done: (s) => obeliskLevel(s) >= 2 },
+  { text: 'The cold is creeping in. Tap the Magma Core and upgrade it — it only takes 10 seconds.', short: 'Upgrade the Magma Core', tab: 'base', target: 'build-p_magmacore', done: (s) => magmaCoreLevel(s) >= 2 },
   { text: 'Quest complete! Open Quests and claim your reward.', short: 'Claim your first quest reward', tab: 'quests', target: 'quest-c1a', done: (s) => s.quests.claimed.includes('c1a') },
   { text: 'Train Hullguards, Spearheads or Divers in the Submarine Drydock to defend the dome.', short: 'Train troops', tab: 'barracks', target: 'train', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
   { text: 'Launch your first Sub-Level Push battle.', short: 'Win your first Sub-Level battle', tab: 'sublevel', target: 'exp-fight', done: (s) => s.sublevel.stage >= 1 },
   { text: 'Use your free Silver Relic Key to recruit a hero.', short: 'Recruit a hero with your Silver Key', tab: 'heroes', target: 'recruit-silver', done: (s) => s.stats.recruits >= 1 },
 ];
 /** Paid once when the last step is done: enough ALLOY to forge a first piece of hero gear, plus a little to spend. */
-export const TUTORIAL_REWARD: Grant[] = [{ type: 'gems', amount: 100 }, { type: 'resources', bag: { orichalcum: 200 } }, { type: 'speedupMinutes', amount: 15 }];
+export const TUTORIAL_REWARD: Grant[] = [{ type: 'crystals', amount: 100 }, { type: 'resources', bag: { orichalcum: 200 } }, { type: 'acceleratorMinutes', amount: 15 }];
 export function advanceTutorial(s: GameState): boolean {
   if (s.tutorial.done) return false;
   let changed = false;
@@ -161,7 +161,7 @@ export function advanceTutorial(s: GameState): boolean {
 }
 
 // ---------------- Red-dot badges ----------------
-export function badges(s: GameState, extra: { canBuildSomething: boolean; idleBuilder: boolean; heroActions: number; storeClaims: number; sublevelReady: boolean; arenaLeft: number; bountiesOpen: number }) {
+export function badges(s: GameState, extra: { canBuildSomething: boolean; idleBuilder: boolean; heroActions: number; storeClaims: number; sublevelReady: boolean; crucibleLeft: number; bountiesOpen: number }) {
   const ch = currentChapter(s);
   const quests = (ch?.quests.filter((q) => !s.quests.claimed.includes(q.id) && questDone(s, q)).length ?? 0)
     + (chapterChestReady(s) ? 1 : 0)
@@ -174,7 +174,7 @@ export function badges(s: GameState, extra: { canBuildSomething: boolean; idleBu
     quests, events,
     sublevel: extra.sublevelReady ? 1 : 0,
     heroes: extra.heroActions + s.silverKeys + s.goldKeys + (beaconFreeReady(s) ? 1 : 0),
-    covenant: extra.arenaLeft,
+    covenant: extra.crucibleLeft,
     store: extra.storeClaims,
     barracks: !s.queues.train ? 1 : 0,
     research: 0,

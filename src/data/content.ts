@@ -14,8 +14,8 @@ export function sublevelStage(n: number): SublevelStage {
   const enemy: Squad = { ironclad: Math.round(p * 0.4), rifleman: Math.round(p * 0.35), sapper: Math.round(p * 0.25), rally: 0 };
   const tier = Math.min(5, 1 + Math.floor(n / 12));
   const firstClear: Grant[] = boss
-    ? [{ type: 'gems', amount: 60 + n * 4 }, { type: n % 10 === 0 ? 'goldKeys' : 'silverKeys', amount: 1 }, { type: 'heroShards', heroId: 'universal', amount: 3 + Math.floor(n / 10) }]
-    : [{ type: 'resources', bag: { obsidian: 300 * n, ventgas: 240 * n } }, { type: 'speedupMinutes', amount: 5 }];
+    ? [{ type: 'crystals', amount: 60 + n * 4 }, { type: n % 10 === 0 ? 'goldKeys' : 'silverKeys', amount: 1 }, { type: 'bioSignatures', heroId: 'universal', amount: 3 + Math.floor(n / 10) }]
+    : [{ type: 'resources', bag: { obsidian: 300 * n, ventgas: 240 * n } }, { type: 'acceleratorMinutes', amount: 5 }];
   return {
     stage: n, boss,
     name: boss ? BOSSES[(n / 5 - 1) % BOSSES.length] : `${STAGE_NAMES[Math.floor((n - 1) / 5) % STAGE_NAMES.length]} ${((n - 1) % 5) + 1}`,
@@ -49,7 +49,7 @@ export const SEA_MONSTERS: SeaMonsterDef[] = [
   { id: 'lev6', name: 'Trench Hydra', kind: 'monster', level: 6, enemy: { ironclad: 200, rifleman: 160, sapper: 150, rally: 0 }, tier: 2, stamina: 12, rally: false,
     reward: [{ type: 'resources', bag: { obsidian: 8000, ventgas: 8000, orichalcum: 600 } }, { type: 'skillManuals', amount: 3 }, { type: 'relicEssence', amount: 8 }], sprite: 'beast_leviathan' },
   { id: 'sentinel', name: 'Abyssal Sentinel', kind: 'guardian', level: 8, enemy: { ironclad: 600, rifleman: 420, sapper: 300, rally: 0 }, tier: 2, stamina: 15, rally: true,
-    reward: [{ type: 'relicEssence', amount: 20 }, { type: 'heroShards', heroId: 'universal', amount: 8 }, { type: 'silverKeys', amount: 2 }], sprite: 'guardian_sentinel' },
+    reward: [{ type: 'relicEssence', amount: 20 }, { type: 'bioSignatures', heroId: 'universal', amount: 8 }, { type: 'silverKeys', amount: 2 }], sprite: 'guardian_sentinel' },
   { id: 'colossus', name: 'Trench Colossus', kind: 'guardian', level: 12, enemy: { ironclad: 1600, rifleman: 1200, sapper: 1000, rally: 0 }, tier: 3, stamina: 15, rally: true,
     reward: [{ type: 'relicEssence', amount: 60 }, { type: 'goldKeys', amount: 1 }, { type: 'skillManuals', amount: 10 }], sprite: 'guardian_colossus' },
   // ---- Storm bosses: on the Trench Map only while the Abyssal Pressure Storm is overhead ----
@@ -66,7 +66,7 @@ export const SEA_MONSTERS: SeaMonsterDef[] = [
     storm: { title: 'Amorphous Devourer', ability: 'Engulf', note: 'Swallows a submarine whole and dissolves it slowly: your fleet fights at -12% hull strength.', debuff: { hpPct: -12 },
       lore: 'A drifting, half-clear mass of cyan and violet digestive pools. Melted brass and whole wrecks hang inside it, still coming apart.' } },
   { id: 'carrion', name: 'The Carrion-Crab', kind: 'guardian', level: 10, enemy: { ironclad: 1100, rifleman: 380, sapper: 320, rally: 0 }, tier: 2, stamina: 15, rally: true,
-    reward: [{ type: 'relicEssence', amount: 35 }, { type: 'heroShards', heroId: 'universal', amount: 10 }, { type: 'combatManuals', amount: 30 }, { type: 'fuelCells', amount: 1 }], sprite: 'boss_carrion_crab',
+    reward: [{ type: 'relicEssence', amount: 35 }, { type: 'bioSignatures', heroId: 'universal', amount: 10 }, { type: 'combatManuals', amount: 30 }, { type: 'fuelCells', amount: 1 }], sprite: 'boss_carrion_crab',
     storm: { title: 'Salvaged Monstrosity', ability: 'Sever', note: 'Armored tank. Its blades shear weapon mounts off submarines: your fleet fights at -15% attack.', debuff: { attackPct: -15 },
       lore: 'Its shell is a scrapyard of crushed mini-sub hulls and armor plate, and the barbed tentacles beneath end in salvaged blades.' } },
   { id: 'synapse', name: 'The Chained Synapse', kind: 'guardian', level: 13, enemy: { ironclad: 1500, rifleman: 1300, sapper: 1100, rally: 0 }, tier: 3, stamina: 15, rally: true,
@@ -88,93 +88,93 @@ export function bountiesFor(windowIndex: number, kind: '8h' | '24h', power: numb
       id: `${kind}-${windowIndex}-${i}`, window: kind, name: BOUNTY_TARGETS[seed % BOUNTY_TARGETS.length] + (kind === '24h' ? ' (Elite)' : ''),
       enemy: { ironclad: Math.round(per * 0.4), rifleman: Math.round(per * 0.35), sapper: Math.round(per * 0.25), rally: 0 }, tier: 1, stamina: kind === '24h' ? 20 : 10,
       reward: kind === '24h'
-        ? [{ type: 'gems', amount: 120 }, { type: 'goldKeys', amount: 1 }, { type: 'speedupMinutes', amount: 60 }]
-        : [{ type: 'gems', amount: 20 + i * 15 }, { type: 'resources', bag: { orichalcum: 150 + i * 120 } }, { type: 'speedupMinutes', amount: 15 }],
+        ? [{ type: 'crystals', amount: 120 }, { type: 'goldKeys', amount: 1 }, { type: 'acceleratorMinutes', amount: 60 }]
+        : [{ type: 'crystals', amount: 20 + i * 15 }, { type: 'resources', bag: { orichalcum: 150 + i * 120 } }, { type: 'acceleratorMinutes', amount: 15 }],
     };
   });
 }
 
 // ---------------- Login streak (7-day cycle, resets if a day is missed) ----------------
 export const LOGIN_REWARDS: Grant[][] = [
-  [{ type: 'gems', amount: 50 }, { type: 'speedupMinutes', amount: 30 }],
+  [{ type: 'crystals', amount: 50 }, { type: 'acceleratorMinutes', amount: 30 }],
   [{ type: 'silverKeys', amount: 2 }],
   [{ type: 'resources', bag: { orichalcum: 500 } }, { type: 'stamina', amount: 40 }],
-  [{ type: 'gems', amount: 100 }, { type: 'skillManuals', amount: 5 }],
-  [{ type: 'speedupMinutes', amount: 180 }],
+  [{ type: 'crystals', amount: 100 }, { type: 'skillManuals', amount: 5 }],
+  [{ type: 'acceleratorMinutes', amount: 180 }],
   [{ type: 'relicEssence', amount: 15 }, { type: 'silverKeys', amount: 3 }],
-  [{ type: 'goldKeys', amount: 2 }, { type: 'gems', amount: 300 }],
+  [{ type: 'goldKeys', amount: 2 }, { type: 'crystals', amount: 300 }],
 ];
 
 // ---------------- Chapter quests ----------------
-export type StatKey = 'troopsTrained' | 'monstersKilled' | 'recruits' | 'buildsCompleted' | 'researchCompleted' | 'rallies' | 'tilesCaptured' | 'arenaWins' | 'bountiesDone' | 'staminaSpent' | 'helpsRequested' | 'gearUpgrades' | 'raidsWon';
+export type StatKey = 'troopsTrained' | 'monstersKilled' | 'recruits' | 'buildsCompleted' | 'researchCompleted' | 'rallies' | 'tilesCaptured' | 'crucibleWins' | 'bountiesDone' | 'staminaSpent' | 'helpsRequested' | 'gearUpgrades' | 'raidsWon';
 export type QuestGoal =
-  | { kind: 'obelisk'; level: number } | { kind: 'building'; building: string; level: number } | { kind: 'stat'; stat: StatKey; count: number }
+  | { kind: 'magmacore'; level: number } | { kind: 'building'; building: string; level: number } | { kind: 'stat'; stat: StatKey; count: number }
   | { kind: 'stage'; stage: number } | { kind: 'heroStars'; stars: number } | { kind: 'power'; power: number };
 export interface QuestDef { id: string; text: string; goal: QuestGoal; reward: Grant[] }
 export interface ChapterDef { n: number; title: string; lore?: string; quests: QuestDef[]; chest: Grant[] }
 
 const q = (id: string, text: string, goal: QuestGoal, reward: Grant[]): QuestDef => ({ id, text, goal, reward });
 export const CHAPTERS: ChapterDef[] = [
-  { n: 1, lore: 'The Magma Core wakes. Without its heat the dome will freeze before the next current.', title: 'Ignition', chest: [{ type: 'gems', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
-    q('c1a', 'Upgrade the Magma Core to Lv 2', { kind: 'obelisk', level: 2 }, [{ type: 'speedupMinutes', amount: 15 }]),
+  { n: 1, lore: 'The Magma Core wakes. Without its heat the dome will freeze before the next current.', title: 'Ignition', chest: [{ type: 'crystals', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
+    q('c1a', 'Upgrade the Magma Core to Lv 2', { kind: 'magmacore', level: 2 }, [{ type: 'acceleratorMinutes', amount: 15 }]),
     q('c1b', 'Upgrade the Thermal Exchanger to Lv 2', { kind: 'building', building: 'exchanger', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
     q('c1c', 'Commission 40 submarines', { kind: 'stat', stat: 'troopsTrained', count: 40 }, [{ type: 'resources', bag: { rations: 1500 } }]),
     q('c1d', 'Clear Sub-Level stage 2', { kind: 'stage', stage: 2 }, [{ type: 'silverKeys', amount: 1 }]),
-    q('c1e', 'Recruit a hero', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'gems', amount: 50 }]),
+    q('c1e', 'Recruit a hero', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'crystals', amount: 50 }]),
   ] },
-  { n: 2, lore: 'Feral things stir in the trench, drawn by the glow. The dome must hold.', title: 'Holding the Line', chest: [{ type: 'gems', amount: 300 }, { type: 'goldKeys', amount: 1 }, { type: 'speedupMinutes', amount: 120 }], quests: [
-    q('c2a', 'Upgrade the Magma Core to Lv 5', { kind: 'obelisk', level: 5 }, [{ type: 'speedupMinutes', amount: 60 }]),
+  { n: 2, lore: 'Feral things stir in the trench, drawn by the glow. The dome must hold.', title: 'Holding the Line', chest: [{ type: 'crystals', amount: 300 }, { type: 'goldKeys', amount: 1 }, { type: 'acceleratorMinutes', amount: 120 }], quests: [
+    q('c2a', 'Upgrade the Magma Core to Lv 5', { kind: 'magmacore', level: 5 }, [{ type: 'acceleratorMinutes', amount: 60 }]),
     q('c2b', 'Build an Abyssal Alloy Foundry', { kind: 'building', building: 'foundry', level: 1 }, [{ type: 'resources', bag: { orichalcum: 400 } }]),
     q('c2c', 'Defeat 3 Leviathans', { kind: 'stat', stat: 'monstersKilled', count: 3 }, [{ type: 'stamina', amount: 30 }]),
-    q('c2d', 'Clear Sub-Level stage 5 (boss)', { kind: 'stage', stage: 5 }, [{ type: 'gems', amount: 80 }]),
-    q('c2e', 'Request Covenant Help 2 times', { kind: 'stat', stat: 'helpsRequested', count: 2 }, [{ type: 'speedupMinutes', amount: 30 }]),
+    q('c2d', 'Clear Sub-Level stage 5 (boss)', { kind: 'stage', stage: 5 }, [{ type: 'crystals', amount: 80 }]),
+    q('c2e', 'Request Covenant Help 2 times', { kind: 'stat', stat: 'helpsRequested', count: 2 }, [{ type: 'acceleratorMinutes', amount: 30 }]),
   ] },
-  { n: 3, lore: 'The salvage holds. Brass ribs rise around you, and the old glyphs on the Magma Core begin to answer.', title: 'Brass Horizon', chest: [{ type: 'gems', amount: 500 }, { type: 'goldKeys', amount: 2 }, { type: 'relicEssence', amount: 20 }], quests: [
-    q('c3a', 'Reach Dome Tier 2 (Magma Core Lv 6)', { kind: 'obelisk', level: 6 }, [{ type: 'speedupMinutes', amount: 120 }]),
+  { n: 3, lore: 'The salvage holds. Brass ribs rise around you, and the old glyphs on the Magma Core begin to answer.', title: 'Brass Horizon', chest: [{ type: 'crystals', amount: 500 }, { type: 'goldKeys', amount: 2 }, { type: 'relicEssence', amount: 20 }], quests: [
+    q('c3a', 'Reach Dome Tier 2 (Magma Core Lv 6)', { kind: 'magmacore', level: 6 }, [{ type: 'acceleratorMinutes', amount: 120 }]),
     q('c3b', 'Build the Research Archive', { kind: 'building', building: 'archive', level: 1 }, [{ type: 'resources', bag: { orichalcum: 600 } }]),
     q('c3c', 'Complete 3 Trench Engineering projects', { kind: 'stat', stat: 'researchCompleted', count: 3 }, [{ type: 'skillManuals', amount: 5 }]),
-    q('c3d', 'Ascend any hero to 2★', { kind: 'heroStars', stars: 2 }, [{ type: 'heroShards', heroId: 'universal', amount: 10 }]),
-    q('c3e', 'Win 2 Arena battles', { kind: 'stat', stat: 'arenaWins', count: 2 }, [{ type: 'gems', amount: 100 }]),
+    q('c3d', 'Ascend any hero to 2★', { kind: 'heroStars', stars: 2 }, [{ type: 'bioSignatures', heroId: 'universal', amount: 10 }]),
+    q('c3e', 'Win 2 Crucible battles', { kind: 'stat', stat: 'crucibleWins', count: 2 }, [{ type: 'crystals', amount: 100 }]),
     q('c3f', 'Join a Trench Kraken rally', { kind: 'stat', stat: 'rallies', count: 1 }, [{ type: 'relicEssence', amount: 10 }]),
   ] },
-  { n: 4, lore: 'Beyond the dome lie ruins older than the flood. Something sleeps beneath the temple arch.', title: 'Into the Sanctuary', chest: [{ type: 'gems', amount: 800 }, { type: 'goldKeys', amount: 3 }], quests: [
-    q('c4a', 'Upgrade the Magma Core to Lv 11 (Dome Tier 3)', { kind: 'obelisk', level: 11 }, [{ type: 'speedupMinutes', amount: 480 }]),
+  { n: 4, lore: 'Beyond the dome lie ruins older than the flood. Something sleeps beneath the temple arch.', title: 'Into the Sanctuary', chest: [{ type: 'crystals', amount: 800 }, { type: 'goldKeys', amount: 3 }], quests: [
+    q('c4a', 'Upgrade the Magma Core to Lv 11 (Dome Tier 3)', { kind: 'magmacore', level: 11 }, [{ type: 'acceleratorMinutes', amount: 480 }]),
     q('c4b', 'Restore the Ancient Temple Arch', { kind: 'building', building: 'temple', level: 1 }, [{ type: 'relicEssence', amount: 30 }]),
-    q('c4c', 'Reach 25,000 power', { kind: 'power', power: 25000 }, [{ type: 'gems', amount: 200 }]),
+    q('c4c', 'Reach 25,000 power', { kind: 'power', power: 25000 }, [{ type: 'crystals', amount: 200 }]),
     q('c4d', 'Clear Sub-Level stage 20', { kind: 'stage', stage: 20 }, [{ type: 'goldKeys', amount: 1 }]),
   ] },
-  { n: 5, lore: 'Other commanders have seen your light. In the trench, warmth is wealth, and wealth is a target.', title: 'Rivals in the Dark', chest: [{ type: 'gems', amount: 1000 }, { type: 'veil', tier: '8h', amount: 1 }, { type: 'goldKeys', amount: 2 }], quests: [
-    q('c5a', 'Win 3 raids against rival commanders', { kind: 'stat', stat: 'raidsWon', count: 3 }, [{ type: 'speedupMinutes', amount: 240 }]),
+  { n: 5, lore: 'Other commanders have seen your light. In the trench, warmth is wealth, and wealth is a target.', title: 'Rivals in the Dark', chest: [{ type: 'crystals', amount: 1000 }, { type: 'veil', tier: '8h', amount: 1 }, { type: 'goldKeys', amount: 2 }], quests: [
+    q('c5a', 'Win 3 raids against rival commanders', { kind: 'stat', stat: 'raidsWon', count: 3 }, [{ type: 'acceleratorMinutes', amount: 240 }]),
     q('c5b', 'Upgrade the Pressure Vault to Lv 8', { kind: 'building', building: 'vault', level: 8 }, [{ type: 'resources', bag: { obsidian: 20000 } }]),
-    q('c5c', 'Upgrade the Magma Core to Lv 13', { kind: 'obelisk', level: 13 }, [{ type: 'speedupMinutes', amount: 480 }]),
+    q('c5c', 'Upgrade the Magma Core to Lv 13', { kind: 'magmacore', level: 13 }, [{ type: 'acceleratorMinutes', amount: 480 }]),
     q('c5d', 'Capture 2 vents or ruins', { kind: 'stat', stat: 'tilesCaptured', count: 2 }, [{ type: 'relicEssence', amount: 40 }]),
   ] },
-  { n: 6, lore: 'The Covenant Sonar Hall hums. Brass Tide is no longer a crew; it is a banner.', title: 'Banner of the Tide', chest: [{ type: 'gems', amount: 1200 }, { type: 'goldKeys', amount: 3 }], quests: [
-    q('c6a', 'Build the Covenant Sonar Hall to Lv 5', { kind: 'building', building: 'hall', level: 5 }, [{ type: 'speedupMinutes', amount: 480 }]),
+  { n: 6, lore: 'The Covenant Sonar Hall hums. Brass Tide is no longer a crew; it is a banner.', title: 'Banner of the Tide', chest: [{ type: 'crystals', amount: 1200 }, { type: 'goldKeys', amount: 3 }], quests: [
+    q('c6a', 'Build the Covenant Sonar Hall to Lv 5', { kind: 'building', building: 'hall', level: 5 }, [{ type: 'acceleratorMinutes', amount: 480 }]),
     q('c6b', 'Join 5 Trench Kraken rallies', { kind: 'stat', stat: 'rallies', count: 5 }, [{ type: 'relicEssence', amount: 60 }]),
-    q('c6c', 'Request Covenant Help 20 times', { kind: 'stat', stat: 'helpsRequested', count: 20 }, [{ type: 'speedupMinutes', amount: 240 }]),
-    q('c6d', 'Reach 100,000 power', { kind: 'power', power: 100000 }, [{ type: 'gems', amount: 400 }]),
+    q('c6c', 'Request Covenant Help 20 times', { kind: 'stat', stat: 'helpsRequested', count: 20 }, [{ type: 'acceleratorMinutes', amount: 240 }]),
+    q('c6d', 'Reach 100,000 power', { kind: 'power', power: 100000 }, [{ type: 'crystals', amount: 400 }]),
   ] },
-  { n: 7, lore: 'Mirror arrays drink the vent-light and pour it back as gold. The citadel takes shape.', title: 'The Spire Rises', chest: [{ type: 'gems', amount: 1500 }, { type: 'goldKeys', amount: 4 }, { type: 'relicEssence', amount: 80 }], quests: [
-    q('c7a', 'Upgrade the Magma Core to Lv 16 (Dome Tier 4)', { kind: 'obelisk', level: 16 }, [{ type: 'speedupMinutes', amount: 960 }]),
+  { n: 7, lore: 'Mirror arrays drink the vent-light and pour it back as gold. The citadel takes shape.', title: 'The Spire Rises', chest: [{ type: 'crystals', amount: 1500 }, { type: 'goldKeys', amount: 4 }, { type: 'relicEssence', amount: 80 }], quests: [
+    q('c7a', 'Upgrade the Magma Core to Lv 16 (Dome Tier 4)', { kind: 'magmacore', level: 16 }, [{ type: 'acceleratorMinutes', amount: 960 }]),
     q('c7b', 'Build the Thermal Mirror Array', { kind: 'building', building: 'mirror', level: 1 }, [{ type: 'resources', bag: { orichalcum: 4000 } }]),
-    q('c7c', 'Ascend any hero to 4★', { kind: 'heroStars', stars: 4 }, [{ type: 'heroShards', heroId: 'universal', amount: 40 }]),
+    q('c7c', 'Ascend any hero to 4★', { kind: 'heroStars', stars: 4 }, [{ type: 'bioSignatures', heroId: 'universal', amount: 40 }]),
     q('c7d', 'Clear Sub-Level stage 40', { kind: 'stage', stage: 40 }, [{ type: 'goldKeys', amount: 2 }]),
   ] },
-  { n: 8, lore: 'Every legion in the trench answers to steel and numbers. Yours must answer to both.', title: 'Iron Tide', chest: [{ type: 'gems', amount: 1800 }, { type: 'goldKeys', amount: 4 }], quests: [
-    q('c8a', 'Commission 5,000 submarines', { kind: 'stat', stat: 'troopsTrained', count: 5000 }, [{ type: 'speedupMinutes', amount: 720 }]),
+  { n: 8, lore: 'Every legion in the trench answers to steel and numbers. Yours must answer to both.', title: 'Iron Tide', chest: [{ type: 'crystals', amount: 1800 }, { type: 'goldKeys', amount: 4 }], quests: [
+    q('c8a', 'Commission 5,000 submarines', { kind: 'stat', stat: 'troopsTrained', count: 5000 }, [{ type: 'acceleratorMinutes', amount: 720 }]),
     q('c8b', 'Win 15 raids', { kind: 'stat', stat: 'raidsWon', count: 15 }, [{ type: 'veil', tier: '24h', amount: 1 }]),
-    q('c8c', 'Win 20 Arena battles', { kind: 'stat', stat: 'arenaWins', count: 20 }, [{ type: 'gems', amount: 500 }]),
+    q('c8c', 'Win 20 Crucible battles', { kind: 'stat', stat: 'crucibleWins', count: 20 }, [{ type: 'crystals', amount: 500 }]),
     q('c8d', 'Reach 400,000 power', { kind: 'power', power: 400000 }, [{ type: 'relicEssence', amount: 120 }]),
   ] },
-  { n: 9, lore: 'The trench bows to the light of your crown. Only The Sunken Citadel remains unclaimed.', title: 'Sovereign Light', chest: [{ type: 'gems', amount: 2500 }, { type: 'goldKeys', amount: 6 }], quests: [
-    q('c9a', 'Upgrade the Magma Core to Lv 21 (Dome Tier 5)', { kind: 'obelisk', level: 21 }, [{ type: 'speedupMinutes', amount: 1440 }]),
+  { n: 9, lore: 'The trench bows to the light of your crown. Only The Sunken Citadel remains unclaimed.', title: 'Sovereign Light', chest: [{ type: 'crystals', amount: 2500 }, { type: 'goldKeys', amount: 6 }], quests: [
+    q('c9a', 'Upgrade the Magma Core to Lv 21 (Dome Tier 5)', { kind: 'magmacore', level: 21 }, [{ type: 'acceleratorMinutes', amount: 1440 }]),
     q('c9b', 'Capture 6 vents or ruins', { kind: 'stat', stat: 'tilesCaptured', count: 6 }, [{ type: 'relicEssence', amount: 150 }]),
     q('c9c', 'Clear Sub-Level stage 60', { kind: 'stage', stage: 60 }, [{ type: 'goldKeys', amount: 3 }]),
   ] },
-  { n: 10, lore: 'Beneath The Sunken Citadel the first Magma Core still burns. Whoever holds it holds the trench.', title: 'The First Flame', chest: [{ type: 'gems', amount: 5000 }, { type: 'goldKeys', amount: 10 }], quests: [
-    q('c10a', 'Upgrade the Magma Core to Lv 25', { kind: 'obelisk', level: 25 }, [{ type: 'speedupMinutes', amount: 2880 }]),
-    q('c10b', 'Reach 1,500,000 power', { kind: 'power', power: 1500000 }, [{ type: 'gems', amount: 1500 }]),
+  { n: 10, lore: 'Beneath The Sunken Citadel the first Magma Core still burns. Whoever holds it holds the trench.', title: 'The First Flame', chest: [{ type: 'crystals', amount: 5000 }, { type: 'goldKeys', amount: 10 }], quests: [
+    q('c10a', 'Upgrade the Magma Core to Lv 25', { kind: 'magmacore', level: 25 }, [{ type: 'acceleratorMinutes', amount: 2880 }]),
+    q('c10b', 'Reach 1,500,000 power', { kind: 'power', power: 1500000 }, [{ type: 'crystals', amount: 1500 }]),
     q('c10c', 'Win 50 raids', { kind: 'stat', stat: 'raidsWon', count: 50 }, [{ type: 'relicEssence', amount: 300 }]),
   ] },
 ];
@@ -199,10 +199,10 @@ export const DAILY_QUESTS: DailyDef[] = [
   { id: 'd_raid', text: 'Win 1 raid', stat: 'raidsWon', count: 1, points: 10 },
 ];
 export const DAILY_MILESTONES: { points: number; reward: Grant[] }[] = [
-  { points: 20, reward: [{ type: 'speedupMinutes', amount: 15 }] },
+  { points: 20, reward: [{ type: 'acceleratorMinutes', amount: 15 }] },
   { points: 40, reward: [{ type: 'stamina', amount: 20 }] },
   { points: 60, reward: [{ type: 'silverKeys', amount: 1 }] },
-  { points: 80, reward: [{ type: 'gems', amount: 60 }] },
+  { points: 80, reward: [{ type: 'crystals', amount: 60 }] },
   { points: 100, reward: [{ type: 'goldKeys', amount: 1 }, { type: 'relicEssence', amount: 5 }] },
 ];
 
@@ -212,13 +212,13 @@ export interface ServerEventDef { id: EventId; name: string; blurb: string; peri
 export const SERVER_EVENTS: ServerEventDef[] = [
   { id: 'trench_kill', name: 'Trench Kill Event', blurb: 'Slay Leviathans, Trench Krakens, bounties and rival fleets. Top killers earn Gold Keys.', periodHours: 72, durationHours: 48, offsetHours: 0,
     scoring: '10 pts per Leviathan/Kraken/bounty · 1 pt per enemy sub sunk',
-    tiers: [{ points: 50, reward: [{ type: 'speedupMinutes', amount: 60 }] }, { points: 200, reward: [{ type: 'silverKeys', amount: 3 }] }, { points: 600, reward: [{ type: 'goldKeys', amount: 1 }] }, { points: 1500, reward: [{ type: 'goldKeys', amount: 2 }, { type: 'gems', amount: 300 }] }] },
+    tiers: [{ points: 50, reward: [{ type: 'acceleratorMinutes', amount: 60 }] }, { points: 200, reward: [{ type: 'silverKeys', amount: 3 }] }, { points: 600, reward: [{ type: 'goldKeys', amount: 1 }] }, { points: 1500, reward: [{ type: 'goldKeys', amount: 2 }, { type: 'crystals', amount: 300 }] }] },
   { id: 'mobilization', name: 'Covenant Mobilization', blurb: 'Every build, research and training batch scores for Brass Tide.', periodHours: 168, durationHours: 96, offsetHours: 0,
     scoring: '20 pts per build · 25 per research · 1 per 5 subs commissioned',
-    tiers: [{ points: 60, reward: [{ type: 'resources', bag: { orichalcum: 800 } }] }, { points: 250, reward: [{ type: 'speedupMinutes', amount: 240 }] }, { points: 700, reward: [{ type: 'relicEssence', amount: 40 }] }, { points: 1600, reward: [{ type: 'goldKeys', amount: 2 }] }] },
+    tiers: [{ points: 60, reward: [{ type: 'resources', bag: { orichalcum: 800 } }] }, { points: 250, reward: [{ type: 'acceleratorMinutes', amount: 240 }] }, { points: 700, reward: [{ type: 'relicEssence', amount: 40 }] }, { points: 1600, reward: [{ type: 'goldKeys', amount: 2 }] }] },
   { id: 'throne_clash', name: 'Trench Conquest', blurb: 'Weekend war for the trench: capture vents and ruins and lead rallies, and muster for the Battle Of The Abyss.', periodHours: 168, durationHours: 48, offsetHours: 120,
     scoring: '100 pts per territory captured · 60 per rally',
-    tiers: [{ points: 100, reward: [{ type: 'gems', amount: 150 }] }, { points: 400, reward: [{ type: 'goldKeys', amount: 1 }] }, { points: 1000, reward: [{ type: 'goldKeys', amount: 3 }, { type: 'relicEssence', amount: 80 }] }] },
+    tiers: [{ points: 100, reward: [{ type: 'crystals', amount: 150 }] }, { points: 400, reward: [{ type: 'goldKeys', amount: 1 }] }, { points: 1000, reward: [{ type: 'goldKeys', amount: 3 }, { type: 'relicEssence', amount: 80 }] }] },
 ];
 
 // ---------------- Thermal surges ----------------

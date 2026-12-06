@@ -18,7 +18,7 @@
 import { armyMods, checkFleet, takeFleet, totalPower } from './actions';
 import { landingCheck } from './citadel';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
-import { addWounded, grantResources, marchTravel, obeliskLevel } from './economy';
+import { addWounded, grantResources, marchTravel, magmaCoreLevel } from './economy';
 import { CELL, fromCoord, hash01, tilePos, toCoord, zoneAt, ZONE_NAME } from './mapgeo';
 import { casualties, fileReport } from './reports';
 import { HOUR, MIN, log, type GameState, type March } from './state';
@@ -166,7 +166,7 @@ export function spawnDome(s: GameState, role: WardenDome['role'], test = false):
   for (let i = 1; used.has(name) && i < names.length; i++) name = names[(first + i) % names.length];
   if (used.has(name)) name = `${names[first]} ${n}`;
   const d: WardenDome = {
-    id: `wd${n}`, name, tag: role === 'bully' ? 'KRK' : (s.alliance?.tag ?? (s.covenant?.id ? s.covenant.tag : s.world.playerAlliance.tag)),
+    id: `wd${n}`, name, tag: role === 'bully' ? 'KRK' : (s.pact?.tag ?? (s.covenant?.id ? s.covenant.tag : s.world.playerPact.tag)),
     // A test bully towers over everyone; a prowling predator is sized so a well-led Guard Fleet can beat it.
     power: Math.round(role === 'bully' ? mine * (test ? 3 : 0.9 + roll(s, `pow${n}`) * 0.5) : mine * 0.2),
     X: at.X, Y: at.Y, role, test: test || undefined,
@@ -249,7 +249,7 @@ const heroesOf = (m: March) => m.heroIds ?? (m.heroId ? [m.heroId] : []);
 function loseSubs(s: GameState, m: March, end: Squad) {
   for (const c of TROOP_CLASSES) addWounded(s, c, Math.max(0, (m.squad[c] ?? 0) - (end[c] ?? 0)) * 0.6);
 }
-const wardenReward = (s: GameState) => { const lv = Math.max(1, obeliskLevel(s)); grantResources(s, { orichalcum: 30 * lv }); s.relicEssence += 8; W(s).honor++; };
+const wardenReward = (s: GameState) => { const lv = Math.max(1, magmaCoreLevel(s)); grantResources(s, { orichalcum: 30 * lv }); s.relicEssence += 8; W(s).honor++; };
 
 /** The tick calls this when a fleet bound for a dome arrives. */
 export function resolveDomeMarch(s: GameState, m: March) {
@@ -264,7 +264,7 @@ export function resolveDomeMarch(s: GameState, m: March) {
   const cas = casualties(start, rep.attackerEnd);
   if (won) {
     // Striking a predator is fair game: full plunder, whatever the gap, and it leaves the shelf.
-    const lv = Math.max(1, obeliskLevel(s)), bag: ResourceBag = { obsidian: 900 * lv, ventgas: 700 * lv, rations: 900 * lv, orichalcum: 40 * lv };
+    const lv = Math.max(1, magmaCoreLevel(s)), bag: ResourceBag = { obsidian: 900 * lv, ventgas: 700 * lv, rations: 900 * lv, orichalcum: 40 * lv };
     m.loot = [{ type: 'resources', bag }];
     wardenReward(s);
     log(s, `${d.name} [${d.tag}] was driven off the shelf. The small domes nearby are safe for now.`);

@@ -53,9 +53,9 @@ export function hudTop(s: GameState, ui: UiState): string {
   const net = ui.net ? ` net-${ui.net.status}` : '';
   return `<header class="hud-top">
     <button class="hp-power" data-act="profile" title="Commander Profile · Total power · VIP ${vipLevel(s.vipPoints)}${prot ? ' · Ghost Veil active' : ''}">
-      <span class="hp-ava"><span class="hp-core" style="${artThumb('p_obelisk')}" aria-hidden="true"></span><i>V${vipLevel(s.vipPoints)}</i>${prot ? `<em class="hp-veil" aria-label="Ghost Veil active">${veilIcon()}</em>` : ''}${youAreLordAbyss(s) ? `<u class="hp-crown" title="Lord Abyss">${crownIcon}</u>` : ''}</span>
+      <span class="hp-ava"><span class="hp-core" style="${artThumb('p_magmacore')}" aria-hidden="true"></span><i>V${vipLevel(s.vipPoints)}</i>${prot ? `<em class="hp-veil" aria-label="Ghost Veil active">${veilIcon()}</em>` : ''}${youAreLordAbyss(s) ? `<u class="hp-crown" title="Lord Abyss">${crownIcon}</u>` : ''}</span>
       <span class="hp-num"><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span></button>
-    <div class="hr cry-hr" title="Crystals: ${fmtNum(s.gems)}"><i class="cry-res"></i><b>${fmtCompact(s.gems)}</b></div>
+    <div class="hr cry-hr" title="Crystals: ${fmtNum(s.crystals)}"><i class="cry-res"></i><b>${fmtCompact(s.crystals)}</b></div>
     ${res}
     <button class="hr charge-hr" data-act="batteryprompt" title="Searchlight Charge: +1 every 5 minutes. Tap to recharge."><i class="ch-ico" aria-hidden="true"></i><b data-charge>${Math.floor(s.charge)}</b><small>/${E.chargeCap(s)}</small></button>
     <button class="hud-gear${net}" data-act="settings" title="Settings${ui.net ? ` · server ${ui.net.status}` : ''}" aria-label="Settings">⚙</button>
@@ -78,12 +78,12 @@ export function alertRail(s: GameState, ui: UiState): string {
   else if (th.balance < 0 || (s.thermal.integrity < 70 && !tb)) {
     const integ = Math.round(s.thermal.integrity);
     // Heat trouble points at the Magma Core; a hull that is merely damaged (after a breach) opens the repair screen.
-    out.push(`<button class="al-chip ${integ < 40 ? 'danger' : 'warn'}" ${th.balance < 0 ? 'data-act="selplotgo" data-v="p_obelisk"' : 'data-act="breach"'} title="Heat ${th.heat} vs. cold/pressure demand ${th.demand} · Dome integrity ${integ}% · burning ${fmtNum(th.gasBurn)} GAS/h"><span class="al-ico" aria-hidden="true">❄</span><b>${th.balance < 0 ? `${th.heat}/${th.demand}` : `${integ}%`}</b><small>${th.balance < 0 ? 'Heat' : 'Hull'}</small></button>`);
+    out.push(`<button class="al-chip ${integ < 40 ? 'danger' : 'warn'}" ${th.balance < 0 ? 'data-act="selplotgo" data-v="p_magmacore"' : 'data-act="breach"'} title="Heat ${th.heat} vs. cold/pressure demand ${th.demand} · Dome integrity ${integ}% · burning ${fmtNum(th.gasBurn)} GAS/h"><span class="al-ico" aria-hidden="true">❄</span><b>${th.balance < 0 ? `${th.heat}/${th.demand}` : `${integ}%`}</b><small>${th.balance < 0 ? 'Heat' : 'Hull'}</small></button>`);
   }
   // On the Trench Map the storm has its own gauge under the coordinates, clear of the map buttons.
   if (s.tutorial.done && ui.tab === 'base') out.push(stormRailChip(s));
   const inc = s.pvp.incoming;
-  if (inc && inc.arriveAt > s.now) out.push(`<button class="al-chip danger" data-act="tab" data-v="raids" title="Incoming raid: ${esc(inc.attacker)} [${esc(inc.alliance)}] · est. power ${fmtNum(armyPower(inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))} vs garrison ${fmtNum(A.homePower(s))}"><span class="al-ico" aria-hidden="true">⚔</span><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b><small>Raid</small></button>`);
+  if (inc && inc.arriveAt > s.now) out.push(`<button class="al-chip danger" data-act="tab" data-v="raids" title="Incoming raid: ${esc(inc.attacker)} [${esc(inc.pact)}] · est. power ${fmtNum(armyPower(inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))} vs garrison ${fmtNum(A.homePower(s))}"><span class="al-ico" aria-hidden="true">⚔</span><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b><small>Raid</small></button>`);
   for (const r of s.pvp.realIncoming ?? []) {
     if (r.arriveAt <= s.now) continue;
     out.push(`<button class="al-chip danger" data-act="tab" data-v="raids" title="Player raid: ${esc(r.attackerName)} · ${fmtNum(r.troops)} troops"><span class="al-ico" aria-hidden="true">⚔</span><b data-until="${r.arriveAt}">${fmtTime((r.arriveAt - s.now) / 1000)}</b><small>Raid</small></button>`);
@@ -103,7 +103,7 @@ export function alertBar(s: GameState, ui: UiState): string {
   if (ui.tab === 'base' || ui.tab === 'map') return '';
   const out: string[] = [];
   const inc = s.pvp.incoming;
-  if (inc && inc.arriveAt > s.now) out.push(`<button class="ab-chip danger" data-act="tab" data-v="raids" title="Incoming raid: ${esc(inc.attacker)} [${esc(inc.alliance)}]"><span aria-hidden="true">⚔</span><small>Raid</small><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b></button>`);
+  if (inc && inc.arriveAt > s.now) out.push(`<button class="ab-chip danger" data-act="tab" data-v="raids" title="Incoming raid: ${esc(inc.attacker)} [${esc(inc.pact)}]"><span aria-hidden="true">⚔</span><small>Raid</small><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b></button>`);
   for (const r of s.pvp.realIncoming ?? []) {
     if (r.arriveAt <= s.now) continue;
     out.push(`<button class="ab-chip danger" data-act="tab" data-v="raids" title="Player raid: ${esc(r.attackerName)}"><span aria-hidden="true">⚔</span><small>Raid</small><b data-until="${r.arriveAt}">${fmtTime((r.arriveAt - s.now) / 1000)}</b></button>`);

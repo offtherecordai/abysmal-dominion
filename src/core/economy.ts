@@ -15,11 +15,11 @@ import type { GameState } from './state';
  * Magma Core upgrade time (seconds) to reach level L. Hand-tuned dopamine curve for the first session:
  * 10s → 1m → 5m → 15m → 1h, then multi-hour mid-game timers, then multi-day late game.
  */
-export function obeliskSeconds(level: number): number {
+export function magmaCoreSeconds(level: number): number {
   const table = [0, 5, 10, 60, 300, 900, 3600, 7200, 10800, 16200, 21600];
   if (level < table.length) return table[level];
   if (level <= 15) return Math.round(21600 * Math.pow(1.32, level - 10));
-  return Math.round(obeliskSeconds(15) * Math.pow(1.22, level - 15));
+  return Math.round(magmaCoreSeconds(15) * Math.pow(1.22, level - 15));
 }
 
 /**
@@ -82,13 +82,13 @@ export function totalLevels(state: GameState, id: BuildingId): number {
   for (const p of Object.values(state.plots)) if (p.building === id) s += p.level;
   return s;
 }
-export const obeliskLevel = (s: GameState) => level(s, 'obelisk');
-export const domeTier = (s: GameState) => domeTierFor(obeliskLevel(s));
+export const magmaCoreLevel = (s: GameState) => level(s, 'magmacore');
+export const domeTier = (s: GameState) => domeTierFor(magmaCoreLevel(s));
 
 export function buildingCost(id: BuildingId, toLevel: number) { return scaled(BUILDINGS[id].baseCost, toLevel); }
 
 export function buildingTime(state: GameState, id: BuildingId, toLevel: number): number {
-  const raw = obeliskSeconds(toLevel) * BUILDINGS[id].timeScale;
+  const raw = magmaCoreSeconds(toLevel) * BUILDINGS[id].timeScale;
   const speed = researchBonus(state, 'buildSpeed') + vipPerks(state).buildSpeedPct + reignPct(state, 'build');
   return Math.max(3, Math.round((raw / (1 + speed / 100)) * conservationMult(state)));
 }
@@ -96,7 +96,7 @@ export function buildingTime(state: GameState, id: BuildingId, toLevel: number):
 export function researchCost(id: string, toLevel: number) { return scaled(RESEARCH_BY_ID[id].baseCost, toLevel + 2); }
 export function researchTime(state: GameState, id: string, toLevel: number): number {
   const raw = RESEARCH_BY_ID[id].baseTime * Math.pow(1.7, toLevel - 1);
-  const speed = researchBonus(state, 'researchSpeed') + vipPerks(state).researchSpeedPct + (state.skins.equipped === 'obelisk_eclipse' ? 2 : 0) + reignPct(state, 'research');
+  const speed = researchBonus(state, 'researchSpeed') + vipPerks(state).researchSpeedPct + (state.skins.equipped === 'magmacore_eclipse' ? 2 : 0) + reignPct(state, 'research');
   return Math.max(3, Math.round(raw / (1 + speed / 100)));
 }
 
@@ -179,7 +179,7 @@ export function thermal(state: GameState): ThermalStatus {
   if (state.thermal.gasOut) heat *= 0.25;
   const tier = domeTier(state).tier;
   const surge = surgeAt(state);
-  const base = [0, 32, 95, 175, 270, 390][tier] + obeliskLevel(state) * 2;
+  const base = [0, 32, 95, 175, 270, 390][tier] + magmaCoreLevel(state) * 2;
   const demand = Math.round(base * (surge?.active ? surge.intensity : 1));
   return { heat: Math.round(heat), demand, gasBurn: Math.round(gasBurn), surge, balance: Math.round(heat - demand) };
 }

@@ -117,7 +117,7 @@ describe('Abyssal Pressure Storm', () => {
       expect(k.limit).toBeUndefined();
       const s = newGame(1_700_000_000_000);
       expect(purchasesRemaining(s, k)).toBe(Infinity);
-      expect(k.grants.every((g) => ['fuelCells', 'batteryCells', 'batteryPacks', 'speedupMinutes'].includes(g.type))).toBe(true);
+      expect(k.grants.every((g) => ['fuelCells', 'batteryCells', 'batteryPacks', 'acceleratorMinutes'].includes(g.type))).toBe(true);
     }
   });
 });

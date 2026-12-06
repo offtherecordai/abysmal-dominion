@@ -10,7 +10,7 @@ import { homeTile } from '../src/core/world';
 import { launchRealRaid, resolveRealRaid } from '../src/core/realpvp';
 import { EMERGENCY_VEIL_MIN, VEIL_BOUNCE, veiled } from '../src/core/veil';
 import {
-  BREACH_BURN_MIN, BREACH_DRAIN_PER_MIN, BREACH_REBUILT_HULL, EXTINGUISH_GEMS_PER_MIN, EXTINGUISH_MIN_GEMS, FORCED_TELEPORT_RINGS, RING_NAME,
+  BREACH_BURN_MIN, BREACH_DRAIN_PER_MIN, BREACH_REBUILT_HULL, EXTINGUISH_CRYSTALS_PER_MIN, EXTINGUISH_MIN_CRYSTALS, FORCED_TELEPORT_RINGS, RING_NAME,
   breachAt, breachLeft, burnRate, extinguish, extinguishCost, forcedTeleport, hullFailsIn, hullPct, igniteBreach, lostTrail, repairHull, repairQuote, repairRate,
   ringAt, thermalBreachActive, tileBreach,
 } from '../src/core/breach';
@@ -30,7 +30,7 @@ const game = (seed?: number) => {
 const HORDE = { ironclad: 5000, rifleman: 5000, sapper: 5000, rally: 0 };
 /** An overwhelming simulated raid lands right now. */
 const loseDefense = (s: GameState, attacker = 'Vexa Korr') => {
-  s.pvp.incoming = { attacker, alliance: 'ABY', squad: { ...HORDE }, tier: 5, arriveAt: s.now };
+  s.pvp.incoming = { attacker, pact: 'ABY', squad: { ...HORDE }, tier: 5, arriveAt: s.now };
   P.processPvp(s);
 };
 const logText = (s: GameState) => s.log.map((l) => l.text).join('\n');
@@ -73,7 +73,7 @@ describe('Thermal Breach: ignition', () => {
   it('a defense that holds does not breach the hull', () => {
     const s = game();
     s.troops = { ironclad: 9000, rifleman: 9000, sapper: 9000, rally: 0 };
-    s.pvp.incoming = { attacker: 'Weakling', alliance: 'ABY', squad: { ironclad: 5, rifleman: 5, sapper: 5, rally: 0 }, tier: 1, arriveAt: s.now };
+    s.pvp.incoming = { attacker: 'Weakling', pact: 'ABY', squad: { ironclad: 5, rifleman: 5, sapper: 5, rally: 0 }, tier: 1, arriveAt: s.now };
     P.processPvp(s);
     expect(logText(s)).toContain('repelled');
     expect(thermalBreachActive(s)).toBe(false);
@@ -147,16 +147,16 @@ describe('Thermal Breach: Extinguish and Repair', () => {
     const s = game();
     expect(extinguish(s)).toMatchObject({ ok: false });
     loseDefense(s);
-    expect(extinguishCost(s)).toBe(BREACH_BURN_MIN * EXTINGUISH_GEMS_PER_MIN);
+    expect(extinguishCost(s)).toBe(BREACH_BURN_MIN * EXTINGUISH_CRYSTALS_PER_MIN);
     advance(s, s.now + 12 * MIN + 30_000);
-    expect(extinguishCost(s)).toBe(18 * EXTINGUISH_GEMS_PER_MIN); // 17.5 minutes left, rounded up
-    const hull = s.thermal.integrity, gems = s.gems;
-    s.gems = 5;
+    expect(extinguishCost(s)).toBe(18 * EXTINGUISH_CRYSTALS_PER_MIN); // 17.5 minutes left, rounded up
+    const hull = s.thermal.integrity, crystals = s.crystals;
+    s.crystals = 5;
     expect(runCommand(s, { t: 'extinguish' })).toMatchObject({ ok: false, reason: 'Extinguishing costs 72 Crystals' });
     expect(thermalBreachActive(s)).toBe(true);
-    s.gems = gems;
+    s.crystals = crystals;
     expect(runCommand(s, { t: 'extinguish' })).toMatchObject({ ok: true });
-    expect(s.gems).toBe(gems - 72);
+    expect(s.crystals).toBe(crystals - 72);
     expect(thermalBreachActive(s)).toBe(false);
     expect(s.thermal.integrity).toBe(hull);
     expect(logText(s)).toContain('Thermal Breach extinguished');
@@ -170,7 +170,7 @@ describe('Thermal Breach: Extinguish and Repair', () => {
     const s = game();
     loseDefense(s);
     advance(s, s.now + 29 * MIN + 30_000);
-    expect(extinguishCost(s)).toBe(EXTINGUISH_MIN_GEMS);
+    expect(extinguishCost(s)).toBe(EXTINGUISH_MIN_CRYSTALS);
   });
 
   it('Repair restores the hull for Abyssal Ore and Hydrothermal Gas, while it burns or after', () => {
@@ -263,7 +263,7 @@ describe('Thermal Breach: forced teleport', () => {
 
   it('clears the marches sailing on the old coordinate, and keeps your own fleets', () => {
     const s = game();
-    s.pvp.incoming = { attacker: 'Pursuer', alliance: 'ABY', squad: { ...HORDE }, tier: 5, arriveAt: s.now + 10 * MIN };
+    s.pvp.incoming = { attacker: 'Pursuer', pact: 'ABY', squad: { ...HORDE }, tier: 5, arriveAt: s.now + 10 * MIN };
     s.pvp.realIncoming = [{ raidId: 'r1', attackerId: 'x', attackerName: 'Real One', troops: 300, arriveAt: s.now + 5 * MIN }];
     s.marches.push({ id: 'm1', targetName: 'Somewhere', target: { type: 'node', id: 'none' }, squad: { ironclad: 5, rifleman: 0, sapper: 0, rally: 0 }, heroId: null, departAt: s.now, arriveAt: s.now + 60 * MIN, returnAt: s.now + 120 * MIN, resolved: true });
     forcedTeleport(s);

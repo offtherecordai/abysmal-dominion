@@ -56,7 +56,7 @@ export const DECREES: Record<Decree, { name: string; pct: number; text: string }
 export type TitleId = 'admiral' | 'engineer' | 'tactician' | 'warden' | 'marked' | 'rusted';
 export const TITLES: Record<TitleId, { name: string; kind: ReignBuffKind; pct: number; debuff: boolean }> = {
   admiral: { name: 'Grand Admiral', kind: 'attack', pct: 10, debuff: false },
-  engineer: { name: 'Chief Engineer', kind: 'build', pct: 10, debuff: false },
+  engineer: { name: 'Prime Engineer', kind: 'build', pct: 10, debuff: false },
   tactician: { name: 'Master Tactician', kind: 'research', pct: 10, debuff: false },
   warden: { name: 'Trench Warden', kind: 'gather', pct: 15, debuff: false },
   marked: { name: 'Marked Target', kind: 'hp', pct: -10, debuff: true },

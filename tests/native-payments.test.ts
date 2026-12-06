@@ -33,7 +33,7 @@ function fakeCdv(os: 'ios' | 'android') {
       when() { const w = { approved: (cb: (t: unknown) => void) => { approvedCb = cb; return w; }, productUpdated: () => w }; return w as never; },
       error: () => undefined,
       get: (id) => (registered.some((r) => r.id === id) ? {
-        id, canPurchase: true, pricing: { price: id === 'gems_100' ? '1,09 €' : '$9.99' },
+        id, canPurchase: true, pricing: { price: id === 'crystals_100' ? '1,09 €' : '$9.99' },
         getOffer: () => ({ order: async () => { if (orderAnswer) return orderAnswer; if (approveOnOrder) approvedCb(tx(id)); return undefined; } }),
       } : undefined),
     },
@@ -58,18 +58,18 @@ describe('App Store / Google Play provider', () => {
 
   it('registers every store product as a consumable and shows the store\'s local price', async () => {
     const f = fakeCdv('ios'), p = new NativeStoreProvider(f.cdv, 'ios');
-    expect(p.displayPrice(real('gems_100'))).toBe('$0.99'); // before the store answers
+    expect(p.displayPrice(real('crystals_100'))).toBe('$0.99'); // before the store answers
     await p.init();
     expect(f.registered.map((r) => r.id).sort()).toEqual([...STORE_PRODUCT_IDS].sort());
     expect(new Set(f.registered.map((r) => r.type))).toEqual(new Set(['consumable']));
-    expect(p.displayPrice(real('gems_100'))).toBe('1,09 €');
+    expect(p.displayPrice(real('crystals_100'))).toBe('1,09 €');
     expect(p.id).toBe('apple');
   });
 
   it('Apple: charges, sends the app receipt, and finishes only after the server delivered', async () => {
     const f = fakeCdv('ios'), p = new NativeStoreProvider(f.cdv, 'ios');
     await p.init();
-    const r = await p.charge(real('gems_100'));
+    const r = await p.charge(real('crystals_100'));
     expect(r.ok).toBe(true);
     expect(p.receiptFor(r.receiptId!)).toBe('BASE64RECEIPT');
     await p.settle(r.receiptId!, { ok: false, reason: 'Server unreachable' });
@@ -81,9 +81,9 @@ describe('App Store / Google Play provider', () => {
   it('Google: wraps the purchase data the way Nakama reads it', async () => {
     const f = fakeCdv('android'), p = new NativeStoreProvider(f.cdv, 'android');
     await p.init();
-    const r = await p.charge(real('gems_1200'));
+    const r = await p.charge(real('crystals_1200'));
     const body = JSON.parse(p.receiptFor(r.receiptId!)!);
-    expect(JSON.parse(body.json)).toMatchObject({ productId: 'gems_1200', purchaseToken: 'tokT1' });
+    expect(JSON.parse(body.json)).toMatchObject({ productId: 'crystals_1200', purchaseToken: 'tokT1' });
     expect(body.signature).toBe('SIG');
     expect(p.id).toBe('google');
     await p.settle(r.receiptId!, { ok: false, reason: 'receipt already used' });
@@ -94,7 +94,7 @@ describe('App Store / Google Play provider', () => {
     const f = fakeCdv('ios'), p = new NativeStoreProvider(f.cdv, 'ios');
     await p.init();
     f.cancelNext();
-    expect(await p.charge(real('gems_100'))).toEqual({ ok: false, error: 'cancelled' });
+    expect(await p.charge(real('crystals_100'))).toEqual({ ok: false, error: 'cancelled' });
   });
 
   it('a payment approved late is handed over as an orphan, with the offer it was for', async () => {
@@ -115,10 +115,10 @@ describe('App Store / Google Play provider', () => {
   it('the store service maps provider failures to reasons the game shows', async () => {
     const f = fakeCdv('ios'), p = new NativeStoreProvider(f.cdv, 'ios');
     const shop = new StoreService(p);
-    expect(await shop.chargeOnly(newGame(), 'gems_100')).toEqual({ ok: false, reason: 'store_unavailable' }); // not connected yet
+    expect(await shop.chargeOnly(newGame(), 'crystals_100')).toEqual({ ok: false, reason: 'store_unavailable' }); // not connected yet
     await p.init();
     f.cancelNext();
-    expect(await shop.chargeOnly(newGame(), 'gems_100')).toEqual({ ok: false, reason: 'payment_cancelled' });
+    expect(await shop.chargeOnly(newGame(), 'crystals_100')).toEqual({ ok: false, reason: 'payment_cancelled' });
     expect(shop.offerPrice(19.99)).toBe('$9.99');
   });
 

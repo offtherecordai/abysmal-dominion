@@ -4,7 +4,7 @@ import { advance } from '../src/core/tick';
 import { runCommand } from '../src/core/commands';
 import { deserialize, serialize } from '../src/core/save';
 import * as X from '../src/core/sublevel';
-import * as Ar from '../src/core/ops/arena';
+import * as Ar from '../src/core/ops/crucible';
 import * as Dv from '../src/core/ops/rogueliteDive';
 import * as So from '../src/core/ops/sonarSalvage';
 import * as Tr from '../src/core/ops/leviathanTrial';
@@ -15,7 +15,7 @@ import { pendingMail, claimMail } from '../src/platform/liveops';
 
 const T0 = Date.UTC(2026, 11, 6, 12);
 function game(): GameState { return newGame(T0); }
-function hero(s: GameState, id: string, level = 1, stars = 1) { s.heroes[id] = { id, stars, level, xp: 0, shards: 0, skills: [1, 1, 1], gear: {} }; }
+function hero(s: GameState, id: string, level = 1, stars = 1) { s.heroes[id] = { id, stars, level, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} }; }
 function strong(s: GameState) {
   for (const id of ['gideon', 'soren', 'mara', 'silas', 'caspian']) hero(s, id, 60, 5);
   for (const c of ['ironclad', 'rifleman', 'sapper', 'rally'] as const) s.troops[c] = 5000;
@@ -27,7 +27,7 @@ function autoTaps(b: { done: boolean; allies(): { i: number }[]; ready(i: number
   return b.taps;
 }
 
-describe('Abyssal Arena', () => {
+describe('Abyssal Crucible', () => {
   it('rank tiers follow the rating', () => {
     expect(Ar.TIERS[Ar.tierOf(1000)].name).toBe('Trench Initiate');
     expect(Ar.TIERS[Ar.tierOf(1250)].name).toBe('Hadal Vanguard');
@@ -41,57 +41,57 @@ describe('Abyssal Arena', () => {
     expect(a.map((o) => o.id)).toEqual(b.map((o) => o.id));
     expect(a.map((o) => o.units.map((u) => u.id).join())).toEqual(b.map((o) => o.units.map((u) => u.id).join()));
     expect(a).toHaveLength(3);
-    for (const o of a) { expect(o.units).toHaveLength(5); expect(Math.abs(o.rating - s.arena.rating)).toBeLessThan(260); }
-    expect(runCommand(s, { t: 'oarenarefresh' }).ok).toBe(true);
-    expect(runCommand(s, { t: 'oarenarefresh' }).ok).toBe(false);
+    for (const o of a) { expect(o.units).toHaveLength(5); expect(Math.abs(o.rating - s.crucible.rating)).toBeLessThan(260); }
+    expect(runCommand(s, { t: 'ocruciblerefresh' }).ok).toBe(true);
+    expect(runCommand(s, { t: 'ocruciblerefresh' }).ok).toBe(false);
     expect(Ar.botOpponents(s)[0].id).not.toBe(a[0].id);
     s.now += 10_001;
-    expect(runCommand(s, { t: 'oarenarefresh' }).ok).toBe(true);
+    expect(runCommand(s, { t: 'ocruciblerefresh' }).ok).toBe(true);
   });
   it('five free challenges a day, more with Sonar Passes; wins pay tokens and move the rating; the server replays the taps', () => {
     const s = game(); strong(s);
-    const before = s.arena.rating;
-    for (let i = 0; i < Ar.ARENA_DAILY; i++) {
-      const b = Ar.arenaBattle(s, Ar.botOpponent(s, 0)); const taps = autoTaps(b);
+    const before = s.crucible.rating;
+    for (let i = 0; i < Ar.CRUCIBLE_DAILY; i++) {
+      const b = Ar.crucibleBattle(s, Ar.botOpponent(s, 0)); const taps = autoTaps(b);
       const local = b.won;
-      const r = runCommand(s, { t: 'oarena', a: [0, taps] });
+      const r = runCommand(s, { t: 'ocrucible', a: [0, taps] });
       expect(r.ok, r.reason).toBe(true);
       expect(r.won).toBe(local);
     }
-    expect(s.arena.rating).not.toBe(before);
+    expect(s.crucible.rating).not.toBe(before);
     expect(Ar.attemptsLeft(s)).toBe(0);
-    expect(runCommand(s, { t: 'oarena', a: [0, []] }).reason).toMatch(/No Arena challenges left/);
-    s.gems = 1000;
-    expect(runCommand(s, { t: 'oarenapass' }).ok).toBe(true);
-    expect(s.gems).toBe(1000 - Ar.PASS_GEMS[0]);
+    expect(runCommand(s, { t: 'ocrucible', a: [0, []] }).reason).toMatch(/No Crucible challenges left/);
+    s.crystals = 1000;
+    expect(runCommand(s, { t: 'ocruciblepass' }).ok).toBe(true);
+    expect(s.crystals).toBe(1000 - Ar.PASS_CRYSTALS[0]);
     expect(Ar.attemptsLeft(s)).toBe(1);
-    if (s.stats.arenaWins) expect(ops(s).arena.tokens).toBeGreaterThan(0);
+    if (s.stats.crucibleWins) expect(ops(s).crucible.tokens).toBeGreaterThan(0);
     // Next UTC day: the free challenges are back and the daily payout lands.
     s.now = (dayIndex(s.now) + 1) * DAY + MIN;
-    const gems = s.gems;
-    expect(Ar.attemptsLeft(s)).toBe(Ar.ARENA_DAILY);
-    runCommand(s, { t: 'oarenapay' });
-    expect(s.gems).toBeGreaterThan(gems);
+    const crystals = s.crystals;
+    expect(Ar.attemptsLeft(s)).toBe(Ar.CRUCIBLE_DAILY);
+    runCommand(s, { t: 'ocruciblepay' });
+    expect(s.crystals).toBeGreaterThan(crystals);
   });
   it('separate attack and defense squads; the defense squad is what other commanders fight', () => {
     const s = game(); strong(s);
-    expect(runCommand(s, { t: 'oarenasquad', a: ['defense', ['gideon', 'soren', '', '', '']] }).ok).toBe(true);
-    expect(runCommand(s, { t: 'oarenasquad', a: ['attack', ['mara', '', 'silas', '', '']] }).ok).toBe(true);
+    expect(runCommand(s, { t: 'ocruciblesquad', a: ['defense', ['gideon', 'soren', '', '', '']] }).ok).toBe(true);
+    expect(runCommand(s, { t: 'ocruciblesquad', a: ['attack', ['mara', '', 'silas', '', '']] }).ok).toBe(true);
     expect(Ar.defenseUnits(s).map((u) => u.id)).toEqual(['gideon', 'soren']);
     expect(Ar.defenseUnits(s).every((u) => u.side === 'e')).toBe(true);
     expect(Ar.attackUnits(s).map((u) => u.id)).toEqual(['mara', 'silas']);
     const opp = Ar.realOpponent(s, '00000000-0000-0000-0000-00000000abcd', 'Rival', 'RVL');
     expect(opp.real).toBe(true); expect(opp.front).toEqual(['gideon', 'soren']);
-    expect(runCommand(s, { t: 'oarenasquad', a: ['attack', ['mara', 'mara', '', '', '']] }).ok).toBe(false);
+    expect(runCommand(s, { t: 'ocruciblesquad', a: ['attack', ['mara', 'mara', '', '', '']] }).ok).toBe(false);
   });
   it('the Exchange spends tokens with weekly limits', () => {
     const s = game();
-    ops(s).arena.tokens = 1000;
-    expect(runCommand(s, { t: 'oarenashop', a: ['manuals'] }).ok).toBe(true);
-    expect(ops(s).arena.tokens).toBe(910);
+    ops(s).crucible.tokens = 1000;
+    expect(runCommand(s, { t: 'ocrucibleshop', a: ['manuals'] }).ok).toBe(true);
+    expect(ops(s).crucible.tokens).toBe(910);
     expect(X.exp(s).manuals).toBeGreaterThanOrEqual(30);
-    ops(s).arena.tokens = 100;
-    expect(runCommand(s, { t: 'oarenashop', a: ['mythic_chest'] }).reason).toMatch(/Need/);
+    ops(s).crucible.tokens = 100;
+    expect(runCommand(s, { t: 'ocrucibleshop', a: ['mythic_chest'] }).reason).toMatch(/Need/);
   });
 });
 
@@ -174,10 +174,10 @@ describe('Sonar Salvage', () => {
   });
   it('the Master Beacon opens the next depth', () => {
     const s = game();
-    const cells = So.cellsOf(s), gems = s.gems;
+    const cells = So.cellsOf(s), crystals = s.crystals;
     expect(runCommand(s, { t: 'odescend' }).ok).toBe(false);
     runCommand(s, { t: 'osonar', a: [cells.indexOf('beacon')] });
-    expect(s.gems).toBeGreaterThan(gems);
+    expect(s.crystals).toBeGreaterThan(crystals);
     expect(runCommand(s, { t: 'odescend' }).ok).toBe(true);
     expect(So.sonar(s).depth).toBe(2);
     expect(So.sonar(s).revealed).toHaveLength(0);
@@ -220,9 +220,9 @@ describe('Leviathan Trial', () => {
     expect(Tr.unpaidDays(s)).toEqual([]);
     const mail = pendingMail(s).filter((m) => m.id.startsWith('trial-'));
     expect(mail).toHaveLength(2);
-    const gems = s.gems;
+    const crystals = s.crystals;
     expect(claimMail(s, mail[0].id)).toBe(true);
-    expect(s.gems).toBeGreaterThan(gems);
+    expect(s.crystals).toBeGreaterThan(crystals);
     expect(claimMail(s, mail[0].id)).toBe(false);
     expect(Tr.covenantStandings([{ score: 5, cov: 'a' }, { score: 7, cov: 'b' }, { score: 4, cov: 'a' }]).map((c) => c.cov)).toEqual(['a', 'b']);
   });
@@ -242,9 +242,9 @@ describe('Sunken Citadel Conquest', () => {
     const s = game(); advance(s, s.now);
     advance(s, start(s) + MIN);
     const b = citadelOf(s).live!;
-    const rival = s.world.alliances[0].id;
+    const rival = s.world.pacts[0].id;
     // A Covenant that holds everything and is never challenged.
-    s.world.alliances = [s.world.alliances[0]];
+    s.world.pacts = [s.world.pacts[0]];
     b.holder = rival; citadelTile(s)!.owner = rival; b.towers = [rival, rival, rival, rival];
     advance(s, start(s) + UNCONTESTED_WIN + 30 * MIN);
     const c = citadelOf(s);
@@ -265,9 +265,9 @@ describe('Sunken Citadel Conquest', () => {
     expect(yourTitle(s)).toBe('engineer');
     expect(reignPct(s, 'build')).toBe(10);
     expect(runCommand(s, { t: 'cittitle', a: ['marked', 'player'] }).ok).toBe(false);
-    const gems = s.gems;
+    const crystals = s.crystals;
     expect(runCommand(s, { t: 'citspoils', a: ['player'] }).ok).toBe(true);
-    expect(s.gems).toBeGreaterThan(gems);
+    expect(s.crystals).toBeGreaterThan(crystals);
     expect(runCommand(s, { t: 'citspoils', a: ['player'] }).ok).toBe(false);
     expect(runCommand(s, { t: 'citspoils', a: ['Mara Deepwell'] }).ok).toBe(true);
     s.now += DAY;
@@ -284,9 +284,9 @@ describe('Trench Ops save', () => {
     const s = game(); strong(s);
     runCommand(s, { t: 'odive' });
     runCommand(s, { t: 'osonar', a: [3] });
-    ops(s).arena.tokens = 77;
+    ops(s).crucible.tokens = 77;
     const back = deserialize(serialize(s))!;
-    expect(ops(back).arena.tokens).toBe(77);
+    expect(ops(back).crucible.tokens).toBe(77);
     expect(ops(back).dive.run?.floor).toBe(1);
     expect(ops(back).sonar.revealed).toContain(3);
   });
@@ -294,7 +294,7 @@ describe('Trench Ops save', () => {
     const s = game();
     const raw = JSON.parse(serialize(s)); delete raw.ops;
     const back = deserialize(JSON.stringify(raw))!;
-    expect(ops(back).arena.defense).toHaveLength(5);
+    expect(ops(back).crucible.defense).toHaveLength(5);
     expect(ops(back).sonar.depth).toBe(1);
   });
 });

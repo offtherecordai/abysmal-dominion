@@ -19,7 +19,7 @@ import { CLASS_COLOR, RARITY_COLOR, classIcon, heroPortrait, heroShort } from '.
 import { chips, tutClass } from './common';
 import { CRY, esc, sprite } from './html';
 import type { UiState } from './types';
-import { arenaScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScreen, type OpsMode, type OpsUi } from './trenchops';
+import { crucibleScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScreen, type OpsMode, type OpsUi } from './trenchops';
 
 export type ExpPanel = 'road' | 'miles' | 'skills';
 export interface ExpUi { panel: ExpPanel; chapter: number | null; sel: number | null; mode: OpsMode; ops: OpsUi }
@@ -144,7 +144,7 @@ function salvagePod(s: GameState): string {
       <div class="xp-rate"><small>Per minute</small>${rate}</div></div></div>
     ${held.length ? chips(held) : '<p class="meta">Salvaging…</p>'}
     <div class="xc-acts"><button class="btn glow" data-act="xclaim" ${held.length ? '' : 'disabled'}>Claim Salvage</button>
-      <button class="btn ghost" data-act="xfast" ${fast.gems === null ? 'disabled' : ''}>⚡ Fast Salvage · ${fast.free ? 'Free' : fast.gems === null ? 'Used' : `${CRY}${fast.gems}`}</button></div>
+      <button class="btn ghost" data-act="xfast" ${fast.crystals === null ? 'disabled' : ''}>⚡ Fast Salvage · ${fast.free ? 'Free' : fast.crystals === null ? 'Used' : `${CRY}${fast.crystals}`}</button></div>
     <small class="meta">Fast Salvage: 2 hours of salvage at once. One free a day${fast.used ? `, ${Math.max(0, 5 - Math.max(0, fast.used - 1))} more with Crystals today` : ''}.</small></section>`;
 }
 
@@ -178,7 +178,7 @@ function milesPanel(s: GameState): string {
       <div class="xm-cell"><small>Free Salvage</small>${chips(m.free)}${fbtn}</div><div class="xm-cell pass"><small>Deep-Sea Pass</small>${chips(m.pass)}${pbtn}</div></div>`;
   }).join('');
   return `<section class="ex-card xm-card"><div class="row"><h3>Depth Milestones</h3>${e.pass ? '<span class="tag badge">PASS ACTIVE</span>' : '<button class="btn sm glow" data-act="buy" data-v="deep_sea_pass">Unlock Deep-Sea Pass</button>'}</div>
-    <p class="meta">Every 10th stage cleared pays out. The Deep-Sea Pass is a one-time unlock: it adds Mythic shards, a Gear Chest, Sortie Manuals and skill manuals to every milestone, including the ones already behind you. The descent itself is never locked.</p>
+    <p class="meta">Every 10th stage cleared pays out. The Deep-Sea Pass is a one-time unlock: it adds Mythic Bio-Signatures, a Gear Chest, Sortie Manuals and skill manuals to every milestone, including the ones already behind you. The descent itself is never locked.</p>
     <div class="xm-list">${rows}</div></section>`;
 }
 
@@ -206,7 +206,7 @@ export function sublevelScreen(s: GameState, ui: UiState, back: string): string 
   xu.ops ??= newOpsUi();
   switch (xu.mode ?? 'hub') {
     case 'hub': return hubScreen(s, back);
-    case 'arena': return arenaScreen(s, xu.ops);
+    case 'crucible': return crucibleScreen(s, xu.ops);
     case 'dive': return diveScreen(s, xu.ops);
     case 'sonar': return sonarScreen(s, xu.ops);
     case 'trial': return trialScreen(s, xu.ops);
@@ -227,8 +227,8 @@ export function sublevelScreen(s: GameState, ui: UiState, back: string): string 
 export type SquadTarget = 'exp' | 'attack' | 'defense' | 'dive';
 const SQUAD_TITLE: Record<SquadTarget, [string, string]> = {
   exp: ['Strike Squad', 'Two frontline, three backline. Frontliners take the hits; Divers in the enemy line flank your backline. Tap a slot, then a hero.'],
-  attack: ['Arena Attack Squad', 'The five heroes you challenge with. Two frontline, three backline. Tap a slot, then a hero.'],
-  defense: ['Arena Defense Squad', 'Other commanders fight these five while you are away. Put your toughest heroes in front.'],
+  attack: ['Crucible Attack Squad', 'The five heroes you challenge with. Two frontline, three backline. Tap a slot, then a hero.'],
+  defense: ['Crucible Defense Squad', 'Other commanders fight these five while you are away. Put your toughest heroes in front.'],
   dive: ['Dive Squad', 'Swap injured or fallen heroes for fresh ones. Fallen heroes stay down until a Thermal Vent.'],
 };
 export function squadModal(s: GameState, draft: string[], pick: number | null, g: number, target: SquadTarget = 'exp'): string {

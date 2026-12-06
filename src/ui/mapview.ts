@@ -40,7 +40,7 @@ export function batteryModal(s: GameState): string {
   const use = (kind: 'cell' | 'pack', n: number) => `<button class="btn" data-act="usebattery" data-v="${kind}" ${n > 0 ? '' : 'disabled'}>Use</button>`;
   const refillBtn = ref.cost == null
     ? '<button class="btn" disabled>Used up</button>'
-    : `<button class="btn glow" data-act="crystalrefill" ${s.gems >= ref.cost ? '' : 'disabled'}>${CRY}${ref.cost}</button>`;
+    : `<button class="btn glow" data-act="crystalrefill" ${s.crystals >= ref.cost ? '' : 'disabled'}>${CRY}${ref.cost}</button>`;
   return `<div class="batt-prompt charge">
     <div class="cp-head"><div class="bp-cell" aria-hidden="true"><i style="height:${pct.toFixed(0)}%"></i></div>
       <div><h2>Recharge Searchlight</h2><div class="cp-amount"><b>${c}</b>/${cap} <span>Charge</span></div>
@@ -87,8 +87,8 @@ export function radarModal(s: GameState): string {
   const cost = I.forceRefreshCost(s);
   const refresh = cost.beacon
     ? `<button class="btn" data-act="intelrefresh">Refresh now · 1 Sonar Beacon <small>(×${it.beacons})</small></button>`
-    : cost.gems == null ? '<button class="btn" disabled>No refreshes left today</button>'
-      : `<button class="btn" data-act="intelrefresh" ${s.gems >= cost.gems ? '' : 'disabled'}>Refresh now · ${CRY}${cost.gems}</button>`;
+    : cost.crystals == null ? '<button class="btn" disabled>No refreshes left today</button>'
+      : `<button class="btn" data-act="intelrefresh" ${s.crystals >= cost.crystals ? '' : 'disabled'}>Refresh now · ${CRY}${cost.crystals}</button>`;
   const order: Record<I.IntelStatus, number> = { ready: 0, active: 1, new: 2, done: 3 };
   const cards = [...it.contacts].sort((a, b) => order[a.status] - order[b.status]).map((c) => intelCard(s, c)).join('');
   return `<div class="radar-modal">
@@ -127,8 +127,8 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const w = s.world, storm = stormActive(s);
   const skin = SKIN_BY_ID[s.skins.equipped];
   const homeColor = skin?.palette?.accent ?? E.domeTier(s).palette.accent;
-  const color = (o: string) => (o === 'player' ? w.playerAlliance.color : w.alliances.find((a) => a.id === o)?.color);
-  const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : '') : w.alliances.find((a) => a.id === o)?.tag ?? '');
+  const color = (o: string) => (o === 'player' ? w.playerPact.color : w.pacts.find((a) => a.id === o)?.color);
+  const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : '') : w.pacts.find((a) => a.id === o)?.tag ?? '');
   const sea = !seaGate.mod ? '<div class="seamap map-loading" role="status"><span class="btn-spin" aria-hidden="true"></span>Charting the trench…</div>' : seaGate.mod.seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAlerts(s), relocating: ui.relocating, soft, storm });
   const placeBar = ui.relocating ? `<div class="tp-banner" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
   // Storm bosses are listed (first) only while the storm is overhead.
@@ -155,7 +155,7 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
     const at = toCoord(tilePos(t).x, tilePos(t).y);
     const tv = t.kind === 'rival' ? G.tileVeil(s, t) : null;
     const chk = tv ? { ok: false, reason: G.VEIL_BOUNCE } : canAttackTile(w, t);
-    const owner = t.owner === 'player' ? (s.covenant?.id ? `[${tagOf('player')}] ${s.covenant.name}` : 'You · no Covenant') : t.owner === 'neutral' ? 'Feral garrison' : `[${w.alliances.find((a) => a.id === t.owner)!.tag}]`;
+    const owner = t.owner === 'player' ? (s.covenant?.id ? `[${tagOf('player')}] ${s.covenant.name}` : 'You · no Covenant') : t.owner === 'neutral' ? 'Feral garrison' : `[${w.pacts.find((a) => a.id === t.owner)!.tag}]`;
     detail = `<div class="card">${t.kind === 'home' ? `<h3 class="home-h">${nameplateHtml(s)}<button class="btn sm ghost" data-act="profile">Customize</button></h3>${Wd.isPredator(s) ? `<p class="wd-state pred">${predatorIcon}<span><b>${Wd.PREDATOR_TITLE}</b><small>You raided far weaker domes three times in 72 hours. Wardens hunt you harder until the flag fades.</small></span></p>` : ''}` : `<h3>${esc(t.name)}${t.level ? ` · Lv ${t.level}` : ''}</h3>`}${t.kind === 'home' ? lordTitleHtml(s) : ''}<dl class="kv"><dt>Coordinates</dt><dd>(${at.X}, ${at.Y})</dd><dt>Holder</dt><dd>${esc(owner)}</dd>
       ${t.kind === 'home' ? `<dt>Commander</dt><dd>${esc(s.commander)}</dd><dt>Dome</dt><dd>${esc(E.domeTier(s).name)}</dd><dt>Skin</dt><dd>${esc(skin?.name ?? 'Standard')}</dd>` : `<dt>Garrison</dt><dd>${squadSize(t.garrison)} · ⚔ ${fmtNum(armyPower(t.garrison, { tier: t.garrisonTier, attackPct: 0, defensePct: 0, hpPct: 0 }))}</dd>`}
       ${RESOURCE_IDS.filter((r) => t.income[r]).map((r) => `<dt>${RESOURCES[r].short}</dt><dd>+${fmtNum(t.income[r]!)}/h</dd>`).join('')}</dl>${tv ? veilRivalRow(s, tv.until) : ''}</div>

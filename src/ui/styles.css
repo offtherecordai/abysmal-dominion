@@ -4,7 +4,7 @@
   --brass: #3fd4ff; --brass-hi: #c4f1ff; --brass-lo: #1d5a8c; --sand: #cfe6f5;
   --cyan: #00c8ff; --cobalt: #0066b2; --ice: #e6f8ff; --steel: #8fb4d4;
   --glow: #7ff3ff; --text: #eef8ff; --muted: #8fb0c8; --danger: #ff5f57; --ok: #4fe3a0;
-  --warn: #ff5c7a; --obsidian: #9a8cc4; --ventgas: #4f8dff; --rations: #6fcf96; --orichalcum: #c9d6e3; --gems: #3ee0ff;
+  --warn: #ff5c7a; --obsidian: #9a8cc4; --ventgas: #4f8dff; --rations: #6fcf96; --orichalcum: #c9d6e3; --crystals: #3ee0ff;
   --radius: 10px;
   /* Fallbacks stand in if the web fonts cannot load (offline before they were cached): condensed faces for the display font, the system UI face for body text. */
   --font-display: 'Oswald', 'Roboto Condensed', 'Arial Narrow', 'Helvetica Neue Condensed', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -738,7 +738,7 @@ h2, .card h3, .sect { color: var(--ice); text-shadow: 0 0 14px #00c8ff40; }
 
 /* Warm emoji (lightning, flame, lock, trident, stars…) are tinted ocean blue by tintWarmEmoji(). */
 .emo { display: inline-block; font-style: normal; filter: grayscale(1) sepia(1) saturate(5) hue-rotate(165deg) brightness(1.15); }
-/* The gold Obelisk brand mark in the top bar, cooled to blue */
+/* The gold Magma Core brand mark in the top bar, cooled to blue */
 @media (max-width: 640px) { .hs2-head h2 { font-size: 25px; white-space: nowrap; letter-spacing: .03em; } }
 
 /* ---------- Relic Gear: four tier-framed boxes flanking the hero ---------- */
@@ -1488,12 +1488,12 @@ body { margin: 0; padding: 0; }
 .node-svg { width: 100%; height: auto; display: block; overflow: visible; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--nc) 60%, transparent)); }
 .node-svg .bed { fill: color-mix(in srgb, var(--nc) 18%, #04122a); opacity: .9; }
 .node-svg .frond { fill: color-mix(in srgb, var(--nc) 40%, #063a3a); stroke: var(--nc); stroke-width: 1.4; }
-.node-svg .bulb, .node-svg .gem + .glint { fill: #eafff8; }
+.node-svg .bulb, .node-svg .crystal + .glint { fill: #eafff8; }
 .node-svg .bulb { filter: drop-shadow(0 0 3px var(--nc)); animation: nodePulse 2.6s ease-in-out infinite; }
 .node-svg .rock { fill: #13284d; stroke: color-mix(in srgb, var(--nc) 60%, #1e3a6b); stroke-width: 1.4; }
 .node-svg .vent { stroke: var(--nc); stroke-width: 3; stroke-linecap: round; }
 .node-svg .plume { fill: color-mix(in srgb, var(--nc) 35%, transparent); stroke: var(--nc); stroke-width: 1; animation: nodeRise 3s ease-in-out infinite; transform-origin: 53px 40px; }
-.node-svg .gem { fill: color-mix(in srgb, var(--nc) 55%, #1d0b4a); stroke: #efe6ff; stroke-width: 1.2; }
+.node-svg .crystal { fill: color-mix(in srgb, var(--nc) 55%, #1d0b4a); stroke: #efe6ff; stroke-width: 1.2; }
 .node-svg .glint { stroke: #fff; stroke-width: 1.4; stroke-linecap: round; opacity: .8; }
 @keyframes nodePulse { 50% { opacity: .45; } }
 @keyframes nodeRise { 50% { transform: translateY(-3px) scale(1.06); opacity: .75; } }
@@ -1558,10 +1558,10 @@ body { margin: 0; padding: 0; }
 .fl-go { width: 100%; padding: 10px; font-size: 16px; color: #021a26; border-color: #e6fbff;
   background: linear-gradient(180deg, #ffffff66, #ffffff00 48%), linear-gradient(180deg, var(--sc, #38d6ff), #0e7fc0); box-shadow: 0 0 14px color-mix(in srgb, var(--sc, #38d6ff) 45%, transparent); }
 .fl-go:disabled { filter: saturate(.35) brightness(.7); box-shadow: none; }
-.fl-gem { color: #fff; border-color: #c4b5fd; background: linear-gradient(180deg, #ffffff44, #ffffff00 48%), linear-gradient(180deg, #8b5cf6, #5b21b6); }
-.fl-gem .cry { margin-right: 3px; }
+.fl-crystal { color: #fff; border-color: #c4b5fd; background: linear-gradient(180deg, #ffffff44, #ffffff00 48%), linear-gradient(180deg, #8b5cf6, #5b21b6); }
+.fl-crystal .cry { margin-right: 3px; }
 .fl-acts { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
-.fl-acts .fl-gem.big { padding: 10px 14px; font-size: 15px; }
+.fl-acts .fl-crystal.big { padding: 10px 14px; font-size: 15px; }
 .mb-cap .row { display: flex; justify-content: space-between; font-size: 13px; color: #cfe6f5; }
 .mb-cap small { display: block; margin-top: 4px; font-size: 11px; color: #8fb0c8; }
 .mb-list { display: grid; gap: 4px; margin: 8px 0; }
@@ -1602,10 +1602,10 @@ body { margin: 0; padding: 0; }
 .h-stars { display: inline-flex; gap: 1px; }
 .h-stars i { width: 10px; height: 10px; background: #16304a; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 .h-stars i.on { background: linear-gradient(180deg, #f1e6ff, #b794ff 50%, #7c3aed); }
-.hr-shards { position: relative; width: 100%; height: 12px; border-radius: 6px; background: #ffffff12; overflow: hidden; }
-.hr-shards i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #2dd4bf, #38bdf8); }
-.hr-shards small { position: relative; display: block; text-align: center; font-size: 9.5px; line-height: 12px; font-weight: 800; color: #fff; text-shadow: 0 1px 1px #000; }
-.hr-shards.big { height: 16px; } .hr-shards.big small { font-size: 11px; line-height: 16px; }
+.hr-signatures { position: relative; width: 100%; height: 12px; border-radius: 6px; background: #ffffff12; overflow: hidden; }
+.hr-signatures i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #2dd4bf, #38bdf8); }
+.hr-signatures small { position: relative; display: block; text-align: center; font-size: 9.5px; line-height: 12px; font-weight: 800; color: #fff; text-shadow: 0 1px 1px #000; }
+.hr-signatures.big { height: 16px; } .hr-signatures.big small { font-size: 11px; line-height: 16px; }
 .hd-name { margin: 0; font-family: var(--font-display); font-size: 19px; line-height: 1.1; letter-spacing: .03em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hd-name em { font-style: normal; color: #7ff3ff; }
 .hd-rar { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #9fc6e0; }
@@ -2122,14 +2122,14 @@ body { margin: 0; padding: 0; }
 .xb-acts .btn { flex: 1 1 auto; }
 @media (max-height: 640px) { .xb-hring { width: 46px; height: 46px; } .xb-h em { display: none; } }
 
-/* ======================= Trench Ops (hub, Arena, Deep-Core Dive, Sonar Salvage, Leviathan Trial) ======================= */
+/* ======================= Trench Ops (hub, Crucible, Deep-Core Dive, Sonar Salvage, Leviathan Trial) ======================= */
 .xb-score { font-family: var(--font-display); font-size: 22px; color: #c4b5fd; text-shadow: 0 0 12px #8b5cf6; font-variant-numeric: tabular-nums; margin-right: 6px; }
 .to-screen .ex-body { display: flex; flex-direction: column; gap: 8px; }
 .to-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
 .to-card { position: relative; display: flex; align-items: center; gap: 10px; min-height: 84px; padding: 8px 12px 8px 8px; text-align: left; border-radius: 14px; border: 1px solid #2f86c4; color: var(--text);
   background: linear-gradient(120deg, #0b2a50f2, #061a33f5 60%, #12083af0); box-shadow: inset 0 1px 0 #7fd8ff1a; overflow: hidden; }
 .to-card::after { content: ''; position: absolute; inset: auto -20% -60% 40%; height: 120%; background: radial-gradient(closest-side, #22d3ee22, transparent); pointer-events: none; }
-.to-card.k-arena { border-color: #7c5cff; background: linear-gradient(120deg, #1a1050f2, #0a1838f5 60%); }
+.to-card.k-crucible { border-color: #7c5cff; background: linear-gradient(120deg, #1a1050f2, #0a1838f5 60%); }
 .to-card.k-dive { border-color: #2dd4bf; background: linear-gradient(120deg, #06324af2, #04182ef5 60%); }
 .to-card.k-sonar { border-color: #38bdf8; }
 .to-card.k-trial { border-color: #a855f7; background: linear-gradient(120deg, #200a44f2, #081a36f5 60%); }
@@ -2140,7 +2140,7 @@ body { margin: 0; padding: 0; }
 .to-txt small { color: var(--muted); font-size: 12px; line-height: 1.3; }
 .to-badge { position: absolute; top: 6px; right: 8px; padding: 1px 8px; border-radius: 9px; font-style: normal; font-size: 11px; color: #04131f; background: #5eead4; box-shadow: 0 0 10px #2dd4bf88; }
 .to-foot { text-align: center; padding: 6px 0 12px; }
-/* Arena */
+/* Crucible */
 .ar-rank { display: flex; align-items: center; gap: 8px; padding: 2px 12px 6px; font-size: 12px; color: var(--muted); }
 .ar-rank b { color: #c4b5fd; font-family: var(--font-display); letter-spacing: .05em; text-transform: uppercase; }
 .ar-bar { flex: 1 1 auto; height: 6px; border-radius: 3px; background: #0a1d31; overflow: hidden; border: 1px solid #312e81; }
@@ -2618,7 +2618,7 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
   font-family: var(--font-body, Inter, sans-serif); user-select: none; -webkit-user-select: none; touch-action: manipulation; animation: btIn .35s ease-out; }
 @keyframes btIn { from { opacity: 0; } }
 .bt button { font: inherit; cursor: pointer; }
-/* Backdrop: the seabed arena. A painted public/images/battle_arena_bg.png replaces the drawn floor (.painted). */
+/* Backdrop: the seabed crucible. A painted public/images/battle_crucible_bg.png replaces the drawn floor (.painted). */
 .bt-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #04182a center / cover no-repeat; }
 .bt-floor { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .bt-bg.painted .bt-floor { display: none; }
@@ -3640,7 +3640,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .storm-gauge { top: 158px; left: 8px; transform: none; padding: 4px 10px; gap: 6px; } /* left edge: a selected target sits in the middle of this band */
 .storm-gauge.ph-forecast { border-color: #7c5cff; background: #14123aee; box-shadow: none; }
 
-/* ---- Storm art: item icons, boss auras, surge nodes, pack tiles, storm arena ---- */
+/* ---- Storm art: item icons, boss auras, surge nodes, pack tiles, storm crucible ---- */
 .ic-item { width: 1.35em; height: 1.35em; object-fit: contain; vertical-align: -.3em; margin-right: .25em; filter: drop-shadow(0 0 3px #22d3ee88); }
 .surge-aura { position: absolute; inset: -30% -34%; background: center / contain no-repeat; pointer-events: none; }
 .surge-aura.lev { animation: auraCrackle 1.7s steps(1) infinite, auraBreathe 3.4s ease-in-out infinite; }
@@ -3668,7 +3668,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sm-pack-art { width: 100%; border-radius: 8px; }
 .sm-bosses { display: flex; flex-direction: column; gap: 8px; } .sm-boss { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid #3b3a8a; background: #0d1033; }
 .sm-boss .md-art-wrap img { width: 56px; height: 56px; object-fit: contain; } .sm-boss b { display: block; color: #e9e5ff; } .sm-boss small { display: block; font-size: 12px; color: #a9b8e6; } .sm-boss em { color: #c4b5fd; font-style: normal; font-weight: 700; }
-/* Storm arena: an electrical vortex turning overhead, lightning, and tumbling debris. */
+/* Storm crucible: an electrical vortex turning overhead, lightning, and tumbling debris. */
 .bt-vortex { position: absolute; inset: 0; overflow: hidden; }
 .bt-vortex i { position: absolute; left: 50%; top: 34%; border-radius: 50%; translate: -50% -50%; }
 .bt-vortex .v1 { width: 170%; aspect-ratio: 1; background: conic-gradient(from 0deg, #0000 0 8%, #22d3ee66 14%, #0000 24% 40%, #7c3aed77 48%, #0000 58% 74%, #38bdf866 82%, #0000 92%); animation: vortexSpin 16s linear infinite; }

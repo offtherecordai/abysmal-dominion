@@ -13,7 +13,7 @@ import type { ExpUi } from './sublevel';
 export type Tab = 'base' | 'quests' | 'events' | 'sublevel' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'covenant' | 'store';
 
 export type Modal =
-  | { kind: 'offer'; id: string } | { kind: 'confirmbuy'; ref: string; offer?: boolean } | { kind: 'preview' } | { kind: 'report' } | { kind: 'recruit'; results: { id?: string; name: string; rarity: string; dup: boolean; shards: number; pity: boolean; sprite: string }[] }
+  | { kind: 'offer'; id: string } | { kind: 'confirmbuy'; ref: string; offer?: boolean } | { kind: 'preview' } | { kind: 'report' } | { kind: 'recruit'; results: { id?: string; name: string; rarity: string; dup: boolean; signatures: number; pity: boolean; sprite: string }[] }
   | { kind: 'odds' } | { kind: 'storm' } | { kind: 'beacon' } | { kind: 'intro' } | { kind: 'settings'; canInstall: boolean } | { kind: 'battery' } | { kind: 'radar' } | { kind: 'gear'; heroId: string; slot: GearSlot }
   | { kind: 'reports' } | { kind: 'reportview'; id: string } | { kind: 'playback'; id: string; round: number; speed: number }
   /** Ghost Veil: the inventory, the overwrite prompt for a tier, and the shatter warning holding the hostile action it interrupted. */
@@ -51,7 +51,7 @@ export interface UiState {
   xp?: ExpUi;
 }
 export interface LiveRow { rank: number; name: string; value: number; you: boolean }
-export interface RealTarget { id: string; name: string; obelisk: number; power: number; protected: boolean; veilUntil?: number; alliance: string | null; inRange: boolean; travelSec: number }
+export interface RealTarget { id: string; name: string; magmacore: number; power: number; protected: boolean; veilUntil?: number; pact: string | null; inRange: boolean; travelSec: number }
 export interface Intel { troops: Squad; defensePower: number; lootable: Partial<Record<string, number>>; at: number }
 export interface CovenantInfo { id: string; name: string; tag: string; description: string; members: number; max: number }
 export interface ChatMsg { id: string; senderId: string; name: string; text: string; at: number; you: boolean; tag: string }
@@ -61,6 +61,6 @@ export interface NetUi {
   userId?: string;
   boards: Partial<Record<Board, { rows: LiveRow[]; you: LiveRow | null }>>;
   targets: RealTarget[] | null; intel: Record<string, Intel>;
-  covenants: { mine: (CovenantInfo & { roster: { id: string; name: string; power: number; obelisk: number; role: string; you: boolean }[] }) | null; open: CovenantInfo[] } | null;
-  chat: { channel: 'world' | 'alliance' | 'system'; messages: ChatMsg[] };
+  covenants: { mine: (CovenantInfo & { roster: { id: string; name: string; power: number; magmacore: number; role: string; you: boolean }[] }) | null; open: CovenantInfo[] } | null;
+  chat: { channel: 'world' | 'pact' | 'system'; messages: ChatMsg[] };
 }

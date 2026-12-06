@@ -6,7 +6,7 @@ import { newGame } from '../src/core/state';
 
 const withHero = () => {
   const s = newGame(Date.now());
-  s.heroes.korrath = { id: 'korrath', stars: 1, level: 1, xp: 0, shards: 0, skills: [1, 1, 1], gear: {} };
+  s.heroes.korrath = { id: 'korrath', stars: 1, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} };
   s.resources.orichalcum = 1e9; s.resources.obsidian = 1e9; s.resources.ventgas = 1e9;
   return s;
 };

@@ -1,6 +1,6 @@
 import {
-  DUPLICATE_SHARDS, GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, MANUAL_XP, MASTERY_PCT_PER_STAR, HEROES, HERO_BY_ID, KEY_ODDS, MAX_SKILL_LEVEL, MAX_STARS,
-  PITY, SHARDS_TO_STAR, SKILL_MANUAL_COST, heroXpNeed, type GearPiece, type GearSlot, type GearStatKey, type HeroDef, type KeyType, type Rarity, type SkillKind,
+  DUPLICATE_SIGNATURES, GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, MANUAL_XP, MASTERY_PCT_PER_STAR, HEROES, HERO_BY_ID, KEY_ODDS, MAX_SKILL_LEVEL, MAX_STARS,
+  PITY, SIGNATURES_TO_STAR, SKILL_MANUAL_COST, heroXpNeed, type GearPiece, type GearSlot, type GearStatKey, type HeroDef, type KeyType, type Rarity, type SkillKind,
 } from '../data/heroes';
 import type { FullResourceBag } from '../data/resources';
 import { canAfford, spend } from './economy';
@@ -8,9 +8,9 @@ import { nextRandom } from './rng';
 import { log, uid, type GameState, type HeroState } from './state';
 
 export const isRecruited = (h: HeroState | undefined): boolean => !!h && h.stars > 0;
-export const blankHero = (id: string): HeroState => ({ id, stars: 0, level: 1, xp: 0, shards: 0, skills: [1, 1, 1], gear: {} });
+export const blankHero = (id: string): HeroState => ({ id, stars: 0, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} });
 
-export interface RecruitResult { hero: HeroDef; rarity: Rarity; duplicate: boolean; shards: number; pity: boolean }
+export interface RecruitResult { hero: HeroDef; rarity: Rarity; duplicate: boolean; signatures: number; pity: boolean }
 
 export function recruit(state: GameState, key: KeyType): RecruitResult | null {
   if (key === 'silver' ? state.silverKeys <= 0 : state.goldKeys <= 0) return null;
@@ -33,25 +33,25 @@ export function recruit(state: GameState, key: KeyType): RecruitResult | null {
   state.stats.recruits++;
   const existing = state.heroes[hero.id];
   if (existing && existing.stars > 0) {
-    const shards = DUPLICATE_SHARDS[rarity];
-    existing.shards += shards;
-    return { hero, rarity, duplicate: true, shards, pity };
+    const signatures = DUPLICATE_SIGNATURES[rarity];
+    existing.signatures += signatures;
+    return { hero, rarity, duplicate: true, signatures, pity };
   }
   state.heroes[hero.id] = { ...(existing ?? blankHero(hero.id)), stars: 1 };
   log(state, `${rarity === 'mythic' ? '✦ MYTHIC ✦ ' : ''}New hero: ${hero.name}, ${hero.title}!`);
-  return { hero, rarity, duplicate: false, shards: 0, pity };
+  return { hero, rarity, duplicate: false, signatures: 0, pity };
 }
 
-export function starUpCost(h: HeroState): number | null { return h.stars >= MAX_STARS ? null : SHARDS_TO_STAR[h.stars]; }
+export function starUpCost(h: HeroState): number | null { return h.stars >= MAX_STARS ? null : SIGNATURES_TO_STAR[h.stars]; }
 
 export function starUp(state: GameState, heroId: string): boolean {
   const h = state.heroes[heroId];
   if (!h) return false;
   const cost = starUpCost(h);
   if (cost == null) return false;
-  const own = Math.min(h.shards, cost), uni = cost - own;
-  if (uni > state.universalShards) return false;
-  h.shards -= own; state.universalShards -= uni; h.stars++;
+  const own = Math.min(h.signatures, cost), uni = cost - own;
+  if (uni > state.universalSignatures) return false;
+  h.signatures -= own; state.universalSignatures -= uni; h.stars++;
   log(state, `${HERO_BY_ID[heroId].name} ${h.stars === 1 ? 'summoned' : `ascends to ${h.stars}★`}.`);
   return true;
 }

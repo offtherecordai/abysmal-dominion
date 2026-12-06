@@ -37,7 +37,7 @@ describe('Newcomer Ghost Veil', () => {
     expect(veiled(s)).toBe(false);
   });
   it('a Ghost Veil bought with Crystals goes to the inventory and, once raised, blocks incoming raids', async () => {
-    const s = expose(newGame(T0)); s.gems = 5000;
+    const s = expose(newGame(T0)); s.crystals = 5000;
     expect((await new StoreService().purchase(s, 'veil_24h')).ok).toBe(true);
     expect(s.veils['24h']).toBe(1);
     expect(veiled(s)).toBe(false);
@@ -105,17 +105,17 @@ describe('being raided', () => {
     expect(s.pvp.veilKind).toBe('emergency');
   });
   it('relocating shakes off an incoming raid', () => {
-    const s = expose(newGame(T0)); s.gems = 5000;
+    const s = expose(newGame(T0)); s.crystals = 5000;
     s.pvp.nextIncomingAt = s.now + 10 * MIN;
     advance(s, s.now + MIN);
     expect(s.pvp.incoming).not.toBeNull();
-    const before = tilePos(homeTile(s.world)), had = s.teleports.random, gems = s.gems;
+    const before = tilePos(homeTile(s.world)), had = s.teleports.random, crystals = s.crystals;
     expect(runCommand(s, { t: 'relocate', a: [] }).ok).toBe(true);
     const after = tilePos(homeTile(s.world));
     expect(after.x !== before.x || after.y !== before.y).toBe(true);
     expect(s.pvp.incoming).toBeNull();
     // A Random Teleport item is spent, not Crystals.
-    expect(s.teleports.random).toBe(had - 1); expect(s.gems).toBe(gems);
+    expect(s.teleports.random).toBe(had - 1); expect(s.crystals).toBe(crystals);
   });
 });
 
@@ -130,7 +130,7 @@ describe('infirmary', () => {
 
 describe('matchmaking', () => {
   it('always offers targets, even far above the simulated population', () => {
-    const s = newGame(T0); s.plots.p_obelisk.level = 30;
+    const s = newGame(T0); s.plots.p_magmacore.level = 30;
     expect(V.pvpTargets(s)).toHaveLength(10);
   });
 });

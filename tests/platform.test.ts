@@ -11,7 +11,7 @@ const T0 = 1_700_000_000_000;
 
 describe('notifications', () => {
   it('lists upcoming timers soonest-first, including builds and surges', () => {
-    const s = newGame(T0); startBuild(s, 'p_obelisk'); s.charge = 0;
+    const s = newGame(T0); startBuild(s, 'p_magmacore'); s.charge = 0;
     const r = upcoming(s);
     expect(r[0].title).toBe('Construction complete');
     expect(r.map((x) => x.tag)).toEqual(expect.arrayContaining(['stamina', 'surge']));
@@ -28,11 +28,11 @@ describe('i18n', () => {
 describe('live-ops config', () => {
   it('clamps tunables and strips dangerous mail grants', () => {
     const cfg = validate({ version: 2, offers: { valueTargets: [50, 0, 5], popupDailyCap: 99, popupCooldownMin: 1 },
-      mail: [{ id: 'm1', title: 'Gift', until: '2099-01-01T00:00:00Z', grants: [{ type: 'gems', amount: 10 }, { type: 'heroUnlock', heroId: 'korrath' }, { type: 'vipPoints', amount: 9e9 }] }] });
+      mail: [{ id: 'm1', title: 'Gift', until: '2099-01-01T00:00:00Z', grants: [{ type: 'crystals', amount: 10 }, { type: 'heroUnlock', heroId: 'korrath' }, { type: 'vipPoints', amount: 9e9 }] }] });
     expect(cfg.offers!.valueTargets).toEqual([12, 1, 5]);
     expect(cfg.offers!.popupDailyCap).toBe(6);
     expect(cfg.offers!.popupCooldownMin).toBe(10);
-    expect(cfg.mail![0].grants).toEqual([{ type: 'gems', amount: 10 }]);
+    expect(cfg.mail![0].grants).toEqual([{ type: 'crystals', amount: 10 }]);
   });
   it('can only tighten pop-up limits and applies value targets', () => {
     const s = newGame(T0);
@@ -45,12 +45,12 @@ describe('live-ops config', () => {
   });
   it('mail is claimable once, MOTD respects its end date', () => {
     const s = newGame(T0);
-    applyLiveOps(s, validate({ version: 1, motd: { text: 'Hi', until: '2099-01-01T00:00:00Z' }, mail: [{ id: 'g', title: 'Gift', until: '2099-01-01T00:00:00Z', grants: [{ type: 'gems', amount: 100 }] }] }));
+    applyLiveOps(s, validate({ version: 1, motd: { text: 'Hi', until: '2099-01-01T00:00:00Z' }, mail: [{ id: 'g', title: 'Gift', until: '2099-01-01T00:00:00Z', grants: [{ type: 'crystals', amount: 100 }] }] }));
     expect(activeMotd(s)).toBe('Hi');
-    const gems = s.gems;
+    const crystals = s.crystals;
     expect(pendingMail(s)).toHaveLength(1);
     expect(claimMail(s, 'g')).toBe(true);
-    expect(s.gems).toBe(gems + 100);
+    expect(s.crystals).toBe(crystals + 100);
     expect(claimMail(s, 'g')).toBe(false);
   });
   it('event point multipliers apply to scoring', () => {

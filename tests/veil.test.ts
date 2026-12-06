@@ -83,7 +83,7 @@ describe('Ghost Veil catalog', () => {
 
 describe('Ghost Veil inventory', () => {
   it('store packs and grants land in the inventory, not on the dome', async () => {
-    const s = exposed(); s.gems = 10_000;
+    const s = exposed(); s.crystals = 10_000;
     expect(veilsOwned(s)).toBe(1); // every commander starts with one 8-Hour Ghost Veil
     const store = new StoreService();
     for (const t of VEIL_TIERS) {

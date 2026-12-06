@@ -470,7 +470,7 @@ function drawRadar(vp: HTMLElement, t: number) {
     const col = o.intel ? '#5ff3ff' : !o.target ? '#e6f8ff' : o.hostile ? '#ff5c8a' : '#38bdf8';
     ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = o.intel ? 10 : 6;
     ctx.beginPath();
-    if (o.intel) { const r = 4.5; ctx.moveTo(c + dx, c + dy - r); ctx.lineTo(c + dx + r, c + dy); ctx.lineTo(c + dx, c + dy + r); ctx.lineTo(c + dx - r, c + dy); ctx.closePath(); } // Intel contact: a diamond
+    if (o.intel) { const r = 4.5; ctx.moveTo(c + dx, c + dy - r); ctx.lineTo(c + dx + r, c + dy); ctx.lineTo(c + dx, c + dy + r); ctx.lineTo(c + dx - r, c + dy); ctx.closePath(); } // Intel contact: a rhombus
     else ctx.arc(c + dx, c + dy, o.target ? 3 : 4, 0, Math.PI * 2);
     ctx.fill();
   }

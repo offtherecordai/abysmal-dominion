@@ -14,7 +14,7 @@ import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
 import { fileReport } from './reports';
 import { NODE_RES, gatherRate, nodeById, nodeMarch, nodeTile } from './gather';
 import {
-  addWounded, buildingCost, buildingTime, canAfford, covenantBonus, domeTier, gatherBonus, healCost, hospitalCap, level, marchTravel, maxTrainBatch, obeliskLevel, repairTime,
+  addWounded, buildingCost, buildingTime, canAfford, covenantBonus, domeTier, gatherBonus, healCost, hospitalCap, level, marchTravel, maxTrainBatch, magmaCoreLevel, repairTime,
   researchBonus, researchCost, researchTime, shortfall, spend, staminaCap, trainCost, trainTime, troopTier,
   CELL_CHARGE, HEAVY_CHARGE, REFILL_CHARGE, SCAN_COST, SWEEP_COST, refillInfo, utcDay,
 } from './economy';
@@ -43,7 +43,7 @@ export function tierPreview(s: GameState): TierPreview {
   const next = DOME_TIERS.find((t) => t.tier === current.tier + 1) ?? null;
   const plots = next ? newPlotsAtTier(next.tier) : [];
   return {
-    current, next, levelsToGo: next ? next.minObelisk - obeliskLevel(s) : 0, newPlots: plots.length,
+    current, next, levelsToGo: next ? next.minMagmaCore - magmaCoreLevel(s) : 0, newPlots: plots.length,
     newBuildings: plots.filter((p) => p.fixed).map((p) => p.fixed!),
   };
 }
@@ -51,7 +51,7 @@ export function tierPreview(s: GameState): TierPreview {
 export function buildCheck(s: GameState, plotId: string, building?: BuildingId): ActionResult {
   const def = PLOT_BY_ID[plotId];
   if (!def) return fail('Unknown plot');
-  if (!plotUnlocked(s, plotId)) return fail(`Unlocks with Dome Tier ${def.tier} (${domeTierFor(DOME_TIERS[def.tier - 1].minObelisk).name})`);
+  if (!plotUnlocked(s, plotId)) return fail(`Unlocks with Dome Tier ${def.tier} (${domeTierFor(DOME_TIERS[def.tier - 1].minMagmaCore).name})`);
   const plot = s.plots[plotId];
   const b = plot.building ?? def.fixed ?? building;
   if (!b) return fail('Choose a structure for this plot');
@@ -60,9 +60,9 @@ export function buildCheck(s: GameState, plotId: string, building?: BuildingId):
   const next = plot.level + 1;
   const bd = BUILDINGS[b];
   if (next > bd.maxLevel) return fail('Max level');
-  if (b !== 'obelisk' && next > obeliskLevel(s)) return fail(`Requires Magma Core Lv ${next}`);
-  if (obeliskLevel(s) < bd.obeliskReq) return fail(`Requires Magma Core Lv ${bd.obeliskReq}`);
-  if (b === 'obelisk' && next > 1 && level(s, 'exchanger') < Math.min(next - 1, 25)) return fail(`Requires Thermal Exchanger Lv ${next - 1}`);
+  if (b !== 'magmacore' && next > magmaCoreLevel(s)) return fail(`Requires Magma Core Lv ${next}`);
+  if (magmaCoreLevel(s) < bd.magmaCoreReq) return fail(`Requires Magma Core Lv ${bd.magmaCoreReq}`);
+  if (b === 'magmacore' && next > 1 && level(s, 'exchanger') < Math.min(next - 1, 25)) return fail(`Requires Thermal Exchanger Lv ${next - 1}`);
   if (s.queues.build.length >= builderSlots(s)) return fail('All builders busy');
   const cost = buildingCost(b, next);
   if (!canAfford(s, cost)) return fail('Not enough resources', shortfall(s, cost));
@@ -87,7 +87,7 @@ export function startBuild(s: GameState, plotId: string, building?: BuildingId):
   return OK;
 }
 
-export const openPlotChoices = (s: GameState) => OPEN_PLOT_BUILDINGS.filter((b) => obeliskLevel(s) >= BUILDINGS[b].obeliskReq);
+export const openPlotChoices = (s: GameState) => OPEN_PLOT_BUILDINGS.filter((b) => magmaCoreLevel(s) >= BUILDINGS[b].magmaCoreReq);
 export const unlockedPlots = (s: GameState) => plotsForTier(domeTier(s).tier);
 
 // ---------------- Research ----------------
@@ -141,7 +141,7 @@ export function startTraining(s: GameState, cls: TroopClass, count: number): Act
   return OK;
 }
 
-// ---------------- Speed-ups & help ----------------
+// ---------------- Hydro-Accelerators & help ----------------
 export function findQueue(s: GameState, id: string): QueueItem | null {
   return s.queues.build.find((q) => q.id === id) ?? (s.queues.research?.id === id ? s.queues.research : null) ?? (s.queues.train?.id === id ? s.queues.train : null)
     ?? (s.queues.repair?.id === id ? s.queues.repair : null);
@@ -179,12 +179,12 @@ export function startRepair(s: GameState, squad: Squad): ActionResult {
   return OK;
 }
 /** Crystals to repair a batch instantly. */
-export const instantRepairGems = (s: GameState, squad: Squad) => gemsToFinish(repairTime(s, squad));
+export const instantRepairCrystals = (s: GameState, squad: Squad) => crystalsToFinish(repairTime(s, squad));
 export function instantRepair(s: GameState, squad: Squad): ActionResult {
   const chk = repairCheck(s, squad); if (!chk.ok) return chk;
-  const gems = instantRepairGems(s, squad);
-  if (s.gems < gems) return fail(`Need ${gems} Crystals`);
-  s.gems -= gems;
+  const crystals = instantRepairCrystals(s, squad);
+  if (s.crystals < crystals) return fail(`Need ${crystals} Crystals`);
+  s.crystals -= crystals;
   spend(s, healCost(s, squadSize(squad)));
   for (const c of TROOP_CLASSES) { s.wounded[c] -= squad[c] ?? 0; s.troops[c] += squad[c] ?? 0; }
   log(s, `Instant repair: ${squadSize(squad)} subs back in service.`);
@@ -213,27 +213,27 @@ export function useBattery(s: GameState, kind: 'cell' | 'pack'): ActionResult {
 export function crystalRefill(s: GameState): ActionResult {
   const { used, cost } = refillInfo(s);
   if (cost == null) return fail('No Instant Refills left today');
-  if (s.gems < cost) return fail(`Not enough Crystals (${cost} needed)`);
-  s.gems -= cost; s.charge += REFILL_CHARGE;
+  if (s.crystals < cost) return fail(`Not enough Crystals (${cost} needed)`);
+  s.crystals -= cost; s.charge += REFILL_CHARGE;
   s.chargeRefills = { day: utcDay(s.now), count: used + 1 };
   return { ok: true };
 }
 
-export function gemsToFinish(sec: number): number { const m = sec / 60; return Math.max(1, Math.ceil(m <= 60 ? m : 60 + (m - 60) * 0.6)); }
-export function useSpeedup(s: GameState, qid: string, minutes: number): ActionResult {
+export function crystalsToFinish(sec: number): number { const m = sec / 60; return Math.max(1, Math.ceil(m <= 60 ? m : 60 + (m - 60) * 0.6)); }
+export function useAccelerator(s: GameState, qid: string, minutes: number): ActionResult {
   const q = findQueue(s, qid);
   if (!q) return fail('Queue not found');
-  const use = Math.min(minutes, s.speedupMinutes, Math.ceil((q.endAt - s.now) / 60000));
-  if (use <= 0) return fail('No speed-ups — get more in the Store');
-  s.speedupMinutes -= use; q.endAt -= use * 60000;
+  const use = Math.min(minutes, s.acceleratorMinutes, Math.ceil((q.endAt - s.now) / 60000));
+  if (use <= 0) return fail('No Hydro-Accelerators — get more in the Store');
+  s.acceleratorMinutes -= use; q.endAt -= use * 60000;
   return OK;
 }
-export function finishWithGems(s: GameState, qid: string): ActionResult {
+export function finishWithCrystals(s: GameState, qid: string): ActionResult {
   const q = findQueue(s, qid);
   if (!q) return fail('Queue not found');
-  const cost = gemsToFinish((q.endAt - s.now) / 1000);
-  if (s.gems < cost) return fail('Not enough Crystals');
-  s.gems -= cost; q.endAt = s.now;
+  const cost = crystalsToFinish((q.endAt - s.now) / 1000);
+  if (s.crystals < cost) return fail('Not enough Crystals');
+  s.crystals -= cost; q.endAt = s.now;
   return OK;
 }
 export const canFreeFinish = (s: GameState, q: QueueItem) => q.endAt - s.now <= vipPerks(s).freeFinishMinutes * 60000;
@@ -487,29 +487,29 @@ export function doBounty(s: GameState, id: string): ActionResult & { won?: boole
   return { ok: true, won: false };
 }
 
-// ---------------- Arena ----------------
-export const ARENA_DAILY = 5;
-export function arenaAttemptsLeft(s: GameState) { return s.arena.day === dayIndex(s.now) ? ARENA_DAILY - s.arena.attempts : ARENA_DAILY; }
-export function arenaOpponents(s: GameState) {
+// ---------------- Crucible ----------------
+export const CRUCIBLE_DAILY = 5;
+export function crucibleAttemptsLeft(s: GameState) { return s.crucible.day === dayIndex(s.now) ? CRUCIBLE_DAILY - s.crucible.attempts : CRUCIBLE_DAILY; }
+export function crucibleOpponents(s: GameState) {
   const base = Math.max(500, homePower(s));
   const names = ['Mara of the Rift', 'Captain Oskel', 'The Brine Duke', 'Vesper Hollow', 'Iron Jory'];
   return [0.75, 0.95, 1.2].map((m, i) => {
     const p = base * m;
     const per = p / 75;
-    return { id: `arena-${dayIndex(s.now)}-${i}`, name: names[(dayIndex(s.now) + i) % names.length], rating: Math.round(s.arena.rating + (m - 1) * 200), power: Math.round(p),
+    return { id: `crucible-${dayIndex(s.now)}-${i}`, name: names[(dayIndex(s.now) + i) % names.length], rating: Math.round(s.crucible.rating + (m - 1) * 200), power: Math.round(p),
       squad: { ironclad: Math.round(per * 0.4), rifleman: Math.round(per * 0.35), sapper: Math.round(per * 0.25), rally: 0 } as Squad };
   });
 }
-export function arenaFight(s: GameState, idx: number): ActionResult & { won?: boolean } {
-  if (arenaAttemptsLeft(s) <= 0) return fail('No arena attempts left today — resets at midnight');
-  if (s.arena.day !== dayIndex(s.now)) { s.arena.day = dayIndex(s.now); s.arena.attempts = 0; }
-  const opp = arenaOpponents(s)[idx];
-  s.arena.attempts++;
+export function crucibleFight(s: GameState, idx: number): ActionResult & { won?: boolean } {
+  if (crucibleAttemptsLeft(s) <= 0) return fail('No Crucible attempts left today — resets at midnight');
+  if (s.crucible.day !== dayIndex(s.now)) { s.crucible.day = dayIndex(s.now); s.crucible.attempts = 0; }
+  const opp = crucibleOpponents(s)[idx];
+  s.crucible.attempts++;
   const rep = simulateBattle(s, s.troops, armyMods(s, bestHeroes(s)), opp.squad, armyMods(s, null));
-  fileReport(s, 'arena', `Arena vs ${opp.name}`, rep, { noLosses: true });
+  fileReport(s, 'crucible', `Crucible vs ${opp.name}`, rep, { noLosses: true });
   const won = rep.winner === 'attacker';
-  s.arena.rating = Math.max(0, s.arena.rating + (won ? 18 + idx * 8 : -12));
-  if (won) { s.stats.arenaWins++; s.gems += 10 + idx * 10; }
+  s.crucible.rating = Math.max(0, s.crucible.rating + (won ? 18 + idx * 8 : -12));
+  if (won) { s.stats.crucibleWins++; s.crystals += 10 + idx * 10; }
   else maybeTrigger(s, 'battle_lost', {});
   return { ok: true, won };
 }
@@ -529,8 +529,8 @@ export function claimCard(s: GameState, t: 'basic' | 'elite'): ActionResult {
   if (!canClaimCard(s, t)) return fail('Nothing to claim');
   s.monthlyCards[t].lastClaimDay = dayIndex(s.now);
   applyGrants(s, t === 'basic'
-    ? [{ type: 'gems', amount: 100 }, { type: 'stamina', amount: 30 }, { type: 'speedupMinutes', amount: 15 }]
-    : [{ type: 'gems', amount: 300 }, { type: 'stamina', amount: 60 }, { type: 'speedupMinutes', amount: 60 }, { type: 'resources', bag: { orichalcum: 400 } }]);
+    ? [{ type: 'crystals', amount: 100 }, { type: 'stamina', amount: 30 }, { type: 'acceleratorMinutes', amount: 15 }]
+    : [{ type: 'crystals', amount: 300 }, { type: 'stamina', amount: 60 }, { type: 'acceleratorMinutes', amount: 60 }, { type: 'resources', bag: { orichalcum: 400 } }]);
   return OK;
 }
 export function vipLogin(s: GameState) {

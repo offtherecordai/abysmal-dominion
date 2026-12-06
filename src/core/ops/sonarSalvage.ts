@@ -55,13 +55,13 @@ export const canDescend = (o: SonarOps) => o.beacon || clearedShare(o) >= CLEAR_
 export function cacheLoot(depth: number, i: number): Grant[] {
   const k = 1 + (depth - 1) * 0.35;
   const pick = i % 4;
-  if (pick === 0) return [{ type: 'speedupMinutes', amount: Math.round(30 * k) }];
+  if (pick === 0) return [{ type: 'acceleratorMinutes', amount: Math.round(30 * k) }];
   if (pick === 1) return [{ type: 'resources', bag: { orichalcum: Math.round(150 * k) } }];
   if (pick === 2) return [{ type: 'combatManuals', amount: Math.round(6 * k) }];
   return [{ type: 'blueprints', amount: Math.round(4 * k) }];
 }
 export const CACHE_NAMES = ['Magma Core Catalyst', 'Abyssal Alloy', 'Hero XP manuals', 'Blueprint Fragments'];
-export const BEACON_LOOT = (depth: number): Grant[] => [{ type: 'gems', amount: 30 + depth * 10 }, { type: 'expManuals', amount: 6 + depth * 2 }];
+export const BEACON_LOOT = (depth: number): Grant[] => [{ type: 'crystals', amount: 30 + depth * 10 }, { type: 'expManuals', amount: 6 + depth * 2 }];
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; reason: string };
 export function pulse(s: GameState, i: number): R<{ cell: Cell; ring: Ring; grants: Grant[] }> {

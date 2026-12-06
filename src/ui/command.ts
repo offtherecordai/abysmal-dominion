@@ -122,7 +122,7 @@ export function nodeList(s: GameState): string {
 }
 
 // ---------------- Combat reports ----------------
-const KIND_ICON: Record<string, string> = { hunt: '🎯', rally: '🐙', assault: '⚔', intel: '📡', sublevel: '🧭', raid: '🗡', bounty: '🎯', arena: '🏟', gather: '⛏', defense: '⚓' };
+const KIND_ICON: Record<string, string> = { hunt: '🎯', rally: '🐙', assault: '⚔', intel: '📡', sublevel: '🧭', raid: '🗡', bounty: '🎯', crucible: '🏟', gather: '⛏', defense: '⚓' };
 const ago = (s: GameState, at: number) => { const m = Math.floor((s.now - at) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
 
 export function reportsList(s: GameState): string {
@@ -140,7 +140,7 @@ export function reportsList(s: GameState): string {
 export function reportView(s: GameState, r: CombatReport): string {
   const b = r.battle;
   const fleetRow = (label: string, start: Squad, end: Squad, dmg?: Squad, lost?: Squad) => TROOP_CLASSES.filter((c) => (start[c] ?? 0) > 0).map((c) => `<tr style="--sc:${CLASS_COLOR[c]}"><td>${subSvg(c, 'rv-sub')}<span>${esc(TROOPS[c].short)}</span></td><td>${fmtNum(start[c])}</td><td>${fmtNum(end[c] ?? 0)}</td>${dmg ? `<td class="dm">${dmg[c] ? fmtNum(dmg[c]) : '–'}</td><td class="ls">${lost?.[c] ? fmtNum(lost[c]) : '–'}</td>` : `<td class="ls">${fmtNum(Math.max(0, start[c] - (end[c] ?? 0)))}</td><td></td>`}</tr>`).join('') || `<tr><td colspan="5" class="meta">${label}: none</td></tr>`;
-  // Simulated battles (Sub-Level Push, Arena) cost nothing: subs knocked out in the fight all return, so the row says so.
+  // Simulated battles (Sub-Level Push, Crucible) cost nothing: subs knocked out in the fight all return, so the row says so.
   const simRow = TROOP_CLASSES.filter((c) => (b.attackerStart[c] ?? 0) > 0).map((c) => `<tr style="--sc:${CLASS_COLOR[c]}"><td>${subSvg(c, 'rv-sub')}<span>${esc(TROOPS[c].short)}</span></td><td>${fmtNum(b.attackerStart[c])}</td><td class="dm">${fmtNum(Math.max(0, b.attackerStart[c] - (b.attackerEnd[c] ?? 0)))}</td><td>${fmtNum(b.attackerStart[c])}</td><td class="ls">0</td></tr>`).join('');
   const dmgN = squadSize(r.damaged), lostN = squadSize(r.lost);
   const watch = watchable(r) ? `<button class="kc-watch" data-act="watchbattle" data-v="${r.id}">▶ Full battle</button>` : '';

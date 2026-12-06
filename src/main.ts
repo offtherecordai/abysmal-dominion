@@ -24,8 +24,8 @@ import { SEA_MONSTERS } from './data/content';
 import * as X from './core/sublevel';
 import { depthText, forgeLevel, milestone, stageDef } from './data/sublevel';
 import { newExpUi, type ExpPanel, type SquadTarget } from './ui/sublevel';
-import { arenaList, type OpsMode, type TrialBoardView } from './ui/trenchops';
-import * as Ar from './core/ops/arena';
+import { crucibleList, type OpsMode, type TrialBoardView } from './ui/trenchops';
+import * as Ar from './core/ops/crucible';
 import * as Dv from './core/ops/rogueliteDive';
 import * as So from './core/ops/sonarSalvage';
 import * as Tr from './core/ops/leviathanTrial';
@@ -89,11 +89,11 @@ shop.onEvent((e) => { if (import.meta.env.DEV) console.debug('[store]', e); });
 
 /** The screen named in ?tab=, if it is one the game has; anything else opens the Dominion. */
 function startTab(raw: string | null): Tab {
-  const t = raw === 'alliance' ? 'covenant' : raw;
+  const t = raw === 'pact' ? 'covenant' : raw;
   return (['base', 'quests', 'events', 'sublevel', 'heroes', 'barracks', 'research', 'map', 'raids', 'covenant', 'store'] as Tab[]).find((x) => x === t) ?? 'base';
 }
 const ui: UiState = {
-  tab: startTab(params.get('tab')), selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'rory', storeCat: 'featured',
+  tab: startTab(params.get('tab')), selectedPlot: 'p_magmacore', selectedTile: null, selectedHero: 'rory', storeCat: 'featured',
   march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10, rally: 1 }, board: 'power',
   covTab: 'assist', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
@@ -205,7 +205,7 @@ async function exec(t: string, ...a: unknown[]): Promise<CommandResult> {
   return RANDOM_COMMANDS.has(t) ? sync.authoritative(cmd) : sync.submit(cmd);
 }
 
-/** Store purchases. Free/gem SKUs are commands; real-money ones charge the platform, then the server verifies the receipt. */
+/** Store purchases. Free/crystal SKUs are commands; real-money ones charge the platform, then the server verifies the receipt. */
 async function buy(ref: string): Promise<{ ok: boolean; reason?: string; name?: string }> {
   const skuId = ref.startsWith('sku:') ? ref.slice(4) : ref;
   const sku = SKU_BY_ID[skuId];
@@ -247,9 +247,9 @@ async function net<T>(id: string, payload: unknown = {}): Promise<T | null> {
 type Res = { result?: { ok: boolean; reason?: string } };
 type CovRes = Res & { mine: NonNullable<NetUi['covenants']>['mine']; open: NonNullable<NetUi['covenants']>['open'] };
 async function loadTargets() { const r = await net<{ targets: RealTarget[] }>('ad_targets'); if (r && ui.net) { ui.net.targets = r.targets; render(); } }
-async function loadCovenants() { const r = await net<CovRes>('ad_alliances'); if (r && ui.net) { ui.net.covenants = { mine: r.mine, open: r.open }; if (!r.mine && ui.net.chat.channel === 'alliance') ui.net.chat.channel = 'world'; render(); } }
+async function loadCovenants() { const r = await net<CovRes>('ad_pacts'); if (r && ui.net) { ui.net.covenants = { mine: r.mine, open: r.open }; if (!r.mine && ui.net.chat.channel === 'pact') ui.net.chat.channel = 'world'; render(); } }
 async function loadChat() {
-  if (!ui.net || ui.net.chat.channel === 'system' || (ui.net.chat.channel === 'alliance' && !ui.net.covenants?.mine)) return;
+  if (!ui.net || ui.net.chat.channel === 'system' || (ui.net.chat.channel === 'pact' && !ui.net.covenants?.mine)) return;
   const r = await net<{ messages: ChatMsg[] }>('ad_chat_list', { channel: ui.net.chat.channel });
   if (r && ui.net) { ui.net.chat.messages = r.messages; render(); }
 }
@@ -269,19 +269,19 @@ async function sendChat() {
 }
 
 async function refreshBoard() {
-  if (!sync || !ui.net || (ui.board !== 'power' && ui.board !== 'obelisk')) return;
+  if (!sync || !ui.net || (ui.board !== 'power' && ui.board !== 'magmacore')) return;
   try { const b = await sync.leaderboard(ui.board); ui.net.boards[ui.board] = { rows: b.rows, you: b.you }; render(); } catch { /* keep simulated board */ }
 }
 
 function badgeCounts() {
   const idleBuilder = state.queues.build.length < A.builderSlots(state);
   const canBuildSomething = A.unlockedPlots(state).some((p) => (state.plots[p.id].building ?? p.fixed) && A.buildCheck(state, p.id).ok);
-  const heroActions = Object.entries(state.heroes).filter(([, h]) => isRecruited(h) && starUpCost(h!) != null && h!.shards + state.universalShards >= starUpCost(h!)!).length;
+  const heroActions = Object.entries(state.heroes).filter(([, h]) => isRecruited(h) && starUpCost(h!) != null && h!.signatures + state.universalSignatures >= starUpCost(h!)!).length;
   const storeClaims = (A.canClaimCard(state, 'basic') ? 1 : 0) + (A.canClaimCard(state, 'elite') ? 1 : 0) + (state.purchases.some((p) => p.sku === 'vip_daily_free' && Math.floor(p.at / 86400000) === Math.floor(state.now / 86400000)) ? 0 : 1);
   const nextStage = X.exp(state).stage + 1;
   const sublevelReady = X.squadPower(state) >= X.stagePower(nextStage) || X.salvage(state).minutes >= 120 || X.unclaimedMilestones(state) > 0;
   const bountiesOpen = A.activeBounties(state).filter((b) => !state.bounties.done.includes(b.id)).length;
-  const b = { ...P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, sublevelReady, arenaLeft: A.arenaAttemptsLeft(state), bountiesOpen }), raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
+  const b = { ...P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, sublevelReady, crucibleLeft: A.crucibleAttemptsLeft(state), bountiesOpen }), raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
   b.quests += pendingMail(state).length;
   b.map += unreadReports(state);
   // During the tutorial the highlighted next step is the only prompt: no red dots competing with it.
@@ -341,7 +341,7 @@ function render() {
   trackTab();
   const stripX = app.querySelector('.hs-strip')?.scrollLeft;
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => scrollMemo.set(el.dataset.keep!, { l: el.scrollLeft, t: el.scrollTop }));
-  if (state.tutorial.done && !tutDoneSeen) { tutDoneSeen = true; toast('Tutorial complete! Stipend: 100 Crystals · 200 ALLOY · 15m speed-ups'); }
+  if (state.tutorial.done && !tutDoneSeen) { tutDoneSeen = true; toast('Tutorial complete! Stipend: 100 Crystals · 200 ALLOY · 15m Hydro-Accelerators'); }
   popBreachNotice();
   popQueuedOffer();
   const badges = badgeCounts();
@@ -386,7 +386,7 @@ function render() {
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => {
     const m = scrollMemo.get(el.dataset.keep!);
     if (el.dataset.keep === 'city') {
-      if (!m || centerCityOn) { centerCity(el, centerCityOn ?? 'p_obelisk', !!m); centerCityOn = null; return; }
+      if (!m || centerCityOn) { centerCity(el, centerCityOn ?? 'p_magmacore', !!m); centerCityOn = null; return; }
     }
     if (m) { el.scrollLeft = m.l; el.scrollTop = m.t; }
   });
@@ -624,8 +624,8 @@ async function openExp(g: number) {
 }
 // ---------------- Trench Ops ----------------
 const opsUi = () => xpUi().ops;
-async function loadArenaTargets() {
-  const r = await net<{ opponents: Ar.ArenaOpponent[] }>('ad_arena_targets');
+async function loadCrucibleTargets() {
+  const r = await net<{ opponents: Ar.CrucibleOpponent[] }>('ad_crucible_targets');
   if (r) { opsUi().real = r.opponents ?? []; render(); }
 }
 async function loadTrialBoard() {
@@ -640,31 +640,31 @@ const battleCommon = (retry: () => void) => ({
   manual: localStorage.getItem(EXP_MANUAL_KEY) === '1', next: () => render(), retry,
   act: (a: string, v: string) => pressAct(a, v), closed: () => render(), setManual: (on: boolean) => localStorage.setItem(EXP_MANUAL_KEY, on ? '1' : '0'),
 });
-/** An Arena challenge: a simulated challenger through the command table, a real commander through ad_arena_fight. */
-async function openArena(idx: number) {
-  const opp = arenaList(state, opsUi())[idx];
+/** An Crucible challenge: a simulated challenger through the command table, a real commander through ad_crucible_fight. */
+async function openCrucible(idx: number) {
+  const opp = crucibleList(state, opsUi())[idx];
   if (!opp) return;
   if (!Ar.attackUnits(state).length) { toast('Put at least one hero in your attack squad', true); return; }
   const M = await battleModule(); if (!M) return;
   M.openExpBattle({
-    ...battleCommon(() => void openArena(idx)),
-    battle: Ar.arenaBattle(state, opp), head: { label: 'Arena', name: `vs ${opp.name}`, hue: 265, seed: 41 + idx },
-    canSkip: true, backLabel: 'Back to the Arena',
+    ...battleCommon(() => void openCrucible(idx)),
+    battle: Ar.crucibleBattle(state, opp), head: { label: 'Crucible', name: `vs ${opp.name}`, hue: 265, seed: 41 + idx },
+    canSkip: true, backLabel: 'Back to the Crucible',
     submit: async (taps) => {
       let r: { ok: boolean; reason?: string; won?: boolean; delta?: number; tokens?: number };
       if (opp.real) {
-        const res = await net<{ result: typeof r }>('ad_arena_fight', { target: opp.id.slice(5), taps });
+        const res = await net<{ result: typeof r }>('ad_crucible_fight', { target: opp.id.slice(5), taps });
         if (!res) return { ok: false, reason: 'The game server did not answer' };
         r = res.result;
       } else {
-        const c = await exec('oarena', idx, taps);
+        const c = await exec('ocrucible', idx, taps);
         const [delta, tokens] = (c.name ?? '0:0').split(':').map(Number);
         r = { ok: c.ok, reason: c.reason, won: c.won, delta, tokens };
       }
       render();
       if (!r.ok) return { ok: false, reason: r.reason };
       const d = r.delta ?? 0;
-      return { ok: true, won: r.won, lines: [`Rating ${d >= 0 ? '+' : ''}${d} · now ${fmtNum(state.arena.rating)} (${Ar.TIERS[Ar.tierOf(state.arena.rating)].name})`, ...(r.tokens ? [`+${r.tokens} Arena Tokens`] : [])] };
+      return { ok: true, won: r.won, lines: [`Rating ${d >= 0 ? '+' : ''}${d} · now ${fmtNum(state.crucible.rating)} (${Ar.TIERS[Ar.tierOf(state.crucible.rating)].name})`, ...(r.tokens ? [`+${r.tokens} Crucible Tokens`] : [])] };
     },
   });
 }
@@ -712,7 +712,7 @@ const purchased = (r: { ok: boolean; reason?: string; name?: string }) => {
   if (r.reason === 'payment_cancelled') return false;
   if (r.reason === 'payment_pending') { toast('Payment pending: your pack arrives as soon as the store confirms it.'); return false; }
   if (r.reason === 'store_unavailable') { toast('The store is not available right now. Try again in a moment.', true); return false; }
-  toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${r.reason === 'insufficient_gems' ? 'not enough Crystals' : (r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok;
+  toast(r.ok ? `Purchased: ${r.name ?? ''}` : `Purchase failed: ${r.reason === 'insufficient_crystals' ? 'not enough Crystals' : (r.reason ?? '').replace(/_/g, ' ')}`, !r.ok); return r.ok;
 };
 
 /**
@@ -722,7 +722,7 @@ const purchased = (r: { ok: boolean; reason?: string; name?: string }) => {
 const PENDING_LABEL: Record<string, string> = {
   recruit: 'Recruiting…', train: 'Training…', repair: 'Repairing…', monster: 'Deploying…', gather: 'Deploying…', rallyjoin: 'Deploying…', rallystart: 'Deploying…',
   attacktile: 'Deploying…', raid: 'Deploying…', raidreal: 'Deploying…', scout: 'Scouting…', scoutreal: 'Scouting…', veilproceed: 'Deploying…',
-  bounty: 'Deploying…', expfight: 'Deploying…', arena: 'Deploying…', confirmbuy: 'Purchasing…', delacctgo: 'Deleting…',
+  bounty: 'Deploying…', expfight: 'Deploying…', crucible: 'Deploying…', confirmbuy: 'Purchasing…', delacctgo: 'Deleting…',
 };
 /** A little longer than the request timeout (net/server.ts), so the server's own failure message normally arrives first. */
 const PENDING_TIMEOUT_MS = REQUEST_TIMEOUT_MS + 1000;
@@ -897,7 +897,7 @@ async function handleClick(ev: MouseEvent) {
     case 'xqsave': {
       if (ui.modal?.kind !== 'xsquad') break;
       const tg = ui.modal.target ?? 'exp';
-      const r = tg === 'exp' ? await exec('xformation', ui.modal.draft) : tg === 'dive' ? await exec('odivesquad', ui.modal.draft) : await exec('oarenasquad', tg, ui.modal.draft);
+      const r = tg === 'exp' ? await exec('xformation', ui.modal.draft) : tg === 'dive' ? await exec('odivesquad', ui.modal.draft) : await exec('ocruciblesquad', tg, ui.modal.draft);
       if (r.ok) { ui.modal = null; toast('Squad saved'); } else toast(r.reason ?? 'Not saved', true);
       break;
     }
@@ -934,12 +934,12 @@ async function handleClick(ev: MouseEvent) {
     // ---- Trench Ops ----
     case 'xmode': {
       xpUi().mode = v as OpsMode; forgetPaneScroll();
-      if (v === 'arena') { void exec('oarenapay'); void loadArenaTargets(); }
+      if (v === 'crucible') { void exec('ocruciblepay'); void loadCrucibleTargets(); }
       if (v === 'trial') void loadTrialBoard();
       break;
     }
-    case 'goarena': ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = 'arena'; void exec('oarenapay'); void loadArenaTargets(); forgetPaneScroll(); break;
-    case 'oarenatab': opsUi().arenaTab = v as 'battle'; break;
+    case 'gocrucible': ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = 'crucible'; void exec('ocruciblepay'); void loadCrucibleTargets(); forgetPaneScroll(); break;
+    case 'ocrucibletab': opsUi().crucibleTab = v as 'battle'; break;
     case 'odivetab': opsUi().diveTab = v as 'run'; break;
     case 'otrialtab': opsUi().trialTab = v as 'fight'; if (v !== 'fight') void loadTrialBoard(); break;
     case 'osquad': {
@@ -948,10 +948,10 @@ async function handleClick(ev: MouseEvent) {
       ui.modal = { kind: 'xsquad', draft: [...draft], pick: null, g: X.exp(state).stage + 1, target };
       break;
     }
-    case 'oarenarefresh': { const r = await exec('oarenarefresh'); if (!r.ok) toast(r.reason ?? 'Recharging', true); else void loadArenaTargets(); break; }
-    case 'oarenapass': result(await exec('oarenapass'), 'Arena Sonar Pass: +1 challenge today'); break;
-    case 'oarenashop': { const it = Ar.ARENA_SHOP.find((x) => x.id === v); const r = await exec('oarenashop', v); if (r.ok && it) ui.modal = { kind: 'xreward', title: 'Arena Exchange', grants: it.grants }; else result(r); break; }
-    case 'oarenafight': await openArena(Number(v)); return;
+    case 'ocruciblerefresh': { const r = await exec('ocruciblerefresh'); if (!r.ok) toast(r.reason ?? 'Recharging', true); else void loadCrucibleTargets(); break; }
+    case 'ocruciblepass': result(await exec('ocruciblepass'), 'Crucible Sonar Pass: +1 challenge today'); break;
+    case 'ocrucibleshop': { const it = Ar.CRUCIBLE_SHOP.find((x) => x.id === v); const r = await exec('ocrucibleshop', v); if (r.ok && it) ui.modal = { kind: 'xreward', title: 'Crucible Exchange', grants: it.grants }; else result(r); break; }
+    case 'ocruciblefight': await openCrucible(Number(v)); return;
     case 'odivestart': result(await exec('odive'), 'The dive begins'); break;
     case 'odivego': {
       const run = Dv.dive(state), node = run && Dv.nodesOf(run).find((n) => n.id === v);
@@ -1017,7 +1017,7 @@ async function handleClick(ev: MouseEvent) {
     case 'settings': if (ui.net && gameServer) ui.net.userId = gameServer.userId; ui.modal = { kind: 'settings', canInstall: !!installPrompt }; break;
     case 'install': if (installPrompt) { void installPrompt.prompt(); installPrompt = null; ui.modal = null; } break;
     case 'closemodal': if (ui.modal?.kind === 'intro' && sync) void exec('intro'); if (ui.modal?.kind === 'breachnotice') await exec('breachack'); ui.modal = null; break;
-    case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_obelisk'; ui.sheet = true; centerCityOn = 'p_obelisk'; break;
+    case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_magmacore'; ui.sheet = true; centerCityOn = 'p_magmacore'; break;
     case 'openoffer': ui.modal = { kind: 'offer', id: v }; break;
     case 'odds': ui.modal = { kind: 'odds' }; break;
     case 'storm': ui.modal = { kind: 'storm' }; break;
@@ -1028,7 +1028,7 @@ async function handleClick(ev: MouseEvent) {
     case 'research': result(await exec('research', v)); break;
     case 'train': result(await exec('train', v, Math.floor(ui.trainCount[v] ?? 10))); break;
     case 'heal': result(await exec('heal')); break;
-    case 'speedup': result(await exec('speedup', v, Math.floor(Number(el.dataset.min)))); break;
+    case 'accelerator': result(await exec('accelerator', v, Math.floor(Number(el.dataset.min)))); break;
     case 'gemfinish': result(await exec('gemfinish', v)); break;
     case 'freefinish': result(await exec('freefinish', v)); break;
     case 'help': result(await exec('help', v), 'Covenant help requested'); break;
@@ -1086,7 +1086,7 @@ async function handleClick(ev: MouseEvent) {
     case 'kcauto': kcAuto(); return;
     case 'kcfold': kcFold(v); break;
     case 'claimidle': if ((await exec('xclaim')).ok) toast('Salvage claimed'); break;
-    case 'arena': battle(await exec('arena', Number(v))); break;
+    case 'crucible': battle(await exec('crucible', Number(v))); break;
     case 'board': ui.board = v as Board; void refreshBoard(); break;
     case 'seltile': ui.selectedTile = v || null; if (v) ui.mapPanel = null; break;
     // A coordinate tapped in chat, a dispatch or a report: open the Trench Map there and ping the spot.
@@ -1120,10 +1120,10 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'seltarget': ui.selectedTarget = v; scrollAfter = '#raid-detail'; break;
     case 'refreshtargets': await loadTargets(); break;
-    case 'netcovcreate': await covAction('ad_alliance_create', { name: ui.forms.covName, tag: ui.forms.covTag }, 'Covenant founded!'); break;
-    case 'netcovjoin': await covAction('ad_alliance_join', { id: v }, 'Welcome to the Covenant!'); break;
-    case 'netcovleave': if (confirm('Leave your Covenant?')) await covAction('ad_alliance_leave', {}, 'You left the Covenant'); break;
-    case 'chatchan': if (ui.net) { ui.net.chat.channel = v as 'world' | 'alliance' | 'system'; ui.net.chat.messages = []; void loadChat(); } break;
+    case 'netcovcreate': await covAction('ad_pact_create', { name: ui.forms.covName, tag: ui.forms.covTag }, 'Covenant founded!'); break;
+    case 'netcovjoin': await covAction('ad_pact_join', { id: v }, 'Welcome to the Covenant!'); break;
+    case 'netcovleave': if (confirm('Leave your Covenant?')) await covAction('ad_pact_leave', {}, 'You left the Covenant'); break;
+    case 'chatchan': if (ui.net) { ui.net.chat.channel = v as 'world' | 'pact' | 'system'; ui.net.chat.messages = []; void loadChat(); } break;
     case 'chatsend': await sendChat(); break;
     case 'chatreport': {
       const m = ui.net?.chat.messages.find((x) => x.id === v);

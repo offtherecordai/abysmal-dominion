@@ -7,7 +7,7 @@ import { VEIL_BOUNCE, VEIL_CONFIRM, VEIL_COOLDOWN_MIN, veiled } from '../src/cor
 import { advance } from '../src/core/tick';
 import { handleAct, handleLoad, setupLeaderboards } from '../server/src/game';
 import {
-  ALLIANCE_COST_GEMS, handleAllianceCreate, handleAllianceJoin, handleAllianceLeave, handleAlliances, handleChatList, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
+  PACT_COST_CRYSTALS, handlePactCreate, handlePactJoin, handlePactLeave, handlePacts, handleChatList, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
 } from '../server/src/social';
 import { FakeNakama, ctxFor } from './fakeNakama';
 import { handlePurchaseWithBeacon } from '../server/src/social';
@@ -51,9 +51,9 @@ describe('real raids (core rules)', () => {
     expect((canRaidReal(att, def, squad, null, false) as { reason?: string }).reason).toBe(VEIL_BOUNCE);
     exposed(def);
     expect((canRaidReal(att, def, squad, null, true) as { reason?: string }).reason).toMatch(/Covenant/);
-    def.plots.p_obelisk.level = 1 + REAL_RAID_LEVEL_RANGE + 1;
+    def.plots.p_magmacore.level = 1 + REAL_RAID_LEVEL_RANGE + 1;
     expect((canRaidReal(att, def, squad, null, false) as { reason?: string }).reason).toMatch(/Magma Core levels/);
-    def.plots.p_obelisk.level = 1;
+    def.plots.p_magmacore.level = 1;
     expect(canRaidReal(att, def, { ironclad: 99999, rifleman: 0, sapper: 0, rally: 0 }, null, false).ok).toBe(false);
     expect(canRaidReal(att, def, squad, null, false).ok).toBe(true);
   });
@@ -169,9 +169,9 @@ describe('multiplayer server handlers', () => {
 
   it('Covenant Supply Beacon: a Surge Supply pack sends every other member a crate and a chat line', () => {
     const { nk, now, dev } = setup();
-    handleDev(ctxFor(A, dev), nk, JSON.stringify({ gems: 1000 }), now);
-    handleAllianceCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now);
-    handleAllianceJoin(ctxFor(B), nk, JSON.stringify({ id: handleAlliances(ctxFor(B), nk, now).open[0].id }), now);
+    handleDev(ctxFor(A, dev), nk, JSON.stringify({ crystals: 1000 }), now);
+    handlePactCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now);
+    handlePactJoin(ctxFor(B), nk, JSON.stringify({ id: handlePacts(ctxFor(B), nk, now).open[0].id }), now);
     const before = { b: handleLoad(ctxFor(B), nk, now).state, c: handleLoad(ctxFor(C), nk, now).state };
     const out = handlePurchaseWithBeacon(ctxFor(A, { ALLOW_MOCK_PAYMENTS: 'true' }), nk, JSON.stringify({ ref: 'surge_overdrive_kit', provider: 'mock', receipt: 'mock-surge-1' }), now);
     expect(out.purchase).toMatchObject({ ok: true });
@@ -181,31 +181,31 @@ describe('multiplayer server handlers', () => {
     expect(b.resources.ventgas - before.b.resources.ventgas).toBeGreaterThanOrEqual(COVENANT_CRATE.ventgas - 1);
     expect(b.storm?.crates).toBe(1);
     expect(c.storm?.crates ?? 0).toBe(0); // not a member
-    expect(handleChatList(ctxFor(B), nk, JSON.stringify({ channel: 'alliance' }), now).messages.at(-1)?.text).toMatch(/Covenant Supply Beacon/);
+    expect(handleChatList(ctxFor(B), nk, JSON.stringify({ channel: 'pact' }), now).messages.at(-1)?.text).toMatch(/Covenant Supply Beacon/);
     // An ordinary purchase lights nothing.
-    expect(handlePurchaseWithBeacon(ctxFor(A, { ALLOW_MOCK_PAYMENTS: 'true' }), nk, JSON.stringify({ ref: 'gem_pack_s', provider: 'mock', receipt: 'mock-gems-1' }), now).crates).toBeUndefined();
+    expect(handlePurchaseWithBeacon(ctxFor(A, { ALLOW_MOCK_PAYMENTS: 'true' }), nk, JSON.stringify({ ref: 'crystal_pack_s', provider: 'mock', receipt: 'mock-crystals-1' }), now).crates).toBeUndefined();
   });
 
   it('Covenants: found (costs Crystals), join, chat, no friendly raids, leadership hand-off', () => {
     const { nk, now, dev } = setup();
-    expect(handleAllianceCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now).result.reason).toMatch(/500 Crystals/);
-    handleDev(ctxFor(A, dev), nk, JSON.stringify({ gems: 1000 }), now);
-    expect(handleAllianceCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now).result.ok).toBe(true);
+    expect(handlePactCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now).result.reason).toMatch(/500 Crystals/);
+    handleDev(ctxFor(A, dev), nk, JSON.stringify({ crystals: 1000 }), now);
+    expect(handlePactCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now).result.ok).toBe(true);
     const a = handleLoad(ctxFor(A), nk, now).state;
-    expect(a.alliance?.tag).toBe('BW');
-    expect(a.gems).toBe(newGame(T0).gems + 1000 - ALLIANCE_COST_GEMS);
-    expect(handleAllianceCreate(ctxFor(B), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'XX' }), now).result.ok).toBe(false);
-    const gid = handleAlliances(ctxFor(B), nk, now).open[0].id;
-    expect(handleAllianceJoin(ctxFor(B), nk, JSON.stringify({ id: gid }), now).mine?.roster).toHaveLength(2);
-    handleChatSend(ctxFor(A), nk, JSON.stringify({ channel: 'alliance', text: 'Rally at the vent' }), now);
-    expect(handleChatList(ctxFor(B), nk, JSON.stringify({ channel: 'alliance' }), now).messages.at(-1)).toMatchObject({ text: 'Rally at the vent', tag: 'BW' });
-    expect(() => handleChatList(ctxFor(C), nk, JSON.stringify({ channel: 'alliance' }), now)).toThrow(/Join a Covenant/);
+    expect(a.pact?.tag).toBe('BW');
+    expect(a.crystals).toBe(newGame(T0).crystals + 1000 - PACT_COST_CRYSTALS);
+    expect(handlePactCreate(ctxFor(B), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'XX' }), now).result.ok).toBe(false);
+    const gid = handlePacts(ctxFor(B), nk, now).open[0].id;
+    expect(handlePactJoin(ctxFor(B), nk, JSON.stringify({ id: gid }), now).mine?.roster).toHaveLength(2);
+    handleChatSend(ctxFor(A), nk, JSON.stringify({ channel: 'pact', text: 'Rally at the vent' }), now);
+    expect(handleChatList(ctxFor(B), nk, JSON.stringify({ channel: 'pact' }), now).messages.at(-1)).toMatchObject({ text: 'Rally at the vent', tag: 'BW' });
+    expect(() => handleChatList(ctxFor(C), nk, JSON.stringify({ channel: 'pact' }), now)).toThrow(/Join a Covenant/);
     handleDev(ctxFor(A, dev), nk, JSON.stringify({ endPeace: true }), now);
     handleDev(ctxFor(B, dev), nk, JSON.stringify({ endPeace: true }), now);
     expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad, hero: '' }), now).result.reason).toMatch(/Covenant member/);
-    // Leader leaves: B inherits leadership instead of the alliance becoming leaderless.
-    handleAllianceLeave(ctxFor(A), nk, now);
-    expect(handleAlliances(ctxFor(B), nk, now).mine?.roster[0]).toMatchObject({ role: 'leader', you: true });
+    // Leader leaves: B inherits leadership instead of the pact becoming leaderless.
+    handlePactLeave(ctxFor(A), nk, now);
+    expect(handlePacts(ctxFor(B), nk, now).mine?.roster[0]).toMatchObject({ role: 'leader', you: true });
   });
 
   it('chat: masks profanity, rate-limits, hides blocked players', () => {
@@ -220,6 +220,6 @@ describe('multiplayer server handlers', () => {
 
   it('testing helpers are off unless the server enables them', () => {
     const { nk, now } = setup();
-    expect(() => handleDev(ctxFor(A), nk, JSON.stringify({ gems: 100 }), now)).toThrow(/disabled/);
+    expect(() => handleDev(ctxFor(A), nk, JSON.stringify({ crystals: 100 }), now)).toThrow(/disabled/);
   });
 });

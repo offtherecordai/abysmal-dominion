@@ -16,7 +16,7 @@ export const CORE_GLASS = [1318, 352, 1492, 612] as const;
 
 /** Painted structure for each plot: [x0, y0, x1, y1] in image pixels, then where its level plate sits across the box (default the middle). */
 const ART_BOX: Record<string, [number, number, number, number, number?]> = {
-  p_obelisk: [1200, 170, 1640, 900], // the central core and its violet beam
+  p_magmacore: [1200, 170, 1640, 900], // the central core and its violet beam
   p_dome: [0, 280, 440, 930], // the stacked medical capsules, west wall
   p_archive: [450, 190, 725, 650], // the twin capsule towers
   p_vault: [800, 170, 1015, 500], // the sealed capsule tower behind the walkway

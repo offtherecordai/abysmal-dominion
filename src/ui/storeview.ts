@@ -38,7 +38,7 @@ export function storeView(s: GameState, ui: UiState, store: StoreService): strin
   const lvl = vipLevel(s.vipPoints), perks = vipPerks(s), nxt = nextVipTier(s.vipPoints);
   const cats: { id: StoreCategory | 'all'; n: string }[] = [
     { id: 'featured', n: 'Featured' }, { id: 'offers', n: 'Limited' }, { id: 'storm', n: 'Surge Supply' }, { id: 'vip', n: 'VIP' }, { id: 'builder', n: 'Builder' }, { id: 'monthly', n: 'Supply Cards' },
-    { id: 'pass', n: 'Relic Pass' }, { id: 'skins', n: 'Dome Skins' }, { id: 'veils', n: 'Ghost Veil' }, { id: 'heroes', n: 'Heroes' }, { id: 'speedups', n: 'Speed-ups' }, { id: 'batteries', n: '🔋 Batteries' }, { id: 'gems', n: 'Crystals' }, { id: 'all', n: 'All' },
+    { id: 'pass', n: 'Relic Pass' }, { id: 'skins', n: 'Dome Skins' }, { id: 'veils', n: 'Ghost Veil' }, { id: 'heroes', n: 'Heroes' }, { id: 'accelerators', n: 'Hydro-Accelerators' }, { id: 'batteries', n: '🔋 Batteries' }, { id: 'crystals', n: 'Crystals' }, { id: 'all', n: 'All' },
   ];
   const show = (c: StoreCategory) => ui.storeCat === 'all' || ui.storeCat === c;
   const offers = activeOffers(s);
@@ -60,7 +60,7 @@ export function storeView(s: GameState, ui: UiState, store: StoreService): strin
     const pal = { ...E.domeTier(s).palette, ...(sk.palette ?? {}) };
     const sw = `<div class="swatch" style="--f:${pal.frame};--fh:${pal.frameHi};--g:${pal.glass};--l:${pal.light}"><span></span></div>`;
     const cta = owned ? `<button class="btn sm ${eq ? 'ghost' : 'glow'}" data-act="equipskin" data-v="${sk.id}" ${eq ? 'disabled' : ''}>${eq ? 'Equipped' : 'Equip'}</button>`
-      : sk.source === 'pass' ? '<span class="meta">Season Relic Pass reward</span>' : sk.source === 'crystals' && sk.gems ? `<button class="btn sm" data-act="skinunlock" data-v="${sk.id}" ${s.gems < sk.gems ? 'disabled' : ''}>${CRY}${fmtNum(sk.gems)}</button>` : sk.sku ? `<button class="btn sm" data-act="buy" data-v="${sk.sku}">${store.displayPrice(store.listOffers(s).find((x) => x.sku === sk.sku) ?? ({ price: { kind: 'free' } } as Sku))}</button>` : '';
+      : sk.source === 'pass' ? '<span class="meta">Season Relic Pass reward</span>' : sk.source === 'crystals' && sk.crystals ? `<button class="btn sm" data-act="skinunlock" data-v="${sk.id}" ${s.crystals < sk.crystals ? 'disabled' : ''}>${CRY}${fmtNum(sk.crystals)}</button>` : sk.sku ? `<button class="btn sm" data-act="buy" data-v="${sk.sku}">${store.displayPrice(store.listOffers(s).find((x) => x.sku === sk.sku) ?? ({ price: { kind: 'free' } } as Sku))}</button>` : '';
     return `<div class="tile-card skin">${sw}<h4>${esc(sk.name)}</h4><div class="meta">${esc(sk.description)}</div>${sk.bonus ? `<div class="meta">${esc(sk.bonus)}</div>` : ''}${cta}</div>`;
   }).join('')}</div>` : '';
   return pane(ui, `Abyssal Exchange`, `${store.providerId === 'mock' ? 'Demo store: no real charges.' : 'Supplies for your dominion.'}${paidRandomAllowed(s.compliance) ? '' : ' Randomized items are hidden in your region.'}`, `

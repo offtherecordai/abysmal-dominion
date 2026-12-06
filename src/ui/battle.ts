@@ -6,8 +6,8 @@
  * game re-renders underneath. One battle clock drives everything (projectiles, numbers, banners), so 1x / 2x
  * and Skip apply instantly and consistently. Strictly cool colours: cyan, emerald and violet on cobalt.
  *
- * The arena itself (seabed, caustic light, particles) is in ./arena: a painted backdrop when one has been added at
- * public/images/battle_arena_bg.png, else a seabed drawn on a canvas. Torpedo wakes, muzzle flashes and shockwaves are
+ * The crucible itself (seabed, caustic light, particles) is in ./crucible: a painted backdrop when one has been added at
+ * public/images/battle_crucible_bg.png, else a seabed drawn on a canvas. Torpedo wakes, muzzle flashes and shockwaves are
  * particles on a second canvas; numbers, banners and hero call-outs stay crisp DOM text above them.
  *
  * Modes (pacing, layout and effects differ):
@@ -24,7 +24,7 @@ import type { BattleMode, BattleScene, CombatReport } from '../core/reports';
 import type { SiegeLevel } from '../core/siege';
 import { fmtNum } from '../core/format';
 import { setBattleAudio } from '../platform/audio';
-import { ARENA_BG, LIGHT_POOLS, arenaFx, arenaImage, arenaPainted, causticUrl, coolSprite, paintSeabed } from './arena';
+import { CRUCIBLE_BG, LIGHT_POOLS, crucibleFx, crucibleImage, cruciblePainted, causticUrl, coolSprite, paintSeabed } from './crucible';
 import { KRAKEN_ART, hasArt, heroPortrait, heroShort, monsterArt, subSvg } from './art';
 import { esc, sprite } from './html';
 import { thermalBreach } from './thermal';
@@ -64,7 +64,7 @@ function foeArt(sc: BattleScene): string {
 }
 const siegeArt = (sc: BattleScene) => (sc.tile === 'vent' ? 'map_vent' : sc.tile === 'ruin' ? 'map_ruin' : sc.tile === 'citadel' ? 'map/citadel.webp' : 'map_dome_rival');
 
-/** Painted sprites that carry warm colours (rust hull, red lamps, molten glow, gold trim): cool-graded for the arena. */
+/** Painted sprites that carry warm colours (rust hull, red lamps, molten glow, gold trim): cool-graded for the crucible. */
 const WARM_ART = new Set(['map_dome_rival', 'map_vent', 'guardian_sentinel']);
 /** A target's picture. Warm art arrives a moment later, recoloured (see coolSprite). */
 const pic = (key: string) => (WARM_ART.has(key) ? `<img data-cool="${sprite(key)}" alt="" draggable="false">` : `<img src="${sprite(key)}" alt="" draggable="false">`);
@@ -85,7 +85,7 @@ const SHIELD_DOME = `<i class="bt-shield"><svg viewBox="0 0 200 150" preserveAsp
   <path class="sh-arc a1" d="M14 134l9-8 8 10 10-12 9 12 10-10 9 11 11-13 10 12 10-10 9 11 11-12 9 10 10-9 8 10 9-9 8 8 9-7"/>
   <path class="sh-arc a2" d="M20 139l10-6 9 8 11-9 10 9 12-8 10 9 12-10 11 9 11-8 10 8 11-9 10 7 10-6 9 6 8-5"/></svg></i>`;
 
-/** The arena behind the fight: the seabed (painted file or drawn canvas), drifting caustic light, motes and bubbles. */
+/** The crucible behind the fight: the seabed (painted file or drawn canvas), drifting caustic light, motes and bubbles. */
 function backdrop(mode: BattleMode, hue: number, storm = false): string {
   // Storm bosses fight inside the storm: a swirling electrical vortex overhead and a field of tumbling debris.
   const vortex = storm ? `<div class="bt-vortex" aria-hidden="true"><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="bolt b1"></i><i class="bolt b2"></i></div><div class="bt-debris" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 41 + 7) % 100}%;--y:${8 + ((i * 59) % 80)}%;--s:${5 + (i % 4) * 4}px;--d:${(7 + (i % 5) * 2.3).toFixed(1)}s;--dl:-${(i * 1.1).toFixed(1)}s;--r:${(i * 67) % 360}deg"></i>`).join('')}</div>` : '';
@@ -176,12 +176,12 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   const at = (t: number, run: () => void) => events.push({ at: t, run });
   const anim = (dur: number, step: (k: number) => void, end?: () => void) => fx.push({ t0: clock, dur, step, end });
 
-  // ---- Arena: the seabed behind the fight and the particle layer over it ----
-  const bg = $('.bt-bg'), pfx = arenaFx($<HTMLCanvasElement>('.bt-fxc'));
+  // ---- Crucible: the seabed behind the fight and the particle layer over it ----
+  const bg = $('.bt-bg'), pfx = crucibleFx($<HTMLCanvasElement>('.bt-fxc'));
   const seed = { hunt: 11, siege: 23, boss: 37, sublevel: 41, beacon: 59 }[mode] + (mode === 'sublevel' ? Math.floor(((sc.stage ?? 1) - 1) / 10) : 0);
-  const usePainting = () => { bg.classList.add('painted'); bg.style.backgroundImage = `url("${ARENA_BG}")`; };
+  const usePainting = () => { bg.classList.add('painted'); bg.style.backgroundImage = `url("${CRUCIBLE_BG}")`; };
   const layout = () => { if (!bg.classList.contains('painted')) paintSeabed($<HTMLCanvasElement>('.bt-floor'), root.clientWidth, root.clientHeight, hue, seed); pfx.resize(); };
-  if (arenaPainted()) usePainting(); else void arenaImage().then((ok) => { if (ok && alive) usePainting(); });
+  if (cruciblePainted()) usePainting(); else void crucibleImage().then((ok) => { if (ok && alive) usePainting(); });
   layout();
   const caus = causticUrl(); if (caus) bg.style.setProperty('--caus', `url("${caus}")`);
   let relayout = 0;

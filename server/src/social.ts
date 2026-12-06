@@ -1,5 +1,5 @@
 /**
- * Multiplayer features: raids on real players, alliances (Nakama groups) and chat (Nakama channels).
+ * Multiplayer features: raids on real players, pacts (Nakama groups) and chat (Nakama channels).
  * Every handler re-checks permissions on the server; nothing the client says about other players is trusted.
  */
 import { TROOP_CLASSES, type Squad } from '../../src/data/troops';
@@ -11,11 +11,11 @@ import { BOARDS, GameError, boardName, handlePurchase, loadState, transact, type
 import { readRegistry, registryWrite } from './sectors';
 import { COVENANT_CRATE, SURGE_PACKS, receiveCrate } from '../../src/core/storm';
 import { SKU_BY_ID } from '../../src/monetization/catalog';
-import { obeliskLevel } from '../../src/core/economy';
+import { magmaCoreLevel } from '../../src/core/economy';
 import { totalPower } from '../../src/core/actions';
 
-export const ALLIANCE_COST_GEMS = 500;
-export const ALLIANCE_MAX_MEMBERS = 30;
+export const PACT_COST_CRYSTALS = 500;
+export const PACT_MAX_MEMBERS = 30;
 const SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
 const ROOM = 1, GROUP = 3;
 const PERMISSION = 7, NOT_FOUND = 5, RESOURCE_EXHAUSTED = 8;
@@ -34,7 +34,7 @@ function myGroup(nk: nkruntime.Nakama, userId: string): { group: nkruntime.Group
   const list = nk.userGroupsList(userId, 10).userGroups ?? [];
   return list.find((g) => g.state <= 2) ?? null; // 0 superadmin, 1 admin, 2 member (3 = join request)
 }
-const allianceOf = (g: nkruntime.Group) => ({ id: g.id, name: g.name, tag: String(g.metadata?.tag ?? '').slice(0, 4) });
+const pactOf = (g: nkruntime.Group) => ({ id: g.id, name: g.name, tag: String(g.metadata?.tag ?? '').slice(0, 4) });
 
 // ---------------------------------------------------------------- Raids
 
@@ -45,15 +45,15 @@ export function handleTargets(ctx: nkruntime.Context, nk: nkruntime.Nakama, now:
   let records: nkruntime.LeaderboardRecord[] = [];
   try { records = nk.leaderboardRecordsHaystack('power', me, 40).records ?? []; } catch { /* not ranked yet */ }
   if (!records.length) records = nk.leaderboardRecordsList('power', null, 40).records ?? [];
-  const myAlliance = mine.alliance?.id;
+  const myPact = mine.pact?.id;
   const targets: RealTargetInfo[] = [];
   for (const r of records) {
     if (r.ownerId === me || targets.length >= 20) continue;
     const other = peek(nk, r.ownerId, t);
-    if (!other || (myAlliance && other.alliance?.id === myAlliance)) continue;
+    if (!other || (myPact && other.pact?.id === myPact)) continue;
     targets.push(realTargetInfo(mine, me, other, r.ownerId, boardName(other, r.ownerId)));
   }
-  targets.sort((a, b) => Number(b.inRange) - Number(a.inRange) || Math.abs(a.obelisk - obeliskLevel(mine)) - Math.abs(b.obelisk - obeliskLevel(mine)));
+  targets.sort((a, b) => Number(b.inRange) - Number(a.inRange) || Math.abs(a.magmacore - magmaCoreLevel(mine)) - Math.abs(b.magmacore - magmaCoreLevel(mine)));
   return { targets: targets.slice(0, 12) };
 }
 
@@ -104,32 +104,32 @@ export function handleRaid(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload
   return { state, serverNow: state.now, result: out.ok ? { ok: true } : { ok: false, reason: out.reason } };
 }
 
-// ---------------------------------------------------------------- Alliances
+// ---------------------------------------------------------------- Covenants
 
-export interface AllianceMember { id: string; name: string; power: number; obelisk: number; role: 'leader' | 'officer' | 'member'; you: boolean }
-export interface AllianceSummary { id: string; name: string; tag: string; description: string; members: number; max: number }
-export interface AlliancesResponse { mine: (AllianceSummary & { roster: AllianceMember[] }) | null; open: AllianceSummary[]; state?: GameState }
+export interface PactMember { id: string; name: string; power: number; magmacore: number; role: 'leader' | 'officer' | 'member'; you: boolean }
+export interface PactSummary { id: string; name: string; tag: string; description: string; members: number; max: number }
+export interface PactsResponse { mine: (PactSummary & { roster: PactMember[] }) | null; open: PactSummary[]; state?: GameState }
 
-const summary = (g: nkruntime.Group): AllianceSummary => ({ id: g.id, name: g.name, tag: String(g.metadata?.tag ?? ''), description: g.description ?? '', members: g.edgeCount, max: g.maxCount });
+const summary = (g: nkruntime.Group): PactSummary => ({ id: g.id, name: g.name, tag: String(g.metadata?.tag ?? ''), description: g.description ?? '', members: g.edgeCount, max: g.maxCount });
 
-function roster(nk: nkruntime.Nakama, groupId: string, me: string, t: number): AllianceMember[] {
+function roster(nk: nkruntime.Nakama, groupId: string, me: string, t: number): PactMember[] {
   const users = nk.groupUsersList(groupId, 100).groupUsers ?? [];
   return users.filter((u) => u.state <= 2).map((u) => {
     const s = peek(nk, u.user.userId, t);
     return {
-      id: u.user.userId, name: s ? boardName(s, u.user.userId) : u.user.username, power: s ? Math.round(totalPower(s)) : 0, obelisk: s ? obeliskLevel(s) : 1,
+      id: u.user.userId, name: s ? boardName(s, u.user.userId) : u.user.username, power: s ? Math.round(totalPower(s)) : 0, magmacore: s ? magmaCoreLevel(s) : 1,
       role: u.state === 0 ? 'leader' as const : u.state === 1 ? 'officer' as const : 'member' as const, you: u.user.userId === me,
     };
   }).sort((a, b) => b.power - a.power);
 }
 
-/** Keep the save's alliance badge in step with the real group membership. */
+/** Keep the save's pact badge in step with the real group membership. */
 function syncBadge(s: GameState, g: { group: nkruntime.Group } | null) {
-  const want = g ? allianceOf(g.group) : null;
-  if (JSON.stringify(s.alliance ?? null) !== JSON.stringify(want)) s.alliance = want;
+  const want = g ? pactOf(g.group) : null;
+  if (JSON.stringify(s.pact ?? null) !== JSON.stringify(want)) s.pact = want;
 }
 
-export function handleAlliances(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): AlliancesResponse {
+export function handlePacts(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): PactsResponse {
   const me = requireUser(ctx);
   const g = myGroup(nk, me);
   const { state } = transact(nk, ctx, now, (s) => syncBadge(s, g), logger);
@@ -137,51 +137,51 @@ export function handleAlliances(ctx: nkruntime.Context, nk: nkruntime.Nakama, no
   return { mine: g ? { ...summary(g.group), roster: roster(nk, g.group.id, me, now()) } : null, open, state };
 }
 
-export function handleAllianceCreate(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): AlliancesResponse & { result: { ok: boolean; reason?: string } } {
+export function handlePactCreate(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): PactsResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
   const req = parse<{ name?: unknown; tag?: unknown; description?: unknown }>(payload);
   const name = validName(req.name, 3, 24);
-  if (!name.ok) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: `Name: ${name.reason}` } };
+  if (!name.ok) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: `Name: ${name.reason}` } };
   const tag = validName(typeof req.tag === 'string' ? req.tag.toUpperCase() : req.tag, 2, 4, /^[A-Z0-9]+$/);
-  if (!tag.ok) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Tag: use 2–4 letters or numbers' } };
+  if (!tag.ok) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: 'Tag: use 2–4 letters or numbers' } };
   const desc = cleanChat(req.description) ?? '';
-  if (myGroup(nk, me)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current Covenant first' } };
+  if (myGroup(nk, me)) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current Covenant first' } };
   let failure: string | null = null;
   transact(nk, ctx, now, (s) => {
     failure = null;
-    if (s.gems < ALLIANCE_COST_GEMS) { failure = `Founding a covenant costs ${ALLIANCE_COST_GEMS} Crystals`; return; }
+    if (s.crystals < PACT_COST_CRYSTALS) { failure = `Founding a covenant costs ${PACT_COST_CRYSTALS} Crystals`; return; }
     let g: nkruntime.Group;
     const existing = (nk.groupsList(name.value, undefined, undefined, undefined, 1).groups ?? []).find((x) => x.name === name.value);
     if (existing && existing.creatorId === me) g = existing; // retry after a save conflict
     else if (existing) { failure = 'That Covenant name is taken'; return; }
     else {
-      try { g = nk.groupCreate(me, name.value, me, 'en', desc, '', true, { tag: tag.value }, ALLIANCE_MAX_MEMBERS); }
+      try { g = nk.groupCreate(me, name.value, me, 'en', desc, '', true, { tag: tag.value }, PACT_MAX_MEMBERS); }
       catch { failure = 'That Covenant name is taken'; return; }
     }
-    s.gems -= ALLIANCE_COST_GEMS;
-    s.alliance = allianceOf(g);
+    s.crystals -= PACT_COST_CRYSTALS;
+    s.pact = pactOf(g);
   }, logger);
-  return { ...handleAlliances(ctx, nk, now, logger), result: failure ? { ok: false, reason: failure } : { ok: true } };
+  return { ...handlePacts(ctx, nk, now, logger), result: failure ? { ok: false, reason: failure } : { ok: true } };
 }
 
-export function handleAllianceJoin(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): AlliancesResponse & { result: { ok: boolean; reason?: string } } {
+export function handlePactJoin(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): PactsResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
   const req = parse<{ id?: unknown }>(payload);
   if (!isUserId(req.id)) throw new GameError('Pick a Covenant');
-  if (myGroup(nk, me)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current Covenant first' } };
+  if (myGroup(nk, me)) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: 'Leave your current Covenant first' } };
   const [g] = nk.groupsGetId([req.id]);
   if (!g) throw new GameError('Covenant not found', NOT_FOUND);
-  if (!g.open) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'That Covenant is invite-only' } };
-  if (g.edgeCount >= g.maxCount) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'That Covenant is full' } };
+  if (!g.open) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: 'That Covenant is invite-only' } };
+  if (g.edgeCount >= g.maxCount) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: 'That Covenant is full' } };
   nk.groupUserJoin(g.id, me, ctx.username);
-  logger?.info('alliance join %s -> %s', me, g.id);
-  return { ...handleAlliances(ctx, nk, now, logger), result: { ok: true } };
+  logger?.info('pact join %s -> %s', me, g.id);
+  return { ...handlePacts(ctx, nk, now, logger), result: { ok: true } };
 }
 
-export function handleAllianceLeave(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): AlliancesResponse & { result: { ok: boolean; reason?: string } } {
+export function handlePactLeave(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): PactsResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
-  if (!leaveCovenant(nk, me, ctx.username)) return { ...handleAlliances(ctx, nk, now, logger), result: { ok: false, reason: 'You are not in a Covenant' } };
-  return { ...handleAlliances(ctx, nk, now, logger), result: { ok: true } };
+  if (!leaveCovenant(nk, me, ctx.username)) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: 'You are not in a Covenant' } };
+  return { ...handlePacts(ctx, nk, now, logger), result: { ok: true } };
 }
 
 /** Take a player out of their Covenant: false when they were in none. The last member out closes it. */
@@ -192,7 +192,7 @@ function leaveCovenant(nk: nkruntime.Nakama, me: string, username: string): bool
   const others = members.filter((u) => u.user.userId !== me);
   if (!others.length) nk.groupDelete(g.group.id);
   else {
-    // Hand leadership to the highest-ranked remaining member so the alliance is never leaderless.
+    // Hand leadership to the highest-ranked remaining member so the pact is never leaderless.
     if (g.state === 0 && !others.some((u) => u.state === 0)) {
       const heir = [...others].sort((a, b) => a.state - b.state)[0];
       for (let i = heir.state; i > 0; i--) nk.groupUsersPromote(g.group.id, [heir.user.userId]);
@@ -222,7 +222,7 @@ export function handleDeleteAccount(ctx: nkruntime.Context, nk: nkruntime.Nakama
     delete reg.domes[me];
     try { nk.storageWrite([registryWrite(reg)]); break; } catch (e) { if (attempt === 3) throw e; }
   }
-  for (const b of [...BOARDS, 'arena']) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
+  for (const b of [...BOARDS, 'crucible']) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
   nk.accountDeleteId(me, false);
   logger?.info('account deleted user=%s', me);
   return { ok: true };
@@ -235,7 +235,7 @@ export interface ChatMessage { id: string; senderId: string; name: string; text:
 function channelFor(nk: nkruntime.Nakama, me: string, channel: unknown): string {
   // Nakama requires a valid sender id even for shared channels; it does not change the room/group channel id.
   if (channel === 'world') return nk.channelIdBuild(me, 'world', ROOM);
-  if (channel === 'alliance') {
+  if (channel === 'pact') {
     const g = myGroup(nk, me);
     if (!g) throw new GameError('Join a Covenant to use Covenant chat', PERMISSION);
     return nk.channelIdBuild(me, g.group.id, GROUP);
@@ -277,7 +277,7 @@ export function handleChatSend(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
   times.push(t);
   nk.storageWrite([{ collection: 'chat', key: 'meta', userId: me, value: { times } as unknown as Record<string, unknown>, permissionRead: 0, permissionWrite: 0 }]);
   const s = peek(nk, me, t);
-  nk.channelMessageSend(id, { text, name: s ? boardName(s, me) : ctx.username, tag: s?.alliance?.tag ?? '' }, me, ctx.username, true);
+  nk.channelMessageSend(id, { text, name: s ? boardName(s, me) : ctx.username, tag: s?.pact?.tag ?? '' }, me, ctx.username, true);
   return handleChatList(ctx, nk, JSON.stringify({ channel: req.channel }), now);
 }
 
@@ -298,12 +298,12 @@ export function handleChatReport(ctx: nkruntime.Context, nk: nkruntime.Nakama, p
 export function handleDev(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse {
   if ((ctx.env ?? {}).ALLOW_DEV_RESET !== 'true') throw new GameError('Testing helpers are disabled on this server', PERMISSION);
   const me = requireUser(ctx);
-  const req = parse<{ endPeace?: boolean; troops?: number; arriveNow?: boolean; gems?: number; resources?: number }>(payload);
+  const req = parse<{ endPeace?: boolean; troops?: number; arriveNow?: boolean; crystals?: number; resources?: number }>(payload);
   const { state } = transact(nk, ctx, now, (s, tx) => {
     if (req.endPeace) { s.pvp.veilUntil = Math.min(s.pvp.veilUntil, s.now); s.pvp.veilKind = null; s.pvp.veilCooldownUntil = 0; }
     if (typeof req.troops === 'number' && req.troops > 0 && req.troops <= 5000) for (const c of TROOP_CLASSES) s.troops[c] += Math.floor(req.troops);
     if (typeof req.resources === 'number' && req.resources > 0 && req.resources <= 1e6) for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] += Math.floor(req.resources);
-    if (typeof req.gems === 'number' && req.gems > 0 && req.gems <= 100000) s.gems += Math.floor(req.gems);
+    if (typeof req.crystals === 'number' && req.crystals > 0 && req.crystals <= 100000) s.crystals += Math.floor(req.crystals);
     if (req.arriveNow) for (const m of s.marches) {
       if (m.target.type !== 'realplayer' || m.resolved) continue;
       const travel = m.arriveAt - m.departAt;
@@ -338,7 +338,7 @@ export function handlePurchaseWithBeacon(ctx: nkruntime.Context, nk: nkruntime.N
   }
   try {
     const text = `Covenant Supply Beacon! ${from} claimed a ${pack}: every member received a Supply Crate (+${COVENANT_CRATE.ventgas} Gas, +${COVENANT_CRATE.rations} Kelp, +${COVENANT_CRATE.charge} Searchlight Charge).`;
-    nk.channelMessageSend(nk.channelIdBuild(me, g.group.id, GROUP), { text, name: from, tag: out.state.alliance?.tag ?? '' }, me, ctx.username, true);
+    nk.channelMessageSend(nk.channelIdBuild(me, g.group.id, GROUP), { text, name: from, tag: out.state.pact?.tag ?? '' }, me, ctx.username, true);
   } catch (e) { logger?.warn('supply beacon chat line failed: %s', String(e)); }
   return { ...out, crates };
 }

@@ -6,7 +6,7 @@
  */
 import { huntTarget } from './spawns';
 import {
-  ASSISTS_PER_DAY, COVENANT_BY_ID, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATIONS_PER_DAY, FOUNDED_COLOR, FOUND_COST_GEMS,
+  ASSISTS_PER_DAY, COVENANT_BY_ID, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATIONS_PER_DAY, FOUNDED_COLOR, FOUND_COST_CRYSTALS,
   HONOR_PER_ASSIST, RALLY_WINDOW_MS, doctrineXpNeed, type DoctrineId,
 } from '../data/covenant';
 import { SEA_MONSTERS } from '../data/content';
@@ -57,7 +57,7 @@ export function joinCovenant(s: GameState, id: string): ActionResult {
   const def = COVENANT_BY_ID[id];
   if (!def) return { ok: false, reason: 'Unknown Covenant' };
   s.covenant = { ...newCovenant(), id: def.id, name: def.name, tag: def.tag, color: def.color, joinedAt: s.now, lastTick: s.now };
-  s.world.playerAlliance = { ...s.world.playerAlliance, name: def.name, tag: def.tag, members: def.members, color: def.color };
+  s.world.playerPact = { ...s.world.playerPact, name: def.name, tag: def.tag, members: def.members, color: def.color };
   log(s, `You joined the Covenant [${def.tag}] ${def.name}.`);
   return { ok: true };
 }
@@ -67,10 +67,10 @@ export function foundCovenant(s: GameState, name: string, tag: string): ActionRe
   if (!v.ok) return { ok: false, reason: `Covenant name: ${v.reason}` };
   const n = v.value;
   if (!/^[A-Z0-9]{2,4}$/.test(t)) return { ok: false, reason: 'Tag: 2–4 letters or numbers' };
-  if (s.gems < FOUND_COST_GEMS) return { ok: false, reason: `Founding costs ${FOUND_COST_GEMS} Crystals` };
-  s.gems -= FOUND_COST_GEMS;
+  if (s.crystals < FOUND_COST_CRYSTALS) return { ok: false, reason: `Founding costs ${FOUND_COST_CRYSTALS} Crystals` };
+  s.crystals -= FOUND_COST_CRYSTALS;
   s.covenant = { ...newCovenant(), id: `own_${t}`, name: n, tag: t, color: FOUNDED_COLOR, joinedAt: s.now, founded: true, lastTick: s.now };
-  s.world.playerAlliance = { ...s.world.playerAlliance, name: n, tag: t, members: 12, color: FOUNDED_COLOR };
+  s.world.playerPact = { ...s.world.playerPact, name: n, tag: t, members: 12, color: FOUNDED_COLOR };
   log(s, `You founded the Covenant [${t}] ${n}. Recruits are already signing on.`);
   return { ok: true };
 }

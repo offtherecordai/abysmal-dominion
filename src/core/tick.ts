@@ -107,18 +107,18 @@ function completeBuild(state: GameState, qid: string) {
   state.queues.build.splice(i, 1);
   const plot = state.plots[q.target];
   const b = q.building as BuildingId;
-  const prevTier = domeTierFor(state.plots.p_obelisk.level).tier;
+  const prevTier = domeTierFor(state.plots.p_magmacore.level).tier;
   plot.building = b; plot.level = q.amount;
   state.stats.buildsCompleted++;
   award(state, 'build', 1);
   passXp(state, 8 + q.amount * 2);
   log(state, `${BUILDINGS[b].name} reached Lv ${q.amount}.`);
-  if (b === 'obelisk') {
+  if (b === 'magmacore') {
     const tier = domeTierFor(q.amount);
     if (tier.tier > prevTier) {
       log(state, `✦ THE DOME EXPANDS — ${tier.name}! New plots unlocked.`);
       state.seenTier = tier.tier;
-      maybeTrigger(state, 'obelisk_tier', { tier: tier.tier });
+      maybeTrigger(state, 'magmacore_tier', { tier: tier.tier });
     }
   }
 }
@@ -249,7 +249,7 @@ function resolveMarch(state: GameState, m: March) {
     tile.garrison = garrison; tile.garrisonTier = mods.tier;
     state.stats.tilesCaptured++; award(state, 'capture', 1); passXp(state, 30 * Math.max(1, tile.level));
     if (citadel) occupyCitadel(state, tile, m.squad, m.allies ?? 0);
-    log(state, citadel ? `${CITADEL_NAME.toUpperCase()} HAS FALLEN to ${state.world.playerAlliance.name}${lead}! Hold it: every second of occupation counts.` : `${tile.name} claimed for ${state.world.playerAlliance.name}${lead}.`);
+    log(state, citadel ? `${CITADEL_NAME.toUpperCase()} HAS FALLEN to ${state.world.playerPact.name}${lead}! Hold it: every second of occupation counts.` : `${tile.name} claimed for ${state.world.playerPact.name}${lead}.`);
   } else {
     tile.garrison = rep.defenderEnd;
     log(state, `Assault on ${tile.name} repelled.`);
@@ -321,7 +321,7 @@ function rivalRaid(state: GameState) {
   const held = ownedVents(w);
   if (!held.length || nextRandom(state) > 0.5) return;
   const target = held.reduce((a, b) => (a.level <= b.level ? a : b));
-  const rival = w.alliances[Math.floor(nextRandom(state) * w.alliances.length)];
+  const rival = w.pacts[Math.floor(nextRandom(state) * w.pacts.length)];
   const g = target.level * target.level * 18 + 20;
   const rep = simulateBattle(state, { ironclad: Math.round(g * 0.4), rifleman: Math.round(g * 0.35), sapper: Math.round(g * 0.25), rally: 0 },
     { tier: target.level >= 4 ? 2 : 1, attackPct: 0, defensePct: 0, hpPct: 0 }, target.garrison, { tier: target.garrisonTier, attackPct: 10, defensePct: 10, hpPct: 0 });

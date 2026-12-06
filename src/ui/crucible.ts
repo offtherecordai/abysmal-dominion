@@ -1,7 +1,7 @@
 /**
- * The battle arena: the deep-sea floor behind every fight, and the particle layer its combat effects are drawn on.
+ * The battle crucible: the deep-sea floor behind every fight, and the particle layer its combat effects are drawn on.
  *
- * Floor: a painted backdrop dropped in at public/images/battle_arena_bg.png is used when it loads. Without one the seabed
+ * Floor: a painted backdrop dropped in at public/images/battle_crucible_bg.png is used when it loads. Without one the seabed
  * is painted once per battle on a canvas: silt and sand ripples, trench fissures, rock outcrops, sunken ruins (colonnades,
  * steps, fallen column drums, a broken arch), dim coral and caustic light pools.
  * Effects: torpedo trails, muzzle flashes, impact shockwaves, sparks and bubbles on one additive canvas, stepped by the
@@ -17,21 +17,21 @@ function mulberry(seed: number): Rnd {
 const hsl = (h: number, s: number, l: number, a = 1) => `hsla(${(((h % 360) + 360) % 360).toFixed(1)},${s}%,${Math.max(0, Math.min(100, l)).toFixed(1)}%,${a})`;
 
 // ---------------- Painted backdrop (optional) ----------------
-/** Drop a portrait painting here (public/images/battle_arena_bg.png) and every battle uses it instead of the drawn seabed. */
-export const ARENA_BG = `${import.meta.env.BASE_URL}images/battle_arena_bg.png`;
+/** Drop a portrait painting here (public/images/battle_crucible_bg.png) and every battle uses it instead of the drawn seabed. */
+export const CRUCIBLE_BG = `${import.meta.env.BASE_URL}images/battle_crucible_bg.png`;
 let painted = false, probe: Promise<boolean> | null = null;
 /** Looks for the painted backdrop once; resolves true when it has loaded. */
-export function arenaImage(): Promise<boolean> {
+export function crucibleImage(): Promise<boolean> {
   return (probe ??= new Promise<boolean>((done) => {
     if (typeof Image === 'undefined') { done(false); return; }
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => { painted = img.naturalWidth > 1; done(painted); };
     img.onerror = () => done(false);
-    img.src = ARENA_BG;
+    img.src = CRUCIBLE_BG;
   }));
 }
-export const arenaPainted = () => painted;
+export const cruciblePainted = () => painted;
 
 // ---------------- Caustic light web ----------------
 let causticCanvas: HTMLCanvasElement | null = null, causticData = '';
@@ -64,7 +64,7 @@ export function causticUrl(): string {
 }
 
 // ---------------- The seabed ----------------
-/** Where the light pools fall (fractions of the arena: centre x, y and radii): the CSS shimmer is masked to the same spots. */
+/** Where the light pools fall (fractions of the crucible: centre x, y and radii): the CSS shimmer is masked to the same spots. */
 export const LIGHT_POOLS: [number, number, number, number][] = [[0.56, 0.54, 0.6, 0.27], [0.2, 0.63, 0.32, 0.13], [0.76, 0.29, 0.32, 0.1], [0.3, 0.89, 0.34, 0.1], [0.82, 0.8, 0.28, 0.1]];
 
 /** Soft cloud noise (three octaves of value noise), seeded. */
@@ -410,8 +410,8 @@ export function paintSeabed(cv: HTMLCanvasElement, w: number, h: number, hue: nu
 }
 
 // ---------------- Combat particles ----------------
-export interface ArenaFx {
-  /** Fit the canvas to its box (call when the arena is resized). */
+export interface CrucibleFx {
+  /** Fit the canvas to its box (call when the crucible is resized). */
   resize(): void;
   /** Advance and redraw by `dt` battle-clock milliseconds. */
   step(dt: number): void;
@@ -428,7 +428,7 @@ export interface ArenaFx {
 interface Pt { k: 0 | 1 | 2 | 3 | 4; x: number; y: number; vx: number; vy: number; t: number; life: number; s: number; s1: number; c: string; a: number; w: number; sq: number }
 const rgbOf = (hex: string) => { const v = parseInt(hex.slice(1, 7), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
 
-export function arenaFx(cv: HTMLCanvasElement): ArenaFx {
+export function crucibleFx(cv: HTMLCanvasElement): CrucibleFx {
   const ctx = cv.getContext('2d');
   let dpr = 1, W = 0, H = 0, pts: Pt[] = [];
   const glows = new Map<string, HTMLCanvasElement>();
@@ -556,7 +556,7 @@ function coolPixel(d: Uint8ClampedArray, o: number) {
   d[o] = Math.round((r1 + m) * 255); d[o + 1] = Math.round((g1 + m) * 255); d[o + 2] = Math.round((b1 + m) * 255);
 }
 /**
- * A sprite with its warm pixels recoloured for the arena (rust hulls, red lamps, molten glows, gold trim), as an image URL.
+ * A sprite with its warm pixels recoloured for the crucible (rust hulls, red lamps, molten glows, gold trim), as an image URL.
  * Falls back to the untouched sprite if the picture cannot be read.
  */
 export function coolSprite(src: string): Promise<string> {

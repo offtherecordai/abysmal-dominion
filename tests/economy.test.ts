@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOME_TIERS, PLOTS, domeTierFor, plotsForTier } from '../src/data/dome';
 import { buildCheck, startBuild, tierPreview, unlockedPlots, builderSlots } from '../src/core/actions';
-import { buildingTime, domeTier, obeliskLevel, obeliskSeconds, surgeAt, thermal, integrityMult, staminaCap } from '../src/core/economy';
+import { buildingTime, domeTier, magmaCoreLevel, magmaCoreSeconds, surgeAt, thermal, integrityMult, staminaCap } from '../src/core/economy';
 import { newGame, HOUR, MIN } from '../src/core/state';
 import { advance } from '../src/core/tick';
 import { serialize, deserialize } from '../src/core/save';
@@ -10,33 +10,33 @@ const T0 = 1_700_000_000_000;
 const rich = (s: ReturnType<typeof newGame>) => { for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 1e9; };
 
 describe('first-session pacing curve', () => {
-  it('Obelisk upgrade times follow 10s → 1m → 5m → 15m → 1h+', () => {
-    expect([2, 3, 4, 5, 6].map(obeliskSeconds)).toEqual([10, 60, 300, 900, 3600]);
-    for (let l = 7; l <= 30; l++) expect(obeliskSeconds(l)).toBeGreaterThan(obeliskSeconds(l - 1));
+  it('Magma Core upgrade times follow 10s → 1m → 5m → 15m → 1h+', () => {
+    expect([2, 3, 4, 5, 6].map(magmaCoreSeconds)).toEqual([10, 60, 300, 900, 3600]);
+    for (let l = 7; l <= 30; l++) expect(magmaCoreSeconds(l)).toBeGreaterThan(magmaCoreSeconds(l - 1));
   });
   it('mid-tier upgrades become multi-hour bottlenecks', () => {
-    expect(obeliskSeconds(11)).toBeGreaterThan(6 * HOUR / 1000);
-    expect(obeliskSeconds(16)).toBeGreaterThan(12 * HOUR / 1000);
+    expect(magmaCoreSeconds(11)).toBeGreaterThan(6 * HOUR / 1000);
+    expect(magmaCoreSeconds(16)).toBeGreaterThan(12 * HOUR / 1000);
   });
-  it('a fresh player can upgrade the Obelisk to Lv 2 in 10 seconds', () => {
+  it('a fresh player can upgrade the Magma Core to Lv 2 in 10 seconds', () => {
     const s = newGame(T0);
-    expect(obeliskLevel(s)).toBe(1);
-    expect(buildingTime(s, 'obelisk', 2)).toBe(10);
-    expect(startBuild(s, 'p_obelisk').ok).toBe(true);
+    expect(magmaCoreLevel(s)).toBe(1);
+    expect(buildingTime(s, 'magmacore', 2)).toBe(10);
+    expect(startBuild(s, 'p_magmacore').ok).toBe(true);
     advance(s, s.now + 10_000);
-    expect(obeliskLevel(s)).toBe(2);
+    expect(magmaCoreLevel(s)).toBe(2);
   });
-  it('the Obelisk is gated on the Thermal Exchanger (bottleneck pacing)', () => {
+  it('the Magma Core is gated on the Thermal Exchanger (bottleneck pacing)', () => {
     const s = newGame(T0); rich(s);
-    s.plots.p_obelisk.level = 4;
-    const r = buildCheck(s, 'p_obelisk');
+    s.plots.p_magmacore.level = 4;
+    const r = buildCheck(s, 'p_magmacore');
     expect(r.ok).toBe(false);
     expect(r.ok ? '' : r.reason).toMatch(/Thermal Exchanger/);
   });
 });
 
 describe('expanding dome tiers', () => {
-  it('maps Obelisk levels to the five named tiers', () => {
+  it('maps Magma Core levels to the five named tiers', () => {
     expect([1, 5, 6, 10, 11, 15, 16, 20, 21, 30].map((l) => domeTierFor(l).tier)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
     expect(DOME_TIERS.map((t) => t.name)).toEqual(['Salvage Pressure Dome', 'Pressurized Brass Habitat', 'Sunken Vault Sanctuary', 'Cobalt Spire Citadel', 'Sovereign Abyssal Metropolis']);
   });
@@ -64,11 +64,11 @@ describe('expanding dome tiers', () => {
   });
   it('reaching a new tier fires the tier-up offer', () => {
     const s = newGame(T0); rich(s);
-    s.plots.p_obelisk.level = 5; s.plots.p_exchanger.level = 5;
-    expect(startBuild(s, 'p_obelisk').ok).toBe(true);
+    s.plots.p_magmacore.level = 5; s.plots.p_exchanger.level = 5;
+    expect(startBuild(s, 'p_magmacore').ok).toBe(true);
     advance(s, s.queues.build[0].endAt);
     expect(domeTier(s).tier).toBe(2);
-    expect(s.offers.some((o) => o.trigger === 'obelisk_tier')).toBe(true);
+    expect(s.offers.some((o) => o.trigger === 'magmacore_tier')).toBe(true);
   });
 });
 
@@ -85,7 +85,7 @@ describe('thermal survival', () => {
   it('a cold dome loses integrity and production slows', () => {
     const s = newGame(T0);
     s.plots.p_exchanger.level = 0;
-    s.plots.p_obelisk.level = 1;
+    s.plots.p_magmacore.level = 1;
     const first = surgeAt(s, T0 + 10 * MIN)!;
     advance(s, first.endAt);
     expect(s.thermal.integrity).toBeLessThan(100);
@@ -109,7 +109,7 @@ describe('stamina & persistence', () => {
     expect(s.stamina).toBe(staminaCap(s));
   });
   it('save round-trips', () => {
-    const s = newGame(T0); startBuild(s, 'p_obelisk');
+    const s = newGame(T0); startBuild(s, 'p_magmacore');
     const back = deserialize(serialize(s))!;
     expect(back.plots).toEqual(s.plots);
     expect(builderSlots(back)).toBe(1);

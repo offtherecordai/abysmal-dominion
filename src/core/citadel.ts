@@ -81,19 +81,19 @@ export function yourLeader(s: GameState): { name: string; you: boolean } {
 }
 export function contender(s: GameState, id: string): Contender {
   if (id === 'player') {
-    const pa = s.world.playerAlliance, c = inCovenant(s) ? s.covenant : null, lead = yourLeader(s);
+    const pa = s.world.playerPact, c = inCovenant(s) ? s.covenant : null, lead = yourLeader(s);
     return { id, tag: c?.tag ?? pa.tag, name: c?.name ?? pa.name, color: c?.color ?? pa.color, leader: lead.name, power: 0, you: lead.you };
   }
-  const a = s.world.alliances.find((x) => x.id === id);
+  const a = s.world.pacts.find((x) => x.id === id);
   return a ? { id, tag: a.tag, name: a.name, color: a.color, leader: nameFor(`lead:${a.id}`), power: a.power, you: false }
     : { id, tag: '???', name: 'Unknown Covenant', color: '#67e8f9', leader: 'Unknown', power: 100000, you: false };
 }
 /** Every Covenant that can fight for the Citadel: the rivals, and yours once you are in one. */
-export const contenders = (s: GameState): Contender[] => [...(inCovenant(s) ? [contender(s, 'player')] : []), ...s.world.alliances.map((a) => contender(s, a.id))];
+export const contenders = (s: GameState): Contender[] => [...(inCovenant(s) ? [contender(s, 'player')] : []), ...s.world.pacts.map((a) => contender(s, a.id))];
 
 /** The garrison a rival Covenant posts when it takes the Citadel, scaled to its power. */
 function garrisonFor(s: GameState, id: string): Squad {
-  const k = (s.world.alliances.find((a) => a.id === id)?.power ?? 120000) / 140000;
+  const k = (s.world.pacts.find((a) => a.id === id)?.power ?? 120000) / 140000;
   return { ironclad: Math.round(900 * k), rifleman: Math.round(700 * k), sapper: Math.round(500 * k), rally: 0 };
 }
 
@@ -110,7 +110,7 @@ function challenge(s: GameState, tile: Tile, b: LiveBattle, cycle: number) {
   const roll = (salt: number) => hash01(`${s.rngSeed}:cit:${cycle}:${b.step}`, salt);
   contestTowers(s, b, roll);
   if (roll(61) > 0.55) return; // a quiet spell
-  const rivals = s.world.alliances.filter((a) => a.id !== b.holder);
+  const rivals = s.world.pacts.filter((a) => a.id !== b.holder);
   if (!rivals.length) return;
   const total = rivals.reduce((n, a) => n + a.power, 0);
   let pick = roll(62) * total, attacker = rivals[0];
@@ -129,7 +129,7 @@ function challenge(s: GameState, tile: Tile, b: LiveBattle, cycle: number) {
     }
     return;
   }
-  const holderPower = b.holder ? s.world.alliances.find((a) => a.id === b.holder)?.power ?? 120000 : 110000;
+  const holderPower = b.holder ? s.world.pacts.find((a) => a.id === b.holder)?.power ?? 120000 : 110000;
   if (roll(63) < Math.max(0.2, Math.min(0.7, (0.5 * attacker.power) / holderPower))) {
     setHolder(b, tile, attacker.id); tile.garrison = garrisonFor(s, attacker.id); tile.garrisonTier = 4;
   }
@@ -138,7 +138,7 @@ function challenge(s: GameState, tile: Tile, b: LiveBattle, cycle: number) {
 /** Rivals fight over the Relay Towers each assault: the holder's own wardens and your towers are harder to shift. */
 function contestTowers(s: GameState, b: LiveBattle, roll: (salt: number) => number) {
   const towers = (b.towers ??= Array(RELAY_TOWERS).fill(null));
-  const rivals = s.world.alliances; if (!rivals.length) return;
+  const rivals = s.world.pacts; if (!rivals.length) return;
   const total = rivals.reduce((n, a) => n + a.power, 0);
   for (let i = 0; i < RELAY_TOWERS; i++) {
     const p = towers[i] === 'player' ? 0.18 : towers[i] === null ? 0.4 : 0.3;
@@ -184,15 +184,15 @@ function simulate(s: GameState, tile: Tile, b: LiveBattle, cycle: number, to: nu
 
 /** Rewards for your Covenant's place in the battle (1st, 2nd, 3rd and below). */
 export const RANK_REWARDS: Grant[][] = [
-  [{ type: 'gems', amount: 600 }, { type: 'silverKeys', amount: 5 }, { type: 'speedupMinutes', amount: 480 }],
-  [{ type: 'gems', amount: 300 }, { type: 'silverKeys', amount: 3 }, { type: 'speedupMinutes', amount: 240 }],
-  [{ type: 'gems', amount: 150 }, { type: 'silverKeys', amount: 1 }, { type: 'speedupMinutes', amount: 120 }],
+  [{ type: 'crystals', amount: 600 }, { type: 'silverKeys', amount: 5 }, { type: 'acceleratorMinutes', amount: 480 }],
+  [{ type: 'crystals', amount: 300 }, { type: 'silverKeys', amount: 3 }, { type: 'acceleratorMinutes', amount: 240 }],
+  [{ type: 'crystals', amount: 150 }, { type: 'silverKeys', amount: 1 }, { type: 'acceleratorMinutes', amount: 120 }],
 ];
 
 function conclude(s: GameState, c: CitadelState, tile: Tile, cycle: number) {
   const b = c.live!;
   const ranked = Object.entries(b.held).filter(([, ms]) => ms > 0).sort((x, y) => y[1] - x[1]);
-  const winner = b.decided ?? ranked[0]?.[0] ?? b.holder ?? [...s.world.alliances].sort((x, y) => y.power - x.power)[0].id;
+  const winner = b.decided ?? ranked[0]?.[0] ?? b.holder ?? [...s.world.pacts].sort((x, y) => y.power - x.power)[0].id;
   const w = contender(s, winner);
   c.reign = { cycle, covenant: winner, tag: w.tag, name: w.name, lord: w.leader, you: winner === 'player' && w.you, crownedAt: b.endAt, held: ranked[0]?.[1] ?? 0 };
   c.history = [{ cycle, tag: w.tag, name: w.name, lord: w.leader }, ...c.history].slice(0, 12);
@@ -203,7 +203,7 @@ function conclude(s: GameState, c: CitadelState, tile: Tile, cycle: number) {
   if (winner !== 'player') rivalCabinet(s, c, cycle, ranked.findIndex(([id]) => id === 'player'));
   const yr = ranked.findIndex(([id]) => id === 'player');
   if (yr >= 0) {
-    c.last = { cycle, rank: yr + 1, held: ranked[yr][1], of: Math.max(ranked.length, s.world.alliances.length + 1) }; // out of every Covenant in the trench, yours included
+    c.last = { cycle, rank: yr + 1, held: ranked[yr][1], of: Math.max(ranked.length, s.world.pacts.length + 1) }; // out of every Covenant in the trench, yours included
     applyGrants(s, RANK_REWARDS[Math.min(yr, RANK_REWARDS.length - 1)]);
     log(s, yr === 0 ? `Your Covenant rules the trench. Citadel perks and the daily tribute are yours until the next battle.` : `Your Covenant placed #${yr + 1} in the ${BATTLE_NAME}: rewards delivered.`);
   }
@@ -285,7 +285,7 @@ export function stormRelay(s: GameState, i: number, mods: ArmyModifiers): { ok: 
 
 // ---------------- The Command Panel (Lord Abyss) ----------------
 export const SPOILS_PER_REIGN = 10;
-export const SPOILS_CHEST: Grant[] = [{ type: 'gems', amount: 150 }, { type: 'silverKeys', amount: 2 }, { type: 'speedupMinutes', amount: 180 }];
+export const SPOILS_CHEST: Grant[] = [{ type: 'crystals', amount: 150 }, { type: 'silverKeys', amount: 2 }, { type: 'acceleratorMinutes', amount: 180 }];
 const lordGate = (s: GameState) => (youAreLordAbyss(s) ? { ok: true as const } : { ok: false as const, reason: `Only ${LORD_TITLE} sits at the Command Panel` });
 /** Today's decree, chosen by Lord Abyss once per UTC day. A rival Lord picks one too. */
 export function decreeToday(s: GameState): Decree | null {
@@ -358,8 +358,8 @@ export function reinforceCitadel(s: GameState, tile: Tile, squad: Squad): Squad 
 
 // ---------------- Daily tribute ----------------
 /** Every member of the reigning Covenant may claim this once a day; Lord Abyss also gets the crown's share. */
-export const TRIBUTE: Grant[] = [{ type: 'gems', amount: 60 }, { type: 'speedupMinutes', amount: 60 }, { type: 'resources', bag: { obsidian: 5000, ventgas: 5000, rations: 5000 } }];
-export const LORD_SHARE: Grant[] = [{ type: 'gems', amount: 60 }, { type: 'silverKeys', amount: 1 }];
+export const TRIBUTE: Grant[] = [{ type: 'crystals', amount: 60 }, { type: 'acceleratorMinutes', amount: 60 }, { type: 'resources', bag: { obsidian: 5000, ventgas: 5000, rations: 5000 } }];
+export const LORD_SHARE: Grant[] = [{ type: 'crystals', amount: 60 }, { type: 'silverKeys', amount: 1 }];
 export const tributeReady = (s: GameState) => yourCovenantReigns(s) && citadelOf(s).tributeDay !== dayIndex(s.now);
 export function claimTribute(s: GameState): { ok: boolean; reason?: string } {
   if (!yourCovenantReigns(s)) return { ok: false, reason: `Only the Covenant of ${LORD_TITLE} collects the Citadel Tribute` };
@@ -384,16 +384,16 @@ export function claimTribute(s: GameState): { ok: boolean; reason?: string } {
  */
 export type TeleportKind = 'random' | 'exact';
 export const TELEPORT_KINDS: readonly TeleportKind[] = ['random', 'exact'];
-export const TELEPORT_ITEMS: Record<TeleportKind, { name: string; description: string; gems: number }> = {
-  random: { name: 'Random Teleport', description: 'Jumps your dome to random clear seabed somewhere on the open Trench Map.', gems: 200 },
-  exact: { name: 'Exact Teleport', description: 'Moves your dome to the exact coordinate you choose.', gems: 1500 },
+export const TELEPORT_ITEMS: Record<TeleportKind, { name: string; description: string; crystals: number }> = {
+  random: { name: 'Random Teleport', description: 'Jumps your dome to random clear seabed somewhere on the open Trench Map.', crystals: 200 },
+  exact: { name: 'Exact Teleport', description: 'Moves your dome to the exact coordinate you choose.', crystals: 1500 },
 };
 /** A targeted teleport anywhere in the trench: the Crystal price of one Exact Teleport. */
-export const TELEPORT_COST_GEMS = TELEPORT_ITEMS.exact.gems;
+export const TELEPORT_COST_CRYSTALS = TELEPORT_ITEMS.exact.crystals;
 /** A staging jump onto the Dead Zone, so every Covenant member can reach the battle. */
-export const STAGING_COST_GEMS = 60;
+export const STAGING_COST_CRYSTALS = 60;
 export const isStagingJump = (X: number, Y: number) => { const p = fromCoord(X, Y); return inDeadZone(p.x, p.y); };
-export const teleportCost = (X: number, Y: number) => (isStagingJump(X, Y) ? STAGING_COST_GEMS : TELEPORT_COST_GEMS);
+export const teleportCost = (X: number, Y: number) => (isStagingJump(X, Y) ? STAGING_COST_CRYSTALS : TELEPORT_COST_CRYSTALS);
 export const teleportCount = (s: GameState, kind: TeleportKind) => Math.max(0, Math.floor(s.teleports?.[kind] ?? 0));
 export function grantTeleport(s: GameState, kind: TeleportKind, n = 1) {
   s.teleports ??= { random: 0, exact: 0 };
@@ -402,8 +402,8 @@ export function grantTeleport(s: GameState, kind: TeleportKind, n = 1) {
 /** Buy one teleport item with Crystals. */
 export function buyTeleport(s: GameState, kind: TeleportKind): { ok: boolean; reason?: string; name?: string } {
   const it = TELEPORT_ITEMS[kind];
-  if (s.gems < it.gems) return { ok: false, reason: `${it.name} costs ${it.gems.toLocaleString('en-US')} Crystals` };
-  s.gems -= it.gems;
+  if (s.crystals < it.crystals) return { ok: false, reason: `${it.name} costs ${it.crystals.toLocaleString('en-US')} Crystals` };
+  s.crystals -= it.crystals;
   grantTeleport(s, kind, 1);
   log(s, `Bought 1 ${it.name}.`);
   return { ok: true, name: it.name };
@@ -455,7 +455,7 @@ export function teleportCheck(s: GameState, X: number, Y: number): { ok: boolean
   const open = landingCheck(s, X, Y);
   if (!open.ok) return open;
   if (fleetsOut(s)) return { ok: false, reason: FLEETS_OUT };
-  if (isStagingJump(X, Y)) return s.gems >= STAGING_COST_GEMS || teleportCount(s, 'exact') > 0 ? { ok: true } : { ok: false, reason: `A staging jump costs ${STAGING_COST_GEMS} Crystals` };
+  if (isStagingJump(X, Y)) return s.crystals >= STAGING_COST_CRYSTALS || teleportCount(s, 'exact') > 0 ? { ok: true } : { ok: false, reason: `A staging jump costs ${STAGING_COST_CRYSTALS} Crystals` };
   if (teleportCount(s, 'exact') < 1) return { ok: false, reason: 'You have no Exact Teleport' };
   return { ok: true };
 }
@@ -474,9 +474,9 @@ function moveDome(s: GameState, X: number, Y: number): string {
 export function teleportDome(s: GameState, X: number, Y: number): { ok: boolean; reason?: string; name?: string } {
   const chk = teleportCheck(s, X, Y);
   if (!chk.ok) return chk;
-  const staging = isStagingJump(X, Y) && s.gems >= STAGING_COST_GEMS;
+  const staging = isStagingJump(X, Y) && s.crystals >= STAGING_COST_CRYSTALS;
   const place = moveDome(s, X, Y);
-  if (staging) s.gems -= STAGING_COST_GEMS; else s.teleports.exact = teleportCount(s, 'exact') - 1;
+  if (staging) s.crystals -= STAGING_COST_CRYSTALS; else s.teleports.exact = teleportCount(s, 'exact') - 1;
   log(s, `${staging ? 'Staging jump' : 'Exact Teleport'}: dome moved to (${X}, ${Y}) · ${place}.`);
   return { ok: true, name: place };
 }

@@ -11,7 +11,7 @@ import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops
 import { maybeTrigger } from '../monetization/offers';
 import { armyMods, bestHero, heroBusy, marchCapacity, marchSlots, type ActionResult } from './actions';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
-import { addWounded, canAfford, grantResources, level, marchTravel, obeliskLevel, shortfall, spend, vaultProtected } from './economy';
+import { addWounded, canAfford, grantResources, level, marchTravel, magmaCoreLevel, shortfall, spend, vaultProtected } from './economy';
 import { award, passXp } from './progress';
 import { nextRandom } from './rng';
 import { rivals } from './social';
@@ -28,7 +28,7 @@ export const RAID_WARNING_MIN = 15;
 export const CARRY_PER_TROOP = 40;
 
 export interface PvpTarget {
-  id: string; name: string; covenant: string; obelisk: number; power: number; x: number; y: number;
+  id: string; name: string; covenant: string; magmacore: number; power: number; x: number; y: number;
   /** Under a Ghost Veil until this time (0 = exposed): no scouting, no raids. */
   veiled: boolean; veilUntil: number;
   squad: Squad; tier: number; loot: ResourceBag; defense: ArmyModifiers;
@@ -38,12 +38,12 @@ const hash = (n: number) => { let x = (n ^ 0x9e3779b9) >>> 0; x = Math.imul(x ^ 
 
 /** The 10 commanders closest to your Magma Core level, with deterministic bases that evolve over time. */
 export function pvpTargets(s: GameState): PvpTarget[] {
-  const me = obeliskLevel(s), size = s.world.size;
+  const me = magmaCoreLevel(s), size = s.world.size;
   const window8h = Math.floor(s.now / (8 * HOUR));
-  return rivals(s).map((r, i) => ({ r, i })).sort((a, b) => Math.abs(a.r.obelisk - me) - Math.abs(b.r.obelisk - me) || a.i - b.i).slice(0, 10).map(({ r, i }) => {
+  return rivals(s).map((r, i) => ({ r, i })).sort((a, b) => Math.abs(a.r.magmacore - me) - Math.abs(b.r.magmacore - me) || a.i - b.i).slice(0, 10).map(({ r, i }) => {
     const h = hash(i * 7919 + 17);
     const veiled = hash(i * 31 + window8h) % 5 === 0;
-    const tier = Math.min(5, Math.max(1, Math.ceil(r.obelisk / 6)));
+    const tier = Math.min(5, Math.max(1, Math.ceil(r.magmacore / 6)));
     const troops = Math.max(30, Math.round(r.power / (18 + tier * 6)));
     const mix = [0.38 + (h % 7) / 50, 0.32 + ((h >>> 3) % 7) / 50];
     const squad: Squad = { ironclad: Math.round(troops * mix[0]), rifleman: Math.round(troops * mix[1]), sapper: 0, rally: 0 };
@@ -52,17 +52,17 @@ export function pvpTargets(s: GameState): PvpTarget[] {
     const refill = Math.min(1, sinceRaid / (6 * HOUR));
     const richness = 0.6 + ((h >>> 7) % 80) / 100;
     const loot: ResourceBag = {};
-    for (const res of RESOURCE_IDS) loot[res] = Math.round(1800 * Math.pow(r.obelisk, 1.55) * richness * refill * (res === 'orichalcum' ? 0.08 : 1));
+    for (const res of RESOURCE_IDS) loot[res] = Math.round(1800 * Math.pow(r.magmacore, 1.55) * richness * refill * (res === 'orichalcum' ? 0.08 : 1));
     return {
-      id: `pl${i}`, name: r.name, covenant: r.covenant, obelisk: r.obelisk, power: r.power,
+      id: `pl${i}`, name: r.name, covenant: r.covenant, magmacore: r.magmacore, power: r.power,
       x: h % size, y: (h >>> 11) % size,
       veiled, veilUntil: veiled ? (window8h + 1) * 8 * HOUR : 0, squad, tier, loot,
-      defense: { tier, attackPct: r.obelisk * 1.2, defensePct: r.obelisk * 1.5, hpPct: r.obelisk, fortified: true },
+      defense: { tier, attackPct: r.magmacore * 1.2, defensePct: r.magmacore * 1.5, hpPct: r.magmacore, fortified: true },
     };
   });
 }
 export const targetById = (s: GameState, id: string) => pvpTargets(s).find((t) => t.id === id);
-export const scoutCost = (s: GameState) => ({ rations: 150 * obeliskLevel(s) });
+export const scoutCost = (s: GameState) => ({ rations: 150 * magmaCoreLevel(s) });
 export const isScouted = (s: GameState, id: string) => (s.pvp.scouted[id] ?? 0) > s.now - HOUR;
 export const raidTravelSeconds = (s: GameState, t: { x: number; y: number }) => { const h = homeTile(s.world); return 30 + 18 * Math.hypot(t.x - h.x, t.y - h.y); };
 
@@ -168,12 +168,12 @@ export function processPvp(s: GameState) {
     // Wardens hunt a flagged Abyssal Predator harder.
     const hunted = isPredator(s);
     const strength = Math.max(800, home * (0.7 + nextRandom(s) * 0.6)) * (hunted ? PREDATOR_HUNT_MULT : 1);
-    const tier = Math.min(5, domeTierFor(obeliskLevel(s)).tier);
+    const tier = Math.min(5, domeTierFor(magmaCoreLevel(s)).tier);
     const per = armyPower({ ironclad: 1, rifleman: 1, sapper: 1, rally: 0 }, { tier, attackPct: 0, defensePct: 0, hpPct: 0 }) / 3;
     const n = Math.max(20, Math.round(strength / per));
     const a = 0.25 + nextRandom(s) * 0.25, b = 0.25 + nextRandom(s) * 0.25;
     const squad: Squad = { ironclad: Math.round(n * a), rifleman: Math.round(n * b), sapper: Math.max(0, n - Math.round(n * a) - Math.round(n * b)), rally: 0 };
-    p.incoming = { attacker: r.name, alliance: r.covenant, squad, tier, arriveAt: Math.max(s.now, p.nextIncomingAt), power: r.power };
+    p.incoming = { attacker: r.name, pact: r.covenant, squad, tier, arriveAt: Math.max(s.now, p.nextIncomingAt), power: r.power };
     log(s, hunted ? `⚠ Warden ${r.name} [${r.covenant}] is hunting you, Abyssal Predator: a reinforced fleet is marching on your dome!` : `⚠ ${r.name} [${r.covenant}] is marching on your dome!`);
   }
 }
@@ -205,7 +205,7 @@ function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
     emergencyVeil(s);
     maybeTrigger(s, 'battle_lost', { enemyPower: rep.attackerPower });
   } else {
-    grantResources(s, { orichalcum: 20 * obeliskLevel(s) });
+    grantResources(s, { orichalcum: 20 * magmaCoreLevel(s) });
     s.relicEssence += 5;
     log(s, `Your garrison repelled ${inc.attacker}'s raid!`);
   }

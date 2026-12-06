@@ -176,7 +176,7 @@ const NODE_PARTS: Record<NodeKind, string> = {
     <circle class="bulb" cx="56" cy="22" r="2.4"/><circle class="bulb" cx="47" cy="30" r="1.8"/>`,
   ore: `<ellipse class="bed" cx="50" cy="88" rx="38" ry="9"/>
     <path class="rock" d="M18 88L28 62L44 56L60 60L78 66L84 88Z"/>
-    <path class="gem" d="M36 66L42 36L50 62Z"/><path class="gem" d="M48 64L58 22L66 62Z"/><path class="gem" d="M64 70L72 46L78 72Z"/>
+    <path class="crystal" d="M36 66L42 36L50 62Z"/><path class="crystal" d="M48 64L58 22L66 62Z"/><path class="crystal" d="M64 70L72 46L78 72Z"/>
     <path class="glint" d="M58 26L60 44M42 40L44 54"/>`,
 };
 export function nodeSvg(kind: NodeKind): string {

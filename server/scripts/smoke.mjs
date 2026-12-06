@@ -28,13 +28,13 @@ const t1 = await signIn(`smoke-a-${run}`), t2 = await signIn(`smoke-b-${run}`);
 check('device sign-in', !!t1 && !!t2);
 
 const load = await rpc(t1, 'ad_load');
-check('ad_load creates a game', load.status === 200 && load.body.state?.plots?.p_obelisk?.level === 1, `obelisk Lv ${load.body.state?.plots?.p_obelisk?.level}`);
+check('ad_load creates a game', load.status === 200 && load.body.state?.plots?.p_magmacore?.level === 1, `magmacore Lv ${load.body.state?.plots?.p_magmacore?.level}`);
 const drift = Math.abs(load.body.serverNow - Date.now());
 check('server clock drives the game', drift < 60_000, `${drift} ms drift`);
 console.log(`      state size ${(JSON.stringify(load.body.state).length / 1024).toFixed(1)} KB`);
 
 const t0 = performance.now();
-const act = await rpc(t1, 'ad_act', { cmds: [{ t: 'build', a: ['p_obelisk'] }, { t: 'claimlogin' }, { t: 'build', a: ['p_obelisk'] }] });
+const act = await rpc(t1, 'ad_act', { cmds: [{ t: 'build', a: ['p_magmacore'] }, { t: 'claimlogin' }, { t: 'build', a: ['p_magmacore'] }] });
 check('ad_act runs commands in order', act.status === 200 && act.body.results?.[0]?.ok === true && act.body.results?.[2]?.ok === false, JSON.stringify(act.body.results?.map((r) => r.ok)));
 console.log(`      round trip ${(performance.now() - t0).toFixed(0)} ms`);
 check('build queued on the server', act.body.state?.queues?.build?.length === 1);
@@ -42,7 +42,7 @@ check('build queued on the server', act.body.state?.queues?.build?.length === 1)
 const reload = await rpc(t1, 'ad_load');
 check('progress is saved', reload.body.state?.queues?.build?.length === 1);
 
-const cheat = await rpc(t1, 'ad_act', { cmds: [{ t: 'march', a: ['monster', 'b1', { ironclad: -5000, rifleman: 5100, sapper: 0 }, ''] }, { t: 'grantGems', a: [1e9] }] });
+const cheat = await rpc(t1, 'ad_act', { cmds: [{ t: 'march', a: ['monster', 'b1', { ironclad: -5000, rifleman: 5100, sapper: 0 }, ''] }, { t: 'grantCrystals', a: [1e9] }] });
 check('negative-troop cheat refused', cheat.body.results?.[0]?.reason === 'Invalid request');
 check('unknown command refused', cheat.body.results?.[1]?.reason === 'Unknown command');
 const sameTroops = (a, b) => ['ironclad', 'rifleman', 'sapper'].every((c) => a?.[c] === b?.[c]);
@@ -57,7 +57,7 @@ check('RPC without sign-in rejected', noAuth.status === 401, `HTTP ${noAuth.stat
 const buy = await rpc(t1, 'ad_purchase', { ref: 'builder_drone', provider: 'mock', receipt: `mock-builder_drone-${run}` });
 if (buy.body.purchase?.ok) check('mock purchase delivered (ALLOW_MOCK_PAYMENTS=true)', buy.body.state?.builderDroneUntil > Date.now());
 else check('mock purchase refused (ALLOW_MOCK_PAYMENTS=false)', buy.body.purchase?.ok === false, buy.body.purchase?.reason);
-const replay = await rpc(t1, 'ad_purchase', { ref: 'gem_pack_s', provider: 'mock', receipt: `mock-builder_drone-${run}` });
+const replay = await rpc(t1, 'ad_purchase', { ref: 'crystal_pack_s', provider: 'mock', receipt: `mock-builder_drone-${run}` });
 check('receipt replay refused', replay.body.purchase?.ok === false);
 
 await rpc(t2, 'ad_load');

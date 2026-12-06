@@ -32,14 +32,14 @@ export function enforcerGrant(s: GameState, action: EnforcerAction): EnforcerRes
     case 'cosmetics': { const n = unlockAllCosmetics(s); return done(n ? `Unlocked ${n} badge frames and dome skins` : 'Every badge frame and dome skin is already unlocked'); }
     case 'resources':
       for (const r of RESOURCE_IDS) s.resources[r] = Math.max(s.resources[r], ENFORCER_RESOURCE_CAP);
-      s.gems = Math.max(s.gems, ENFORCER_CRYSTAL_CAP);
+      s.crystals = Math.max(s.crystals, ENFORCER_CRYSTAL_CAP);
       return done('Resources and Crystals topped up to the testing caps');
     case 'veils':
       for (const t of VEIL_TIERS) grantVeil(s, t, ENFORCER_VEILS);
       return done(`+${ENFORCER_VEILS} of every Ghost Veil tier`);
     case 'core': {
-      const core = s.plots.p_obelisk;
-      core.level = BUILDINGS.obelisk.maxLevel;
+      const core = s.plots.p_magmacore;
+      core.level = BUILDINGS.magmacore.maxLevel;
       // The tier-up showcase is for players earning it: skip straight to the final tier.
       s.seenTier = Math.max(s.seenTier, domeTierFor(core.level).tier);
       s.thermal.integrity = 100;

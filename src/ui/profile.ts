@@ -79,14 +79,14 @@ export function profileModal(s: GameState, ui: ProfileUi): string {
   const frames = BADGE_FRAMES.filter((b) => b.unlock.kind !== 'exclusive' || badgeOwned(s, b.id)).map((b) => {
     const owned = badgeOwned(s, b.id), on = worn.id === b.id;
     const cta = owned ? `<button class="btn sm ${on ? 'ghost' : 'glow'}" data-act="badgeequip" data-v="${b.id}" ${on ? 'disabled' : ''}>${on ? 'Equipped' : 'Equip'}</button>`
-      : b.unlock.kind === 'crystals' ? `<button class="btn sm" data-act="badgeunlock" data-v="${b.id}" ${s.gems < b.unlock.cost ? 'disabled' : ''}>${CRY}${fmtNum(b.unlock.cost)}</button>`
+      : b.unlock.kind === 'crystals' ? `<button class="btn sm" data-act="badgeunlock" data-v="${b.id}" ${s.crystals < b.unlock.cost ? 'disabled' : ''}>${CRY}${fmtNum(b.unlock.cost)}</button>`
       : `<span class="pf-lock">${esc(badgeRequirement(b))}</span>`;
     return `<div class="pf-card${on ? ' on' : ''}${owned ? '' : ' locked'}">${plateHtml(b, playerTag(s), domeName(s), 'pf-sample')}<h4>${esc(b.name)}</h4><small>${esc(b.description)}</small>${cta}</div>`;
   }).join('');
   const skins = DOME_SKINS.filter((k) => k.source !== 'exclusive' || s.skins.owned.includes(k.id)).map((k) => {
     const owned = s.skins.owned.includes(k.id), on = skin.id === k.id;
     const cta = owned ? `<button class="btn sm ${on ? 'ghost' : 'glow'}" data-act="equipskin" data-v="${k.id}" ${on ? 'disabled' : ''}>${on ? 'Equipped' : 'Equip'}</button>`
-      : k.source === 'crystals' && k.gems ? `<button class="btn sm" data-act="skinunlock" data-v="${k.id}" ${s.gems < k.gems ? 'disabled' : ''}>${CRY}${fmtNum(k.gems)}</button>`
+      : k.source === 'crystals' && k.crystals ? `<button class="btn sm" data-act="skinunlock" data-v="${k.id}" ${s.crystals < k.crystals ? 'disabled' : ''}>${CRY}${fmtNum(k.crystals)}</button>`
       : `<button class="btn sm ghost" data-act="gotostore" data-v="skins">${k.source === 'pass' ? 'Relic Pass' : 'Exchange'}</button>`;
     return `<div class="pf-card skin${on ? ' on' : ''}${owned ? '' : ' locked'}">${skinPreview(k)}<h4>${esc(k.name)}</h4><small>${esc(k.description)}</small>${cta}</div>`;
   }).join('');
@@ -94,7 +94,7 @@ export function profileModal(s: GameState, ui: ProfileUi): string {
   const owner = enforcerAvailable(s) ? `<button class="pf-enf" data-act="enforceropen">${wardenIcon}<span><b>Enforcer tools</b><small>${isOwner(s) ? 'Owner account' : 'Developer build'}</small></span></button>` : '';
   return `<div class="pf">
     <header class="pf-head">
-      <button class="pf-crest" data-act="profcrest" aria-label="Commander crest"><span style="${artThumb('p_obelisk')}"></span></button>
+      <button class="pf-crest" data-act="profcrest" aria-label="Commander crest"><span style="${artThumb('p_magmacore')}"></span></button>
       <div class="pf-id"><b class="pf-name">${esc(s.commander)}</b>${nameplateHtml(s, 'pf-plate')}
         <small>Power ${fmtNum(A.totalPower(s))} · (${hc.X}, ${hc.Y}) ${esc(placeName(hp.x, hp.y))}</small></div>
     </header>

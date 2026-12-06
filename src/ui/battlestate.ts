@@ -1,6 +1,6 @@
 /**
  * The small, always-loaded half of the battle scene: which reports can be watched, what scene a report describes,
- * and whether a scene is open right now. The scene itself (./battle with ./arena: canvases, particles, pacing) is
+ * and whether a scene is open right now. The scene itself (./battle with ./crucible: canvases, particles, pacing) is
  * a separate chunk that main.ts loads the first time a battle is watched, so it does not weigh on first load.
  */
 import type { BattleMode, BattleScene, CombatReport } from '../core/reports';
@@ -11,7 +11,7 @@ export function sceneOf(r: CombatReport): BattleScene {
   const mode: BattleMode = r.kind === 'rally' ? 'boss' : r.kind === 'assault' || r.kind === 'raid' ? 'siege' : r.kind === 'sublevel' ? 'sublevel' : 'hunt';
   return { mode, name: r.title.replace(/^[^:]+:\s*/, '') };
 }
-export const watchable = (r: CombatReport) => r.battle.rounds.length > 0 && r.kind !== 'gather' && r.kind !== 'arena';
+export const watchable = (r: CombatReport) => r.battle.rounds.length > 0 && r.kind !== 'gather' && r.kind !== 'crucible';
 
 /** The open scene, registered by ./battle. */
 export const scene: { open: { root: HTMLElement; stop: () => void } | null } = { open: null };

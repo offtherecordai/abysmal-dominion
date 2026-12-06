@@ -11,21 +11,21 @@ import { exp, openGearChest } from './expstate';
 /** Single entry point for giving players anything. */
 export function applyGrant(state: GameState, g: Grant) {
   switch (g.type) {
-    case 'gems': state.gems += g.amount; break;
+    case 'crystals': state.crystals += g.amount; break;
     case 'batteryPacks': state.batteryPacks += g.amount; break;
     case 'batteryCells': state.batteryCells += g.amount; break;
     case 'resources': grantResources(state, g.bag); break;
-    case 'speedupMinutes': state.speedupMinutes += g.amount; break;
+    case 'acceleratorMinutes': state.acceleratorMinutes += g.amount; break;
     case 'silverKeys': state.silverKeys += g.amount; break;
     case 'goldKeys': state.goldKeys += g.amount; break;
-    case 'heroShards':
-      if (g.heroId === 'universal') state.universalShards += g.amount;
-      else (state.heroes[g.heroId] ??= blankHero(g.heroId)).shards += g.amount;
+    case 'bioSignatures':
+      if (g.heroId === 'universal') state.universalSignatures += g.amount;
+      else (state.heroes[g.heroId] ??= blankHero(g.heroId)).signatures += g.amount;
       break;
     case 'heroUnlock': {
       const h = state.heroes[g.heroId];
-      if (h && h.stars > 0) h.shards += 25;
-      else state.heroes[g.heroId] = { ...blankHero(g.heroId), stars: 1, shards: h?.shards ?? 0, gear: h?.gear ?? {} };
+      if (h && h.stars > 0) h.signatures += 25;
+      else state.heroes[g.heroId] = { ...blankHero(g.heroId), stars: 1, signatures: h?.signatures ?? 0, gear: h?.gear ?? {} };
       log(state, `${HERO_BY_ID[g.heroId].name} joins your command!`);
       break;
     }

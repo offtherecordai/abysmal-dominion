@@ -1,7 +1,7 @@
 # Abysmal Dominion
 
 A 4X / SLG strategy game set on a sunken abyssal trench floor. At its centre is the brass-and-sandstone
-**Abyssal Relic Obelisk** thermal reactor, ringed by pressurised glass-and-brass habitat domes, submersible
+**Abyssal Relic Magma Core** thermal reactor, ringed by pressurised glass-and-brass habitat domes, submersible
 docks and ancient carved stone ruins.
 
 This is a standalone project. It shares no code or history with any other repository.
@@ -24,18 +24,18 @@ Dev tools (clock ×1 / ×60 / ×600 / +1h, `?speed=`, console handle `ad`) exist
 
 ## The expanding dome (`src/data/dome.ts`, `src/ui/dome.ts`)
 
-The settlement lives inside a pressurised glass-and-brass dome. It grows and changes architecture at each Obelisk tier. Each tier unlocks new inner plots and a larger 2.5D projection.
+The settlement lives inside a pressurised glass-and-brass dome. It grows and changes architecture at each Magma Core tier. Each tier unlocks new inner plots and a larger 2.5D projection.
 
-| Tier | Obelisk | Dome | Unlocks |
+| Tier | Magma Core | Dome | Unlocks |
 |---|---|---|---|
-| 1 | Lv 1–5 | **Salvage Pressure Dome**: riveted iron, patched glass, amber lamps | Obelisk, Thermal Exchanger, Habitat, Barracks + 4 open plots |
+| 1 | Lv 1–5 | **Salvage Pressure Dome**: riveted iron, patched glass, amber lamps | Magma Core, Thermal Exchanger, Habitat, Barracks + 4 open plots |
 | 2 | Lv 6–10 | **Pressurized Brass Habitat**: ribbed frame, twin airlocks, lantern ring | Research Archive, Relic Beacon, Vault + 3 plots |
 | 3 | Lv 11–15 | **Sunken Vault Sanctuary**: temple ruins, stone walkways, submersible berth | Ancient Temple Arch, Brass Submersible Dock, Sonar Radar Array + 3 plots |
 | 4 | Lv 16–20 | **Orichalcum Spire Citadel**: concentric geodesic domes, mirror arrays | Thermal Mirror Array + 3 plots |
 | 5 | Lv 21–30+ | **Sovereign Abyssal Metropolis**: golden palace dome with spires | 4 plots, prestige look on the world map |
 
-- **Next Dome Tier Preview:** a button on the Obelisk panel (and above the scene) opens a side-by-side now/next render. It lists the new features, the newly unlocked plots and buildings, and how many levels to go.
-- **Dome Skins** recolour the dome in the base view *and* on your world-map tile. They are sold in the Store's **Dome Skins** tab (Leviathan Bone $9.99, Abyssal Ember $14.99) or earned on the Relic Pass premium track (Obelisk Eclipse at Lv 15, Sovereign Pearl Crown at Lv 30).
+- **Next Dome Tier Preview:** a button on the Magma Core panel (and above the scene) opens a side-by-side now/next render. It lists the new features, the newly unlocked plots and buildings, and how many levels to go.
+- **Dome Skins** recolour the dome in the base view *and* on your world-map tile. They are sold in the Store's **Dome Skins** tab (Leviathan Bone $9.99, Abyssal Ember $14.99) or earned on the Relic Pass premium track (Magma Core Eclipse at Lv 15, Sovereign Pearl Crown at Lv 30).
 
 ![Dome tiers 1–5 plus a pass skin](docs/readme/dome-tiers.png)
 
@@ -43,23 +43,23 @@ The settlement lives inside a pressurised glass-and-brass dome. It grows and cha
 
 | Loop | Where | Summary |
 |---|---|---|
-| **First-session curve** | `core/economy.ts` `obeliskSeconds` | Obelisk timers run 10s → 1m → 5m → 15m → 1h, then ×1.32 a level to Lv 15 and ×1.22 after. The 5-step tutorial (upgrade, claim, train, sub-level push, recruit) finishes in under 10 minutes. |
+| **First-session curve** | `core/economy.ts` `magmaCoreSeconds` | Magma Core timers run 10s → 1m → 5m → 15m → 1h, then ×1.32 a level to Lv 15 and ×1.22 after. The 5-step tutorial (upgrade, claim, train, sub-level push, recruit) finishes in under 10 minutes. |
 | **Bottlenecks** | `data/buildings.ts`, `core/actions.ts` | The Magma Core needs the Thermal Exchanger at L−1. Orichalcum enters costs from Lv 6. Costs step up ×1.62 a level after Lv 8. |
 | **Locked mobile viewport** | `main.ts` `render()`, `ui/views.ts` chrome, `ui/styles.css` | `#app` is a 100dvh flex column with `overflow: hidden`, so the page never scrolls. It stacks a single-row resource bar (Power, Crystals, GAS/OBS/ORI/RAT, Searchlight Charge, Settings), the screen (`flex: 1; min-height: 0`) and a fixed 6-tab dock (Dominion, Heroes, Trench Map, Quests, Covenant, Events). A floating Quest Tracker pill shows the tutorial step or the next chapter quest, and the MOTD folds into its 📣 button. Surges, raids and offers are compact chips on the right edge. A "Queues (n/m)" tab on the left of Dominion and the Trench Map slides out the builder/research/training/march drawer. Dominion is a pannable full-screen city with building pins and a bottom sheet. Barracks, Archive, Sub-Level Push, Raids and the Store open from its side buttons. List screens pin their header, and only the body scrolls. |
-| **Thermal survival** | `core/economy.ts` `thermal()` | The Obelisk and Thermal Exchangers make heat and burn Vent-Gas. Each tier raises cold/pressure demand. Every 6h an Abyssal Surge / Cold Current arrives (20-minute warning) and multiplies demand. A heat deficit wears down dome integrity, and integrity below 70% throttles production. Running out of gas cuts heat to 25%. |
-| **Searchlight Charge** | `core/economy.ts`, `core/actions.ts`, `ui/seamap.ts` | A stamina-style pool: 120 Charge (+2 per Obelisk level), +1 every 5 minutes, with a live "+1 in m:ss · Full in Xh Ym" countdown. Fixed costs, no drain: **Scan** 10 (aimable beam for 18s), **SWEEP** 20 (360° pulse ring). The ＋ Recharge modal uses Small Battery Cells (+30) and Heavy Battery Packs (+100), which may go past the cap, offers an Instant Crystal Refill (+100; 60 → 800 Crystals, rising with each refill, 10 per UTC day) and links to Battery Supply Packs. |
+| **Thermal survival** | `core/economy.ts` `thermal()` | The Magma Core and Thermal Exchangers make heat and burn Vent-Gas. Each tier raises cold/pressure demand. Every 6h an Abyssal Surge / Cold Current arrives (20-minute warning) and multiplies demand. A heat deficit wears down dome integrity, and integrity below 70% throttles production. Running out of gas cuts heat to 25%. |
+| **Searchlight Charge** | `core/economy.ts`, `core/actions.ts`, `ui/seamap.ts` | A stamina-style pool: 120 Charge (+2 per Magma Core level), +1 every 5 minutes, with a live "+1 in m:ss · Full in Xh Ym" countdown. Fixed costs, no drain: **Scan** 10 (aimable beam for 18s), **SWEEP** 20 (360° pulse ring). The ＋ Recharge modal uses Small Battery Cells (+30) and Heavy Battery Packs (+100), which may go past the cap, offers an Instant Crystal Refill (+100; 60 → 800 Crystals, rising with each refill, 10 per UTC day) and links to Battery Supply Packs. |
 | **Darkness & detection** | `ui/seamap.ts` | Targets in the dark are fully hidden. They show inside the Scan beam, or for ~4s after a SWEEP pulse (560 units) reaches them, marked only by a subtle cyan target ring with a compact level/name badge under it (also shown on tap). There are no callouts. The HUD radar keeps the sonar log of contacts you have found. |
-| **Sonar Radar (Intel)** | `core/intel.ts`, `ui/views.ts`, `ui/seamap.ts` | Whiteout-style Lighthouse missions. Open it from the radar widget on the Trench Map or the SONAR RADAR button (cyan badge = new contacts or rewards waiting). 5 Sonar Contacts every 6 hours (6 from Radar Lv 5), with a live countdown; force a fresh batch with a Sonar Beacon or Crystals (100 → 400, 5 per UTC day). Leviathan Hunts (skill manuals, Orichalcum, Essence Stones), Distress Beacons (no battle: Hero Shards, crew recruits, speed-ups), Abyssal Salvage (no battle: Crystals, Battery Cells, resources) and Mythic Trench Kraken Sightings (Covenant Rally with 4 allies). Locate pans the map to the contact and lights its cyan target ring; it costs no Searchlight Charge and no stamina. Rarity: Standard Ping, Deep Echo, Abyssal Anomaly, Trench Signature. Claimed dispatches raise the Radar Array from Lv 1 to Lv 20 (+1 Sonar Beacon per level), which brings more, rarer and richer contacts. |
+| **Sonar Radar (Intel)** | `core/intel.ts`, `ui/views.ts`, `ui/seamap.ts` | Whiteout-style Lighthouse missions. Open it from the radar widget on the Trench Map or the SONAR RADAR button (cyan badge = new contacts or rewards waiting). 5 Sonar Contacts every 6 hours (6 from Radar Lv 5), with a live countdown; force a fresh batch with a Sonar Beacon or Crystals (100 → 400, 5 per UTC day). Leviathan Hunts (skill manuals, Orichalcum, Essence Stones), Distress Beacons (no battle: Bio-Signatures, crew recruits, Hydro-Accelerators), Abyssal Salvage (no battle: Crystals, Battery Cells, resources) and Mythic Trench Kraken Sightings (Covenant Rally with 4 allies). Locate pans the map to the contact and lights its cyan target ring; it costs no Searchlight Charge and no stamina. Rarity: Standard Ping, Deep Echo, Abyssal Anomaly, Trench Signature. Claimed dispatches raise the Radar Array from Lv 1 to Lv 20 (+1 Sonar Beacon per level), which brings more, rarer and richer contacts. |
 | **Relic Gear** | `data/heroes.ts`, `core/heroes.ts` | Helm (Lethality, Attack), Harpoon (Attack, Piercing), Exosuit (Health, Pressure Armor) and Rebreather (Defense, Sortie Capacity). Enhancement goes from +1 to +100 with Orichalcum; the frame tiers are Standard Alloy, Reinforced Cobalt (+25), Deep-Sea Orichalcum (+50) and Abyssal Mythic (+75), glowing brighter every 10 levels. Mastery runs from 1★ to 5★ with Essence Stones (dropped by Leviathans and Trench Krakens), each star adding +20% to the piece's stats. |
 | **Stamina** | `core/economy.ts` | 120 cap (+VIP), 1 per 3 minutes, so it fills in about 6h. That brings players back 3–4×/day. Spent on Leviathans, Trench Kraken rallies and bounties. |
-| **Red dots** | `core/progress.ts` `badges()` | Every tab shows a count for claimable quests, milestones, login, free chests, key pulls, ascensions, card claims and arena attempts. |
+| **Red dots** | `core/progress.ts` `badges()` | Every tab shows a count for claimable quests, milestones, login, free chests, key pulls, ascensions, card claims and crucible attempts. |
 | **Quests** | `data/content.ts` | 10 story chapters, each with lore and a chapter chest. A narrated intro on first launch. 7 daily quests feeding a 5-step activity track, and a 7-day login streak that resets after a missed day. Free supply drop every 4h. |
 | **Events** | `data/content.ts` `SERVER_EVENTS` | Trench Kill Event, Covenant Mobilization and Trench Conquest rotate with tiered point rewards. The monthly Battle Of The Abyss has its own card (see below). 8h and 24h bounty boards rotate on their windows. |
 | **Sublevel** | `core/actions.ts` | Endless multi-stage Sub-Level Push with a boss every 5 stages and first-clear rewards. Idle loot accrues from the deepest stage (12h cap; VIP 4 auto-collects). |
 | **World map** | `core/world.ts`, `core/tick.ts` | Leviathan hunts, Trench Kraken rallies (4 simulated allies join, loot is shared), vent/ruin capture, and The Sunken Citadel at (150, 150) on the 300 × 300 grid (see below). |
-| **Heroes** | `data/heroes.ts`, `core/heroes.ts` | 9 heroes (3 Rare, 3 Epic, 3 Mythic). Silver and Gold Relic Keys with published odds and pity (Epic every 10 silver pulls, Mythic by 30 gold pulls). 5★ shard ascension, two skills each (manuals), 4 Relic Gear slots (see Relic Gear). |
-| **PvP raids** | `core/pvp.ts` | Scout rival commanders (10 nearest by Obelisk level), raid for 50% of their lootable stock, limited by carry capacity. Targets refill over 6h. Incoming raids give a 15-minute warning and fight your home garrison, with the Habitat adding a wall bonus. Losing costs 25% of resources above the Vault-protected amount and raises a 30-minute Emergency Ghost Veil. A defense lost with no Ghost Veil up also lights a Thermal Breach (see Thermal Breach below). New players start under a 3-day Newcomer Ghost Veil. Ghost Veils in six durations take a dome out of PvP (see Ghost Veil below). Random or targeted relocation. Casualties beyond the infirmary cap die. |
-| **Social** | `core/social.ts`, `core/actions.ts` | Global Power / Obelisk Level / Arena leaderboards against 40 simulated rivals, with the gap to the next rank shown. Arena runs 5 attempts a day. Covenant Help cuts timers by max(1 min, 1%) per help. |
+| **Heroes** | `data/heroes.ts`, `core/heroes.ts` | 9 heroes (3 Rare, 3 Epic, 3 Mythic). Silver and Gold Relic Keys with published odds and pity (Epic every 10 silver pulls, Mythic by 30 gold pulls). 5★ signature ascension, two skills each (manuals), 4 Relic Gear slots (see Relic Gear). |
+| **PvP raids** | `core/pvp.ts` | Scout rival commanders (10 nearest by Magma Core level), raid for 50% of their lootable stock, limited by carry capacity. Targets refill over 6h. Incoming raids give a 15-minute warning and fight your home garrison, with the Habitat adding a wall bonus. Losing costs 25% of resources above the Vault-protected amount and raises a 30-minute Emergency Ghost Veil. A defense lost with no Ghost Veil up also lights a Thermal Breach (see Thermal Breach below). New players start under a 3-day Newcomer Ghost Veil. Ghost Veils in six durations take a dome out of PvP (see Ghost Veil below). Random or targeted relocation. Casualties beyond the infirmary cap die. |
+| **Social** | `core/social.ts`, `core/actions.ts` | Global Power / Magma Core Level / Crucible leaderboards against 40 simulated rivals, with the gap to the next rank shown. Crucible runs 5 attempts a day. Covenant Help cuts timers by max(1 min, 1%) per help. |
 
 Also: 21 research topics across three branches (archive levels up to 7), and troop tiers T1–T6.
 
@@ -79,7 +79,7 @@ Also: 21 research topics across three branches (archive levels up to 7), and tro
 | **Battle Of The Abyss** | `core/citadel.ts`, `core/reign.ts` | Monthly, server-wide, six hours long (the first opens a week in; the day before is the Muster). Covenants rally, attack and defend; every second a Covenant occupies the Citadel adds to its total. The longest total occupation wins and its leader is crowned **Lord Abyss**, shown on their profile, their dome's nameplate and the Citadel banner. |
 | **Reign rewards** | `core/reign.ts` | Until the next battle: +5% production for every commander (Abyssal Tithe); +10% attack, +10% hull HP, +10% march speed and +15% gathering for the reigning Covenant; the Citadel's vent income for the holder; a daily Citadel Tribute for every member, with a crown's share for Lord Abyss. |
 
-Player groups are called **Covenants** everywhere in the game. A few save and server field names (`world.alliances`, `world.playerAlliance`, `state.alliance`, the `ad_alliance_*` RPCs and the `alliance` chat channel id) keep their old spelling so existing saves and the deployed game server keep working; nothing a player sees uses them.
+Player groups are called **Covenants** everywhere in the game. A few save and server field names (`world.pacts`, `world.playerPact`, `state.pact`, the `ad_pact_*` RPCs and the `pact` chat channel id) keep their old spelling so existing saves and the deployed game server keep working; nothing a player sees uses them.
 
 ## Platform (`src/platform/`)
 
@@ -90,7 +90,7 @@ Player groups are called **Covenants** everywhere in the game. A few save and se
   - offer value targets, and pop-up caps (it can only tighten them)
   - per-event point multipliers, such as double-points weekends
   - a message-of-the-day banner
-  - compensation mail, which can carry only low-risk grants: Crystals, resources, keys, stamina, speed-ups and Ghost Veils
+  - compensation mail, which can carry only low-risk grants: Crystals, resources, keys, stamina, Hydro-Accelerators and Ghost Veils
 - **i18n (`i18n.ts`):** string table with English, Spanish, Portuguese and German for the UI chrome, chosen automatically from the browser language. Most panel text is still English; move strings into the table to localize the rest.
 - **Settings (⚙ in the top bar):** sound, music, notifications, language and install. Animations are turned off under `prefers-reduced-motion`.
 
@@ -101,7 +101,7 @@ Optional online mode backed by a [Nakama](https://heroiclabs.com/nakama/) server
 - **Server-authoritative:** the server owns every save and runs the same rules as the client (`src/core/commands.ts`). Clients send actions, never save files, and the server clock drives all timers.
 - **Validated input:** every action's arguments are type- and range-checked, so tampered requests are refused.
 - **Receipt-verified purchases:** real-money purchases are checked through Nakama's Apple/Google validation. Receipts are single-use.
-- **Real leaderboards:** global Power and Obelisk rankings across all players.
+- **Real leaderboards:** global Power and Magma Core rankings across all players.
 - **Multiplayer:** scout and raid real players (the defender is warned ahead), found or join Covenants, and chat in world and Covenant channels. Chat has a profanity filter, rate limits, report and block buttons, and admin mutes.
 - **Offline fallback:** actions apply instantly and queue while the server is unreachable. Recruits and battles wait for the server's result.
 
@@ -121,11 +121,11 @@ Without a server configured, the game stays single-player and saves on the devic
 - **`catalog.ts`** has typed SKUs, each with a price (real money, Crystals or free), `Grant`s, limits and optional requirements (VIP level, tutorial done). Headline SKUs:
   - **$0.99 First Top-Up:** Mythic hero Korrath "Trench-Eye" Vane + Mythic Relic Harpoon. Unlocks once the tutorial is done and pops automatically at that moment.
   - **Permanent Builder Drone (second build queue):** $4.99 ($2.99 intro offer when the builder is busy), or a Crystal rental.
-  - **Supply Cards:** $4.99 Basic and $9.99 Elite. Daily Crystals, stamina and speed-ups, claimed each day.
+  - **Supply Cards:** $4.99 Basic and $9.99 Elite. Daily Crystals, stamina and Hydro-Accelerators, claimed each day.
   - **$19.99 Season Relic Pass:** 30 levels, free and premium tracks, two exclusive dome skins.
-  - **Also:** key packs, hero shard chests, speed-ups, stamina, Crystal packs from $0.99 to $99.99, and the skins.
+  - **Also:** key packs, Bio-Signature chests, Hydro-Accelerators, stamina, Crystal packs from $0.99 to $99.99, and the skins.
 - **`vip.ts`**: VIP 1–12. Permanent build/research/train/production/attack buffs, free-finish window, extra march queues, stamina cap, auto-gather from VIP 5, idle auto-collect from VIP 4. VIP packs: free daily, $0.99 daily, $4.99 weekly (VIP 3), $99.99 Sovereign (VIP 8). 100 VIP points per USD.
-- **`offers.ts`**: context-triggered pop-ups. They fire on a resource shortfall, a busy builder, a timer of 2h or more, a lost battle, empty stamina, tutorial completion or a new Obelisk tier.
+- **`offers.ts`**: context-triggered pop-ups. They fire on a resource shortfall, a busy builder, a timer of 2h or more, a lost battle, empty stamina, tutorial completion or a new Magma Core tier.
   - **Price ladder:** $0.99 → $4.99 → $19.99 → $49.99 → $99.99. Non-payers start at $0.99, and payers are offered the rung above their largest purchase.
   - **Contents:** each offer is built to a value target and labelled with its computed value ("600% VALUE!"). The badge is capped at 1000%.
 - **`valuation.ts`**: value badges are computed from Crystal-equivalent contents, never hand-typed.
@@ -152,18 +152,18 @@ node tools/chroma-key.mjs <file|dir> <outdir> [--tolerance 10] [--opaque 235] [-
 - **`--crisp`** gives hard 0/255 alpha for pixel art.
 - **CI gate:** the tool exits non-zero if any sprite still has visible pure-magenta pixels or a strong magenta tint.
 - **Art guideline:** keep the palette away from magenta and purple. Those colours are read as partly see-through (the tint check flags them). The estimator also makes translucent *cyan* glass a little more opaque and lavender than drawn. Opaque glass highlights avoid this.
-- The current sprites are **placeholders** generated by `tools/generate-placeholder-sprites.mjs` (SVG → Chromium → PNG on magenta). The four hero base sprites have drop-in slots: `obelisk.png` (Abyssal Relic Obelisk), `dome.png` (Pressurized Dome), `subdock.png` (Brass Submersible Dock) and `temple_arch.png` (Ancient Temple Arch). Put the final #FF00FF art in `assets/raw/` under those names and run `npm run sprites`. Don't rerun `sprites:placeholder` after that, because it overwrites them.
+- The current sprites are **placeholders** generated by `tools/generate-placeholder-sprites.mjs` (SVG → Chromium → PNG on magenta). The four hero base sprites have drop-in slots: `magmacore.png` (Abyssal Relic Magma Core), `dome.png` (Pressurized Dome), `subdock.png` (Brass Submersible Dock) and `temple_arch.png` (Ancient Temple Arch). Put the final #FF00FF art in `assets/raw/` under those names and run `npm run sprites`. Don't rerun `sprites:placeholder` after that, because it overwrites them.
 
 ![Chroma key before/after](docs/readme/chroma-key.png)
 
-## Battle arena
+## Battle crucible
 
 Every fight (solo hunt, dome siege, rally boss, Sub-Level stage, Distress Beacon) plays out over a deep-sea floor.
 
-- **Painted backdrop (optional):** add a portrait painting at `public/images/battle_arena_bg.png` and every battle uses it, scaled to cover the screen. No code change is needed; the game looks for the file once per session.
-- **Drawn fallback:** without that file, `src/ui/arena.ts` paints the seabed on a canvas each battle: silt and sand ripples, trench fissures, rock outcrops, sunken ruins (colonnades, steps, fallen column drums, a broken arch), dim coral and caustic light pools. Caustic light, motes and bubbles drift over either backdrop.
+- **Painted backdrop (optional):** add a portrait painting at `public/images/battle_crucible_bg.png` and every battle uses it, scaled to cover the screen. No code change is needed; the game looks for the file once per session.
+- **Drawn fallback:** without that file, `src/ui/crucible.ts` paints the seabed on a canvas each battle: silt and sand ripples, trench fissures, rock outcrops, sunken ruins (colonnades, steps, fallen column drums, a broken arch), dim coral and caustic light pools. Caustic light, motes and bubbles drift over either backdrop.
 - **Effects:** torpedo wakes, muzzle flashes, shockwaves, sparks and bubbles are particles on a second canvas, stepped by the battle clock so `1x` / `2x` apply to them. Damage numbers, banners and hero call-outs stay DOM text above them.
-- **Palette:** cyan, electric blue, emerald and violet only. Three older sprites that carry warm colours (the rival dome, the vent outpost and the Sentinel) are recoloured for the arena at load (`WARM_ART` in `src/ui/battle.ts`); the files themselves are untouched.
+- **Palette:** cyan, electric blue, emerald and violet only. Three older sprites that carry warm colours (the rival dome, the vent outpost and the Sentinel) are recoloured for the crucible at load (`WARM_ART` in `src/ui/battle.ts`); the files themselves are untouched.
 
 ## Battle Log and Kill Cam (`src/ui/killcam.ts`, `src/ui/killcamfx.ts`)
 
@@ -213,7 +213,7 @@ A dome that loses a Dome Siege defense with no Ghost Veil up starts to burn: `th
 | **Ignition** | `igniteBreach`, called from `core/pvp.ts` and `core/realpvp.ts` | A lost defense lights a 30-minute burn (`BREACH_BURN_MIN`) and then raises the Emergency Ghost Veil. A dome that is already veiled never loses a defense, so it never burns. Losing again while burning restarts the 30 minutes. |
 | **Hull drain** | `burnHull`, `burnRate`, stepped from `core/tick.ts` | 2.5 hull points a minute (`BREACH_DRAIN_PER_MIN`), 75 over a full window; Dome Integrity research slows it by up to half. The hull does not regenerate while it burns. The tick steps in 60-second slices that end exactly on the burn's last second, so offline catch-up gives the same result as watching it. |
 | **Extinguish** | `extinguish`, command `extinguish` | Ends the burn at once for 4 Crystals per minute left (rounded up), 10 at least: 120 for a fresh breach. |
-| **Repair** | `repairHull`, `repairQuote`, command `repairhull` | Restores hull for Abyssal Ore (`8 + 4 × Obelisk level` a point) and Hydrothermal Gas (`5 + 3 × Obelisk level` a point). When stores fall short it repairs as many whole points as they cover. It works during a burn (the burn keeps draining) and after one. |
+| **Repair** | `repairHull`, `repairQuote`, command `repairhull` | Restores hull for Abyssal Ore (`8 + 4 × Magma Core level` a point) and Hydrothermal Gas (`5 + 3 × Magma Core level` a point). When stores fall short it repairs as many whole points as they cover. It works during a burn (the burn keeps draining) and after one. |
 | **Forced Random Teleport** | `settleBreach`, `forcedTeleport`, `landingCheck` in `core/citadel.ts` | At 0 hull the breach is cleared and the dome jumps to a random open coordinate on Ring 3 or Ring 4 (`FORCED_TELEPORT_RINGS`). Rings count outward from The Sunken Citadel: 1 Dead Zone, 2 Abysmal Core, 3 Mid-Trench, 4 Outer Shelf (`ringAt`). Marches against the old coordinate are cleared: the simulated incoming raid is dropped, and a real raid that sailed before the jump finds empty water (`lostTrail`, `breach.movedAt`). Your own fleets at sea come home to the new coordinate. The hull is rebuilt to 40% (`BREACH_REBUILT_HULL`) and a notice with the old and new `(X, Y)` is kept in `state.breach.notice` until `breachack`. |
 | **Screens** | `ui/breach.ts`, `.tbm` / `.tbn` / `.sea-burn` in `ui/styles.css` | Tapping a burning dome opens the silver-framed **Thermal Breach Status** screen: burn timer, live hull gauge with a forecast, Extinguish and Repair with their costs. The alert rail carries a breach chip on the Dominion and Trench Map, the dome's nameplate gets a clock and a hull bar, and the Forced Teleport notice opens on its own. Everything live ticks through `[data-breach]` hooks (`refreshBreach`), so no re-render is needed between seconds. |
 | **Map art** | `breachArt`, `BREACH_FIT`, `public/sprites/map/thermal_breach.webp` | The sprite is 1.52 dome-widths wide, centred on the dome's footprint, and its alpha fades to zero inside its own box. A burning dome is stacked beneath every other map object (`z-index: 1`), so the jets pass behind neighbouring domes and their badges and never cover them. The Emergency Ghost Veil's hex dome is not drawn over a burning dome; its countdown stays. |
@@ -321,7 +321,7 @@ lawyer to review.
 - `server/`: Nakama module (`server/src`), Docker Compose, Caddy HTTPS, setup/backup scripts, smoke test.
 - `src/ui/`: dome scene renderer, DOM views, modals and styles (framework-free).
 - `tools/`: chroma-key CLI and core, placeholder sprite generator, Thermal-Breach sprite script, Trench Map terrain builder.
-- `assets/raw/`: source sprites on #FF00FF. `public/sprites/` holds the keyed, game-ready sprites. `public/images/` is for full-screen paintings (the optional `battle_arena_bg.png`). `public/killcam/` holds the optional Kill Cam clips and their `clips.json`. `public/sprites/map/ghost_veil.png` is the optional painted Ghost Veil dome. `public/terrain/` holds the Trench Map's seabed tiles. `assets/art/` holds source paintings that are not on a chroma key (`2118.jpg`, the Thermal-Breach dome; `2135.png`, the Trench Map seabed reference), and `public/sprites/map/thermal_breach.webp` is the sprite cut from it.
+- `assets/raw/`: source sprites on #FF00FF. `public/sprites/` holds the keyed, game-ready sprites. `public/images/` is for full-screen paintings (the optional `battle_crucible_bg.png`). `public/killcam/` holds the optional Kill Cam clips and their `clips.json`. `public/sprites/map/ghost_veil.png` is the optional painted Ghost Veil dome. `public/terrain/` holds the Trench Map's seabed tiles. `assets/art/` holds source paintings that are not on a chroma key (`2118.jpg`, the Thermal-Breach dome; `2135.png`, the Trench Map seabed reference), and `public/sprites/map/thermal_breach.webp` is the sprite cut from it.
 - `tests/`: vitest suites.
 - `docs/readme/`: images used by this README. Full-res captures go in `docs/screenshots/` and aren't committed.
 

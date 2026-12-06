@@ -9,7 +9,7 @@ import { advance } from '../src/core/tick';
 const T0 = 1_700_000_000_000;
 type S = ReturnType<typeof newGame>;
 const rich = (s: S) => { for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 1e9; };
-const withArchive = (lv: number) => { const s = newGame(T0); rich(s); s.plots.p_obelisk.level = 20; s.plots.p_archive = { building: 'archive', level: lv }; return s; };
+const withArchive = (lv: number) => { const s = newGame(T0); rich(s); s.plots.p_magmacore.level = 20; s.plots.p_archive = { building: 'archive', level: lv }; return s; };
 
 describe('Trench Engineering tree', () => {
   it('has three branches of 6–8 nodes over four tiers, with the named projects', () => {

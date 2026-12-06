@@ -10,7 +10,7 @@ import { forcedTeleport } from '../src/core/breach';
 import { veiled, veilName, veilCount, VEIL_TIERS, RECOVERY_VEIL_MIN } from '../src/core/veil';
 import { zoneAt, fromCoord, tilePos, toCoord } from '../src/core/mapgeo';
 import { homeTile } from '../src/core/world';
-import { obeliskLevel } from '../src/core/economy';
+import { magmaCoreLevel } from '../src/core/economy';
 import { BADGE_FRAMES } from '../src/data/cosmetics';
 import { DOME_SKINS } from '../src/data/dome';
 import { ENFORCER_ACTIONS, ENFORCER_CRYSTAL_CAP, ENFORCER_RESOURCE_CAP, ENFORCER_VEILS, enforcerGrant } from '../src/core/enforcer';
@@ -62,8 +62,8 @@ describe('Commander & Dome customization', () => {
     expect(run(s, 'badgeequip', 'steel').ok).toBe(true);
     expect(run(s, 'badgeequip', 'cyan').ok).toBe(false);
     expect(run(s, 'badgeequip', 'warden').ok).toBe(false); expect(run(s, 'badgeunlock', 'warden').ok).toBe(false);
-    s.gems = 100; expect(run(s, 'badgeunlock', 'violet').ok).toBe(false);
-    s.gems = 1200; expect(run(s, 'badgeunlock', 'violet').ok).toBe(true); expect(s.gems).toBe(0);
+    s.crystals = 100; expect(run(s, 'badgeunlock', 'violet').ok).toBe(false);
+    s.crystals = 1200; expect(run(s, 'badgeunlock', 'violet').ok).toBe(true); expect(s.crystals).toBe(0);
     expect(run(s, 'badgeequip', 'violet').ok).toBe(true); expect(Pf.equippedBadge(s).id).toBe('violet');
     // the exclusive frame is not even listed until it is owned
     expect(profileModal(s, forms)).not.toContain('Warden Crest');
@@ -72,9 +72,9 @@ describe('Commander & Dome customization', () => {
   it('sells the new dome skins for Crystals and draws the equipped one on the map', () => {
     const s = game();
     for (const id of ['abyssal_citadel', 'leviathan_bastion', 'void_spire', 'warden_aegis']) expect(DOME_SKINS.some((k) => k.id === id), id).toBe(true);
-    s.gems = 0; expect(run(s, 'skinunlock', 'void_spire').ok).toBe(false);
+    s.crystals = 0; expect(run(s, 'skinunlock', 'void_spire').ok).toBe(false);
     expect(run(s, 'skinunlock', 'warden_aegis').ok).toBe(false);
-    s.gems = 2500; expect(run(s, 'skinunlock', 'void_spire').ok).toBe(true);
+    s.crystals = 2500; expect(run(s, 'skinunlock', 'void_spire').ok).toBe(true);
     expect(run(s, 'equipskin', 'void_spire').ok).toBe(true);
     const map = seaMapHtml(s, mapOpts);
     expect(map).toContain('skin-void_spire'); expect(map).toContain('sk-spire');
@@ -89,7 +89,7 @@ describe('Commander & Dome customization', () => {
 describe('Owner / Enforcer tools', () => {
   it('refuses every grant to an ordinary player', () => {
     const s = game(); advance(s, s.now + MIN);
-    const snap = () => JSON.stringify([s.resources, s.gems, s.badges, s.skins, s.enforcer, s.warden.domes.length, s.veils]), before = snap();
+    const snap = () => JSON.stringify([s.resources, s.crystals, s.badges, s.skins, s.enforcer, s.warden.domes.length, s.veils]), before = snap();
     for (const a of ENFORCER_ACTIONS) { const r = run(s, 'enforcer', a); expect(r.ok, a).toBe(false); expect(r.reason).toBe('Owner tools are locked'); }
     expect(snap()).toBe(before);
     expect(run(s, 'enforcer', 'nonsense').ok).toBe(false);
@@ -105,11 +105,11 @@ describe('Owner / Enforcer tools', () => {
     expect(run(s, 'badgeequip', 'warden').ok).toBe(true); expect(run(s, 'equipskin', 'warden_aegis').ok).toBe(true);
     enforcerGrant(s, 'resources'); enforcerGrant(s, 'resources');
     for (const v of Object.values(s.resources)) expect(v).toBe(ENFORCER_RESOURCE_CAP);
-    expect(s.gems).toBe(ENFORCER_CRYSTAL_CAP);
+    expect(s.crystals).toBe(ENFORCER_CRYSTAL_CAP);
     enforcerGrant(s, 'veils');
     for (const t of VEIL_TIERS) expect(veilCount(s, t), t).toBeGreaterThanOrEqual(ENFORCER_VEILS);
     enforcerGrant(s, 'core');
-    expect(obeliskLevel(s)).toBe(30); expect(s.breach.until).toBeLessThanOrEqual(s.now); expect(s.thermal.integrity).toBe(100);
+    expect(magmaCoreLevel(s)).toBe(30); expect(s.breach.until).toBeLessThanOrEqual(s.now); expect(s.thermal.integrity).toBe(100);
     expect(enforcerModal(s, 'abc-123')).not.toContain('undefined');
   });
 

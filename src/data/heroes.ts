@@ -96,9 +96,9 @@ export const STARTER_HERO = 'rory';
 export const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h])) as Record<string, HeroDef>;
 
 export const MAX_STARS = 5;
-/** Shards to go from star N to N+1 (index = current star; 0 = summon). */
-export const SHARDS_TO_STAR = [10, 15, 30, 60, 120];
-export const DUPLICATE_SHARDS: Record<Rarity, number> = { rare: 4, epic: 10, mythic: 25 };
+/** Bio-Signatures to go from star N to N+1 (index = current star; 0 = summon). */
+export const SIGNATURES_TO_STAR = [10, 15, 30, 60, 120];
+export const DUPLICATE_SIGNATURES: Record<Rarity, number> = { rare: 4, epic: 10, mythic: 25 };
 export const MAX_SKILL_LEVEL = 5;
 /** XP one Combat Manual gives; a hero needs heroXpNeed(level) XP to reach the next level. */
 export const MANUAL_XP = 100;

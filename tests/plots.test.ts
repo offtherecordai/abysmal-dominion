@@ -12,7 +12,7 @@ describe('Dominion plot layout', () => {
 
   it('moves buildings off retired pads into free plots and refunds what does not fit', () => {
     const s = newGame(0);
-    s.plots.p_obelisk.level = 22; // tier 5: every kept plot is unlocked
+    s.plots.p_magmacore.level = 22; // tier 5: every kept plot is unlocked
     const kept = PLOTS.filter((p) => !p.fixed).map((p) => p.id);
     for (const id of kept) if (!s.plots[id].building) s.plots[id] = { building: 'quarry', level: 2 };
     s.plots.o9 = { building: null, level: 0 }; // one free slot
@@ -32,7 +32,7 @@ describe('Dominion plot layout', () => {
 
   it('pulls a building off a pad that now unlocks at a later tier', () => {
     const s = newGame(0);
-    s.plots.p_obelisk.level = 7; // tier 2
+    s.plots.p_magmacore.level = 7; // tier 2
     s.plots.o4 = { building: null, level: 0 };
     s.plots.o7 = { building: 'quarry', level: 5 }; // o7 used to be a tier 2 pad; now tier 3
     const m = deserialize(serialize(s))!;

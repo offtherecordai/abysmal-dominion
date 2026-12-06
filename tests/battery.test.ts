@@ -23,7 +23,7 @@ describe('Searchlight Charge', () => {
 
   it('the pool holds 120 Charge whatever the Magma Core level', () => {
     const s = newGame(T0);
-    s.plots.p_obelisk.level = 6;
+    s.plots.p_magmacore.level = 6;
     expect(chargeCap(s)).toBe(CHARGE_BASE_CAP);
     expect(CHARGE_BASE_CAP).toBe(120);
   });
@@ -68,31 +68,31 @@ describe('Searchlight Charge', () => {
 
   it('Instant Crystal Refill costs more with each refill and resets at midnight UTC', () => {
     const s = newGame(T0);
-    s.gems = 10_000;
+    s.crystals = 10_000;
     expect(refillInfo(s)).toEqual({ used: 0, cost: REFILL_COSTS[0] });
     expect(runCommand(s, { t: 'crystalrefill' }).ok).toBe(true);
     expect(s.charge).toBe(120 + REFILL_CHARGE);
-    expect(s.gems).toBe(10_000 - REFILL_COSTS[0]);
+    expect(s.crystals).toBe(10_000 - REFILL_COSTS[0]);
     expect(refillInfo(s)).toEqual({ used: 1, cost: REFILL_COSTS[1] });
     for (let i = 1; i < REFILL_COSTS.length; i++) expect(runCommand(s, { t: 'crystalrefill' }).ok).toBe(true);
     expect(refillInfo(s).cost).toBeNull();
     expect(runCommand(s, { t: 'crystalrefill' })).toMatchObject({ ok: false });
     advance(s, Date.UTC(2026, 11, 5, 0, 1, 0));
     expect(refillInfo(s)).toEqual({ used: 0, cost: REFILL_COSTS[0] });
-    s.gems = REFILL_COSTS[0] - 1;
+    s.crystals = REFILL_COSTS[0] - 1;
     expect(runCommand(s, { t: 'crystalrefill' })).toMatchObject({ ok: false });
   });
 
   it('sells Small Cells and Heavy Packs for Crystals, and supply packs for real money', () => {
     const s = newGame(T0);
     const cells = s.batteryCells;
-    s.gems = 30 + 100 + 450;
+    s.crystals = 30 + 100 + 450;
     expect(purchaseSoft(s, 'battery_cell').ok).toBe(true);
     expect(purchaseSoft(s, 'battery_pack').ok).toBe(true);
     expect(purchaseSoft(s, 'battery_crate').ok).toBe(true);
     expect(s.batteryCells).toBe(cells + 1);
     expect(s.batteryPacks).toBe(1 + 1 + 5);
-    expect(s.gems).toBe(0);
+    expect(s.crystals).toBe(0);
     for (const id of ['battery_cells', 'battery_reactor']) {
       expect(SKU_BY_ID[id].price.kind).toBe('real');
       expect(SKU_BY_ID[id].grants.some((g) => g.type === 'batteryCells')).toBe(true);
@@ -112,6 +112,6 @@ describe('Searchlight Charge', () => {
 
   it('calls the premium currency Crystals', () => {
     expect(PREMIUM.name).toBe('Crystals');
-    expect(SKU_BY_ID.gems_100.name).toContain('Crystals');
+    expect(SKU_BY_ID.crystals_100.name).toContain('Crystals');
   });
 });

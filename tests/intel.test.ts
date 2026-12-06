@@ -29,7 +29,7 @@ describe('Sonar Radar Intel', () => {
     let s = fresh(), c: IntelContact | undefined;
     for (let i = 0; i < 40 && !(c = find(s, 'rescue') ?? find(s, 'salvage')); i++) { s.intel.beacons = 1; runCommand(s, { t: 'intelrefresh' }); }
     expect(c).toBeTruthy();
-    const charge = s.charge, stamina = s.stamina, gems = s.gems;
+    const charge = s.charge, stamina = s.stamina, crystals = s.crystals;
     expect(runCommand(s, { t: 'inteldispatch', a: [c!.id, { ironclad: 5, rifleman: 0, sapper: 0, rally: 0 }, ''] }).ok).toBe(true);
     expect(s.charge).toBe(charge); expect(s.stamina).toBe(stamina);
     expect(c!.status).toBe('active');
@@ -40,7 +40,7 @@ describe('Sonar Radar Intel', () => {
     expect(runCommand(s, { t: 'intelclaim', a: [c!.id] }).ok).toBe(true);
     expect(c!.status).toBe('done');
     expect(s.intel.done).toBe(1);
-    if (c!.kind === 'salvage') expect(s.gems).toBeGreaterThan(gems);
+    if (c!.kind === 'salvage') expect(s.crystals).toBeGreaterThan(crystals);
     expect(runCommand(s, { t: 'intelclaim', a: [c!.id] }).ok).toBe(false);
   });
 
@@ -67,11 +67,11 @@ describe('Sonar Radar Intel', () => {
     expect(runCommand(s, { t: 'intelrefresh' }).ok).toBe(true);
     expect(s.intel.beacons).toBe(0);
     expect(s.intel.contacts).toContain(c);
-    s.gems = 99;
+    s.crystals = 99;
     expect(runCommand(s, { t: 'intelrefresh' }).ok).toBe(false);
-    s.gems = 100;
+    s.crystals = 100;
     expect(runCommand(s, { t: 'intelrefresh' }).ok).toBe(true);
-    expect(s.gems).toBe(0);
+    expect(s.crystals).toBe(0);
   });
 
   it('old saves get a Radar Array', () => {

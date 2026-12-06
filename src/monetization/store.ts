@@ -12,7 +12,7 @@ export type StoreEvent =
   | { type: 'purchase_start'; sku: string } | { type: 'purchase_success'; sku: string; usd: number; receiptId: string }
   | { type: 'purchase_fail'; sku: string; reason: string } | { type: 'offer_shown'; offer: string; trigger: string; usd: number };
 
-export type FailReason = 'unknown_sku' | 'limit_reached' | 'insufficient_gems' | 'payment_failed' | 'payment_cancelled' | 'payment_pending' | 'store_unavailable' | 'invalid_receipt' | 'locked' | 'spend_cap' | 'region_restricted' | 'expired' | 'requires_payment';
+export type FailReason = 'unknown_sku' | 'limit_reached' | 'insufficient_crystals' | 'payment_failed' | 'payment_cancelled' | 'payment_pending' | 'store_unavailable' | 'invalid_receipt' | 'locked' | 'spend_cap' | 'region_restricted' | 'expired' | 'requires_payment';
 export type PurchaseOutcome = { ok: true; name: string } | { ok: false; reason: FailReason };
 
 export function purchasesRemaining(s: GameState, sku: Sku): number {
@@ -55,7 +55,7 @@ export function purchaseBlock(s: GameState, sku: Sku): FailReason | null {
   return null;
 }
 
-/** Free and gem-priced SKUs. Real-money SKUs return `requires_payment` (they go through a payment provider + receipt check). */
+/** Free and crystal-priced SKUs. Real-money SKUs return `requires_payment` (they go through a payment provider + receipt check). */
 export function purchaseSoft(s: GameState, skuId: string): PurchaseOutcome {
   const sku = SKU_BY_ID[skuId];
   if (!sku) return { ok: false, reason: 'unknown_sku' };
@@ -63,9 +63,9 @@ export function purchaseSoft(s: GameState, skuId: string): PurchaseOutcome {
   if (block) return { ok: false, reason: block };
   const grants = skuGrants(s, sku);
   if (sku.price.kind === 'free') { applyGrants(s, grants); bump(s, sku); return { ok: true, name: sku.name }; }
-  if (sku.price.kind === 'gems') {
-    if (s.gems < sku.price.amount) return { ok: false, reason: 'insufficient_gems' };
-    s.gems -= sku.price.amount; applyGrants(s, grants); bump(s, sku);
+  if (sku.price.kind === 'crystals') {
+    if (s.crystals < sku.price.amount) return { ok: false, reason: 'insufficient_crystals' };
+    s.crystals -= sku.price.amount; applyGrants(s, grants); bump(s, sku);
     return { ok: true, name: sku.name };
   }
   return { ok: false, reason: 'requires_payment' };

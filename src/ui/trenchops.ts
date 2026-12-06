@@ -1,12 +1,12 @@
 /**
- * Trench Ops: the hub of solo and asynchronous modes inside the Sub-Level Push tab (the Depth Strata, the Abyssal Arena,
+ * Trench Ops: the hub of solo and asynchronous modes inside the Sub-Level Push tab (the Depth Strata, the Abyssal Crucible,
  * the Deep-Core Dive, Sonar Salvage, the Leviathan Trial, and a door to the Sunken Citadel), and each mode's screen.
  * Battles open in ui/expbattle.ts; the rules live in core/ops.
  */
 import { HERO_BY_ID } from '../data/heroes';
 import { chapterName, chapterOf, stageDef } from '../data/sublevel';
 import * as X from '../core/sublevel';
-import * as Ar from '../core/ops/arena';
+import * as Ar from '../core/ops/crucible';
 import * as Dv from '../core/ops/rogueliteDive';
 import * as So from '../core/ops/sonarSalvage';
 import * as Tr from '../core/ops/leviathanTrial';
@@ -19,19 +19,19 @@ import { chips } from './common';
 import { CRY, esc, sprite } from './html';
 import { squadStrip } from './sublevel';
 
-export type OpsMode = 'hub' | 'road' | 'arena' | 'dive' | 'sonar' | 'trial';
+export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial';
 export interface TrialBoardView { day: number; solo: { rank: number; name: string; tag: string; score: number; you: boolean }[]; covenants: { rank: number; tag: string; total: number; you: boolean }[]; you: { rank: number; score: number } | null }
 export interface OpsUi {
-  arenaTab: 'battle' | 'shop' | 'ranks';
+  crucibleTab: 'battle' | 'shop' | 'ranks';
   /** Real commanders from the game server (null: not asked yet, or offline). */
-  real: Ar.ArenaOpponent[] | null;
+  real: Ar.CrucibleOpponent[] | null;
   diveTab: 'run' | 'armory';
   trialTab: 'fight' | 'solo' | 'covenant';
   board: TrialBoardView | null;
   /** The last Sonar pulse, for the ring animation. */
   ping: number | null;
 }
-export const newOpsUi = (): OpsUi => ({ arenaTab: 'battle', real: null, diveTab: 'run', trialTab: 'fight', board: null, ping: null });
+export const newOpsUi = (): OpsUi => ({ crucibleTab: 'battle', real: null, diveTab: 'run', trialTab: 'fight', board: null, ping: null });
 
 const untilUtcMidnight = (now: number) => fmtTime(((dayIndex(now) + 1) * DAY - now) / 1000);
 const head = (title: string, sub: string, back = 'xmode', backV = 'hub') => `<header class="ex-head"><button class="hs2-back" data-act="${back}" data-v="${backV}" aria-label="Back">«</button>
@@ -41,7 +41,7 @@ const tabs = (act: string, cur: string, list: [string, string][]) => `<nav class
 // ---------------- Hub ----------------
 export function hubScreen(s: GameState, back: string): string {
   const e = X.exp(s), next = e.stage + 1, sal = X.salvage(s);
-  const left = Ar.attemptsLeft(s), tier = Ar.TIERS[Ar.tierOf(s.arena.rating)];
+  const left = Ar.attemptsLeft(s), tier = Ar.TIERS[Ar.tierOf(s.crucible.rating)];
   const run = Dv.dive(s), cycleEnd = (Dv.diveCycle(s.now) + 1) * Dv.CYCLE_MS;
   const so = So.sonar(s), tr = Tr.trial(s), boss = Tr.bossOfDay(dayIndex(s.now));
   const w = battleWindow(s), c = citadelOf(s);
@@ -53,7 +53,7 @@ export function hubScreen(s: GameState, back: string): string {
     ${head('Trench Ops', 'Solo dives, ranked duels and the deep salvage grounds', 'tab', back)}
     <div class="ex-body to-grid">
       ${card('road', 'k-road', 'boss_maw_cluster', 'Sub-Level Push', `Next ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))}`, sal.full ? 'Pod full' : sal.minutes >= 60 ? 'Salvage' : '')}
-      ${card('arena', 'k-arena', 'guardian_colossus', 'Abyssal Arena', `${tier.name} · ${fmtNum(s.arena.rating)} rating · ${left} challenge${left === 1 ? '' : 's'} left`, left ? `${left}` : '')}
+      ${card('crucible', 'k-crucible', 'guardian_colossus', 'Abyssal Crucible', `${tier.name} · ${fmtNum(s.crucible.rating)} rating · ${left} challenge${left === 1 ? '' : 's'} left`, left ? `${left}` : '')}
       ${card('dive', 'k-dive', 'beast_angler', 'Deep-Core Dive', run ? (run.done ? 'Dive complete · resets in ' : `Floor ${run.floor} of ${Dv.FLOORS} · resets in `) + fmtTime((cycleEnd - s.now) / 1000) : `Three floors, twelve nodes each · resets in ${fmtTime((cycleEnd - s.now) / 1000)}`, run && !run.done ? 'Live' : !run ? 'New' : '')}
       ${card('sonar', 'k-sonar', 'boss_carrion_crab', 'Sonar Salvage', `Depth ${so.depth} · ${so.charges} charge${so.charges === 1 ? '' : 's'} · ${so.claws} Deep-Claw${so.claws === 1 ? '' : 's'}`, so.charges ? `${so.charges}` : '')}
       ${card('trial', 'k-trial', boss.sprite, 'Leviathan Trial', `${esc(boss.name)} · best ${fmtNum(tr.best)}`, Tr.TRIAL_ATTEMPTS - tr.attempts ? `${Tr.TRIAL_ATTEMPTS - tr.attempts}` : '')}
@@ -62,53 +62,53 @@ export function hubScreen(s: GameState, back: string): string {
     <p class="meta to-foot">Daily counters reset at 00:00 UTC · ${untilUtcMidnight(s.now)}</p></section>`;
 }
 
-// ---------------- Abyssal Arena ----------------
+// ---------------- Abyssal Crucible ----------------
 /** The three opponents on screen: real commanders first, simulated challengers fill the rest. */
-export function arenaList(s: GameState, ou: OpsUi): Ar.ArenaOpponent[] {
+export function crucibleList(s: GameState, ou: OpsUi): Ar.CrucibleOpponent[] {
   const real = (ou.real ?? []).slice(0, 3), bots = Ar.botOpponents(s);
   return [...real, ...bots.slice(0, 3 - real.length)];
 }
-function opponentRow(o: Ar.ArenaOpponent, i: number, can: boolean): string {
+function opponentRow(o: Ar.CrucibleOpponent, i: number, can: boolean): string {
   const lead = o.front[0] ?? o.units[0]?.id;
   const ava = lead && HERO_BY_ID[lead] ? heroPortrait(lead, 'ar-ava') : '<span class="ar-ava"></span>';
   const front = o.front.map((id) => (HERO_BY_ID[id] ? `<span class="ar-front" style="--rc:${RARITY_COLOR[HERO_BY_ID[id].rarity]}">${heroPortrait(id, 'ar-fimg')}${classIcon(HERO_BY_ID[id].specialty)}</span>` : '')).join('');
   return `<div class="ar-opp${o.real ? ' real' : ''}">${ava}
     <span class="grow"><b>${o.tag ? `<i class="ar-tag">[${esc(o.tag)}]</i> ` : ''}${esc(o.name)}</b><small>${fmtNum(o.rating)} rating · ${esc(Ar.TIERS[Ar.tierOf(o.rating)].name)} · power ${fmtNum(o.power)}${o.real ? '' : ' · sim'}</small><span class="ar-fronts">${front}</span></span>
-    <button class="btn glow sm" data-act="oarenafight" data-v="${i}" ${can ? '' : 'disabled'}>Challenge</button></div>`;
+    <button class="btn glow sm" data-act="ocruciblefight" data-v="${i}" ${can ? '' : 'disabled'}>Challenge</button></div>`;
 }
-function arenaBattleTab(s: GameState, ou: OpsUi): string {
-  const o = ops(s).arena, left = Ar.attemptsLeft(s), wait = Math.max(0, o.refreshAt - s.now);
-  const passN = o.passes.day === dayIndex(s.now) ? o.passes.n : 0, passCost = Ar.PASS_GEMS[passN];
-  const list = arenaList(s, ou);
+function crucibleBattleTab(s: GameState, ou: OpsUi): string {
+  const o = ops(s).crucible, left = Ar.attemptsLeft(s), wait = Math.max(0, o.refreshAt - s.now);
+  const passN = o.passes.day === dayIndex(s.now) ? o.passes.n : 0, passCost = Ar.PASS_CRYSTALS[passN];
+  const list = crucibleList(s, ou);
   return `<section class="ex-card ar-squads">
       <div class="row"><h3>Attack squad</h3><button class="btn sm ghost" data-act="osquad" data-v="attack">Edit</button></div>${squadStrip(s, Ar.attackSquad(s), 'osquad" data-v="attack')}
       <div class="row"><h3>Defense squad</h3><button class="btn sm ghost" data-act="osquad" data-v="defense">Edit</button></div>${squadStrip(s, Ar.defenseSquad(s), 'osquad" data-v="defense')}
       <p class="meta">Other commanders fight your defense squad while you are away. An empty attack squad uses your Strike Squad.</p></section>
     <section class="ex-card ar-list">
-      <div class="row"><h3>Opponents</h3><button class="btn sm" data-act="oarenarefresh" ${wait ? 'disabled' : ''}>${wait ? `Sonar ${Math.ceil(wait / 1000)}s` : '⟳ Refresh'}</button></div>
+      <div class="row"><h3>Opponents</h3><button class="btn sm" data-act="ocruciblerefresh" ${wait ? 'disabled' : ''}>${wait ? `Sonar ${Math.ceil(wait / 1000)}s` : '⟳ Refresh'}</button></div>
       ${list.map((x, i) => opponentRow(x, i, left > 0)).join('')}
-      <div class="row ar-left"><span>Challenges left today <b>${left}</b> <small class="meta">(${Ar.ARENA_DAILY} free · reset in ${untilUtcMidnight(s.now)})</small></span>
-        ${passCost !== undefined ? `<button class="btn sm ghost" data-act="oarenapass">+1 Sonar Pass · ${CRY}${passCost}</button>` : '<small class="meta">No more passes today</small>'}</div></section>`;
+      <div class="row ar-left"><span>Challenges left today <b>${left}</b> <small class="meta">(${Ar.CRUCIBLE_DAILY} free · reset in ${untilUtcMidnight(s.now)})</small></span>
+        ${passCost !== undefined ? `<button class="btn sm ghost" data-act="ocruciblepass">+1 Sonar Pass · ${CRY}${passCost}</button>` : '<small class="meta">No more passes today</small>'}</div></section>`;
 }
-function arenaShopTab(s: GameState): string {
-  const o = ops(s).arena, week = Math.floor((s.now + 3 * DAY) / (7 * DAY)), bought = o.shop.week === week ? o.shop.bought : {};
-  return `<section class="ex-card"><div class="row"><h3>Arena Exchange</h3><span class="meta"><b>${fmtNum(o.tokens)}</b> Arena Tokens</span></div>
+function crucibleShopTab(s: GameState): string {
+  const o = ops(s).crucible, week = Math.floor((s.now + 3 * DAY) / (7 * DAY)), bought = o.shop.week === week ? o.shop.bought : {};
+  return `<section class="ex-card"><div class="row"><h3>Crucible Exchange</h3><span class="meta"><b>${fmtNum(o.tokens)}</b> Crucible Tokens</span></div>
     <p class="meta">Stock refills every Monday at 00:00 UTC.</p>
-    ${Ar.ARENA_SHOP.map((it) => { const n = bought[it.id] ?? 0, out = n >= it.limit; return `<div class="ar-shop"><span class="grow"><b>${esc(it.name)}</b><small>${n}/${it.limit} this week</small></span><button class="btn sm" data-act="oarenashop" data-v="${it.id}" ${out || o.tokens < it.cost ? 'disabled' : ''}>${out ? 'Sold out' : `${fmtNum(it.cost)} tokens`}</button></div>`; }).join('')}</section>`;
+    ${Ar.CRUCIBLE_SHOP.map((it) => { const n = bought[it.id] ?? 0, out = n >= it.limit; return `<div class="ar-shop"><span class="grow"><b>${esc(it.name)}</b><small>${n}/${it.limit} this week</small></span><button class="btn sm" data-act="ocrucibleshop" data-v="${it.id}" ${out || o.tokens < it.cost ? 'disabled' : ''}>${out ? 'Sold out' : `${fmtNum(it.cost)} tokens`}</button></div>`; }).join('')}</section>`;
 }
-function arenaRanksTab(s: GameState): string {
-  const cur = Ar.tierOf(s.arena.rating);
+function crucibleRanksTab(s: GameState): string {
+  const cur = Ar.tierOf(s.crucible.rating);
   return `<section class="ex-card"><div class="row"><h3>Rank tiers</h3></div>
-    <p class="meta">Daily rank payout: Arena Tokens and Crystals for the tier you hold at 00:00 UTC. Weekly season chest: your best tier of the week, every Monday.</p>
+    <p class="meta">Daily rank payout: Crucible Tokens and Crystals for the tier you hold at 00:00 UTC. Weekly season chest: your best tier of the week, every Monday.</p>
     ${Ar.TIERS.map((t, i) => `<div class="ar-tier${i === cur ? ' on' : ''}"><span class="ar-tn">${i + 1}</span><span class="grow"><b>${esc(t.name)}</b><small>${t.from ? `${fmtNum(t.from)}+ rating` : 'Starting tier'} · ${t.tokens} tokens a win · daily ${Ar.DAILY_TOKENS(i)} tokens</small>${chips([...t.daily, ...t.week])}</span></div>`).join('')}</section>`;
 }
-export function arenaScreen(s: GameState, ou: OpsUi): string {
-  const t = Ar.tierOf(s.arena.rating), tier = Ar.TIERS[t], nextT = Ar.TIERS[t + 1];
-  const pct = nextT ? Math.max(0, Math.min(100, ((s.arena.rating - tier.from) / (nextT.from - tier.from)) * 100)) : 100;
-  const body = ou.arenaTab === 'shop' ? arenaShopTab(s) : ou.arenaTab === 'ranks' ? arenaRanksTab(s) : arenaBattleTab(s, ou);
-  return `<section class="ex-screen to-screen">${head('Abyssal Arena', `${esc(tier.name)} · ${fmtNum(s.arena.rating)} rating · ${fmtNum(ops(s).arena.tokens)} Arena Tokens`)}
-    <div class="ar-rank"><b>${esc(tier.name)}</b><span class="ar-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${nextT ? `${fmtNum(nextT.from - s.arena.rating)} to ${esc(nextT.name)}` : 'The highest tier'}</small></div>
-    ${tabs('oarenatab', ou.arenaTab, [['battle', 'Battle'], ['shop', 'Exchange'], ['ranks', 'Ranks']])}
+export function crucibleScreen(s: GameState, ou: OpsUi): string {
+  const t = Ar.tierOf(s.crucible.rating), tier = Ar.TIERS[t], nextT = Ar.TIERS[t + 1];
+  const pct = nextT ? Math.max(0, Math.min(100, ((s.crucible.rating - tier.from) / (nextT.from - tier.from)) * 100)) : 100;
+  const body = ou.crucibleTab === 'shop' ? crucibleShopTab(s) : ou.crucibleTab === 'ranks' ? crucibleRanksTab(s) : crucibleBattleTab(s, ou);
+  return `<section class="ex-screen to-screen">${head('Abyssal Crucible', `${esc(tier.name)} · ${fmtNum(s.crucible.rating)} rating · ${fmtNum(ops(s).crucible.tokens)} Crucible Tokens`)}
+    <div class="ar-rank"><b>${esc(tier.name)}</b><span class="ar-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${nextT ? `${fmtNum(nextT.from - s.crucible.rating)} to ${esc(nextT.name)}` : 'The highest tier'}</small></div>
+    ${tabs('ocrucibletab', ou.crucibleTab, [['battle', 'Battle'], ['shop', 'Exchange'], ['ranks', 'Ranks']])}
     <div class="ex-body">${body}</div></section>`;
 }
 

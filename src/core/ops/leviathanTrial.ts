@@ -24,11 +24,11 @@ export const bossOfDay = (day: number) => TRIAL_BOSSES[((day % 3) + 3) % 3];
 /** Instant chests on the day's best damage. */
 export const THRESHOLDS: { at: number; grants: Grant[] }[] = [
   { at: 25_000, grants: [{ type: 'combatManuals', amount: 6 }] },
-  { at: 100_000, grants: [{ type: 'gems', amount: 40 }, { type: 'expManuals', amount: 8 }] },
-  { at: 500_000, grants: [{ type: 'gems', amount: 80 }, { type: 'blueprints', amount: 10 }] },
-  { at: 1_000_000, grants: [{ type: 'gems', amount: 120 }, { type: 'expManuals', amount: 20 }, { type: 'silverKeys', amount: 1 }] },
-  { at: 5_000_000, grants: [{ type: 'gems', amount: 200 }, { type: 'heroShards', heroId: 'universal', amount: 10 }] },
-  { at: 10_000_000, grants: [{ type: 'gems', amount: 300 }, { type: 'goldKeys', amount: 1 }] },
+  { at: 100_000, grants: [{ type: 'crystals', amount: 40 }, { type: 'expManuals', amount: 8 }] },
+  { at: 500_000, grants: [{ type: 'crystals', amount: 80 }, { type: 'blueprints', amount: 10 }] },
+  { at: 1_000_000, grants: [{ type: 'crystals', amount: 120 }, { type: 'expManuals', amount: 20 }, { type: 'silverKeys', amount: 1 }] },
+  { at: 5_000_000, grants: [{ type: 'crystals', amount: 200 }, { type: 'bioSignatures', heroId: 'universal', amount: 10 }] },
+  { at: 10_000_000, grants: [{ type: 'crystals', amount: 300 }, { type: 'goldKeys', amount: 1 }] },
 ];
 
 export function trial(s: GameState): TrialOps {
@@ -88,16 +88,16 @@ export function quickBlitz(s: GameState): R<{ damage: number; best: number; gran
 /** The solo and Covenant boards for a UTC day. */
 export const trialBoard = (day: number) => `trial_${day}`;
 export const SOLO_PAYOUT: { upTo: number; grants: Grant[] }[] = [
-  { upTo: 1, grants: [{ type: 'gems', amount: 500 }, { type: 'goldKeys', amount: 1 }] },
-  { upTo: 3, grants: [{ type: 'gems', amount: 300 }, { type: 'silverKeys', amount: 2 }] },
-  { upTo: 10, grants: [{ type: 'gems', amount: 200 }, { type: 'silverKeys', amount: 1 }] },
-  { upTo: 50, grants: [{ type: 'gems', amount: 100 }, { type: 'expManuals', amount: 15 }] },
-  { upTo: Infinity, grants: [{ type: 'gems', amount: 30 }, { type: 'expManuals', amount: 5 }] },
+  { upTo: 1, grants: [{ type: 'crystals', amount: 500 }, { type: 'goldKeys', amount: 1 }] },
+  { upTo: 3, grants: [{ type: 'crystals', amount: 300 }, { type: 'silverKeys', amount: 2 }] },
+  { upTo: 10, grants: [{ type: 'crystals', amount: 200 }, { type: 'silverKeys', amount: 1 }] },
+  { upTo: 50, grants: [{ type: 'crystals', amount: 100 }, { type: 'expManuals', amount: 15 }] },
+  { upTo: Infinity, grants: [{ type: 'crystals', amount: 30 }, { type: 'expManuals', amount: 5 }] },
 ];
 export const COVENANT_PAYOUT: { upTo: number; grants: Grant[] }[] = [
-  { upTo: 1, grants: [{ type: 'gems', amount: 300 }, { type: 'blueprints', amount: 20 }] },
-  { upTo: 3, grants: [{ type: 'gems', amount: 200 }, { type: 'blueprints', amount: 12 }] },
-  { upTo: 10, grants: [{ type: 'gems', amount: 100 }, { type: 'blueprints', amount: 6 }] },
+  { upTo: 1, grants: [{ type: 'crystals', amount: 300 }, { type: 'blueprints', amount: 20 }] },
+  { upTo: 3, grants: [{ type: 'crystals', amount: 200 }, { type: 'blueprints', amount: 12 }] },
+  { upTo: 10, grants: [{ type: 'crystals', amount: 100 }, { type: 'blueprints', amount: 6 }] },
 ];
 export const payoutFor = (table: { upTo: number; grants: Grant[] }[], rank: number): Grant[] | null => (rank >= 1 ? table.find((t) => rank <= t.upTo)?.grants ?? null : null);
 /** Covenant standings from the day's solo records: each Covenant scores the sum of its members' bests. */

@@ -8,7 +8,7 @@ import { homeTile } from '../src/core/world';
 import { liveMonsters } from '../src/core/spawns';
 import { SEA_MONSTERS } from '../src/data/content';
 import {
-  BATTLE_DURATION, BATTLE_PERIOD, FIRST_BATTLE_AFTER, LORD_TITLE, MUSTER, STAGING_COST_GEMS, TELEPORT_COST_GEMS, teleportCost, battleWindow, citadelGate, citadelTile, contenders, stagedDomes, stagingSpot, standings,
+  BATTLE_DURATION, BATTLE_PERIOD, FIRST_BATTLE_AFTER, LORD_TITLE, MUSTER, STAGING_COST_CRYSTALS, TELEPORT_COST_CRYSTALS, teleportCost, battleWindow, citadelGate, citadelTile, contenders, stagedDomes, stagingSpot, standings,
   teleportCheck, tributeReady,
 } from '../src/core/citadel';
 import { COVENANT_PERKS, REALM_PROD_PCT, reignPct, youAreLordAbyss, yourCovenantReigns } from '../src/core/reign';
@@ -93,7 +93,7 @@ describe('Battle Of The Abyss', () => {
     const r = s.citadel!.reign!;
     expect(s.citadel!.live).toBeNull();
     expect(r.cycle).toBe(0);
-    expect(s.world.alliances.some((a) => a.id === r.covenant && a.tag === r.tag)).toBe(true);
+    expect(s.world.pacts.some((a) => a.id === r.covenant && a.tag === r.tag)).toBe(true);
     expect(r.lord).toMatch(/\w+ \w+/); expect(r.you).toBe(false);
     expect(citadelTile(s)!.owner).toBe(r.covenant);
     expect(s.log.some((l) => l.text.includes(`crowned ${LORD_TITLE}`))).toBe(true);
@@ -105,7 +105,7 @@ describe('Battle Of The Abyss', () => {
   });
   it('your Covenant can take and hold the Citadel: you are crowned Lord Abyss, with perks, tribute and the title', () => {
     const s = game(), start = battleStart(s);
-    s.gems = 5000;
+    s.crystals = 5000;
     expect(runCommand(s, { t: 'covfound', a: ['Deep Lanterns', 'DPL'] }).ok).toBe(true);
     const prodBefore = productionPerHour(s).obsidian, atkBefore = armyMods(s, []).attackPct;
     advance(s, start + 2 * MIN);
@@ -131,10 +131,10 @@ describe('Battle Of The Abyss', () => {
     expect(armyMods(s, []).attackPct).toBe(atkBefore + COVENANT_PERKS.attack);
     expect(productionPerHour(s).obsidian).toBeGreaterThan(prodBefore);
     // Daily tribute: once a day.
-    const gems = s.gems;
+    const crystals = s.crystals;
     expect(tributeReady(s)).toBe(true);
     expect(runCommand(s, { t: 'tribute' }).ok).toBe(true);
-    expect(s.gems).toBe(gems + 120);
+    expect(s.crystals).toBe(crystals + 120);
     expect(runCommand(s, { t: 'tribute' }).ok).toBe(false);
     advance(s, s.now + DAY);
     expect(runCommand(s, { t: 'tribute' }).ok).toBe(true);
@@ -175,11 +175,11 @@ describe('Dead Zone staging and dome teleports', () => {
     expect(runCommand(s, { t: 'teleport', a: [150, 150] }).ok).toBe(false);
     const spot = stagingSpot(s)!;
     expect(spot).toBeTruthy();
-    const gems = s.gems;
+    const crystals = s.crystals;
     const r = runCommand(s, { t: 'teleport', a: [spot.X, spot.Y] });
     expect(r.ok, r.reason).toBe(true); expect(r.name).toBe('Dead Zone');
-    expect(teleportCost(spot.X, spot.Y)).toBe(STAGING_COST_GEMS);
-    expect(s.gems).toBe(gems - STAGING_COST_GEMS);
+    expect(teleportCost(spot.X, spot.Y)).toBe(STAGING_COST_CRYSTALS);
+    expect(s.crystals).toBe(crystals - STAGING_COST_CRYSTALS);
     const h = tilePos(homeTile(s.world));
     expect(toCoord(h.x, h.y)).toEqual(spot);
     expect(centerDist(h.x, h.y)).toBeGreaterThanOrEqual(R_CITADEL_CORE); expect(centerDist(h.x, h.y)).toBeLessThan(R_DEAD);
@@ -191,17 +191,17 @@ describe('Dead Zone staging and dome teleports', () => {
     // (A monster may have drifted onto the old berth: take the nearest open water beside it.)
     const b0 = toCoord(home0.x, home0.y);
     let back = b0;
-    s.gems = 2000;
+    s.crystals = 2000;
     search: for (let d = 0; d < 30; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, -d], [d, -d], [-d, d]]) {
       if (teleportCheck(s, b0.X + dx, b0.Y + dy).ok) { back = { X: b0.X + dx, Y: b0.Y + dy }; break search; }
     }
     // Out on the shelf it is a full targeted teleport.
     // Out on the shelf it takes an Exact Teleport item (bought for Crystals when the inventory is empty).
     s.teleports.exact = 0; expect(teleportCheck(s, back.X, back.Y).reason).toMatch(/no Exact Teleport/);
-    s.gems = 2000; expect(runCommand(s, { t: 'tpbuy', a: ['exact'] }).ok).toBe(true);
-    expect(s.gems).toBe(2000 - TELEPORT_COST_GEMS); expect(s.teleports.exact).toBe(1);
+    s.crystals = 2000; expect(runCommand(s, { t: 'tpbuy', a: ['exact'] }).ok).toBe(true);
+    expect(s.crystals).toBe(2000 - TELEPORT_COST_CRYSTALS); expect(s.teleports.exact).toBe(1);
     const r2 = runCommand(s, { t: 'teleport', a: [back.X, back.Y] });
-    expect(s.teleports.exact).toBe(0); expect(s.gems).toBe(2000 - TELEPORT_COST_GEMS);
+    expect(s.teleports.exact).toBe(0); expect(s.crystals).toBe(2000 - TELEPORT_COST_CRYSTALS);
     expect(r2.ok, r2.reason).toBe(true);
     advance(s, s.now + MIN);
     const h2 = tilePos(homeTile(s.world));
@@ -210,8 +210,8 @@ describe('Dead Zone staging and dome teleports', () => {
   it('refuses a teleport while fleets are out, or without the Crystals', () => {
     const s = game(), spot = stagingSpot(s)!;
     s.teleports.exact = 0;
-    s.gems = 10; expect(teleportCheck(s, spot.X, spot.Y).reason).toMatch(/Crystals/);
-    s.gems = 500; s.marches.push({ id: 'm', target: { type: 'node', id: 'x' }, squad: { ironclad: 1, rifleman: 0, sapper: 0, rally: 0 }, heroId: null, departAt: s.now, arriveAt: s.now + MIN, returnAt: s.now + 2 * MIN, resolved: true });
+    s.crystals = 10; expect(teleportCheck(s, spot.X, spot.Y).reason).toMatch(/Crystals/);
+    s.crystals = 500; s.marches.push({ id: 'm', target: { type: 'node', id: 'x' }, squad: { ironclad: 1, rifleman: 0, sapper: 0, rally: 0 }, heroId: null, departAt: s.now, arriveAt: s.now + MIN, returnAt: s.now + 2 * MIN, resolved: true });
     expect(teleportCheck(s, spot.X, spot.Y).reason).toMatch(/Recall your fleets/);
   });
 });
@@ -223,12 +223,12 @@ describe('save migration', () => {
     // The central tile's former kind and name, spelled in pieces so the retired word appears nowhere in the repo.
     const LEGACY = ['sanc', 'tum'].join('');
     for (const t of old.world.tiles) if (t.kind === 'citadel') { t.kind = LEGACY; t.name = `Central ${LEGACY}`; t.owner = 'ash'; }
-    old.world.alliances[0].color = '#c4553d';
+    old.world.pacts[0].color = '#c4553d';
     delete old.citadel; old.monsters.v = 1; delete old.gather.v;
     const back = deserialize(JSON.stringify(old))!;
     const c = citadelTile(back)!;
     expect(c).toMatchObject({ kind: 'citadel', name: 'The Sunken Citadel', owner: 'neutral' });
-    expect(back.world.alliances[0].color).not.toBe('#c4553d');
+    expect(back.world.pacts[0].color).not.toBe('#c4553d');
     advance(back, back.now + MIN);
     expect(back.monsters!.v).toBe(2);
     expect(JSON.stringify(back).toLowerCase()).not.toContain(LEGACY);

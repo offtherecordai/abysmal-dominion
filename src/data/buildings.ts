@@ -1,7 +1,7 @@
 import type { ResourceBag, ResourceId } from './resources';
 
 export type BuildingId =
-  | 'obelisk' | 'exchanger' | 'dome' | 'barracks' | 'quarry' | 'ventrig' | 'kelpfarm' | 'foundry'
+  | 'magmacore' | 'exchanger' | 'dome' | 'barracks' | 'quarry' | 'ventrig' | 'kelpfarm' | 'foundry'
   | 'archive' | 'relicbeacon' | 'vault' | 'temple' | 'subdock' | 'hall' | 'mirror';
 
 export interface BuildingDef {
@@ -22,44 +22,44 @@ export interface BuildingDef {
   /** Can be built on open plots (multiple instances allowed). */
   openPlot?: boolean;
   /** Minimum Magma Core level to construct. */
-  obeliskReq: number;
+  magmaCoreReq: number;
   sprite: string;
 }
 
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
-  obelisk: { id: 'obelisk', name: 'Magma Core', maxLevel: 30, timeScale: 1, obeliskReq: 0, sprite: 'obelisk',
+  magmacore: { id: 'magmacore', name: 'Magma Core', maxLevel: 30, timeScale: 1, magmaCoreReq: 0, sprite: 'magmacore',
     description: 'Steel-and-plasma thermal reactor. Burns Hydrothermal Gas to hold back the crushing cold, caps every structure, and expands the dome.',
     baseCost: { obsidian: 220, ventgas: 160, orichalcum: 40 }, storagePerLevel: 3000, heatPerLevel: 12, gasBurnPerLevel: 30 },
-  exchanger: { id: 'exchanger', name: 'Thermal Exchanger', maxLevel: 30, timeScale: 0.45, obeliskReq: 1, sprite: 'exchanger', openPlot: true,
+  exchanger: { id: 'exchanger', name: 'Thermal Exchanger', maxLevel: 30, timeScale: 0.45, magmaCoreReq: 1, sprite: 'exchanger', openPlot: true,
     description: 'Vent-fired boiler that radiates heat into the dome. Burns extra gas.',
     baseCost: { obsidian: 120, ventgas: 60, orichalcum: 10 }, heatPerLevel: 7, gasBurnPerLevel: 14 },
-  dome: { id: 'dome', name: 'Trench Medbay', maxLevel: 30, timeScale: 0.4, obeliskReq: 1, sprite: 'dome',
+  dome: { id: 'dome', name: 'Trench Medbay', maxLevel: 30, timeScale: 0.4, magmaCoreReq: 1, sprite: 'dome',
     description: 'Triage and hull repair bay. Level raises repair capacity and repair speed; its crew galleys add Kelp Ration output.',
     baseCost: { obsidian: 110, orichalcum: 8 }, produces: { resource: 'rations', perHour: 80 } },
-  barracks: { id: 'barracks', name: 'Submarine Drydock', maxLevel: 30, timeScale: 0.5, obeliskReq: 1, sprite: 'barracks',
+  barracks: { id: 'barracks', name: 'Submarine Drydock', maxLevel: 30, timeScale: 0.5, magmaCoreReq: 1, sprite: 'barracks',
     description: 'Trains and outfits Hullguards, Spearheads, Divers and Goliaths, and berths the submarines that carry them. Level unlocks troop tiers and batch size.',
     baseCost: { obsidian: 140, rations: 90, orichalcum: 8 } },
-  quarry: { id: 'quarry', name: 'Abyssal Ore Crusher', maxLevel: 30, timeScale: 0.3, obeliskReq: 1, sprite: 'quarry', openPlot: true,
+  quarry: { id: 'quarry', name: 'Abyssal Ore Crusher', maxLevel: 30, timeScale: 0.3, magmaCoreReq: 1, sprite: 'quarry', openPlot: true,
     description: 'Grinds trench-floor basalt into Abyssal Ore.', baseCost: { ventgas: 70, rations: 40 }, produces: { resource: 'obsidian', perHour: 260 } },
-  ventrig: { id: 'ventrig', name: 'Hydrothermal Gas Extractor', maxLevel: 30, timeScale: 0.3, obeliskReq: 1, sprite: 'ventrig', openPlot: true,
+  ventrig: { id: 'ventrig', name: 'Hydrothermal Gas Extractor', maxLevel: 30, timeScale: 0.3, magmaCoreReq: 1, sprite: 'ventrig', openPlot: true,
     description: 'Caps a hydrothermal fissure to siphon Hydrothermal Gas.', baseCost: { obsidian: 80, rations: 40 }, produces: { resource: 'ventgas', perHour: 240 } },
-  kelpfarm: { id: 'kelpfarm', name: 'Bioluminescent Kelp Farm', maxLevel: 30, timeScale: 0.3, obeliskReq: 1, sprite: 'kelpfarm', openPlot: true,
+  kelpfarm: { id: 'kelpfarm', name: 'Bioluminescent Kelp Farm', maxLevel: 30, timeScale: 0.3, magmaCoreReq: 1, sprite: 'kelpfarm', openPlot: true,
     description: 'Glowing kelp racks that feed the crews.', baseCost: { obsidian: 70, ventgas: 50 }, produces: { resource: 'rations', perHour: 230 } },
-  foundry: { id: 'foundry', name: 'Abyssal Alloy Foundry', maxLevel: 30, timeScale: 0.4, obeliskReq: 4, sprite: 'foundry', openPlot: true,
+  foundry: { id: 'foundry', name: 'Abyssal Alloy Foundry', maxLevel: 30, timeScale: 0.4, magmaCoreReq: 4, sprite: 'foundry', openPlot: true,
     description: 'Smelts ruin salvage into Abyssal Alloy — the mid-game bottleneck.', baseCost: { obsidian: 260, ventgas: 220 }, produces: { resource: 'orichalcum', perHour: 45 } },
-  archive: { id: 'archive', name: 'Research Archive', maxLevel: 30, timeScale: 0.6, obeliskReq: 6, sprite: 'archive',
+  archive: { id: 'archive', name: 'Research Archive', maxLevel: 30, timeScale: 0.6, magmaCoreReq: 6, sprite: 'archive',
     description: 'Houses Trench Engineering: research that boosts extraction, the dome and your fleet.', baseCost: { obsidian: 300, orichalcum: 40 } },
-  relicbeacon: { id: 'relicbeacon', name: 'Relic Beacon', maxLevel: 30, timeScale: 0.55, obeliskReq: 6, sprite: 'relicbeacon',
+  relicbeacon: { id: 'relicbeacon', name: 'Relic Beacon', maxLevel: 30, timeScale: 0.55, magmaCoreReq: 6, sprite: 'relicbeacon',
     description: 'Hero recruitment beacon. Level adds free daily Silver Key pulls.', baseCost: { obsidian: 320, orichalcum: 60 } },
-  vault: { id: 'vault', name: 'Pressure Vault', maxLevel: 30, timeScale: 0.45, obeliskReq: 6, sprite: 'vault',
+  vault: { id: 'vault', name: 'Pressure Vault', maxLevel: 30, timeScale: 0.45, magmaCoreReq: 6, sprite: 'vault',
     description: 'Raises storage and protects stock from raids.', baseCost: { obsidian: 240, ventgas: 100 }, storagePerLevel: 7000 },
-  temple: { id: 'temple', name: 'Ancient Temple Arch', maxLevel: 30, timeScale: 0.6, obeliskReq: 11, sprite: 'temple_arch',
+  temple: { id: 'temple', name: 'Ancient Temple Arch', maxLevel: 30, timeScale: 0.6, magmaCoreReq: 11, sprite: 'temple_arch',
     description: 'Restored pre-flood ruin inside the dome. Boosts hero XP and orichalcum output.', baseCost: { obsidian: 600, orichalcum: 150 } },
-  subdock: { id: 'subdock', name: 'Fleet Command Berth', maxLevel: 30, timeScale: 0.55, obeliskReq: 11, sprite: 'subdock',
+  subdock: { id: 'subdock', name: 'Fleet Command Berth', maxLevel: 30, timeScale: 0.55, magmaCoreReq: 11, sprite: 'subdock',
     description: 'Launch berths for your fleet. Adds march queues and fleet capacity.', baseCost: { obsidian: 500, ventgas: 420 } },
-  hall: { id: 'hall', name: 'Sonar Radar Array', maxLevel: 30, timeScale: 0.5, obeliskReq: 11, sprite: 'hall',
+  hall: { id: 'hall', name: 'Sonar Radar Array', maxLevel: 30, timeScale: 0.5, magmaCoreReq: 11, sprite: 'hall',
     description: 'Sweeps the trench for daily Intel contacts and relays Covenant help and rally signals: more helps per timer.', baseCost: { obsidian: 450, ventgas: 300, orichalcum: 60 } },
-  mirror: { id: 'mirror', name: 'Thermal Mirror Array', maxLevel: 30, timeScale: 0.6, obeliskReq: 16, sprite: 'mirror',
+  mirror: { id: 'mirror', name: 'Thermal Mirror Array', maxLevel: 30, timeScale: 0.6, magmaCoreReq: 16, sprite: 'mirror',
     description: 'Golden mirrors focus Magma Core heat across the citadel.', baseCost: { obsidian: 900, orichalcum: 300 }, heatPerLevel: 14 },
 };
 

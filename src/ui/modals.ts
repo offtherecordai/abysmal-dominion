@@ -40,14 +40,14 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
     if (!body) return '';
   } else if (m.kind === 'preview') body = previewModal(s);
   else if (m.kind === 'beacon') body = lazyHtml('screens', (M) => M.beaconModal(s, ui));
-  else if (m.kind === 'recruit') body = `<h2>Recruitment</h2><div class="recruit-results">${m.results.map((r) => `<div class="rr rar-${r.rarity}">${r.id ? heroPortrait(r.id, 'rr-img') : `<img src="${sprite(r.sprite)}" alt="">`}<b>${esc(r.name)}</b><span>${r.rarity.toUpperCase()}${r.pity ? ' · PITY' : ''}</span><span class="meta">${r.dup ? `+${r.shards} shards` : 'NEW!'}</span></div>`).join('')}</div><button class="btn big mt" data-act="beacon">📡 Back to the Beacon</button>`;
+  else if (m.kind === 'recruit') body = `<h2>Recruitment</h2><div class="recruit-results">${m.results.map((r) => `<div class="rr rar-${r.rarity}">${r.id ? heroPortrait(r.id, 'rr-img') : `<img src="${sprite(r.sprite)}" alt="">`}<b>${esc(r.name)}</b><span>${r.rarity.toUpperCase()}${r.pity ? ' · PITY' : ''}</span><span class="meta">${r.dup ? `+${r.signatures} Bio-Signatures` : 'NEW!'}</span></div>`).join('')}</div><button class="btn big mt" data-act="beacon">📡 Back to the Beacon</button>`;
   else if (m.kind === 'report' && s.reports?.[0]) body = reportView(s, s.reports[0]);
   else if (m.kind === 'reports') body = reportsList(s);
   else if (m.kind === 'reportview') { const r = s.reports?.find((x) => x.id === m.id); body = r ? reportView(s, r) : reportsList(s); }
   else if (m.kind === 'playback') { const r = s.reports?.find((x) => x.id === m.id), round = m.round, speed = m.speed; body = r ? lazyHtml('screens', (M) => M.playbackModal(s, r, round, speed)) : ''; }
   else if (m.kind === 'xsquad') { const d = m.draft, p = m.pick, g = m.g, tg = m.target; body = lazyHtml('screens', (M) => M.squadModal(s, d, p, g, tg)); }
   else if (m.kind === 'xreward') { const t = m.title, gr = m.grants, n = m.note; body = lazyHtml('screens', (M) => M.rewardModal(t, gr, n)); }
-  else if (m.kind === 'intro') body = `<div class="intro"><span class="intro-core" style="${artThumb('p_obelisk')}" aria-hidden="true"></span><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big intro-cta" data-act="closemodal">${t('intro.begin')}</button>${legalLinks('By playing you agree to our')}</div>`;
+  else if (m.kind === 'intro') body = `<div class="intro"><span class="intro-core" style="${artThumb('p_magmacore')}" aria-hidden="true"></span><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big intro-cta" data-act="closemodal">${t('intro.begin')}</button>${legalLinks('By playing you agree to our')}</div>`;
   else if (m.kind === 'settings') {
     const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;
     body = `<h2>${t('settings.title')}</h2>${profileCard(s)}
@@ -104,7 +104,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'storm') body = stormModal(s, store, !!ui.dev);
   else if (m.kind === 'odds') body = `<h2>Published Odds</h2><table class="board"><tr><td></td><td>Rare</td><td>Epic</td><td>Mythic</td><td>Pity</td></tr>
     ${(['silver', 'gold'] as const).map((k) => `<tr><td>${k} key</td><td>${(KEY_ODDS[k].rare * 100).toFixed(1)}%</td><td>${(KEY_ODDS[k].epic * 100).toFixed(1)}%</td><td>${(KEY_ODDS[k].mythic * 100).toFixed(1)}%</td><td>${k === 'silver' ? `Epic every ${PITY.silverEpic}` : `Mythic by ${PITY.goldMythic}`}</td></tr>`).join('')}</table>
-    <p class="meta mt">Heroes within a rarity are equally likely. Duplicates convert to shards.</p>`;
+    <p class="meta mt">Heroes within a rarity are equally likely. Duplicates convert to Bio-Signatures.</p>`;
   // The Battle Log keeps its scroll position when the app re-renders under it.
   const keep = m.kind === 'reportview' ? ` data-keep="log-${esc(m.id)}"` : m.kind === 'report' ? ' data-keep="log-latest"' : '';
   return `<div class="modal-back" data-act="closemodal"><div class="modal ${m.kind}" data-stop${keep}><button class="modal-x" data-act="closemodal" aria-label="Close">✕</button>${body}</div></div>`;

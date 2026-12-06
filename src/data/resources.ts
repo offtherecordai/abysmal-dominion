@@ -30,7 +30,7 @@ export const RESOURCES: Record<ResourceId, ResourceDef> = {
 };
 
 /** Premium currency granted only by store purchases / rewards. */
-export const PREMIUM = { id: 'tidegems', name: 'Crystals' } as const;
+export const PREMIUM = { id: 'tidecrystals', name: 'Crystals' } as const;
 
 export type ResourceBag = Partial<Record<ResourceId, number>>;
 export type FullResourceBag = Record<ResourceId, number>;

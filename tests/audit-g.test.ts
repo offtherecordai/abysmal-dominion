@@ -22,16 +22,16 @@ describe('audit gameplay fixes', () => {
   });
 
   it('pays a stipend once when the tutorial ends, and its Drydock step accepts any class', () => {
-    const s = newGame(12), gems = s.gems, alloy = s.resources.orichalcum;
+    const s = newGame(12), crystals = s.crystals, alloy = s.resources.orichalcum;
     expect(TUTORIAL.find((t) => t.tab === 'barracks')!.target).toBe('train');
     for (const st of TUTORIAL) st.done = () => true;
     expect(advanceTutorial(s)).toBe(true);
     expect(s.tutorial.done).toBe(true);
-    expect(s.gems - gems).toBe(100);
+    expect(s.crystals - crystals).toBe(100);
     expect(s.resources.orichalcum - alloy).toBe(200);
     expect(TUTORIAL_REWARD.length).toBe(3);
     expect(advanceTutorial(s)).toBe(false);
-    expect(s.gems - gems).toBe(100);
+    expect(s.crystals - crystals).toBe(100);
   });
 
   it('never names what blocks a landing spot', () => {

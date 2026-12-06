@@ -21,14 +21,14 @@ export interface Tile {
   at?: { x: number; y: number };
 }
 
-/** A rival Covenant. (Saves keep these under `world.alliances` / `world.playerAlliance`: the field names are part of the save format.) */
+/** A rival Covenant. (Saves keep these under `world.pacts` / `world.playerPact`: the field names are part of the save format.) */
 export interface RivalCovenant { id: string; name: string; tag: string; color: string; power: number }
 
 export interface WorldState {
   size: number;
   tiles: Tile[];
-  alliances: RivalCovenant[];
-  playerAlliance: { name: string; tag: string; members: number; color: string };
+  pacts: RivalCovenant[];
+  playerPact: { name: string; tag: string; members: number; color: string };
   lastContestAt: number;
 }
 
@@ -52,7 +52,7 @@ export function createWorld(seed: number): WorldState {
   const size = 9;
   const rand = rngFrom(seed ^ 0xabcdef);
   const c = Math.floor(size / 2);
-  const alliances: RivalCovenant[] = [
+  const pacts: RivalCovenant[] = [
     { id: 'ash', name: 'Ashen Covenant', tag: 'ASH', color: ASH_COLOR, power: 180000 },
     { id: 'tdl', name: 'Tidal Reavers', tag: 'TDL', color: '#3dc48a', power: 140000 },
     { id: 'grm', name: 'Grim Mariners', tag: 'GRM', color: '#8d5bc4', power: 95000 },
@@ -74,8 +74,8 @@ export function createWorld(seed: number): WorldState {
       }
       let owner: Owner = 'neutral';
       if (kind === 'home') owner = 'player';
-      if (kind === 'rival') owner = alliances[tiles.filter((t) => t.kind === 'rival').length].id;
-      if (kind === 'vent' && level >= 3 && rand() < 0.45) owner = alliances[Math.floor(rand() * alliances.length)].id;
+      if (kind === 'rival') owner = pacts[tiles.filter((t) => t.kind === 'rival').length].id;
+      if (kind === 'vent' && level >= 3 && rand() < 0.45) owner = pacts[Math.floor(rand() * pacts.length)].id;
       const g = level * level * 22;
       const garrison: Squad = kind === 'vent' || kind === 'ruin' || kind === 'citadel' || kind === 'rival'
         ? { ironclad: Math.round(g * 0.45 + 10), rifleman: Math.round(g * 0.35 + 6), sapper: Math.round(g * 0.2 + 4), rally: 0 }
@@ -91,8 +91,8 @@ export function createWorld(seed: number): WorldState {
     }
   }
   return {
-    size, tiles, alliances,
-    playerAlliance: { name: 'Brass Tide', tag: 'BRT', members: 24, color: '#19d3ff' },
+    size, tiles, pacts,
+    playerPact: { name: 'Brass Tide', tag: 'BRT', members: 24, color: '#19d3ff' },
     lastContestAt: 0,
   };
 }

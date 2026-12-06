@@ -44,7 +44,7 @@ export interface QueueItem {
   squad?: Squad;
 }
 
-export interface HeroState { id: string; stars: number; level: number; xp: number; shards: number; skills: [number, number, number]; gear: Partial<Record<GearSlot, GearPiece>> }
+export interface HeroState { id: string; stars: number; level: number; xp: number; signatures: number; skills: [number, number, number]; gear: Partial<Record<GearSlot, GearPiece>> }
 export interface PlotState { building: BuildingId | null; level: number }
 
 export interface March {
@@ -78,7 +78,7 @@ export interface ActiveOffer {
   id: string; trigger: OfferTrigger; title: string; subtitle: string; usd: number; grants: Grant[];
   valuePct: number; createdAt: number; expiresAt: number; purchased: boolean;
 }
-export type OfferTrigger = 'resource_shortfall' | 'long_timer' | 'battle_lost' | 'obelisk_tier' | 'tutorial_done' | 'builder_busy' | 'stamina_empty';
+export type OfferTrigger = 'resource_shortfall' | 'long_timer' | 'battle_lost' | 'magmacore_tier' | 'tutorial_done' | 'builder_busy' | 'stamina_empty';
 
 export interface PvpState {
   /**
@@ -90,7 +90,7 @@ export interface PvpState {
   /** Last time each target was raided by you (their loot refills over 6h). */
   raidedAt: Record<string, number>;
   nextIncomingAt: number;
-  incoming: { attacker: string; alliance: string; squad: Squad; tier: number; arriveAt: number; /** The attacker's total power, for the anti-bully loot rule. */ power?: number } | null;
+  incoming: { attacker: string; pact: string; squad: Squad; tier: number; arriveAt: number; /** The attacker's total power, for the anti-bully loot rule. */ power?: number } | null;
   history: { at: number; dir: 'out' | 'in'; name: string; won: boolean; loot: ResourceBagLite; real?: boolean; veil?: boolean }[];
   wins: number;
   /** Server mode: raids launched by real players against this dome. */
@@ -123,7 +123,7 @@ export interface GameState {
   /** Last surge announcement logged (dedupe). */
   surgeLogKey?: string;
   /** Server mode: the real Covenant this commander belongs to (the field name is part of the save format). */
-  alliance?: { id: string; name: string; tag: string } | null;
+  pact?: { id: string; name: string; tag: string } | null;
   /** Server mode: user ids whose chat messages are hidden. */
   blocked?: string[];
   version: number; createdAt: number; now: number; rngSeed: number; commander: string;
@@ -148,7 +148,7 @@ export interface GameState {
    * validates a teleport.
    */
   sector?: { at: number; domes: SectorDome[]; taken?: [number, number][]; /** Every other commander's name key, present only while the server runs a rename. */ names?: string[] };
-  resources: FullResourceBag; gems: number; stamina: number;
+  resources: FullResourceBag; crystals: number; stamina: number;
   /**
    * Searchlight Charge (like stamina: +1 every 5 minutes up to the cap; items may push it past the cap),
    * Small Battery Cells (+30) and Heavy Battery Packs (+100), and today's Instant Crystal Refills.
@@ -162,13 +162,13 @@ export interface GameState {
   queues: { build: QueueItem[]; research: QueueItem | null; train: QueueItem | null; repair: QueueItem | null };
   builderDroneUntil: number;
   heroes: Record<string, HeroState>;
-  silverKeys: number; goldKeys: number; universalShards: number; skillManuals: number; relicEssence: number;
+  silverKeys: number; goldKeys: number; universalSignatures: number; skillManuals: number; relicEssence: number;
   /** Hero XP items (100 XP each). */
   combatManuals: number;
   /** Unequipped gear pieces. */
   armory: GearItem[];
   pity: { silverEpic: number; goldMythic: number };
-  speedupMinutes: number;
+  acceleratorMinutes: number;
   /** Ghost Veil consumables in the inventory, by duration tier (core/veil.ts). */
   veils: Record<VeilTier, number>;
   vipPoints: number;
@@ -185,9 +185,9 @@ export interface GameState {
   events: { points: Record<string, number>; claimed: Record<string, number[]> };
   /** Sub-Level Push: depth strata progress, the 5-hero formation, the Idle Salvage Pod and Depth Milestones (core/sublevel.ts). */
   sublevel: SublevelState;
-  /** Trench Ops side-modes: Arena, Deep-Core Dive, Sonar Salvage, Leviathan Trial (core/ops/). */
+  /** Trench Ops side-modes: Crucible, Deep-Core Dive, Sonar Salvage, Leviathan Trial (core/ops/). */
   ops: OpsState;
-  arena: { rating: number; day: number; attempts: number };
+  crucible: { rating: number; day: number; attempts: number };
   tutorial: { step: number; done: boolean };
   introSeen: boolean;
   /** Live-ops compensation/mail ids already claimed. */
@@ -217,7 +217,7 @@ export interface GameState {
   citadel?: CitadelState;
   /** Abyssal Pressure Storm: Core Fuel Cells, Core Overdrive and this storm's score (core/storm.ts). */
   storm?: StormState;
-  /** The offline Covenant (server mode keeps the real one in `alliance`). */
+  /** The offline Covenant (server mode keeps the real one in `pact`). */
   covenant: CovenantState;
   /** Readable combat reports, newest first. */
   reports: CombatReport[];
@@ -226,28 +226,28 @@ export interface GameState {
   lastReport?: BattleReport & { title: string };
 }
 
-export const STAT_KEYS: StatKey[] = ['troopsTrained', 'monstersKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'tilesCaptured', 'arenaWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon'];
+export const STAT_KEYS: StatKey[] = ['troopsTrained', 'monstersKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'tilesCaptured', 'crucibleWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon'];
 const zeroStats = () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) as Record<StatKey, number>;
 export const dayIndex = (ms: number) => Math.floor(ms / DAY);
 
 export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
   const plots: Record<string, PlotState> = Object.fromEntries(PLOTS.map((p) => [p.id, { building: null, level: 0 }]));
   const put = (id: string, b: BuildingId, lvl: number) => { plots[id] = { building: b, level: lvl }; };
-  put('p_obelisk', 'obelisk', 1); put('p_exchanger', 'exchanger', 1); put('p_dome', 'dome', 1); put('p_barracks', 'barracks', 1);
+  put('p_magmacore', 'magmacore', 1); put('p_exchanger', 'exchanger', 1); put('p_dome', 'dome', 1); put('p_barracks', 'barracks', 1);
   put('o1', 'quarry', 1); put('o2', 'ventrig', 1); put('o3', 'kelpfarm', 1);
   return {
     version: SAVE_VERSION, createdAt: now, now, rngSeed: seed, commander: 'Commander', domeName: 'Home Dome',
     badges: { owned: ['steel', 'cobalt'], equipped: 'steel' },
     warden: { strikes: [], rogues: {}, domes: [], honor: 0, nextPredatorAt: now + 6 * HOUR, serial: 0 },
     teleports: { random: 2, exact: 1 },
-    resources: { obsidian: 1800, ventgas: 1500, rations: 1800, orichalcum: 150 }, gems: 300, stamina: 120, charge: 120, batteryCells: 2, batteryPacks: 1, chargeRefills: { day: 0, count: 0 },
+    resources: { obsidian: 1800, ventgas: 1500, rations: 1800, orichalcum: 150 }, crystals: 300, stamina: 120, charge: 120, batteryCells: 2, batteryPacks: 1, chargeRefills: { day: 0, count: 0 },
     intel: { level: 1, xp: 0, done: 0, batch: -1, serial: 0, contacts: [], beacons: 1, forced: { day: 0, count: 0 } },
     plots, research: Object.fromEntries(RESEARCH.map((r) => [r.id, 0])),
     troops: { ironclad: 40, rifleman: 30, sapper: 15, rally: 0 }, wounded: emptySquad(),
     queues: { build: [], research: null, train: null, repair: null }, builderDroneUntil: 0,
-    heroes: { rory: { id: 'rory', stars: 1, level: 1, xp: 0, shards: 0, skills: [1, 1, 1], gear: {} } },
-    silverKeys: 1, goldKeys: 0, universalShards: 0, skillManuals: 0, relicEssence: 0, combatManuals: 20, armory: [], pity: { silverEpic: 0, goldMythic: 0 },
-    speedupMinutes: 30, veils: { '2h': 0, '8h': 1, '24h': 0, '3d': 0, '7d': 0, '30d': 0 }, vipPoints: 0,
+    heroes: { rory: { id: 'rory', stars: 1, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} } },
+    silverKeys: 1, goldKeys: 0, universalSignatures: 0, skillManuals: 0, relicEssence: 0, combatManuals: 20, armory: [], pity: { silverEpic: 0, goldMythic: 0 },
+    acceleratorMinutes: 30, veils: { '2h': 0, '8h': 1, '24h': 0, '3d': 0, '7d': 0, '30d': 0 }, vipPoints: 0,
     thermal: { integrity: 100, gasOut: false }, breach: newBreach(),
     stats: zeroStats(),
     daily: { day: dayIndex(now), base: zeroStats(), claimed: [], milestonesClaimed: [] },
@@ -258,7 +258,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     events: { points: {}, claimed: {} },
     sublevel: newSublevel(now),
     ops: newOps(),
-    arena: { rating: 1000, day: dayIndex(now), attempts: 0 },
+    crucible: { rating: 1000, day: dayIndex(now), attempts: 0 },
     tutorial: { step: 0, done: false }, introSeen: false, mailClaimed: [],
     monthlyCards: { basic: { until: 0, lastClaimDay: -1 }, elite: { until: 0, lastClaimDay: -1 } },
     seasonPass: { season: 1, startedAt: now, xp: 0, premium: false, claimedFree: [], claimedPremium: [] },

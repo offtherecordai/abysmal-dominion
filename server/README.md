@@ -9,13 +9,13 @@ about how the game works.
 | | |
 |---|---|
 | Accounts | Players are signed in automatically per device (no password screen). |
-| Authoritative saves | The server owns every save. Clients send *actions* ("build the Obelisk"), never a save file, so editing the browser can't grant gems or troops. |
+| Authoritative saves | The server owns every save. Clients send *actions* ("build the Magma Core"), never a save file, so editing the browser can't grant crystals or troops. |
 | Server clock | Timers, production and offline progress run on the server's clock — changing the device clock does nothing. |
 | Input checks | Every action is validated (types, ranges, ownership). Cheats like negative troop counts are refused. |
 | Real-money purchases | Delivered only after the server verifies the receipt (Apple / Google via Nakama). Receipts are single-use. |
-| Leaderboards | Real global Power and Obelisk rankings across all players. |
-| Raids on real players | Scout and raid other players within ±5 Obelisk levels. Defenders get a warning 1.5–5 min ahead and can raise a Ghost Veil: a raid already on its way then bounces harmlessly. A veiled attacker must send `shatter: true` to scout or raid, which breaks their own veil. The battle settles on the server when either player next connects, and both saves update in one atomic write. A lost defense lights a Thermal Breach on the defender's dome (30-minute hull burn); if the hull reaches 0 the dome is force-teleported, and raids that sailed before the jump find empty water. Covenant members can't raid each other, and each player can be hit at most 6 times a day. |
-| Covenants | Found a Covenant (500 gems, 2–4 letter tag) or join an open one, up to 30 members. When the leader leaves, leadership passes on. |
+| Leaderboards | Real global Power and Magma Core rankings across all players. |
+| Raids on real players | Scout and raid other players within ±5 Magma Core levels. Defenders get a warning 1.5–5 min ahead and can raise a Ghost Veil: a raid already on its way then bounces harmlessly. A veiled attacker must send `shatter: true` to scout or raid, which breaks their own veil. The battle settles on the server when either player next connects, and both saves update in one atomic write. A lost defense lights a Thermal Breach on the defender's dome (30-minute hull burn); if the hull reaches 0 the dome is force-teleported, and raids that sailed before the jump find empty water. Covenant members can't raid each other, and each player can be hit at most 6 times a day. |
+| Covenants | Found a Covenant (500 crystals, 2–4 letter tag) or join an open one, up to 30 members. When the leader leaves, leadership passes on. |
 | Chat | World and Covenant chat with a profanity filter, a rate limit (3 messages per 10 s), report and block buttons, and admin mutes. |
 | Live events | `public/liveops.json` (event multipliers, mail, offer tuning) is applied on the server too. |
 | Offline fallback | If the server is unreachable the game keeps running and sends queued actions when it's back. |
@@ -164,7 +164,7 @@ Browser ──HTTPS──► Caddy ─┬─► /            the game files (dis
 | `server/setup-env.sh`, `backup.sh`, `scripts/smoke.mjs` | Setup, backups, end-to-end check. |
 
 **RPCs:** `ad_load`, `ad_act` (≤40 commands per call), `ad_purchase`, `ad_leaderboard`, `ad_targets`, `ad_scout`, `ad_raid`,
-`ad_alliances`, `ad_alliance_create`, `ad_alliance_join`, `ad_alliance_leave`, `ad_chat_list`, `ad_chat_send`, `ad_chat_report`;
+`ad_pacts`, `ad_pact_create`, `ad_pact_join`, `ad_pact_leave`, `ad_chat_list`, `ad_chat_send`, `ad_chat_report`;
 testing only: `ad_reset`, `ad_dev`.
 
 ## Moderating chat

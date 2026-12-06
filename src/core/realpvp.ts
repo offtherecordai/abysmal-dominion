@@ -8,7 +8,7 @@ import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops
 import { maybeTrigger } from '../monetization/offers';
 import { armyMods, bestHero, heroBusy, marchCapacity, marchSlots, totalPower, type ActionResult } from './actions';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
-import { addWounded, canAfford, level, obeliskLevel, shortfall, spend, vaultProtected } from './economy';
+import { addWounded, canAfford, level, magmaCoreLevel, shortfall, spend, vaultProtected } from './economy';
 import { isRecruited } from './heroes';
 import { award, passXp } from './progress';
 import { CARRY_PER_TROOP, RAID_LOOT_PCT, scoutCost } from './pvp';
@@ -26,10 +26,10 @@ export const REAL_RAIDS_PER_DAY = 6;
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
 
 export interface RealTargetInfo {
-  id: string; name: string; obelisk: number; power: number;
+  id: string; name: string; magmacore: number; power: number;
   /** Under a Ghost Veil (and until when): cannot be scouted or raided. */
   protected: boolean; veilUntil?: number;
-  alliance: string | null;
+  pact: string | null;
   inRange: boolean; travelSec: number;
 }
 
@@ -43,8 +43,8 @@ export function realTravelSeconds(a: string, b: string): number {
 
 export function realTargetInfo(me: GameState, meId: string, other: GameState, otherId: string, name: string): RealTargetInfo {
   return {
-    id: otherId, name, obelisk: obeliskLevel(other), power: Math.round(totalPower(other)), protected: veiled(other), veilUntil: veiled(other) ? other.pvp.veilUntil : 0,
-    alliance: other.alliance?.tag ?? null, inRange: Math.abs(obeliskLevel(other) - obeliskLevel(me)) <= REAL_RAID_LEVEL_RANGE,
+    id: otherId, name, magmacore: magmaCoreLevel(other), power: Math.round(totalPower(other)), protected: veiled(other), veilUntil: veiled(other) ? other.pvp.veilUntil : 0,
+    pact: other.pact?.tag ?? null, inRange: Math.abs(magmaCoreLevel(other) - magmaCoreLevel(me)) <= REAL_RAID_LEVEL_RANGE,
     travelSec: realTravelSeconds(meId, otherId),
   };
 }
@@ -84,7 +84,7 @@ export function realRaidsAgainst(def: GameState): number {
 
 export function canRaidReal(att: GameState, def: GameState, squad: Squad, heroId: string | null, sameCovenant: boolean, shatter = false): ActionResult {
   if (sameCovenant) return fail('You cannot raid a Covenant member');
-  if (Math.abs(obeliskLevel(def) - obeliskLevel(att)) > REAL_RAID_LEVEL_RANGE) return fail(`Only commanders within ${REAL_RAID_LEVEL_RANGE} Magma Core levels can be raided`);
+  if (Math.abs(magmaCoreLevel(def) - magmaCoreLevel(att)) > REAL_RAID_LEVEL_RANGE) return fail(`Only commanders within ${REAL_RAID_LEVEL_RANGE} Magma Core levels can be raided`);
   if (veiled(def)) return fail(VEIL_BOUNCE);
   if (realRaidsAgainst(def) >= REAL_RAIDS_PER_DAY) return fail('That commander has been raided enough today');
   if ((def.pvp.realIncoming ?? []).some((r) => att.marches.some((m) => m.raidId === r.raidId && !m.resolved))) return fail('You already have a raid on the way there');

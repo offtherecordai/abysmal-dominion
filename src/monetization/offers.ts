@@ -1,11 +1,11 @@
 import { RESOURCES, RESOURCE_IDS, type ResourceBag, type ResourceId } from '../data/resources';
 import { domeTierFor } from '../data/dome';
-import { obeliskLevel } from '../core/economy';
+import { magmaCoreLevel } from '../core/economy';
 import { dayIndex, uid, type ActiveOffer, type GameState, type OfferTrigger } from '../core/state';
 import type { Grant } from './catalog';
 import { SKU_BY_ID } from './catalog';
 import { paidRandomAllowed } from './compliance';
-import { GEM_VALUE, valuePct } from './valuation';
+import { CRYSTAL_VALUE, valuePct } from './valuation';
 
 /**
  * Context-triggered offer engine.
@@ -23,17 +23,17 @@ export function setValueTargets(v: number[] | null) {
 }
 export const valueTargets = () => [...VALUE_TARGET];
 const TRIGGER_COOLDOWN_H: Record<OfferTrigger, number> = {
-  resource_shortfall: 3, long_timer: 4, battle_lost: 2, obelisk_tier: 0, tutorial_done: 0, builder_busy: 12, stamina_empty: 4,
+  resource_shortfall: 3, long_timer: 4, battle_lost: 2, magmacore_tier: 0, tutorial_done: 0, builder_busy: 12, stamina_empty: 4,
 };
 const OFFER_TTL_H: Record<OfferTrigger, number> = {
-  resource_shortfall: 2, long_timer: 2, battle_lost: 1, obelisk_tier: 6, tutorial_done: 24, builder_busy: 24, stamina_empty: 2,
+  resource_shortfall: 2, long_timer: 2, battle_lost: 1, magmacore_tier: 6, tutorial_done: 24, builder_busy: 24, stamina_empty: 2,
 };
 
 export interface TriggerCtx { short?: ResourceBag; seconds?: number; enemyPower?: number; tier?: number }
 
 /** Ladder rung for this player: non-spenders start at the bottom; spenders are offered the next step up. */
 export function ladderIndex(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx): number {
-  if (trigger === 'obelisk_tier') return Math.min(4, Math.max(1, (ctx.tier ?? 2) - 1));
+  if (trigger === 'magmacore_tier') return Math.min(4, Math.max(1, (ctx.tier ?? 2) - 1));
   const maxPaid = Math.max(0, ...s.purchases.map((p) => p.usd));
   let idx = PRICE_LADDER.findIndex((p) => p > maxPaid + 0.001);
   if (idx < 0) idx = PRICE_LADDER.length - 1;
@@ -54,31 +54,31 @@ function round(n: number) {
 
 function compose(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx, usd: number, budget: number): { title: string; subtitle: string; grants: Grant[] } {
   const keysOk = paidRandomAllowed(s.compliance);
-  const res = (r: ResourceId, value: number): Grant => ({ type: 'resources', bag: { [r]: round(value / GEM_VALUE.resource[r]) } });
-  const speed = (value: number): Grant => ({ type: 'speedupMinutes', amount: round(value / GEM_VALUE.speedupMinute) });
-  const gems = (value: number): Grant => ({ type: 'gems', amount: round(value) });
-  const keysOrShards = (value: number): Grant => keysOk
-    ? { type: 'goldKeys', amount: Math.max(1, Math.round(value / GEM_VALUE.goldKey)) }
-    : { type: 'heroShards', heroId: 'universal', amount: round(value / GEM_VALUE.shard) };
+  const res = (r: ResourceId, value: number): Grant => ({ type: 'resources', bag: { [r]: round(value / CRYSTAL_VALUE.resource[r]) } });
+  const speed = (value: number): Grant => ({ type: 'acceleratorMinutes', amount: round(value / CRYSTAL_VALUE.acceleratorMinute) });
+  const crystals = (value: number): Grant => ({ type: 'crystals', amount: round(value) });
+  const keysOrSignatures = (value: number): Grant => keysOk
+    ? { type: 'goldKeys', amount: Math.max(1, Math.round(value / CRYSTAL_VALUE.goldKey)) }
+    : { type: 'bioSignatures', heroId: 'universal', amount: round(value / CRYSTAL_VALUE.signature) };
   switch (trigger) {
     case 'resource_shortfall': {
       const r = (RESOURCE_IDS.find((x) => (ctx.short?.[x] ?? 0) > 0) ?? 'orichalcum') as ResourceId;
       return { title: `${RESOURCES[r].name.split(' / ')[0]} Emergency Supply`, subtitle: 'You are running short — refill now and keep going.',
-        grants: [res(r, budget * 0.55), speed(budget * 0.25), gems(budget * 0.2)] };
+        grants: [res(r, budget * 0.55), speed(budget * 0.25), crystals(budget * 0.2)] };
     }
-    case 'long_timer': return { title: 'Time Warp Cache', subtitle: 'Skip the wait — finish that upgrade now.', grants: [speed(budget * 0.7), gems(budget * 0.3)] };
+    case 'long_timer': return { title: 'Time Warp Cache', subtitle: 'Skip the wait — finish that upgrade now.', grants: [speed(budget * 0.7), crystals(budget * 0.3)] };
     case 'battle_lost': return { title: 'War Chest: Revenge Bundle', subtitle: 'Your army fell short. Come back stronger.',
-      grants: [{ type: 'troops', squad: { ironclad: round(budget * 0.35 / GEM_VALUE.troop * 0.45), rifleman: round(budget * 0.35 / GEM_VALUE.troop * 0.35), sapper: round(budget * 0.35 / GEM_VALUE.troop * 0.2) } },
-        { type: 'heroShards', heroId: 'universal', amount: round(budget * 0.25 / GEM_VALUE.shard) }, { type: 'relicEssence', amount: round(budget * 0.2 / GEM_VALUE.relicEssence) }, speed(budget * 0.2)] };
-    case 'obelisk_tier': {
-      const t = domeTierFor(obeliskLevel(s));
-      const g: Grant[] = [speed(budget * 0.3), keysOrShards(budget * 0.2), res('orichalcum', budget * 0.2), gems(budget * 0.15)];
+      grants: [{ type: 'troops', squad: { ironclad: round(budget * 0.35 / CRYSTAL_VALUE.troop * 0.45), rifleman: round(budget * 0.35 / CRYSTAL_VALUE.troop * 0.35), sapper: round(budget * 0.35 / CRYSTAL_VALUE.troop * 0.2) } },
+        { type: 'bioSignatures', heroId: 'universal', amount: round(budget * 0.25 / CRYSTAL_VALUE.signature) }, { type: 'relicEssence', amount: round(budget * 0.2 / CRYSTAL_VALUE.relicEssence) }, speed(budget * 0.2)] };
+    case 'magmacore_tier': {
+      const t = domeTierFor(magmaCoreLevel(s));
+      const g: Grant[] = [speed(budget * 0.3), keysOrSignatures(budget * 0.2), res('orichalcum', budget * 0.2), crystals(budget * 0.15)];
       if (t.tier >= 4 && !s.skins.owned.includes('leviathan_bone')) g.push({ type: 'skin', skinId: 'leviathan_bone' });
-      else g.push({ type: 'relicEssence', amount: round(budget * 0.15 / GEM_VALUE.relicEssence) });
+      else g.push({ type: 'relicEssence', amount: round(budget * 0.15 / CRYSTAL_VALUE.relicEssence) });
       return { title: `${t.name} Celebration Pack`, subtitle: `Your dome has grown into the ${t.name}. Fill your new plots fast.`, grants: g };
     }
-    case 'stamina_empty': return { title: 'Searchlight Surge', subtitle: 'Out of Charge? Keep hunting.', grants: [{ type: 'stamina', amount: round(budget * 0.6 / GEM_VALUE.stamina) }, gems(budget * 0.4)] };
-    default: return { title: 'Special Offer', subtitle: '', grants: [gems(budget)] };
+    case 'stamina_empty': return { title: 'Searchlight Surge', subtitle: 'Out of Charge? Keep hunting.', grants: [{ type: 'stamina', amount: round(budget * 0.6 / CRYSTAL_VALUE.stamina) }, crystals(budget * 0.4)] };
+    default: return { title: 'Special Offer', subtitle: '', grants: [crystals(budget)] };
   }
   void usd;
 }
@@ -86,8 +86,8 @@ function compose(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx, usd: numb
 function canPopup(s: GameState, trigger: OfferTrigger): boolean {
   const c = s.compliance;
   if (s.popups.day !== dayIndex(s.now)) s.popups = { day: dayIndex(s.now), count: 0, lastAt: s.popups.lastAt, queue: s.popups.queue };
-  if (s.popups.count >= c.popupDailyCap && trigger !== 'tutorial_done' && trigger !== 'obelisk_tier') return false;
-  if (s.now - s.popups.lastAt < c.popupGlobalCooldownMin * 60_000 && trigger !== 'obelisk_tier') return false;
+  if (s.popups.count >= c.popupDailyCap && trigger !== 'tutorial_done' && trigger !== 'magmacore_tier') return false;
+  if (s.now - s.popups.lastAt < c.popupGlobalCooldownMin * 60_000 && trigger !== 'magmacore_tier') return false;
   const last = s.offerLog[trigger];
   if (last != null && s.now - last < TRIGGER_COOLDOWN_H[trigger] * 3_600_000) return false;
   return true;

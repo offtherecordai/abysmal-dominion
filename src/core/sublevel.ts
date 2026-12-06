@@ -5,7 +5,7 @@
  * The browser and the game server run these same functions, so every change goes through core/commands.ts.
  */
 import {
-  EXP_SKILL_COST, EXP_SKILL_MAX, FAST_SALVAGE_GEMS, FAST_SALVAGE_HOURS, FORGE_BLUEPRINTS, MILESTONE_EVERY, QUICK_RATIO, SALVAGE_CAP_HOURS,
+  EXP_SKILL_COST, EXP_SKILL_MAX, FAST_SALVAGE_CRYSTALS, FAST_SALVAGE_HOURS, FORGE_BLUEPRINTS, MILESTONE_EVERY, QUICK_RATIO, SALVAGE_CAP_HOURS,
   UPGRADE_HINT_LOSSES, expSkillOf, forgeLevel, isBossStage, milestone, passivePct, salvagePerMinute, stageDef, ultPct, type StageDef,
 } from '../data/sublevel';
 import { HEROES, HERO_BY_ID, type GearSlot } from '../data/heroes';
@@ -179,9 +179,9 @@ export function claimSalvage(s: GameState): Grant[] {
   return grants;
 }
 /** Fast Salvage today: free ones left and the Crystal price of the next one (null when today's are used up). */
-export function fastSalvageInfo(s: GameState): { used: number; free: boolean; gems: number | null } {
+export function fastSalvageInfo(s: GameState): { used: number; free: boolean; crystals: number | null } {
   const e = exp(s), used = e.fast.day === dayIndex(s.now) ? e.fast.count : 0;
-  return { used, free: used === 0, gems: used === 0 ? 0 : FAST_SALVAGE_GEMS[used - 1] ?? null };
+  return { used, free: used === 0, crystals: used === 0 ? 0 : FAST_SALVAGE_CRYSTALS[used - 1] ?? null };
 }
 /** What a Fast Salvage gives right now. */
 export const fastSalvageGrants = (s: GameState) => salvageGrants(accrue(s, FAST_SALVAGE_HOURS * 60, emptyLoot()));
@@ -189,9 +189,9 @@ export function fastSalvage(s: GameState): { ok: true; grants: Grant[] } | { ok:
   const e = exp(s);
   if (e.stage <= 0) return { ok: false, reason: 'Clear stage 1-1 to start salvaging' };
   const info = fastSalvageInfo(s);
-  if (info.gems === null) return { ok: false, reason: 'No Fast Salvage left today' };
-  if (info.gems > 0 && s.gems < info.gems) return { ok: false, reason: 'Not enough Crystals' };
-  s.gems -= info.gems;
+  if (info.crystals === null) return { ok: false, reason: 'No Fast Salvage left today' };
+  if (info.crystals > 0 && s.crystals < info.crystals) return { ok: false, reason: 'Not enough Crystals' };
+  s.crystals -= info.crystals;
   e.fast = { day: dayIndex(s.now), count: info.used + 1 };
   const grants = salvageGrants(accrue(s, FAST_SALVAGE_HOURS * 60, emptyLoot()));
   applyGrants(s, grants);

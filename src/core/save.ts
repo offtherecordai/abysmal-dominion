@@ -1,3 +1,4 @@
+import { modernizeSaveText } from './legacy';
 import { normalizeSublevel } from './expstate';
 import { normalizeOps } from './ops/state';
 import { SAVE_VERSION, log, newGame, type GameState, type HeroState } from './state';
@@ -26,13 +27,13 @@ export function serialize(state: GameState): string { return JSON.stringify(stat
 
 export function deserialize(json: string): GameState | null {
   try {
-    const s = JSON.parse(json) as GameState;
+    const s = JSON.parse(modernizeSaveText(json)) as GameState;
     if (!s || typeof s !== 'object' || s.version !== SAVE_VERSION) return null;
     return migrateHeroes(migrate(s));
   } catch { return null; }
 }
 
-/** Keep the best of two copies of one hero: higher stars/level wins, shards add up, best skills and gear are kept. */
+/** Keep the best of two copies of one hero: higher stars/level wins, signatures add up, best skills and gear are kept. */
 function mergeHero(a: HeroState, b: HeroState, id: string): HeroState {
   const [win, lose] = a.stars > b.stars || (a.stars === b.stars && a.level >= b.level) ? [a, b] : [b, a];
   const gear = { ...lose.gear };
@@ -40,7 +41,7 @@ function mergeHero(a: HeroState, b: HeroState, id: string): HeroState {
     const other = gear[slot as keyof typeof gear];
     if (!other || !piece || piece.level > other.level || (piece.level === other.level && piece.stars >= other.stars)) gear[slot as keyof typeof gear] = piece;
   }
-  return { ...win, id, shards: win.shards + lose.shards, skills: [Math.max(win.skills[0], lose.skills[0]), Math.max(win.skills[1], lose.skills[1]), Math.max(win.skills[2] ?? 1, lose.skills[2] ?? 1)], gear };
+  return { ...win, id, signatures: win.signatures + lose.signatures, skills: [Math.max(win.skills[0], lose.skills[0]), Math.max(win.skills[1], lose.skills[1]), Math.max(win.skills[2] ?? 1, lose.skills[2] ?? 1)], gear };
 }
 
 /**
@@ -96,12 +97,12 @@ function migrateSeaMonsters(s: GameState): GameState {
 
 /** Older worlds: the player's covenant was gold and one rival shared its name with the Leviathans. */
 function migrateWorldLook(s: GameState): GameState {
-  const w = s.world; if (!w?.playerAlliance) return s;
-  const playerAlliance = w.playerAlliance.color === '#e0b54a' ? { ...w.playerAlliance, color: '#19d3ff' } : w.playerAlliance;
-  const alliances = (w.alliances ?? []).map((a) => (a.id === 'tdl' && a.name === 'Tidal Leviathans' ? { ...a, name: 'Tidal Reavers', color: '#3dc48a' } : a))
+  const w = s.world; if (!w?.playerPact) return s;
+  const playerPact = w.playerPact.color === '#e0b54a' ? { ...w.playerPact, color: '#19d3ff' } : w.playerPact;
+  const pacts = (w.pacts ?? []).map((a) => (a.id === 'tdl' && a.name === 'Tidal Leviathans' ? { ...a, name: 'Tidal Reavers', color: '#3dc48a' } : a))
     // The Ashen Covenant flew a rust-red banner: it is indigo now (cool colours only).
     .map((a) => (a.color === '#c4553d' ? { ...a, color: ASH_COLOR } : a));
-  return { ...s, world: { ...w, playerAlliance, alliances } };
+  return { ...s, world: { ...w, playerPact, pacts } };
 }
 
 /**
@@ -134,7 +135,7 @@ function migrateCharge(s: GameState): GameState {
 function migratePlots(s: GameState): GameState {
   const plots = { ...s.plots };
   const retired = Object.keys(plots).filter((id) => !PLOT_BY_ID[id]);
-  const tier = domeTierFor(plots.p_obelisk?.level ?? 1).tier;
+  const tier = domeTierFor(plots.p_magmacore?.level ?? 1).tier;
   const lateOpen = PLOTS.filter((p) => !p.fixed && p.tier > tier && plots[p.id]?.building).map((p) => p.id);
   if (!retired.length && !lateOpen.length) return s;
   let build = [...s.queues.build];
@@ -198,29 +199,18 @@ export function migrateResearch(s: GameState): GameState {
  * the repair bay and Armory appear, older marches get their hero list, and players who were already sailing with the
  * default Covenant stay in it. Combat Manuals are seeded so existing heroes can level with the new XP system.
  */
-/**
- * Saves from before the Sub-Level Push rename keep the campaign under its old key (and old reports carry the old
- * kind). This is the one place the retired name is still spelled out, so existing progress carries over.
- */
-const LEGACY_SUBLEVEL_KEY = 'expedition';
 export function migrateFleet(s: GameState, fresh: boolean): GameState {
-  const legacy = (s as unknown as Record<string, unknown>)[LEGACY_SUBLEVEL_KEY] as GameState['sublevel'] | undefined;
   const marches = (s.marches ?? []).map((m) => ({ ...m, squad: fullSquad(m.squad), heroIds: m.heroIds ?? (m.heroId ? [m.heroId] : []) }));
   const out: GameState = {
     ...s, troops: fullSquad(s.troops), wounded: fullSquad(s.wounded), marches,
     queues: { ...s.queues, repair: s.queues.repair ?? null },
-    sublevel: normalizeSublevel(legacy ?? s.sublevel, s.now ?? Date.now()),
-    reports: (s.reports ?? []).map((r) => {
-      const old = (r.kind as string) === LEGACY_SUBLEVEL_KEY, oldScene = (r.scene?.mode as string) === LEGACY_SUBLEVEL_KEY;
-      return old || oldScene ? { ...r, kind: old ? 'sublevel' as const : r.kind, scene: oldScene && r.scene ? { ...r.scene, mode: 'sublevel' as const } : r.scene } : r;
-    }),
+    sublevel: normalizeSublevel(s.sublevel, s.now ?? Date.now()),
     ops: normalizeOps(s.ops),
   };
-  delete (out as unknown as Record<string, unknown>)[LEGACY_SUBLEVEL_KEY];
   if (fresh) {
     out.combatManuals = (s.combatManuals ?? 0) + 60;
     if (!s.covenant?.id) {
-      const pa = s.world?.playerAlliance;
+      const pa = s.world?.playerPact;
       out.covenant = { ...out.covenant, id: 'brt', name: pa?.name ?? 'Brass Tide', tag: pa?.tag ?? 'BRT', color: pa?.color ?? '#19d3ff', joinedAt: s.now, lastTick: s.now };
     }
     log(out, 'Fleet refit: your submarines now carry four troop types: Hullguards, Spearheads, Divers and Goliaths. The Trench Medbay patches up the wounded, and +60 Combat Manuals arrived for your heroes.');

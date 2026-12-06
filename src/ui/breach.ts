@@ -98,7 +98,7 @@ export function breachModal(s: GameState): string {
       <p class="tbm-fore" data-breach="forecast">${esc(forecast(s))}</p></div>
     <p class="tbm-rule">At 0% the breach clears and the dome is force-teleported to random open water on Ring 3 or Ring 4, back at ${BREACH_REBUILT_HULL}% hull.</p>
     <div class="tbm-acts">
-      <div class="tbm-act"><button class="btn glow" data-act="extinguish" data-breach="xbtn" ${on && s.gems >= xc ? '' : 'disabled'}>Extinguish</button>
+      <div class="tbm-act"><button class="btn glow" data-act="extinguish" data-breach="xbtn" ${on && s.crystals >= xc ? '' : 'disabled'}>Extinguish</button>
         <span class="tbm-cost">${on ? `${CRY}<u data-breach="xcost">${fmtNum(xc)}</u>` : 'Nothing is burning'}</span><small>Puts the breach out at once</small></div>
       <div class="tbm-act"><button class="btn" data-act="repairhull" data-breach="rbtn" ${canRepair ? '' : 'disabled'}>Repair</button>
         <span class="tbm-cost">${q.missing >= 0.5 ? `${resCost(s, 'obsidian', bill.obsidian ?? 0, 'rore')}${resCost(s, 'ventgas', bill.ventgas ?? 0, 'rgas')}` : 'Hull at 100%'}</span>
@@ -151,7 +151,7 @@ export function refreshBreach(root: ParentNode, s: GameState) {
       case 'burnbar': el.style.width = `${on ? Math.max(0, Math.min(100, (left / (BREACH_BURN_MIN * MIN)) * 100)).toFixed(1) : 0}%`; break;
       case 'forecast': set(el, forecast(s)); break;
       case 'xcost': set(el, fmtNum(extinguishCost(s))); break;
-      case 'xbtn': (el as HTMLButtonElement).disabled = !(on && s.gems >= extinguishCost(s)); break;
+      case 'xbtn': (el as HTMLButtonElement).disabled = !(on && s.crystals >= extinguishCost(s)); break;
       case 'rore': set(el, fmtNum((can() ? quote().cost : quote().fullCost).obsidian ?? 0)); break;
       case 'rgas': set(el, fmtNum((can() ? quote().cost : quote().fullCost).ventgas ?? 0)); break;
       case 'rbtn': (el as HTMLButtonElement).disabled = !can(); break;

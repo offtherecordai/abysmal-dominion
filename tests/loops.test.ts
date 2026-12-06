@@ -2,7 +2,7 @@ import * as X from '../src/core/sublevel';
 import { describe, expect, it } from 'vitest';
 import { TROOPS, squadSize } from '../src/data/troops';
 import { SEA_MONSTERS } from '../src/data/content';
-import { DOCTRINE_BY_ID, DONATIONS_PER_DAY, FOUND_COST_GEMS, RALLY_WINDOW_MS } from '../src/data/covenant';
+import { DOCTRINE_BY_ID, DONATIONS_PER_DAY, FOUND_COST_CRYSTALS, RALLY_WINDOW_MS } from '../src/data/covenant';
 import { heroXpNeed, MANUAL_XP } from '../src/data/heroes';
 import * as A from '../src/core/actions';
 import * as C from '../src/core/covenant';
@@ -17,9 +17,9 @@ import { newGame, type GameState } from '../src/core/state';
 import { advance } from '../src/core/tick';
 
 const T0 = 1_700_000_000_000;
-const rich = (s: GameState) => { for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 1e8; s.gems = 1e5; return s; };
+const rich = (s: GameState) => { for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 1e8; s.crystals = 1e5; return s; };
 const game = () => { const s = rich(newGame(T0)); s.troops = { sapper: 200, rifleman: 200, ironclad: 200, rally: 5 }; advance(s, s.now); return s; };
-const hero = (s: GameState, id: string, stars = 2) => { s.heroes[id] = { id, stars, level: 5, xp: 0, shards: 0, skills: [1, 1, 1], gear: {} }; };
+const hero = (s: GameState, id: string, stars = 2) => { s.heroes[id] = { id, stars, level: 5, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} }; };
 
 describe('Submarine Drydock', () => {
   it('trains the four troop types; the Goliath unlocks at Drydock Lv 3', () => {
@@ -42,9 +42,9 @@ describe('Submarine Drydock', () => {
   it('a batch can be finished instantly with Crystals', () => {
     const s = game();
     runCommand(s, { t: 'train', a: ['sapper', 50] });
-    const gems = s.gems, before = s.troops.sapper;
+    const crystals = s.crystals, before = s.troops.sapper;
     expect(runCommand(s, { t: 'gemfinish', a: [s.queues.train!.id] }).ok).toBe(true);
-    expect(s.gems).toBeLessThan(gems);
+    expect(s.crystals).toBeLessThan(crystals);
     expect(s.troops.sapper).toBe(before + 50);
   });
 });
@@ -72,9 +72,9 @@ describe('Trench Medbay', () => {
   it('instant repair spends Crystals and returns the subs at once', () => {
     const s = game();
     s.wounded = { sapper: 0, rifleman: 0, ironclad: 40, rally: 0 };
-    const gems = s.gems, home = s.troops.ironclad;
+    const crystals = s.crystals, home = s.troops.ironclad;
     expect(runCommand(s, { t: 'instantrepair', a: [{ ironclad: 40, rifleman: 0, sapper: 0, rally: 0 }] }).ok).toBe(true);
-    expect(s.gems).toBeLessThan(gems);
+    expect(s.crystals).toBeLessThan(crystals);
     expect(s.troops.ironclad).toBe(home + 40);
     expect(squadSize(s.wounded)).toBe(0);
   });
@@ -159,9 +159,9 @@ describe('Covenant', () => {
     expect(r.ok).toBe(true);
     expect(s.covenant.honor).toBeGreaterThan(0);
     expect(runCommand(s, { t: 'covleave', a: [] }).ok).toBe(true);
-    const gems = s.gems;
+    const crystals = s.crystals;
     expect(runCommand(s, { t: 'covfound', a: ['Deep Lantern Order', 'DLO'] }).ok).toBe(true);
-    expect(s.gems).toBe(gems - FOUND_COST_GEMS);
+    expect(s.crystals).toBe(crystals - FOUND_COST_CRYSTALS);
     expect(s.covenant.tag).toBe('DLO');
   });
   it('donations level a Doctrine, which then buffs the fleet', () => {

@@ -6,7 +6,7 @@
 import liveopsJson from '../../public/liveops.json';
 import { runCommand, type Command, type CommandResult } from '../../src/core/commands';
 import { totalPower } from '../../src/core/actions';
-import { obeliskLevel } from '../../src/core/economy';
+import { magmaCoreLevel } from '../../src/core/economy';
 import { deserialize } from '../../src/core/save';
 import { log, newGame, type GameState } from '../../src/core/state';
 import { dropOrphanIncoming, resolveRealRaid } from '../../src/core/realpvp';
@@ -16,14 +16,14 @@ import { broadcastMove, coordOf, ensureUniqueName, readRegistry, registerDome, r
 import { deliverPaid, minorSpendCapHit, planPaid, type PaidPlan } from '../../src/monetization/store';
 import { storeProductId } from '../../src/monetization/storeids';
 import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/liveops';
-import { ARENA_BOARD, publishOps, settleTrialPayouts } from './ops';
+import { CRUCIBLE_BOARD, publishOps, settleTrialPayouts } from './ops';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
 export const MAX_COMMANDS = 40;
 export const MAX_PAYLOAD = 32 * 1024;
-export const BOARDS = ['power', 'obelisk'] as const;
-export type BoardId = (typeof BOARDS)[number] | 'arena';
+export const BOARDS = ['power', 'magmacore'] as const;
+export type BoardId = (typeof BOARDS)[number] | 'crucible';
 
 const LIVEOPS = validate(liveopsJson);
 // Must run while the module loads: Nakama freezes module-level objects once InitModule has returned.
@@ -76,8 +76,8 @@ export const boardName = (s: GameState, _userId: string) => String(s.commander |
 function publishScores(nk: nkruntime.Nakama, userId: string, s: GameState, logger?: nkruntime.Logger) {
   const username = boardName(s, userId);
   try {
-    nk.leaderboardRecordWrite('power', userId, username, Math.round(totalPower(s)), 0, { obelisk: obeliskLevel(s) });
-    nk.leaderboardRecordWrite('obelisk', userId, username, obeliskLevel(s), 0, null);
+    nk.leaderboardRecordWrite('power', userId, username, Math.round(totalPower(s)), 0, { magmacore: magmaCoreLevel(s) });
+    nk.leaderboardRecordWrite('magmacore', userId, username, magmaCoreLevel(s), 0, null);
   } catch (e) { logger?.warn('leaderboard write failed: %v', String(e)); }
   publishOps(nk, userId, s, logger);
 }
@@ -245,7 +245,7 @@ export function handlePurchase(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
 export interface BoardRowOut { rank: number; name: string; value: number; you: boolean }
 export function handleLeaderboard(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string): { board: BoardId; rows: BoardRowOut[]; you: BoardRowOut | null } {
   const req = parse<{ board?: string }>(payload);
-  const board = ([...BOARDS, ARENA_BOARD] as readonly string[]).includes(req.board ?? '') ? (req.board as BoardId) : 'power';
+  const board = ([...BOARDS, CRUCIBLE_BOARD] as readonly string[]).includes(req.board ?? '') ? (req.board as BoardId) : 'power';
   const list = nk.leaderboardRecordsList(board, ctx.userId ? [ctx.userId] : null, 50);
   // Names come from the world registry, so a rename shows at once even when the score (and so the record) did not change.
   const domes = readRegistry(nk).domes;

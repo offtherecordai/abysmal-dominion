@@ -18,17 +18,17 @@ export interface FleetUi { view: 'drydock' | 'medbay'; cls: TroopClass }
 /** The Medbay batch: the slider's value, clamped to what is damaged right now. */
 export const repairCount = (s: GameState, want: number | undefined) => Math.max(0, Math.min(squadSize(s.wounded), Math.floor(want ?? squadSize(s.wounded))));
 
-/** Live strip for a running Drydock or Medbay batch: countdown, bar, free finish, help, speed-up and crystal finish. */
+/** Live strip for a running Drydock or Medbay batch: countdown, bar, free finish, help, Hydro-Accelerator and crystal finish. */
 function queueStrip(s: GameState, q: QueueItem | null, label: string, sub: string, idle: string, cls?: TroopClass): string {
   if (!q) return `<div class="fl-strip idle"><span class="fl-strip-ico" aria-hidden="true">⚓</span><div class="grow"><b>${esc(idle)}</b><small>${esc(sub)}</small></div></div>`;
-  const left = Math.max(0, q.endAt - s.now), gems = A.gemsToFinish(left / 1000);
+  const left = Math.max(0, q.endAt - s.now), crystals = A.crystalsToFinish(left / 1000);
   const help = q.kind !== 'train' && inCovenant(s) ? (q.helpRequested ? `<span class="fl-helps">${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>` : `<button class="btn sm fl-help" data-act="help" data-v="${q.id}">Help</button>`) : '';
   return `<div class="fl-strip">${cls ? subSvg(cls, 'fl-strip-sub') : '<span class="fl-strip-ico run" aria-hidden="true">✚</span>'}
     <div class="grow"><div class="row"><b>${esc(label)}</b><span class="fl-time" data-until="${q.endAt}">${fmtTime(left / 1000)}</span></div>
       <div class="fl-bar"><div data-bar="${q.startAt},${q.endAt}" style="width:${Math.min(100, ((s.now - q.startAt) / Math.max(1, q.endAt - q.startAt)) * 100)}%"></div></div></div>
     <div class="fl-strip-acts">${A.canFreeFinish(s, q) ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free</button>` : ''}${help}
-      <button class="btn sm ghost" data-act="speedup" data-v="${q.id}" data-min="60" ${s.speedupMinutes ? '' : 'disabled'}>−1h</button>
-      <button class="btn sm fl-gem" data-act="gemfinish" data-v="${q.id}" ${s.gems >= gems ? '' : 'disabled'} title="Finish now with Crystals">${CRY}${gems}</button></div></div>`;
+      <button class="btn sm ghost" data-act="accelerator" data-v="${q.id}" data-min="60" ${s.acceleratorMinutes ? '' : 'disabled'}>−1h</button>
+      <button class="btn sm fl-crystal" data-act="gemfinish" data-v="${q.id}" ${s.crystals >= crystals ? '' : 'disabled'} title="Finish now with Crystals">${CRY}${crystals}</button></div></div>`;
 }
 
 const head = (title: string, sub: string, plot: string) => `<header class="fl-head">
@@ -88,7 +88,7 @@ export function medbayOverlay(s: GameState, want: number | undefined): string {
   const n = repairCount(s, want);
   const batch: Squad = A.repairBatch(s.wounded, n);
   const pct = Math.min(100, ((dmg + inBay) / Math.max(1, cap)) * 100);
-  const gems = n ? A.instantRepairGems(s, batch) : 0;
+  const crystals = n ? A.instantRepairCrystals(s, batch) : 0;
   const rows = TROOP_CLASSES.map((c) => `<div class="mb-row" style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'mb-sub')}<span class="grow"><b>${esc(TROOPS[c].name)}</b><small>${fmtNum(s.troops[c])} in service</small></span>
       <span class="mb-dmg${s.wounded[c] ? ' on' : ''}">${fmtNum(s.wounded[c])}<small>wounded</small></span><span class="mb-take">${batch[c] ? `+${fmtNum(batch[c])}` : ''}</span></div>`).join('');
   const qLabel = q ? `Repairing ${fmtNum(q.amount)} troop${q.amount === 1 ? '' : 's'}` : '';
@@ -104,7 +104,7 @@ export function medbayOverlay(s: GameState, want: number | undefined): string {
         ${dmg ? `<div class="fl-slider"><span>Repair</span><input type="range" min="1" max="${dmg}" value="${Math.max(1, n)}" data-input="repair" aria-label="Troops to repair"><b>${n}</b></div>
         <div class="fl-cost">${costHtml(s, E.healCost(s, n))}<span class="fl-dur">⏱ ${fmtTime(E.repairTime(s, batch))}</span></div>
         <div class="fl-acts"><button class="btn fl-go" data-act="repair" ${q || !n ? 'disabled' : ''}>${q ? 'Bay busy' : `Repair ${n}`}</button>
-          <button class="btn fl-gem big" data-act="instantrepair" ${n && s.gems >= gems ? '' : 'disabled'}>Instant ${CRY}${gems}</button></div>`
+          <button class="btn fl-crystal big" data-act="instantrepair" ${n && s.crystals >= crystals ? '' : 'disabled'}>Instant ${CRY}${crystals}</button></div>`
           : `<div class="mb-empty">No wounded troops. Troops wounded in battle come here for repair.</div>`}
       </section>
     </div></div>`;

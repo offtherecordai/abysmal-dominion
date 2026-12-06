@@ -1,7 +1,7 @@
 import { DOME_TIERS } from '../data/dome';
 import { HOUR, type GameState } from './state';
 
-export type Board = 'power' | 'obelisk' | 'arena';
+export type Board = 'power' | 'magmacore' | 'crucible';
 export interface BoardRow { rank: number; name: string; covenant: string; value: number; you?: boolean }
 
 const FIRST = ['Mara', 'Oskel', 'Vesper', 'Jory', 'Talia', 'Brune', 'Cassor', 'Wren', 'Ilka', 'Dov', 'Sable', 'Rook', 'Nyra', 'Fenn', 'Halden', 'Quill', 'Zeph', 'Orla', 'Garrick', 'Lumen'];
@@ -27,18 +27,18 @@ export function rivals(s: GameState) {
     const seed = (i * 2654435761) >>> 0;
     const base = 4000 * Math.pow(1.11, 39 - i) * (0.85 + (seed % 100) / 330);
     const power = Math.round(base * (1 + hours * 0.015));
-    const obelisk = Math.min(30, Math.max(1, Math.round(Math.log(power / 2500) / Math.log(1.45))));
-    return { name: rivalName(i), covenant: TAGS[(seed >>> 9) % TAGS.length], power, obelisk, arena: Math.round(900 + power / 900) };
+    const magmacore = Math.min(30, Math.max(1, Math.round(Math.log(power / 2500) / Math.log(1.45))));
+    return { name: rivalName(i), covenant: TAGS[(seed >>> 9) % TAGS.length], power, magmacore, crucible: Math.round(900 + power / 900) };
   });
 }
 
-export function leaderboard(s: GameState, board: Board, you: { power: number; obelisk: number; arena: number }): { rows: BoardRow[]; yourRank: number; nextGap: number } {
-  const key = board === 'power' ? 'power' : board === 'obelisk' ? 'obelisk' : 'arena';
-  const all = [...rivals(s).map((r) => ({ name: r.name, covenant: r.covenant, value: r[key] })), { name: `${s.commander} (you)`, covenant: s.alliance?.tag ?? (s.covenant?.id ? s.covenant.tag : ''), value: you[key], you: true }]
+export function leaderboard(s: GameState, board: Board, you: { power: number; magmacore: number; crucible: number }): { rows: BoardRow[]; yourRank: number; nextGap: number } {
+  const key = board === 'power' ? 'power' : board === 'magmacore' ? 'magmacore' : 'crucible';
+  const all = [...rivals(s).map((r) => ({ name: r.name, covenant: r.covenant, value: r[key] })), { name: `${s.commander} (you)`, covenant: s.pact?.tag ?? (s.covenant?.id ? s.covenant.tag : ''), value: you[key], you: true }]
     .sort((a, b) => b.value - a.value)
     .map((r, i) => ({ ...r, rank: i + 1 }));
   const yourRank = all.findIndex((r) => (r as BoardRow).you) + 1;
   const above = all[yourRank - 2];
   return { rows: all, yourRank, nextGap: above ? above.value - you[key] + 1 : 0 };
 }
-export const tierName = (obelisk: number) => DOME_TIERS.find((t) => obelisk >= t.minObelisk && obelisk <= t.maxObelisk)?.name ?? '';
+export const tierName = (magmacore: number) => DOME_TIERS.find((t) => magmacore >= t.minMagmaCore && magmacore <= t.maxMagmaCore)?.name ?? '';

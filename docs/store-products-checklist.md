@@ -26,17 +26,17 @@ The game tracks its own purchase limits (one per lifetime, per week and so on), 
 | `relic_pass` | 19.99 | Season Relic Pass | 1 per season |
 | `gold_keys_5` | 9.99 | Gold Relic Key ×5 | — (random rewards) |
 | `gold_keys_30` | 49.99 | Gold Relic Key ×30 | — (random rewards) |
-| `shards_isolde` | 19.99 | Caspian Shard Chest | 2 per week |
-| `speed_m` | 9.99 | Speed-up Cache | — |
-| `speed_l` | 49.99 | Speed-up Vault | — |
+| `signatures_isolde` | 19.99 | Caspian Bio-Signature Chest | 2 per week |
+| `speed_m` | 9.99 | Hydro-Accelerator Cache | — |
+| `speed_l` | 49.99 | Hydro-Accelerator Vault | — |
 | `veil_7d` | 9.99 | Weekly Fortress Pack | 2 per week |
 | `veil_30d` | 29.99 | Monthly Sovereign Pack | 1 per week |
 | `battery_cells` | 1.99 | Abyssal Power Cells | — |
 | `battery_reactor` | 4.99 | Trench Reactor Core | — |
-| `gems_100` | 0.99 | Pouch of Crystals | — |
-| `gems_1200` | 9.99 | Chest of Crystals | — |
-| `gems_6500` | 49.99 | Hoard of Crystals | — |
-| `gems_14000` | 99.99 | Sovereign Treasury | — |
+| `crystals_100` | 0.99 | Pouch of Crystals | — |
+| `crystals_1200` | 9.99 | Chest of Crystals | — |
+| `crystals_6500` | 49.99 | Hoard of Crystals | — |
+| `crystals_14000` | 99.99 | Sovereign Treasury | — |
 | `vip_daily_pack` | 0.99 | VIP Daily Pack | 1 per day |
 | `vip_weekly_pack` | 4.99 | VIP Weekly Armory | 1 per week |
 | `vip_sovereign` | 99.99 | Sovereign Coffer | 1 per week (random rewards) |

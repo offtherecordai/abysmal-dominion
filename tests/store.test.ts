@@ -5,7 +5,7 @@ import { MockPaymentProvider } from '../src/monetization/payments';
 import { builderSlots, claimCard, startBuild } from '../src/core/actions';
 import { VIP_TIERS, vipLevel, vipPerks } from '../src/monetization/vip';
 import { recruit, starUp } from '../src/core/heroes';
-import { KEY_ODDS, PITY, MAX_STARS, SHARDS_TO_STAR } from '../src/data/heroes';
+import { KEY_ODDS, PITY, MAX_STARS, SIGNATURES_TO_STAR } from '../src/data/heroes';
 import { PRICE_LADDER, maybeTrigger, ladderIndex } from '../src/monetization/offers';
 import { valuePct } from '../src/monetization/valuation';
 import { SKU_BY_ID } from '../src/monetization/catalog';
@@ -38,9 +38,9 @@ describe('builder drone & VIP', () => {
   });
   it('declined payments grant nothing', async () => {
     const s = newGame(T0), shop = new StoreService(new MockPaymentProvider('decline'));
-    const gems = s.gems;
-    expect((await shop.purchase(s, 'gems_small')).ok).toBe(false);
-    expect(s.gems).toBe(gems);
+    const crystals = s.crystals;
+    expect((await shop.purchase(s, 'crystals_small')).ok).toBe(false);
+    expect(s.crystals).toBe(crystals);
     expect(s.vipPoints).toBe(0);
   });
 });
@@ -60,14 +60,14 @@ describe('headline packs', () => {
     expect(SKU_BY_ID.card_basic.price).toMatchObject({ usd: 4.99 });
     expect(SKU_BY_ID.card_elite.price).toMatchObject({ usd: 9.99 });
     await shop.purchase(s, 'card_elite');
-    const g = s.gems;
+    const g = s.crystals;
     expect(claimCard(s, 'elite').ok).toBe(true);
-    expect(s.gems).toBeGreaterThan(g);
+    expect(s.crystals).toBeGreaterThan(g);
     expect(claimCard(s, 'elite').ok).toBe(false);
     advance(s, s.now + 24 * HOUR);
     expect(claimCard(s, 'elite').ok).toBe(true);
   });
-  it('$19.99 Season Relic Pass contains exclusive Obelisk/Dome skins', () => {
+  it('$19.99 Season Relic Pass contains exclusive Magma Core/Dome skins', () => {
     expect(SKU_BY_ID.relic_pass.price).toMatchObject({ usd: 19.99 });
     const skins = PASS_TRACK.flatMap((p) => p.premium).filter((g) => g.type === 'skin');
     expect(skins.length).toBeGreaterThanOrEqual(2);
@@ -88,9 +88,9 @@ describe('gacha', () => {
     const r = Array.from({ length: PITY.silverEpic }, () => recruit(s, 'silver')!.rarity);
     expect(r.some((x) => x !== 'rare')).toBe(true);
   });
-  it('heroes ascend to 5 stars with shards', () => {
+  it('heroes ascend to 5 stars with signatures', () => {
     const s = newGame(T0);
-    s.heroes.rory!.shards = SHARDS_TO_STAR.reduce((a, b) => a + b, 0);
+    s.heroes.rory!.signatures = SIGNATURES_TO_STAR.reduce((a, b) => a + b, 0);
     let n = 0; while (starUp(s, 'rory')) n++;
     expect(s.heroes.rory!.stars).toBe(MAX_STARS);
     expect(n).toBeGreaterThan(0);
@@ -104,7 +104,7 @@ describe('context-triggered offers', () => {
   it('a resource shortfall pops a $0.99 offer for non-payers, valued at 600%+', () => {
     const s = newGame(T0);
     for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 0;
-    startBuild(s, 'p_obelisk');
+    startBuild(s, 'p_magmacore');
     const o = s.offers.find((x) => x.trigger === 'resource_shortfall')!;
     expect(o.usd).toBe(0.99);
     expect(o.valuePct).toBeGreaterThanOrEqual(600);
@@ -123,8 +123,8 @@ describe('context-triggered offers', () => {
     expect(s.popups.count).toBeLessThanOrEqual(s.compliance.popupDailyCap);
   });
   it('value% is computed from contents, not marketing copy', () => {
-    expect(valuePct([{ type: 'gems', amount: 100 }], 0.99)).toBeLessThan(200);
-    expect(valuePct([{ type: 'gems', amount: 600 }], 0.99)).toBeGreaterThanOrEqual(600);
+    expect(valuePct([{ type: 'crystals', amount: 100 }], 0.99)).toBeLessThan(200);
+    expect(valuePct([{ type: 'crystals', amount: 600 }], 0.99)).toBeGreaterThanOrEqual(600);
   });
   it('paid random items are blocked where restricted', async () => {
     const s = newGame(T0), shop = new StoreService();

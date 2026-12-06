@@ -17,7 +17,7 @@ export type ProfileResult = { ok: true; name?: string } | { ok: false; reason: s
 const fail = (reason: string): ProfileResult => ({ ok: false, reason });
 
 /** The Magma Core's level, read straight from the plot (core/economy.ts imports too much for the game server's cold start). */
-const coreLevel = (s: GameState) => s.plots?.p_obelisk?.level ?? 1;
+const coreLevel = (s: GameState) => s.plots?.p_magmacore?.level ?? 1;
 
 // ---------------- Names ----------------
 /** The placeholder a new save starts with. On a game server nobody keeps it: every commander gets a callsign of their own. */
@@ -25,7 +25,7 @@ export const DEFAULT_COMMANDER = 'Commander';
 /** Two names are the same name when these match: case and outer spaces do not count. The display keeps the chosen casing. */
 export const nameKey = (name: unknown) => `${name ?? ''}`.trim().toLowerCase();
 export const NAME_TAKEN = 'That name is already taken on this server';
-const CALLSIGNS = ['Fathom', 'Hadal', 'Benthic', 'Riptide', 'Nautilus', 'Abyss', 'Trench', 'Brine', 'Kelp', 'Sonar', 'Bathys', 'Undertow', 'Maelstrom', 'Pelagic', 'Coral', 'Tidal'];
+const CALLSIGNS = ['Fathom', 'Hadal', 'Benthic', 'Riptide', 'Nautilus', 'Abyss', 'Trench', 'Brine', 'Kelp', 'Sonar', 'Leviathan', 'Undertow', 'Maelstrom', 'Pelagic', 'Coral', 'Tidal'];
 const hash = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const code = (n: number) => (n % 46656).toString(36).toUpperCase().padStart(3, '0');
 /** A deep-sea callsign nobody in `taken` (name keys) holds, e.g. `Fathom-7KQ`. The same `seed` gives the same first choice. */
@@ -72,7 +72,7 @@ export function setDomeName(s: GameState, raw: unknown): ProfileResult {
 export const domeName = (s: GameState) => s.domeName || DEFAULT_DOME_NAME;
 /** Your Covenant tag, as it reads on the nameplate. */
 /** The Covenant tag you wear: none until you join or found a Covenant. */
-export const playerTag = (s: GameState) => (s.alliance?.tag ?? (s.covenant?.id ? s.covenant.tag : ''));
+export const playerTag = (s: GameState) => (s.pact?.tag ?? (s.covenant?.id ? s.covenant.tag : ''));
 /** `[TAG] Dome Name`, as plain text (reports, logs). */
 export const domeLabel = (s: GameState) => `${playerTag(s) ? `[${playerTag(s)}] ` : ''}${domeName(s)}`;
 
@@ -103,8 +103,8 @@ export function unlockBadge(s: GameState, id: string): ProfileResult {
   if (!b) return fail('Unknown badge frame');
   if (badgeOwned(s, id)) return fail('Already unlocked');
   if (b.unlock.kind !== 'crystals') return fail(b.unlock.kind === 'core' ? `Unlocks at Magma Core Lv ${b.unlock.level}` : 'This frame cannot be bought');
-  if (s.gems < b.unlock.cost) return fail(`Needs ${b.unlock.cost.toLocaleString('en-US')} Crystals`);
-  s.gems -= b.unlock.cost;
+  if (s.crystals < b.unlock.cost) return fail(`Needs ${b.unlock.cost.toLocaleString('en-US')} Crystals`);
+  s.crystals -= b.unlock.cost;
   s.badges.owned.push(id);
   log(s, `Nameplate frame unlocked: ${b.name}.`);
   return { ok: true, name: b.name };
@@ -122,9 +122,9 @@ export function unlockSkin(s: GameState, id: string): ProfileResult {
   const sk: DomeSkin | undefined = SKIN_BY_ID[id];
   if (!sk) return fail('Unknown dome skin');
   if (s.skins.owned.includes(id)) return fail('Already unlocked');
-  if (sk.source !== 'crystals' || !sk.gems) return fail('This skin cannot be bought with Crystals');
-  if (s.gems < sk.gems) return fail(`Needs ${sk.gems.toLocaleString('en-US')} Crystals`);
-  s.gems -= sk.gems;
+  if (sk.source !== 'crystals' || !sk.crystals) return fail('This skin cannot be bought with Crystals');
+  if (s.crystals < sk.crystals) return fail(`Needs ${sk.crystals.toLocaleString('en-US')} Crystals`);
+  s.crystals -= sk.crystals;
   s.skins.owned.push(id);
   log(s, `Dome skin unlocked: ${sk.name}.`);
   return { ok: true, name: sk.name };
