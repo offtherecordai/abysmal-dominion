@@ -1,6 +1,6 @@
 /**
  * Nameplate / Badge Frames: the frame round a commander's `[TAG] Dome Name` label on the Trench Map and the
- * profile banner. Purely cosmetic. Every frame stays inside the deep-sea palette: steel, cobalt, cyan and violet.
+ * profile herald. Purely cosmetic. Every frame stays inside the deep-sea palette: steel, cobalt, cyan and violet.
  */
 export type BadgeUnlock =
   | { kind: 'starter' }

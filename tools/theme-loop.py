@@ -46,5 +46,5 @@ for nxt in (B, C, D):
 out = np.clip(out, -32767, 32767).astype('<i2')
 with tempfile.NamedTemporaryFile(suffix='.wav') as tmp:
     o = wave.open(tmp.name, 'wb'); o.setnchannels(ch); o.setsampwidth(2); o.setframerate(sr); o.writeframes(out.tobytes()); o.close()
-    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', tmp.name, '-c:a', 'libmp3lame', '-q:a', '6', 'public/audio/theme.mp3'], check=True)
+    subprocess.run(['ffmpeg', '-hide_herald', '-loglevel', 'error', '-y', '-i', tmp.name, '-c:a', 'libmp3lame', '-q:a', '6', 'public/audio/theme.mp3'], check=True)
 print(f'{len(out) / sr:.1f}s file; loops every {len(out) / sr - XFADE_S:.1f}s (THEME_XFADE = {XFADE_S} in src/platform/audio.ts)')

@@ -37,7 +37,7 @@ const h01 = (i: number, salt: number) => { let x = Math.imul(i + 1, 2654435761) 
 /**
  * The burning dome for the map: the painted Thermal-Breach sprite (plasma jets up and out, vent plumes) with a
  * breathing glow and a few rising bubbles. The jets fade out inside the sprite's own box, and the map draws a
- * burning dome beneath its neighbours, so nothing spills onto adjacent tiles or over their badges. Until the
+ * burning dome beneath its neighbours, so nothing spills onto adjacent cells or over their badges. Until the
  * sprite has loaded, the dome keeps its own art under the procedural plasma vents.
  */
 export function breachArt(): string {

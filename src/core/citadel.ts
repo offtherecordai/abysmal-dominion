@@ -51,7 +51,7 @@ export const MUSTER = DAY;
 /** Rival Covenants press an assault about every ten minutes of battle. */
 const STEP = 10 * MIN;
 
-export const citadelTile = (s: GameState): Tile | undefined => s.world.tiles.find((t) => t.kind === 'citadel');
+export const citadelTile = (s: GameState): Tile | undefined => s.world.cells.find((t) => t.kind === 'citadel');
 export const citadelOf = (s: GameState): CitadelState => (s.citadel ??= newCitadel());
 
 // ---------------- Schedule ----------------
@@ -429,7 +429,7 @@ export function landingCheck(s: GameState, X: number, Y: number): { ok: boolean;
   if (footprintOverAbyss(X, Y)) return { ok: false, reason: 'The seabed falls away into the abyss here' };
   const home = homeTile(s.world), hp = tilePos(home);
   if (Math.hypot(hp.x - x, hp.y - y) < 20) return { ok: false, reason: 'Your dome already stands here' };
-  for (const t of s.world.tiles) {
+  for (const t of s.world.cells) {
     const w = TILE_WIDTH[t.kind];
     if (!w || t === home || t.kind === 'citadel') continue;
     const p = tilePos(t);
@@ -571,7 +571,7 @@ export function stagedDomes(s: GameState, aroundHome = true): StagedDome[] {
   return out;
 }
 
-/** One-line status for banners and pins. */
+/** One-line status for heralds and pins. */
 export function citadelStatus(s: GameState): { phase: BattlePhase; window: BattleWindow; holder: Contender | null; reign: CitadelState['reign'] } {
   const tile = citadelTile(s), w = battleWindow(s);
   return { phase: w.phase, window: w, holder: tile && tile.owner !== 'neutral' ? contender(s, tile.owner) : null, reign: s.citadel?.reign ?? null };

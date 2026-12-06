@@ -54,7 +54,7 @@ export interface PlotDef {
   fixed?: BuildingId;
 }
 
-/** 21 slots at full size: 14 structures painted into the chamber art plus 7 floor pads on clear tiles (1–2 per tier). */
+/** 21 slots at full size: 14 structures painted into the chamber art plus 7 floor pads on clear cells (1–2 per tier). */
 export const PLOTS: PlotDef[] = [
   // Tier 1 — Salvage Pressure Dome
   { id: 'p_magmacore', tier: 1, x: 0, z: -20, fixed: 'magmacore' },

@@ -9,7 +9,7 @@ import type { Grant } from './catalog';
  */
 export const CRYSTAL_VALUE = {
   acceleratorMinute: 1, batteryPack: 100, batteryCell: 30, silverKey: 60, goldKey: 300, signature: 30, mythicSignature: 45, tag: { rare: 40, epic: 60, mythic: 75 }, stamina: 2, skillManual: 8, combatManual: 3, relicEssence: 10, fuelCell: 60, troop: 0.6,
-  resource: { obsidian: 0.01, ventgas: 0.012, rations: 0.008, orichalcum: 0.12 },
+  resource: { obsidian: 0.01, ventgas: 0.012, rations: 0.008, orichalcum: 0.12, isotope: 0.2 },
   heroUnlock: { rare: 400, epic: 1200, mythic: 3000 }, gearPerLevel: 30, gearPerStar: 250,
   builderDroneDay: 40, builderDronePermanent: 2500, skin: 1500, seasonPass: 6000,
 } as const;

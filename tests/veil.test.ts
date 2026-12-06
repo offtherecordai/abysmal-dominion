@@ -207,7 +207,7 @@ describe('Ghost Veil: outgoing lock (PvE-only state)', () => {
     expect(veiled(s)).toBe(false);
     expect(veilCooldown(s)).toBe(VEIL_COOLDOWN_MIN * MIN);
   });
-  it('hunting monsters, answering Stranded Pod beacons, gathering and Covenant Hunts all keep the veil up', () => {
+  it('hunting monsters, answering Stranded Pod beacons, dredging and Covenant Hunts all keep the veil up', () => {
     const s = game();
     s.plots.p_subdock = { ...s.plots.p_subdock, building: 'subdock', level: 30 }; // enough march queues to send every kind of PvE fleet at once
     const until = s.pvp.veilUntil;
@@ -226,7 +226,7 @@ describe('Ghost Veil: outgoing lock (PvE-only state)', () => {
     const kraken = SEA_MONSTERS.find((m) => m.rally)!;
     expect(runCommand(s, { t: 'march', a: ['monster', kraken.id, { ironclad: 50, rifleman: 50, sapper: 50, rally: 1 }, []] }).ok).toBe(true);
     // A neutral vent or ruin, if one is in reach, is PvE as well.
-    const open = s.world.tiles.find((t) => (t.kind === 'vent' || t.kind === 'ruin') && canAttackTile(s.world, t).ok);
+    const open = s.world.cells.find((t) => (t.kind === 'vent' || t.kind === 'ruin') && canAttackTile(s.world, t).ok);
     if (open) { expect(hostileTile(open)).toBe(false); s.charge = 120; expect(A.sendMarch(s, { type: 'tile', id: open.id }, { ironclad: 10, rifleman: 10, sapper: 10, rally: 0 }, []).ok).toBe(true); }
     expect(veiled(s)).toBe(true);
     expect(s.pvp.veilUntil).toBe(until);
@@ -307,7 +307,7 @@ describe('Ghost Veil on the 300 × 300 map', () => {
   });
   it('rival strongholds raise veils of their own, and a march on one bounces', () => {
     const s = exposed(); s.charge = 120;
-    const rivals = s.world.tiles.filter((t) => t.kind === 'rival');
+    const rivals = s.world.cells.filter((t) => t.kind === 'rival');
     expect(rivals.length).toBeGreaterThan(0);
     let seen = 0, open = 0;
     for (let w = 0; w < 60; w++) {

@@ -101,7 +101,7 @@ export const RESEARCH: ResearchDef[] = [
     description: 'Thicker submarine hull armor keeps crews alive under fire.', baseCost: { obsidian: 3200, rations: 1600, orichalcum: 300 }, baseTime: 2400,
     effects: [{ kind: 'troopHp', pct: 5 }, { kind: 'troopDefense', pct: 2 }], requires: [{ id: 'decoy_flares', level: 3 }] },
   { id: 'torpedo_lathes', name: 'Torpedo Lathe Automation', branch: 'ballistics', tier: 3, col: 2, maxLevel: 5, archiveLevel: TIER_ARCHIVE[3],
-    description: 'Automated lathes in the Torpedo Foundry turn out crews and ordnance faster.', baseCost: { ventgas: 2800, rations: 2000, orichalcum: 260 }, baseTime: 2100,
+    description: 'Automated lathes in the Torpedo Works turn out crews and ordnance faster.', baseCost: { ventgas: 2800, rations: 2000, orichalcum: 260 }, baseTime: 2100,
     effects: [{ kind: 'trainSpeed', pct: 8 }], requires: [{ id: 'ore_warheads', level: 3 }] },
   { id: 'leviathan_protocols', name: 'Leviathan Strike Protocols', branch: 'ballistics', tier: 4, col: 1, maxLevel: 5, archiveLevel: TIER_ARCHIVE[4],
     description: 'Wolf-pack doctrine: bigger rallies and sweeps that hit harder.', baseCost: { ventgas: 5600, rations: 4000, obsidian: 3000, orichalcum: 600 }, baseTime: 4800,
@@ -109,7 +109,7 @@ export const RESEARCH: ResearchDef[] = [
 ];
 export const RESEARCH_BY_ID = Object.fromEntries(RESEARCH.map((r) => [r.id, r])) as Record<string, ResearchDef>;
 
-const RES_LABEL: Record<ResourceId, string> = { obsidian: 'Abyssal Ore', ventgas: 'Hydrothermal Gas', rations: 'Kelp Rations', orichalcum: 'Abyssal Alloy' };
+const RES_LABEL: Record<ResourceId, string> = { obsidian: 'Abyssal Ore', ventgas: 'Hydrothermal Gas', rations: 'Kelp Rations', orichalcum: 'Abyssal Alloy', isotope: 'Abyssal Isotope' };
 /** Short, player-facing label for one effect at a given total percentage. */
 export function effectLabel(e: ResearchEffect, pct = e.pct): string {
   const p = `${+pct.toFixed(1)}%`;

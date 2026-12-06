@@ -109,7 +109,7 @@ export function locateMonster(s: GameState, defId: string): string | null {
   if (viewport() && cam.ready) { focus(b.x, b.y); pendingFocus = null; }
   return b.key;
 }
-/** From the gathering list: pan to a node and keep it lit. */
+/** From the Strata Pocket list: pan to a node and keep it lit. */
 export function locateNode(s: GameState, id: string) {
   const n = s.gather?.nodes.find((x) => x.id === id); if (!n) return;
   const p = nodePos(s.world, n); if (!p) return;
@@ -247,7 +247,7 @@ function rewardBits(key: string): string[] {
   if (kind === 'intel') { const c = s.intel.contacts.find((x) => x.id === key.slice(6)); return c ? res(c.reward) : []; }
   if (kind === 'node') { const n = s.gather?.nodes.find((x) => x.id === key.slice(5)); return n ? [`${fmtNum(n.amount)} ${RESOURCES[NODE_RES[n.kind]].short} left`] : []; }
   if (kind === 'wd' || kind === 'rd') return ['Raid haul'];
-  const t = s.world.tiles.find((x) => x.id === key);
+  const t = s.world.cells.find((x) => x.id === key);
   if (t?.kind === 'rival') return ['Raid haul'];
   return t ? RESOURCE_IDS.filter((r) => t.income[r]).map((r) => `+${fmtNum(t.income[r]!)} ${RESOURCES[r].short}/h`) : [];
 }
@@ -680,7 +680,7 @@ function applyCam() {
   cullFx(vp);
   // While the zoom is moving, the frame is nothing but that one transform: the compositor scales the layer it
   // already has. Everything that depends on the zoom level (pin and label sizes, the strategic view, sharper
-  // terrain tiles) restyles and repaints the whole map, so it waits until the zoom rests, or has moved a long way.
+  // terrain cells) restyles and repaints the whole map, so it waits until the zoom rests, or has moved a long way.
   const zooming = cam.z !== lastZ; lastZ = cam.z;
   if (zooming && detail.z && (cam.z >= detail.z ? cam.z / detail.z < DETAIL_DRIFT : detail.z / cam.z < ZOOM_OUT_DRIFT)) {
     if (!vp.classList.contains('zooming')) vp.classList.add('zooming');
@@ -699,7 +699,7 @@ const DETAIL_DRIFT = 1.7;
 /**
  * Zooming out, the layer is redrawn sooner. Mid-gesture it stays at the resolution of the zoom it started at while
  * more of the map comes into view: graphics memory grows with the square of the drift, and past about 1.5× a phone
- * ran out of it (blank tiles across the map and the HUD).
+ * ran out of it (blank cells across the map and the HUD).
  */
 const ZOOM_OUT_DRIFT = 1.2;
 /** The zoom-dependent styling to write into freshly built map HTML: what is on screen now, not a half-finished pinch. */
@@ -854,7 +854,7 @@ function marchTarget(s: GameState, m: March, home: { x: number; y: number }) {
   if (m.target.type === 'intel') { const c = s.intel.contacts.find((x) => x.id === m.target.id); const p = c && intelPos(s.world, c); if (p) return p; }
   if (m.target.type === 'node') { const n = s.gather?.nodes.find((x) => x.id === m.target.id); const p = n && nodePos(s.world, n); if (p) return p; }
   if (m.target.type === 'dome') { const d = Wd.domeById(s, m.target.id); if (d) return Wd.domePos(d); if (m.guard?.at) return m.guard.at; }
-  if (m.target.type === 'tile') { const t = s.world.tiles.find((x) => x.id === m.target.id); if (t) return tilePos(t); }
+  if (m.target.type === 'tile') { const t = s.world.cells.find((x) => x.id === m.target.id); if (t) return tilePos(t); }
   if (m.target.type === 'monster') {
     const sp = spawnById(s, m.spawn); if (sp) return sp; // stays put even after it is defeated, for the trip home
     const d = (b: MonsterSpawnView) => Math.hypot(b.x - home.x, b.y - home.y);
@@ -892,7 +892,7 @@ function subPlan(s: GameState, m: March, now: number): SubPlan {
   if (enc?.march === m.id) now = Math.min(now, m.arriveAt - 1);
   // A dredging squad counts as 'out' until it lifts anchor: it holds at its berth, bow on the pocket.
   const out = now < (m.target.type === 'node' && m.holdUntil ? m.holdUntil : m.arriveAt);
-  // A rally waits at home until it launches; a gathering fleet holds at its node until its cargo holds are full.
+  // A rally waits at home until it launches; a dredging fleet holds at its pocket until its cargo holds are full.
   const turn = m.recall ? (() => { const k = m.recall.k * m.recall.k * (3 - 2 * m.recall.k); return { x: home.x + (target.x - home.x) * k, y: home.y + (target.y - home.y) * k }; })() : target;
   const [a, b, t0, t1] = out ? [home, target, m.departAt, m.arriveAt] : [turn, home, m.recall?.at ?? m.holdUntil ?? m.arriveAt, m.returnAt];
   const raw = Math.min(1, Math.max(0, (now - t0) / Math.max(1, t1 - t0)));
@@ -1122,7 +1122,7 @@ function drawSnow(vp: HTMLElement, tSec: number) {
 let enc: { march: string; hold?: { x: number; y: number } } | null = null;
 export const encounterActive = () => !!enc;
 
-export interface EncounterInfo { won: boolean; dealt: number; taken: number; /** Pocket contests: who holds the pocket, for the banner. */ label?: string }
+export interface EncounterInfo { won: boolean; dealt: number; taken: number; /** Pocket contests: who holds the pocket, for the herald. */ label?: string }
 /**
  * Before the battle scene opens: pan the camera onto the fleet and its monster, then play the first exchange right
  * on the Trench Map. Torpedoes with glowing wakes cross the gap and burst on the hide, the monster lunges back and its
@@ -1407,7 +1407,7 @@ function ringsSvg(size: number): string {
 
 /**
  * The Sunken Citadel: the oversized fortress at (150, 150), its central square venting a plasma vortex, with a
- * banner that always shows who holds it, the reigning Lord Abyss and the Battle Of The Abyss clock.
+ * herald that always shows who holds it, the reigning Lord Abyss and the Battle Of The Abyss clock.
  */
 function citadelObj(s: GameState, t: Tile, o: SeaMapOpts, at: string, info: string, pin: (img: string, x: number, y: number, body: string) => string): string {
   const st = citadelStatus(s), w = st.window, art = ART.citadel!;
@@ -1446,7 +1446,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const rogueTags = new Set(pvpTargets(s).filter((x) => Wd.isRogue(s, x.name)).map((x) => `[${x.covenant}]`));
   const predChip = (title: string) => `<span class="sea-pred" title="${title}">${predatorIcon}<b>${title}</b></span>`;
   const predPin = `<i class="pin-pred">${predatorIcon}Rogue</i>`;
-  const locations = w.tiles.filter((t) => ART[t.kind]).map((t) => {
+  const locations = w.cells.filter((t) => ART[t.kind]).map((t) => {
     const art = ART[t.kind]!, p = tilePos(t);
     if (t.kind === 'citadel') return { y: p.y, html: citadelObj(s, t, o, at(p.x, p.y, CITADEL_NAME), info('city', 'Citadel', CITADEL_NAME, t.level), pin) };
     // The reigning Lord Abyss wears the crown on their dome's nameplate: yours, or the winning Covenant's stronghold.

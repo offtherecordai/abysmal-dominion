@@ -54,8 +54,8 @@ export function artThumb(plotId: string): string | null {
 
 /** Painted isometric sprite for each building (public/sprites/buildings). */
 const BUILDING_ART: Partial<Record<BuildingId, string>> = {
-  hall: 'sonar_spire', archive: 'research_lab', dome: 'trench_medbay', barracks: 'submarine_drydock', foundry: 'torpedo_foundry',
-  subdock: 'torpedo_foundry', vault: 'supply_vault', kelpfarm: 'kelp_farm', ventrig: 'gas_extractor', quarry: 'ore_crusher',
+  hall: 'sonar_spire', archive: 'research_lab', dome: 'trench_medbay', barracks: 'submarine_drydock', smeltery: 'torpedo_works',
+  subdock: 'torpedo_works', vault: 'supply_vault', kelpfarm: 'kelp_farm', ventrig: 'gas_extractor', quarry: 'ore_crusher',
   exchanger: 'thermal_exchanger',
 };
 /** URL of a building's painted sprite, or null for buildings that exist only in the chamber painting. */

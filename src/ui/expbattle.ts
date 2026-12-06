@@ -64,7 +64,7 @@ function tinted(cut: HTMLCanvasElement, color: string): HTMLCanvasElement {
   return t;
 }
 import { CLASS_COLOR, RARITY_COLOR, TROOP_ART, heroShort } from './art';
-import { rewardTiles } from './common';
+import { rewardCells } from './common';
 import { esc, sprite } from './html';
 
 /** What the game decided, and what the result panel shows. */
@@ -83,8 +83,8 @@ export interface BattleOutcome {
 export interface ExpBattleOpts {
   battle: ExpBattle;
   head: { label: string; name: string; hue: number; seed: number; /** Depth and pressure readout (Sub-Level Push). */ depth?: string };
-  /** The banner over a won fight (default VICTORY). */
-  winBanner?: string;
+  /** The herald over a won fight (default VICTORY). */
+  winHerald?: string;
   /** Score attack: a live damage counter, and the timer is the goal. */
   score?: boolean;
   /** Skip is offered once the squad has 125% of the recommended power (and always in a score attack). */
@@ -138,7 +138,7 @@ export function openExpBattle(o: ExpBattleOpts) {
     <div class="xb-top"><div class="xb-title"><b>${esc(st.label)}</b><span>${esc(st.name)}${st.depth ? ` · ${esc(st.depth)}` : ''}</span></div>${o.score ? '<b class="xb-score">0</b>' : ''}<b class="xb-timer">1:30</b>
       <div class="xb-ctrl"><button data-xb="speed" aria-label="Battle speed">${speed}x</button><button data-xb="auto" class="${auto ? 'on' : ''}">${auto ? 'Auto' : 'Manual'}</button>
         ${o.canSkip ? '<button data-xb="skip">Skip ⏭</button>' : ''}<button data-xb="exit" aria-label="Retreat">✕</button></div></div>
-    <div class="xb-banner" aria-live="polite"></div>
+    <div class="xb-herald" aria-live="polite"></div>
     <div class="xb-heroes">${allies.map((u) => {
       const h = HERO_BY_ID[u.id];
       return `<button class="xb-h" data-xb="ult" data-v="${u.i}" style="--rc:${h ? RARITY_COLOR[h.rarity] : '#38d6ff'}"><span class="xb-hring"><img src="${sprite(u.sprite)}" alt="" draggable="false"></span><small>${esc(heroShort(u.id))}</small><em>${esc(u.ult?.name ?? '')}</em></button>`;
@@ -190,8 +190,8 @@ export function openExpBattle(o: ExpBattleOpts) {
   const motes = Array.from({ length: 46 }, (_, i) => ({ x: (i * 97) % 100 / 100, y: (i * 61) % 100 / 100, s: 0.4 + ((i * 37) % 10) / 10, p: i }));
   const center = (i: number): [number, number] => { const v = vis[i]; return [v.x, v.y]; };
   const float = (i: number, text: string, color: string, size = 15) => { const [x, y] = center(i); floats.push({ x: x + (Math.random() - 0.5) * vis[i].r, y: y - vis[i].r * 0.6, text, color, size, t0: vt }); };
-  const banner = (text: string, cls = '') => {
-    const el = $<HTMLDivElement>('.xb-banner');
+  const herald = (text: string, cls = '') => {
+    const el = $<HTMLDivElement>('.xb-herald');
     const n = document.createElement('div'); n.className = `xb-bn ${cls}`; n.innerHTML = text; el.appendChild(n);
     setTimeout(() => n.remove(), 1500 / speed + 300);
   };
@@ -229,8 +229,8 @@ export function openExpBattle(o: ExpBattleOpts) {
   function ultFx(e: Extract<BattleEvent, { k: 'ult' }>) {
     const u = b.units[e.a], v = vis[e.a], color = ULT_COLOR[e.kind] ?? '#38d6ff';
     rings.push({ x: v.x, y: v.y, t0: vt, dur: 450, r0: v.r, r1: v.r * 1.9, color, w: 4 });
-    if (u.side === 'a') banner(`<b>${esc(heroShort(u.id))}</b> · ${esc(u.ult?.name ?? '')}`, `k-${e.kind}`);
-    else banner(`<b>${esc(u.name)}</b> · ${u.boss === 'boss' ? 'Abyssal Slam' : 'Crushing Sweep'}`, 'foe');
+    if (u.side === 'a') herald(`<b>${esc(heroShort(u.id))}</b> · ${esc(u.ult?.name ?? '')}`, `k-${e.kind}`);
+    else herald(`<b>${esc(u.name)}</b> · ${u.boss === 'boss' ? 'Abyssal Slam' : 'Crushing Sweep'}`, 'foe');
     switch (e.kind) {
       case 'shockwave': for (let k = 0; k < 3; k++) rings.push({ x: v.x, y: v.y, t0: vt + k * 110, dur: 700, r0: v.r, r1: W * 0.75, color, w: 3 - k * 0.6 }); break;
       case 'slam': shakeAt = vt; shakeMag = u.boss === 'boss' ? 9 : 5; for (let k = 0; k < 2; k++) rings.push({ x: v.x, y: v.y, t0: vt + k * 140, dur: 650, r0: v.r, r1: W * 0.7, color, w: 4 }); break;
@@ -449,7 +449,7 @@ export function openExpBattle(o: ExpBattleOpts) {
     if (ended) return;
     ended = true;
     const localWon = b.won;
-    banner(o.score ? `${fmtNum(Math.round(b.dealt))} DAMAGE` : localWon ? (o.winBanner ?? 'VICTORY') : b.timeout ? 'OUT OF AIR' : 'THE SQUAD FELL BACK', localWon ? 'win' : 'loss');
+    herald(o.score ? `${fmtNum(Math.round(b.dealt))} DAMAGE` : localWon ? (o.winHerald ?? 'VICTORY') : b.timeout ? 'OUT OF AIR' : 'THE SQUAD FELL BACK', localWon ? 'win' : 'loss');
     const res = $<HTMLDivElement>('.xb-result');
     setTimeout(() => {
       if (closed) return;
@@ -475,7 +475,7 @@ export function openExpBattle(o: ExpBattleOpts) {
       <h2>${esc(r.title ?? (won ? 'Victory' : 'Defeat'))}</h2><p class="xb-sub">${esc(st.label)} · ${esc(st.name)}${st.depth ? ` · ${esc(st.depth)}` : ''}</p>
       ${lines.map((l) => `<p class="meta">${esc(l)}</p>`).join('')}
       ${!o.score && won !== localWon ? '<p class="meta">The server\'s replay decided this result.</p>' : ''}
-      ${r.grants?.length ? `<div class="meta">${esc(r.grantsLabel ?? 'Rewards')}</div>${rewardTiles(r.grants)}` : ''}
+      ${r.grants?.length ? `<div class="meta">${esc(r.grantsLabel ?? 'Rewards')}</div>${rewardCells(r.grants)}` : ''}
       ${r.hint ? `<div class="xb-hint"><b>Upgrade your squad</b><p class="meta">This one has held twice. Grow stronger: nothing is ever locked.</p>
         <div class="xb-acts"><button class="btn sm" data-xb="go" data-act="tab" data-v="heroes">Level heroes &amp; gear</button><button class="btn sm ghost" data-xb="go" data-act="xpanel" data-v="skills">Sortie Skills</button><button class="btn sm ghost" data-xb="go" data-act="xstrike" data-v="">Trench Strike Bundle</button></div></div>` : ''}
       <div class="xb-acts"><button class="btn ghost" data-xb="close">${back}</button>${retry}${r.next ? `<button class="btn glow" data-xb="next">${esc(r.next)}</button>` : ''}</div></div>`;

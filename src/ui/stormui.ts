@@ -8,7 +8,7 @@ import { monsterArt, surgeAura } from './art';
 import { chips } from './common';
 import { esc, itemIcon, priceHtml, sprite } from './html';
 
-/** HH:MM (or MM:SS inside the last hour), the format the storm banner counts down in. */
+/** HH:MM (or MM:SS inside the last hour), the format the storm herald counts down in. */
 export function stormClock(ms: number): string {
   const sec = Math.max(0, Math.floor(ms / 1000)), p = (n: number) => String(n).padStart(2, '0');
   return sec >= 3600 ? `${p(Math.floor(sec / 3600))}:${p(Math.floor((sec % 3600) / 60))}` : `${p(Math.floor(sec / 60))}:${p(sec % 60)}`;

@@ -6,7 +6,7 @@
 import * as Dr from '../core/systems/trenchDirective';
 import { dayIndex, type GameState } from '../core/state';
 import { fmtNum, fmtTime } from '../core/format';
-import { rewardTiles } from './common';
+import { rewardCells } from './common';
 import { esc } from './html';
 import { sysHead } from './surgeui';
 
@@ -24,7 +24,7 @@ function today(s: GameState): string {
   const top = pods[2], pct = Math.min(100, (d.today / top) * 100);
   const podRow = pods.map((need, t) => {
     const got = d.pods.includes(t), can = !got && d.today >= need;
-    return `<div class="dr-pod${got ? ' got' : can ? ' ready' : ''}"><b>Supply Pod ${['I', 'II', 'III'][t]}</b><small>${fmtNum(need)} pts</small>${rewardTiles(Dr.podReward(ph, t))}
+    return `<div class="dr-pod${got ? ' got' : can ? ' ready' : ''}"><b>Supply Pod ${['I', 'II', 'III'][t]}</b><small>${fmtNum(need)} pts</small>${rewardCells(Dr.podReward(ph, t))}
       ${got ? '<span class="meta">Claimed</span>' : `<button class="btn sm${can ? ' glow' : ''}" data-act="dirpod" data-v="${t}" ${can ? '' : 'disabled'}>Claim</button>`}</div>`;
   }).join('');
   const ways = Dr.POINTS[ph].map(([what, pts]) => `<li><span>${esc(what)}</span><b>+${pts}</b></li>`).join('');
@@ -43,7 +43,7 @@ function rows(list: { rank: number; name: string; score: number; you: boolean; t
 function daily(s: GameState, du: DirectiveUi, online: boolean): string {
   const list = online ? du.board?.day ?? [] : Dr.offlineBoard(s).slice(0, 100);
   const you = online ? du.board?.you.day ?? 0 : Dr.offlineBoard(s).find((r) => r.you)?.rank ?? 0;
-  const pay = Dr.DAILY_PAYOUT.map(([max, g], i) => `<div class="dr-pay"><b>${i === 0 ? '#1' : `#${(Dr.DAILY_PAYOUT[i - 1][0] as number) + 1}-${max}`}</b>${rewardTiles(g)}</div>`).join('');
+  const pay = Dr.DAILY_PAYOUT.map(([max, g], i) => `<div class="dr-pay"><b>${i === 0 ? '#1' : `#${(Dr.DAILY_PAYOUT[i - 1][0] as number) + 1}-${max}`}</b>${rewardCells(g)}</div>`).join('');
   return `<div class="fe-card"><div class="row"><b>Daily Top-100 Sector board</b><span class="meta">${you ? `You: #${you}` : 'Unranked'}</span></div><p class="meta">Resets at 00:00 UTC; payouts arrive by mail.</p></div>
     ${rows(list.slice(0, 100), online && !du.board ? 'Loading the board…' : 'Nobody has scored yet today.')}
     <h3 class="fe-h">Daily payouts</h3>${pay}`;
@@ -59,7 +59,7 @@ function cycle(s: GameState, du: DirectiveUi, online: boolean): string {
       <p class="meta">Top finishers earn Apex BioTags and Abyssal Pearls; the top ten wear the Directive Vanguard frame.</p></div>
     <h3 class="fe-h">Individual</h3>${indiv}${online ? `<h3 class="fe-h">Covenant</h3>${covs}` : ''}
     <h3 class="fe-h">End-of-Directive rewards</h3>
-    <div class="dr-pay"><b>#1</b>${rewardTiles(Dr.cyclePayout(c, 1, 1))}</div><div class="dr-pay"><b>#4-10</b>${rewardTiles(Dr.cyclePayout(c, 5, 1))}</div><div class="dr-pay"><b>#11-100</b>${rewardTiles(Dr.cyclePayout(c, 50, 1))}</div>
+    <div class="dr-pay"><b>#1</b>${rewardCells(Dr.cyclePayout(c, 1, 1))}</div><div class="dr-pay"><b>#4-10</b>${rewardCells(Dr.cyclePayout(c, 5, 1))}</div><div class="dr-pay"><b>#11-100</b>${rewardCells(Dr.cyclePayout(c, 50, 1))}</div>
     ${Dr.directive(s).history.length ? `<h3 class="fe-h">Past Directives</h3>${Dr.directive(s).history.map((h) => `<p class="meta">Directive ${h.cycle}: ${fmtNum(h.total)} pts${h.rank ? ` · #${h.rank}` : ''}</p>`).join('')}` : ''}`;
 }
 

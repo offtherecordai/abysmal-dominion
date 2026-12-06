@@ -71,7 +71,7 @@ const SPRITES = {
     <ellipse cx="96" cy="182" rx="18" ry="9" fill="#d9d2c0" stroke="#5b5242" stroke-width="2"/><circle cx="96" cy="179" r="5" fill="#fffaf0"/>
     <ellipse cx="162" cy="182" rx="18" ry="9" fill="#d9d2c0" stroke="#5b5242" stroke-width="2"/><circle cx="162" cy="179" r="5" fill="#fffaf0"/>
     <path d="M40,120 L216,120" stroke="#b8862f" stroke-width="4"/><circle cx="72" cy="120" r="6" fill="#ffd27a"/><circle cx="184" cy="120" r="6" fill="#ffd27a"/>`,
-  foundry: `${base(210)}${block(50, 120, 156, 86, 'url(#stone)')}
+  smeltery: `${base(210)}${block(50, 120, 156, 86, 'url(#stone)')}
     <rect x="160" y="40" width="30" height="86" fill="url(#steel)" stroke="#111" stroke-width="3"/><rect x="154" y="34" width="42" height="12" fill="url(#brass)" stroke="#3a2a14" stroke-width="3"/>
     <path d="M70,206 L70,150 Q100,130 130,150 L130,206 Z" fill="#2a1a0e" stroke="url(#brass)" stroke-width="5"/>
     <path d="M78,206 L78,160 Q100,146 122,160 L122,206 Z" fill="url(#core)"/>

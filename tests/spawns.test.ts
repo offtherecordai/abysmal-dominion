@@ -52,9 +52,9 @@ describe('monster population', () => {
     for (const m of liveMonsters(s).filter((x) => x.zone === 'map').slice(0, 25)) defeatSpawn(s, m.id);
     expect(liveMonsters(s).length).toBeGreaterThanOrEqual(MAP_FLOOR);
     advance(s, s.now + RESPAWN_MAX_MS + 1000);
-    // Everything is back, except that in a trench filled close to capacity one big boss may find no gap that keeps
-    // the spacing: it waits (looking again every RETRY_MS) until a monster roams off and leaves room.
-    expect(liveMonsters(s).length).toBeGreaterThanOrEqual(before - 1);
+    // Everything is back, except that in a trench filled close to capacity (fifteen Strata Pockets take room too) a big
+    // boss or two may find no gap that keeps the spacing: they wait (looking again every RETRY_MS) until a monster roams off.
+    expect(liveMonsters(s).length).toBeGreaterThanOrEqual(before - 2);
     expect(s.monsters!.spawns.filter((x) => x.diedAt !== undefined && !x.replaced).every((x) => x.role === 'boss')).toBe(true);
     expect(liveMonsters(s).length).toBeLessThanOrEqual(MAP_CAP);
   });

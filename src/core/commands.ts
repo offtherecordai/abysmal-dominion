@@ -240,7 +240,7 @@ export const COMMANDS: Record<string, Handler> = {
     const t = oneOf(a, 0, ['monster', 'beast', 'tile'] as const), type = t === 'beast' ? 'monster' : t;
     // A monster on the map is sent as "<monster>:<spawn>" (older clients send just the monster id).
     const [id, spawn] = type === 'monster' ? str(a, 1).split(':') : [str(a, 1)];
-    // Trench Krakens are rallied (5-minute gathering window, Goliath required).
+    // Trench Krakens are rallied (5-minute muster window, Goliath required).
     if (type === 'monster' && SEA_MONSTERS.find((m) => m.id === id)?.rally) return res(C.startRally(s, { type: 'monster', id }, squad(a, 2), heroes(s, a, 3), spawn));
     // a[4]: a veiled commander's go-ahead to shatter the Ghost Veil (only a march on The Sunken Citadel or a rival dome asks for it).
     return res(A.sendMarch(s, { type, id }, squad(a, 2), heroes(s, a, 3), spawn, a[4] === true));

@@ -1,6 +1,6 @@
 /** The four core resources plus the premium currency. */
-export type ResourceId = 'obsidian' | 'ventgas' | 'rations' | 'orichalcum';
-export const RESOURCE_IDS: readonly ResourceId[] = ['obsidian', 'ventgas', 'rations', 'orichalcum'];
+export type ResourceId = 'obsidian' | 'ventgas' | 'rations' | 'orichalcum' | 'isotope';
+export const RESOURCE_IDS: readonly ResourceId[] = ['obsidian', 'ventgas', 'rations', 'orichalcum', 'isotope'];
 
 export interface ResourceDef {
   id: ResourceId;
@@ -27,6 +27,10 @@ export const RESOURCES: Record<ResourceId, ResourceDef> = {
     id: 'orichalcum', name: 'Abyssal Alloy', short: 'ALLOY', color: '#c9d6e3',
     blurb: 'Relic-grade alloy smelted from ruin salvage. Gates high-tier upgrades, research and hero gear.',
   },
+  isotope: {
+    id: 'isotope', name: 'Abyssal Isotope', short: 'ISO', color: '#a78bfa',
+    blurb: 'Radiant isotope ore that only Isotope Strata Pockets yield. Covenants pool it with Alloy to raise Abyssal Bastions and Sonar Pylons.',
+  },
 };
 
 /** Premium currency granted only by store purchases / rewards. */
@@ -35,4 +39,4 @@ export const PREMIUM = { id: 'tidecrystals', name: 'Crystals' } as const;
 export type ResourceBag = Partial<Record<ResourceId, number>>;
 export type FullResourceBag = Record<ResourceId, number>;
 
-export const emptyBag = (): FullResourceBag => ({ obsidian: 0, ventgas: 0, rations: 0, orichalcum: 0 });
+export const emptyBag = (): FullResourceBag => ({ obsidian: 0, ventgas: 0, rations: 0, orichalcum: 0, isotope: 0 });

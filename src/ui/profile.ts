@@ -3,7 +3,7 @@
  * anti-bully rules: guarded domes, Abyssal Predators, Guard Fleets and strikes.
  *
  *  - `nameplateHtml`: the `[TAG] Dome Name` plate in the commander's Badge Frame. The Trench Map pin, the profile
- *    banner, the Ghost Veil menu and combat reports all draw the same plate.
+ *    herald, the Ghost Veil menu and combat reports all draw the same plate.
  *  - `profileModal`: the Commander Profile (tap the Power badge, or Customize on your dome's card).
  *  - `enforcerModal` / `enforcerKeyModal`: owner tools. Drawn only when utils/devEnforcer.ts says so.
  */

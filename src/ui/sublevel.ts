@@ -24,7 +24,7 @@ import { heroPower, isRecruited } from '../core/heroes';
 import type { GameState } from '../core/state';
 import type { Grant } from '../monetization/catalog';
 import { CLASS_COLOR, RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
-import { chips, rewardTiles, tutClass } from './common';
+import { chips, rewardCells, tutClass } from './common';
 import { CRY, esc, sprite } from './html';
 import type { UiState } from './types';
 import { crucibleScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScreen, type OpsMode, type OpsUi } from './trenchops';
@@ -298,5 +298,5 @@ export function squadModal(s: GameState, draft: string[], pick: number | null, g
 
 /** Reward pop-up after a claim, a Fast Salvage or a forge. */
 export function rewardModal(title: string, grants: Grant[], note = ''): string {
-  return `<div class="xw"><i class="xw-burst" aria-hidden="true"></i><h2>${esc(title)}</h2>${grants.length ? rewardTiles(grants) : '<p class="meta">Nothing yet.</p>'}${note ? `<p class="meta">${esc(note)}</p>` : ''}<button class="btn big mt glow" data-act="closemodal">Collect</button></div>`;
+  return `<div class="xw"><i class="xw-burst" aria-hidden="true"></i><h2>${esc(title)}</h2>${grants.length ? rewardCells(grants) : '<p class="meta">Nothing yet.</p>'}${note ? `<p class="meta">${esc(note)}</p>` : ''}<button class="btn big mt glow" data-act="closemodal">Collect</button></div>`;
 }

@@ -47,7 +47,7 @@ describe('placement rules (shared by the client preview and the server)', () => 
   it('refuses every dome, vent and outpost, resource node and live sea monster', () => {
     const s = game(), home = homeTile(s.world);
     const blockedAt = (x: number, y: number) => { const c = toCoord(x, y); return landingCheck(s, c.X, c.Y); };
-    for (const t of s.world.tiles.filter((x) => x !== home && ['rival', 'vent', 'ruin'].includes(x.kind)).slice(0, 12)) { const p = tilePos(t); expect(blockedAt(p.x, p.y).ok, t.name).toBe(false); }
+    for (const t of s.world.cells.filter((x) => x !== home && ['rival', 'vent', 'ruin'].includes(x.kind)).slice(0, 12)) { const p = tilePos(t); expect(blockedAt(p.x, p.y).ok, t.name).toBe(false); }
     for (const n of (s.gather?.nodes ?? []).slice(0, 12)) { const p = nodePos(s.world, n)!; expect(blockedAt(p.x, p.y).ok, n.id).toBe(false); }
     const ms = liveMonsters(s); expect(ms.length).toBeGreaterThan(20);
     for (const m of ms.slice(0, 20)) expect(blockedAt(m.x, m.y).ok, m.def).toBe(false);
@@ -137,7 +137,7 @@ describe('Random Teleport', () => {
       expect(to).not.toEqual(from); expect({ X: r.X, Y: r.Y }).toEqual(to); expect(teleportCount(s, 'random')).toBe(1); expect(s.crystals).toBe(crystals);
       const p = fromCoord(to.X, to.Y);
       expect(inDeadZone(p.x, p.y)).toBe(false); expect(centerDist(p.x, p.y)).toBeGreaterThan(R_CITADEL_CORE); expect(footprintOverAbyss(to.X, to.Y)).toBe(false);
-      for (const t of s.world.tiles.filter((x) => x !== homeTile(s.world) && ['rival', 'vent', 'ruin'].includes(x.kind))) { const q = tilePos(t); expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeGreaterThan(80); }
+      for (const t of s.world.cells.filter((x) => x !== homeTile(s.world) && ['rival', 'vent', 'ruin'].includes(x.kind))) { const q = tilePos(t); expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeGreaterThan(80); }
       for (const d of s.warden.domes) { const q = Wd.domePos(d); expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeGreaterThanOrEqual(DOME_GAP); }
     }
   });
@@ -195,9 +195,10 @@ describe('server: validation, registry and broadcast', () => {
     const reg0 = readRegistry(nk).domes, a = reg0['user-a'], b0 = { ...reg0['user-b'] };
     nk.notifications.length = 0;
     // user-b teleports next to user-a
-    const sA = handleLoad(ctxFor('user-a'), nk, () => T0 + MIN).state;
+    const sA = handleLoad(ctxFor('user-a'), nk, () => T0 + MIN).state, sB = handleLoad(ctxFor('user-b'), nk, () => T0 + MIN).state;
     let dest: { X: number; Y: number } | null = null;
-    for (let d = 20; d < 50 && !dest; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const X = a.X + dx, Y = a.Y + dy; if (landingCheck(sA, X, Y).ok) { dest = { X, Y }; break; } }
+    // A spot clear in both commanders' trenches (each world lays out its own vents and Strata Pockets).
+    for (let d = 20; d < 50 && !dest; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const X = a.X + dx, Y = a.Y + dy; if (landingCheck(sA, X, Y).ok && landingCheck(sB, X, Y).ok) { dest = { X, Y }; break; } }
     let r = act(nk, 'user-b', 'teleport', dest!.X, dest!.Y);
     for (let i = 0; !r.results![0].ok && i < 20; i++) { dest = { X: dest!.X + 3, Y: dest!.Y + 2 }; r = act(nk, 'user-b', 'teleport', dest.X, dest.Y); }
     expect(r.results![0].ok, r.results![0].reason).toBe(true);

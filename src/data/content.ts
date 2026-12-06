@@ -106,7 +106,7 @@ export const LOGIN_REWARDS: Grant[][] = [
 ];
 
 // ---------------- Chapter quests ----------------
-export type StatKey = 'troopsTrained' | 'monstersKilled' | 'recruits' | 'buildsCompleted' | 'researchCompleted' | 'rallies' | 'tilesCaptured' | 'crucibleWins' | 'bountiesDone' | 'staminaSpent' | 'helpsRequested' | 'gearUpgrades' | 'raidsWon';
+export type StatKey = 'troopsTrained' | 'monstersKilled' | 'recruits' | 'buildsCompleted' | 'researchCompleted' | 'rallies' | 'cellsCaptured' | 'crucibleWins' | 'bountiesDone' | 'staminaSpent' | 'helpsRequested' | 'gearUpgrades' | 'raidsWon';
 export type QuestGoal =
   | { kind: 'magmacore'; level: number } | { kind: 'building'; building: string; level: number } | { kind: 'stat'; stat: StatKey; count: number }
   | { kind: 'stage'; stage: number } | { kind: 'heroStars'; stars: number } | { kind: 'power'; power: number };
@@ -124,7 +124,7 @@ export const CHAPTERS: ChapterDef[] = [
   ] },
   { n: 2, lore: 'Feral things stir in the trench, drawn by the glow. The dome must hold.', title: 'Holding the Line', chest: [{ type: 'crystals', amount: 300 }, { type: 'goldKeys', amount: 1 }, { type: 'acceleratorMinutes', amount: 120 }], quests: [
     q('c2a', 'Upgrade the Magma Core to Lv 5', { kind: 'magmacore', level: 5 }, [{ type: 'acceleratorMinutes', amount: 60 }]),
-    q('c2b', 'Build an Abyssal Alloy Foundry', { kind: 'building', building: 'foundry', level: 1 }, [{ type: 'resources', bag: { orichalcum: 400 } }]),
+    q('c2b', 'Build an Abyssal Alloy Smeltery', { kind: 'building', building: 'smeltery', level: 1 }, [{ type: 'resources', bag: { orichalcum: 400 } }]),
     q('c2c', 'Defeat 3 Leviathans', { kind: 'stat', stat: 'monstersKilled', count: 3 }, [{ type: 'stamina', amount: 30 }]),
     q('c2d', 'Clear Sub-Level stage 5 (boss)', { kind: 'stage', stage: 5 }, [{ type: 'crystals', amount: 80 }]),
     q('c2e', 'Request Covenant Help 2 times', { kind: 'stat', stat: 'helpsRequested', count: 2 }, [{ type: 'acceleratorMinutes', amount: 30 }]),
@@ -147,9 +147,9 @@ export const CHAPTERS: ChapterDef[] = [
     q('c5a', 'Win 3 raids against rival commanders', { kind: 'stat', stat: 'raidsWon', count: 3 }, [{ type: 'acceleratorMinutes', amount: 240 }]),
     q('c5b', 'Upgrade the Pressure Vault to Lv 8', { kind: 'building', building: 'vault', level: 8 }, [{ type: 'resources', bag: { obsidian: 20000 } }]),
     q('c5c', 'Upgrade the Magma Core to Lv 13', { kind: 'magmacore', level: 13 }, [{ type: 'acceleratorMinutes', amount: 480 }]),
-    q('c5d', 'Capture 2 vents or ruins', { kind: 'stat', stat: 'tilesCaptured', count: 2 }, [{ type: 'relicEssence', amount: 40 }]),
+    q('c5d', 'Capture 2 vents or ruins', { kind: 'stat', stat: 'cellsCaptured', count: 2 }, [{ type: 'relicEssence', amount: 40 }]),
   ] },
-  { n: 6, lore: 'The Covenant Sonar Hall hums. Brass Tide is no longer a crew; it is a banner.', title: 'Banner of the Tide', chest: [{ type: 'crystals', amount: 1200 }, { type: 'goldKeys', amount: 3 }], quests: [
+  { n: 6, lore: 'The Covenant Sonar Hall hums. Brass Tide is no longer a crew; it is a fleet.', title: 'Crest of the Tide', chest: [{ type: 'crystals', amount: 1200 }, { type: 'goldKeys', amount: 3 }], quests: [
     q('c6a', 'Build the Covenant Sonar Hall to Lv 5', { kind: 'building', building: 'hall', level: 5 }, [{ type: 'acceleratorMinutes', amount: 480 }]),
     q('c6b', 'Join 5 Trench Kraken rallies', { kind: 'stat', stat: 'rallies', count: 5 }, [{ type: 'relicEssence', amount: 60 }]),
     q('c6c', 'Request Covenant Help 20 times', { kind: 'stat', stat: 'helpsRequested', count: 20 }, [{ type: 'acceleratorMinutes', amount: 240 }]),
@@ -169,7 +169,7 @@ export const CHAPTERS: ChapterDef[] = [
   ] },
   { n: 9, lore: 'The trench bows to the light of your crown. Only The Sunken Citadel remains unclaimed.', title: 'Sovereign Light', chest: [{ type: 'crystals', amount: 2500 }, { type: 'goldKeys', amount: 6 }], quests: [
     q('c9a', 'Upgrade the Magma Core to Lv 21 (Dome Tier 5)', { kind: 'magmacore', level: 21 }, [{ type: 'acceleratorMinutes', amount: 1440 }]),
-    q('c9b', 'Capture 6 vents or ruins', { kind: 'stat', stat: 'tilesCaptured', count: 6 }, [{ type: 'relicEssence', amount: 150 }]),
+    q('c9b', 'Capture 6 vents or ruins', { kind: 'stat', stat: 'cellsCaptured', count: 6 }, [{ type: 'relicEssence', amount: 150 }]),
     q('c9c', 'Clear Sub-Level stage 60', { kind: 'stage', stage: 60 }, [{ type: 'goldKeys', amount: 3 }]),
   ] },
   { n: 10, lore: 'Beneath The Sunken Citadel the first Magma Core still burns. Whoever holds it holds the trench.', title: 'The First Flame', chest: [{ type: 'crystals', amount: 5000 }, { type: 'goldKeys', amount: 10 }], quests: [

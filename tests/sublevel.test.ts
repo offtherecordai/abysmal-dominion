@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNED, rot13 } from './banned';
+import { BANNED, BANNED_WORDS, rot13 } from './banned';
 import { newGame, type GameState } from '../src/core/state';
 import { runCommand } from '../src/core/commands';
 import * as X from '../src/core/sublevel';
@@ -262,6 +262,7 @@ describe('copy', () => {
     for (const f of files) {
       const t = readFileSync(f, 'utf8').toLowerCase();
       for (const w of BANNED) expect(t.includes(w), `${f}: banned word`).toBe(false);
+      for (const w of BANNED_WORDS) expect(w.test(t), `${f}: banned word`).toBe(false);
     }
   });
 });

@@ -3,12 +3,12 @@
  * Sub-Level strata and Distress Beacon ambushes), driven by the battle report the game core already resolved.
  *
  * It lives in its own layer on <body>, outside the app's render cycle, so the animation never restarts when the
- * game re-renders underneath. One battle clock drives everything (projectiles, numbers, banners), so 1x / 2x
+ * game re-renders underneath. One battle clock drives everything (torpedoes, numbers, heralds), so 1x / 2x
  * and Skip apply instantly and consistently. Strictly cool colours: cyan, emerald and violet on cobalt.
  *
  * The crucible itself (seabed, caustic light, particles) is in ./crucible: a painted backdrop when one has been added at
  * public/images/battle_crucible_bg.png, else a seabed drawn on a canvas. Torpedo wakes, muzzle flashes and shockwaves are
- * particles on a second canvas; numbers, banners and hero call-outs stay crisp DOM text above them.
+ * particles on a second canvas; numbers, heralds and hero call-outs stay crisp DOM text above them.
  *
  * Modes (pacing, layout and effects differ):
  *  - SOLO HUNT: one Leviathan. The fleet glides in, trades at least five volleys, and the beast goes down (or slips
@@ -174,7 +174,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
           <span class="bt-bar"><i class="bt-fill"></i><i class="bt-lag"></i>${mode === 'boss' ? '<i class="bt-ph p1"></i><i class="bt-ph p2"></i>' : ''}</span><b class="bt-num"></b></div>
       </div>
     </div>
-    <div class="bt-stage">${ghosts}${fleet}${foe}<canvas class="bt-fxc" aria-hidden="true"></canvas><div class="bt-fx"></div><div class="bt-banner"></div><div class="bt-burst"></div></div>
+    <div class="bt-stage">${ghosts}${fleet}${foe}<canvas class="bt-fxc" aria-hidden="true"></canvas><div class="bt-fx"></div><div class="bt-herald"></div><div class="bt-burst"></div></div>
     <div class="bt-result" hidden></div>`;
   document.body.appendChild(root);
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => root.querySelector<T>(q)!;
@@ -245,9 +245,9 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   }
   function shake(target: HTMLElement, cls = 'bt-shake') { target.classList.remove(cls); void target.offsetWidth; target.classList.add(cls); }
   function recoil(u: HTMLElement, dir: number) { anim(220, (k) => { u.style.translate = `${Math.sin(k * Math.PI) * -7 * dir}px 0`; }, () => { u.style.translate = ''; }); }
-  function banner(text: string, cls = '') {
-    const bn = $('.bt-banner'); bn.textContent = text; bn.className = `bt-banner on ${cls}`;
-    anim(1100, () => {}, () => { bn.className = 'bt-banner'; });
+  function herald(text: string, cls = '') {
+    const bn = $('.bt-herald'); bn.textContent = text; bn.className = `bt-herald on ${cls}`;
+    anim(1100, () => {}, () => { bn.className = 'bt-herald'; });
   }
   function burstCallout(text: string) {
     const bx = $('.bt-burst'); const s = document.createElement('span'); s.textContent = text; bx.appendChild(s);
@@ -282,7 +282,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
       if (!shieldBroken && frac <= 1 - SHIELD) {
         shieldBroken = true; root.querySelector('.bt-dome')?.classList.add('breached');
         if (!quiet) {
-          banner(outpost ? 'Defences down' : 'Barrier breached', 'violet');           const dm = root.querySelector('.bt-dome');
+          herald(outpost ? 'Defences down' : 'Barrier breached', 'violet');           const dm = root.querySelector('.bt-dome');
           if (dm) { const p = pos(dm); pfx.ring(p.x, p.y, '#a5f3fc', p.w * 0.42, p.w * 0.98, 720, { w: 4 }); pfx.ring(p.x, p.y, '#a78bfa', p.w * 0.3, p.w * 0.86, 820, { w: 2.4, delay: 90 }); pfx.impact(p.x, p.y - p.h * 0.2, '#67e8f9', 1.5); }
         }
       }
@@ -295,7 +295,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     }
     if (mode === 'boss') {
       const p = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
-      if (p !== phase) { phase = p; root.querySelector('.bt-boss')?.setAttribute('data-phase', String(p)); if (!quiet) { banner(p === 2 ? 'Phase 2 · Abyssal Beam' : 'Phase 3 · Frenzy', 'boss'); } }
+      if (p !== phase) { phase = p; root.querySelector('.bt-boss')?.setAttribute('data-phase', String(p)); if (!quiet) { herald(p === 2 ? 'Phase 2 · Abyssal Beam' : 'Phase 3 · Frenzy', 'boss'); } }
     }
     if (mode === 'beacon') root.querySelectorAll<HTMLElement>('.bt-amb').forEach((a) => {
       const k = Number(a.dataset.k), gone = frac <= (2 - k) / 3 + 0.0001 && frac < 1;
@@ -311,7 +311,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     wave = w;
     root.querySelectorAll<HTMLElement>('.bt-wave').forEach((x) => x.classList.toggle('on', Number(x.dataset.w) === w));
     const l = root.querySelector('.bt-wavelbl'); if (l) l.textContent = `Wave ${w + 1}/${waves}`;
-    if (!quiet) { banner(sc.boss && w === waves - 1 ? `Boss wave · ${sc.name}` : `Wave ${w + 1} / ${waves}`, 'wave'); }
+    if (!quiet) { herald(sc.boss && w === waves - 1 ? `Boss wave · ${sc.name}` : `Wave ${w + 1} / ${waves}`, 'wave'); }
   }
 
   // ---- Volleys per mode ----
@@ -391,7 +391,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     for (let k = 0; k < 3; k++) pfx.ring(p.x, p.y, COL.you, 12, reach, 1500, { w: 1.6, sq: 0.52, a: 0.5, delay: k * 230 });
   });
   at(80, () => {
-    banner(mode === 'boss' ? `${sc.name}` : mode === 'siege' ? (outpost ? 'Assault the outpost' : 'Breach the dome') : mode === 'beacon' ? 'Ambush! Defend the pod' : mode === 'sublevel' ? `Wave 1 / ${waves}` : 'Contact · Weapons free', mode === 'boss' ? 'boss' : '');
+    herald(mode === 'boss' ? `${sc.name}` : mode === 'siege' ? (outpost ? 'Assault the outpost' : 'Breach the dome') : mode === 'beacon' ? 'Ambush! Defend the pod' : mode === 'sublevel' ? `Wave 1 / ${waves}` : 'Contact · Weapons free', mode === 'boss' ? 'boss' : '');
   });
   // A fight settled in one or two rounds still plays at least MIN_BEATS exchanges: each round is split into equal
   // beats, damage and health interpolated across them, so the bars still land exactly on the report's numbers.
@@ -427,14 +427,14 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
         t.classList.add('down');
       }));
       shake(stage, 'bt-quake');
-      if (mode === 'hunt' || mode === 'boss') banner(mode === 'boss' ? 'Boss slain' : `${sc.name} slain`, 'win');
-      else if (mode === 'contest') banner('Rival squad retreats', 'win');
+      if (mode === 'hunt' || mode === 'boss') herald(mode === 'boss' ? 'Boss slain' : `${sc.name} slain`, 'win');
+      else if (mode === 'contest') herald('Rival squad retreats', 'win');
     } else {
       // The beast lands a last blow and the fleet breaks off toward the left edge.
       tgs.forEach((t) => { t.classList.remove('lunge'); void t.offsetWidth; t.classList.add('lunge'); });
       const units = subs(), far = -stage.clientWidth * 0.18;
       anim(900, (k) => { units.forEach((u) => { u.style.translate = `${far * k * k}px 0`; u.style.opacity = `${1 - k * 0.5}`; }); });
-      if (mode === 'hunt' || mode === 'boss' || mode === 'contest') banner(mode === 'contest' ? 'Squad retreating' : 'Fleet breaking off', 'lose');
+      if (mode === 'hunt' || mode === 'boss' || mode === 'contest') herald(mode === 'contest' ? 'Squad retreating' : 'Fleet breaking off', 'lose');
     }
   }
 

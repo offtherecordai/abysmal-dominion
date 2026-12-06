@@ -8,10 +8,10 @@
  *
  * Two levels of detail, both under public/terrain/:
  *   lo<i>_<j>.webp  2 × 2 half-resolution quarters. Always drawn: they are the whole picture on the zoomed-out
- *                   World Map and the placeholder under the sharp tiles while those load.
- *   t<i>_<j>.webp   8 × 8 full-resolution tiles (the reference's own pixel scale). Only the tiles the camera can see,
+ *                   World Map and the placeholder under the sharp cells while those load.
+ *   t<i>_<j>.webp   8 × 8 full-resolution cells (the reference's own pixel scale). Only the cells the camera can see,
  *                   plus a margin, are ever requested; the zoomed-out World Map draws none.
- * Neighbouring tiles overlap by a few pixels, so no hairline shows between them at any zoom.
+ * Neighbouring cells overlap by a few pixels, so no hairline shows between them at any zoom.
  *
  * It is painted into one canvas the size of the view (`.sea-bed`, under the world layer), redrawn whenever the camera
  * moves. As pictures inside the zoomed world layer, the seabed made that layer thousands of pixels across, and a phone
@@ -43,8 +43,8 @@ export const TERRAIN = {
 export const RIM = { reach: 1400, grid: 3000 };
 const url = (name: string) => `${import.meta.env.BASE_URL}terrain/${name}.webp`;
 
-/** Which full-resolution tiles a camera needs: those touching the view, grown by `margin` world units. */
-export function tilesInView(cam: { x: number; y: number; z: number }, vw: number, vh: number, margin = 260): string[] {
+/** Which full-resolution cells a camera needs: those touching the view, grown by `margin` world units. */
+export function cellsInView(cam: { x: number; y: number; z: number }, vw: number, vh: number, margin = 260): string[] {
   if (cam.z < STRAT_Z) return [];
   const u = TERRAIN.unitsPerPixel, w = TERRAIN.tile * u, s = TERRAIN.stride * u;
   const x0 = -cam.x / cam.z - margin - TERRAIN.x0, y0 = -cam.y / cam.z - margin - TERRAIN.y0;
@@ -60,8 +60,8 @@ export const seabedHtml = () => '<canvas class="sea-bed" aria-hidden="true"></ca
 
 /** Canvas pixels per CSS pixel: the painting's own detail is about one pixel per world unit, so 1.5 loses nothing. */
 const RES_CAP = 1.5;
-/** Most sharp tiles kept decoded; past it, those far from the view are let go. */
-const KEEP_TILES = 36;
+/** Most sharp cells kept decoded; past it, those far from the view are let go. */
+const KEEP_CELLS = 36;
 /** Pictures by file name. A load that finishes redraws the canvas. */
 const pics = new Map<string, HTMLImageElement>();
 function pic(name: string, src = url(name)): HTMLImageElement | null {
@@ -100,7 +100,7 @@ function requestRedraw() {
   queued = requestAnimationFrame(() => { queued = 0; if (last?.vp.isConnected) drawSeabed(last.vp, last.cam, last.size); });
 }
 
-/** Paint the seabed for this camera: the quarters, the sharp tiles in view, the rim, the overlay and the dark past the grid's edge. */
+/** Paint the seabed for this camera: the quarters, the sharp cells in view, the rim, the overlay and the dark past the grid's edge. */
 export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: number }, size: number) {
   const cv = vp.querySelector<HTMLCanvasElement>('.sea-bed'); if (!cv) return;
   last = { vp, cam: { ...cam }, size };
@@ -118,7 +118,7 @@ export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: numb
     const im = pic(`lo${i}_${j}`), w = TERRAIN.loTile * 2 * u;
     if (im) ctx.drawImage(im, X0 + i * TERRAIN.loStride * 2 * u, Y0 + j * TERRAIN.loStride * 2 * u, w, w);
   }
-  const need = tilesInView(cam, vw, vh);
+  const need = cellsInView(cam, vw, vh);
   for (const key of need) {
     const im = pic(key), i = Number(key.slice(1, key.indexOf('_'))), j = Number(key.slice(key.indexOf('_') + 1)), w = TERRAIN.tile * u;
     if (im) ctx.drawImage(im, X0 + i * TERRAIN.stride * u, Y0 + j * TERRAIN.stride * u, w, w);
@@ -133,11 +133,11 @@ export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: numb
   ctx.strokeStyle = '#38bdf877'; ctx.lineWidth = 3; ctx.strokeRect(-1.5, -1.5, size + 3, size + 3);
   if (darkPainter) { ctx.save(); darkPainter(ctx); ctx.restore(); }
   drawHaze(ctx, W, H);
-  // Let go of sharp tiles left far behind, so a long trip across the map never holds more than a screenful or two.
-  const tiles = [...pics.keys()].filter((n) => n.startsWith('t'));
-  if (tiles.length > KEEP_TILES) {
-    const keep = new Set(tilesInView(cam, vw, vh, 1100));
-    for (const n of tiles) if (!keep.has(n)) { const im = pics.get(n)!; im.onload = null; im.src = ''; pics.delete(n); }
+  // Let go of sharp cells left far behind, so a long trip across the map never holds more than a screenful or two.
+  const cells = [...pics.keys()].filter((n) => n.startsWith('t'));
+  if (cells.length > KEEP_CELLS) {
+    const keep = new Set(cellsInView(cam, vw, vh, 1100));
+    for (const n of cells) if (!keep.has(n)) { const im = pics.get(n)!; im.onload = null; im.src = ''; pics.delete(n); }
   }
 }
 

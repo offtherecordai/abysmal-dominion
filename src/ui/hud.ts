@@ -62,7 +62,7 @@ export function hudTop(s: GameState, ui: UiState): string {
   </header>`;
 }
 
-/** Compact alert icons on the right edge of the screen: surges, raids and limited offers (these replace the old stacked banners). */
+/** Compact alert icons on the right edge of the screen: surges, raids and limited offers (these replace the old stacked heralds). */
 export function alertRail(s: GameState, ui: UiState): string {
   const out: string[] = [];
   // The rail floats over the two HUD screens only. On list screens it sat on top of tabs, values and buttons and took their taps.
@@ -197,7 +197,7 @@ export function queuesDrawer(s: GameState, ui: UiState): string {
   if (slots < 2) builds.push(`<div class="slot-locked"><span>🔒 Builder Drone</span><button class="btn sm" data-act="gotostore" data-v="builder">Unlock</button></div>`);
   const rq = s.queues.research ? queueBox(s, s.queues.research, `⚙ ${RESEARCH_BY_ID[s.queues.research.target]?.name ?? 'Project'} → Lv ${s.queues.research.amount}`) : `<div class="slot-empty">Engineering bay idle</div>`;
   const tq = s.queues.train ? queueBox(s, s.queues.train, `⚓ ${s.queues.train.amount}× ${TROOPS[s.queues.train.target as TroopClass]?.name ?? 'troops'}`) : `<div class="slot-empty">Drydock idle</div>`;
-  const hq = s.queues.repair ? queueBox(s, s.queues.repair, `✚ Repairing ${fmtNum(s.queues.repair.amount)} troops`) : `<div class="slot-empty">Medbay idle${squadSize(s.wounded) ? ` · ${fmtNum(squadSize(s.wounded))} damaged` : ''}</div>`;
+  const repairBox = s.queues.repair ? queueBox(s, s.queues.repair, `✚ Repairing ${fmtNum(s.queues.repair.amount)} troops`) : `<div class="slot-empty">Medbay idle${squadSize(s.wounded) ? ` · ${fmtNum(squadSize(s.wounded))} damaged` : ''}</div>`;
   const marches = s.marches.map((m) => {
     const name = marchLabel(s, m);
     const waiting = s.now < m.departAt, out = s.now < m.arriveAt, holding = !out && m.holdUntil != null && s.now < m.holdUntil;
@@ -213,7 +213,7 @@ export function queuesDrawer(s: GameState, ui: UiState): string {
       <section><h4>Builders ${s.queues.build.length}/${slots}</h4>${builds.join('')}</section>
       <section><h4>Trench Engineering</h4>${rq}</section>
       <section><h4>Submarine Drydock</h4>${tq}</section>
-      <section><h4>Trench Medbay</h4>${hq}</section>
+      <section><h4>Trench Medbay</h4>${repairBox}</section>
       <section><h4>Marches</h4>${marches}</section>
       <section><h4>Dispatches</h4><div class="log">${s.log.slice(0, 12).map((l) => `<div>${withItemIcons(linkCoords(l.text))}</div>`).join('')}</div></section>
     </div>

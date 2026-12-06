@@ -65,14 +65,14 @@ export function grantTier(g: Grant): TileTier {
     default: return 'common';
   }
 }
-/** Animated reward tiles: one tile per item (a resource bag splits into its resources), staggered in, rarity-bordered. */
-export const rewardTiles = (gs: Grant[]) => {
+/** Animated reward cells: one tile per item (a resource bag splits into its resources), staggered in, rarity-bordered. */
+export const rewardCells = (gs: Grant[]) => {
   const parts: { label: string; tier: TileTier }[] = [];
   for (const g of gs) {
     if (g.type === 'resources') for (const r of RESOURCE_IDS) { if (g.bag[r]) parts.push({ label: `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`, tier: 'common' }); }
     else parts.push({ label: grantLabel(g), tier: grantTier(g) });
   }
-  return `<div class="rtiles">${parts.map((p, i) => {
+  return `<div class="rcells">${parts.map((p, i) => {
     // A leading count becomes the tile's big number (an icon in front of it is kept with the label).
     const m = /^((?:<[^>]+>|[^\w<\s])*)\s*([\d.,]+[KMB]?×?)\s+(.+)$/u.exec(p.label);
     const big = m ? m[2] : '', rest = m ? `${m[1]}${m[1] ? ' ' : ''}${m[3]}` : p.label;

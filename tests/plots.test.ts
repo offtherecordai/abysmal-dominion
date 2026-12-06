@@ -17,14 +17,14 @@ describe('Dominion plot layout', () => {
     for (const id of kept) if (!s.plots[id].building) s.plots[id] = { building: 'quarry', level: 2 };
     s.plots.o9 = { building: null, level: 0 }; // one free slot
     const legacy = s.plots as Record<string, { building: string | null; level: number }>;
-    legacy.o14 = { building: 'foundry', level: 4 };
+    legacy.o14 = { building: 'smeltery', level: 4 };
     legacy.o15 = { building: 'kelpfarm', level: 3 };
-    s.queues.build.push({ id: 'q1', kind: 'build', target: 'o14', building: 'foundry', amount: 5, startAt: 0, endAt: 1e12 });
+    s.queues.build.push({ id: 'q1', kind: 'build', target: 'o14', building: 'smeltery', amount: 5, startAt: 0, endAt: 1e12 });
     const before = s.resources.obsidian;
     const m = deserialize(serialize(s))!;
     expect(m.plots.o14).toBeUndefined();
     expect(m.plots.o15).toBeUndefined();
-    expect(m.plots.o9).toEqual({ building: 'foundry', level: 4 });
+    expect(m.plots.o9).toEqual({ building: 'smeltery', level: 4 });
     expect(m.queues.build[0].target).toBe('o9');
     expect(m.resources.obsidian).toBeGreaterThan(before); // the kelp farm had nowhere to go
     expect(Object.keys(m.plots).sort()).toEqual(PLOTS.map((p) => p.id).sort());

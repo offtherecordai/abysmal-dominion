@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import meta from '../public/terrain/terrain.json';
-import { TERRAIN, seabedHtml, tilesInView } from '../src/ui/terrain';
+import { TERRAIN, seabedHtml, cellsInView } from '../src/ui/terrain';
 import { fromCoord, tilePos, worldSize } from '../src/core/mapgeo';
 import { createWorld, homeTile } from '../src/core/world';
 import { newGame } from '../src/core/state';
@@ -21,7 +21,7 @@ describe('Trench Map terrain', () => {
   it('ships every tile and quarter', () => {
     for (let j = 0; j < TERRAIN.count; j++) for (let i = 0; i < TERRAIN.count; i++) expect(files.has(`t${i}_${j}.webp`), `t${i}_${j}`).toBe(true);
     for (let j = 0; j < TERRAIN.loCount; j++) for (let i = 0; i < TERRAIN.loCount; i++) expect(files.has(`lo${i}_${j}.webp`), `lo${i}_${j}`).toBe(true);
-    expect(files.size).toBe(TERRAIN.count ** 2 + TERRAIN.loCount ** 2 + 1); // the tiles, the quarters and the rim
+    expect(files.size).toBe(TERRAIN.count ** 2 + TERRAIN.loCount ** 2 + 1); // the cells, the quarters and the rim
   });
 
   it('covers the whole 300 x 300 grid with room to spare, anchored in world units', () => {
@@ -29,7 +29,7 @@ describe('Trench Map terrain', () => {
     expect(size).toBe(3000);
     expect(TERRAIN.x0).toBeLessThan(-300); expect(TERRAIN.y0).toBeLessThan(-300);
     expect(TERRAIN.x0 + span).toBeGreaterThan(size + 300); expect(TERRAIN.y0 + span).toBeGreaterThan(size + 300);
-    // neighbouring tiles overlap, so no gap can open between them
+    // neighbouring cells overlap, so no gap can open between them
     expect(TERRAIN.tile).toBeGreaterThan(TERRAIN.stride);
   });
 
@@ -42,16 +42,16 @@ describe('Trench Map terrain', () => {
     expect(fromCoord(51, 244).x).toBeGreaterThan(refLeft);
   });
 
-  it('asks only for the tiles a camera can see, and for none on the zoomed-out World Map', () => {
+  it('asks only for the cells a camera can see, and for none on the zoomed-out World Map', () => {
     const home = { x: -53.601, y: -853.871, z: 0.5 };
-    const need = tilesInView(home, 412, 734);
+    const need = cellsInView(home, 412, 734);
     expect(need.length).toBeGreaterThan(5); expect(need.length).toBeLessThan(TERRAIN.count * TERRAIN.count / 2);
     // the tile under the starting dome is among them
     const u = TERRAIN.unitsPerPixel, hi = Math.floor((519 - TERRAIN.x0) / (TERRAIN.stride * u)), hj = Math.floor((2442 - TERRAIN.y0) / (TERRAIN.stride * u));
     expect(need).toContain(`t${hi}_${hj}`);
-    expect(tilesInView({ x: 0, y: 0, z: 0.2 }, 412, 734)).toEqual([]);
-    // far corner of the map: other tiles
-    const far = tilesInView({ x: -1300, y: -100, z: 0.5 }, 412, 734);
+    expect(cellsInView({ x: 0, y: 0, z: 0.2 }, 412, 734)).toEqual([]);
+    // far corner of the map: other cells
+    const far = cellsInView({ x: -1300, y: -100, z: 0.5 }, 412, 734);
     expect(far).not.toContain(`t${hi}_${hj}`);
   });
 

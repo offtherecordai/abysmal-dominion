@@ -88,7 +88,7 @@ export const spawnById = (s: GameState, id: string | undefined) => (id ? s.monst
 /** Things monsters keep clear of: locations (not open trench) and resource nodes, with their drawn widths. */
 function obstacles(s: GameState) {
   const out: { x: number; y: number; w: number }[] = [];
-  for (const t of s.world.tiles) { const w = TILE_WIDTH[t.kind]; if (w) out.push({ ...tilePos(t), w }); }
+  for (const t of s.world.cells) { const w = TILE_WIDTH[t.kind]; if (w) out.push({ ...tilePos(t), w }); }
   for (const n of s.gather?.nodes ?? []) { const p = nodePos(s.world, n); if (p) out.push({ ...p, w: 90 }); }
   return out;
 }

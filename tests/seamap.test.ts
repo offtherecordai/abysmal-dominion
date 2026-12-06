@@ -11,7 +11,7 @@ describe('open-ocean map layout', () => {
   const w = createWorld(12345);
   it('places every location inside the seafloor, the same way every time', () => {
     const size = worldSize(w);
-    for (const t of w.tiles) {
+    for (const t of w.cells) {
       const p = tilePos(t);
       expect(p.x).toBeGreaterThan(0); expect(p.x).toBeLessThan(size);
       expect(p.y).toBeGreaterThan(0); expect(p.y).toBeLessThan(size);
@@ -19,7 +19,7 @@ describe('open-ocean map layout', () => {
     }
   });
   it('keeps neighbouring locations from piling on top of each other', () => {
-    const placed = w.tiles.filter((t) => t.kind !== 'trench').map(tilePos);
+    const placed = w.cells.filter((t) => t.kind !== 'trench').map(tilePos);
     for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) {
       expect(Math.hypot(placed[i].x - placed[j].x, placed[i].y - placed[j].y)).toBeGreaterThan(60);
     }

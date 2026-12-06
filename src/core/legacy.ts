@@ -26,6 +26,11 @@ const WORDS: [string, string, string, string, string, string][] = [
   ['neranf', 'crucibles', 'crucibles', 'Crucibles', 'CRUCIBLES', 'Crucibles'],
   ['neran', 'crucible', 'crucible', 'Crucible', 'CRUCIBLE', 'Crucible'],
   ['rkcrqvgvba', 'sublevel', 'sublevel', 'Sublevel', 'SUBLEVEL', 'Sub-Level Push'],
+  ['sbhaqel', 'smeltery', 'smeltery', 'Smeltery', 'SMELTERY', 'Smeltery'],
+  ['gvyrf', 'cells', 'cells', 'Cells', 'CELLS', 'cells'],
+  ['tngurevat', 'dredging', 'dredging', 'Dredging', 'DREDGING', 'Dredging'],
+  ['onaaref', 'crests', 'crests', 'Crests', 'CRESTS', 'Crests'],
+  ['onaare', 'crest', 'crest', 'Crest', 'CREST', 'Crest'],
 ];
 // Whole phrases first (encoded old phrase -> new).
 const PHRASES: [string, string][] = [

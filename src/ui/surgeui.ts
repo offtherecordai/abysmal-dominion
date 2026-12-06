@@ -9,7 +9,7 @@ import { homePower, totalPower } from '../core/actions';
 import { covMembers, inCovenant } from '../core/covenant';
 import { fmtNum, fmtTime } from '../core/format';
 import type { GameState } from '../core/state';
-import { rewardTiles } from './common';
+import { rewardCells } from './common';
 import { esc } from './html';
 
 export interface SurgeMemberView { id: string; name: string; power: number; role: string; merits: number; held: number; bypass: boolean; you: boolean; guarded: boolean }
@@ -78,7 +78,7 @@ function rewards(s: GameState): string {
   const ended = Su.phase(s) === 'ended' && su.settled >= Su.WAVES;
   return `<h3 class="fe-h">Rewards</h3><div class="sg-caches">${caches}</div>
     <div class="fe-card sg-chest"><div class="row"><b>Covenant Sector Chest · Tier ${Su.chestTier(s)}</b>${su.chest ? '<span class="meta">Opened</span>' : `<button class="btn sm${ended ? ' glow' : ''}" data-act="surgechest" ${ended ? '' : 'disabled'}>Open</button>`}</div>
-      ${rewardTiles(Su.chestReward(s))}<p class="meta">Each Citadel stand raises the tier for the whole Covenant.</p></div>`;
+      ${rewardCells(Su.chestReward(s))}<p class="meta">Each Citadel stand raises the tier for the whole Covenant.</p></div>`;
 }
 
 function schedulePanel(s: GameState, view: SurgeView | null, online: boolean): string {

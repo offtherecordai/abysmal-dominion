@@ -1,6 +1,6 @@
 /**
  * The Commander Pressure Rig on screen: an exosuit with its six pieces as glowing nodes, the Harmonic Resonance
- * banner, the selected piece with its three triangular Lattice sockets, and the Trench Isotope locker.
+ * herald, the selected piece with its three triangular Lattice sockets, and the Trench Isotope locker.
  * Rules in core/systems/pressureRig.ts.
  */
 import * as Rg from '../core/systems/pressureRig';
@@ -75,12 +75,12 @@ function locker(s: GameState, ru: RigUi): string {
 export function rigScreen(s: GameState, ru: RigUi): string {
   const res = Rg.resonance(s);
   const mats = (['rigPlating', 'schematics', 'isotopeSlivers'] as const).map((m) => `<span class="sy-mat">${MATERIALS[m].icon} <b>${fmtNum(s.materials[m] ?? 0)}</b> <small>${esc(MATERIALS[m].name)}</small></span>`).join('');
-  const banner = res.three ? `<div class="rg-res${res.six ? ' six' : ''}"><b>Rig Harmonic Resonance</b>
+  const herald = res.three ? `<div class="rg-res${res.six ? ' six' : ''}"><b>Rig Harmonic Resonance</b>
       <span>3 × ${esc(Rg.MARKS[res.three - 1].split(' ').slice(0, 2).join(' '))}: +${Rg.resonanceHp(res.three)}% All Unit Hull HP</span>
       ${res.six ? `<span>6 × ${esc(Rg.MARKS[res.six - 1].split(' ').slice(0, 2).join(' '))}: +${Rg.resonanceSpeed(res.six)}% Submarine Cruise Speed · +${Rg.resonanceAtk(res.six)}% attack</span>` : '<span class="meta">Six pieces at one Mark add cruise speed and attack.</span>'}</div>`
     : '<p class="meta rg-hint">Three pieces at the same Mark wake the Harmonic Resonance.</p>';
   return `<section class="ex-screen rg-screen">${sysHead('Pressure Rig', 'Account-wide exosuit: every crew, every fleet')}
-    <div class="ex-body sy-body"><div class="sy-mats">${mats}</div>${banner}
+    <div class="ex-body sy-body"><div class="sy-mats">${mats}</div>${herald}
       <div class="rg-top">${suit(s, ru)}</div>
       ${piecePanel(s, ru)}${locker(s, ru)}
       <p class="meta fe-foot">Rig Plating, Schematics and Isotope Slivers come from Sunken Freighters and the Benthic Surge.</p></div></section>`;

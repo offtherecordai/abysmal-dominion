@@ -4,7 +4,7 @@
  */
 import { DOCTRINES, FOUNDED_COLOR } from '../data/covenant';
 
-export type NodeKind = 'kelp' | 'gas' | 'ore' | 'alloy';
+export type NodeKind = 'kelp' | 'gas' | 'ore' | 'alloy' | 'isotope';
 /** A Strata Pocket on the Trench Map (saves call them nodes). `tileId`: the trench cell it sits beside. */
 export interface ResourceNode { id: string; kind: NodeKind; level: number; tileId: string; amount: number; max: number; respawnAt: number }
 export interface GatherState {

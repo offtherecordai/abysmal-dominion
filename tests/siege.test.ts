@@ -7,8 +7,8 @@ const MIN = 60_000;
 
 describe('DOME SIEGE thermal-breach intensity', () => {
   const g = newGame(1_000_000);
-  const rival = g.world.tiles.find((t) => t.kind === 'rival')!;
-  const vent = g.world.tiles.find((t) => t.kind === 'vent')!;
+  const rival = g.world.cells.find((t) => t.kind === 'rival')!;
+  const vent = g.world.cells.find((t) => t.kind === 'vent')!;
 
   it('vents hardest right after a breach, then dies down to repairs', () => {
     const at = g.now;
@@ -29,7 +29,7 @@ describe('DOME SIEGE thermal-breach intensity', () => {
     expect(domeSiege(g, vent).level).toBe(0);
   });
   it('the intensity tracks the rival-war windows over a day, mostly quiet', () => {
-    const g2 = newGame(5_000_000); const t = g2.world.tiles.find((x) => x.kind === 'rival')!;
+    const g2 = newGame(5_000_000); const t = g2.world.cells.find((x) => x.kind === 'rival')!;
     let quiet = 0, n = 0;
     for (let m = 0; m < 24 * 60; m += 5) { g2.now = 5_000_000 + m * MIN; n++; if (domeSiege(g2, t).level === 0) quiet++; }
     expect(quiet / n).toBeGreaterThan(0.5);

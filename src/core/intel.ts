@@ -121,10 +121,10 @@ function makeContact(s: GameState, tile: Tile, lv: number, force?: IntelKind): I
     level: lv, reward: [{ type: 'crystals', amount: [20, 50, 120][t] }, { type: 'batteryCells', amount: [1, 2, 3][t] }, { type: 'resources', bag }] };
 }
 
-/** Open-trench tiles 1.5-7 cells from home that no other contact is using. */
+/** Open-trench cells 1.5-7 cells from home that no other contact is using. */
 function spots(s: GameState, taken: Set<string>): Tile[] {
   const h = homeTile(s.world);
-  return s.world.tiles.filter((t) => t.kind === 'trench' && !taken.has(t.id) && Math.hypot(t.x - h.x, t.y - h.y) >= 1.5 && Math.hypot(t.x - h.x, t.y - h.y) <= 7);
+  return s.world.cells.filter((t) => t.kind === 'trench' && !taken.has(t.id) && Math.hypot(t.x - h.x, t.y - h.y) >= 1.5 && Math.hypot(t.x - h.x, t.y - h.y) <= 7);
 }
 
 /**

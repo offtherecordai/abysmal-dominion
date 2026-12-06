@@ -31,7 +31,7 @@ export const HOUR = 3_600_000;
 export const MIN = 60_000;
 /** Every new commander starts under a Newcomer Ghost Veil for this many days. */
 export const NEWCOMER_VEIL_DAYS = 3;
-export type ResourceBagLite = Partial<Record<'obsidian' | 'ventgas' | 'rations' | 'orichalcum', number>>;
+export type ResourceBagLite = Partial<Record<ResourceId, number>>;
 
 export type QueueKind = 'build' | 'research' | 'train' | 'repair';
 export interface QueueItem {
@@ -65,9 +65,9 @@ export interface March {
   /** Up to three heroes sailing with the fleet, lead first. */
   heroIds?: string[];
   allies?: number; departAt: number; arriveAt: number; returnAt: number; resolved: boolean; loot?: Grant[];
-  /** The fleet stays at its target until this time (gathering), then sails home. */
+  /** The fleet stays at its target until this time (dredging), then sails home. */
   holdUntil?: number;
-  /** Gathering: the node, the resource and how much the cargo holds will bring home. */
+  /** Dredging: the pocket, the resource and how much the cargo holds will bring home. */
   gather?: { nodeId: string; res: ResourceId; amount: number };
   /** Trench Kraken rally: the 5-minute join window, then the launch (departAt = launchAt). */
   rally?: { leader: string; you: boolean; startAt: number; launchAt: number; joiners: { name: string; power: number; at: number }[] };
@@ -238,7 +238,7 @@ export interface GameState {
   lastReport?: BattleReport & { title: string };
 }
 
-export const STAT_KEYS: StatKey[] = ['troopsTrained', 'monstersKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'tilesCaptured', 'crucibleWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon'];
+export const STAT_KEYS: StatKey[] = ['troopsTrained', 'monstersKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'cellsCaptured', 'crucibleWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon'];
 const zeroStats = () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) as Record<StatKey, number>;
 export const dayIndex = (ms: number) => Math.floor(ms / DAY);
 
@@ -252,7 +252,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     badges: { owned: ['steel', 'cobalt'], equipped: 'steel' },
     warden: { strikes: [], rogues: {}, domes: [], honor: 0, nextPredatorAt: now + 6 * HOUR, serial: 0 },
     teleports: { random: 2, exact: 1 },
-    resources: { obsidian: 1800, ventgas: 1500, rations: 1800, orichalcum: 150 }, crystals: 300, stamina: 120, charge: 120, batteryCells: 2, batteryPacks: 1, chargeRefills: { day: 0, count: 0 },
+    resources: { obsidian: 1800, ventgas: 1500, rations: 1800, orichalcum: 150, isotope: 0 }, crystals: 300, stamina: 120, charge: 120, batteryCells: 2, batteryPacks: 1, chargeRefills: { day: 0, count: 0 },
     intel: { level: 1, xp: 0, done: 0, batch: -1, serial: 0, contacts: [], beacons: 1, forced: { day: 0, count: 0 } },
     plots, research: Object.fromEntries(RESEARCH.map((r) => [r.id, 0])),
     troops: { ironclad: 40, rifleman: 30, sapper: 15, rally: 0 }, wounded: emptySquad(),

@@ -9,7 +9,7 @@ world-anchored terrain the Trench Map draws under everything:
   * the seabed hidden behind the interface, and everything beyond that view, is assembled from the reference's own
     sand and cliff pixels (guided patch synthesis with graph-cut seams), steered by two maps: the distance to the
     shelf rim, and a lighting map;
-  * the result is cut into overlapping WebP tiles plus one small whole-world image.
+  * the result is cut into overlapping WebP cells plus one small whole-world image.
 
 Usage:  python3 tools/trench-terrain.py assets/art/2135.png public/terrain [workdir]
 Needs Pillow, numpy, scipy and OpenCV. Deterministic: the same input gives the same terrain.
@@ -25,7 +25,7 @@ K = 824 / 841                          # world units per reference pixel: 412 CS
 TOPBAR = (REF_H - 839 * 841 / 412) / 2  # the screenshot is the 412 x 839 viewport, centred between black bars
 REF_WX0 = 53.601 * 2                   # reference camera: translate(-53.601px, -853.871px) scale(0.5), map top at 43 CSS px
 REF_WY0 = (853.871 - 43) * 2
-TILE, STRIDE, NT = 512, 480, 8         # tiles overlap by 32 px so no hairline shows between them
+TILE, STRIDE, NT = 512, 480, 8         # cells overlap by 32 px so no hairline shows between them
 MASTER = STRIDE * (NT - 1) + TILE      # 3872 px square
 OX, OY = 514, 1982                     # master pixel = reference pixel + (OX, OY)
 MX0 = REF_WX0 - OX * K                 # world coordinate of the master's first column / row
@@ -416,10 +416,10 @@ def export(out, fixed, hud, out_dir, work, region=None):
         x0, y0 = OX, OY + int(TOPBAR)
         Image.fromarray(rgb[y0:y0 + 1713, x0:x0 + REF_W]).save(os.path.join(work, 'ref_view.png'))
     if region: return
-    write_tiles(rgb, out_dir)
+    write_cells(rgb, out_dir)
 
 
-def write_tiles(rgb, out_dir):
+def write_cells(rgb, out_dir):
     from PIL import Image
     for f in os.listdir(out_dir):
         if f.endswith('.webp'): os.remove(os.path.join(out_dir, f))
@@ -436,12 +436,12 @@ def write_tiles(rgb, out_dir):
     meta = {'unitsPerPixel': K, 'x0': MX0, 'y0': MY0, 'size': MASTER, 'tile': TILE, 'stride': STRIDE, 'count': NT,
             'loTile': LO_TILE, 'loStride': LO_STRIDE, 'loCount': LO_N, 'deep': DEEP_HEX}
     with open(os.path.join(out_dir, 'terrain.json'), 'w') as f: json.dump(meta, f, indent=1); f.write('\n')
-    print(f'wrote {NT * NT} tiles and {LO_N * LO_N} quarters to {out_dir}: {total / 1e6:.2f} MB', meta)
+    print(f'wrote {NT * NT} cells and {LO_N * LO_N} quarters to {out_dir}: {total / 1e6:.2f} MB', meta)
 
 
 if __name__ == '__main__':
-    if len(sys.argv) > 1 and sys.argv[1] == '--tiles':     # re-cut tiles from a master image: --tiles master.png out_dir
+    if len(sys.argv) > 1 and sys.argv[1] == '--cells':     # re-cut cells from a master image: --cells master.png out_dir
         from PIL import Image
-        write_tiles(np.asarray(Image.open(sys.argv[2]).convert('RGB')), sys.argv[3])
+        write_cells(np.asarray(Image.open(sys.argv[2]).convert('RGB')), sys.argv[3])
     else:
         main()

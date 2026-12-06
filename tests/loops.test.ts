@@ -117,7 +117,7 @@ describe('Heroes', () => {
   });
 });
 
-describe('Trench Map: Searchlight costs and gathering', () => {
+describe('Trench Map: Searchlight costs and dredging', () => {
   it('hunts cost their Charge, tile assaults cost 10, radar dispatches are free', () => {
     const s = game();
     const c0 = s.charge;
@@ -125,7 +125,7 @@ describe('Trench Map: Searchlight costs and gathering', () => {
     expect(s.charge).toBe(c0 - 8);
     expect(A.ASSAULT_CHARGE).toBe(10);
   });
-  it('a gathering fleet holds at the node, then hauls the resource home with no Charge spent', () => {
+  it('a dredging fleet holds at the pocket, then hauls the resource home with no Charge spent', () => {
     const s = game();
     const node = s.gather.nodes.find((n) => n.kind === 'kelp')!;
     const kelp = s.resources.rations, charge = s.charge;

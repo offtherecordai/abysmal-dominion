@@ -52,7 +52,7 @@ export function pvpTargets(s: GameState): PvpTarget[] {
     const refill = Math.min(1, sinceRaid / (6 * HOUR));
     const richness = 0.6 + ((h >>> 7) % 80) / 100;
     const loot: ResourceBag = {};
-    for (const res of RESOURCE_IDS) loot[res] = Math.round(1800 * Math.pow(r.magmacore, 1.55) * richness * refill * (res === 'orichalcum' ? 0.08 : 1));
+    for (const res of RESOURCE_IDS) loot[res] = Math.round(1800 * Math.pow(r.magmacore, 1.55) * richness * refill * (res === 'orichalcum' ? 0.08 : res === 'isotope' ? 0.02 : 1));
     return {
       id: `pl${i}`, name: r.name, covenant: r.covenant, magmacore: r.magmacore, power: r.power,
       x: h % size, y: (h >>> 11) % size,

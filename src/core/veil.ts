@@ -173,7 +173,7 @@ export function tileVeil(s: GameState, t: Tile): TileVeil | null {
 }
 /** Is the dome standing on grid coordinate (X, Y) under a Ghost Veil? Returns the tile and its veil, or null. */
 export function veilAt(s: GameState, X: number, Y: number): (TileVeil & { tile: Tile }) | null {
-  for (const t of s.world.tiles) {
+  for (const t of s.world.cells) {
     if (t.kind !== 'home' && t.kind !== 'rival') continue;
     const p = tilePos(t), c = toCoord(p.x, p.y);
     if (c.X !== X || c.Y !== Y) continue;
@@ -182,6 +182,6 @@ export function veilAt(s: GameState, X: number, Y: number): (TileVeil & { tile: 
   }
   return null;
 }
-/** Tiles that count as attacking another commander: rival domes and The Sunken Citadel. Vents, ruins and monsters are PvE. */
+/** Cells that count as attacking another commander: rival domes and The Sunken Citadel. Vents, ruins and monsters are PvE. */
 export const hostileTile = (t: Tile) => t.kind === 'rival' || t.kind === 'citadel';
 export const HOSTILE_TARGETS = `another commander's dome or ${CITADEL_NAME}`;

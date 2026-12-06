@@ -198,7 +198,7 @@ function rallyJoiners(s: GameState, key: string, startAt: number, yourPower: num
   return picked.map((m, i) => ({ name: m.name, power: m.power, at: startAt + Math.round(((i + 1) / (n + 1)) * RALLY_WINDOW_MS * (0.7 + h01(`${key}t${i}`) * 0.3)) }))
     .sort((a, b) => a.at - b.at);
 }
-/** Rallies other members have started that you can still join (one every 10 minutes, gathering for 5). */
+/** Rallies other members have started that you can still join (one every 10 minutes, mustering for 5). */
 export function openRallies(s: GameState, yourPower = 1000): OpenRally[] {
   const c = s.covenant; if (!c?.id) return [];
   const members = covMembers(s, yourPower); if (!members.length) return [];

@@ -43,7 +43,7 @@ describe('300 × 300 Trench World Map', () => {
   for (const seed of [0x5eabed, 7, 4242]) {
     it(`seed ${seed}: the Dead Zone is barren: no location, node or monster stands in it`, () => {
       const s = game(seed);
-      for (const t of s.world.tiles) if (t.kind !== 'citadel') expect(centerDist(tilePos(t).x, tilePos(t).y), t.id).toBeGreaterThan(R_DEAD + 60);
+      for (const t of s.world.cells) if (t.kind !== 'citadel') expect(centerDist(tilePos(t).x, tilePos(t).y), t.id).toBeGreaterThan(R_DEAD + 60);
       for (const n of s.gather.nodes) { const p = nodePos(s.world, n)!; expect(centerDist(p.x, p.y)).toBeGreaterThan(R_DEAD); }
       for (const m of liveMonsters(s)) expect(centerDist(m.x, m.y)).toBeGreaterThan(R_DEAD);
     });
@@ -222,7 +222,7 @@ describe('save migration', () => {
     const old = JSON.parse(serialize(s));
     // The central tile's former kind and name, spelled in pieces so the retired word appears nowhere in the repo.
     const LEGACY = ['sanc', 'tum'].join('');
-    for (const t of old.world.tiles) if (t.kind === 'citadel') { t.kind = LEGACY; t.name = `Central ${LEGACY}`; t.owner = 'ash'; }
+    for (const t of old.world.cells) if (t.kind === 'citadel') { t.kind = LEGACY; t.name = `Central ${LEGACY}`; t.owner = 'ash'; }
     old.world.pacts[0].color = '#c4553d';
     delete old.citadel; old.monsters.v = 1; delete old.gather.v;
     const back = deserialize(JSON.stringify(old))!;

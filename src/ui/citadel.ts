@@ -124,7 +124,7 @@ export function citadelDrawer(s: GameState, ui: ComposerUi): string {
   const hall = c?.history.length ? `<h4 class="ct-h">Hall of ${LORD_TITLE}</h4><ol class="ct-hall">${c.history.slice(0, 5).map((h) => `<li><i>${crownIcon}</i><b>${esc(h.lord)}</b><span>[${esc(h.tag)}] ${esc(h.name)}</span><em>Battle ${h.cycle + 1}</em></li>`).join('')}</ol>` : '';
 
   return `<div class="cit ph-${st.phase}">
-    <div class="ct-hero" style="background-image:url(${sprite('citadel_banner.jpg')})"><span class="ct-phase">${PHASE[st.phase]}</span><h3>${CITADEL_NAME}</h3><small>(${GRID / 2}, ${GRID / 2}) · ${ZONE_NAME.core} · Dead Zone</small></div>
+    <div class="ct-hero" style="background-image:url(${sprite('citadel_herald.jpg')})"><span class="ct-phase">${PHASE[st.phase]}</span><h3>${CITADEL_NAME}</h3><small>(${GRID / 2}, ${GRID / 2}) · ${ZONE_NAME.core} · Dead Zone</small></div>
     <div class="ct-stat"><div><small>Controlling Covenant</small>${holder}</div><div><small>Reigning ${LORD_TITLE}</small>${lord}</div><div class="ct-clock">${clock}</div></div>
     ${fight}${last}
     ${stagingHtml(s)}
@@ -178,7 +178,7 @@ export function teleportCard(s: GameState, placing: boolean): string {
 export function battleCard(s: GameState): string {
   const st = citadelStatus(s), w = st.window, r = st.reign;
   const lead = st.phase === 'battle' ? standings(s)[0] : undefined;
-  return `<div class="tile-card event ct-event${st.phase === 'battle' ? ' live' : ''}" style="background-image:linear-gradient(180deg, #07122be6, #07122bf7), url(${sprite('citadel_banner.jpg')})">
+  return `<div class="tile-card event ct-event${st.phase === 'battle' ? ' live' : ''}" style="background-image:linear-gradient(180deg, #07122be6, #07122bf7), url(${sprite('citadel_herald.jpg')})">
     <h4>${BATTLE_NAME} <span class="tag${st.phase === 'battle' ? ' live' : ''}">${st.phase === 'battle' ? 'LIVE' : st.phase === 'muster' ? 'MUSTER' : 'MONTHLY'}</span></h4>
     <div class="meta">Server-wide PvP. Covenants rally, attack and defend ${CITADEL_NAME} at (${GRID / 2}, ${GRID / 2}); the longest total occupation wins and its leader is crowned ${LORD_TITLE}.</div>
     <div class="meta">${st.phase === 'battle' ? `Ends in ${until(s, w.endAt)}${lead && lead.held > 0 ? ` · leading: <b>[${esc(lead.c.tag)}]</b> ${fmtClock(lead.held / 1000)}` : ''}` : `Starts in ${until(s, w.startAt)}${st.phase === 'muster' ? ' · Covenants are staging on the Dead Zone' : ''}`}</div>

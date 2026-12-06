@@ -5,7 +5,7 @@ export type Rarity = 'rare' | 'epic' | 'mythic';
  * Three skills per hero:
  *  [0] Active · fleet combat: `burst` fires on battle rounds 1, 3 and 5 for +X% fleet damage.
  *  [1] Passive · fleet: `attack` / `defense` / `hp` % for the hero's specialty class, always on.
- *  [2] Sub-Level Push: `sublevel` (Sortie power), `salvage` (idle salvage chest), `gather` (node gathering
+ *  [2] Sub-Level Push: `sublevel` (Sortie power), `salvage` (idle salvage chest), `gather` (pocket dredging
  *      speed) or `march` (march speed) while the hero sails.
  */
 export type SkillKind = 'burst' | 'attack' | 'defense' | 'hp' | 'sublevel' | 'salvage' | 'gather' | 'march';

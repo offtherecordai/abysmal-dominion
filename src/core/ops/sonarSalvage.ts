@@ -1,6 +1,6 @@
 /**
  * Sonar Salvage: a daily 7 × 7 seabed under fog. Each Sonar Pulse clears one tile and rings it by what lies in the
- * 8 tiles around it: teal (empty seabed), purple (a buried cache or the Master Beacon nearby) or red (a mine or an
+ * 8 cells around it: teal (empty seabed), purple (a buried cache or the Master Beacon nearby) or red (a mine or an
  * unstable vent nearby; it outranks purple). Pulsing a mine costs an extra charge. A cache found is lifted with a
  * Deep-Claw. Finding the Master Beacon, or clearing 80% of the seabed, opens the next Sonar Depth (richer loot).
  *

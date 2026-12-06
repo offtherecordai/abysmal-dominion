@@ -1,7 +1,7 @@
 import type { ResourceBag, ResourceId } from './resources';
 
 export type BuildingId =
-  | 'magmacore' | 'exchanger' | 'dome' | 'barracks' | 'quarry' | 'ventrig' | 'kelpfarm' | 'foundry'
+  | 'magmacore' | 'exchanger' | 'dome' | 'barracks' | 'quarry' | 'ventrig' | 'kelpfarm' | 'smeltery'
   | 'archive' | 'relicbeacon' | 'vault' | 'temple' | 'subdock' | 'hall' | 'mirror';
 
 export interface BuildingDef {
@@ -45,7 +45,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     description: 'Caps a hydrothermal fissure to siphon Hydrothermal Gas.', baseCost: { obsidian: 80, rations: 40 }, produces: { resource: 'ventgas', perHour: 240 } },
   kelpfarm: { id: 'kelpfarm', name: 'Bioluminescent Kelp Farm', maxLevel: 30, timeScale: 0.3, magmaCoreReq: 1, sprite: 'kelpfarm', openPlot: true,
     description: 'Glowing kelp racks that feed the crews.', baseCost: { obsidian: 70, ventgas: 50 }, produces: { resource: 'rations', perHour: 230 } },
-  foundry: { id: 'foundry', name: 'Abyssal Alloy Foundry', maxLevel: 30, timeScale: 0.4, magmaCoreReq: 4, sprite: 'foundry', openPlot: true,
+  smeltery: { id: 'smeltery', name: 'Abyssal Alloy Smeltery', maxLevel: 30, timeScale: 0.4, magmaCoreReq: 4, sprite: 'smeltery', openPlot: true,
     description: 'Smelts ruin salvage into Abyssal Alloy — the mid-game bottleneck.', baseCost: { obsidian: 260, ventgas: 220 }, produces: { resource: 'orichalcum', perHour: 45 } },
   archive: { id: 'archive', name: 'Research Archive', maxLevel: 30, timeScale: 0.6, magmaCoreReq: 6, sprite: 'archive',
     description: 'Houses Trench Engineering: research that boosts extraction, the dome and your fleet.', baseCost: { obsidian: 300, orichalcum: 40 } },

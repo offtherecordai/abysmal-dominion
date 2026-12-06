@@ -259,7 +259,7 @@ function resolveMarch(state: GameState, m: March) {
     const garrison = emptySquad();
     for (const c of TROOP_CLASSES) { garrison[c] = Math.floor(survivors[c] / 3); survivors[c] -= garrison[c]; }
     tile.garrison = garrison; tile.garrisonTier = mods.tier;
-    state.stats.tilesCaptured++; award(state, 'capture', 1); passXp(state, 30 * Math.max(1, tile.level));
+    state.stats.cellsCaptured++; award(state, 'capture', 1); passXp(state, 30 * Math.max(1, tile.level));
     if (citadel) occupyCitadel(state, tile, m.squad, m.allies ?? 0);
     log(state, citadel ? `${CITADEL_NAME.toUpperCase()} HAS FALLEN to ${state.world.playerPact.name}${lead}! Hold it: every second of occupation counts.` : `${tile.name} claimed for ${state.world.playerPact.name}${lead}.`);
   } else {

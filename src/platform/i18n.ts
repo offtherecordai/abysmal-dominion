@@ -1,5 +1,5 @@
 /**
- * Localization scaffold. UI chrome (tabs, settings, intro, key banners) reads from these tables.
+ * Localization scaffold. UI chrome (tabs, settings, intro, key heralds) reads from these tables.
  * To localize a string: give it a key here and call `t('key')` at the call site. Unknown keys fall back to English.
  */
 export type Lang = 'en' | 'es' | 'pt' | 'de';

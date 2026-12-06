@@ -24,42 +24,42 @@ import { hash01, nodeSpot, tilePos, zoneAt, type Zone } from './mapgeo';
 export { newGather, type GatherState, type NodeKind, type ResourceNode } from './fresh';
 import { newGather, type NodeKind, type ResourceNode } from './fresh';
 
-export const NODE_RES: Record<NodeKind, ResourceId> = { kelp: 'rations', gas: 'ventgas', ore: 'obsidian', alloy: 'orichalcum' };
-export const NODE_NAME: Record<NodeKind, string> = { kelp: 'Kelp Strata Pocket', gas: 'Thermal Gas Pocket', ore: 'Ore Strata Pocket', alloy: 'Alloy Strata Pocket' };
+export const NODE_RES: Record<NodeKind, ResourceId> = { kelp: 'rations', gas: 'ventgas', ore: 'obsidian', alloy: 'orichalcum', isotope: 'isotope' };
+export const NODE_NAME: Record<NodeKind, string> = { kelp: 'Kelp Strata Pocket', gas: 'Thermal Gas Pocket', ore: 'Ore Strata Pocket', alloy: 'Alloy Strata Pocket', isotope: 'Isotope Strata Pocket' };
 export const NODE_RESPAWN_MS = 2 * HOUR;
-/** Units dredged per second at a pocket of this level, before bonuses. Alloy is dense and slow to lift. */
-export const gatherRate = (level: number, kind?: NodeKind) => (4 + 2 * level) * (kind === 'alloy' ? 0.25 : 1);
-export const nodeMax = (kind: NodeKind, level: number) => Math.round((kind === 'alloy' ? 1200 : kind === 'ore' ? 7000 : 8000) * level * (1 + 0.15 * (level - 1)));
+/** Units dredged per second at a pocket of this level, before bonuses. Alloy is dense and slow to lift; Isotope slower still. */
+export const gatherRate = (level: number, kind?: NodeKind) => (4 + 2 * level) * (kind === 'alloy' ? 0.25 : kind === 'isotope' ? 0.15 : 1);
+export const nodeMax = (kind: NodeKind, level: number) => Math.round((kind === 'isotope' ? 700 : kind === 'alloy' ? 1200 : kind === 'ore' ? 7000 : 8000) * level * (1 + 0.15 * (level - 1)));
 /** Deep Ore Veins (Lv 4+) also yield Abyssal Alloy: 8% of the ore hauled. */
 export const ALLOY_SHARE = 0.08;
 
-const NODES_VERSION = 3; // 3: Alloy Strata Pockets join the layout
+const NODES_VERSION = 4; // 3: Alloy Strata Pockets join the layout; 4: Isotope Strata Pockets
 /** Node level by depth ring: starter nodes on the Outer Shelf, mid-level in the Mid-Trench, high-yield in the Abysmal Core. */
 export const RING_NODE_LEVEL: Record<Zone, [number, number]> = { outer: [1, 2], mid: [3, 4], core: [5, 5] };
 
 /**
- * Twelve pockets (three of each kind) on open trench. Six starter nodes sit on the Outer Shelf near your dome, four
- * mid-level nodes in the Mid-Trench, and two high-yield nodes in the Abysmal Core. Stable per world.
+ * Fifteen pockets (three of each kind) on open trench. Seven starter pockets sit on the Outer Shelf near your dome, five
+ * mid-level pockets in the Mid-Trench, and three high-yield pockets in the Abysmal Core. Stable per world.
  */
 export function ensureNodes(s: GameState) {
   s.gather ??= newGather();
   if (s.gather.nodes.length && s.gather.v === NODES_VERSION) return;
-  // An older layout is re-seeded by ring once no fleet is out gathering.
+  // An older layout is re-seeded by ring once no fleet is out dredging.
   if (s.gather.nodes.length && s.marches.some((m) => m.gather && m.returnAt > s.now)) return;
   const h = tilePos(homeTile(s.world));
   const dist = (t: Tile) => Math.hypot(tilePos(t).x - h.x, tilePos(t).y - h.y);
-  const pool = s.world.tiles.filter((t) => t.kind === 'trench')
+  const pool = s.world.cells.filter((t) => t.kind === 'trench')
     .sort((a, b) => hash01(`n${a.id}`, s.rngSeed & 0xffff) - hash01(`n${b.id}`, s.rngSeed & 0xffff));
-  // Outer Shelf: the six nearest your dome, so every kind has an easy node close to home.
-  const plan: [Zone, Tile[], number][] = [['outer', [...pool].sort((a, b) => dist(a) - dist(b)), 6], ['mid', pool, 4], ['core', pool, 2]];
-  const kinds: NodeKind[] = ['kelp', 'gas', 'ore', 'alloy'];
+  // Outer Shelf: the seven nearest your dome, so every kind has an easy pocket close to home.
+  const plan: [Zone, Tile[], number][] = [['outer', [...pool].sort((a, b) => dist(a) - dist(b)), 7], ['mid', pool, 5], ['core', pool, 3]];
+  const kinds: NodeKind[] = ['kelp', 'gas', 'ore', 'alloy', 'isotope'];
   const nodes: ResourceNode[] = [], used = new Set<string>();
-  for (const [zone, tiles, want] of plan) {
+  for (const [zone, cells, want] of plan) {
     for (let k = 0; k < want; k++) {
       const i = nodes.length, id = `node_${i}`, kind = kinds[i % kinds.length];
       // The ring is read where the node itself sits (a little off its tile), so its level always matches the ring it shows in.
       const ringOf = (t: Tile) => { const p = nodeSpot(t, id); return zoneAt(p.x, p.y); };
-      const t = tiles.find((x) => !used.has(x.id) && ringOf(x) === zone) ?? pool.find((x) => !used.has(x.id));
+      const t = cells.find((x) => !used.has(x.id) && ringOf(x) === zone) ?? pool.find((x) => !used.has(x.id));
       if (!t) break;
       used.add(t.id);
       const [lo, hi] = RING_NODE_LEVEL[ringOf(t)], level = lo + Math.floor(hash01(`lv${t.id}`, s.rngSeed & 0xffff) * (hi - lo + 1));

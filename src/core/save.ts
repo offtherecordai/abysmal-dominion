@@ -104,7 +104,7 @@ function migrateWorldLook(s: GameState): GameState {
   const w = s.world; if (!w?.playerPact) return s;
   const playerPact = w.playerPact.color === '#e0b54a' ? { ...w.playerPact, color: '#19d3ff' } : w.playerPact;
   const pacts = (w.pacts ?? []).map((a) => (a.id === 'tdl' && a.name === 'Tidal Leviathans' ? { ...a, name: 'Tidal Reavers', color: '#3dc48a' } : a))
-    // The Ashen Covenant flew a rust-red banner: it is indigo now (cool colours only).
+    // The Ashen Covenant flew a rust-red herald: it is indigo now (cool colours only).
     .map((a) => (a.color === '#c4553d' ? { ...a, color: ASH_COLOR } : a));
   return { ...s, world: { ...w, playerPact, pacts } };
 }
@@ -117,10 +117,10 @@ function migrateCitadel(s: GameState): GameState {
   // Older saves carry the central tile under its former kind: it is the one at the middle of the grid.
   const w = s.world, mid = Math.floor((w?.size ?? 0) / 2);
   const legacy = (t: { x: number; y: number; kind: string }) => t.x === mid && t.y === mid && t.kind !== 'citadel';
-  if (!w?.tiles?.some(legacy)) return s;
-  const tiles = w.tiles.map((t) => (legacy(t)
+  if (!w?.cells?.some(legacy)) return s;
+  const cells = w.cells.map((t) => (legacy(t)
     ? { ...t, kind: 'citadel' as const, name: CITADEL_NAME, owner: t.owner === 'player' || s.citadel ? t.owner : 'neutral' } : t));
-  return { ...s, world: { ...w, tiles } };
+  return { ...s, world: { ...w, cells } };
 }
 
 /** Saves from the seconds-of-beam battery (0-60): carry it over as Charge (0-120). */
@@ -199,7 +199,7 @@ export function migrateResearch(s: GameState): GameState {
 }
 
 /**
- * Saves from before the fleet, Medbay, gathering, Covenant and report systems: every squad gets a Goliath count,
+ * Saves from before the fleet, Medbay, dredging, Covenant and report systems: every squad gets a Goliath count,
  * the repair bay and Armory appear, older marches get their hero list, and players who were already sailing with the
  * default Covenant stay in it. Combat Manuals are seeded so existing heroes can level with the new XP system.
  */
@@ -264,7 +264,7 @@ function migrate(old: GameState): GameState {
   const s = migrateCitadel(migrateCharge(migrateWorldLook(migrateSeaMonsters(migrateHeatBuilding(old)))));
   const base = newGame(s.createdAt);
   const fresh = !(s as Partial<GameState>).covenant;
-  return migrateVeil(migrateFleet(migrateResearch(migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, veils: { ...base.veils, ...((s as Partial<GameState>).veils ?? {}) }, breach: { ...base.breach, ...((s as Partial<GameState>).breach ?? {}) }, plots: { ...base.plots, ...s.plots }, research: { ...s.research }, stats: { ...base.stats, ...s.stats } })), fresh));
+  return migrateVeil(migrateFleet(migrateResearch(migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, veils: { ...base.veils, ...((s as Partial<GameState>).veils ?? {}) }, breach: { ...base.breach, ...((s as Partial<GameState>).breach ?? {}) }, plots: { ...base.plots, ...s.plots }, resources: { ...base.resources, ...s.resources }, research: { ...s.research }, stats: { ...base.stats, ...s.stats } })), fresh));
 }
 
 /** True when the last load() found a save it could not read (damaged, or from an unknown version). */

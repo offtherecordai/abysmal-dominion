@@ -152,10 +152,10 @@ export function skillUp(state: GameState, heroId: string, idx: 0 | 1 | 2): boole
 
 // ---------------- Gear ----------------
 /** Forging a new piece. */
-export const GEAR_FORGE_COST: FullResourceBag = { obsidian: 1500, ventgas: 1000, rations: 0, orichalcum: 150 };
+export const GEAR_FORGE_COST: FullResourceBag = { obsidian: 1500, ventgas: 1000, rations: 0, orichalcum: 150, isotope: 0 };
 /** Abyssal Ore, Hydrothermal Gas and Abyssal Alloy to take a piece from `level` to `level + 1`. */
 export function gearEnhanceCost(level: number): FullResourceBag {
-  return { obsidian: Math.round(220 * Math.pow(1.05, level)), ventgas: Math.round(160 * Math.pow(1.05, level)), rations: 0, orichalcum: Math.round(24 * Math.pow(1.045, level)) };
+  return { obsidian: Math.round(220 * Math.pow(1.05, level)), ventgas: Math.round(160 * Math.pow(1.05, level)), rations: 0, orichalcum: Math.round(24 * Math.pow(1.045, level)), isotope: 0 };
 }
 /** Essence Stones for the next Mastery star, and the enhancement level it needs. */
 export const gearStarCost = (stars: number) => ({ essence: [20, 50, 120, 280, 600][stars] ?? Infinity, needLevel: (stars + 1) * 20 });

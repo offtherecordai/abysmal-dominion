@@ -201,7 +201,7 @@ export function productionPerHour(state: GameState): FullResourceBag {
     out[pr.resource] += pr.perHour * p.level * (1 + 0.1 * (p.level - 1)) * mult * resMult[pr.resource] * (pr.resource === 'orichalcum' ? templeBonus : 1);
   }
   const gatherMult = 1 + researchBonus(state, 'tileYield') / 100;
-  for (const t of state.world.tiles) if (t.owner === 'player') for (const r of RESOURCE_IDS) out[r] += (t.income[r] ?? 0) * gatherMult;
+  for (const t of state.world.cells) if (t.owner === 'player') for (const r of RESOURCE_IDS) out[r] += (t.income[r] ?? 0) * gatherMult;
   const gather = vipPerks(state).autoGatherPerHour;
   if (gather) { out.obsidian += gather * 0.35; out.ventgas += gather * 0.3; out.rations += gather * 0.3; out.orichalcum += gather * 0.05; }
   for (const cls of Object.keys(TROOPS) as TroopClass[]) out.rations -= TROOPS[cls].upkeep * (state.troops[cls] ?? 0);
@@ -300,7 +300,7 @@ export function trainTime(state: GameState, cls: TroopClass, count: number): num
 }
 export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
 
-/** Gathering speed bonus (%): Deep Harvest doctrine, Abyssal Dredge Hydraulics, and the fleet's heroes' gather skills. */
+/** Dredging speed bonus (%): Deep Harvest doctrine, Abyssal Dredge Hydraulics, and the fleet's heroes' gather skills. */
 export function gatherBonus(state: GameState, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'gather') * (i === 0 ? 1 : 0.5), 0);
   return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + reignPct(state, 'gather') + heroPct + sysGatherPct(state);

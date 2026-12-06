@@ -26,7 +26,7 @@ export interface RivalCovenant { id: string; name: string; tag: string; color: s
 
 export interface WorldState {
   size: number;
-  tiles: Tile[];
+  cells: Tile[];
   pacts: RivalCovenant[];
   playerPact: { name: string; tag: string; members: number; color: string };
   lastContestAt: number;
@@ -57,7 +57,7 @@ export function createWorld(seed: number): WorldState {
     { id: 'tdl', name: 'Tidal Reavers', tag: 'TDL', color: '#3dc48a', power: 140000 },
     { id: 'grm', name: 'Grim Mariners', tag: 'GRM', color: '#8d5bc4', power: 95000 },
   ];
-  const tiles: Tile[] = [];
+  const cells: Tile[] = [];
   let vi = 0, ri = 0;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -74,7 +74,7 @@ export function createWorld(seed: number): WorldState {
       }
       let owner: Owner = 'neutral';
       if (kind === 'home') owner = 'player';
-      if (kind === 'rival') owner = pacts[tiles.filter((t) => t.kind === 'rival').length].id;
+      if (kind === 'rival') owner = pacts[cells.filter((t) => t.kind === 'rival').length].id;
       if (kind === 'vent' && level >= 3 && rand() < 0.45) owner = pacts[Math.floor(rand() * pacts.length)].id;
       const g = level * level * 22;
       const garrison: Squad = kind === 'vent' || kind === 'ruin' || kind === 'citadel' || kind === 'rival'
@@ -87,19 +87,19 @@ export function createWorld(seed: number): WorldState {
       const name = kind === 'vent' ? VENT_NAMES[vi++ % VENT_NAMES.length] + (vi > VENT_NAMES.length ? ` ${Math.ceil(vi / VENT_NAMES.length)}` : '')
         : kind === 'ruin' ? RUIN_NAMES[ri++ % RUIN_NAMES.length] + (ri > RUIN_NAMES.length ? ` ${Math.ceil(ri / RUIN_NAMES.length)}` : '')
         : kind === 'citadel' ? CITADEL_NAME : kind === 'home' ? 'Your Dominion' : kind === 'rival' ? 'Rival Stronghold' : 'Open Trench';
-      tiles.push({ id: `t${x}_${y}`, x, y, kind, level, name, owner, garrison, garrisonTier: Math.max(1, Math.min(5, Math.ceil(level / 1.5))), income });
+      cells.push({ id: `t${x}_${y}`, x, y, kind, level, name, owner, garrison, garrisonTier: Math.max(1, Math.min(5, Math.ceil(level / 1.5))), income });
     }
   }
   return {
-    size, tiles, pacts,
+    size, cells, pacts,
     playerPact: { name: 'Brass Tide', tag: 'BRT', members: 24, color: '#19d3ff' },
     lastContestAt: 0,
   };
 }
 
-export const tileById = (w: WorldState, id: string) => w.tiles.find((t) => t.id === id);
-export const homeTile = (w: WorldState) => w.tiles.find((t) => t.kind === 'home')!;
-export const ownedVents = (w: WorldState) => w.tiles.filter((t) => t.owner === 'player' && (t.kind === 'vent' || t.kind === 'ruin'));
+export const tileById = (w: WorldState, id: string) => w.cells.find((t) => t.id === id);
+export const homeTile = (w: WorldState) => w.cells.find((t) => t.kind === 'home')!;
+export const ownedVents = (w: WorldState) => w.cells.filter((t) => t.owner === 'player' && (t.kind === 'vent' || t.kind === 'ruin'));
 
 export function canAttackTile(_w: WorldState, t: Tile): { ok: boolean; reason?: string } {
   if (t.owner === 'player') return { ok: false, reason: 'Already held by Brass Tide' };

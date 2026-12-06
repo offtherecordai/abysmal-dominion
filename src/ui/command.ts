@@ -172,7 +172,7 @@ export function reportView(s: GameState, r: CombatReport): string {
   const watch = watchable(r) ? `<button class="kc-watch" data-act="watchbattle" data-v="${r.id}">▶ Full battle</button>` : '';
   const ledger = kcFolded('ledger');
   return `<div class="rv ${r.won ? 'win' : 'loss'}">
-    <div class="rv-banner"><em>Battle Log</em><b>${r.won ? 'VICTORY' : 'DEFEAT'}</b><span>${linkCoords(r.title)}</span>${nameplateHtml(s, 'rv-plate')}<small>${ago(s, r.at)} · ${b.rounds.length} rounds${r.allies ? ` · ${r.allies} Covenant allies` : ''}</small></div>
+    <div class="rv-herald"><em>Battle Log</em><b>${r.won ? 'VICTORY' : 'DEFEAT'}</b><span>${linkCoords(r.title)}</span>${nameplateHtml(s, 'rv-plate')}<small>${ago(s, r.at)} · ${b.rounds.length} rounds${r.allies ? ` · ${r.allies} Covenant allies` : ''}</small></div>
     ${killCamHtml(r, watch)}
     ${hangarHtml(r)}
     ${timelineHtml(r)}

@@ -650,7 +650,7 @@ async function openExp(g: number) {
   try { M = await import('./ui/expbattle'); } catch { toast('Could not load the battle. Check your connection.', true); return; }
   const st = stageDef(g);
   M.openExpBattle({
-    battle: X.battleFor(state, g, { manual: true }), head: { label: st.label, name: st.name, hue: 190 + (st.chapter * 23) % 80, seed: st.chapter * 13 + 5, depth: depthText(g) }, winBanner: st.kind === 'normal' ? 'DEPTH SECURED' : 'STRATUM BREACHED',
+    battle: X.battleFor(state, g, { manual: true }), head: { label: st.label, name: st.name, hue: 190 + (st.chapter * 23) % 80, seed: st.chapter * 13 + 5, depth: depthText(g) }, winHerald: st.kind === 'normal' ? 'DEPTH SECURED' : 'STRATUM BREACHED',
     canSkip: X.canQuick(state, g), manual: localStorage.getItem(EXP_MANUAL_KEY) === '1', backLabel: 'Back to the strata',
     submit: async (taps) => {
       const r = await exec('xfight', g, 'manual', taps); render();
@@ -760,7 +760,7 @@ async function openRaidBattle(target: Fr.RivalFreighter, retry: () => void, send
   M.openExpBattle({
     ...battleCommon(retry),
     battle: Fr.raidBattle(state, target.units, target.id), head: { label: revenge ? 'Revenge Raid' : 'Ambush', name: `vs ${target.captain}`, hue: 200 + target.tier * 30, seed: 53 + target.tier },
-    canSkip: true, backLabel: 'Back to the Shipping Lane', winBanner: 'CARGO SEIZED',
+    canSkip: true, backLabel: 'Back to the Shipping Lane', winHerald: 'CARGO SEIZED',
     submit: async (taps) => {
       const r = await send(taps); render();
       if (!r.ok) return { ok: false, reason: r.reason };
