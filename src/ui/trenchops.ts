@@ -6,6 +6,7 @@
 import { freighterArt, type FreighterUi } from './freighter';
 import type { SurgeView } from './surgeui';
 import * as Su from '../core/systems/covenantSurge';
+import * as Pb from '../core/systems/benthicProbes';
 import * as Fr from '../core/ops/freighterEscort';
 import { HERO_BY_ID } from '../data/heroes';
 import { chapterName, chapterOf, stageDef } from '../data/sublevel';
@@ -23,7 +24,7 @@ import { chips } from './common';
 import { CRY, esc, sprite } from './html';
 import { squadStrip } from './sublevel';
 
-export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial' | 'freighter' | 'surge';
+export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial' | 'freighter' | 'surge' | 'symbiont';
 export interface TrialBoardView { day: number; solo: { rank: number; name: string; tag: string; score: number; you: boolean }[]; covenants: { rank: number; tag: string; total: number; you: boolean }[]; you: { rank: number; score: number } | null }
 export interface OpsUi {
   crucibleTab: 'battle' | 'shop' | 'ranks';
@@ -82,7 +83,12 @@ function programCards(s: GameState): string {
   const surgeLine = ph === 'live' ? `Wave ${Math.max(1, Su.nextWave(s))} of ${Su.WAVES} · ${fmtNum(su.merits)} Merits` : ph === 'scheduled' ? `Fissures open in ${fmtTime((su.event!.startAt - s.now) / 1000)}` : '20-wave Covenant defense';
   return [
     prog('surge', '<svg viewBox="0 0 24 24"><path d="M2 16c3-3 5-3 8 0s5 3 8 0 3-2 4-1"/><path d="M2 11c3-3 5-3 8 0s5 3 8 0 3-2 4-1"/><path d="M12 2v5"/></svg>', 'Benthic Surge', surgeLine, ph === 'live' ? 'Live' : ph === 'scheduled' ? 'Soon' : ''),
+    prog('symbiont', '<svg viewBox="0 0 24 24"><path d="M3 14c3-5 6 1 9-2s5-6 8-3c1.5 1.5 1 3-1 3"/><circle cx="19" cy="9" r=".8"/><path d="M7 13l1.5-2 1 1.5 1.5-2"/></svg>', 'Symbionts &amp; Probes', symLine(s), Pb.pulseOn(s) ? 'Pulse' : ''),
   ].join('');
+}
+function symLine(s: GameState): string {
+  const p = Pb.probes(s), n = Object.keys(p.owned).length;
+  return p.linked ? `${Pb.SYMBIONTS[p.linked].name.split(' ').slice(-1)[0]} linked to your ${p.link === 'march' ? 'march' : 'squad'} · ${n} bonded` : `${n} bonded · none linked`;
 }
 
 /** The hub card: freighters at sea, permits left, and raids waiting for an answer. */

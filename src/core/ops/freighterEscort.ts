@@ -24,6 +24,7 @@ import { isRecruited } from '../heroes';
 import { autoFormation, formation, heroUnit } from '../sublevel';
 import { DAY, dayIndex, log, type GameState } from '../state';
 import { ops, type FreighterOps } from './state';
+import { strikerPct } from '../systems/benthicProbes';
 
 export const DISPATCH_PERMITS = 2;
 export const RAID_PERMITS = 3;
@@ -146,7 +147,9 @@ export const escortSquad = (s: GameState) => { const e = valid(s, freighter(s).e
 /** The raiders: your Strike Squad. */
 export const strikeSquad = (s: GameState) => formation(s);
 const unitsOf = (s: GameState, ids: string[], side: 'a' | 'e', sub?: EscortSub) => {
-  const b = sub ? ESCORT_SUBS[sub] : { hp: 1, atk: 1 };
+  const b0 = sub ? ESCORT_SUBS[sub] : { hp: 1, atk: 1 };
+  // The Carapace Mantis Rig fractures armor for a Striker escort.
+  const b = sub === 'striker' ? { ...b0, atk: b0.atk * (1 + strikerPct(s) / 100) } : b0;
   return ids.map((id, slot) => (id ? heroUnit(s, id, slot) : null)).filter((u): u is UnitSpec => !!u)
     .map((u) => ({ ...u, side, maxHp: Math.round(u.maxHp * b.hp), atk: Math.round(u.atk * b.atk) }));
 };

@@ -1,3 +1,4 @@
+import { classMods } from './systems/bonuses';
 import { SURGE_NODE, isSurgeNode } from './storm';
 import { BUILDINGS, OPEN_PLOT_BUILDINGS, type BuildingId } from '../data/buildings';
 import { huntTarget } from './spawns';
@@ -284,6 +285,7 @@ export function armyMods(s: GameState, heroIds: HeroArg): ArmyModifiers {
     defensePct: researchBonus(s, 'troopDefense') + od,
     hpPct: researchBonus(s, 'troopHp') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull') + reignPct(s, 'hp') + od,
     heroes: heroList(heroIds).map((id) => s.heroes[id]),
+    classPct: classMods(s),
   };
 }
 const byPower = (s: GameState) => HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => heroPower(s.heroes[b.id]) - heroPower(s.heroes[a.id]));

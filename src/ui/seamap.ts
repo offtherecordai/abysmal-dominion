@@ -125,7 +125,9 @@ const SUBS = { breach: { key: 'map_sub_breach', face: 1 }, recon: { key: 'map_su
 
 // ---------------- Searchlight pulse geometry ----------------
 /** World units a SCAN lights round the centre of the view. */
-export const SCAN_RADIUS = 600;
+export let SCAN_RADIUS = 600;
+/** The Bathymetric Nautilus Drone widens every scan (percent; core/systems/benthicProbes.ts). */
+export function setScanBonus(pct: number) { SCAN_RADIUS = Math.round(600 * (1 + Math.max(0, pct) / 100)); }
 const SCAN_GROW_MS = 900, SCAN_FADE_MS = 1400;
 
 /** True when world point (x, y) lies within `r` of (ox, oy). */

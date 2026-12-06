@@ -15,6 +15,8 @@ export interface ArmyModifiers {
   hero?: HeroState | null;
   /** Up to three heroes sailing with the fleet, lead first: the lead counts in full, the others at half. */
   heroes?: (HeroState | null | undefined)[];
+  /** Per-crew percent bonuses from the Command Programs (core/systems/bonuses.ts). */
+  classPct?: Partial<Record<TroopClass, { attack: number; defense: number; hp: number }>>;
 }
 
 export interface UnitStats { attack: number; defense: number; hp: number }
@@ -29,6 +31,8 @@ export function unitStats(cls: TroopClass, mods: ArmyModifiers): UnitStats {
   const base = TROOPS[cls];
   const tier = TROOP_TIERS[Math.max(0, Math.min(TROOP_TIERS.length - 1, mods.tier - 1))];
   let atkPct = mods.attackPct, defPct = mods.defensePct, hpPct = mods.hpPct;
+  const cp = mods.classPct?.[cls];
+  if (cp) { atkPct += cp.attack; defPct += cp.defense; hpPct += cp.hp; }
   for (const { h, w } of fleetHeroes(mods)) {
     const hs = heroStats(h);
     // Flat commander aura: every 10 hero attack/defense = +1% fleet-wide.

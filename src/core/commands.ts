@@ -5,6 +5,8 @@
  */
 import * as Fr from './ops/freighterEscort';
 import * as Su from './systems/covenantSurge';
+import * as Pb from './systems/benthicProbes';
+import { SYMBIONT_IDS } from './systems/state';
 import { RETIRED_COMMANDS } from './retired';
 import { activateOverdrive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
@@ -278,6 +280,12 @@ export const COMMANDS: Record<string, Handler> = {
   domename: (s, a) => named(Pf.setDomeName(s, a[0])),
   badgeequip: (s, a) => named(Pf.equipBadge(s, str(a, 0))),
   badgeunlock: (s, a) => named(Pf.unlockBadge(s, str(a, 0))),
+  // ---- Symbionts & Recon Probes ----
+  symbond: (s, a) => named(Pb.bond(s, oneOf(a, 0, SYMBIONT_IDS))),
+  symfeed: (s, a) => named(Pb.feed(s, oneOf(a, 0, SYMBIONT_IDS), int(a, 1, 1, 30))),
+  symmutate: (s, a) => named(Pb.mutate(s, oneOf(a, 0, SYMBIONT_IDS))),
+  symlink: (s, a) => named(Pb.link(s, a[0] === '' ? '' : oneOf(a, 0, SYMBIONT_IDS), oneOf(a, 1, ['squad', 'march'] as const))),
+  sympulse: (s) => named(Pb.pulse(s)),
   // ---- Benthic Surge (offline; online the server schedules and carries reinforcements) ----
   surgestart: (s, a) => { const r = Su.scheduleSurge(s, int(a, 0, 0, 720)); return r.ok ? { ok: true, name: String(r.startAt) } : no(r.reason); },
   surgehelp: (s, a) => {

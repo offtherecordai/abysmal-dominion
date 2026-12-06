@@ -4,6 +4,7 @@
  *
  * The browser and the game server run these same functions, so every change goes through core/commands.ts.
  */
+import { squadCompanion } from './systems/benthicProbes';
 import {
   EXP_SKILL_COST, EXP_SKILL_MAX, FAST_SALVAGE_CRYSTALS, FAST_SALVAGE_HOURS, FORGE_BLUEPRINTS, MILESTONE_EVERY, QUICK_RATIO, SALVAGE_CAP_HOURS,
   UPGRADE_HINT_LOSSES, expSkillOf, forgeLevel, isBossStage, milestone, passivePct, salvagePerMinute, stageDef, ultPct, type StageDef,
@@ -69,8 +70,9 @@ export function heroUnit(s: GameState, id: string, slot: number): UnitSpec | nul
   const tierMult = TROOP_TIERS.find((t) => t.tier === troopTier(s).tier)?.statMult ?? 1;
   const cls = def.specialty, troop = TROOPS[cls];
   const n = Math.max(0, Math.min(s.troops[cls] ?? 0, escortCap(h.level)));
-  const hpPct = 1 + (m.hpPct + xp + hs.specialty.hp) / 100, atkPct = 1 + (m.attackPct + hs.gear.attack + xp + hs.specialty.attack) / 100;
-  const defPct = 1 + (m.defensePct + hs.gear.armor + xp + hs.specialty.defense) / 100;
+  const cp = m.classPct?.[cls] ?? { attack: 0, defense: 0, hp: 0 };
+  const hpPct = 1 + (m.hpPct + xp + hs.specialty.hp + cp.hp) / 100, atkPct = 1 + (m.attackPct + hs.gear.attack + xp + hs.specialty.attack + cp.attack) / 100;
+  const defPct = 1 + (m.defensePct + hs.gear.armor + xp + hs.specialty.defense + cp.defense) / 100;
   const maxHp = Math.round(((520 + hs.defense * 12 + hs.attack * 4) + n * troop.hp * tierMult * 0.6) * hpPct);
   const atk = Math.round((hs.attack + n * troop.attack * tierMult * 0.1) * atkPct);
   const dfn = Math.round((hs.defense * 0.6 + troop.defense * tierMult * 1.5) * defPct);
@@ -83,7 +85,11 @@ export function heroUnit(s: GameState, id: string, slot: number): UnitSpec | nul
   };
 }
 export function squadUnits(s: GameState, slots = formation(s)): UnitSpec[] {
-  return slots.map((id, slot) => (id ? heroUnit(s, id, slot) : null)).filter((u): u is UnitSpec => !!u);
+  const out = slots.map((id, slot) => (id ? heroUnit(s, id, slot) : null)).filter((u): u is UnitSpec => !!u);
+  // The linked Symbiont fights beside the squad (it rides on the first hero's spec).
+  const comp = squadCompanion(s);
+  if (comp && out[0]) out[0] = { ...out[0], companion: comp };
+  return out;
 }
 export function enemyUnits(st: StageDef): UnitSpec[] {
   return st.enemies.map((e) => ({ side: 'e', slot: e.slot, id: e.sprite, name: e.name, cls: e.cls, sprite: e.sprite, maxHp: e.hp, atk: e.atk, def: e.def, boss: e.boss }));

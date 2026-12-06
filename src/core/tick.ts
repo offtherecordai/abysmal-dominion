@@ -207,7 +207,8 @@ function resolveMarch(state: GameState, m: March) {
       award(state, b.rally ? 'rally' : 'monster', 1); award(state, 'kill', squadSize(b.enemy));
       if (b.rally) state.stats.rallies++;
       passXp(state, b.rally ? 60 : 20);
-      m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }];
+      // Hunts feed the Symbionts: Nutrient Slurry from every kill, Helix Samples from the bigger ones.
+      m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }, { type: 'material', id: 'nutrientSlurry', amount: b.rally ? 40 : 6 + b.level * 2 }, ...(b.rally || b.level >= 4 ? [{ type: 'material' as const, id: 'helixSamples' as const, amount: b.rally ? 8 : Math.ceil(b.level / 4) }] : [])];
       // Core Overdrive: +20% on the resources a hunt brings home.
       if (overdriveOn(state)) m.loot = m.loot.map((g) => (g.type === 'resources' ? { ...g, bag: Object.fromEntries(Object.entries(g.bag).map(([r, n]) => [r, Math.round((n ?? 0) * (1 + OVERDRIVE.yieldPct / 100))])) } : g));
       // A storm boss counts toward this storm's recovery rewards (its own drops are in its reward list).

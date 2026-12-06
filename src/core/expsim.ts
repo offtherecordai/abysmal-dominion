@@ -32,6 +32,8 @@ export interface UnitSpec {
   takenBy?: Partial<Record<TroopClass, number>>;
   /** A Leviathan Trial boss's signature mechanic. */
   mech?: 'kraken' | 'dreadnought' | 'angler';
+  /** The squad's linked Symbiont (core/systems/benthicProbes.ts) and its strength multiplier. */
+  companion?: { kind: 'eel' | 'nautilus' | 'mantis' | 'larva'; k: number };
 }
 
 export interface Unit extends UnitSpec {
@@ -115,6 +117,34 @@ export class ExpBattle {
       const aura = this.side(side).reduce((s, u) => s + (u.passive?.kind === 'hpAura' ? u.passive.pct : 0), 0);
       if (aura) for (const u of this.side(side)) { const f = u.hp / u.maxHp; u.maxHp = Math.round(u.maxHp * (1 + aura / 100)); u.hp = Math.max(1, Math.round(u.maxHp * f)); }
     }
+    // A linked Symbiont: the Larva thickens Hullguard hulls, the Mantis sharpens Goliaths.
+    this.companion = this.units.find((u) => u.side === 'a' && u.companion)?.companion ?? null;
+    const c = this.companion;
+    if (c) for (const u of this.side('a')) {
+      if (c.kind === 'larva' && u.cls === 'ironclad') { const f = u.hp / u.maxHp; u.maxHp = Math.round(u.maxHp * (1 + 0.15 * c.k)); u.hp = Math.max(1, Math.round(u.maxHp * f)); }
+      if (c.kind === 'mantis' && u.cls === 'rally') u.atk = Math.round(u.atk * (1 + 0.12 * c.k));
+    }
+  }
+
+  companion: { kind: 'eel' | 'nautilus' | 'mantis' | 'larva'; k: number } | null = null;
+  /** The Eel's arc (every 10 s: stuns enemy Divers 2 s) and the Larva's spore cloud (every 12 s: 8% hull to all allies). */
+  private companionStep(ev: BattleEvent[]) {
+    const c = this.companion;
+    if (!c) return;
+    if (c.kind === 'eel' && this.tick % 100 === 50) {
+      for (const f of this.alive('e')) if (f.cls === 'sapper') { const ticks = f.boss ? 10 : 20; f.stunUntil = Math.max(f.stunUntil, this.tick + ticks); ev.push({ k: 'stun', t: f.i, ticks }); }
+    }
+    if (c.kind === 'larva' && this.tick % 120 === 60) {
+      for (const u of this.alive('a')) {
+        const amt = Math.min(u.maxHp - u.hp, u.maxHp * 0.08 * c.k * (1 + (u.healPct ?? 0) / 100));
+        if (amt > 0) { u.hp += amt; ev.push({ k: 'heal', t: u.i, amt: Math.round(amt) }); }
+      }
+    }
+  }
+  /** Attack interval in ticks: the Eel's charge quickens Spearheads by 10%. */
+  private interval(u: Unit) {
+    const fast = this.companion?.kind === 'eel' && u.side === 'a' && u.cls === 'rifleman' ? 1 + 0.1 * this.companion.k : 1;
+    return Math.round((ATTACK_INTERVAL[u.cls] * TICKS_PER_SECOND) / fast);
   }
 
   side(s: 'a' | 'e') { return this.units.filter((u) => u.side === s); }
@@ -144,6 +174,7 @@ export class ExpBattle {
     this.tick++;
     for (const i of this.replay.get(this.tick) ?? []) { const u = this.units[i]; if (u && u.side === 'a' && u.ult) this.pending.add(i); }
     this.mechanics(ev);
+    this.companionStep(ev);
     for (const u of this.units) {
       if (!u.alive) continue;
       if (u.passive?.kind === 'regen' && this.tick % REGEN_EVERY === 0 && u.hp < u.maxHp) {
@@ -153,7 +184,7 @@ export class ExpBattle {
       if (u.stunUntil > this.tick) continue;
       if (this.wantsUlt(u)) { this.fireUlt(u, ev); if (this.checkEnd(ev)) return ev; }
       if (--u.cd <= 0) {
-        u.cd += Math.round(ATTACK_INTERVAL[u.cls] * TICKS_PER_SECOND);
+        u.cd += this.interval(u);
         const t = this.target(u);
         if (t) {
           const r = this.hurt(u, t, 1, ev);

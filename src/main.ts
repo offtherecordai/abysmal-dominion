@@ -28,6 +28,9 @@ import { crucibleList, type OpsMode, type TrialBoardView } from './ui/trenchops'
 import * as Ar from './core/ops/crucible';
 import * as Fr from './core/ops/freighterEscort';
 import * as Su from './core/systems/covenantSurge';
+import * as Pb from './core/systems/benthicProbes';
+import type { SymbiontId } from './core/systems/state';
+import { scanPct as sysScanPct } from './core/systems/bonuses';
 import type { SurgeView } from './ui/surgeui';
 import { laneList, newFreighterUi, probeFreighterArt, type FreighterTab } from './ui/freighter';
 import * as Dv from './core/ops/rogueliteDive';
@@ -349,6 +352,7 @@ function render() {
   if (state.tutorial.done && !tutDoneSeen) { tutDoneSeen = true; toast('Tutorial complete! Stipend: 100 Crystals · 200 ALLOY · 15m Hydro-Accelerators'); }
   popBreachNotice();
   popQueuedOffer();
+  sea.mod?.setScanBonus(sysScanPct(state));
   const badges = badgeCounts();
   if (ui.tab === 'research') openEngineering();
   if (ui.tab === 'barracks') openFleet('drydock');
@@ -1035,6 +1039,13 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'ofrradar': { const r = await exec('ofrradar'); if (!r.ok) toast(r.reason ?? 'Recharging', true); else void loadFreighterTargets(); break; }
     case 'ofrraid': await openAmbush(Number(v)); return;
+    // ---- Symbionts & Recon Probes ----
+    case 'symbond': result(await exec('symbond', v), `${Pb.SYMBIONTS[v as SymbiontId]?.name ?? 'Companion'} bonded`); break;
+    case 'symfeed': { const [id, n] = v.split('|'); const r = await exec('symfeed', id, Number(n)); if (r.ok) toast(`Level ${r.name}`); else toast(r.reason ?? 'Not possible', true); break; }
+    case 'symmutate': { const r = await exec('symmutate', v); if (r.ok) toast(`Mutation tier ${r.name}!`); else toast(r.reason ?? 'Not possible', true); break; }
+    case 'symlink': result(await exec('symlink', v, Pb.probes(state).link), 'Companion linked'); break;
+    case 'symto': await exec('symlink', Pb.probes(state).linked ?? '', v); break;
+    case 'sympulse': result(await exec('sympulse'), 'Tactical Field Pulse: +50% for 2 hours'); break;
     // ---- Benthic Surge ----
     case 'surgestart': {
       if (gameServer && state.pact?.id) {

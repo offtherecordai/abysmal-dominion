@@ -30,8 +30,21 @@ export interface SurgeState {
 }
 export const newSurge = (): SurgeState => ({ event: null, base: 0, settled: 0, merits: 0, streak: 0, bypass: false, held: 0, breached: 0, citadelHeld: 0, citadelFell: 0, reinforce: [], incoming: [], caches: [], chest: false, log: [], lastDay: -1, history: [] });
 
-export interface SystemsState { surge: SurgeState }
-export const newSystems = (): SystemsState => ({ surge: newSurge() });
+// ---------------- Symbionts & Recon Probes ----------------
+export type SymbiontId = 'eel' | 'nautilus' | 'mantis' | 'larva';
+export const SYMBIONT_IDS: SymbiontId[] = ['eel', 'nautilus', 'mantis', 'larva'];
+export interface SymbiontState { lv: number; tier: number }
+export interface ProbesState {
+  owned: Partial<Record<SymbiontId, SymbiontState>>;
+  /** The one companion linked, and whether it sails with the 5-hero squad or the primary march. */
+  linked: SymbiontId | null; link: 'squad' | 'march';
+  /** When the last Tactical Field Pulse began. */
+  pulseAt: number;
+}
+export const newProbes = (): ProbesState => ({ owned: { eel: { lv: 1, tier: 1 } }, linked: 'eel', link: 'squad', pulseAt: -1e15 });
+
+export interface SystemsState { surge: SurgeState; probes: ProbesState }
+export const newSystems = (): SystemsState => ({ surge: newSurge(), probes: newProbes() });
 
 const arr = <T>(v: unknown, keep: (x: T) => boolean, max: number): T[] => (Array.isArray(v) ? (v as T[]).filter((x) => x && keep(x)).slice(-max) : []);
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -48,11 +61,22 @@ export function normalizeSystems(raw: Partial<SystemsState> | undefined): System
   su.caches = arr<number>(su.caches, (x) => Number.isInteger(x), 8);
   su.log = Array.isArray(su.log) ? su.log.filter((x) => x && typeof x.text === 'string').slice(0, 30) : [];
   su.history = arr<SurgeState['history'][number]>(su.history, (x) => typeof x.id === 'string', 10);
-  return { surge: su };
+  const pr = { ...b.probes, ...(r.probes ?? {}) } as ProbesState;
+  const owned: ProbesState['owned'] = {};
+  for (const id of SYMBIONT_IDS) {
+    const o = (pr.owned ?? {})[id];
+    if (o && typeof o === 'object') owned[id] = { lv: Math.max(1, Math.min(30, Math.floor(num(o.lv, 1)))), tier: Math.max(1, Math.min(5, Math.floor(num(o.tier, 1)))) };
+  }
+  owned.eel ??= { lv: 1, tier: 1 };
+  pr.owned = owned;
+  if (!pr.linked || !owned[pr.linked]) pr.linked = null;
+  if (pr.link !== 'march') pr.link = 'squad';
+  pr.pulseAt = num(pr.pulseAt, -1e15);
+  return { surge: su, probes: pr };
 }
 /** The Command Programs state, created or repaired in place. */
 export function systems(s: GameState): SystemsState {
   const o = s.systems as SystemsState | undefined;
-  if (!o || !o.surge) s.systems = normalizeSystems(o);
+  if (!o || !o.surge || !o.probes) s.systems = normalizeSystems(o);
   return s.systems;
 }
