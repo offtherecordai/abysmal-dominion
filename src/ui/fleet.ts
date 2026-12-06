@@ -38,14 +38,17 @@ const head = (title: string, sub: string, plot: string) => `<header class="fl-he
     <button class="btn sm ghost" data-act="fleetupgrade" data-v="${plot}" title="Upgrade this building">▲ Upgrade</button>
     <button class="fl-x" data-act="fleetclose" aria-label="Close">✕</button></header>`;
 
+/** Painted squadron badge; a dented or breached row draws its crack over it in CSS. */
+const sqBadge = (sub: string) => `<span class="dd-ico badge" aria-hidden="true"><img src="${sprite(`sq_${sub}`)}" alt="" draggable="false"></span>`;
+
 /** Submarine squadrons in the Hull-Repair Bay: one row per class, a refit timer and a Hydro-Accelerator button each, and REPAIR ALL. */
 function squadronCard(s: GameState): string {
   const now = s.now;
   const rows = Dd.SUB_CLASSES.map((sub) => {
     const r = Dd.refitOf(s, sub), def = SUBMARINES[sub];
-    if (!r) return `<div class="dd-row ok"><span class="dd-ico" aria-hidden="true">${def.icon}</span><span class="grow"><b>${esc(def.name)}</b><small>Ready to sail</small></span><span class="dd-state">READY</span></div>`;
+    if (!r) return `<div class="dd-row ok">${sqBadge(sub)}<span class="grow"><b>${esc(def.name)}</b><small>Ready to sail</small></span><span class="dd-state">READY</span></div>`;
     const left = Math.max(0, r.endAt - now), min = Math.ceil(left / 60_000);
-    return `<div class="dd-row ${r.damage}"><span class="dd-ico" aria-hidden="true">${def.icon}</span><span class="grow"><b>${esc(def.name)}</b><small>${r.damage === 'heavy' ? 'Hull breached' : 'Hull dented'} · ${esc(r.cause)}</small>
+    return `<div class="dd-row ${r.damage}">${sqBadge(sub)}<span class="grow"><b>${esc(def.name)}</b><small>${r.damage === 'heavy' ? 'Hull breached' : 'Hull dented'} · ${esc(r.cause)}</small>
         <span class="fl-bar"><span data-bar="${r.startAt},${r.endAt}" style="width:${Math.min(100, ((now - r.startAt) / Math.max(1, r.endAt - r.startAt)) * 100).toFixed(1)}%"></span></span></span>
       <span class="dd-side"><b class="fl-time" data-until="${r.endAt}">${fmtTime(left / 1000)}</b><button class="btn sm dd-accel" data-act="hullaccel" data-v="${esc(r.id)}" ${s.acceleratorMinutes >= 1 ? '' : 'disabled'} title="Spend ${min} min of Hydro-Accelerators">⏩ ${min}m</button></span></div>`;
   }).join('');
