@@ -11,6 +11,9 @@ export const PRL = '<i class="prl" aria-hidden="true"></i>';
 /** Hydro-Accelerator and BioTag icons (painted, like CRY and PRL). */
 export const HYD = '<i class="hyd" aria-hidden="true"></i>';
 export const BTG = '<i class="btg" aria-hidden="true"></i>';
+/** Standard and Deep-Pulse Relay Beacon icons (one family: teal, and the grander violet). */
+export const BCN = '<i class="bcn" aria-hidden="true"></i>';
+export const BCD = '<i class="bcn deep" aria-hidden="true"></i>';
 /** Hydro-Accelerator time the same way everywhere: 15m, 1h, 1h 30m. */
 export const haTime = (minutes: number) => { const m = Math.max(0, Math.round(minutes)), h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${m}m`; };
 /** A store price as HTML: Crystal prices get the crystal icon. */

@@ -12,7 +12,7 @@ import { inCovenant } from '../core/covenant';
 import { type GameState, type QueueItem } from '../core/state';
 import { type Grant } from '../monetization/catalog';
 import * as G from '../core/veil';
-import { BTG, CRY, HYD, PRL, esc, haTime, itemIcon } from './html';
+import { BCD, BCN, BTG, CRY, HYD, PRL, esc, haTime, itemIcon } from './html';
 import type { Tab, UiState } from './types';
 
 export const grantLabel = (g: Grant): string => {
@@ -22,8 +22,8 @@ export const grantLabel = (g: Grant): string => {
     case 'batteryCells': return `🔋 ${g.amount} Small Battery Cell${g.amount > 1 ? 's' : ''}`;
     case 'resources': return RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`).join(' · ');
     case 'acceleratorMinutes': return `${HYD}${haTime(g.amount)} Hydro-Accelerators`;
-    case 'silverKeys': return `${g.amount} ${BEACON_NAME.silver}${g.amount > 1 ? 's' : ''}`;
-    case 'goldKeys': return `${g.amount} ${BEACON_NAME.gold}${g.amount > 1 ? 's' : ''}`;
+    case 'silverKeys': return `${BCN}${g.amount} ${BEACON_NAME.silver}${g.amount > 1 ? 's' : ''}`;
+    case 'goldKeys': return `${BCD}${g.amount} ${BEACON_NAME.gold}${g.amount > 1 ? 's' : ''}`;
     case 'bioSignatures': return g.heroId === 'universal' ? `${BTG}${g.amount} Standard Blank BioTag${g.amount === 1 ? '' : 's'}` : `${BTG}${g.amount} ${heroTagName(g.heroId)}${g.amount === 1 ? '' : 's'}`;
     case 'blankTags': return `${BTG}${g.amount} ${RARITY_NAME[g.rarity]} Blank BioTag${g.amount === 1 ? '' : 's'}`;
     case 'tagDraw': return `${BTG}${g.amount} ${RARITY_NAME[g.rarity]} BioTag${g.amount === 1 ? '' : 's'}`;

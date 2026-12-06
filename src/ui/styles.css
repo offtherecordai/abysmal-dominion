@@ -176,7 +176,15 @@ select { background: #0008; color: var(--text); border: 1px solid #ffffff22; bor
 .milestone { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 8px; background: #0007; border: 1px solid #ffffff1a; font-size: 12px; color: var(--muted); }
 .milestone b { color: var(--brass-hi); font-size: 16px; }
 .milestone.ready { border-color: var(--ok); background: #143322; opacity: 1; animation: pulse 1.4s infinite; }
-.milestone.claimed { opacity: .4; }
+.milestone.claimed { opacity: .8; }
+/* Painted Directive chests, one per tier; ready ones glow, claimed ones dim with a check. */
+.milestone { position: relative; }
+.ms-chest { width: 100%; max-width: 72px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 5px #000a); }
+.milestone.ready .ms-chest { filter: drop-shadow(0 0 8px #2dd4bf) drop-shadow(0 4px 5px #000a); animation: msBob 1.6s ease-in-out infinite; }
+.milestone.claimed .ms-chest { filter: grayscale(.6) brightness(.7); }
+.ms-done { position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #2dd4bf; color: #04122a; font-style: normal; font-weight: 900; font-size: 12px; }
+@keyframes msBob { 50% { translate: 0 -3px; } }
+@media (prefers-reduced-motion: reduce) { .milestone.ready .ms-chest { animation: none; } }
 .login-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .login-day { padding: 6px 4px; border-radius: 8px; background: #0007; border: 1px solid #ffffff1a; font-size: 12px; text-align: center; display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
 .login-day b { color: var(--sand); }
@@ -1560,6 +1568,8 @@ body { margin: 0; padding: 0; }
 .prl { display: inline-block; width: 1em; height: 1em; vertical-align: -.16em; margin: 0 .14em 0 .04em; background: var(--cur-pearl) center / contain no-repeat; filter: drop-shadow(0 0 3px #c4b5fd88); }
 .hyd, .btg { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -.2em; margin: 0 .14em 0 .04em; background: var(--cur-hydro) center / contain no-repeat; }
 .btg { background-image: var(--cur-biotag); }
+.bcn { display: inline-block; width: 1.15em; height: 1.05em; vertical-align: -.2em; margin: 0 .14em 0 .04em; background: var(--cur-beacon_standard) center / contain no-repeat; }
+.bcn.deep { width: 1.3em; height: 1.2em; vertical-align: -.28em; background-image: var(--cur-beacon_deep); filter: drop-shadow(0 0 3px #a78bfa99); }
 .dd-chip img.chip-ico { width: 18px; height: 18px; display: block; }
 .fl-acts { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
 .fl-acts .fl-crystal.big { padding: 10px 14px; font-size: 15px; }
