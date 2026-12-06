@@ -2,10 +2,12 @@
  * Sub-Level Push screens: the depth strata (a winding trench of numbered nodes), the stage card, the 5-hero squad,
  * the Idle Salvage Pod, Depth Milestones, Sortie Skills and the Blueprint forge. The live battle is ui/expbattle.ts.
  */
+import { biomeSvg } from './biomes';
 import { freighterScreen, newFreighterUi } from './freighter';
 import {
-  BEATS, EXP_SKILL_COST, EXP_SKILL_MAX, FORGE_BLUEPRINTS, NODES_PER_CHAPTER, PASSIVE_TEXT, QUICK_RATIO, SALVAGE_CAP_HOURS, ULT_TEXT,
+  BEATS, COUNTER_PCT, EXP_SKILL_COST, EXP_SKILL_MAX, FORGE_BLUEPRINTS, NODES_PER_CHAPTER, PASSIVE_TEXT, QUICK_RATIO, SALVAGE_CAP_HOURS, ULT_TEXT,
   chapterName, chapterOf, depthMeters, depthText, gateName, pressureAtm, stratumLabel, expSkillOf, forgeLevel, milestonesThrough, nodeOf, passivePct, salvagePerMinute, stageDef, ultPct, type StageDef,
+  stratumOf,
 } from '../data/sublevel';
 import { GEAR_DEFS, GEAR_SLOTS, HEROES, HERO_BY_ID } from '../data/heroes';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
@@ -17,7 +19,7 @@ import { heroPower, isRecruited } from '../core/heroes';
 import type { GameState } from '../core/state';
 import type { Grant } from '../monetization/catalog';
 import { CLASS_COLOR, RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
-import { chips, tutClass } from './common';
+import { chips, rewardTiles, tutClass } from './common';
 import { CRY, esc, sprite } from './html';
 import type { UiState } from './types';
 import { crucibleScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScreen, type OpsMode, type OpsUi } from './trenchops';
@@ -54,21 +56,37 @@ function roadSvg(s: GameState, chapter: number, sel: number): string {
   const nodes = pts.map(([x, y], i) => {
     const g = first + i, st = stageDef(g);
     const state = g <= e.stage ? 'done' : g === next ? 'cur' : 'lock';
-    const big = st.kind !== 'normal';
-    const r = st.kind === 'boss' ? 5.2 : st.kind === 'guard' ? 4.4 : 3.5;
-    const label = st.kind === 'boss' ? '' : `${nodeOf(g)}`;
     const click = state !== 'lock' ? ` data-act="xsel" data-v="${g}" role="button" tabindex="0"` : '';
-    return `<g class="xr-node ${state} k-${st.kind}${g === sel ? ' sel' : ''}"${click} aria-label="Stage ${st.label}">
-      ${state === 'cur' ? `<circle class="xr-beacon" cx="${x}" cy="${y}" r="${r + 3}"/>` : ''}
-      <circle class="xr-dot" cx="${x}" cy="${y}" r="${r}"/>
-      ${big ? `<circle class="xr-ring" cx="${x}" cy="${y}" r="${r + 1.2}"/>` : ''}
-      ${st.kind === 'boss' ? `<path class="xr-skull" d="M${x - 2} ${y - 0.4}a2 2 0 1 1 4 0v1.4h-4Z M${x - 1.2} ${y + 1.5}h2.4v1h-2.4Z"/>` : `<text x="${x}" y="${y + 1.25}">${label}</text>`}
-      ${state === 'done' ? `<path class="xr-check" d="M${x + r - 1.8} ${y - r + 0.6}l.9 .9 1.8-1.8"/>` : ''}
-    </g>`;
+    return `<g class="xr-node ${state} k-${st.kind}${g === sel ? ' sel' : ''}"${click} aria-label="Stage ${st.label}">${beacon(x, y, st.kind, state, nodeOf(g))}</g>`;
   }).join('');
-  return `<svg class="xr-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-label="Stage road, chapter ${chapter}">
-    <defs><linearGradient id="xrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d3a52"/><stop offset="1" stop-color="#160f3a"/></linearGradient></defs>
-    <path class="xr-trench" d="${path}"/><path class="xr-path" d="${path}"/>${donePath ? `<path class="xr-done" d="${donePath}"/>` : ''}${nodes}</svg>`;
+  return `<div class="xr-stage"><svg class="xr-bg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${biomeSvg(stratumOf(chapter) - 1, chapter)}</svg>
+    <svg class="xr-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-label="Stage road, chapter ${chapter}">
+    <defs><radialGradient id="xra"><stop offset="0" stop-color="#a855f7" stop-opacity=".7"/><stop offset="1" stop-color="#a855f7" stop-opacity="0"/></radialGradient>
+      <radialGradient id="xrc"><stop offset="0" stop-color="#5eead4" stop-opacity=".8"/><stop offset="1" stop-color="#5eead4" stop-opacity="0"/></radialGradient></defs>
+    <path class="xr-trench" d="${path}"/><path class="xr-path" d="${path}"/>${donePath ? `<path class="xr-done" d="${donePath}"/><path class="xr-flow" d="${donePath}"/>` : ''}${nodes}</svg></div>`;
+}
+
+/**
+ * A stage as a sonar relay beacon set into the canyon floor: an iso base plate, a mast and a light. Cleared beacons
+ * glow a steady teal; the current one pulses with a bioluminescent ring under a floating target reticle; every 5th
+ * (Pressure Bulkhead) and 10th (Leviathan Gate) node carries a sculpted sea-monster crest in a violet aura.
+ */
+function beacon(x: number, y: number, kind: StageDef['kind'], state: 'done' | 'cur' | 'lock', n: number): string {
+  const big = kind !== 'normal', k = kind === 'boss' ? 1.45 : kind === 'guard' ? 1.2 : 1;
+  const plate = `<ellipse class="rb-plate" cx="${x}" cy="${y + 1.6 * k}" rx="${4.2 * k}" ry="${1.7 * k}"/><ellipse class="rb-rim" cx="${x}" cy="${y + 1.2 * k}" rx="${3.4 * k}" ry="${1.25 * k}"/>`;
+  const glow = state === 'lock' ? '' : `<circle class="rb-glow" cx="${x}" cy="${y - 1}" r="${(big ? 7 : 5) * k}" fill="url(#${big ? 'xra' : 'xrc'})"/>`;
+  const body = big
+    ? `<path class="rb-crest" d="M${x} ${y - 5.6 * k} l${2.6 * k} ${1.6 * k} l${0.9 * k} ${3.1 * k} l${-1.3 * k} ${2.6 * k} h${-4.4 * k} l${-1.3 * k} ${-2.6 * k} l${0.9 * k} ${-3.1 * k}Z"/>
+       <path class="rb-skull" d="M${x - 1.5 * k} ${y - 2.6 * k} a${1.5 * k} ${1.5 * k} 0 1 1 ${3 * k} 0 v${1.1 * k} h${-3 * k}Z"/>
+       <circle class="rb-eye" cx="${x - 0.6 * k}" cy="${y - 2.5 * k}" r="${0.35 * k}"/><circle class="rb-eye" cx="${x + 0.6 * k}" cy="${y - 2.5 * k}" r="${0.35 * k}"/>
+       ${kind === 'boss' ? `<path class="rb-horn" d="M${x - 2.6 * k} ${y - 4.4 * k} q${-1.4 * k} ${-1.6 * k} ${-0.4 * k} ${-3 * k} M${x + 2.6 * k} ${y - 4.4 * k} q${1.4 * k} ${-1.6 * k} ${0.4 * k} ${-3 * k}"/>` : ''}`
+    : `<path class="rb-mast" d="M${x - 0.7} ${y + 1} L${x - 0.35} ${y - 3} h0.7 L${x + 0.7} ${y + 1}Z"/><circle class="rb-lamp" cx="${x}" cy="${y - 3.4}" r="1.15"/>`;
+  const cur = state === 'cur'
+    ? `<ellipse class="rb-pulse" cx="${x}" cy="${y + 1.4 * k}" rx="${4.4 * k}" ry="${1.9 * k}"/>
+       <g class="rb-reticle" style="transform-origin:${x}px ${y - (big ? 9.5 : 7.5) * k}px"><circle cx="${x}" cy="${y - (big ? 9.5 : 7.5) * k}" r="1.6"/><path d="M${x - 2.6} ${y - (big ? 9.5 : 7.5) * k}h1.6M${x + 1} ${y - (big ? 9.5 : 7.5) * k}h1.6M${x} ${y - (big ? 12.1 : 10.1) * k}v1.6M${x} ${y - (big ? 8.9 : 6.9) * k + 1}v1.6"/></g>`
+    : '';
+  const label = big ? '' : `<text x="${x}" y="${y + 5.2}">${n}</text>`;
+  return `${glow}${plate}${body}${cur}${label}`;
 }
 
 /** Which troop classes this squad brings an edge against. */
@@ -234,6 +252,10 @@ const SQUAD_TITLE: Record<SquadTarget, [string, string]> = {
   escort: ['Escort Squad', 'These five guard your Sunken Freighter on its 4-hour transit. Raiders fight them; heroes stay free for every other mode.'],
   dive: ['Dive Squad', 'Swap injured or fallen heroes for fresh ones. Fallen heroes stay down until a Thermal Vent.'],
 };
+/** FRONT carries a shield (takes the hits), BACK a crosshair (fires from cover). */
+const lineBadge = (i: number) => i < 2
+  ? '<i class="xq-line-b front" title="Frontline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg>FRONT</i>'
+  : '<i class="xq-line-b back" title="Backline"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>BACK</i>';
 export function squadModal(s: GameState, draft: string[], pick: number | null, g: number, target: SquadTarget = 'exp'): string {
   const st = stageDef(g);
   const enemyCls = new Set(target === 'exp' ? st.enemies.map((e) => e.cls) : []);
@@ -242,17 +264,18 @@ export function squadModal(s: GameState, draft: string[], pick: number | null, g
   const slot = (i: number) => {
     const id = draft[i];
     const on = pick === i ? ' pick' : '';
-    if (!id) return `<button class="xq-slot empty${on}" data-act="xqslot" data-v="${i}"><span>＋</span><small>${i < 2 ? 'Front' : 'Back'}</small></button>`;
+    if (!id) return `<button class="xq-slot empty${on}" data-act="xqslot" data-v="${i}">${lineBadge(i)}<span>＋</span><small>${i < 2 ? 'Front' : 'Back'}</small></button>`;
     const h = HERO_BY_ID[id], u = X.heroUnit(s, id, i);
-    return `<button class="xq-slot${on}" data-act="xqslot" data-v="${i}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(id, 'xq-img')}${classIcon(h.specialty)}<small>${esc(heroShort(id))}</small>${u?.escort?.n ? `<em>+${fmtNum(u.escort.n)} ${esc(CLASS_NAME(h.specialty))}s</em>` : '<em>No escort</em>'}</button>`;
+    const adv = BEATS[h.specialty] && enemyCls.has(BEATS[h.specialty]!);
+    return `<button class="xq-slot${on}${adv ? ' adv' : ''}" data-act="xqslot" data-v="${i}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(id, 'xq-img')}${classIcon(h.specialty)}${lineBadge(i)}${adv ? `<i class="xq-adv">+${COUNTER_PCT}% Advantage</i>` : ''}<small>${esc(heroShort(id))}</small>${u?.escort?.n ? `<em>+${fmtNum(u.escort.n)} ${esc(CLASS_NAME(h.specialty))}s</em>` : '<em>No escort</em>'}</button>`;
   };
   const roster = HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => heroPower(s.heroes[b.id]!) - heroPower(s.heroes[a.id]!));
   const list = roster.map((h) => {
     const at = draft.indexOf(h.id);
     const good = BEATS[h.specialty] && enemyCls.has(BEATS[h.specialty]!);
     const fallen = !!run && (run.heroes[h.id]?.hp ?? 1) <= 0;
-    return `<button class="xq-hero${at >= 0 ? ' in' : ''}${fallen ? ' fallen' : ''}" ${fallen ? 'disabled' : ''} data-act="xqhero" data-v="${h.id}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'xq-img')}${classIcon(h.specialty)}
-      <small>${esc(heroShort(h.id))}</small><em>${fmtNum(heroPower(s.heroes[h.id]!))}</em>${good ? '<i class="xq-good">Counter</i>' : ''}${at >= 0 ? `<i class="xq-at">${at < 2 ? 'F' : 'B'}${at < 2 ? at + 1 : at - 1}</i>` : ''}</button>`;
+    return `<button class="xq-hero${at >= 0 ? ' in' : ''}${good ? ' adv' : ''}${fallen ? ' fallen' : ''}" ${fallen ? 'disabled' : ''} data-act="xqhero" data-v="${h.id}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'xq-img')}${classIcon(h.specialty)}
+      <small>${esc(heroShort(h.id))}</small><em>${fmtNum(heroPower(s.heroes[h.id]!))}</em>${good ? `<i class="xq-good">+${COUNTER_PCT}%</i>` : ''}${at >= 0 ? `<i class="xq-at">${at < 2 ? 'F' : 'B'}${at < 2 ? at + 1 : at - 1}</i>` : ''}</button>`;
   }).join('');
   const [title, sub] = SQUAD_TITLE[target];
   return `<div class="xq"><h2>${title}</h2>
@@ -265,5 +288,5 @@ export function squadModal(s: GameState, draft: string[], pick: number | null, g
 
 /** Reward pop-up after a claim, a Fast Salvage or a forge. */
 export function rewardModal(title: string, grants: Grant[], note = ''): string {
-  return `<div class="xw"><i class="xw-burst" aria-hidden="true"></i><h2>${esc(title)}</h2>${grants.length ? chips(grants) : '<p class="meta">Nothing yet.</p>'}${note ? `<p class="meta">${esc(note)}</p>` : ''}<button class="btn big mt glow" data-act="closemodal">Collect</button></div>`;
+  return `<div class="xw"><i class="xw-burst" aria-hidden="true"></i><h2>${esc(title)}</h2>${grants.length ? rewardTiles(grants) : '<p class="meta">Nothing yet.</p>'}${note ? `<p class="meta">${esc(note)}</p>` : ''}<button class="btn big mt glow" data-act="closemodal">Collect</button></div>`;
 }

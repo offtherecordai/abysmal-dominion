@@ -16,9 +16,55 @@ import type { BattleEvent, ExpBattle, Tap, Unit } from '../core/expsim';
 import { fmtNum } from '../core/format';
 import type { Grant } from '../monetization/catalog';
 import { setBattleAudio } from '../platform/audio';
-import { paintSeabed } from './crucible';
+import { HORIZON, paintTrench } from './trenchfloor';
+
+/**
+ * Hero paintings are full-body figures on dark painted backdrops. Lift the figure out once per image: key out pixels
+ * close to the border colour, then feather the edges with an elliptical mask so no hard rectangle shows on the floor.
+ */
+const CUTS = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+export function cutout(im: HTMLImageElement): HTMLCanvasElement | null {
+  if (!im.complete || !im.naturalWidth) return null;
+  const hit = CUTS.get(im); if (hit) return hit;
+  const sc = Math.min(1, 360 / im.naturalHeight), w = Math.max(2, Math.round(im.naturalWidth * sc)), h = Math.max(2, Math.round(im.naturalHeight * sc));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const c = cv.getContext('2d', { willReadFrequently: true }); if (!c) return null;
+  c.drawImage(im, 0, 0, w, h);
+  try {
+    const d = c.getImageData(0, 0, w, h), px = d.data;
+    let br = 0, bg = 0, bb = 0, n = 0;
+    const take = (x: number, y: number) => { const o = (y * w + x) * 4; br += px[o]; bg += px[o + 1]; bb += px[o + 2]; n++; };
+    for (let x = 0; x < w; x += 2) { take(x, 0); take(x, 1); }
+    for (let y = 0; y < h; y += 2) { take(0, y); take(w - 1, y); }
+    br /= n; bg /= n; bb /= n;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4, dr = px[o] - br, dg = px[o + 1] - bg, db = px[o + 2] - bb;
+      const dist = Math.sqrt(dr * dr + dg * dg + db * db), key = Math.max(0, Math.min(1, (dist - 18) / 40));
+      const ex = (x / w - 0.5) / 0.5, ey = (y / h - 0.52) / 0.5, e = ex * ex + ey * ey, mask = Math.max(0, Math.min(1, (1.05 - e) / 0.3));
+      px[o + 3] = Math.round(px[o + 3] * Math.min(1, key * 1.15) * mask);
+    }
+    c.putImageData(d, 0, 0);
+  } catch { /* cross-origin image: keep the painting with the elliptical feather only */
+    c.globalCompositeOperation = 'destination-in';
+    const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.55);
+    g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  }
+  CUTS.set(im, cv);
+  return cv;
+}
+const TINTS = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>();
+function tinted(cut: HTMLCanvasElement, color: string): HTMLCanvasElement {
+  let m = TINTS.get(cut); if (!m) { m = new Map(); TINTS.set(cut, m); }
+  let t = m.get(color);
+  if (!t) {
+    t = document.createElement('canvas'); t.width = cut.width; t.height = cut.height;
+    const c = t.getContext('2d')!; c.drawImage(cut, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = color; c.fillRect(0, 0, t.width, t.height);
+    m.set(color, t);
+  }
+  return t;
+}
 import { CLASS_COLOR, RARITY_COLOR, TROOP_ART, heroShort } from './art';
-import { chips } from './common';
+import { rewardTiles } from './common';
 import { esc, sprite } from './html';
 
 /** What the game decided, and what the result panel shows. */
@@ -61,7 +107,7 @@ const SPEED_KEY = 'abysmal-dominion.exp-speed';
 const TICK_MS = 1000 / TICKS_PER_SECOND;
 const ULT_COLOR: Record<string, string> = { shockwave: '#38d6ff', shield: '#2dd4bf', barrage: '#7dd3fc', stun: '#b794ff', repair: '#4fe3a0', pierce: '#5b8cff', rally: '#a78bfa', slam: '#c084fc' };
 
-interface Vis { x: number; y: number; r: number; lungeAt: number; lungeTo: [number, number] | null; flashAt: number; deadAt: number; hpShown: number; img?: HTMLImageElement; esc?: HTMLImageElement }
+interface Vis { x: number; y: number; r: number; /** Depth scale (3/4 view: nearer the bottom = nearer the camera) and the feet line. */ s: number; feet: number; lungeAt: number; lungeTo: [number, number] | null; flashAt: number; deadAt: number; hpShown: number; img?: HTMLImageElement; esc?: HTMLImageElement }
 interface Shot { kind: 'bolt' | 'beam' | 'arc'; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number; color: string; w: number }
 interface Ring { x: number; y: number; t0: number; dur: number; r0: number; r1: number; color: string; w: number }
 interface Float { x: number; y: number; text: string; color: string; size: number; t0: number }
@@ -107,24 +153,28 @@ export function openExpBattle(o: ExpBattleOpts) {
 
   // ---- Layout ----
   let W = 0, H = 0, dpr = 1;
-  const vis: Vis[] = b.units.map((u) => ({ x: 0, y: 0, r: 30, lungeAt: -1e9, lungeTo: null, flashAt: -1e9, deadAt: 0, hpShown: u.maxHp, img: img(u.sprite), esc: u.escort ? img(TROOP_ART[u.escort.cls]) : undefined }));
+  const vis: Vis[] = b.units.map((u) => ({ x: 0, y: 0, r: 30, s: 1, feet: 0, lungeAt: -1e9, lungeTo: null, flashAt: -1e9, deadAt: 0, hpShown: u.maxHp, img: img(u.sprite), esc: u.escort ? img(TROOP_ART[u.escort.cls]) : undefined }));
   function layout() {
     W = root.clientWidth; H = root.clientHeight; dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    paintSeabed(bg, W, H, st.hue, st.seed);
-    const top0 = Math.min(110, H * 0.14), bottom = Math.min(130, H * 0.17);
+    paintTrench(bg, W, H, st.hue, st.seed);
+    const top0 = Math.max(Math.min(110, H * 0.14), H * HORIZON + 30), bottom = Math.min(130, H * 0.17);
     // On a tall phone the two lines would sit far apart: keep the field no taller than it is wide, centred.
     const room = H - top0 - bottom, ah = Math.min(room, W * 1.15), top = top0 + (room - ah) / 2;
-    const r = Math.max(18, Math.min(W * 0.075, ah * 0.085, 46));
-    const col = { aBack: 0.14, aFront: 0.35, eFront: 0.65, eBack: 0.86 };
+    const r = Math.max(16, Math.min(W * 0.07, ah * 0.08, 44));
+    const col = { aBack: 0.15, aFront: 0.36, eFront: 0.64, eBack: 0.85 };
     for (const u of b.units) {
       const front = u.slot < 2;
       const fx = u.side === 'a' ? (front ? col.aFront : col.aBack) : (front ? col.eFront : col.eBack);
       const rows = front ? [0.36, 0.66] : [0.2, 0.5, 0.8];
       const ry = rows[front ? u.slot : u.slot - 2] ?? 0.5;
       const v = vis[u.i];
-      v.x = W * fx; v.y = top + ah * ry; v.r = u.boss === 'boss' ? r * 1.9 : u.boss === 'guard' ? r * 1.35 : r;
+      v.x = W * fx; v.y = top + ah * ry;
       if (u.side === 'e' && u.boss === 'boss') { v.x = W * 0.74; v.y = top + ah * 0.5; }
+      // 3/4 view: the lower a fighter stands, the nearer and larger; the backline sits a step further off.
+      v.s = (0.8 + 0.4 * Math.max(0, Math.min(1, (v.y - top) / Math.max(1, ah)))) * (front ? 1.04 : 0.94);
+      v.r = (u.boss === 'boss' ? r * 1.9 : u.boss === 'guard' ? r * 1.35 : r) * v.s;
+      v.feet = v.y + v.r * 1.45;
     }
   }
   layout();
@@ -134,6 +184,8 @@ export function openExpBattle(o: ExpBattleOpts) {
   // ---- FX ----
   let vt = 0; // visual clock (ms), runs at battle speed
   const shots: Shot[] = [], rings: Ring[] = [], floats: Float[] = [];
+  const sparks: { x: number; y: number; a: number; t0: number; color: string }[] = [];
+  const spark = (i: number, delay: number, color: string) => { const v = vis[i]; sparks.push({ x: v.x + (Math.random() - 0.5) * v.r * 0.6, y: v.y + (Math.random() - 0.5) * v.r * 0.6, a: Math.random() * Math.PI, t0: vt + delay, color }); };
   let shakeAt = -1e9, shakeMag = 0;
   const motes = Array.from({ length: 46 }, (_, i) => ({ x: (i * 97) % 100 / 100, y: (i * 61) % 100 / 100, s: 0.4 + ((i * 37) % 10) / 10, p: i }));
   const center = (i: number): [number, number] => { const v = vis[i]; return [v.x, v.y]; };
@@ -152,6 +204,8 @@ export function openExpBattle(o: ExpBattleOpts) {
           if (a.cls === 'rifleman') shots.push({ kind: 'bolt', x1: va.x, y1: va.y, x2: tx, y2: ty, t0: vt, dur: 220, color: a.side === 'a' ? '#7ff3ff' : '#c4b5fd', w: 2 });
           else { va.lungeAt = vt; va.lungeTo = [tx, ty]; }
           vis[e.t].flashAt = vt + (a.cls === 'rifleman' ? 200 : 120);
+          spark(e.t, a.cls === 'rifleman' ? 200 : 120, a.side === 'a' ? '#a5f3fc' : '#d8b4fe');
+          if (e.crit) { shakeAt = vt + 120; shakeMag = Math.max(shakeMag * (vt - shakeAt < 380 ? 1 : 0), 4); }
           float(e.t, `${e.crit ? '✦' : ''}${fmtNum(e.dmg + e.shield)}`, e.crit ? '#d8b4fe' : e.adv > 0 ? '#7ff3ff' : '#e6f8ff', e.crit ? 19 : 14);
           break;
         }
@@ -190,6 +244,20 @@ export function openExpBattle(o: ExpBattleOpts) {
   }
 
   // ---- Drawing ----
+  /** A vector class badge: Hullguard shield, Spearhead spear, Diver fin, Goliath hammer. */
+  function classBadge(cx: number, cy: number, s: number, cls: TroopClass, alpha: number) {
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.beginPath(); ctx.arc(cx, cy, s, 0, Math.PI * 2); ctx.fillStyle = '#041226ee'; ctx.fill();
+    ctx.lineWidth = Math.max(1, s * 0.16); ctx.strokeStyle = CLASS_COLOR[cls] ?? '#7ff3ff'; ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle; ctx.strokeStyle = CLASS_COLOR[cls] ?? '#7ff3ff'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const k = s * 0.55; ctx.beginPath();
+    if (cls === 'ironclad') { ctx.moveTo(cx, cy - k); ctx.lineTo(cx + k * 0.85, cy - k * 0.6); ctx.lineTo(cx + k * 0.7, cy + k * 0.3); ctx.lineTo(cx, cy + k); ctx.lineTo(cx - k * 0.7, cy + k * 0.3); ctx.lineTo(cx - k * 0.85, cy - k * 0.6); ctx.closePath(); ctx.fill(); }
+    else if (cls === 'rifleman') { ctx.moveTo(cx - k * 0.8, cy + k * 0.8); ctx.lineTo(cx + k * 0.5, cy - k * 0.5); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx + k * 0.9, cy - k * 0.9); ctx.lineTo(cx + k * 0.15, cy - k * 0.6); ctx.lineTo(cx + k * 0.6, cy - k * 0.15); ctx.closePath(); ctx.fill(); }
+    else if (cls === 'rally') { ctx.moveTo(cx - k * 0.6, cy + k * 0.9); ctx.lineTo(cx + k * 0.2, cy - k * 0.1); ctx.stroke(); ctx.save(); ctx.translate(cx + k * 0.3, cy - k * 0.3); ctx.rotate(Math.PI / 4); ctx.fillRect(-k * 0.75, -k * 0.32, k * 1.5, k * 0.64); ctx.restore(); }
+    else { ctx.moveTo(cx - k * 0.8, cy + k * 0.6); ctx.quadraticCurveTo(cx - k * 0.1, cy - k * 1.2, cx + k * 0.8, cy - k * 0.6); ctx.quadraticCurveTo(cx + k * 0.1, cy - k * 0.1, cx + k * 0.4, cy + k * 0.7); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+
   function drawUnit(u: Unit, v: Vis) {
     const dead = !u.alive;
     const fade = dead ? Math.max(0, 1 - (vt - v.deadAt) / 700) : 1;
@@ -205,32 +273,37 @@ export function openExpBattle(o: ExpBattleOpts) {
     ctx.globalAlpha = fade;
     const r = v.r;
     const flash = vt >= v.flashAt && vt - v.flashAt < 140;
+    // Ground shadow under the feet.
+    if (!dead) {
+      ctx.save(); ctx.globalAlpha = fade * 0.55; ctx.fillStyle = '#000814';
+      ctx.beginPath(); ctx.ellipse(x, v.feet + (y - v.y - bob), r * (u.side === 'a' ? 0.85 : 1.05), r * 0.22, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
     if (u.side === 'a') {
-      // Escort subs trailing the hero.
-      if (v.esc?.complete && v.esc.naturalWidth && u.escort?.n) {
+      const rc = HERO_BY_ID[u.id] ? RARITY_COLOR[HERO_BY_ID[u.id].rarity] : '#38d6ff';
+      const fh = r * 3.2, top = v.feet + (y - v.y) - fh; // standing figure, feet on the floor
+      const cut = v.img ? cutout(v.img) : null;
+      if (u.energy >= 100) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, top + fh * 0.55, 0, x, top + fh * 0.55, fh * 0.6); g.addColorStop(0, '#7ff3ff40'); g.addColorStop(1, '#7ff3ff00'); ctx.fillStyle = g; ctx.fillRect(x - fh, top, fh * 2, fh); ctx.restore(); }
+      if (cut) {
+        const fw = fh * (cut.width / cut.height);
+        ctx.drawImage(cut, x - fw / 2, top, fw, fh);
+        if (flash || u.stunUntil > b.tick) {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fade * (flash ? 0.38 : 0.3);
+          ctx.drawImage(tinted(cut, flash ? '#d6fbff' : '#7c3aed'), x - fw / 2, top, fw, fh); ctx.restore();
+        }
+      } else {
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#06162a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = rc; ctx.stroke();
+      }
+      // Escort: up to three class badges trailing behind the hero.
+      if (u.escort?.n) {
         const n = Math.min(3, Math.max(1, Math.ceil(u.escort.n / 40)));
         for (let k = 0; k < n; k++) {
-          const ex = x - r * (1.15 + k * 0.42), ey = y + r * (k % 2 ? 0.55 : -0.35) + Math.sin(vt / 700 + k) * 1.5, es = r * 0.95;
-          ctx.globalAlpha = fade * 0.85;
-          ctx.drawImage(v.esc, ex - es / 2, ey - es / 2, es, es * (v.esc.naturalHeight / v.esc.naturalWidth));
+          const ex = x - r * (1.05 + k * 0.5), ey = v.feet + (y - v.y) - r * (0.35 + (k % 2) * 0.5) + Math.sin(vt / 700 + k) * 1.5;
+          classBadge(ex, ey, r * 0.34, u.escort.cls as TroopClass, fade * 0.9);
         }
-        ctx.globalAlpha = fade;
       }
-      const rc = HERO_BY_ID[u.id] ? RARITY_COLOR[HERO_BY_ID[u.id].rarity] : '#38d6ff';
-      ctx.shadowColor = u.energy >= 100 ? '#7ff3ff' : rc; ctx.shadowBlur = u.energy >= 100 ? 22 : 10;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#06162a'; ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.save(); ctx.beginPath(); ctx.arc(x, y, r - 2, 0, Math.PI * 2); ctx.clip();
-      if (v.img?.complete && v.img.naturalWidth) {
-        const iw = v.img.naturalWidth, ih = v.img.naturalHeight, side = Math.min(iw, ih);
-        ctx.drawImage(v.img, (iw - side) / 2, Math.max(0, (ih - side) * 0.15), side, side, x - r, y - r, r * 2, r * 2);
-      }
-      if (flash) { ctx.fillStyle = '#ffffff88'; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
-      if (u.stunUntil > b.tick) { ctx.fillStyle = '#7c3aed55'; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
-      ctx.restore();
-      ctx.lineWidth = 2.5; ctx.strokeStyle = rc; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-      // Class pip.
-      ctx.beginPath(); ctx.arc(x + r * 0.72, y + r * 0.72, r * 0.24, 0, Math.PI * 2); ctx.fillStyle = CLASS_COLOR[u.cls as TroopClass]; ctx.fill(); ctx.strokeStyle = '#02101e'; ctx.lineWidth = 1.5; ctx.stroke();
+      // Rarity ring at the feet.
+      ctx.save(); ctx.globalAlpha = fade * 0.7; ctx.strokeStyle = rc; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, v.feet + (y - v.y - bob), r * 0.7, r * 0.18, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      classBadge(x + r * 0.62, top + fh * 0.16, r * 0.24, u.cls as TroopClass, fade);
     } else {
       const im = v.img;
       const size = r * 2.3;
@@ -252,7 +325,8 @@ export function openExpBattle(o: ExpBattleOpts) {
     }
     if (u.rallyUntil > b.tick) { ctx.fillStyle = '#a78bfa'; ctx.font = `700 ${Math.round(r * 0.42)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('▲', x - r * 0.8, y - r * 0.75); }
     // Bars: hull, then energy for heroes.
-    const bw = Math.max(46, r * 2.1), bh = Math.max(4, r * 0.14), bx = x - bw / 2, by = y + (u.side === 'a' ? r + 6 : r * 1.05 + 4);
+    const bw = Math.max(40, r * 1.9), bh = Math.max(4, r * 0.13), bx = x - bw / 2;
+    const by = u.side === 'a' ? v.feet + (y - v.y) - r * 3.2 - bh * 2.2 - 6 : y - r * 1.2 - bh - 8;
     v.hpShown += (u.hp - v.hpShown) * 0.12;
     ctx.fillStyle = '#020a14cc'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2 + (u.side === 'a' ? bh * 0.8 + 2 : 0));
     ctx.fillStyle = '#ffffff30'; ctx.fillRect(bx, by, bw * Math.max(0, v.hpShown / u.maxHp), bh);
@@ -260,7 +334,7 @@ export function openExpBattle(o: ExpBattleOpts) {
     ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), bh);
     if (u.shield > 0) { ctx.fillStyle = '#ccfbf1'; ctx.fillRect(bx, by, bw * Math.min(1, u.shield / u.maxHp), bh * 0.4); }
     if (u.side === 'a') { ctx.fillStyle = u.energy >= 100 ? '#7ff3ff' : '#0ea5e9'; ctx.fillRect(bx, by + bh + 2, bw * (u.energy / 100), bh * 0.8); }
-    if (u.boss) { ctx.fillStyle = '#e9d5ff'; ctx.font = `600 ${Math.max(10, Math.round(r * 0.22))}px var(--font-body, sans-serif)`; ctx.textAlign = 'center'; ctx.fillText(u.name, x, by + bh + 13); }
+    if (u.boss) { ctx.fillStyle = '#e9d5ff'; ctx.font = `600 ${Math.max(10, Math.round(r * 0.22))}px var(--font-body, sans-serif)`; ctx.textAlign = 'center'; ctx.fillText(u.name, x, by - 4); }
     ctx.restore();
   }
 
@@ -274,7 +348,18 @@ export function openExpBattle(o: ExpBattleOpts) {
       const y = ((m.y * H - vt * 0.008 * m.s) % H + H) % H, x = m.x * W + Math.sin(vt / 2200 + m.p) * 10;
       ctx.fillStyle = m.p % 3 ? '#7ff3ff22' : '#b794ff22'; ctx.beginPath(); ctx.arc(x, y, 1 + m.s, 0, Math.PI * 2); ctx.fill();
     }
-    for (const u of b.units) drawUnit(u, vis[u.i]);
+    for (const u of [...b.units].sort((a, c) => vis[a.i].feet - vis[c.i].feet)) drawUnit(u, vis[u.i]);
+    for (let k = sparks.length - 1; k >= 0; k--) {
+      const sp = sparks[k], p = (vt - sp.t0) / 320;
+      if (p > 1) { sparks.splice(k, 1); continue; }
+      if (p < 0) continue;
+      ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = sp.color; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.shadowColor = sp.color; ctx.shadowBlur = 8;
+      for (let q = 0; q < 6; q++) {
+        const a = sp.a + q * (Math.PI / 3), d0 = 4 + p * 10, d1 = d0 + 6 * (1 - p);
+        ctx.beginPath(); ctx.moveTo(sp.x + Math.cos(a) * d0, sp.y + Math.sin(a) * d0); ctx.lineTo(sp.x + Math.cos(a) * d1, sp.y + Math.sin(a) * d1); ctx.stroke();
+      }
+      ctx.restore();
+    }
     // Shots.
     for (let k = shots.length - 1; k >= 0; k--) {
       const s = shots[k], p = (vt - s.t0) / s.dur;
@@ -284,6 +369,10 @@ export function openExpBattle(o: ExpBattleOpts) {
       if (s.kind === 'bolt') {
         const hx = s.x1 + (s.x2 - s.x1) * p, hy = s.y1 + (s.y2 - s.y1) * p, tx = s.x1 + (s.x2 - s.x1) * Math.max(0, p - 0.25), ty = s.y1 + (s.y2 - s.y1) * Math.max(0, p - 0.25);
         ctx.lineWidth = s.w; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+        // Harpoon head.
+        const ang = Math.atan2(s.y2 - s.y1, s.x2 - s.x1), hl = 4 + s.w * 1.6;
+        ctx.fillStyle = '#e6f8ff'; ctx.beginPath(); ctx.moveTo(hx + Math.cos(ang) * hl, hy + Math.sin(ang) * hl);
+        ctx.lineTo(hx + Math.cos(ang + 2.5) * hl * 0.7, hy + Math.sin(ang + 2.5) * hl * 0.7); ctx.lineTo(hx + Math.cos(ang - 2.5) * hl * 0.7, hy + Math.sin(ang - 2.5) * hl * 0.7); ctx.closePath(); ctx.fill();
       } else if (s.kind === 'beam') {
         ctx.globalAlpha = 1 - p; ctx.lineWidth = s.w * (1 - p * 0.6); ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
         ctx.lineWidth = s.w * 0.3; ctx.strokeStyle = '#e6f8ff'; ctx.stroke();
@@ -386,7 +475,7 @@ export function openExpBattle(o: ExpBattleOpts) {
       <h2>${esc(r.title ?? (won ? 'Victory' : 'Defeat'))}</h2><p class="xb-sub">${esc(st.label)} · ${esc(st.name)}${st.depth ? ` · ${esc(st.depth)}` : ''}</p>
       ${lines.map((l) => `<p class="meta">${esc(l)}</p>`).join('')}
       ${!o.score && won !== localWon ? '<p class="meta">The server\'s replay decided this result.</p>' : ''}
-      ${r.grants?.length ? `<div class="meta">${esc(r.grantsLabel ?? 'Rewards')}</div>${chips(r.grants)}` : ''}
+      ${r.grants?.length ? `<div class="meta">${esc(r.grantsLabel ?? 'Rewards')}</div>${rewardTiles(r.grants)}` : ''}
       ${r.hint ? `<div class="xb-hint"><b>Upgrade your squad</b><p class="meta">This one has held twice. Grow stronger: nothing is ever locked.</p>
         <div class="xb-acts"><button class="btn sm" data-xb="go" data-act="tab" data-v="heroes">Level heroes &amp; gear</button><button class="btn sm ghost" data-xb="go" data-act="xpanel" data-v="skills">Sortie Skills</button><button class="btn sm ghost" data-xb="go" data-act="xstrike" data-v="">Trench Strike Bundle</button></div></div>` : ''}
       <div class="xb-acts"><button class="btn ghost" data-xb="close">${back}</button>${retry}${r.next ? `<button class="btn glow" data-xb="next">${esc(r.next)}</button>` : ''}</div></div>`;

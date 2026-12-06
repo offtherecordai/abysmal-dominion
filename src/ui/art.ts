@@ -14,8 +14,8 @@ import { SEA_MONSTERS } from '../data/content';
 import type { IntelContact } from '../core/intel';
 
 // ---------------- Submarines ----------------
-/** One colour per troop type, all from the deep-sea palette: cobalt Diver, cyan Spearhead, brass Hullguard, violet Goliath. */
-export const CLASS_COLOR: Record<TroopClass, string> = { sapper: '#5b8cff', rifleman: '#38d6ff', ironclad: '#d9b160', rally: '#b794ff' };
+/** One colour per troop type, all from the deep-sea palette: cobalt Diver, cyan Spearhead, steel Hullguard, violet Goliath. */
+export const CLASS_COLOR: Record<TroopClass, string> = { sapper: '#5b8cff', rifleman: '#38d6ff', ironclad: '#9fbcd6', rally: '#b794ff' };
 /** Painted portrait of each troop type (public/sprites/troops, cut from assets/art/troop-roster-concept.jpg). */
 export const TROOP_ART: Record<TroopClass, string> = { ironclad: 'troops/hullguard.webp', rifleman: 'troops/spearhead.webp', sapper: 'troops/diver.webp', rally: 'troops/goliath.webp' };
 const SUB_PARTS: Record<TroopClass, string> = {

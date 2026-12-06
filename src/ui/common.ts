@@ -46,6 +46,28 @@ export const grantLabel = (g: Grant): string => {
     case 'material': return `${MATERIALS[g.id].icon} ${fmtNum(g.amount)} ${MATERIALS[g.id].name}`;
   }
 };
+/** How rare a reward reads on a victory panel: border colour and shimmer. Cool palette only. */
+export type TileTier = 'common' | 'rare' | 'epic' | 'legendary';
+export function grantTier(g: Grant): TileTier {
+  switch (g.type) {
+    case 'heroUnlock': case 'goldKeys': case 'depthPass': case 'skin': case 'seasonPass': case 'builderDrone': case 'monthlyCard': return 'legendary';
+    case 'crystals': case 'bioSignatures': case 'gear': case 'gearChest': case 'blueprints': case 'relicEssence': return 'epic';
+    case 'skillManuals': case 'combatManuals': case 'expManuals': case 'material': case 'silverKeys': case 'fuelCells': case 'acceleratorMinutes': return 'rare';
+    default: return 'common';
+  }
+}
+/** Animated reward tiles: one tile per item (a resource bag splits into its resources), staggered in, rarity-bordered. */
+export const rewardTiles = (gs: Grant[]) => {
+  const parts: { label: string; tier: TileTier }[] = [];
+  for (const g of gs) {
+    if (g.type === 'resources') for (const r of RESOURCE_IDS) { if (g.bag[r]) parts.push({ label: `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`, tier: 'common' }); }
+    else parts.push({ label: grantLabel(g), tier: grantTier(g) });
+  }
+  return `<div class="rtiles">${parts.map((p, i) => {
+    const m = /^(\S+)\s+(.+)$/.exec(p.label), big = m && /^[\d.,]+[KMB]?$|^\d+×?$/.test(m[1]) ? m[1] : '', rest = big ? m![2] : p.label;
+    return `<span class="rtile t-${p.tier}" style="--d:${i * 90}ms">${big ? `<b>${big}</b>` : ''}<small>${rest}</small></span>`;
+  }).join('')}</div>`;
+};
 export const chips = (gs: Grant[]) => `<div class="chips">${gs.map((g) => `<span>${g.type === 'fuelCells' ? itemIcon('fuel_cell') : ''}${grantLabel(g)}</span>`).join('')}</div>`;
 export const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
 export const tutClass = (ui: UiState, s: GameState, key: string) => (!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.target === key && ui.tab === P.TUTORIAL[s.tutorial.step]?.tab ? ' tut-target' : '');
