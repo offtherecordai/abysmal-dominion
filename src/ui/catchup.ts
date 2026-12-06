@@ -5,6 +5,7 @@ import { veiled } from '../core/veil';
 import { chips } from './common';
 import { esc, sprite } from './html';
 import { fmtNum } from '../core/format';
+const MS_BADGE: Record<Cu.MilestoneGroup, string> = { stratum: 'sublevel', dome: 'magmacore', covenant: 'covenant' };
 
 export function resupplyModal(s: GameState): string {
   const c = s.resupply;
@@ -34,7 +35,7 @@ export function milestonesCard(s: GameState): string {
           <div class="bar"><div style="width:${((a / b) * 100).toFixed(1)}%"></div></div>${chips(m.reward)}</div>
         <span class="meta">${fmtNum(a)}/${fmtNum(b)}</span><button class="btn sm${ready ? ' glow' : ''}" data-act="milestoneclaim" data-v="${m.id}" ${ready ? '' : 'disabled'}>${ready ? 'Claim' : 'Locked'}</button></div>`;
     }).join('');
-    return `<div class="ms-group"><h4>${Cu.MILESTONE_GROUP_NAME[g]} <small>${done}/${list.length} claimed</small></h4>${rows || '<p class="meta">Every milestone here is claimed.</p>'}</div>`;
+    return `<div class="ms-group"><h4><img class="ms-badge" src="${sprite(`badge_${MS_BADGE[g]}`)}" alt="" draggable="false">${Cu.MILESTONE_GROUP_NAME[g]} <small>${done}/${list.length} claimed</small></h4>${rows || '<p class="meta">Every milestone here is claimed.</p>'}</div>`;
   }).join('');
   return `<div class="card ms-card"><h3>Stratum & Dome Milestones</h3><p class="meta">One-time bulk rewards: BioTags, Rig Plating and resource bundles.</p>${groups}</div>`;
 }

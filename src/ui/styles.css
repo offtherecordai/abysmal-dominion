@@ -181,7 +181,10 @@ select { background: #0008; color: var(--text); border: 1px solid #ffffff22; bor
 .milestone { position: relative; }
 .ms-chest { width: 100%; max-width: 72px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 5px #000a); }
 .milestone.ready .ms-chest { filter: drop-shadow(0 0 8px #2dd4bf) drop-shadow(0 4px 5px #000a); animation: msBob 1.6s ease-in-out infinite; }
-.milestone.claimed .ms-chest { filter: grayscale(.6) brightness(.7); }
+.milestone.claimed .ms-chest { filter: saturate(.75) brightness(.85) drop-shadow(0 4px 5px #000a); }
+.ms-group h4 { display: flex; align-items: center; gap: 8px; }
+.ms-group h4 small { margin-left: auto; }
+.ms-badge { width: 32px; height: 32px; flex: none; object-fit: contain; filter: drop-shadow(0 2px 3px #000a); }
 .ms-done { position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #2dd4bf; color: #04122a; font-style: normal; font-weight: 900; font-size: 12px; }
 @keyframes msBob { 50% { translate: 0 -3px; } }
 @media (prefers-reduced-motion: reduce) { .milestone.ready .ms-chest { animation: none; } }
