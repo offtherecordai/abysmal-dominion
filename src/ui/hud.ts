@@ -46,7 +46,7 @@ const dockLabel = (tab: Tab) => (tab === 'map' || tab === 'sublevel' ? t(`dock.$
 
 export function hudTop(s: GameState, ui: UiState): string {
   const prod = E.productionPerHour(s), cap = E.storageCap(s);
-  const order = ['ventgas', 'obsidian', 'orichalcum', 'rations'] as const;
+  const order = ['ventgas', 'obsidian', 'orichalcum', 'isotope', 'rations'] as const;
   const res = order.map((r) => `<div class="hr r-${r}${s.resources[r] >= cap ? ' cap' : ''}${prod[r] < 0 ? ' neg' : ''}" title="${RESOURCES[r].name}: ${prod[r] >= 0 ? '+' : ''}${fmtNum(prod[r])}/h · cap ${fmtNum(cap)}">
     <i class="hr-dot" style="background:var(--${r})"></i><b data-res="${r}" data-compact>${fmtCompact(s.resources[r])}</b><small>${RESOURCES[r].short}</small></div>`).join('');
   const prot = G.veiled(s);

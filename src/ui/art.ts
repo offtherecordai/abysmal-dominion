@@ -166,7 +166,7 @@ export const gearArt = (slot: GearSlot) => (artFound.has(`gear/${slot}.png`) ? `
 export const classIcon = (c: TroopClass) => `<i class="cls-ico" style="--sc:${CLASS_COLOR[c]}">${CLASS_ICON[c]}</i>`;
 
 // ---------------- Trench Map Strata Pockets: 3/4 seabed formations ----------------
-export const NODE_COLOR: Record<NodeKind, string> = { kelp: '#34f5a4', gas: '#38d6ff', ore: '#b794ff', alloy: '#c9d6e3', isotope: '#a78bfa' };
+export const NODE_COLOR: Record<NodeKind, string> = { kelp: '#34f5a4', gas: '#38d6ff', ore: '#b794ff', alloy: '#c9d6e3', isotope: '#e879f9' };
 const NODE_PARTS: Record<NodeKind, string> = {
   kelp: `<ellipse class="bed" cx="50" cy="88" rx="38" ry="9"/>
     <path class="frond" d="M30 88C24 66 34 52 28 30C38 46 40 66 36 88Z"/><path class="frond" d="M48 88C42 58 56 40 50 12C62 34 60 62 56 88Z"/>

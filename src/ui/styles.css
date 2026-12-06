@@ -4,7 +4,7 @@
   --brass: #3fd4ff; --brass-hi: #c4f1ff; --brass-lo: #1d5a8c; --sand: #cfe6f5;
   --cyan: #00c8ff; --cobalt: #0066b2; --ice: #e6f8ff; --steel: #8fb4d4;
   --glow: #7ff3ff; --text: #eef8ff; --muted: #8fb0c8; --danger: #ff5f57; --ok: #4fe3a0;
-  --warn: #ff5c7a; --obsidian: #9a8cc4; --ventgas: #4f8dff; --rations: #6fcf96; --orichalcum: #c9d6e3; --crystals: #3ee0ff;
+  --warn: #ff5c7a; --obsidian: #9a8cc4; --ventgas: #4f8dff; --rations: #6fcf96; --orichalcum: #c9d6e3; --isotope: #e879f9; --crystals: #3ee0ff;
   --radius: 10px;
   /* Fallbacks stand in if the web fonts cannot load (offline before they were cached): condensed faces for the display font, the system UI face for body text. */
   --font-display: 'Oswald', 'Roboto Condensed', 'Arial Narrow', 'Helvetica Neue Condensed', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -4133,12 +4133,12 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-obj.node.k-alloy { --nc: #c9d6e3; }
 .node-art.k-alloy, .node-svg.node-art.k-alloy { filter: hue-rotate(-75deg) saturate(.28) brightness(1.3) contrast(1.1) drop-shadow(0 0 8px #c9d6e388); }
 .sea-obj.node.drained .node-art.k-alloy { filter: hue-rotate(-75deg) saturate(.1) brightness(.6); }
-.sea-obj.node.k-isotope { --nc: #a78bfa; }
-.node-art.k-isotope, .node-svg.node-art.k-isotope { filter: hue-rotate(-12deg) saturate(1.5) brightness(1.15) drop-shadow(0 0 10px #a78bfacc); animation: iso-pulse 2.6s ease-in-out infinite; }
+.sea-obj.node.k-isotope { --nc: #e879f9; }
+.node-art.k-isotope, .node-svg.node-art.k-isotope { filter: hue-rotate(28deg) saturate(1.5) brightness(1.15) drop-shadow(0 0 10px #e879f9cc); animation: iso-pulse 2.6s ease-in-out infinite; }
 .sea-obj.node.drained .node-art.k-isotope { filter: saturate(.15) brightness(.55); animation: none; }
-.node-svg.k-isotope .halo { fill: #a78bfa22; stroke: none; animation: iso-halo 2.6s ease-in-out infinite; }
-@keyframes iso-pulse { 50% { filter: hue-rotate(-12deg) saturate(1.7) brightness(1.3) drop-shadow(0 0 16px #a78bfaee); } }
-@keyframes iso-halo { 50% { fill: #a78bfa44; } }
+.node-svg.k-isotope .halo { fill: #e879f922; stroke: none; animation: iso-halo 2.6s ease-in-out infinite; }
+@keyframes iso-pulse { 50% { filter: hue-rotate(28deg) saturate(1.7) brightness(1.3) drop-shadow(0 0 16px #e879f9ee); } }
+@keyframes iso-halo { 50% { fill: #e879f944; } }
 @media (prefers-reduced-motion: reduce) { .node-art.k-isotope, .node-svg.k-isotope .halo { animation: none; } }
 
 /* ---- Strata Pocket occupants (ui/seamap.ts pocketCrew): berth ring, tether beam, nameplate ---- */
@@ -4174,3 +4174,6 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .nl-tag.s-you { background: #1e3a8a; color: #dbeafe; } .nl-tag.s-ally { background: #064e3b; color: #a7f3d0; } .nl-tag.s-rival { background: #7f1d1d; color: #fee2e2; }
 .se-torp.rival { background: radial-gradient(circle, #fff1f2 0 30%, #f87171 70%); box-shadow: 0 0 14px 4px #ef4444; }
 .sea-crew .crew-sub.se-hit { animation: seHit .32s ease-out; }
+
+/* Five resources on the HUD (Abyssal Isotope joined): slimmer chips on phones so the row never spills. */
+@media (max-width: 430px) { .hud-top .hr { padding: 4px 4px; gap: 2px; } .hud-top { gap: 3px; } }

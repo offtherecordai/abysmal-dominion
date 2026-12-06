@@ -28,7 +28,7 @@ export const RESOURCES: Record<ResourceId, ResourceDef> = {
     blurb: 'Relic-grade alloy smelted from ruin salvage. Gates high-tier upgrades, research and hero gear.',
   },
   isotope: {
-    id: 'isotope', name: 'Abyssal Isotope', short: 'ISO', color: '#a78bfa',
+    id: 'isotope', name: 'Abyssal Isotope', short: 'ISO', color: '#e879f9',
     blurb: 'Radiant isotope ore that only Isotope Strata Pockets yield. Covenants pool it with Alloy to raise Abyssal Bastions and Sonar Pylons.',
   },
 };
