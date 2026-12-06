@@ -202,6 +202,14 @@ function leaveCovenant(nk: nkruntime.Nakama, me: string, username: string): bool
   return true;
 }
 
+// ---------------------------------------------------------------- Public numbers (Discord bot, website)
+
+/** Counts anyone may see: how many commanders hold a dome and how many Covenants exist. No names, no ids. */
+export function handlePublicStats(nk: nkruntime.Nakama): { commanders: number; covenants: number; covenantsCapped: boolean } {
+  const groups = nk.groupsList(undefined, undefined, undefined, undefined, 100).groups ?? [];
+  return { commanders: Object.keys(readRegistry(nk).domes).length, covenants: groups.length, covenantsCapped: groups.length >= 100 };
+}
+
 // ---------------------------------------------------------------- Account deletion
 
 /** The word the player types to confirm. Apple and Google both require in-app account deletion. */

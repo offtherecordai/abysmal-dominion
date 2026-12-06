@@ -1,0 +1,24 @@
+{
+  "releases": [
+    {
+      "id": "2026-12-06-discord",
+      "date": "2026-12-06",
+      "title": "Account controls and our Discord bot",
+      "notes": [
+        "Settings now has Delete account, which erases your commander for good. If you lead a Covenant, leadership passes to its highest-ranked member.",
+        "Bigger store receipts are handled properly, so the Covenant Supply Beacon always lights.",
+        "Our Discord has a bot: /leaderboard, /status and /faq, quick answers in the help channel, and patch notes like this one."
+      ]
+    },
+    {
+      "id": "2026-12-05-stability",
+      "date": "2026-12-05",
+      "title": "Smoother map, steady connection, music from the start",
+      "notes": [
+        "The Trench Map no longer blinks or loses its art while you zoom.",
+        "The game server stays connected: monster respawns no longer stall it.",
+        "The theme music starts the moment the game appears, after a short tap-to-dive-in loading screen."
+      ]
+    }
+  ]
+}

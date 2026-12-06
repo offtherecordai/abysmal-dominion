@@ -31,6 +31,7 @@
     "@capacitor/android": "9.1.0",
     "@capacitor/cli": "9.1.0",
     "@capacitor/ios": "9.1.0",
+    "discord.js": "^14.28.1",
     "esbuild": "^0.24.0",
     "pngjs": "7.0.0",
     "typescript": "5.6.3",

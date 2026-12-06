@@ -2,12 +2,12 @@
  * Text moderation shared by client and server: commander names, Covenant names/tags and chat.
  * A short built-in word list masks the most common abuse; the server also rate-limits and accepts reports.
  */
-const BLOCKED = [
+export const BLOCKED = [
   'fuck', 'shit', 'cunt', 'bitch', 'asshole', 'bastard', 'dick', 'pussy', 'whore', 'slut', 'fag', 'faggot',
   'nigger', 'nigga', 'retard', 'rape', 'nazi', 'kys', 'killyourself',
 ];
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's', '!': 'i' };
-const squash = (w: string) => w.toLowerCase().replace(/[0-9@$!]/g, (c) => LEET[c] ?? c).replace(/[^a-z]/g, '');
+export const squash = (w: string) => w.toLowerCase().replace(/[0-9@$!]/g, (c) => LEET[c] ?? c).replace(/[^a-z]/g, '');
 
 export const containsBlocked = (text: string) => {
   const flat = squash(text);

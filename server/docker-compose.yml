@@ -75,6 +75,27 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
+  # Discord bot: moderation, welcome and roles, /leaderboard /status /faq, patch notes. Idle until DISCORD_TOKEN is set.
+  # Setup: docs/discord-bot.md. The bot is one bundled file built by server/update.sh; it needs no npm install here.
+  discord-bot:
+    image: node:22-alpine
+    profiles: ["prod"]
+    restart: unless-stopped
+    depends_on: [nakama]
+    command: ["node", "/bot/bot.mjs"]
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN:-}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      NAKAMA_URL: http://nakama:7350
+      NAKAMA_HTTP_KEY: ${NAKAMA_HTTP_KEY}
+      GAME_URL: https://${DOMAIN}
+      BOT_STATE: /data/state.json
+      PATCH_NOTES: /game/patch-notes.json
+    volumes:
+      - ./discord-bot/build:/bot:ro
+      - ./bot-data:/data
+      - ../dist:/game:ro
+
 volumes:
   pgdata:
   caddy_data:

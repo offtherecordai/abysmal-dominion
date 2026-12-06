@@ -112,6 +112,12 @@ npm run dev   # open http://localhost:5173/?server=/
 
 Without a server configured, the game stays single-player and saves on the device.
 
+## Discord bot (`server/discord-bot/`)
+
+Runs the community Discord next to the game server: moderation with strikes and timeouts, welcomes and a role picker,
+`/leaderboard`, `/status` and `/faq` from the live game, automatic help answers, server up/down and new-#1 posts, and
+patch notes from `public/patch-notes.json`. Setup: `docs/discord-bot.md`.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every push and pull request. It typechecks and builds the game, runs the unit tests, the sprite magenta gate and the no-dev-tools bundle check, then builds the server module, starts real Nakama + PostgreSQL in Docker and runs the end-to-end and multiplayer smoke tests.

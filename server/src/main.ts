@@ -5,7 +5,7 @@
 import { GameError, ownerIds, handleAct, handleLeaderboard, handleLoad, handleReset, setupLeaderboards } from './game';
 import {
   handleAllianceCreate, handleAllianceJoin, handleAllianceLeave, handleAlliances, handleChatList, handleChatReport, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
-  handlePurchaseWithBeacon, handleDeleteAccount,
+  handlePurchaseWithBeacon, handleDeleteAccount, handlePublicStats,
 } from './social';
 
 const now = () => Date.now();
@@ -70,6 +70,9 @@ function rpcChatReport(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
 function rpcDeleteAccount(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handleDeleteAccount(ctx, nk, payload, logger));
 }
+function rpcPublicStats(_ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handlePublicStats(nk));
+}
 function rpcDev(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handleDev(ctx, nk, payload, now, logger));
 }
@@ -94,5 +97,6 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_chat_report', rpcChatReport);
   initializer.registerRpc('ad_dev', rpcDev);
   initializer.registerRpc('ad_delete_account', rpcDeleteAccount);
+  initializer.registerRpc('ad_public_stats', rpcPublicStats);
   logger.info('Abysmal Dominion module loaded');
 }

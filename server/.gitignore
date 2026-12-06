@@ -3,3 +3,4 @@ build/
 backups/
 secrets/*
 !secrets/README.md
+bot-data/
