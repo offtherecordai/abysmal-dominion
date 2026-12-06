@@ -6,6 +6,10 @@ export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 /** Art in public/sprites. Keys without an extension are .png; photos carry their own (e.g. "hero_rory_shaw.jpg"). */
 /** The Crystals currency icon (a glowing cyan crystal). */
 export const CRY = '<i class="cry" aria-hidden="true"></i>';
+/** The Abyssal Pearl icon, shown wherever Pearls are paid or priced (Crystals have CRY). */
+export const PRL = '<i class="prl" aria-hidden="true"></i>';
+/** Hydro-Accelerator time the same way everywhere: 15m, 1h, 1h 30m. */
+export const haTime = (minutes: number) => { const m = Math.max(0, Math.round(minutes)), h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${m}m`; };
 /** A store price as HTML: Crystal prices get the crystal icon. */
 export const priceHtml = (text: string) => text.replace(/^(\d[\d,]*) Crystals$/, `${CRY}$1`);
 

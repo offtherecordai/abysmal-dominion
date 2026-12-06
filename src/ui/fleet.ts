@@ -110,11 +110,11 @@ export function medbayOverlay(s: GameState, want: number | undefined): string {
   const pct = Math.min(100, ((dmg + inBay) / Math.max(1, cap)) * 100);
   const crystals = n ? A.instantRepairCrystals(s, batch) : 0;
   const rows = TROOP_CLASSES.map((c) => `<div class="mb-row" style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'mb-sub')}<span class="grow"><b>${esc(TROOPS[c].name)}</b><small>${fmtNum(s.troops[c])} in service</small></span>
-      <span class="mb-dmg${s.wounded[c] ? ' on' : ''}">${fmtNum(s.wounded[c])}<small>wounded</small></span><span class="mb-take">${batch[c] ? `+${fmtNum(batch[c])}` : ''}</span></div>`).join('');
+      <span class="mb-dmg${s.wounded[c] ? ' on' : ''}">${fmtNum(s.wounded[c])}<small>damaged</small></span><span class="mb-take">${batch[c] ? `+${fmtNum(batch[c])}` : ''}</span></div>`).join('');
   const qLabel = q ? `Repairing ${fmtNum(q.amount)} Unit${q.amount === 1 ? '' : 's'}` : '';
   return `<div class="fl fl-med" role="dialog" aria-label="Drydock and Hull-Repair Bay">
     ${head('Hull-Repair Bay', `Trench Medbay Lv ${lvl} · repair speed +${E.repairSpeedPct(s)}%`, 'p_dome')}
-    ${queueStrip(s, q, qLabel, 'Wounded troops wait here; overflow beyond capacity is lost', 'Repair bay idle')}
+    ${queueStrip(s, q, qLabel, 'Damaged Units wait here; overflow beyond Drydock Capacity is lost', 'Repair bay idle')}
     <div class="fl-body" data-keep="fleet">
       ${squadronCard(s)}
       <section class="fl-card mb-card">
@@ -123,11 +123,11 @@ export function medbayOverlay(s: GameState, want: number | undefined): string {
           <div class="fl-bar cap${pct >= 90 ? ' full' : ''}"><div style="width:${pct.toFixed(1)}%"></div></div>
           <small>Each Medbay level adds 160 berths and +3% repair speed, each Magma Core level 40 berths; Hyperbaric Triage research expands it further. Damaged Units beyond capacity sink.</small></div>
         <div class="mb-list">${rows}</div>
-        ${dmg ? `<div class="fl-slider"><span>Repair</span><input type="range" min="1" max="${dmg}" value="${Math.max(1, n)}" data-input="repair" aria-label="Troops to repair"><b>${n}</b></div>
+        ${dmg ? `<div class="fl-slider"><span>Repair</span><input type="range" min="1" max="${dmg}" value="${Math.max(1, n)}" data-input="repair" aria-label="Units to repair"><b>${n}</b></div>
         <div class="fl-cost">${costHtml(s, E.healCost(s, n))}<span class="fl-dur">⏱ ${fmtTime(E.repairTime(s, batch))}</span></div>
         <div class="fl-acts"><button class="btn fl-go" data-act="repair" ${q || !n ? 'disabled' : ''}>${q ? 'Bay busy' : `Repair ${n}`}</button>
           <button class="btn fl-crystal big" data-act="instantrepair" ${n && s.crystals >= crystals ? '' : 'disabled'}>Instant ${CRY}${crystals}</button></div>`
-          : `<div class="mb-empty">No wounded troops. Troops wounded in battle come here for repair.</div>`}
+          : `<div class="mb-empty">No damaged Units. Units damaged in battle come here for repair.</div>`}
       </section>
     </div></div>`;
 }

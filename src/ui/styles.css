@@ -1534,7 +1534,7 @@ body { margin: 0; padding: 0; }
 .fl-tab small { font-size: 10.5px; color: color-mix(in srgb, var(--sc) 75%, #fff); white-space: nowrap; }
 .fl-tab.on { border-color: var(--sc); background: linear-gradient(180deg, color-mix(in srgb, var(--sc) 26%, transparent), color-mix(in srgb, var(--sc) 5%, transparent)); box-shadow: 0 0 14px color-mix(in srgb, var(--sc) 40%, transparent), inset 0 1px 0 #ffffff30; }
 .fl-tab.locked { opacity: .6; } .fl-tab.locked .sub-svg { filter: grayscale(.8) brightness(.7); }
-.fl-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 12px; }
+.fl-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px calc(32px + env(safe-area-inset-bottom)); }
 .fl-card { --sc: var(--acc); padding: 10px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--sc) 60%, transparent);
   background: linear-gradient(180deg, #ffffff10, #ffffff00 30%), linear-gradient(180deg, #0b2a50f2, #061a33f5); box-shadow: 0 0 18px color-mix(in srgb, var(--sc) 18%, transparent); }
 .fl-hero { display: flex; gap: 10px; align-items: center; }
@@ -1560,6 +1560,8 @@ body { margin: 0; padding: 0; }
 .fl-go:disabled { filter: saturate(.35) brightness(.7); box-shadow: none; }
 .fl-crystal { color: #fff; border-color: #c4b5fd; background: linear-gradient(180deg, #ffffff44, #ffffff00 48%), linear-gradient(180deg, #8b5cf6, #5b21b6); }
 .fl-crystal .cry { margin-right: 3px; }
+/* The Abyssal Pearl: a small lustrous violet-white sphere (Crystals keep the cyan gem). */
+.prl { display: inline-block; width: .8em; height: .8em; vertical-align: -.06em; margin: 0 .16em 0 .04em; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #ffffff 0 14%, #e9d5ff 30%, #a78bfa 62%, #4c1d95 100%); box-shadow: 0 0 5px #c4b5fd99; }
 .fl-acts { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
 .fl-acts .fl-crystal.big { padding: 10px 14px; font-size: 15px; }
 .mb-cap .row { display: flex; justify-content: space-between; font-size: 13px; color: #cfe6f5; }
@@ -3579,7 +3581,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .quest-pill.bar { display: block; overflow: visible; min-height: 42px; position: relative; left: auto; bottom: auto; transform: none; width: auto; max-width: none; z-index: 29; flex: 0 0 auto; padding: 4px 10px; background: #04101cf2; border-top: 1px solid #1f5a8a; pointer-events: auto; }
 .quest-pill.bar .qp-row { width: 100%; max-width: 580px; margin: 0 auto; box-sizing: border-box; min-height: 32px; }
 .quest-pill.bar .qp-text { flex: 1 1 auto; }
-.pane-body { padding-bottom: 16px; }
+.pane-body { padding-bottom: calc(32px + env(safe-area-inset-bottom)); scroll-padding-bottom: 32px; }
 /* V6: the close button stays in view while a tall modal scrolls. */
 .modal > .modal-x { position: sticky; top: 0; float: right; z-index: 5; margin: -10px -10px -30px 8px; background: #061629e6; }
 /* V16: 44px touch targets without changing how the controls look. */
@@ -4317,6 +4319,8 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 
 /* ================= Perimeter Sonar: screen-edge warning, SONAR PERIMETER ALERT bar, Defense Response Drawer ================= */
 .toast { z-index: 8100; }
+.toast.placing { visibility: hidden; }
+.toast:not(.err):not(.in-sonar) { background: #04192af7; }
 /* Under the Sonar Alert bar the toast is a row of the bar's own stack (main.ts toast()): bar, toast, drawer. */
 .sonar-bar-body { display: contents; }
 .sonar-bar { order: 0; } .sonar-toast-slot { order: 1; } .sonar-drawer { order: 2; }

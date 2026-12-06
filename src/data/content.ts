@@ -120,7 +120,7 @@ export const CHAPTERS: ChapterDef[] = [
   { n: 1, lore: 'The Magma Core wakes. Without its heat the dome will freeze before the next current.', title: 'Ignition', chest: [{ type: 'crystals', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
     q('c1a', 'Upgrade the Magma Core to Lv 2', { kind: 'magmacore', level: 2 }, [{ type: 'acceleratorMinutes', amount: 15 }]),
     q('c1b', 'Upgrade the Thermal Exchanger to Lv 2', { kind: 'building', building: 'exchanger', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
-    q('c1c', 'Commission 40 submarines', { kind: 'stat', stat: 'troopsTrained', count: 40 }, [{ type: 'resources', bag: { rations: 1500 } }]),
+    q('c1c', 'Commission 40 Units', { kind: 'stat', stat: 'troopsTrained', count: 40 }, [{ type: 'resources', bag: { rations: 1500 } }]),
     q('c1d', 'Clear Sub-Level stage 2', { kind: 'stage', stage: 2 }, [{ type: 'silverKeys', amount: 1 }]),
     q('c1e', 'Scan the Sonar Relay', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'crystals', amount: 50 }]),
   ] },
@@ -164,7 +164,7 @@ export const CHAPTERS: ChapterDef[] = [
     q('c7d', 'Clear Sub-Level stage 40', { kind: 'stage', stage: 40 }, [{ type: 'goldKeys', amount: 2 }]),
   ] },
   { n: 8, lore: 'Every legion in the trench answers to steel and numbers. Yours must answer to both.', title: 'Iron Tide', chest: [{ type: 'crystals', amount: 1800 }, { type: 'goldKeys', amount: 4 }], quests: [
-    q('c8a', 'Commission 5,000 submarines', { kind: 'stat', stat: 'troopsTrained', count: 5000 }, [{ type: 'acceleratorMinutes', amount: 720 }]),
+    q('c8a', 'Commission 5,000 Units', { kind: 'stat', stat: 'troopsTrained', count: 5000 }, [{ type: 'acceleratorMinutes', amount: 720 }]),
     q('c8b', 'Win 15 raids', { kind: 'stat', stat: 'raidsWon', count: 15 }, [{ type: 'veil', tier: '24h', amount: 1 }]),
     q('c8c', 'Win 20 Crucible battles', { kind: 'stat', stat: 'crucibleWins', count: 20 }, [{ type: 'crystals', amount: 500 }]),
     q('c8d', 'Reach 400,000 power', { kind: 'power', power: 400000 }, [{ type: 'relicEssence', amount: 120 }]),

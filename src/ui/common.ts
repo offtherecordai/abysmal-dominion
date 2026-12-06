@@ -12,7 +12,7 @@ import { inCovenant } from '../core/covenant';
 import { type GameState, type QueueItem } from '../core/state';
 import { type Grant } from '../monetization/catalog';
 import * as G from '../core/veil';
-import { CRY, esc, itemIcon } from './html';
+import { CRY, PRL, esc, haTime, itemIcon } from './html';
 import type { Tab, UiState } from './types';
 
 export const grantLabel = (g: Grant): string => {
@@ -21,7 +21,7 @@ export const grantLabel = (g: Grant): string => {
     case 'batteryPacks': return `🔋 ${g.amount} Heavy Battery Pack${g.amount > 1 ? 's' : ''}`;
     case 'batteryCells': return `🔋 ${g.amount} Small Battery Cell${g.amount > 1 ? 's' : ''}`;
     case 'resources': return RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`).join(' · ');
-    case 'acceleratorMinutes': return `${fmtTime(g.amount * 60)} Hydro-Accelerators`;
+    case 'acceleratorMinutes': return `${haTime(g.amount)} Hydro-Accelerators`;
     case 'silverKeys': return `${g.amount} ${BEACON_NAME.silver}${g.amount > 1 ? 's' : ''}`;
     case 'goldKeys': return `${g.amount} ${BEACON_NAME.gold}${g.amount > 1 ? 's' : ''}`;
     case 'bioSignatures': return g.heroId === 'universal' ? `${g.amount} Standard Blank BioTag${g.amount === 1 ? '' : 's'}` : `${g.amount} ${heroTagName(g.heroId)}${g.amount === 1 ? '' : 's'}`;
@@ -30,7 +30,7 @@ export const grantLabel = (g: Grant): string => {
     case 'heroUnlock': return `${RARITY_NAME[HERO_BY_ID[g.heroId].rarity].toUpperCase()} hero ${HERO_BY_ID[g.heroId].name}`;
     case 'gear': return `${GEAR_TIERS[gearTier(g.level) - 1].name} ${GEAR_DEFS[g.slot].label} +${g.level}${g.stars ? ` ${g.stars}★` : ''}`;
     case 'stamina': return `${g.amount} Searchlight Charge`;
-    case 'skillManuals': return `${g.amount} skill manuals`;
+    case 'skillManuals': return `${g.amount} Skill Manuals`;
     case 'combatManuals': return `${g.amount} Combat Manuals`;
     case 'fuelCells': return `${g.amount} Core Fuel Cell${g.amount === 1 ? '' : 's'}`;
     case 'relicEssence': return `${g.amount} Essence Stone${g.amount === 1 ? '' : 's'}`;
@@ -48,10 +48,12 @@ export const grantLabel = (g: Grant): string => {
     case 'veil': return `${g.amount > 1 ? `${g.amount}× ` : ''}${G.VEILS[g.tier]?.name ?? 'Ghost Veil'}`;
     case 'shield': return G.VEILS[G.tierForHours(g.hours)].name;
     case 'material': return `${MATERIALS[g.id].icon} ${fmtNum(g.amount)} ${MATERIALS[g.id].name}`;
-    case 'pearls': return `${fmtNum(g.amount)} Abyssal Pearls`;
+    case 'pearls': return `${PRL}${fmtNum(g.amount)} Abyssal Pearl${g.amount === 1 ? '' : 's'}`;
     case 'frame': return `Frame: ${BADGE_BY_ID[g.id]?.name ?? 'Portrait Frame'}`;
   }
 };
+/** A reward's name as plain text (tooltips, aria labels): grantLabel without its inline currency icons. */
+export const grantText = (g: Grant): string => grantLabel(g).replace(/<[^>]*>/g, '').trim();
 /** How rare a reward reads on a victory panel: border colour and shimmer. Cool palette only. */
 export type TileTier = 'common' | 'rare' | 'epic' | 'legendary';
 export function grantTier(g: Grant): TileTier {

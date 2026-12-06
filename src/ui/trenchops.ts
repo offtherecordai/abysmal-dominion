@@ -230,7 +230,7 @@ export function diveScreen(s: GameState, ou: OpsUi): string {
   if (ou.diveTab === 'armory') {
     const bought = d.shop.cycle === Dv.diveCycle(s.now) ? d.shop.bought : {};
     body = `<section class="ex-card"><div class="row"><h3>Dive Armory</h3><span class="meta"><b>${fmtNum(d.pearls)}</b> Abyssal Pearls</span></div><p class="meta">Stock refills with every new dive.</p>
-      ${Dv.DIVE_SHOP.map((it) => { const n = bought[it.id] ?? 0, out = n >= it.limit; return `<div class="ar-shop"><span class="grow"><b>${esc(it.name)}</b><small>${n}/${it.limit} this dive</small></span><button class="btn sm" data-act="odiveshop" data-v="${it.id}" ${out || d.pearls < it.cost ? 'disabled' : ''}>${out ? 'Sold out' : `${it.cost} pearls`}</button></div>`; }).join('')}</section>`;
+      ${Dv.DIVE_SHOP.map((it) => { const n = bought[it.id] ?? 0, out = n >= it.limit; return `<div class="ar-shop"><span class="grow"><b>${esc(it.name)}</b><small>${n}/${it.limit} this dive</small></span><button class="btn sm" data-act="odiveshop" data-v="${it.id}" ${out || d.pearls < it.cost ? 'disabled' : ''}>${out ? 'Sold out' : `${it.cost} Abyssal Pearls`}</button></div>`; }).join('')}</section>`;
   } else if (!run) {
     body = `<section class="ex-card dv-intro"><h3>Descend to the Deep Core</h3>
       <p class="meta">Three floors of twelve branching nodes. Hull and energy carry from fight to fight, fallen heroes stay down until a Thermal Vent, and every win drafts one of three stacking relics. Floor Guardians pay Crystals and manuals; every fight pays Abyssal Pearls for the Armory.</p>

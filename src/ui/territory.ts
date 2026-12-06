@@ -206,7 +206,7 @@ function huntPanel(s: GameState, ui: ComposerUi, onMap: boolean): string {
     : marchComposer(s, ui, { act: 'behemoth', target: lure.id, travel, label: 'Launch Behemoth Rally (5:00 muster)' });
   const inner = `<div class="tr-hunt"><div class="tr-meter"><span class="grow"><b>${BEHEMOTH_NAME}</b><small>${live ? `Abyssal Hunt ends in <b data-until="${h.endAt}">${fmtTime((h.endAt - s.now) / 1000)}</b>` : 'Hunt over'} · ${h.strikes} strike${h.strikes === 1 ? '' : 's'} by you</small></span><b class="tr-pct">${pct}%</b></div>
     <div class="tr-bar hunt"><i style="width:${pct}%"></i></div>
-    <p class="meta">Each rally musters 5 minutes with the members, then strikes. Spoils per strike: 1 Veteran BioTag, 3 Rig Plating, 4 Abyssal Pearls. Fell it in time for a chest: 3 Veteran BioTags, 8 Rig Plating, 15 Pearls.</p>${body}</div>`;
+    <p class="meta">Each rally musters 5 minutes with the members, then strikes. Spoils per strike: 1 Veteran BioTag, 3 Rig Plating, 4 Abyssal Pearls. Fell it in time for a chest: 3 Veteran BioTags, 8 Rig Plating, 15 Abyssal Pearls.</p>${body}</div>`;
   return onMap ? `<div class="card ts-card k-hunt">${inner}</div>` : inner;
 }
 export function territoryTab(s: GameState, ui: ComposerUi): string {

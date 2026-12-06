@@ -28,7 +28,7 @@ import { pendingMail } from '../platform/liveops';
 import { costHtml, esc, withItemIcons } from './html';
 import * as Wd from '../core/warden';
 import { predatorIcon } from './profile';
-import { chips, dot, grantLabel, pane, tutClass } from './common';
+import { chips, dot, grantLabel, grantText, pane, tutClass } from './common';
 import type { UiState } from './types';
 
 // ---------------- Quests ----------------
@@ -43,7 +43,7 @@ export function questsView(s: GameState, ui: UiState): string {
   const dp = P.dailyPoints(s);
   const daily = `<div class="card"><h3>Daily Trench Directives · resets in <span data-until="${(dayIndex(s.now) + 1) * 86400000}">${fmtTime(((dayIndex(s.now) + 1) * 86400000 - s.now) / 1000)}</span></h3>
     <div class="milestones">${DAILY_MILESTONES.map((m, i) => { const ok = dp >= m.points, c = s.daily.milestonesClaimed.includes(i);
-      return `<button class="milestone ${ok && !c ? 'ready' : ''} ${c ? 'claimed' : ''}" data-act="dailymilestone" data-v="${i}" ${ok && !c ? '' : 'disabled'} title="${esc(m.reward.map(grantLabel).join(' + '))}"><b>${m.points}</b><span>${m.reward.map(grantLabel).join(' · ')}</span></button>`; }).join('')}</div>
+      return `<button class="milestone ${ok && !c ? 'ready' : ''} ${c ? 'claimed' : ''}" data-act="dailymilestone" data-v="${i}" ${ok && !c ? '' : 'disabled'} title="${esc(m.reward.map(grantText).join(' + '))}"><b>${m.points}</b><span>${m.reward.map(grantLabel).join(' · ')}</span></button>`; }).join('')}</div>
     <div class="dir-bar mt"><span>Directive Progress</span><b>${dp} / 100</b></div><div class="bar"><div style="width:${dp}%"></div></div>
     ${DAILY_QUESTS.map((q) => { const p = P.dailyProgress(s, q.id), c = s.daily.claimed.includes(q.id);
       return `<div class="quest ${c ? 'claimed' : p >= q.count ? 'ready' : ''}"><div class="grow"><b>${esc(q.text)}</b> <span class="meta">+${q.points} activity</span></div><span class="meta">${p}/${q.count}</span>
@@ -56,7 +56,7 @@ export function questsView(s: GameState, ui: UiState): string {
   const chest = `<div class="card"><h3>Free Supply Drop</h3><div class="row-flex"><span class="grow">${chips(P.supplyChestContents(s))}</span>
     ${P.supplyChestReady(s) ? '<button class="btn glow" data-act="supply">Open free chest</button>' : `<span class="meta">Next in <b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b></span>`}</div></div>`;
   const mail = pendingMail(s).map((m) => `<div class="quest ready"><div class="grow"><b>✉ ${esc(m.title)}</b><div class="meta">${linkCoords(m.body)}</div>${chips(m.grants)}</div><button class="btn sm glow" data-act="claimmail" data-v="${esc(m.id)}">Claim</button></div>`).join('');
-  return pane(ui, 'Quests & Rewards', 'Chapters, daily tasks and streak rewards.', `${mail ? `<div class="card"><h3>Mailbox</h3>${mail}</div>` : ''}
+  return pane(ui, 'Quests & Rewards', 'Chapters, Daily Trench Directives, Milestones and streak rewards.', `${mail ? `<div class="card"><h3>Mailbox</h3>${mail}</div>` : ''}
     ${resupplyCard(s)}<div class="two-col"><div>${chapter}${daily}</div><div>${milestonesCard(s)}${login}${chest}</div></div>`);
 }
 

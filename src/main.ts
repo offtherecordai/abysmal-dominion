@@ -158,11 +158,36 @@ function toast(msg: string, err = false, plain = false) {
   // While the Sonar Alert bar shows, the toast takes its own row under the bar (and above the Defense Response
   // drawer) inside the bar's stack, so it can never cover the countdown or the drawer header.
   if (document.documentElement.classList.contains('sonar-bar-on')) { el.classList.add('in-sonar'); sonar.toastSlot.appendChild(el); }
-  else document.body.appendChild(el);
+  else { el.classList.add('placing'); document.body.appendChild(el); requestAnimationFrame(() => placeToast(el)); }
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el.remove(), 2600);
   // Offline refusals come with something to press.
   if (!plain && msg === OFFLINE_REASON && sync) offlineNotice();
+}
+/** What a toast must never cover: titles and section headings, modal and overlay headers, and anything you press. */
+const TOAST_KEEP_CLEAR = 'h1, h2, h3, h4, .fl-head, .modal-x, .sd-head, button, .btn, [data-act]:not(.modal-back):not(.modal), input, .al-chip';
+/**
+ * Put a toast where it covers nothing that matters, after the render its action caused (so a modal that just closed is
+ * gone): just under the resource bar, else just above the dock (and the Quest Tracker bar), else whichever of the two
+ * covers less. Anything taller than 140 px (a whole card) is not counted.
+ */
+function placeToast(el: HTMLElement) {
+  if (!el.isConnected) return;
+  const vh = window.innerHeight;
+  const hud = document.querySelector('#app .hud-top')?.getBoundingClientRect();
+  const top = Math.round((hud?.bottom ?? 48) + 6);
+  const lows = [...document.querySelectorAll<HTMLElement>('#app .dock, #app .quest-pill.bar')].map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.top > vh / 2);
+  const bottom = Math.round(vh - Math.min(vh - 8, ...lows.map((r) => r.top)) + 8);
+  const keep = [...document.querySelectorAll<HTMLElement>(TOAST_KEEP_CLEAR)].filter((e) => !el.contains(e)).map((e) => e.getBoundingClientRect())
+    .filter((r) => r.width && r.height && r.height < 140 && r.bottom > 0 && r.top < vh);
+  const cover = () => { const r = el.getBoundingClientRect(); return keep.reduce((n, k) => n + (k.left < r.right && k.right > r.left && k.top < r.bottom && k.bottom > r.top ? 1 : 0), 0); };
+  const atY = (y: number) => { el.style.top = `${y}px`; el.style.bottom = 'auto'; return cover(); };
+  const atBottom = () => { el.style.top = 'auto'; el.style.bottom = `${bottom}px`; return cover(); };
+  // Under the resource bar if that covers nothing; otherwise above the dock (or the bar, whichever covers less). Never
+  // mid-screen, where it would sit on the very rows being read. A toast lets taps through (pointer-events: none).
+  const upper = atY(top);
+  if (upper) { const lower = atBottom(); if (lower > upper) atY(top); }
+  el.classList.remove('placing');
 }
 function offlineNotice() {
   notice(OFFLINE_REASON, 'Retry now', () => {
@@ -1788,5 +1813,5 @@ setTimeout(bootReady, BOOT_MAX_MS);
 
 if (DEV_TOOLS) (window as unknown as { ad: unknown }).ad = { music: musicDebug,
   get state() { return state; }, set state(s: GameState) { state = s; },
-  render, ui, exec: (t: string, ...a: unknown[]) => exec(t, ...a).then((r) => { render(); return r; }), reset() { state = newGame(); render(); },
+  render, ui, toast, exec: (t: string, ...a: unknown[]) => exec(t, ...a).then((r) => { render(); return r; }), reset() { state = newGame(); render(); },
 };
