@@ -4402,7 +4402,9 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-routes line.hostile { stroke: #f43f5e; stroke-width: 4; stroke-dasharray: 14 10; filter: drop-shadow(0 0 6px #f43f5e); animation: seaRoute .9s linear infinite; }
 .sea-routes line.hostile.rally { stroke: #f5b84b; filter: drop-shadow(0 0 6px #f43f5e); }
 .sea-sub.foe { pointer-events: none; width: 88px; }
-.sea-sub.foe img { filter: drop-shadow(0 0 4px #f43f5e) drop-shadow(0 0 12px #f43f5eaa) drop-shadow(0 14px 8px #0009) hue-rotate(-40deg) saturate(1.3); }
+/* The hostile hulls carry their own crimson (rally: amber) running lights: only a soft glow and a drop shadow here. */
+.sea-sub.foe img { filter: drop-shadow(0 0 5px #f43f5e88) drop-shadow(0 12px 8px #0009); }
+.sea-sub.foe.rally img { filter: drop-shadow(0 0 5px #f5b84b77) drop-shadow(0 12px 8px #0009); }
 .sea-sub.foe.flip img { transform: scaleX(-1); }
 .foe-ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 50px; translate: -50% -40%; border-radius: 50%; border: 2px solid #f43f5e; box-shadow: 0 0 14px #f43f5e; animation: crewRing 1.4s ease-in-out infinite; }
 .sea-sub.foe.rally .foe-ring { border-color: #f5b84b; }

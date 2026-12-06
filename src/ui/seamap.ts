@@ -1640,7 +1640,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     // Two fleets on one target: their pills fan out (up and to alternate sides) instead of printing on top of each other.
     const k = foes.slice(0, i).filter((g) => g.to.X === f.to.X && g.to.Y === f.to.Y).length;
     const off = k ? `--fx:${(k % 2 ? 1 : -1) * 18 * Math.ceil(k / 2)}px;--fy:${-14 * k}px;` : '';
-    return `<div class="sea-sub foe${f.t.kind === 'rally' ? ' rally' : ''}${flip ? ' flip' : ''}${foeNear(f) ? ' near' : ''}" data-foe="${esc(f.t.id)}" aria-label="Hostile submarine: [${esc(f.t.tag)}] ${esc(f.t.name)}" style="${off}transform:${subTransform(p, 0)}"><i class="foe-ring" aria-hidden="true"></i><img src="${sprite(SUBS.breach.key)}" alt="" draggable="false"><span class="foe-tag map-label" data-lp="2">${f.t.tag ? `<b>[${esc(f.t.tag)}]</b> ` : ''}${esc(f.t.name)}</span></div>`; }).join('');
+    return `<div class="sea-sub foe${f.t.kind === 'rally' ? ' rally' : ''}${flip ? ' flip' : ''}${foeNear(f) ? ' near' : ''}" data-foe="${esc(f.t.id)}" aria-label="Hostile submarine: [${esc(f.t.tag)}] ${esc(f.t.name)}" style="${off}transform:${subTransform(p, 0)}"><i class="foe-ring" aria-hidden="true"></i><img src="${sprite(f.t.kind === 'rally' ? 'map_sub_hostile_rally' : 'map_sub_hostile')}" alt="" draggable="false"><span class="foe-tag map-label" data-lp="2">${f.t.tag ? `<b>[${esc(f.t.tag)}]</b> ` : ''}${esc(f.t.name)}</span></div>`; }).join('');
   const popMarch = subPop ? s.marches.find((m) => m.id === subPop && m.returnAt > s.now) : undefined;
   if (subPop && !popMarch) subPop = null;
 
