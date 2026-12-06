@@ -167,7 +167,7 @@ export function raidsView(s: GameState, ui: UiState): string {
   const sel = targets.find((t) => t.id === ui.selectedTarget) ?? null;
   const prot = G.veiled(s), newcomer = prot && s.pvp.veilKind === 'newcomer';
   const status = `<div class="card gv-card"><h3>Dome Defense</h3>${veilStatus(s, true)}<dl class="kv">
-    <dt>Home garrison</dt><dd>${fmtNum(squadSize(s.troops))} · ⚔ ${fmtNum(A.homePower(s))}</dd>
+    <dt>Home defense fleet</dt><dd>${fmtNum(squadSize(s.troops))} · ⚔ ${fmtNum(A.homePower(s))}</dd>
     <dt>Habitat wall bonus</dt><dd>+${(E.level(s, 'dome') * 1.5).toFixed(1)}% DEF</dd>
     <dt>Vault-protected</dt><dd>${fmtNum(E.vaultProtected(s))} of each resource</dd>
     <dt>Infirmary</dt><dd>${squadSize(s.wounded)}/${E.hospitalCap(s)}</dd></dl>
@@ -186,8 +186,8 @@ export function raidsView(s: GameState, ui: UiState): string {
     detail = `<div class="card"><h3>${esc(sel.name)} [${sel.covenant}]</h3><dl class="kv"><dt>Magma Core</dt><dd>Lv ${sel.magmacore} · ${esc(domeName(sel.magmacore))}</dd>
       <dt>Commander power</dt><dd>${fmtNum(sel.power)}</dd>
       ${Wd.isBullying(A.totalPower(s), sel.power) ? `<dt>Far weaker dome</dt><dd class="wd-weak">Plunder cut to ${Math.round(Wd.lootScale(A.totalPower(s), sel.power) * 100)}% · counts toward ${Wd.PREDATOR_TITLE}</dd>` : ''}
-      ${sc ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${sel.squad[c]} ${c}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(armyPower(sel.squad, sel.defense))}</dd>
-        ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum((sel.loot[r] ?? 0) * V.RAID_LOOT_PCT * 2)}</dd>`).join('')}` : '<dt>Garrison</dt><dd>Unknown</dd>'}</dl>
+      ${sc ? `<dt>Defenders</dt><dd>${TROOP_CLASSES.map((c) => `${sel.squad[c]} ${c}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(armyPower(sel.squad, sel.defense))}</dd>
+        ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum((sel.loot[r] ?? 0) * V.RAID_LOOT_PCT * 2)}</dd>`).join('')}` : '<dt>Defenders</dt><dd>Unknown</dd>'}</dl>
       ${sel.veiled ? veilRivalRow(s, sel.veilUntil) : `<div class="row-flex mt">${costHtml(s, V.scoutCost(s))}<button class="btn sm ghost" data-act="scout" data-v="${sel.id}">📡 Scout</button></div>`}<div class="row-flex mt"><button class="btn sm ghost" data-act="vaultvisit" data-v="${esc(sel.id)}|${esc(sel.name)}|${sel.power}">Observation Vault</button></div></div>
       <div class="card mt">${marchComposer(s, ui, { act: 'raid', target: sel.id, reason: sel.veiled ? G.VEIL_BOUNCE : undefined, label: 'Raid', enemyPower: sc ? armyPower(sel.squad, sel.defense) : undefined })}</div>`;
   }
@@ -214,8 +214,8 @@ function realRaidPanel(s: GameState, ui: UiState): { list: string; detail: strin
   const blocked = t.protected ? G.VEIL_BOUNCE : !t.inRange ? 'Target is out of range' : undefined;
   const detail = `<div class="card"><h3>${esc(t.name)}${t.pact ? ` [${esc(t.pact)}]` : ''} <span class="pill net online" style="font-size:11px">Player</span></h3><dl class="kv">
       <dt>Magma Core</dt><dd>Lv ${t.magmacore} · ${esc(domeName(t.magmacore))}</dd><dt>Commander power</dt><dd>${fmtNum(t.power)}</dd><dt>Travel</dt><dd>${fmtTime(t.travelSec)} — they will see you coming</dd>
-      ${intel ? `<dt>Garrison</dt><dd>${TROOP_CLASSES.map((c) => `${fmtNum(intel.troops[c] ?? 0)} ${TROOPS[c].name}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(intel.defensePower)}</dd>
-        ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum(intel.lootable[r] ?? 0)}</dd>`).join('')}` : '<dt>Garrison</dt><dd>Unknown — scout first</dd>'}</dl>
+      ${intel ? `<dt>Defenders</dt><dd>${TROOP_CLASSES.map((c) => `${fmtNum(intel.troops[c] ?? 0)} ${TROOPS[c].name}`).join(' · ')}</dd><dt>Defense power</dt><dd>${fmtNum(intel.defensePower)}</dd>
+        ${RESOURCE_IDS.map((r) => `<dt>${RESOURCES[r].short} lootable</dt><dd>${fmtNum(intel.lootable[r] ?? 0)}</dd>`).join('')}` : '<dt>Defenders</dt><dd>Unknown — scout first</dd>'}</dl>
       <div class="row-flex mt">${costHtml(s, V.scoutCost(s))}<button class="btn sm ghost" data-act="scoutreal" data-v="${t.id}" ${t.inRange && !t.protected ? '' : 'disabled'}>📡 Scout</button><button class="btn sm ghost" data-act="vaultvisit" data-v="${esc(t.id)}|${esc(t.name)}">Observation Vault</button></div>${t.protected ? veilRivalRow(s, t.veilUntil ?? 0) : ''}</div>
     <div class="card mt">${marchComposer(s, ui, { act: 'raidreal', target: t.id, reason: blocked, label: 'Raid' })}</div>`;
   return { list, detail };

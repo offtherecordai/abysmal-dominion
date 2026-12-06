@@ -161,7 +161,7 @@ export function spotTerritory(s: GameState, X: number, Y: number, place: TerrPla
   if (!t) return '';
   const inside = Ac.inTerritory(s, X, Y), officer = Ac.isOfficer(s);
   const status = Ac.bastionOf(s)
-    ? `<p class="tr-in ${inside ? 'on' : ''}">${inside ? `Inside your Sonar Pylon grid: a Home Dome here forms a <b>Dome Cluster</b> (+${CLUSTER.dredgePct}% dredging, +${CLUSTER.garrisonPct}% garrison speed, +${CLUSTER.defensePct}% dome defense).` : 'Outside your Covenant grid.'}</p>`
+    ? `<p class="tr-in ${inside ? 'on' : ''}">${inside ? `Inside your Sonar Pylon grid: a Home Dome here forms a <b>Dome Cluster</b> (+${CLUSTER.dredgePct}% dredging, +${CLUSTER.garrisonPct}% reinforcement speed, +${CLUSTER.defensePct}% dome defense).` : 'Outside your Covenant grid.'}</p>`
     : '<p class="meta">Your Covenant has no Abyssal Bastion yet.</p>';
   if (!officer) return `<div class="tr-spot">${status}</div>`;
   const kinds: StructureKind[] = place && !place.startsWith('pin:') ? [place as StructureKind] : ['bastion', 'pylon', 'lure'];
@@ -215,8 +215,8 @@ export function territoryTab(s: GameState, ui: ComposerUi): string {
   const rank = Ac.covRank(s)!, officer = Ac.isOfficer(s), cluster = Ac.inCluster(s), b = Ac.bastionOf(s);
   const anchor = t.pins.find((p) => p.kind === 'anchor');
   const statusCard = `<div class="card tr-status${cluster ? ' on' : ''}"><div class="row"><span class="cv-role r-${rank}">${rank}</span><b class="grow">${cluster ? 'Dome Cluster active' : 'Not in a Dome Cluster'}</b>${officer ? '<span class="tag">Officer</span>' : ''}</div>
-    <p class="meta">${cluster ? `Your Home Dome stands inside the grid: <b>+${CLUSTER.dredgePct}% dredging speed</b>, <b>+${CLUSTER.garrisonPct}% garrison reinforcement speed</b>, <b>+${CLUSTER.defensePct}% Home Dome defense</b>.`
-      : b ? `Relocate your Home Dome inside the Sonar Pylon grid for +${CLUSTER.dredgePct}% dredging speed, +${CLUSTER.garrisonPct}% garrison reinforcement speed and +${CLUSTER.defensePct}% Home Dome defense.` : 'Your Covenant has no Abyssal Bastion yet: officers raise it from the reserves.'}</p>
+    <p class="meta">${cluster ? `Your Home Dome stands inside the grid: <b>+${CLUSTER.dredgePct}% dredging speed</b>, <b>+${CLUSTER.garrisonPct}% reinforcement speed</b>, <b>+${CLUSTER.defensePct}% Home Dome defense</b>.`
+      : b ? `Relocate your Home Dome inside the Sonar Pylon grid for +${CLUSTER.dredgePct}% dredging speed, +${CLUSTER.garrisonPct}% reinforcement speed and +${CLUSTER.defensePct}% Home Dome defense.` : 'Your Covenant has no Abyssal Bastion yet: officers raise it from the reserves.'}</p>
     ${!cluster && (anchor || b) ? `<div class="row-flex"><button class="btn sm" data-act="gocoord" data-v="${(anchor ?? b)!.X},${(anchor ?? b)!.Y}">Show the ${anchor ? 'Cluster Anchor' : 'Bastion'}</button><button class="btn sm ghost" data-act="seltile" data-v="spot:${(anchor ?? b)!.X},${(anchor ?? b)!.Y}">Relocate there</button></div>` : ''}
     ${officer ? '' : `<p class="meta">Building, Accords and pins are for officers (R4 and R5). Earn Honor to rise: R3 at 150, R4 at 600 (you have ${num(s.covenant.honor)}).</p>`}</div>`;
   const resBar = (k: 'orichalcum' | 'isotope', label: string) => `<div class="tr-res-row"><span class="grow"><b>${label}</b><small>${num(t.reserves[k])} / ${num(RESERVE_CAP[k])}</small></span></div><div class="tr-bar ${k}"><i style="width:${Math.min(100, (t.reserves[k] / RESERVE_CAP[k]) * 100).toFixed(0)}%"></i></div>`;

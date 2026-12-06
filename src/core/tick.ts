@@ -403,5 +403,5 @@ function rivalRaid(state: GameState) {
   const rep = simulateBattle(state, { ironclad: Math.round(g * 0.4), rifleman: Math.round(g * 0.35), sapper: Math.round(g * 0.25), rally: 0 },
     { tier: target.level >= 4 ? 2 : 1, attackPct: 0, defensePct: 0, hpPct: 0 }, target.garrison, { tier: target.garrisonTier, attackPct: 10, defensePct: 10, hpPct: 0 });
   if (rep.winner === 'attacker') { target.owner = rival.id; target.garrison = rep.attackerEnd; log(state, `[${rival.tag}] seized ${target.name}! Rally to retake it.`); }
-  else { target.garrison = rep.defenderEnd; log(state, `Garrison at ${target.name} repelled a [${rival.tag}] raid.`); }
+  else { target.garrison = rep.defenderEnd; log(state, `Defenders at ${target.name} repelled a [${rival.tag}] raid.`); }
 }

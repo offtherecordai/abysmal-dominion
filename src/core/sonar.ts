@@ -104,11 +104,11 @@ export const garrisonsSent = (s: GameState) => sonar(s).garrison.filter((g) => g
  * sails a garrison march to the dome (+15% defense while it stands); a pocket or freighter ping only goes to the Covenant.
  */
 export function callGarrison(s: GameState, threatId: string): { ok: true; name: string } | { ok: false; reason: string } {
-  if (!s.covenant?.id) return { ok: false, reason: 'Join a Covenant to call a garrison' };
+  if (!s.covenant?.id) return { ok: false, reason: 'Join a Covenant to request Tether Support' };
   const t = threats(s).find((x) => x.id === threatId);
   if (!t) return { ok: false, reason: 'That contact is gone from the sonar' };
   if (garrisonFor(s, threatId)) return { ok: false, reason: 'Your Covenant already answered that ping' };
-  const h = (k: string) => hash01(`garrison:${threatId}:${k}`);
+  const h = (k: string) => hash01(`tether:${threatId}:${k}`);
   const name = GARRISON_NAMES[Math.floor(h('n') * GARRISON_NAMES.length)];
   const sentAt = s.now + 4000 + Math.floor(h('s') * 8000);
   // The march sails a minute or so, but never later than the threat when there is still time to beat it.
@@ -117,7 +117,7 @@ export function callGarrison(s: GameState, threatId: string): { ok: true; name: 
   const g = sonar(s).garrison.filter((x) => x.until > s.now);
   g.push({ for: threatId, name, dome: t.target === 'dome', sentAt, arriveAt, until: Math.max(arriveAt, t.arriveAt) + 60_000 });
   sonar(s).garrison = g.slice(-8);
-  log(s, `📡 Sonar ping: your Covenant was called to garrison your ${t.target === 'dome' ? 'Home Dome' : t.label} against [${t.tag}] ${t.name}.`);
+  log(s, `📡 Sonar ping: Tether Support requested from your Covenant for your ${t.target === 'dome' ? 'Home Dome' : t.label} against [${t.tag}] ${t.name}.`);
   return { ok: true, name: t.target === 'dome' ? name : '' };
 }
 

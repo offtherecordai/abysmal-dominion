@@ -217,7 +217,7 @@ function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
   } else {
     grantResources(s, { orichalcum: 20 * magmaCoreLevel(s) });
     s.relicEssence += 5;
-    log(s, `Your garrison repelled ${inc.attacker}'s raid!`);
+    log(s, `Your Home Dome defenses repelled ${inc.attacker}'s raid!`);
   }
   s.pvp.history.unshift({ at: s.now, dir: 'in', name: inc.attacker, won, loot });
   s.pvp.history.length = Math.min(s.pvp.history.length, 20);

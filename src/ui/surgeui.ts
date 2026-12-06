@@ -43,7 +43,7 @@ function domeCard(s: GameState): string {
     ${d.leviathan && w !== Su.WAVES ? '<p class="meta">This breach strikes the Covenant Citadel, not your Dome.</p>'
       : su.bypass ? '<p class="meta">Two breaches in a row: the waves now pass your Dome by. Reinforce your teammates for double merits.</p>'
       : `<div class="sg-vs"><span>Defense <b>${fmtNum(def)}</b></span><span>Wave <b>${fmtNum(atk)}</b></span></div><div class="bar sg-bar"><div style="width:${pct}%"></div></div>
-         <p class="meta">${ok ? 'Holding: +' + Su.waveMerits(w) + ' Defense Merits when it lands' : 'At risk: keep crews home or ask a teammate for a Sentinel'} · garrison ${fmtNum(homePower(s))}</p>`}
+         <p class="meta">${ok ? 'Holding: +' + Su.waveMerits(w) + ' Defense Merits when it lands' : 'At risk: keep crews home or ask a teammate for a Sentinel'} · home fleet ${fmtNum(homePower(s))}</p>`}
     ${su.incoming.length ? `<p class="meta sg-help">Guarded by ${su.incoming.map((r) => `${esc(r.name)} (${r.sub === 'sentinel' ? 'Sentinel' : 'Rally'}, waves ${r.first}-${r.last})`).join(', ')}</p>` : ''}</div>`;
 }
 
@@ -62,7 +62,7 @@ function reinforcePanel(s: GameState, view: SurgeView | null, online: boolean): 
   const rows = mates(s, view, online).slice(0, 30).map((m, i) => `<div class="sg-mate${m.you ? ' you' : ''}"><span class="sg-rank">${i + 1}</span>
     <span class="grow"><b>${esc(m.name)}</b><small>${fmtNum(m.power)} power${m.bypass ? ' · bypassed' : ''}</small></span><span class="sg-merits">${fmtNum(m.merits)}</span>
     ${m.you ? '<span class="meta">You</span>' : m.guarded ? '<span class="sg-guard">Guarding</span>' : live && left > 0
-      ? `<span class="sg-send"><button class="btn sm" data-act="surgehelp" data-v="${esc(m.id)}|sentinel" title="Sentinel: ${Math.round(Su.SUB_SHARE.sentinel * 100)}% of your garrison">Sentinel</button><button class="btn sm ghost" data-act="surgehelp" data-v="${esc(m.id)}|rally" title="Rally: ${Math.round(Su.SUB_SHARE.rally * 100)}% of your garrison">Rally</button></span>` : ''}</div>`).join('');
+      ? `<span class="sg-send"><button class="btn sm" data-act="surgehelp" data-v="${esc(m.id)}|sentinel" title="Sentinel: ${Math.round(Su.SUB_SHARE.sentinel * 100)}% of your home fleet">Sentinel</button><button class="btn sm ghost" data-act="surgehelp" data-v="${esc(m.id)}|rally" title="Rally: ${Math.round(Su.SUB_SHARE.rally * 100)}% of your home fleet">Rally</button></span>` : ''}</div>`).join('');
   return `<h3 class="fe-h">Reinforce teammates · ${left} of ${Su.MAX_DISPATCHES} submarines free</h3>
     <p class="meta">A posted submarine guards a teammate's Dome for ${Su.POST_WAVES} waves and earns 2× Defense Merits each wave.</p>
     <div class="sg-mates">${rows || '<p class="meta">Loading your Covenant…</p>'}</div>`;

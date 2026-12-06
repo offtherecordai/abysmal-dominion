@@ -65,7 +65,7 @@ export const RANK_HONOR = { R3: 150, R4: 600 } as const;
 // ---------------- Tactical Pins ----------------
 export type PinKind = 'anchor' | 'target' | 'defend';
 export const PIN_KINDS: readonly PinKind[] = ['anchor', 'target', 'defend'];
-export const PIN_NAME: Record<PinKind, string> = { anchor: 'Cluster Anchor', target: 'Primary Target', defend: 'Defend / Garrison' };
+export const PIN_NAME: Record<PinKind, string> = { anchor: 'Cluster Anchor', target: 'Primary Target', defend: 'Defend / Hold' };
 export const PIN_BLURB: Record<PinKind, string> = {
   anchor: 'Where members should relocate their Home Domes to group up.',
   target: 'An enemy Dome, Bastion or Leviathan to focus.',

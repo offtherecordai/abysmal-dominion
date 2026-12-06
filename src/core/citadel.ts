@@ -124,10 +124,10 @@ function challenge(s: GameState, tile: Tile, b: LiveBattle, cycle: number) {
     const rep = simulateBattle(s, atk, { tier: 3, attackPct: 0, defensePct: 0, hpPct: 0 }, tile.garrison, { tier: tile.garrisonTier, attackPct: 15, defensePct: 15, hpPct: 0, fortified: true });
     if (rep.winner === 'attacker') {
       setHolder(b, tile, attacker.id); tile.garrison = garrisonFor(s, attacker.id); tile.garrisonTier = 4;
-      log(s, `[${attacker.tag}] stormed ${CITADEL_NAME} and broke your Covenant's garrison! Rally to retake it.`);
+      log(s, `[${attacker.tag}] stormed ${CITADEL_NAME} and broke your Covenant's defenders! Rally to retake it.`);
     } else {
       tile.garrison = rep.defenderEnd;
-      log(s, `Your Covenant's garrison threw back a [${attacker.tag}] assault on ${CITADEL_NAME}.`);
+      log(s, `Your Covenant's defenders threw back a [${attacker.tag}] assault on ${CITADEL_NAME}.`);
     }
     return;
   }
@@ -174,7 +174,7 @@ function simulate(s: GameState, tile: Tile, b: LiveBattle, cycle: number, to: nu
       if (b.holder === 'player' && hostile) {
         const k = Math.pow(1 - BEAM_PCT / 100, (span / BEAM_EVERY) * hostile);
         for (const c of TROOP_CLASSES) tile.garrison[c] = Math.floor((tile.garrison[c] ?? 0) * k);
-        if (squadSize(tile.garrison) < 1) { b.holder = null; tile.owner = 'neutral'; log(s, `The Relay Tower beams burned out your garrison at ${CITADEL_NAME}. Take the towers back!`); }
+        if (squadSize(tile.garrison) < 1) { b.holder = null; tile.owner = 'neutral'; log(s, `The Relay Tower beams burned out your defenders at ${CITADEL_NAME}. Take the towers back!`); }
       }
     }
     b.simAt = until;
@@ -354,7 +354,7 @@ export function occupyCitadel(s: GameState, tile: Tile, sent: Squad, allies: num
 export function reinforceCitadel(s: GameState, tile: Tile, squad: Squad): Squad {
   const left = { ...emptySquad(), ...squad };
   for (const k of TROOP_CLASSES) { if (k === 'rally') continue; const n = Math.floor((squad[k] ?? 0) / 2); tile.garrison[k] = (tile.garrison[k] ?? 0) + n; left[k] -= n; }
-  log(s, `Your fleet reinforced the garrison at ${CITADEL_NAME} (${squadSize(tile.garrison).toLocaleString('en-US')} subs now hold it).`);
+  log(s, `Your fleet reinforced the defenders at ${CITADEL_NAME} (${squadSize(tile.garrison).toLocaleString('en-US')} subs now hold it).`);
   return left;
 }
 

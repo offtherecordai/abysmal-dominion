@@ -175,7 +175,7 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
     maybeTrigger(def, 'battle_lost', { enemyPower: rep.attackerPower });
   } else {
     log(att, `Raid on ${defName} was repelled.`);
-    log(def, `Your garrison repelled ${attName}'s raid!`);
+    log(def, `Your Home Dome defenses repelled ${attName}'s raid!`);
     def.relicEssence += 5;
     maybeTrigger(att, 'battle_lost', { enemyPower: rep.defenderPower });
   }

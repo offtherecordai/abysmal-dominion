@@ -56,7 +56,7 @@ function relayHtml(s: GameState): string {
       ${mine ? '<em class="on">Held</em>' : `<button class="btn sm" data-act="citrelay" data-v="${i}" ${gate.ok ? '' : 'disabled'}>Storm</button>`}</div>`;
   }).join('');
   const clean = b.clean ?? {}, best = Object.entries(clean).sort((x, y) => y[1] - x[1])[0];
-  return `<h4 class="ct-h">Relay Towers <span>${hostile ? `${hostile} beaming the holder: −${BEAM_PCT}% garrison every 30 s each` : 'the holder is uncontested'}</span></h4>
+  return `<h4 class="ct-h">Relay Towers <span>${hostile ? `${hostile} beaming the holder: −${BEAM_PCT}% defenders every 30 s each` : 'the holder is uncontested'}</span></h4>
     <div class="ct-relays">${towers}</div>
     <p class="meta">Hold the Citadel for ${Math.round(UNCONTESTED_WIN / HOUR)} hours with no rival on any tower and the battle is won at once.${best ? ` Closest: ${tagHtml(contender(s, best[0]))} ${fmtClock(best[1] / 1000)} uncontested.` : ''} Storming a tower sends half your home fleet with the Covenant members who answer; losses come home wounded or sunk.</p>`;
 }
@@ -111,8 +111,8 @@ export function citadelDrawer(s: GameState, ui: ComposerUi): string {
     fight = `${relayHtml(s)}<h4 class="ct-h">Occupation standings <span>total time held</span></h4><div class="ct-rank">${rows.map((x, i) => `<div class="ct-row${x.c.id === 'player' ? ' you' : ''}${x.holding ? ' hold' : ''}" style="--oc:${x.c.color}">
         <i class="ct-n">${i + 1}</i><span class="grow"><b>${tagHtml(x.c)} ${esc(x.c.name)}</b><span class="ct-bar"><i style="width:${Math.round((x.held / top) * 100)}%"></i></span></span>
         <span class="ct-held">${fmtClock(x.held / 1000)}${x.holding ? '<em>Holding</em>' : ''}</span></div>`).join('')}</div>
-      <div class="card mt ct-rally">${marchComposer(s, ui, { act: 'attacktile', target: t.id, reason: gate.ok ? undefined : gate.reason, charge: A.ASSAULT_CHARGE, travel: travelSeconds(s.world, t), label: yoursHolds ? '⚓ Reinforce the Garrison' : '⚔ Rally Assault' })}
-        <p class="meta">${inCovenant(s) ? (yoursHolds ? 'Half of the fleet joins the garrison; rivals storm the gates about every 10 minutes.' : 'A Citadel assault is a Covenant rally: members sail with your fleet.') : `Only Covenants fight for the Citadel.`}</p>
+      <div class="card mt ct-rally">${marchComposer(s, ui, { act: 'attacktile', target: t.id, reason: gate.ok ? undefined : gate.reason, charge: A.ASSAULT_CHARGE, travel: travelSeconds(s.world, t), label: yoursHolds ? '⚓ Reinforce the Defenders' : '⚔ Rally Assault' })}
+        <p class="meta">${inCovenant(s) ? (yoursHolds ? 'Half of the fleet joins the defenders; rivals storm the gates about every 10 minutes.' : 'A Citadel assault is a Covenant rally: members sail with your fleet.') : `Only Covenants fight for the Citadel.`}</p>
         ${inCovenant(s) ? '' : '<button class="btn sm" data-act="tab" data-v="covenant">Join a Covenant</button>'}</div>`;
   } else {
     fight = `<p class="ct-sealed">The gates are sealed until the ${BATTLE_NAME}. ${st.phase === 'muster' ? 'Covenants are teleporting their domes onto the Dead Zone: stage yours now.' : 'When the Muster opens, Covenants teleport their domes onto the Dead Zone to stage.'}</p>`;
@@ -131,7 +131,7 @@ export function citadelDrawer(s: GameState, ui: ComposerUi): string {
     <h4 class="ct-h">Reign buffs <span>until the next battle</span></h4><div class="ct-buffs">${buffRows(s)}${tribute}</div>
     ${commandPanel(s)}
     <h4 class="ct-h">${BATTLE_NAME} <span>every ${Math.round(BATTLE_PERIOD / DAY)} days · ${Math.round(BATTLE_DURATION / HOUR)} hours</span></h4>
-    <ol class="ct-rules"><li>Covenants rally on the Citadel. A winning rally occupies it and posts a garrison.</li><li>While a Covenant occupies it, its occupation clock runs. Rivals storm the gates to take it back.</li>
+    <ol class="ct-rules"><li>Covenants rally on the Citadel. A winning rally occupies it and posts defenders.</li><li>While a Covenant occupies it, its occupation clock runs. Rivals storm the gates to take it back.</li>
       <li>Four Relay Towers beam whoever holds the Citadel without them. Hold it ${Math.round(UNCONTESTED_WIN / HOUR)} hours uncontested to win outright.</li><li>Otherwise, when the battle ends, the Covenant with the longest total occupation wins, and its leader is crowned <b>${LORD_TITLE}</b>.</li><li>Rewards by place: ${RANK_REWARDS.map((g, i) => `<b>#${i + 1}</b> ${grantText(g)}`).join(' · ')}.</li></ol>
     ${hall}</div>`;
 }

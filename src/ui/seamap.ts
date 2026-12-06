@@ -617,6 +617,59 @@ function charted(fresh: number) {
   fog.dirty = true; saveFogSoon(); updateExplored();
 }
 
+/** A hostile fleet this close to its target (map units) drops its nameplate: the target's own plate reads there. */
+export const FOE_PLATE_HIDE_UNITS = 1.5;
+const foeNear = (p: { pos: { X: number; Y: number }; to: { X: number; Y: number } }) => Math.hypot(p.pos.X - p.to.X, p.pos.Y - p.to.Y) < FOE_PLATE_HIDE_UNITS;
+
+/**
+ * Label de-clutter, a few times a second: nameplates that would print over one another give way by priority.
+ * The Home Dome's plate and the selected object's always show; then hostile fleet pills, then other dome, pocket
+ * and creature plates, then dredging-crew plates. A plate that collides first tries its compact form (level or tag
+ * only), and hides only if even that still overlaps something more important.
+ */
+const fullWidth = new WeakMap<HTMLElement, number>();
+function declutter(vp: HTMLElement) {
+  const box = vp.getBoundingClientRect();
+  const els = [...vp.querySelectorAll<HTMLElement>('.sea-obj .sea-tag, .foe-tag, .crew-plate')];
+  const prio = (el: HTMLElement) => {
+    if (el.classList.contains('foe-tag')) return el.closest('.near') ? -1 : 2;
+    if (el.classList.contains('crew-plate')) return 4;
+    const o = el.closest('.sea-obj')!;
+    return o.classList.contains('home') || o.classList.contains('sel') ? 0 : o.classList.contains('pinned') ? 1 : 3;
+  };
+  // Measure everything first (one layout), as each label would stand in full: a compacted label's full width is the
+  // one recorded when it last stood uncompacted. A label's Covenant chip counts as part of it.
+  const items = els.flatMap((el) => {
+    const p = prio(el);
+    if (p < 0 || getComputedStyle(el).visibility === 'hidden') return [];
+    const r = el.getBoundingClientRect();
+    if (!r.width || r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom) return [];
+    const compact = el.classList.contains('dc-compact');
+    if (!compact) fullWidth.set(el, r.width);
+    const w = compact ? Math.max(r.width, fullWidth.get(el) ?? r.width) : r.width, cx = (r.left + r.right) / 2;
+    const chip = el.parentElement?.querySelector<HTMLElement>(':scope > .acc-chip')?.getBoundingClientRect();
+    const grow = (a: { left: number; right: number; top: number; bottom: number }) => chip?.width
+      ? { left: Math.min(a.left, chip.left), right: Math.max(a.right, chip.right), top: Math.min(a.top, chip.top), bottom: Math.max(a.bottom, chip.bottom) } : a;
+    const full = grow({ left: cx - w / 2, right: cx + w / 2, top: r.top, bottom: r.bottom });
+    // The compact form: about 9em wide (styles.css), centred the same way.
+    const cw = Math.min(w, parseFloat(getComputedStyle(el).fontSize) * 9 + 18);
+    const small = grow({ left: cx - cw / 2, right: cx + cw / 2, top: r.top, bottom: r.bottom });
+    return [{ el, p, full, small }];
+  }).sort((a, b) => a.p - b.p || a.full.top - b.full.top);
+  type R = { left: number; right: number; top: number; bottom: number };
+  const placed: R[] = [];
+  const hits = (r: R) => placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 1 && r.bottom > q.top - 1);
+  const set = (el: HTMLElement, compact: boolean, hide: boolean) => {
+    if (el.classList.contains('dc-compact') !== compact) el.classList.toggle('dc-compact', compact);
+    if (el.classList.contains('dc-hide') !== hide) el.classList.toggle('dc-hide', hide);
+  };
+  for (const it of items) {
+    if (it.p === 0 || !hits(it.full)) { placed.push(it.full); set(it.el, false, false); }
+    else if (!hits(it.small)) { placed.push(it.small); set(it.el, true, false); }
+    else set(it.el, true, true);
+  }
+}
+
 function updateExplored() {
   const vp = viewport(), el = vp?.querySelector('.sea-explored'); if (!el || !fog) return;
   const targets = objs.filter((o) => o.target && !o.intel), found = targets.filter((o) => o.known).length;
@@ -1278,7 +1331,7 @@ function crewHtml(s: GameState, n: ResourceNode, p: { x: number; y: number }, ho
 
 // ---------------- Animation loop ----------------
 // Game time advances in 250 ms ticks; subs are drawn every frame between them.
-let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0, cargoAt = 0;
+let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0, cargoAt = 0, declutterAt = 0;
 let getState: (() => GameState) | null = null;
 let getScale: () => number = () => 1;
 
@@ -1307,9 +1360,11 @@ function animate(tNow: number) {
       const t = live.find((x) => x.id === el.dataset.foe), pth = t && threatPath(t, now);
       if (!pth) { el.remove(); continue; }
       el.style.transform = subTransform(fromCoord(pth.pos.X, pth.pos.Y), 0);
+      el.classList.toggle('near', foeNear(pth));
     }
   }
   updateSubPop(vp, s, now);
+  if (tNow >= declutterAt) { declutterAt = tNow + 200; declutter(vp); }
   if (tNow >= cargoAt) { cargoAt = tNow + 400; document.querySelectorAll<HTMLElement>('.crew-cargo').forEach((el) => cargoText(el, now)); } // the map and the pocket card
 
   const pnow = performance.now();
@@ -1581,8 +1636,11 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   // Hostile locks on your Home Dome and held pockets: a crimson march trajectory and the enemy submarine on it.
   const foes = o.soft ? [] : threats(s).flatMap((t) => { const pth = threatPath(t, s.now); return pth ? [{ t, ...pth }] : []; });
   const foeLines = foes.map((f) => { const a = fromCoord(f.from.X, f.from.Y), b = fromCoord(f.to.X, f.to.Y); return `<line x1="${a.x.toFixed(0)}" y1="${a.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}" class="hostile${f.t.kind === 'rally' ? ' rally' : ''}"/>`; }).join('');
-  const foeSubs = foes.map((f) => { const p = fromCoord(f.pos.X, f.pos.Y), b = fromCoord(f.to.X, f.to.Y), flip = b.x < p.x;
-    return `<div class="sea-sub foe${f.t.kind === 'rally' ? ' rally' : ''}${flip ? ' flip' : ''}" data-foe="${esc(f.t.id)}" aria-label="Hostile submarine: [${esc(f.t.tag)}] ${esc(f.t.name)}" style="transform:${subTransform(p, 0)}"><i class="foe-ring" aria-hidden="true"></i><img src="${sprite(SUBS.breach.key)}" alt="" draggable="false"><span class="foe-tag">[${esc(f.t.tag)}] ${esc(f.t.name)}</span></div>`; }).join('');
+  const foeSubs = foes.map((f, i) => { const p = fromCoord(f.pos.X, f.pos.Y), b = fromCoord(f.to.X, f.to.Y), flip = b.x < p.x;
+    // Two fleets on one target: their pills fan out (up and to alternate sides) instead of printing on top of each other.
+    const k = foes.slice(0, i).filter((g) => g.to.X === f.to.X && g.to.Y === f.to.Y).length;
+    const off = k ? `--fx:${(k % 2 ? 1 : -1) * 18 * Math.ceil(k / 2)}px;--fy:${-14 * k}px;` : '';
+    return `<div class="sea-sub foe${f.t.kind === 'rally' ? ' rally' : ''}${flip ? ' flip' : ''}${foeNear(f) ? ' near' : ''}" data-foe="${esc(f.t.id)}" aria-label="Hostile submarine: [${esc(f.t.tag)}] ${esc(f.t.name)}" style="${off}transform:${subTransform(p, 0)}"><i class="foe-ring" aria-hidden="true"></i><img src="${sprite(SUBS.breach.key)}" alt="" draggable="false"><span class="foe-tag map-label" data-lp="2">${f.t.tag ? `<b>[${esc(f.t.tag)}]</b> ` : ''}${esc(f.t.name)}</span></div>`; }).join('');
   const popMarch = subPop ? s.marches.find((m) => m.id === subPop && m.returnAt > s.now) : undefined;
   if (subPop && !popMarch) subPop = null;
 

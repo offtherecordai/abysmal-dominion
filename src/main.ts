@@ -155,7 +155,10 @@ function toast(msg: string, err = false, plain = false) {
   el.className = `toast ${err ? 'err' : ''}`;
   el.textContent = msg;
   tintWarmEmoji(el);
-  document.body.appendChild(el);
+  // While the Sonar Alert bar shows, the toast takes its own row under the bar (and above the Defense Response
+  // drawer) inside the bar's stack, so it can never cover the countdown or the drawer header.
+  if (document.documentElement.classList.contains('sonar-bar-on')) { el.classList.add('in-sonar'); sonar.toastSlot.appendChild(el); }
+  else document.body.appendChild(el);
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el.remove(), 2600);
   // Offline refusals come with something to press.
@@ -978,8 +981,9 @@ function clearPending() {
 sonarHost.addEventListener('click', (ev) => {
   const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
   if (!el || (el as HTMLButtonElement).disabled) return;
-  // Any response but opening, closing or refocusing the drawer folds it away.
-  if (!/^sonar(drawer|focus|ack)$/.test(el.dataset.act ?? '')) sonar.closeDrawer();
+  // Any response but opening, closing or refocusing the drawer (or asking for Tether Support, whose button then
+  // reads TETHER SUPPORT EN ROUTE) folds it away.
+  if (!/^sonar(drawer|focus|ack|garrison)$/.test(el.dataset.act ?? '')) sonar.closeDrawer();
   void handleClick(ev);
 });
 app.addEventListener('click', (ev) => {
@@ -1425,11 +1429,11 @@ async function handleClick(ev: MouseEvent) {
       const r = await exec('sonargarrison', v);
       if (!r.ok) { result(r, ''); break; }
       const g = Sn.garrisonFor(state, v);
-      toast(g?.dome ? `📡 Garrison called · ${g.name} is sailing to your Home Dome` : '📡 Reinforcement ping sent to your Covenant');
+      toast(g?.dome ? `📡 Tether Support called · ${g.name} is en route to your Home Dome` : '📡 Reinforcement ping sent to your Covenant');
       // Online, the ping also goes out on the Covenant channel with the coordinates and the clock.
       if (t && ui.net?.covenants?.mine) {
         const left = Math.max(0, Math.ceil((t.arriveAt - state.now) / 1000));
-        const text = `📡 SONAR ALERT: ${t.tag ? `[${t.tag}] ` : ''}${t.name} → my ${t.target === 'pocket' ? t.label : Sn.TARGET_NAME[t.target]}${t.at ? ` (${t.at.X}, ${t.at.Y})` : ''} · T-${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · garrison requested!`;
+        const text = `📡 SONAR ALERT: ${t.tag ? `[${t.tag}] ` : ''}${t.name} → my ${t.target === 'pocket' ? t.label : Sn.TARGET_NAME[t.target]}${t.at ? ` (${t.at.X}, ${t.at.Y})` : ''} · T-${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · Tether Support requested!`;
         void net('ad_chat_send', { channel: 'pact', text: text.slice(0, 200) });
       }
       break;

@@ -4317,7 +4317,12 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 
 /* ================= Perimeter Sonar: screen-edge warning, SONAR PERIMETER ALERT bar, Defense Response Drawer ================= */
 .toast { z-index: 8100; }
-.sonar-bar-on .toast { top: calc(var(--sb-top, 56px) + 62px); }
+/* Under the Sonar Alert bar the toast is a row of the bar's own stack (main.ts toast()): bar, toast, drawer. */
+.sonar-bar-body { display: contents; }
+.sonar-bar { order: 0; } .sonar-toast-slot { order: 1; } .sonar-drawer { order: 2; }
+.sonar-toast-slot:empty { display: none; }
+.toast.in-sonar { position: static; transform: none; translate: none; top: auto; left: auto; max-width: none; width: 100%; box-sizing: border-box; z-index: auto; background: #020617f2; border-color: #2dd4bf; border-radius: 12px; box-shadow: 0 6px 18px #000c; -webkit-line-clamp: 2; }
+.toast.in-sonar.err { border-color: #f43f5e; background: #1a0610f2; }
 .sonar-edge { position: fixed; inset: 0; z-index: 9500; pointer-events: none; opacity: 0; transition: opacity .4s; }
 .sonar-edge.on { opacity: 1; }
 .sonar-edge { --e1: #f43f5e; --e2: #7c3aed; --pulse: 1.6s; }
@@ -4382,7 +4387,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sd-act { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 11px; border-radius: 11px; border: 1.5px solid var(--sc); background: linear-gradient(90deg, color-mix(in srgb, var(--sc) 26%, #04122a), #04122a); color: #fff; font: inherit; text-align: left; cursor: pointer; }
 .sd-act b { font-family: var(--font-display); font-size: 14px; letter-spacing: .08em; } .sd-act small { font-size: 11.5px; color: #cfe6f5; }
 .sd-act:disabled { opacity: .62; cursor: default; }
-.sd-act.k-veil { --sc: #a78bfa; } .sd-act.k-garrison { --sc: #2dd4bf; } .sd-act.k-recall { --sc: #38bdf8; } .sd-act.k-view { --sc: #f43f5e; }
+.sd-act.k-veil { --sc: #a78bfa; } .sd-act.k-tether { --sc: #2dd4bf; } .sd-act.k-recall { --sc: #38bdf8; } .sd-act.k-view { --sc: #f43f5e; }
 .sd-list { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #ffffff14; padding-top: 6px; }
 .sd-row { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; padding: 5px 8px; border-radius: 9px; border: 1px solid #ffffff1a; background: #0b1730; color: #ffe4e6; font: inherit; text-align: left; cursor: pointer; }
 .sd-row span { font-weight: 800; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sd-row small { grid-row: 2; font-size: 11px; color: #a9c8e6; }
@@ -4397,10 +4402,26 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-sub.foe.flip img { transform: scaleX(-1); }
 .foe-ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 50px; translate: -50% -40%; border-radius: 50%; border: 2px solid #f43f5e; box-shadow: 0 0 14px #f43f5e; animation: crewRing 1.4s ease-in-out infinite; }
 .sea-sub.foe.rally .foe-ring { border-color: #f5b84b; }
-.foe-tag { position: absolute; left: 50%; top: 100%; translate: -50% 0; white-space: nowrap; padding: 1px 8px; border-radius: 999px; background: #000c; border: 1px solid #f43f5e; color: #ffe4e6; font-size: 16px; font-weight: 800; }
-.seamap.strategic .sea-sub.foe .foe-tag { font-size: calc(9px * var(--iz, 1)); }
+/* Hostile fleets in transit: a compact [TAG] Name pill floating above the sprite (not under it, where the Home Dome
+   plate sits); fleets sharing a target fan out (--fx/--fy), and the pill drops away once within 1.5 map units. */
+.foe-tag { position: absolute; left: 50%; bottom: calc(100% + 2px); top: auto; translate: calc(-50% + var(--fx, 0px)) var(--fy, 0px); white-space: nowrap; max-width: 168px; overflow: hidden; text-overflow: ellipsis; padding: 1px 7px; border-radius: 999px; background: #020617e6; border: 1px solid #f43f5e; color: #ffe4e6; font-size: 13px; font-weight: 700; line-height: 1.3; z-index: 3; transition: opacity .2s; }
+.foe-tag b { color: #fda4af; font-weight: 800; }
+.sea-sub.foe.rally .foe-tag { border-color: #f5b84b; } .sea-sub.foe.rally .foe-tag b { color: #fcd9a0; }
+.sea-sub.foe.flip .foe-tag { transform: none; }
+.sea-sub.foe.near .foe-tag { opacity: 0; pointer-events: none; }
+.seamap.strategic .sea-sub.foe .foe-tag { font-size: calc(9px * var(--iz, 1)); max-width: calc(120px * var(--iz, 1)); }
+/* Map label de-clutter (seamap.ts declutter()): compact first, hide only if that still collides. */
+.sea-tag.dc-compact, .crew-plate.dc-compact { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sea-obj .sea-tag.dc-compact > :not(em):not(b) { display: none; }
+.foe-tag.dc-compact { max-width: 5.5em; }
+.crew-plate.dc-compact > :not(b) { display: none; }
+.dc-hide, .sea-obj:has(> .sea-tag.dc-hide) > .acc-chip { opacity: 0 !important; pointer-events: none; transition: opacity .15s; }
 /* List screens make room for the alert bar instead of hiding their header under it (the Dominion and the map float it). */
 .sonar-bar-on .screen-wrap:not(.tab-base):not(.tab-map) { padding-top: 60px; }
+/* The Trench Map keeps its top HUD (Sonar Log, Searchlight, the X / Y bar, the radar list) clear of the alert bar:
+   everything anchored to the top steps down by the bar's measured height (ui/sonar.ts sets --sb-h). */
+.sonar-bar-on .tab-map :is(.sea-hud.top, .sj-slot, .sea-mode, .rb-slot, .rl) { margin-top: var(--sb-h, 0px); transition: margin-top .2s; }
+.sonar-bar-on .tab-map .rl { max-height: max(160px, calc(100% - 172px - 200px - var(--sb-h, 0px))); }
 
 /* ================= Drydock & Hull-Repair Bay ================= */
 .al-chip.dd-chip { border-color: #2dd4bf; } .al-chip.dd-chip small { color: #99f6e4; }

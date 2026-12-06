@@ -5,11 +5,11 @@
  *
  *  - Screen edges: a crimson and deep-violet sonar vignette with sweep lines and inward pressure chevrons for a lone
  *    hostile march; crimson and warning-amber with heavier hull-stress scanlines for a Covenant Rally. Under 30
- *    seconds to impact the pulse quickens. A friendly Covenant garrison march answering your call shimmers teal-cyan
+ *    seconds to impact the pulse quickens. A friendly Tether Support march answering your call shimmers teal-cyan
  *    for three seconds instead. The edges never take a tap (pointer-events: none).
  *  - The SONAR PERIMETER ALERT bar under the HUD: attacker, target and a live T-minus countdown for the soonest lock,
  *    "+N More" for the rest, and an Acknowledge / Mute Ping button. Tapping it opens the Defense Response Drawer:
- *    Activate Ghost Veil, Call Covenant Garrison, and Recall Subs / View on Map.
+ *    Activate Ghost Veil, Request Tether Support, and Recall Subs / View on Map.
  *  - The acoustic cue (platform/sfx.ts) sounds when a lock is first detected and repeats until acknowledged.
  */
 import { fmtClock } from '../core/format';
@@ -34,6 +34,8 @@ export class SonarAlertOverlay {
   private edge: HTMLElement;
   private ally: HTMLElement;
   private barHost: HTMLElement;
+  /** Toasts land here while the bar shows: under the bar, above the drawer, never over either. */
+  readonly toastSlot: HTMLElement;
   private drawer = false;
   private focus: string | null = null;
   private acked = new Set<string>();
@@ -44,13 +46,15 @@ export class SonarAlertOverlay {
   private lastPing = 0;
   private key = '';
   private edgeKey = '';
+  private barH = -1;
 
   constructor(host: HTMLElement) {
     host.classList.add('sonar-host');
-    host.innerHTML = '<div class="sonar-edge" aria-hidden="true"></div><div class="sonar-edge m-ally" aria-hidden="true"></div><div class="sonar-bar-host"></div>';
+    host.innerHTML = '<div class="sonar-edge" aria-hidden="true"></div><div class="sonar-edge m-ally" aria-hidden="true"></div><div class="sonar-bar-host"><div class="sonar-bar-body"></div><div class="sonar-toast-slot" aria-live="polite"></div></div>';
     this.edge = host.children[0] as HTMLElement;
     this.ally = host.children[1] as HTMLElement;
-    this.barHost = host.children[2] as HTMLElement;
+    this.barHost = host.children[2].children[0] as HTMLElement;
+    this.toastSlot = host.children[2].children[1] as HTMLElement;
   }
 
   toggleDrawer() { this.drawer = !this.drawer; this.key = ''; }
@@ -71,7 +75,7 @@ export class SonarAlertOverlay {
     const soonest = list[0];
     const urgent = !!soonest && soonest.arriveAt - s.now < URGENT_MS;
 
-    // Friendly garrison marches answering your call: a three-second teal shimmer, once each.
+    // Friendly Tether Support marches answering your call: a three-second teal shimmer, once each.
     for (const g of garrisonsSent(s)) {
       const k = `${g.for}:${g.sentAt}`;
       if (this.seenGarrison.has(k)) continue;
@@ -116,11 +120,15 @@ export class SonarAlertOverlay {
     root.style.setProperty('--sb-top', `${y + 4}px`);
     // Toasts drop below the bar while it shows (styles.css).
     root.classList.toggle('sonar-bar-on', show);
+    if (!show && this.toastSlot.firstChild) this.toastSlot.replaceChildren();
     const k = show ? [list.map((t) => t.id).join(','), top!.id, this.drawer, urgent, [...this.acked].join(','), veiled(s), veilCooldown(s) > 0, veilsOwned(s), !!s.covenant?.id, list.map((t) => garrisonFor(s, t.id)?.name ?? '').join(','), info.tab].join('|') : '';
     if (k !== this.key) {
       this.key = k;
       this.barHost.innerHTML = show ? this.barHtml(s, list, top!, urgent) : '';
     }
+    // The Trench Map's top HUD steps down by the bar's height (styles.css: --sb-h), so neither covers the other.
+    const bh = show ? Math.ceil(this.barHost.querySelector<HTMLElement>('.sonar-bar')?.getBoundingClientRect().height ?? 0) + 8 : 0;
+    if (bh !== this.barH) { this.barH = bh; root.style.setProperty('--sb-h', `${bh}px`); }
     // Live countdowns.
     for (const el of this.barHost.querySelectorAll<HTMLElement>('[data-sonar-t]')) el.textContent = tminus(Number(el.dataset.sonarT) - s.now);
     const vl = this.barHost.querySelector<HTMLElement>('[data-sonar-veil]'); if (vl) vl.textContent = veilClock(veilLeft(s));
@@ -151,11 +159,11 @@ export class SonarAlertOverlay {
         : veilCooldown(s) > 0 ? `<button class="sd-act k-veil" disabled><b>ACTIVATE GHOST VEIL</b><small>Cooling down · ${veilClock(veilCooldown(s))}</small></button>`
           : `<button class="sd-act k-veil" data-act="sonarveil"><b>ACTIVATE GHOST VEIL</b><small>${veilsOwned(s) ? 'Deploy your shortest Veil on the Home Dome' : 'None held · open the Veil store'}</small></button>`;
     }
-    // 2. Covenant garrison ping.
+    // 2. Tether Support ping.
     const g = garrisonFor(s, t.id);
-    const garrison = !s.covenant?.id ? `<button class="sd-act k-garrison" disabled><b>CALL COVENANT GARRISON</b><small>Join a Covenant to call one</small></button>`
-      : g ? `<button class="sd-act k-garrison" disabled><b>${g.dome ? 'GARRISON SAILING' : 'PING SENT'}</b><small>${g.dome ? `${esc(g.name)} answered · +15% Home Dome defense on arrival` : 'Your Covenant has the coordinates'}</small></button>`
-        : `<button class="sd-act k-garrison" data-act="sonargarrison" data-v="${esc(t.id)}"><b>CALL COVENANT GARRISON</b><small>Urgent reinforcement ping to Covenant chat</small></button>`;
+    const garrison = !s.covenant?.id ? `<button class="sd-act k-tether" disabled><b>REQUEST TETHER SUPPORT</b><small>Join a Covenant to request it</small></button>`
+      : g ? `<button class="sd-act k-tether" disabled><b>${g.dome ? 'TETHER SUPPORT EN ROUTE' : 'PING SENT'}</b><small>${g.dome ? `${esc(g.name)} answered · +15% Home Dome defense on arrival` : 'Your Covenant has the coordinates'}</small></button>`
+        : `<button class="sd-act k-tether" data-act="sonargarrison" data-v="${esc(t.id)}"><b>REQUEST TETHER SUPPORT</b><small>Urgent reinforcement ping to Covenant chat</small></button>`;
     // 3. Recall Subs (a held pocket) / View on Map / the convoy.
     const holder = t.target === 'pocket' ? s.marches.find((m) => m.gather?.nodeId === t.ref && m.returnAt > s.now && !m.resolved) : undefined;
     const recall = holder ? `<button class="sd-act k-recall" data-act="recall" data-v="${esc(holder.id)}"><b>RECALL SUBS</b><small>Sail the dredging squad home</small></button>` : '';
