@@ -57,7 +57,7 @@ export function promote(s: GameState, id: string): { ok: true; rankUp: boolean }
   if (cost == null) return { ok: false, reason: 'Rank V is complete' };
   if (h.signatures < cost) return { ok: false, reason: `Needs ${cost} ${heroTagName(id)}s` };
   const before = rankOf(h.step);
-  h.signatures -= cost; h.step++; h.stars = rankOf(h.step);
+  h.signatures -= cost; h.step++; h.stars = rankOf(h.step); s.stats.promotions = (s.stats.promotions ?? 0) + 1;
   const rankUp = h.stars > before;
   if (rankUp) log(s, `${HERO_BY_ID[id].name} reaches Clearance ${rankLabel(h)}: Trench and Sortie Skills strengthen.`);
   return { ok: true, rankUp };

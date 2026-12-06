@@ -83,6 +83,8 @@ export function claimChapterChest(s: GameState): boolean {
 // ---------------- Daily quests ----------------
 export function rolloverDaily(s: GameState) {
   const d = dayIndex(s.now);
+  // A save from before a task's stat existed: today's count for it starts now.
+  for (const k of STAT_KEYS) { s.stats[k] ??= 0; if (s.daily.base[k] == null) s.daily.base[k] = s.stats[k]; }
   if (s.daily.day === d) return;
   s.daily = { day: d, base: Object.fromEntries(STAT_KEYS.map((k) => [k, s.stats[k]])) as GameState['stats'], claimed: [], milestonesClaimed: [] };
 }

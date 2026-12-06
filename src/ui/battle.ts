@@ -19,6 +19,8 @@
  *  - SUBLEVEL: the sector's atmosphere, two or three escalating waves, the vanguard's hero bonus shown.
  *  - DISTRESS BEACON: scavengers ambush the fleet round a downed pod; ward them off and the pod is lifted out.
  */
+import { playBattleCue } from '../platform/sfx';
+import { HAPTIC, vibrate } from '../platform/haptics';
 import { SEA_MONSTERS } from '../data/content';
 import { TROOP_CLASSES, squadSize, type Squad, type TroopClass } from '../data/troops';
 import type { BattleMode, BattleScene, CombatReport } from '../core/reports';
@@ -504,7 +506,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   root.querySelector('.bt-speed')?.classList.toggle('fast', speed > 1);
   setBars(); foeState(true);
   scene.open = { root, stop };
-  setBattleAudio(true); // the ambient theme pauses for the fight and resumes when the scene closes
+  setBattleAudio(true); playBattleCue(); vibrate(HAPTIC.battle); // the ambient theme ducks under the fight and comes back when the scene closes
   raf = requestAnimationFrame(frame);
 }
 

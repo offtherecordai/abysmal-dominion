@@ -194,7 +194,7 @@ export function dispatchIntel(s: GameState, id: string, squad: Squad, heroArg: s
   if (!c) return { ok: false, reason: 'That contact has faded from the radar' };
   if (c.status !== 'new') return { ok: false, reason: 'Already dispatched' };
   if (c.kind === 'kraken') return startRally(s, { type: 'intel', id }, squad, heroIds);
-  const chk = checkFleet(s, squad, heroIds);
+  const chk = checkFleet(s, squad, heroIds, 'scout');
   if (!chk.ok) return chk;
   const travel = intelTravel(s, c, squad, heroIds);
   const m = takeFleet(s, { type: 'intel', id: c.id }, squad, heroIds, { arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000 });

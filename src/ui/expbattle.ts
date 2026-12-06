@@ -9,6 +9,8 @@
  * player can switch between the two mid-fight and the server can replay exactly what happened from the list of taps.
  * Strictly cool colours: cyan, teal and violet on deep blue.
  */
+import { playBattleCue } from '../platform/sfx';
+import { HAPTIC, vibrate } from '../platform/haptics';
 import { TICKS_PER_SECOND, MAX_TICKS } from '../data/sublevel';
 import { HERO_BY_ID } from '../data/heroes';
 import type { TroopClass } from '../data/troops';
@@ -145,7 +147,7 @@ export function openExpBattle(o: ExpBattleOpts) {
     }).join('')}</div>
     <div class="xb-result" hidden></div>`;
   document.body.appendChild(root);
-  setBattleAudio(true);
+  setBattleAudio(true); playBattleCue(); vibrate(HAPTIC.battle);
   const bg = root.querySelector<HTMLCanvasElement>('.xb-bg')!, cv = root.querySelector<HTMLCanvasElement>('.xb-cv')!;
   const ctx = cv.getContext('2d')!;
   const $ = <T extends HTMLElement>(q: string) => root.querySelector<T>(q)!;

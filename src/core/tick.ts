@@ -1,3 +1,4 @@
+import { hullAfterBattle } from './drydock';
 import { OVERDRIVE, isSurgeSpawn, overdriveOn, scoreSurge, tickStorm } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { SEA_MONSTERS } from '../data/content';
@@ -231,6 +232,8 @@ function resolveMarch(state: GameState, m: March) {
       log(state, `Defeated by ${b.name}${lead}. ${sb?.snareMs ? `${sb.ability}: the fleet is held ${Math.round(sb.snareMs / 60_000)} minutes before it` : 'Damaged subs'} limp${sb?.snareMs ? 's' : ''} home to the Trench Medbay.`);
       maybeTrigger(state, 'battle_lost', { enemyPower: armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 }) });
     }
+    // The squadron that carried the fleet: a loss, or a costly win, sends it for a refit (an easy hunt costs no hull).
+    if (!easy) hullAfterBattle(state, b.rally ? 'rally' : 'striker', won, squadSize(m.squad) + squadSize(cas.damaged) + squadSize(cas.lost), squadSize(cas.damaged) + squadSize(cas.lost), b.name);
     fileReport(state, b.rally ? 'rally' : 'hunt', `${b.rally ? 'Kraken Rally' : 'Leviathan Hunt'}: ${b.name}`, rep, { ...cas, loot: m.loot ?? [], allies: m.allies,
       scene: { mode: b.rally ? 'boss' : 'hunt', name: b.name, level: b.level, monster: b.id } });
     return;
@@ -273,6 +276,7 @@ function resolveMarch(state: GameState, m: March) {
     maybeTrigger(state, 'battle_lost', {});
   }
   if (tile.kind === 'rival') (state.sieges ??= {})[tile.id] = { at: state.now, breached: rep.winner === 'attacker' };
+  hullAfterBattle(state, rallied ? 'rally' : 'striker', rep.winner === 'attacker', m.squad, squadSize(damaged) + squadSize(lost), tile.name);
   fileReport(state, 'assault', `${citadel ? BATTLE_NAME : 'Assault'}: ${tile.name}`, rep, { damaged, lost, allies: rallied ? m.allies : undefined,
     scene: { mode: 'siege', name: tile.name, level: tile.level, tile: tile.kind, outpost: tile.kind !== 'rival' && tile.kind !== 'citadel' } });
   m.squad = survivors;
@@ -297,6 +301,7 @@ function resolveIntel(state: GameState, m: March, mods: ReturnType<typeof armyMo
     passXp(state, c.kind === 'kraken' ? 60 : 20);
   }
   const kind: ReportKind = c.kind === 'kraken' ? 'rally' : 'intel';
+  hullAfterBattle(state, c.kind === 'kraken' ? 'rally' : 'scout', won, squadSize(m.squad) + squadSize(cas.damaged) + squadSize(cas.lost), squadSize(cas.damaged) + squadSize(cas.lost), c.name);
   fileReport(state, kind, `${c.kind === 'kraken' ? 'Kraken Rally' : 'Contact Hunt'}: ${c.name}`, rep, { ...cas, loot: won ? c.reward : [], allies: m.allies,
     scene: { mode: c.kind === 'kraken' ? 'boss' : 'hunt', name: c.name, level: c.level, monster: c.monsterId, kraken: c.kind === 'kraken' } });
   settleIntel(state, m, won);
@@ -315,6 +320,7 @@ function resolveBeacon(state: GameState, m: March, mods: ReturnType<typeof armyM
   const cas = casualtiesFor(state, m, ratio, 0.8);
   const won = rep.winner === 'attacker';
   if (won) award(state, 'kill', squadSize(ambush));
+  hullAfterBattle(state, 'scout', won, squadSize(m.squad) + squadSize(cas.damaged) + squadSize(cas.lost), squadSize(cas.damaged) + squadSize(cas.lost), c.name);
   fileReport(state, 'intel', `Distress Beacon: ${c.name}`, rep, { ...cas, loot: won ? c.reward : [], scene: { mode: 'beacon', name: c.name, level: c.level } });
   settleIntel(state, m, won);
 }
@@ -334,6 +340,7 @@ function pocketBattle(state: GameState, m: March, mods: ReturnType<typeof armyMo
   const cas = casualtiesFor(state, m, ratio, 0.75);
   if (won) award(state, 'kill', squadSize(o.squad));
   const who = `[${o.tag}] ${o.name}`;
+  hullAfterBattle(state, 'sentinel', won, squadSize(m.squad) + squadSize(cas.damaged) + squadSize(cas.lost), squadSize(cas.damaged) + squadSize(cas.lost), `contest with ${who}`);
   fileReport(state, 'contest', `${defending ? 'Pocket Defense' : 'Pocket Contest'}: ${NODE_NAME[n.kind]}`, rep, { ...cas, loot: [], scene: { mode: 'contest', name: who, level: n.level } });
   return won;
 }

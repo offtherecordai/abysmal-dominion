@@ -34,6 +34,8 @@ import { convertBlanks, enhanceGear, equipGear, isRecruited, levelUp, masterGear
 import * as C from './covenant';
 import * as Te from './territory';
 import * as Sn from './sonar';
+import * as Dd from './drydock';
+import * as Cu from './catchup';
 import { ACCORDS, PIN_KINDS } from '../data/territory';
 import * as Cit from './citadel';
 import { markReportsRead } from './reports';
@@ -268,6 +270,12 @@ export const COMMANDS: Record<string, Handler> = {
   huntstart: (s) => res(Te.startHunt(s)),
   behemoth: (s, a) => res(Te.rallyBehemoth(s, squad(a, 0), heroes(s, a, 1))),
   rallyhostile: (s, a) => res(Te.rallyHostile(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
+  hullaccel: (s, a) => finishTimers(s, res(Dd.accelerateRefit(s, str(a, 0)))),
+  repairall: (s) => finishTimers(s, res(Dd.repairAll(s))),
+  // Sent when the game opens: a return after 24 hours packs the Re-Supply Crate (runCommand stamps the activity).
+  resupplycheck: () => ({ ok: true }),
+  resupplyclaim: (s, a) => res(Cu.claimResupply(s, a[0] === true)),
+  milestoneclaim: (s, a) => res(Cu.claimMilestone(s, str(a, 0))),
   sonargarrison: (s, a) => res(Sn.callGarrison(s, str(a, 0))),
   qmbuy: (s, a) => res(Te.qmBuy(s, str(a, 0))),
   assistall: (s) => { const r = C.assistAll(s, A.totalPower(s)); return r.ok ? ok(`${r.helped}:${Math.round((r.shavedMs ?? 0) / 1000)}`) : no(r.reason); },
@@ -360,6 +368,7 @@ export function runCommand(s: GameState, cmd: Command): CommandResult {
   const args = Array.isArray(cmd.a) ? cmd.a : [];
   try {
     // The Trench Directive scores what a command spends (BioTags, Manuals, Slurry, Hydro-Accelerators).
+    Cu.noteActivity(s);
     const spent = Dr.spendSnap(s);
     const r = COMMANDS[cmd.t](s, args);
     advance(s, s.now);

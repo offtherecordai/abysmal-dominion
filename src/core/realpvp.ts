@@ -2,6 +2,7 @@
  * Raids between real players. The game server loads both saves and calls these functions; they reuse the same
  * battle, loot, Ghost Veil and history rules as raids on simulated rivals (pvp.ts), so balance stays in one place.
  */
+import { damageHull, hullAfterBattle, hullGate } from './drydock';
 import { clusterPct } from './accord';
 import { garrisonPct } from './sonar';
 import { isBullying, lootScale, noteRogue, recordStrike } from './warden';
@@ -86,6 +87,7 @@ export function realRaidsAgainst(def: GameState): number {
 
 export function canRaidReal(att: GameState, def: GameState, squad: Squad, heroId: string | null, sameCovenant: boolean, shatter = false): ActionResult {
   if (sameCovenant) return fail('You cannot raid a Covenant member');
+  const hull = hullGate(att, 'striker'); if (!hull.ok) return hull;
   if (Math.abs(magmaCoreLevel(def) - magmaCoreLevel(att)) > REAL_RAID_LEVEL_RANGE) return fail(`Only commanders within ${REAL_RAID_LEVEL_RANGE} Magma Core levels can be raided`);
   if (veiled(def)) return fail(VEIL_BOUNCE);
   if (realRaidsAgainst(def) >= REAL_RAIDS_PER_DAY) return fail('That commander has been raided enough today');
@@ -140,6 +142,8 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
   def.lastReport = { ...rep, title: `Defense vs ${attName}` };
 
   for (const c of TROOP_CLASSES) addWounded(att, c, (m.squad[c] - rep.attackerEnd[c]) * 0.6);
+  hullAfterBattle(att, 'striker', won, m.squad, squadSize(m.squad) - squadSize(rep.attackerEnd), `raid on ${defName}`);
+  if (won) damageHull(def, 'sentinel', 'heavy', `Home Dome defense vs ${attName}`);
   m.squad = { ...rep.attackerEnd };
   let defDead = 0;
   for (const c of TROOP_CLASSES) {

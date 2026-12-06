@@ -10,13 +10,15 @@
  *  - The SONAR PERIMETER ALERT bar under the HUD: attacker, target and a live T-minus countdown for the soonest lock,
  *    "+N More" for the rest, and an Acknowledge / Mute Ping button. Tapping it opens the Defense Response Drawer:
  *    Activate Ghost Veil, Call Covenant Garrison, and Recall Subs / View on Map.
- *  - The acoustic cue (platform/sonarping.ts) sounds when a lock is first detected and repeats until acknowledged.
+ *  - The acoustic cue (platform/sfx.ts) sounds when a lock is first detected and repeats until acknowledged.
  */
 import { fmtClock } from '../core/format';
 import { TARGET_NAME, URGENT_MS, garrisonFor, garrisonsSent, threats, type Threat } from '../core/sonar';
 import type { GameState } from '../core/state';
 import { veilCooldown, veilLeft, veiled, veilsOwned, veilClock } from '../core/veil';
-import { playSonarPing } from '../platform/sonarping';
+import { playSonarPing } from '../platform/sfx';
+import { setDuck } from '../platform/audio';
+import { HAPTIC, vibrate } from '../platform/haptics';
 import { esc } from './html';
 
 /** Repeat the ping this often until acknowledged (quicker once impact is under 30 seconds). */
@@ -39,6 +41,7 @@ export class SonarAlertOverlay {
   private seenGarrison = new Set<string>();
   private primed = false;
   private shimmerUntil = 0;
+  private lastPing = 0;
   private key = '';
   private edgeKey = '';
 
@@ -80,8 +83,16 @@ export class SonarAlertOverlay {
     const unacked = list.filter((t) => !this.acked.has(t.id));
     if (unacked.length) {
       const due = unacked.some((t) => { const p = this.pinged.get(t.id); return p == null || wall - p > (urgent ? REPING_URGENT_MS : REPING_MS); });
-      if (due) { playSonarPing(urgent); for (const t of unacked) this.pinged.set(t.id, wall); }
+      if (due) {
+        playSonarPing(urgent);
+        // A new lock (not a repeat) buzzes too.
+        if (unacked.some((t) => !this.pinged.has(t.id))) vibrate(HAPTIC.sonar);
+        for (const t of unacked) this.pinged.set(t.id, wall);
+        this.lastPing = wall;
+      }
     }
+    // The ambient theme ducks while a lock stands unacknowledged, and under each ping.
+    setDuck('sonar', unacked.length > 0 || wall - this.lastPing < 3000);
     this.primed = true;
 
     // Edges.

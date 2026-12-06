@@ -14,6 +14,7 @@
  *
  * Every roll is seeded from the save, so the browser and the game server reach the same result.
  */
+import { damageHull, hullGate } from '../drydock';
 import { HEROES } from '../../data/heroes';
 import { EXP_SKILL_MAX, expSkillOf, passivePct, ultPct } from '../../data/sublevel';
 import type { Grant } from '../../monetization/catalog';
@@ -223,6 +224,8 @@ export function launch(s: GameState): { ok: true; id: string } | { ok: false; re
   if (dispatchesLeft(s) <= 0) return { ok: false, reason: 'No Freighter Dispatch Permits left today: they reset at 00:00 UTC' };
   const escort = escortSquad(s);
   if (!escort.some(Boolean)) return { ok: false, reason: 'Assign at least one hero to the Escort Squad' };
+  const hull = hullGate(s, f.sub);
+  if (!hull.ok) return hull;
   const id = `f${f.next++}`;
   const seed = hash(`${id}:${f.day}`, f.seed);
   const r = rng(seed);
@@ -234,7 +237,7 @@ export function launch(s: GameState): { ok: true; id: string } | { ok: false; re
     ambushAt: ambush ? s.now + Math.round(TRANSIT_MS * (0.35 + r() * 0.45)) : 0, ambushDone: !ambush, delivered: false,
   };
   f.fleet.push(x);
-  f.dispatched++;
+  f.dispatched++; s.stats.freighters = (s.stats.freighters ?? 0) + 1;
   f.manifest = 0;
   f.fleet = f.fleet.filter((y) => !y.delivered || s.now - y.arriveAt < DAY).slice(-6);
   return { ok: true, id };
@@ -290,6 +293,8 @@ export function settleFreighters(s: GameState) {
         const scale = 0.85 + (Math.abs(hash(who)) % 45) / 100;
         const band = raiderOf(who, units, scale, 'a');
         const won = new ExpBattle([...band.units, ...units], hash(who, 7)).finish().won;
+        // A band that wins its ambush leaves the escort submarine's hull dented.
+        if (won) damageHull(s, x.sub, 'heavy', `ambush by [${band.tag}] ${band.name}`);
         const took = won ? shareOf(x.cargo, STEAL_SHARE) : [];
         x.raids.push({ at: x.ambushAt, by: who, name: band.name, tag: band.tag, won, took, real: false });
         pushLog(f, { at: x.ambushAt, kind: won ? 'raided' : 'repelled', name: band.name, tag: band.tag, who, real: false, grants: took, revenge: won });

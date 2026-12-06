@@ -52,9 +52,12 @@ import { canRecruit, isRecruited, promoteCost } from './core/heroes';
 import * as P from './core/progress';
 import * as G from './core/veil';
 import { musicDebug, preloadMusic, setMusic, unlockAudio } from './platform/audio';
-import { setSonarPing } from './platform/sonarping';
+import { setSfx } from './platform/sfx';
+import { setHaptics, vibrate, HAPTIC } from './platform/haptics';
 import { SonarAlertOverlay } from './ui/sonar';
 import * as Sn from './core/sonar';
+import * as Dd from './core/drydock';
+import * as Cu from './core/catchup';
 import { enableNotifications, schedule as scheduleNotifications } from './platform/notify';
 import { setLang, type Lang } from './platform/i18n';
 import { loadLiveOps, pendingMail } from './platform/liveops';
@@ -308,7 +311,9 @@ function badgeCounts() {
   const nextStage = X.exp(state).stage + 1;
   const sublevelReady = X.squadPower(state) >= X.stagePower(nextStage) || X.salvage(state).minutes >= 120 || X.unclaimedMilestones(state) > 0;
   const bountiesOpen = A.activeBounties(state).filter((b) => !state.bounties.done.includes(b.id)).length;
-  const b = { ...P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, sublevelReady, crucibleLeft: A.crucibleAttemptsLeft(state), bountiesOpen }), raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
+  const pb = P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, sublevelReady, crucibleLeft: A.crucibleAttemptsLeft(state), bountiesOpen });
+  pb.quests += Cu.milestonesReady(state) + (state.resupply ? 1 : 0);
+  const b = { ...pb, raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
   b.quests += pendingMail(state).length;
   b.map += unreadReports(state);
   // During the tutorial the highlighted next step is the only prompt: no red dots competing with it.
@@ -1025,6 +1030,13 @@ async function handleClick(ev: MouseEvent) {
     case 'openfleet': openFleet(v === 'medbay' ? 'medbay' : 'drydock'); break;
     case 'openmedbay': openFleet('medbay'); break;
     case 'fleetclose': ui.fleet = null; break;
+    // Drydock & Hull-Repair Bay (the badge, its per-batch Hydro-Accelerators and REPAIR ALL).
+    case 'drydock': openFleet('medbay'); break;
+    case 'resupply': ui.modal = { kind: 'resupply' }; break;
+    case 'resupplyclaim': { const r = await exec('resupplyclaim', v === 'veil'); result(r, v === 'veil' ? '📦 Crate opened · Ghost Veil raised for 8 hours' : '📦 Crate opened · the 8-hour Ghost Veil is in your inventory'); if (r.ok) ui.modal = null; break; }
+    case 'milestoneclaim': result(await exec('milestoneclaim', v), '🏅 Milestone claimed'); break;
+    case 'hullaccel': result(await exec('hullaccel', v), '⏩ Refit sped up'); break;
+    case 'repairall': { const before = Dd.repairAllMinutes(state); const r = await exec('repairall'); result(r, Dd.repairAllMinutes(state) ? `⏩ ${before - Dd.repairAllMinutes(state)} min of Hydro-Accelerators spent: more time remains` : '🛠 Everything in the Hull-Repair Bay is back in service'); break; }
     case 'fleetcls': if (ui.fleet) ui.fleet = { ...ui.fleet, cls: v as TroopClass }; break;
     case 'fleetupgrade': ui.fleet = null; ui.tab = 'base'; if (PLOT_BY_ID[v]) { ui.selectedPlot = v; ui.sheet = true; centerCityOn = v; } break;
     case 'repair': { const n = repairCount(state, ui.repairN); result(await exec('repair', A.repairBatch(state.wounded, n)), `✚ Repairing ${n} subs`); break; }
@@ -1590,7 +1602,8 @@ app.addEventListener('input', (ev) => {
   if (kind === 'march') { ui.march[el.dataset.v as TroopClass] = Number(el.value); if (ui.tab === 'map') softMap = true; }
   if (kind === 'repair') ui.repairN = Number(el.value);
   if (kind === 'music') setMusic((el as HTMLInputElement).checked);
-  if (kind === 'sonarping') setSonarPing((el as HTMLInputElement).checked);
+  if (kind === 'sfx') setSfx((el as HTMLInputElement).checked);
+  if (kind === 'haptics') { setHaptics((el as HTMLInputElement).checked); vibrate(HAPTIC.tap); }
   if (kind === 'notify') void enableNotifications((el as HTMLInputElement).checked).then((on) => { (el as HTMLInputElement).checked = on; if (!on) toast('Notifications are blocked in this browser', true); });
   if (kind === 'lang') { setLang(el.value as Lang); render(); }
   if (kind === 'f-rename') ui.forms.rename = el.value;
@@ -1717,6 +1730,12 @@ function bootDone() {
   if (!boot?.isConnected || boot.classList.contains('out')) return;
   boot.classList.add('out');
   setTimeout(() => boot.remove(), 450);
+  void checkResupply();
+}
+/** Opening the game is activity: a return after 24 hours away packs the Re-Supply Crate, shown at once. */
+async function checkResupply() {
+  await exec('resupplycheck');
+  if (state.resupply && state.introSeen && !ui.modal) { ui.modal = { kind: 'resupply' }; render(); }
 }
 /** The game is up: ask for the tap once the music is downloaded too, or after a short wait for it (it can stream). */
 function gameLoaded() {

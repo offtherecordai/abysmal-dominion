@@ -1,13 +1,14 @@
 /**
- * Music. The game has one piece of audio: the ambient theme (public/audio/theme.mp3, just under four minutes),
- * looping without a seam everywhere outside battle. There are no sound effects.
+ * Ambient Audio: the theme (public/audio/theme.mp3, just under four minutes),
+ * looping without a seam. Combat and sonar cues are synthesised separately (platform/sfx.ts).
  *
  *  - Browsers only allow audio after a user gesture, so nothing plays until `unlockAudio()` is called from the
  *    player's first tap (the loading screen asks for it). The file is downloaded before that, while the game loads
  *    (`preloadMusic()`), so the tap starts it at once. A tap that comes before the download has finished streams the
  *    file straight from the server instead, which starts within a second or so.
- *  - Entering a battle fades the theme out and pauses it where it is; leaving the battle resumes it from that spot.
- *    It pauses the same way while the tab is hidden.
+ *  - Ducking: a battle, a Sonar Perimeter Alert or another high-intensity moment ducks the theme to a low bed over
+ *    half a second, so combat and sonar cues cut through; it ramps back up as calm returns (`setDuck`).
+ *    The theme pauses in place only while the tab is hidden, and resumes from that spot.
  *  - Seamless loop: two players take turns. As one nears its end the other starts from the top, and the last
  *    THEME_XFADE seconds cross-fade (equal power) into the first, so there is never a gap, a click or a restart.
  *    The file streams from memory as compressed audio (a few MB), not as a decoded buffer (which would be ~80 MB).
@@ -19,6 +20,10 @@ const SRC = `${import.meta.env.BASE_URL}audio/theme.mp3`;
 export const THEME_XFADE = 6;
 const PREF_KEY = 'abysmal-dominion.music';
 const VOLUME = 0.6, FADE = 0.8;
+/** Ducked level (share of full volume) and how fast the duck moves, in seconds. */
+const DUCK_LEVEL = 0.18, DUCK_FADE = 0.5;
+/** Why the theme is ducked right now (battle, sonar alert, ...): ducked while any reason holds. */
+const ducks = new Set<string>();
 
 let on = true;
 try { on = localStorage.getItem(PREF_KEY) !== '0'; } catch { /* private mode */ }
@@ -36,7 +41,8 @@ let fetchAbort: AbortController | null = null;
 let inBattle = false;
 let pauseTimer: ReturnType<typeof setTimeout> | undefined;
 
-const wanted = () => on && !inBattle && (typeof document === 'undefined' || !document.hidden);
+const wanted = () => on && (typeof document === 'undefined' || !document.hidden);
+const level = () => (inBattle || ducks.size ? VOLUME * DUCK_LEVEL : VOLUME);
 const curve = (from: number, to: number) => Float32Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * (Math.PI / 2); return from < to ? Math.sin(a) : Math.cos(a); });
 /** Equal-power fade of one deck's gain over `sec` seconds. */
 function fade(d: Deck, from: number, to: number, sec: number) {
@@ -70,7 +76,9 @@ function apply() {
     void ctx.resume();
     for (const d of decks) if (d.live && d.el.paused) void d.el.play().catch(() => undefined);
     const t = ctx.currentTime;
-    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(VOLUME, t + FADE);
+    // From silence it fades in; between full and ducked it moves in half a second.
+    const from = master.gain.value, to = level();
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(from, t); master.gain.linearRampToValueAtTime(to, t + (from < 0.01 ? FADE : DUCK_FADE));
   } else {
     const t = ctx.currentTime;
     master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + FADE);
@@ -128,8 +136,15 @@ export function unlockAudio() {
   apply();
 }
 
-/** The battle scene opened (true) or closed (false). */
-export function setBattleAudio(active: boolean) { inBattle = active; apply(); }
+/** The battle scene opened (true) or closed (false): the theme ducks under the fight and comes back after it. */
+export function setBattleAudio(active: boolean) { if (inBattle === active) return; inBattle = active; apply(); }
+/** Duck the theme for a reason (a sonar alert, an encounter), or release that reason. Cheap to call every frame. */
+export function setDuck(reason: string, on: boolean) {
+  if (on === ducks.has(reason)) return;
+  if (on) ducks.add(reason); else ducks.delete(reason);
+  apply();
+}
+export const isDucked = () => inBattle || ducks.size > 0;
 
 export const musicOn = () => on;
 /** The Settings toggle. Turning it on counts as the gesture that unlocks audio. */

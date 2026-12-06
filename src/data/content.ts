@@ -106,7 +106,9 @@ export const LOGIN_REWARDS: Grant[][] = [
 ];
 
 // ---------------- Chapter quests ----------------
-export type StatKey = 'troopsTrained' | 'monstersKilled' | 'recruits' | 'buildsCompleted' | 'researchCompleted' | 'rallies' | 'cellsCaptured' | 'crucibleWins' | 'bountiesDone' | 'staminaSpent' | 'helpsRequested' | 'gearUpgrades' | 'raidsWon';
+export type StatKey = 'troopsTrained' | 'monstersKilled' | 'recruits' | 'buildsCompleted' | 'researchCompleted' | 'rallies' | 'cellsCaptured' | 'crucibleWins' | 'bountiesDone' | 'staminaSpent' | 'helpsRequested' | 'gearUpgrades' | 'raidsWon'
+  /** Searchlight Scans and SWEEPs, dredging squads sent, Sunken Freighters dispatched, Hero promotions (BioTags spent). */
+  | 'scans' | 'dredges' | 'freighters' | 'promotions';
 export type QuestGoal =
   | { kind: 'magmacore'; level: number } | { kind: 'building'; building: string; level: number } | { kind: 'stat'; stat: StatKey; count: number }
   | { kind: 'stage'; stage: number } | { kind: 'heroStars'; stars: number } | { kind: 'power'; power: number };
@@ -188,22 +190,26 @@ export const INTRO_LORE = [
 
 // ---------------- Daily quests (activity points) ----------------
 export interface DailyDef { id: string; text: string; stat: StatKey; count: number; points: number }
+/**
+ * Daily Trench Directives: eight tasks from the loops you already play, reset at 00:00 UTC. Their points (100 in all)
+ * fill the Directive Progress Bar, whose chests open at 25, 50, 75 and 100.
+ */
 export const DAILY_QUESTS: DailyDef[] = [
-  { id: 'd_build', text: 'Complete 2 constructions', stat: 'buildsCompleted', count: 2, points: 20 },
-  { id: 'd_train', text: 'Commission 50 submarines', stat: 'troopsTrained', count: 50, points: 20 },
-  { id: 'd_monster', text: 'Defeat 2 Leviathans', stat: 'monstersKilled', count: 2, points: 20 },
-  { id: 'd_stamina', text: 'Spend 40 Searchlight Charge', stat: 'staminaSpent', count: 40, points: 20 },
-  { id: 'd_recruit', text: 'Run 1 Sonar Relay scan', stat: 'recruits', count: 1, points: 10 },
-  { id: 'd_bounty', text: 'Complete 1 bounty', stat: 'bountiesDone', count: 1, points: 10 },
+  { id: 'd_scan', text: 'Scan or SWEEP the Trench Map 3 times', stat: 'scans', count: 3, points: 10 },
+  { id: 'd_monster', text: 'Defeat 3 Sea Monsters', stat: 'monstersKilled', count: 3, points: 15 },
+  { id: 'd_dredge', text: 'Send 2 dredging squads to Strata Pockets', stat: 'dredges', count: 2, points: 15 },
+  { id: 'd_freighter', text: 'Dispatch a Sunken Freighter', stat: 'freighters', count: 1, points: 10 },
+  { id: 'd_build', text: 'Complete 2 Dome or Magma Core upgrades', stat: 'buildsCompleted', count: 2, points: 15 },
+  { id: 'd_promote', text: 'Promote a Hero (spend BioTags)', stat: 'promotions', count: 1, points: 10 },
+  { id: 'd_train', text: 'Commission 50 Units', stat: 'troopsTrained', count: 50, points: 15 },
   { id: 'd_help', text: 'Request Covenant Help', stat: 'helpsRequested', count: 1, points: 10 },
-  { id: 'd_raid', text: 'Win 1 raid', stat: 'raidsWon', count: 1, points: 10 },
 ];
+/** The Directive Progress Bar's chests: BioTags, Hydro-Accelerators, Relay Beacons and Abyssal Pearls. */
 export const DAILY_MILESTONES: { points: number; reward: Grant[] }[] = [
-  { points: 20, reward: [{ type: 'acceleratorMinutes', amount: 15 }] },
-  { points: 40, reward: [{ type: 'stamina', amount: 20 }] },
-  { points: 60, reward: [{ type: 'silverKeys', amount: 1 }] },
-  { points: 80, reward: [{ type: 'crystals', amount: 60 }] },
-  { points: 100, reward: [{ type: 'goldKeys', amount: 1 }, { type: 'relicEssence', amount: 5 }] },
+  { points: 25, reward: [{ type: 'acceleratorMinutes', amount: 30 }, { type: 'tagDraw', rarity: 'rare', amount: 2 }] },
+  { points: 50, reward: [{ type: 'silverKeys', amount: 1 }, { type: 'pearls', amount: 3 }] },
+  { points: 75, reward: [{ type: 'acceleratorMinutes', amount: 60 }, { type: 'tagDraw', rarity: 'epic', amount: 1 }] },
+  { points: 100, reward: [{ type: 'goldKeys', amount: 1 }, { type: 'pearls', amount: 10 }, { type: 'tagDraw', rarity: 'epic', amount: 2 }] },
 ];
 
 // ---------------- Timed server events ----------------

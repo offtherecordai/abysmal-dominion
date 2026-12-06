@@ -109,8 +109,11 @@ export function storageCap(state: GameState): number {
 }
 
 // ---------------- Trench Medbay & vault (PvP pressure) ----------------
-/** Damaged subs beyond this capacity sink outright: keeps repairs (and Medbay upgrades) meaningful. */
-export const hospitalCap = (s: GameState) => Math.round((250 + level(s, 'dome') * 160) * (1 + researchBonus(s, 'hospitalCap') / 100));
+/**
+ * Drydock Capacity: damaged Units beyond it sink outright, which keeps repairs (and upgrades) meaningful. Each Medbay
+ * level adds 160 berths and each Magma Core level 40 more; Hyperbaric Triage research expands it further.
+ */
+export const hospitalCap = (s: GameState) => Math.round((250 + level(s, 'dome') * 160 + level(s, 'magmacore') * 40) * (1 + researchBonus(s, 'hospitalCap') / 100));
 /** Repair speed bonus: +3% per Medbay level, Field Medics doctrine. */
 export const repairSpeedPct = (s: GameState) => level(s, 'dome') * 3 + covenantBonus(s, 'medbay') + sysRepairPct(s);
 /** Seconds to repair a batch of damaged subs. */

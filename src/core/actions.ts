@@ -1,4 +1,6 @@
 import { classMods } from './systems/bonuses';
+import { hullGate } from './drydock';
+import type { SubClass } from '../data/submarines';
 import { ALLIED_BLOCK, ownerTag, standing } from './accord';
 import { SURGE_NODE, isSurgeNode } from './storm';
 import { BUILDINGS, OPEN_PLOT_BUILDINGS, type BuildingId } from '../data/buildings';
@@ -197,7 +199,7 @@ export function instantRepair(s: GameState, squad: Squad): ActionResult {
 export function useSearchlight(s: GameState, kind: 'scan' | 'sweep'): ActionResult {
   const cost = kind === 'scan' ? SCAN_COST : SWEEP_COST;
   if (s.charge < cost) return fail(`Not enough Charge (${kind === 'scan' ? 'Scan' : 'SWEEP'} needs ${cost})`);
-  s.charge -= cost;
+  s.charge -= cost; s.stats.scans = (s.stats.scans ?? 0) + 1;
   return { ok: true };
 }
 /** Snap in a Small Battery Cell (+30) or a Heavy Battery Pack (+100). Charge from items may go past the cap. */
@@ -321,7 +323,9 @@ export function spendStamina(s: GameState, n: number): ActionResult {
 export const ASSAULT_CHARGE = 10;
 
 /** Can this fleet sail? Free march queue, subs at home, within capacity, up to three free recruited heroes. */
-export function checkFleet(s: GameState, squad: Squad, heroIds: string[]): ActionResult {
+export function checkFleet(s: GameState, squad: Squad, heroIds: string[], sub?: SubClass): ActionResult {
+  // A squadron in the Hull-Repair Bay cannot sail until its refit ends (or Hydro-Accelerators finish it).
+  if (sub) { const g = hullGate(s, sub); if (!g.ok) return g; }
   if (s.marches.filter((m) => m.returnAt > s.now).length >= marchSlots(s)) return fail('No free march queues');
   const size = squadSize(squad);
   if (size <= 0) return fail('Assign subs to the fleet');
@@ -348,7 +352,7 @@ export function takeFleet(s: GameState, target: March['target'], squad: Squad, h
  */
 export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: string }, squad: Squad, heroArg: HeroArg, spawnId?: string, shatter = false): ActionResult {
   const heroIds = heroList(heroArg);
-  const chk = checkFleet(s, squad, heroIds);
+  const chk = checkFleet(s, squad, heroIds, 'striker');
   if (!chk.ok) return chk;
   let travel: number, spawn: string | undefined, allies = 0;
   if (target.type === 'monster') {
@@ -403,11 +407,12 @@ export function sendGather(s: GameState, nodeId: string, squad: Squad, heroArg: 
   if (n.amount <= 0) return fail('This Strata Pocket is drained; it refills soon');
   if (nodeMarch(s, n)) return fail('One of your submarines already holds this Strata Pocket');
   if (occupantAt(s, n)?.side === 'ally') return fail('Occupied by a Covenant ally');
-  const chk = checkFleet(s, squad, heroIds);
+  const chk = checkFleet(s, squad, heroIds, 'sentinel');
   if (!chk.ok) return chk;
   const plan = gatherPlan(s, nodeId, squad, heroIds)!;
   if (plan.amount <= 0) return fail('This fleet has no cargo space');
   const arriveAt = s.now + plan.travel * 1000, holdUntil = arriveAt + plan.seconds * 1000;
+  s.stats.dredges = (s.stats.dredges ?? 0) + 1;
   const m = takeFleet(s, { type: 'node', id: nodeId }, squad, heroIds, { arriveAt, holdUntil, returnAt: holdUntil + plan.travel * 1000 });
   m.gather = { nodeId, res: NODE_RES[n.kind], amount: plan.amount };
   const rival = occupantAt(s, n);

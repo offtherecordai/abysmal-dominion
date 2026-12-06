@@ -12,6 +12,8 @@ import { TUTORIAL } from '../core/progress';
 import { vipPerks } from '../monetization/vip';
 import { CLASS_COLOR, TROOP_ART, subSvg } from './art';
 import { CRY, costHtml, esc, sprite } from './html';
+import * as Dd from '../core/drydock';
+import { SUBMARINES } from '../data/submarines';
 
 export interface FleetUi { view: 'drydock' | 'medbay'; cls: TroopClass }
 
@@ -27,7 +29,7 @@ function queueStrip(s: GameState, q: QueueItem | null, label: string, sub: strin
     <div class="grow"><div class="row"><b>${esc(label)}</b><span class="fl-time" data-until="${q.endAt}">${fmtTime(left / 1000)}</span></div>
       <div class="fl-bar"><div data-bar="${q.startAt},${q.endAt}" style="width:${Math.min(100, ((s.now - q.startAt) / Math.max(1, q.endAt - q.startAt)) * 100)}%"></div></div></div>
     <div class="fl-strip-acts">${A.canFreeFinish(s, q) ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free</button>` : ''}${help}
-      <button class="btn sm ghost" data-act="accelerator" data-v="${q.id}" data-min="60" ${s.acceleratorMinutes ? '' : 'disabled'}>−1h</button>
+      ${q.kind === 'repair' ? `<button class="btn sm dd-accel" data-act="accelerator" data-v="${q.id}" data-min="${Math.max(1, Math.ceil(left / 60_000))}" ${s.acceleratorMinutes ? '' : 'disabled'} title="Spend Hydro-Accelerator minutes on this batch">⏩ HA</button>` : `<button class="btn sm ghost" data-act="accelerator" data-v="${q.id}" data-min="60" ${s.acceleratorMinutes ? '' : 'disabled'}>−1h</button>`}
       <button class="btn sm fl-crystal" data-act="crystalfinish" data-v="${q.id}" ${s.crystals >= crystals ? '' : 'disabled'} title="Finish now with Crystals">${CRY}${crystals}</button></div></div>`;
 }
 
@@ -35,6 +37,24 @@ const head = (title: string, sub: string, plot: string) => `<header class="fl-he
     <div class="grow"><h2>${title}</h2><p class="sub">${sub}</p></div>
     <button class="btn sm ghost" data-act="fleetupgrade" data-v="${plot}" title="Upgrade this building">▲ Upgrade</button>
     <button class="fl-x" data-act="fleetclose" aria-label="Close">✕</button></header>`;
+
+/** Submarine squadrons in the Hull-Repair Bay: one row per class, a refit timer and a Hydro-Accelerator button each, and REPAIR ALL. */
+function squadronCard(s: GameState): string {
+  const now = s.now;
+  const rows = Dd.SUB_CLASSES.map((sub) => {
+    const r = Dd.refitOf(s, sub), def = SUBMARINES[sub];
+    if (!r) return `<div class="dd-row ok"><span class="dd-ico" aria-hidden="true">${def.icon}</span><span class="grow"><b>${esc(def.name)}</b><small>Ready to sail</small></span><span class="dd-state">READY</span></div>`;
+    const left = Math.max(0, r.endAt - now), min = Math.ceil(left / 60_000);
+    return `<div class="dd-row ${r.damage}"><span class="dd-ico" aria-hidden="true">${def.icon}</span><span class="grow"><b>${esc(def.name)}</b><small>${r.damage === 'heavy' ? 'Hull breached' : 'Hull dented'} · ${esc(r.cause)}</small>
+        <span class="fl-bar"><span data-bar="${r.startAt},${r.endAt}" style="width:${Math.min(100, ((now - r.startAt) / Math.max(1, r.endAt - r.startAt)) * 100).toFixed(1)}%"></span></span></span>
+      <span class="dd-side"><b class="fl-time" data-until="${r.endAt}">${fmtTime(left / 1000)}</b><button class="btn sm dd-accel" data-act="hullaccel" data-v="${esc(r.id)}" ${s.acceleratorMinutes >= 1 ? '' : 'disabled'} title="Spend ${min} min of Hydro-Accelerators">⏩ ${min}m</button></span></div>`;
+  }).join('');
+  const need = Dd.repairAllMinutes(s), have = Math.floor(s.acceleratorMinutes);
+  const all = need ? `<div class="dd-all"><span class="grow"><b>Hydro-Accelerators</b><small>${fmtNum(have)} min held · ${fmtNum(need)} min finishes the whole bay</small></span>
+      <button class="btn dd-allbtn" data-act="repairall" ${have >= 1 ? '' : 'disabled'}>USE HYDRO-ACCELERATOR · REPAIR ALL</button></div>` : '';
+  return `<section class="fl-card dd-card"><h3 class="dd-h">Submarine Squadrons</h3><p class="dd-note">A lost battle (or a costly win) sends the squadron that sailed for a refit. It cannot launch new marches until the refit ends.</p>
+    <div class="dd-list">${rows}</div>${all}</section>`;
+}
 
 /** Stat bar against the strongest class's value. */
 const STAT_MAX = { attack: 30, defense: 16, hp: 90, speed: 1.35, cargo: 60 };
@@ -91,15 +111,17 @@ export function medbayOverlay(s: GameState, want: number | undefined): string {
   const crystals = n ? A.instantRepairCrystals(s, batch) : 0;
   const rows = TROOP_CLASSES.map((c) => `<div class="mb-row" style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'mb-sub')}<span class="grow"><b>${esc(TROOPS[c].name)}</b><small>${fmtNum(s.troops[c])} in service</small></span>
       <span class="mb-dmg${s.wounded[c] ? ' on' : ''}">${fmtNum(s.wounded[c])}<small>wounded</small></span><span class="mb-take">${batch[c] ? `+${fmtNum(batch[c])}` : ''}</span></div>`).join('');
-  const qLabel = q ? `Repairing ${fmtNum(q.amount)} troop${q.amount === 1 ? '' : 's'}` : '';
-  return `<div class="fl fl-med" role="dialog" aria-label="Trench Medbay">
-    ${head('Trench Medbay', `Lv ${lvl} · repair speed +${E.repairSpeedPct(s)}%`, 'p_dome')}
+  const qLabel = q ? `Repairing ${fmtNum(q.amount)} Unit${q.amount === 1 ? '' : 's'}` : '';
+  return `<div class="fl fl-med" role="dialog" aria-label="Drydock and Hull-Repair Bay">
+    ${head('Hull-Repair Bay', `Trench Medbay Lv ${lvl} · repair speed +${E.repairSpeedPct(s)}%`, 'p_dome')}
     ${queueStrip(s, q, qLabel, 'Wounded troops wait here; overflow beyond capacity is lost', 'Repair bay idle')}
     <div class="fl-body" data-keep="fleet">
+      ${squadronCard(s)}
       <section class="fl-card mb-card">
-        <div class="mb-cap"><div class="row"><span>Triage capacity</span><b>${fmtNum(dmg + inBay)} / ${fmtNum(cap)}</b></div>
+        <h3 class="dd-h">Units</h3>
+        <div class="mb-cap"><div class="row"><span>Drydock Capacity</span><b>${fmtNum(dmg + inBay)} / ${fmtNum(cap)}</b></div>
           <div class="fl-bar cap${pct >= 90 ? ' full' : ''}"><div style="width:${pct.toFixed(1)}%"></div></div>
-          <small>Each Medbay level adds 160 berths and +3% repair speed. Hyperbaric Triage research expands it further.</small></div>
+          <small>Each Medbay level adds 160 berths and +3% repair speed, each Magma Core level 40 berths; Hyperbaric Triage research expands it further. Damaged Units beyond capacity sink.</small></div>
         <div class="mb-list">${rows}</div>
         ${dmg ? `<div class="fl-slider"><span>Repair</span><input type="range" min="1" max="${dmg}" value="${Math.max(1, n)}" data-input="repair" aria-label="Troops to repair"><b>${n}</b></div>
         <div class="fl-cost">${costHtml(s, E.healCost(s, n))}<span class="fl-dur">⏱ ${fmtTime(E.repairTime(s, batch))}</span></div>

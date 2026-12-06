@@ -20,6 +20,8 @@ import type { BattleReport } from './combat';
 import type { IntelState } from './intel';
 import type { CovenantState, GatherState, TerritoryState } from './fresh';
 import type { SonarState } from './sonar';
+import type { DrydockState } from './drydock';
+import type { ResupplyCrate } from './catchup';
 import type { CombatReport } from './reports';
 import type { VeilKind, VeilTier } from './veil';
 import type { WardenState } from './warden';
@@ -236,6 +238,13 @@ export interface GameState {
   territory: TerritoryState;
   /** Perimeter Sonar: Covenant garrisons called against hostile locks (core/sonar.ts). */
   sonar?: SonarState;
+  /** Drydock & Hull-Repair Bay: submarine squadrons under refit (core/drydock.ts). */
+  drydock?: DrydockState;
+  /** Stratum & Dome Milestones already claimed (core/catchup.ts). */
+  milestones?: { claimed: string[] };
+  /** When the commander last did anything (every command stamps it); a return after 24 h packs a Re-Supply Crate. */
+  lastActiveAt?: number;
+  resupply?: ResupplyCrate | null;
   /** Readable combat reports, newest first. */
   reports: CombatReport[];
   pvp: PvpState;
@@ -243,7 +252,7 @@ export interface GameState {
   lastReport?: BattleReport & { title: string };
 }
 
-export const STAT_KEYS: StatKey[] = ['troopsTrained', 'monstersKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'cellsCaptured', 'crucibleWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon'];
+export const STAT_KEYS: StatKey[] = ['troopsTrained', 'monstersKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'cellsCaptured', 'crucibleWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon', 'scans', 'dredges', 'freighters', 'promotions'];
 const zeroStats = () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) as Record<StatKey, number>;
 export const dayIndex = (ms: number) => Math.floor(ms / DAY);
 
@@ -287,7 +296,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     offers: [], offerLog: {}, popups: { day: dayIndex(now), count: 0, lastAt: 0, queue: [] }, seenTier: 1,
     purchases: [], purchaseCounters: {}, totalSpendUsd: 0,
     compliance: { ...DEFAULT_COMPLIANCE },
-    world: createWorld(seed), marches: [], gather: newGather(), covenant: newCovenant(), territory: newTerritory(null, now), reports: [], pvp: newPvp(now),
+    lastActiveAt: now, world: createWorld(seed), marches: [], gather: newGather(), covenant: newCovenant(), territory: newTerritory(null, now), reports: [], pvp: newPvp(now),
     log: [{ at: now, text: 'The Magma Core sputters to life inside a patched pressure dome. The cold presses in.' }],
   };
 }

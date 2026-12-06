@@ -15,6 +15,7 @@
  * The rules live here so the browser and the game server agree on them. Nothing here uses the seeded RNG: every
  * roll is a hash of the save's birth time and a serial, so it does not disturb battles, recruits or relocation.
  */
+import { hullAfterBattle } from './drydock';
 import { clusterPct } from './accord';
 import { armyMods, checkFleet, takeFleet, totalPower } from './actions';
 import { landingCheck } from './citadel';
@@ -201,7 +202,7 @@ export function sendGuard(s: GameState, domeId: string, squad: Squad, heroIds: s
   if (!d) return fail('That dome is gone');
   if (d.role !== 'small') return fail('Only allied or smaller domes can be guarded');
   if (guardBound(s, domeId)) return fail('A Guard Fleet of yours already protects this dome');
-  const chk = checkFleet(s, squad, heroIds);
+  const chk = checkFleet(s, squad, heroIds, 'sentinel');
   if (!chk.ok) return fail(chk.reason ?? 'Fleet unavailable');
   // A Dome Cluster sends its Guard Fleets out faster (+20% garrison reinforcement speed).
   const travel = Math.max(5, Math.round(marchTravel(s, travelToDome(s, d), squad, heroIds) / (1 + clusterPct(s, 'garrisonPct') / 100)));
@@ -216,7 +217,7 @@ export function sendStrike(s: GameState, domeId: string, squad: Squad, heroIds: 
   const d = domeById(s, domeId);
   if (!d) return fail('That dome is gone');
   if (d.role !== 'bully') return fail('Only a predator can be struck');
-  const chk = checkFleet(s, squad, heroIds);
+  const chk = checkFleet(s, squad, heroIds, 'striker');
   if (!chk.ok) return fail(chk.reason ?? 'Fleet unavailable');
   const travel = marchTravel(s, travelToDome(s, d), squad, heroIds);
   const m = takeFleet(s, { type: 'dome', id: domeId }, squad, heroIds, { arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000 });
@@ -273,6 +274,7 @@ export function resolveDomeMarch(s: GameState, m: March) {
     removeDome(s, d.id);
     W(s).nextPredatorAt = s.now + (4 + roll(s, `gap${W(s).serial}`) * 4) * HOUR;
   } else log(s, `The strike on ${d.name} [${d.tag}] was repelled.`);
+  hullAfterBattle(s, 'striker', won, start, cas, `strike on ${d.name}`);
   fileReport(s, 'assault', `Strike: ${d.name}`, rep, { lost: cas, loot: m.loot ?? [], scene: { mode: 'siege', name: d.name, tile: 'rival' } });
 }
 
@@ -288,6 +290,7 @@ function bullyRaid(s: GameState, b: WardenDome, v: WardenDome, at: number) {
     g.squad = { ...rep.defenderEnd };
     const r = fileReport(s, 'defense', `Intercept: ${b.name} at ${v.name}`, rep, { lost: casualties(start, rep.defenderEnd) });
     r.won = held;
+    hullAfterBattle(s, 'sentinel', held, start, casualties(start, rep.defenderEnd), `intercept at ${v.name}`);
     if (held) { wardenReward(s); log(s, `Your Guard Fleet intercepted ${b.name} [${b.tag}] at [${v.tag}] ${v.name} and drove it off. The dome is untouched.`); return; }
     log(s, `Your Guard Fleet at [${v.tag}] ${v.name} was broken by ${b.name} [${b.tag}]. The survivors are coming home.`);
     sendHome(s, g);

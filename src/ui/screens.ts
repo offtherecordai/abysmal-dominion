@@ -1,4 +1,5 @@
 /** Screens reached from the dock or the Dominion, loaded on first use (ui/lazy.ts): Quests, Events, Sub-Level Push, Heroes, Covenant and Raids. */
+import { milestonesCard, resupplyCard } from './catchup';
 import { stormCard } from './stormui';
 import { linkCoords } from './coords';
 import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS } from '../data/content';
@@ -40,10 +41,10 @@ export function questsView(s: GameState, ui: UiState): string {
     <div class="quest chest ${P.chapterChestReady(s) ? 'ready' : ''}"><div class="grow"><b>📦 Chapter Chest</b>${chips(ch.chest)}</div><button class="btn sm glow" data-act="chapterchest" ${P.chapterChestReady(s) ? '' : 'disabled'}>Open</button></div></div>`
     : `<div class="card"><h3>All chapters complete</h3><p class="meta">More chapters arrive with new seasons.</p></div>`;
   const dp = P.dailyPoints(s);
-  const daily = `<div class="card"><h3>Daily Quests · resets in <span data-until="${(dayIndex(s.now) + 1) * 86400000}">${fmtTime(((dayIndex(s.now) + 1) * 86400000 - s.now) / 1000)}</span></h3>
+  const daily = `<div class="card"><h3>Daily Trench Directives · resets in <span data-until="${(dayIndex(s.now) + 1) * 86400000}">${fmtTime(((dayIndex(s.now) + 1) * 86400000 - s.now) / 1000)}</span></h3>
     <div class="milestones">${DAILY_MILESTONES.map((m, i) => { const ok = dp >= m.points, c = s.daily.milestonesClaimed.includes(i);
-      return `<button class="milestone ${ok && !c ? 'ready' : ''} ${c ? 'claimed' : ''}" data-act="dailymilestone" data-v="${i}" ${ok && !c ? '' : 'disabled'}><b>${m.points}</b><span>${grantLabel(m.reward[0])}</span></button>`; }).join('')}</div>
-    <div class="bar mt"><div style="width:${dp}%"></div></div>
+      return `<button class="milestone ${ok && !c ? 'ready' : ''} ${c ? 'claimed' : ''}" data-act="dailymilestone" data-v="${i}" ${ok && !c ? '' : 'disabled'} title="${esc(m.reward.map(grantLabel).join(' + '))}"><b>${m.points}</b><span>${m.reward.map(grantLabel).join(' · ')}</span></button>`; }).join('')}</div>
+    <div class="dir-bar mt"><span>Directive Progress</span><b>${dp} / 100</b></div><div class="bar"><div style="width:${dp}%"></div></div>
     ${DAILY_QUESTS.map((q) => { const p = P.dailyProgress(s, q.id), c = s.daily.claimed.includes(q.id);
       return `<div class="quest ${c ? 'claimed' : p >= q.count ? 'ready' : ''}"><div class="grow"><b>${esc(q.text)}</b> <span class="meta">+${q.points} activity</span></div><span class="meta">${p}/${q.count}</span>
         <button class="btn sm" data-act="claimdaily" data-v="${q.id}" ${p >= q.count && !c ? '' : 'disabled'}>${c ? '✓' : 'Claim'}</button></div>`; }).join('')}</div>`;
@@ -56,7 +57,7 @@ export function questsView(s: GameState, ui: UiState): string {
     ${P.supplyChestReady(s) ? '<button class="btn glow" data-act="supply">Open free chest</button>' : `<span class="meta">Next in <b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b></span>`}</div></div>`;
   const mail = pendingMail(s).map((m) => `<div class="quest ready"><div class="grow"><b>✉ ${esc(m.title)}</b><div class="meta">${linkCoords(m.body)}</div>${chips(m.grants)}</div><button class="btn sm glow" data-act="claimmail" data-v="${esc(m.id)}">Claim</button></div>`).join('');
   return pane(ui, 'Quests & Rewards', 'Chapters, daily tasks and streak rewards.', `${mail ? `<div class="card"><h3>Mailbox</h3>${mail}</div>` : ''}
-    <div class="two-col"><div>${chapter}${daily}</div><div>${login}${chest}</div></div>`);
+    ${resupplyCard(s)}<div class="two-col"><div>${chapter}${daily}</div><div>${milestonesCard(s)}${login}${chest}</div></div>`);
 }
 
 // ---------------- Events ----------------

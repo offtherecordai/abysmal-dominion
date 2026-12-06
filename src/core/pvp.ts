@@ -4,6 +4,7 @@
  * Opponents come from the simulated server population (`rivals`); a live server replaces `pvpTargets`
  * and the incoming-raid scheduler with real players while keeping every rule here.
  */
+import { damageHull, hullAfterBattle, hullGate } from './drydock';
 import { ALLIED_BLOCK, clusterPct, standing } from './accord';
 import { garrisonPct, isRallyRaid, RALLY_MULT } from './sonar';
 import { fileReport } from './reports';
@@ -90,6 +91,7 @@ export function launchRaid(s: GameState, id: string, squad: Squad, heroId: strin
   if (t.veiled) return { ok: false, reason: VEIL_BOUNCE };
   if (standing(s, t.covenant) === 'allied') return { ok: false, reason: ALLIED_BLOCK(t.covenant) };
   if (s.marches.filter((m) => m.returnAt > s.now).length >= marchSlots(s)) return { ok: false, reason: 'No free march queues' };
+  const hull = hullGate(s, 'striker'); if (!hull.ok) return hull;
   const size = squadSize(squad);
   if (size <= 0) return { ok: false, reason: 'Assign some subs' };
   if (size > marchCapacity(s, heroId)) return { ok: false, reason: `March capacity ${marchCapacity(s, heroId)}` };
@@ -121,6 +123,7 @@ export function resolveRaid(s: GameState, m: March) {
   const rep = simulateBattle(s, m.squad, mods, t.squad, t.defense);
   s.lastReport = { ...rep, title: `Raid: ${t.name}` };
   for (const c of TROOP_CLASSES) addWounded(s, c, (m.squad[c] - rep.attackerEnd[c]) * 0.6);
+  hullAfterBattle(s, 'striker', rep.winner === 'attacker', m.squad, squadSize(m.squad) - squadSize(rep.attackerEnd), `raid on ${t.name}`);
   m.squad = { ...rep.attackerEnd };
   const kills = squadSize(t.squad) - squadSize(rep.defenderEnd);
   award(s, 'kill', kills);
@@ -207,6 +210,8 @@ function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
     log(s, `Your dome was raided by ${inc.attacker}.${k < 1 ? ` They are far stronger than you, so the plunder was cut to ${Math.round(k * 100)}%.` : ''} ${dead} subs lost. A ${EMERGENCY_VEIL_MIN}-minute Emergency Ghost Veil is up.`);
     // No Ghost Veil stood in the way, so the hull is breached: it burns for 30 minutes (core/breach.ts).
     igniteBreach(s, inc.attacker);
+    // The dome's own Sentinel squadron stood in the line and limps into the Hull-Repair Bay.
+    damageHull(s, 'sentinel', 'heavy', `Home Dome defense vs ${inc.attacker}`);
     emergencyVeil(s);
     maybeTrigger(s, 'battle_lost', { enemyPower: rep.attackerPower });
   } else {

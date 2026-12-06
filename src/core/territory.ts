@@ -276,7 +276,7 @@ export function rallyBehemoth(s: GameState, squad: Squad, heroIds: string[]): Ac
   if (!t || !lure) return fail('Your Covenant has no Leviathan Lure');
   if (!h) return fail('No Abyssal Hunt is running');
   if (behemothBound(s)) return fail('One of your rallies is already on its way to the Behemoth');
-  const chk = checkFleet(s, squad, heroIds);
+  const chk = checkFleet(s, squad, heroIds, 'rally');
   if (!chk.ok) return chk;
   const travel = marchTravel(s, 20 + dist(homeCoord(s), lure) * 0.5, squad, heroIds);
   const launchAt = s.now + LURE.rallyMs, arriveAt = launchAt + travel * 1000;
@@ -314,7 +314,7 @@ export function rallyHostile(s: GameState, tileId: string, squad: Squad, heroIds
   if (tileVeil(s, tile)) return fail('That stronghold is behind a Ghost Veil');
   const ok = canAttackTile(s.world, tile);
   if (!ok.ok) return fail(ok.reason!);
-  const chk = checkFleet(s, squad, heroIds);
+  const chk = checkFleet(s, squad, heroIds, 'rally');
   if (!chk.ok) return chk;
   const launchAt = s.now + LURE.rallyMs, travel = marchTravel(s, travelSeconds(s.world, tile), squad, heroIds);
   const joiners = rallyJoiners(s, `hr:${tile.id}:${Math.floor(s.now / MIN)}`, s.now, fleetPower(s, squad, heroIds));

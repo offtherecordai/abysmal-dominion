@@ -225,7 +225,7 @@ const KRAKEN_TRAVEL = (s: GameState, level: number, squad: Squad, heroIds: strin
 export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id: string }, squad: Squad, heroIds: string[], spawnId?: string): ActionResult {
   if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant to lead rallies' };
   if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'A Trench Kraken rally needs at least 1 Goliath' };
-  const chk = checkFleet(s, squad, heroIds);
+  const chk = checkFleet(s, squad, heroIds, 'rally');
   if (!chk.ok) return chk;
   let level: number, name: string, spawn: string | undefined;
   if (target.type === 'monster') {
@@ -262,7 +262,7 @@ export function joinRally(s: GameState, rallyId: string, squad: Squad, heroIds: 
   if (!r) return { ok: false, reason: 'That rally has already launched' };
   if (r.joined) return { ok: false, reason: 'You already joined this rally' };
   if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'Joining a rally needs at least 1 Goliath' };
-  const chk = checkFleet(s, squad, heroIds);
+  const chk = checkFleet(s, squad, heroIds, 'rally');
   if (!chk.ok) return chk;
   const b = SEA_MONSTERS.find((x) => x.id === r.bossId)!;
   const travel = KRAKEN_TRAVEL(s, b.level, squad, heroIds);
