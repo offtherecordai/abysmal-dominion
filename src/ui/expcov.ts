@@ -1,84 +1,23 @@
 /**
- * Expedition: a sector-by-sector descent with a 3-hero vanguard, fast-forward battle playback and the idle salvage chest.
+ * Fast-forward battle playback for written reports (the Abyssal Expedition itself is ui/expedition.ts).
  * Covenant: join or found one, Assist All, Covenant Doctrines, Trench Kraken rallies and the member roster.
  */
-import { HEROES, HERO_BY_ID } from '../data/heroes';
-import { IDLE_CAP_HOURS, SEA_MONSTERS, expeditionStage } from '../data/content';
+import { SEA_MONSTERS } from '../data/content';
 import { COVENANTS, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATIONS_PER_DAY, ASSISTS_PER_DAY, FOUND_COST_GEMS, doctrineXpNeed, type DoctrineId } from '../data/covenant';
 import { RESOURCES } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, squadSize } from '../data/troops';
 import * as A from '../core/actions';
 import * as C from '../core/covenant';
 import * as E from '../core/economy';
-import { armyPower } from '../core/combat';
 import { fmtNum, fmtTime } from '../core/format';
-import { heroPower, isRecruited } from '../core/heroes';
 import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
-import { CLASS_COLOR, RARITY_COLOR, hasArt, heroPortrait, heroShort, subSvg } from './art';
+import { CLASS_COLOR, hasArt, heroPortrait, heroShort, subSvg } from './art';
 import { marchComposer, type ComposerUi } from './command';
 import { CRY, esc, sprite } from './html';
 import { reignStrip } from './citadel';
 import { crownIcon } from './icons';
 import { chips } from './common';
-
-export const SECTOR_SIZE = 10;
-export const sectorOf = (stage: number) => Math.floor((Math.max(1, stage) - 1) / SECTOR_SIZE) + 1;
-const SECTOR_NAME = ['Kelp Shelf', 'Vent Fields', 'Brine Abyss', 'Glyph Canyons', 'Drowned Colonnades', 'Ember Rift', 'Hadal Shelf', 'Citadel Deep'];
-const depthM = (stage: number) => 180 + stage * 42;
-
-// ---------------- Expedition ----------------
-export function expeditionScreen(s: GameState, back: string): string {
-  const next = s.expedition.stage + 1, st = expeditionStage(next), sector = sectorOf(next);
-  const first = (sector - 1) * SECTOR_SIZE + 1;
-  const nodes = Array.from({ length: SECTOR_SIZE }, (_, i) => {
-    const n = first + i, d = expeditionStage(n);
-    const cls = n <= s.expedition.stage ? 'done' : n === next ? 'current' : 'ahead';
-    return `<div class="ex-node ${cls}${d.boss ? ' boss' : ''}" title="Stage ${n}: ${esc(d.name)}"><b>${d.boss ? '☠' : n}</b></div>`;
-  }).join('<i class="ex-link"></i>');
-  const ep = armyPower(st.enemy, { tier: st.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
-  const mine = A.vanguardPower(s);
-  const van = A.vanguard(s), bonus = A.expeditionBonus(s);
-  const slots = [0, 1, 2].map((i) => {
-    const id = van[i];
-    return id ? `<button class="ex-slot" style="--rc:${RARITY_COLOR[HERO_BY_ID[id].rarity]}" data-act="vanpicker">${heroPortrait(id, 'ex-img')}<small>${i === 0 ? 'Lead' : 'Support'}</small></button>`
-      : '<button class="ex-slot empty" data-act="vanpicker"><span>＋</span><small>Empty</small></button>';
-  }).join('');
-  const idle = A.idleLoot(s), fullAt = s.expedition.idleSince + IDLE_CAP_HOURS * 3600000;
-  const chest = s.expedition.stage
-    ? `${chips([{ type: 'resources', bag: idle.bag }])}<div class="ex-extra"><span>📘 ${fmtNum(idle.manuals)} Manuals</span><span>✦ ${fmtNum(idle.essence)} Essence</span></div>`
-    : '<p class="meta">Clear stage 1 to start the salvage chest.</p>';
-  const ratio = mine / Math.max(1, ep);
-  return `<section class="ex-screen">
-    <header class="ex-head"><button class="hs2-back" data-act="tab" data-v="${back}" aria-label="Back">«</button>
-      <div class="grow"><h2>Trench Expedition</h2><p class="sub">Sector ${sector} · ${esc(SECTOR_NAME[(sector - 1) % SECTOR_NAME.length])} · depth ${fmtNum(depthM(next))} m</p></div>
-      <button class="btn sm ghost" data-act="reports" title="Battle reports">Reports</button></header>
-    <div class="ex-path">${nodes}</div>
-    <div class="ex-body">
-      <section class="ex-card ex-stage${st.boss ? ' boss' : ''}">
-        <div class="row"><h3>Stage ${next} · ${esc(st.name)}</h3>${st.boss ? '<span class="tag boss">BOSS</span>' : ''}</div>
-        <div class="ex-vs"><span><small>Vanguard</small><b style="color:${ratio >= 1 ? 'var(--ok)' : 'var(--danger)'}">${fmtNum(mine)}</b></span><i>vs</i><span><small>Abyss</small><b>${fmtNum(ep)}</b></span></div>
-        <div class="ex-odds"><i style="width:${Math.min(100, ratio * 50).toFixed(0)}%"></i></div>
-        <div class="meta">First clear</div>${chips(st.firstClear)}
-        <button class="btn ex-go" data-act="expfight" ${squadSize(s.troops) ? '' : 'disabled'}>⚔ Battle · fast-forward</button>
-        <small class="meta">Simulation: no subs are lost.</small>
-      </section>
-      <section class="ex-card ex-van"><div class="row"><h3>Vanguard</h3><span class="meta">+${bonus.toFixed(1)}% Expedition power</span></div><div class="ex-slots">${slots}</div>
-        <div class="ex-fleet">${TROOP_CLASSES.map((c) => `<span style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'ex-sub')}<b>${fmtNum(s.troops[c])}</b></span>`).join('')}</div></section>
-      <section class="ex-card ex-chest"><div class="row"><h3>Abyssal Salvage Chest</h3><span class="meta">${!s.expedition.stage ? 'Not started' : idle.hours >= IDLE_CAP_HOURS ? 'Full' : `full in <b data-until="${fullAt}">${fmtTime((fullAt - s.now) / 1000)}</b>`}</span></div>
-        ${s.expedition.stage ? `<div class="ex-cbar"><i style="width:${((idle.hours / IDLE_CAP_HOURS) * 100).toFixed(1)}%"></i><small>${idle.hours.toFixed(1)}h / ${IDLE_CAP_HOURS}h</small></div>` : ''}
-        ${chest}<button class="btn glow ex-collect" data-act="claimidle" ${s.expedition.stage && idle.hours > 0.01 ? '' : 'disabled'}>Collect</button></section>
-    </div></section>`;
-}
-
-/** Vanguard picker: toggle up to three heroes (lead first). */
-export function vanguardModal(s: GameState): string {
-  const van = A.vanguard(s), picked = s.expedition.heroes ?? [];
-  const list = HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => heroPower(s.heroes[b.id]!) - heroPower(s.heroes[a.id]!));
-  return `<div class="vp"><h2>Expedition Vanguard</h2><p class="sub">Pick up to three heroes. Expedition skills and Expedition Power gear apply in full for the lead, half for supports.${picked.length ? '' : ' Your three strongest sail until you choose.'}</p>
-    <div class="vp-grid">${list.map((h) => { const i = van.indexOf(h.id); return `<button class="mc-hero big${i >= 0 ? ' on' : ''}" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="vanpick" data-v="${h.id}">${heroPortrait(h.id, 'mc-img')}${i >= 0 ? `<i class="mc-ord">${i === 0 ? 'Lead' : i + 1}</i>` : ''}<small>${esc(heroShort(h.id))}</small></button>`; }).join('')}</div>
-    <button class="btn big mt" data-act="closemodal">Done</button></div>`;
-}
 
 /** Fast-forward battle playback: round-by-round fleet strength for both sides, hero bursts, then the verdict. */
 export function playbackModal(_s: GameState, r: CombatReport, round: number, speed: number): string {

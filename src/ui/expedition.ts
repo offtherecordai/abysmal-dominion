@@ -1,0 +1,245 @@
+/**
+ * Abyssal Expedition screens: the stage road (a winding trench of numbered nodes), the stage card, the 5-hero squad,
+ * the Idle Salvage Pod, Depth Milestones, Expedition skills and the Blueprint forge. The live battle is ui/expbattle.ts.
+ */
+import {
+  BEATS, EXP_SKILL_COST, EXP_SKILL_MAX, FORGE_BLUEPRINTS, NODES_PER_CHAPTER, PASSIVE_TEXT, QUICK_RATIO, SALVAGE_CAP_HOURS, ULT_TEXT,
+  chapterName, chapterOf, depthMeters, expSkillOf, forgeLevel, milestonesThrough, nodeOf, passivePct, salvagePerMinute, stageDef, ultPct, type StageDef,
+} from '../data/expedition';
+import { GEAR_DEFS, GEAR_SLOTS, HEROES, HERO_BY_ID } from '../data/heroes';
+import { RESOURCES, RESOURCE_IDS } from '../data/resources';
+import { TROOPS, type TroopClass } from '../data/troops';
+import * as X from '../core/expedition';
+import { fmtNum, fmtTime } from '../core/format';
+import { heroPower, isRecruited } from '../core/heroes';
+import type { GameState } from '../core/state';
+import type { Grant } from '../monetization/catalog';
+import { CLASS_COLOR, RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
+import { chips, tutClass } from './common';
+import { CRY, esc, sprite } from './html';
+import type { UiState } from './types';
+
+export type ExpPanel = 'road' | 'miles' | 'skills';
+export interface ExpUi { panel: ExpPanel; chapter: number | null; sel: number | null }
+export const newExpUi = (): ExpUi => ({ panel: 'road', chapter: null, sel: null });
+
+const CLASS_NAME = (c: TroopClass) => TROOPS[c].name;
+const fmtRate = (v: number) => (v >= 10 ? fmtNum(Math.round(v)) : v >= 1 ? v.toFixed(1) : v.toFixed(2));
+
+/** Serpentine layout: 4 rows of 5 nodes in a 100 × 100 box, the trench winding down. */
+function nodeXY(node: number): [number, number] {
+  const i = node - 1, row = Math.floor(i / 5), col = i % 5;
+  const x = 12 + (row % 2 === 0 ? col : 4 - col) * 19;
+  const y = 11 + row * 26 + (col % 2 ? 4 : -2);
+  return [x, y];
+}
+
+function roadSvg(s: GameState, chapter: number, sel: number): string {
+  const e = X.exp(s), next = e.stage + 1, first = (chapter - 1) * NODES_PER_CHAPTER + 1;
+  const pts = Array.from({ length: NODES_PER_CHAPTER }, (_, i) => nodeXY(i + 1));
+  const path = pts.map(([x, y], i) => {
+    if (!i) return `M${x} ${y}`;
+    const [px, py] = pts[i - 1];
+    return py === y || Math.abs(py - y) < 10 ? `L${x} ${y}` : `C${px + (px > 50 ? 10 : -10)} ${py} ${x + (x > 50 ? 10 : -10)} ${y} ${x} ${y}`;
+  }).join(' ');
+  const doneUpto = Math.max(0, Math.min(NODES_PER_CHAPTER, e.stage - first + 1));
+  const donePath = doneUpto > 0 ? pts.slice(0, doneUpto + (doneUpto < NODES_PER_CHAPTER ? 1 : 0)).map(([x, y], i, arr) => {
+    if (!i) return `M${x} ${y}`;
+    const [px, py] = arr[i - 1];
+    return Math.abs(py - y) < 10 ? `L${x} ${y}` : `C${px + (px > 50 ? 10 : -10)} ${py} ${x + (x > 50 ? 10 : -10)} ${y} ${x} ${y}`;
+  }).join(' ') : '';
+  const nodes = pts.map(([x, y], i) => {
+    const g = first + i, st = stageDef(g);
+    const state = g <= e.stage ? 'done' : g === next ? 'cur' : 'lock';
+    const big = st.kind !== 'normal';
+    const r = st.kind === 'boss' ? 5.2 : st.kind === 'guard' ? 4.4 : 3.5;
+    const label = st.kind === 'boss' ? '' : `${nodeOf(g)}`;
+    const click = state !== 'lock' ? ` data-act="xsel" data-v="${g}" role="button" tabindex="0"` : '';
+    return `<g class="xr-node ${state} k-${st.kind}${g === sel ? ' sel' : ''}"${click} aria-label="Stage ${st.label}">
+      ${state === 'cur' ? `<circle class="xr-beacon" cx="${x}" cy="${y}" r="${r + 3}"/>` : ''}
+      <circle class="xr-dot" cx="${x}" cy="${y}" r="${r}"/>
+      ${big ? `<circle class="xr-ring" cx="${x}" cy="${y}" r="${r + 1.2}"/>` : ''}
+      ${st.kind === 'boss' ? `<path class="xr-skull" d="M${x - 2} ${y - 0.4}a2 2 0 1 1 4 0v1.4h-4Z M${x - 1.2} ${y + 1.5}h2.4v1h-2.4Z"/>` : `<text x="${x}" y="${y + 1.25}">${label}</text>`}
+      ${state === 'done' ? `<path class="xr-check" d="M${x + r - 1.8} ${y - r + 0.6}l.9 .9 1.8-1.8"/>` : ''}
+    </g>`;
+  }).join('');
+  return `<svg class="xr-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-label="Stage road, chapter ${chapter}">
+    <defs><linearGradient id="xrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d3a52"/><stop offset="1" stop-color="#160f3a"/></linearGradient></defs>
+    <path class="xr-trench" d="${path}"/><path class="xr-path" d="${path}"/>${donePath ? `<path class="xr-done" d="${donePath}"/>` : ''}${nodes}</svg>`;
+}
+
+/** Which troop classes this squad brings an edge against. */
+function counterNote(st: StageDef): string {
+  const counts = new Map<TroopClass, number>();
+  for (const e of st.enemies) counts.set(e.cls, (counts.get(e.cls) ?? 0) + 1);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!top) return '';
+  const beater = (Object.entries(BEATS) as [TroopClass, TroopClass][]).find(([, v]) => v === top)?.[0];
+  return beater ? `Mostly ${esc(CLASS_NAME(top))}s: ${esc(CLASS_NAME(beater))} heroes hit them +15% and take 15% less.` : `${esc(CLASS_NAME(top))}s lead: Goliaths smash guards and Leviathans for +30%.`;
+}
+
+function enemyStrip(st: StageDef): string {
+  const one = (slot: number) => {
+    const e = st.enemies.find((x) => x.slot === slot);
+    if (!e) return '<span class="xe empty"></span>';
+    return `<span class="xe${e.boss ? ` ${e.boss}` : ''}" style="--sc:${CLASS_COLOR[e.cls]}" title="${esc(e.name)} · ${esc(CLASS_NAME(e.cls))}"><img src="${sprite(e.sprite)}" alt="" draggable="false">${classIcon(e.cls)}</span>`;
+  };
+  return `<div class="xe-grid"><div class="xe-col"><small>Front</small>${one(0)}${one(1)}</div><div class="xe-col"><small>Back</small>${one(2)}${one(3)}${one(4)}</div></div>`;
+}
+
+export function squadStrip(s: GameState, slots = X.formation(s), act = 'xsquad'): string {
+  const one = (i: number) => {
+    const id = slots[i];
+    if (!id) return `<button class="xs-slot empty" data-act="${act}"><span>＋</span></button>`;
+    const h = HERO_BY_ID[id];
+    return `<button class="xs-slot" data-act="${act}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(id, 'xs-img')}${classIcon(h.specialty)}</button>`;
+  };
+  return `<div class="xs-row"><div class="xs-line"><small>Frontline</small><div>${one(0)}${one(1)}</div></div><div class="xs-line"><small>Backline</small><div>${one(2)}${one(3)}${one(4)}</div></div></div>`;
+}
+
+function stageCard(s: GameState, ui: UiState, g: number): string {
+  const e = X.exp(s), st = stageDef(g), rec = X.stagePower(g), mine = X.squadPower(s);
+  const ratio = mine / Math.max(1, rec), cleared = g <= e.stage;
+  const quick = X.canQuick(s, g);
+  const tag = st.kind === 'boss' ? '<span class="tag boss">LEVIATHAN</span>' : st.kind === 'guard' ? '<span class="tag">GUARDED</span>' : '';
+  return `<section class="ex-card xc-stage k-${st.kind}">
+    <div class="row"><h3>${st.label} · ${esc(st.name)}</h3>${tag}</div>
+    ${enemyStrip(st)}
+    <p class="meta xc-counter">${counterNote(st)}</p>
+    <div class="ex-vs"><span><small>Your squad</small><b style="color:${ratio >= 1 ? 'var(--ok)' : ratio >= 0.8 ? 'var(--glow)' : 'var(--danger)'}">${fmtNum(mine)}</b></span><i>vs</i><span><small>Recommended</small><b>${fmtNum(rec)}</b></span></div>
+    <div class="ex-odds"><i style="width:${Math.min(100, ratio * 70).toFixed(0)}%"></i><em style="left:70%" title="Recommended"></em></div>
+    ${cleared ? '<p class="meta">Cleared. Replays are free: no rewards, no cost.</p>' : `<div class="meta">First clear</div>${chips(st.firstClear)}`}
+    <div class="xc-acts">
+      <button class="btn ghost" data-act="xsquad">Squad</button>
+      <button class="btn glow xc-go${tutClass(ui, s, 'exp-fight')}" data-act="xfight" data-v="${g}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${cleared ? 'Replay' : 'Battle'}</button>
+      <button class="btn xc-quick" data-act="xquick" data-v="${g}" ${quick ? '' : 'disabled'} title="Opens at ${Math.round(QUICK_RATIO * 100)}% of the recommended power">⏭ Quick Battle</button>
+    </div>
+    ${quick ? '' : `<small class="meta">Quick Battle opens at ${fmtNum(Math.ceil(rec * QUICK_RATIO))} power.</small>`}
+    <small class="meta">No stamina, no cost: retry as often as you like. Simulated, so no subs are lost.</small>
+  </section>`;
+}
+
+function upgradeHint(s: GameState): string {
+  if (!X.showUpgradeHint(s)) return '';
+  return `<section class="ex-card xc-hint"><div class="row"><h3>Upgrade your squad</h3></div>
+    <p class="meta">This Leviathan has held twice. A stronger squad gets through: every stage stays open, and retries are free.</p>
+    <div class="xc-acts"><button class="btn sm" data-act="tab" data-v="heroes">Level heroes</button><button class="btn sm" data-act="tab" data-v="heroes">Enhance gear</button><button class="btn sm ghost" data-act="xpanel" data-v="skills">Expedition skills</button><button class="btn sm ghost" data-act="xstrike">Trench Strike Bundle</button></div></section>`;
+}
+
+function salvagePod(s: GameState): string {
+  const e = X.exp(s);
+  if (!e.stage) return `<section class="ex-card xc-pod"><div class="row"><h3>Idle Salvage Pod</h3><span class="meta">Offline</span></div><p class="meta">Clear stage 1-1 and the pod starts salvaging while you are away: Hero XP, Expedition Manuals, Gear Blueprints and materials, for up to ${SALVAGE_CAP_HOURS} hours.</p></section>`;
+  const sv = X.salvage(s), r = salvagePerMinute(e.stage), k = X.salvageMult(s), fast = X.fastSalvageInfo(s);
+  const pct = (sv.minutes / (SALVAGE_CAP_HOURS * 60)) * 100;
+  const rate = [
+    `<span><b>${fmtRate(r.heroXp * 100 * k)}</b> Hero XP</span>`, `<span><b>${fmtRate(r.expManuals * k)}</b> Exp. Manuals</span>`, `<span><b>${fmtRate(r.blueprints * k)}</b> Blueprints</span>`,
+    ...RESOURCE_IDS.map((id) => `<span><b>${fmtRate((r.bag[id] ?? 0) * k)}</b> ${RESOURCES[id].short}</span>`),
+  ].join('');
+  const held: Grant[] = X.salvageGrants(sv.loot);
+  return `<section class="ex-card xc-pod${sv.full ? ' full' : ''}"><div class="row"><h3>Idle Salvage Pod</h3><span class="meta">${sv.full ? 'Full: claim to restart' : `full in <b data-until="${sv.fullAt}">${fmtTime((sv.fullAt - s.now) / 1000)}</b>`}</span></div>
+    <div class="xp-pod"><i class="xp-orb" aria-hidden="true"></i><div class="grow"><div class="ex-cbar"><i style="width:${pct.toFixed(1)}%"></i><small>${(sv.minutes / 60).toFixed(1)}h / ${SALVAGE_CAP_HOURS}h</small></div>
+      <div class="xp-rate"><small>Per minute</small>${rate}</div></div></div>
+    ${held.length ? chips(held) : '<p class="meta">Salvaging…</p>'}
+    <div class="xc-acts"><button class="btn glow" data-act="xclaim" ${held.length ? '' : 'disabled'}>Claim Salvage</button>
+      <button class="btn ghost" data-act="xfast" ${fast.gems === null ? 'disabled' : ''}>⚡ Fast Salvage · ${fast.free ? 'Free' : fast.gems === null ? 'Used' : `${CRY}${fast.gems}`}</button></div>
+    <small class="meta">Fast Salvage: 2 hours of salvage at once. One free a day${fast.used ? `, ${Math.max(0, 5 - Math.max(0, fast.used - 1))} more with Crystals today` : ''}.</small></section>`;
+}
+
+function roadPanel(s: GameState, ui: UiState, xu: ExpUi): string {
+  const e = X.exp(s), next = e.stage + 1;
+  const chapter = Math.max(1, Math.min(chapterOf(next), xu.chapter ?? chapterOf(next)));
+  const first = (chapter - 1) * NODES_PER_CHAPTER + 1, last = first + NODES_PER_CHAPTER - 1;
+  const sel = xu.sel && xu.sel >= first && xu.sel <= last && xu.sel <= next ? xu.sel : Math.min(next, last);
+  return `<section class="ex-card xr-card">
+      <div class="row xr-head"><button class="btn sm ghost" data-act="xchapter" data-v="${chapter - 1}" ${chapter > 1 ? '' : 'disabled'} aria-label="Previous chapter">‹</button>
+        <div class="grow"><b>Chapter ${chapter} · ${esc(chapterName(chapter))}</b><small class="meta">${fmtNum(depthMeters(first))}–${fmtNum(depthMeters(last))} m</small></div>
+        <button class="btn sm ghost" data-act="xchapter" data-v="${chapter + 1}" ${chapter < chapterOf(next) ? '' : 'disabled'} aria-label="Next chapter">›</button></div>
+      ${roadSvg(s, chapter, sel)}
+    </section>
+    ${upgradeHint(s)}
+    ${stageCard(s, ui, sel)}
+    <section class="ex-card xc-squad"><div class="row"><h3>Squad</h3><span class="meta">Power <b>${fmtNum(X.squadPower(s))}</b></span></div>${squadStrip(s)}
+      <p class="meta">Each hero leads an escort of its own troop class from your Drydock. Hullguards beat Spearheads, Spearheads beat Divers, Divers beat Hullguards; Goliaths break guards and Leviathans.</p></section>
+    ${salvagePod(s)}`;
+}
+
+function milesPanel(s: GameState): string {
+  const e = X.exp(s);
+  const list = milestonesThrough(Math.max(e.stage, 10) + 10);
+  const rows = list.map((m) => {
+    const reached = e.stage >= m.g;
+    const free = e.miles.free.includes(m.g), paid = e.miles.pass.includes(m.g);
+    const fbtn = free ? '<span class="tag ok">Claimed</span>' : `<button class="btn sm glow" data-act="xmile" data-v="${m.g}" data-track="free" ${reached ? '' : 'disabled'}>Claim</button>`;
+    const pbtn = paid ? '<span class="tag ok">Claimed</span>' : e.pass ? `<button class="btn sm glow" data-act="xmile" data-v="${m.g}" data-track="pass" ${reached ? '' : 'disabled'}>Claim</button>` : '<span class="tag lock">🔒 Pass</span>';
+    return `<div class="xm-row${reached ? ' reached' : ''}"><div class="xm-stage"><b>${m.label}</b><small>${reached ? 'Cleared' : `${fmtNum(depthMeters(m.g))} m`}</small></div>
+      <div class="xm-cell"><small>Free Salvage</small>${chips(m.free)}${fbtn}</div><div class="xm-cell pass"><small>Deep-Sea Pass</small>${chips(m.pass)}${pbtn}</div></div>`;
+  }).join('');
+  return `<section class="ex-card xm-card"><div class="row"><h3>Depth Milestones</h3>${e.pass ? '<span class="tag badge">PASS ACTIVE</span>' : '<button class="btn sm glow" data-act="buy" data-v="deep_sea_pass">Unlock Deep-Sea Pass</button>'}</div>
+    <p class="meta">Every 10th stage cleared pays out. The Deep-Sea Pass is a one-time unlock: it adds Mythic shards, a Gear Chest, Expedition Manuals and skill manuals to every milestone, including the ones already behind you. The road itself is never locked.</p>
+    <div class="xm-list">${rows}</div></section>`;
+}
+
+function skillsPanel(s: GameState): string {
+  const e = X.exp(s);
+  const heroes = HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => heroPower(s.heroes[b.id]!) - heroPower(s.heroes[a.id]!));
+  const rows = heroes.map((h) => {
+    const lvl = X.skillLevel(s, h.id), sk = expSkillOf(h.id), cost = EXP_SKILL_COST[lvl];
+    return `<div class="xk-row" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'xk-img')}<div class="grow">
+      <b>${esc(heroShort(h.id))}</b> <small class="meta">Lv ${lvl}/${EXP_SKILL_MAX}</small>
+      <p><em>Ultimate · ${esc(sk.ult.name)}</em> ${esc(ULT_TEXT[sk.ult.kind](ultPct(sk.ult.kind, lvl, h.rarity)))}</p>
+      <p><em>Trait · ${esc(sk.passive.name)}</em> ${esc(PASSIVE_TEXT[sk.passive.kind](passivePct(sk.passive.kind, lvl, h.rarity)))}</p></div>
+      ${lvl >= EXP_SKILL_MAX ? '<span class="tag ok">MAX</span>' : `<button class="btn sm" data-act="xskill" data-v="${h.id}" ${e.manuals >= cost ? '' : 'disabled'}>Train · ${cost}</button>`}</div>`;
+  }).join('') || '<p class="meta">Recruit heroes at the Beacon to train their Expedition skills.</p>';
+  const lvl = forgeLevel(e.stage);
+  return `<section class="ex-card xk-card"><div class="row"><h3>Expedition skills</h3><span class="meta"><b>${fmtNum(e.manuals)}</b> Expedition Manuals</span></div>
+      <p class="meta">Separate from fleet skills: these only work in the Expedition. The Ultimate fires when the energy bar fills, from dealing and taking damage (or when you tap it in Manual).</p>${rows}</section>
+    <section class="ex-card xk-forge"><div class="row"><h3>Blueprint Forge</h3><span class="meta"><b>${fmtNum(e.blueprints)}</b> Gear Blueprints</span></div>
+      <p class="meta">${FORGE_BLUEPRINTS} Blueprints forge a +${lvl} piece into the Armory (deeper chapters forge stronger gear).</p>
+      <div class="xc-acts">${GEAR_SLOTS.map((g) => `<button class="btn sm" data-act="xforge" data-v="${g}" ${e.blueprints >= FORGE_BLUEPRINTS ? '' : 'disabled'}>${esc(GEAR_DEFS[g].label)}</button>`).join('')}</div></section>`;
+}
+
+export function expeditionScreen(s: GameState, ui: UiState, back: string): string {
+  const xu = ui.xp ?? newExpUi();
+  const e = X.exp(s), next = e.stage + 1;
+  const miles = X.unclaimedMilestones(s);
+  const tabs = ([['road', 'Stage Road'], ['miles', 'Milestones'], ['skills', 'Skills & Forge']] as const)
+    .map(([k, n]) => `<button class="xt${xu.panel === k ? ' on' : ''}" data-act="xpanel" data-v="${k}">${n}${k === 'miles' && miles ? `<i class="dot">${miles}</i>` : ''}</button>`).join('');
+  const body = xu.panel === 'miles' ? milesPanel(s) : xu.panel === 'skills' ? skillsPanel(s) : roadPanel(s, ui, xu);
+  return `<section class="ex-screen xp-screen">
+    <header class="ex-head"><button class="hs2-back" data-act="tab" data-v="${back}" aria-label="Back">«</button>
+      <div class="grow"><h2>Abyssal Expedition</h2><p class="sub">Next: ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))} · ${fmtNum(depthMeters(next))} m</p></div></header>
+    <nav class="xt-row">${tabs}</nav>
+    <div class="ex-body xp-body">${body}</div></section>`;
+}
+
+// ---------------- Squad editor ----------------
+export function squadModal(s: GameState, draft: string[], pick: number | null, g: number): string {
+  const st = stageDef(g);
+  const enemyCls = new Set(st.enemies.map((e) => e.cls));
+  const power = X.squadPower(s, draft);
+  const slot = (i: number) => {
+    const id = draft[i];
+    const on = pick === i ? ' pick' : '';
+    if (!id) return `<button class="xq-slot empty${on}" data-act="xqslot" data-v="${i}"><span>＋</span><small>${i < 2 ? 'Front' : 'Back'}</small></button>`;
+    const h = HERO_BY_ID[id], u = X.heroUnit(s, id, i);
+    return `<button class="xq-slot${on}" data-act="xqslot" data-v="${i}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(id, 'xq-img')}${classIcon(h.specialty)}<small>${esc(heroShort(id))}</small>${u?.escort?.n ? `<em>+${fmtNum(u.escort.n)} ${esc(CLASS_NAME(h.specialty))}s</em>` : '<em>No escort</em>'}</button>`;
+  };
+  const roster = HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => heroPower(s.heroes[b.id]!) - heroPower(s.heroes[a.id]!));
+  const list = roster.map((h) => {
+    const at = draft.indexOf(h.id);
+    const good = BEATS[h.specialty] && enemyCls.has(BEATS[h.specialty]!);
+    return `<button class="xq-hero${at >= 0 ? ' in' : ''}" data-act="xqhero" data-v="${h.id}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'xq-img')}${classIcon(h.specialty)}
+      <small>${esc(heroShort(h.id))}</small><em>${fmtNum(heroPower(s.heroes[h.id]!))}</em>${good ? '<i class="xq-good">Counter</i>' : ''}${at >= 0 ? `<i class="xq-at">${at < 2 ? 'F' : 'B'}${at < 2 ? at + 1 : at - 1}</i>` : ''}</button>`;
+  }).join('');
+  return `<div class="xq"><h2>Expedition Squad</h2>
+    <p class="sub">Two frontline, three backline. Frontliners take the hits; Divers in the enemy line flank your backline. Tap a slot, then a hero.</p>
+    <div class="xq-lines"><div class="xq-line"><small>Frontline</small><div>${slot(0)}${slot(1)}</div></div><div class="xq-line"><small>Backline</small><div>${slot(2)}${slot(3)}${slot(4)}</div></div></div>
+    <div class="row xq-pow"><span>Squad power <b>${fmtNum(power)}</b></span><span class="meta">${st.label} recommends ${fmtNum(X.stagePower(g))}</span></div>
+    <div class="xq-roster">${list || '<p class="meta">Recruit heroes at the Beacon first.</p>'}</div>
+    <div class="xc-acts"><button class="btn ghost" data-act="xqauto">Auto-fill</button><button class="btn ghost" data-act="xqclear">Clear</button><button class="btn glow" data-act="xqsave">Save squad</button></div></div>`;
+}
+
+/** Reward pop-up after a claim, a Fast Salvage or a forge. */
+export function rewardModal(title: string, grants: Grant[], note = ''): string {
+  return `<div class="xw"><i class="xw-burst" aria-hidden="true"></i><h2>${esc(title)}</h2>${grants.length ? chips(grants) : '<p class="meta">Nothing yet.</p>'}${note ? `<p class="meta">${esc(note)}</p>` : ''}<button class="btn big mt glow" data-act="closemodal">Collect</button></div>`;
+}

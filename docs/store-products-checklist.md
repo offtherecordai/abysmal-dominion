@@ -10,13 +10,15 @@ Create every product below as:
 
 The game tracks its own purchase limits (one per lifetime, per week and so on), so none of them need to be subscriptions or non-consumables.
 
-## Fixed packs (26)
+## Fixed packs (28)
 
 | Product ID | Price (USD) | Name | Limit in game |
 |---|---|---|---|
 | `surge_overdrive_kit` | 1.99 | Surge Overdrive Kit | — (lights the Covenant Supply Beacon) |
 | `abyssal_fleet_supply` | 4.99 | Abyssal Fleet Supply | — (lights the Covenant Supply Beacon) |
 | `first_topup` | 0.99 | First Top-Up: Herald's Awakening | 1 lifetime |
+| `deep_sea_pass` | 9.99 | Deep-Sea Pass | 1 lifetime |
+| `trench_strike_bundle` | 4.99 | Trench Strike Bundle | 2 per week |
 | `builder_drone` | 4.99 | Second Builder Drone · Permanent | 1 lifetime |
 | `builder_drone_intro` | 2.99 | Builder Drone · Intro Price | 1 lifetime |
 | `card_basic` | 4.99 | Supply Card | — |

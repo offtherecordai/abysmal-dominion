@@ -16,7 +16,8 @@ import { battleCard } from './citadel';
 import { crownIcon } from './icons';
 import { heroesScreen } from './heroui';
 import { marchComposer } from './command';
-import { covenantScreen, expeditionScreen } from './expcov';
+import { covenantScreen } from './expcov';
+import { expeditionScreen } from './expedition';
 import * as V from '../core/pvp';
 import * as G from '../core/veil';
 import { veilRivalRow, veilStatus, veilTimer } from './veil';
@@ -86,7 +87,8 @@ export function eventsView(s: GameState, ui: UiState): string {
 }
 
 // ---------------- Expedition ----------------
-export function expeditionView(s: GameState, _ui: UiState): string { return expeditionScreen(s, 'base'); }
+export function expeditionView(s: GameState, ui: UiState): string { return expeditionScreen(s, ui, 'base'); }
+export { squadModal, rewardModal } from './expedition';
 
 function reportCard(s: GameState) {
   const r = s.reports?.[0];
@@ -230,4 +232,4 @@ function realRaidPanel(s: GameState, ui: UiState): { list: string; detail: strin
 const domeName = (o: number) => ['Salvage Pressure Dome', 'Pressurized Brass Habitat', 'Sunken Vault Sanctuary', 'Cobalt Spire Citadel', 'Sovereign Abyssal Metropolis'][Math.min(4, Math.max(0, o <= 5 ? 0 : o <= 10 ? 1 : o <= 15 ? 2 : o <= 20 ? 3 : 4))];
 
 export { gearModal } from './heroui';
-export { playbackModal, vanguardModal } from './expcov';
+export { playbackModal } from './expcov';

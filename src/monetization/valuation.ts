@@ -28,6 +28,10 @@ export function grantValue(g: Grant): number {
     case 'skillManuals': return g.amount * GEM_VALUE.skillManual;
     case 'combatManuals': return g.amount * GEM_VALUE.combatManual;
     case 'relicEssence': return g.amount * GEM_VALUE.relicEssence;
+    case 'expManuals': return g.amount * GEM_VALUE.skillManual * 0.5;
+    case 'blueprints': return g.amount * GEM_VALUE.relicEssence;
+    case 'gearChest': return g.level * GEM_VALUE.gearPerLevel;
+    case 'depthPass': return GEM_VALUE.seasonPass / 2;
     case 'fuelCells': return g.amount * GEM_VALUE.fuelCell;
     case 'troops': return Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0) * GEM_VALUE.troop;
     case 'resources': return Object.entries(g.bag).reduce((a, [r, n]) => a + (n ?? 0) * GEM_VALUE.resource[r as keyof typeof GEM_VALUE.resource], 0);

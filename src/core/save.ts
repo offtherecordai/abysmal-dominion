@@ -1,3 +1,4 @@
+import { normalizeExpedition } from './expstate';
 import { SAVE_VERSION, log, newGame, type GameState, type HeroState } from './state';
 import { ASH_COLOR, CITADEL_NAME } from './world';
 import { PLOTS, PLOT_BY_ID, domeTierFor } from '../data/dome';
@@ -201,7 +202,7 @@ export function migrateFleet(s: GameState, fresh: boolean): GameState {
   const out: GameState = {
     ...s, troops: fullSquad(s.troops), wounded: fullSquad(s.wounded), marches,
     queues: { ...s.queues, repair: s.queues.repair ?? null },
-    expedition: { ...s.expedition, heroes: s.expedition?.heroes ?? [] },
+    expedition: normalizeExpedition(s.expedition, s.now ?? Date.now()),
   };
   if (fresh) {
     out.combatManuals = (s.combatManuals ?? 0) + 60;

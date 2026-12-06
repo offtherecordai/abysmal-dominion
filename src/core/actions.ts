@@ -1,11 +1,12 @@
 import { SURGE_NODE, isSurgeNode } from './storm';
 import { BUILDINGS, OPEN_PLOT_BUILDINGS, type BuildingId } from '../data/buildings';
 import { huntTarget } from './spawns';
-import { SEA_MONSTERS, IDLE_CAP_HOURS, bountiesFor, expeditionStage } from '../data/content';
+import { SEA_MONSTERS, bountiesFor } from '../data/content';
+import * as X from './expedition';
 import { DOME_TIERS, PLOT_BY_ID, domeTierFor, newPlotsAtTier, plotsForTier, type DomeTierDef } from '../data/dome';
 import { HEROES, HERO_BY_ID } from '../data/heroes';
 import { RESEARCH_BY_ID } from '../data/research';
-import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
+import type { ResourceBag } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, emptySquad, squadCargo, squadSize, type Squad, type TroopClass } from '../data/troops';
 import { PASS_TRACK, passLevel } from '../monetization/seasonPass';
 import { VIP_DAILY_LOGIN_POINTS, vipPerks } from '../monetization/vip';
@@ -18,7 +19,7 @@ import {
   CELL_CHARGE, HEAVY_CHARGE, REFILL_CHARGE, SCAN_COST, SWEEP_COST, refillInfo, utcDay,
 } from './economy';
 import { applyGrants } from './grants';
-import { heroBonus, heroPower, isRecruited } from './heroes';
+import { heroPower, isRecruited } from './heroes';
 import { award, passXp } from './progress';
 import { maybeTrigger } from '../monetization/offers';
 import { DAY, HOUR, PERMANENT, dayIndex, log, uid, type GameState, type March, type QueueItem } from './state';
@@ -444,61 +445,21 @@ export function recallMarch(s: GameState, id: string): ActionResult {
   return OK;
 }
 
-// ---------------- Expedition (multi-stage PvE) ----------------
-/** The vanguard: the heroes you picked (still recruited), else your three strongest. */
-export function vanguard(s: GameState): string[] {
-  const picked = (s.expedition.heroes ?? []).filter((id) => isRecruited(s.heroes[id])).slice(0, 3);
-  return picked.length ? picked : byPower(s).slice(0, 3).map((h) => h.id);
-}
-/** Expedition power bonus (%): the vanguard's Expedition Power gear and Expedition skills (lead full, others half). */
-export const expeditionBonus = (s: GameState, heroIds = vanguard(s)) => heroIds.reduce((a, id, i) => a + heroBonus(s.heroes[id], 'expedition') * (i === 0 ? 1 : 0.5), 0);
-export function expeditionMods(s: GameState, heroIds = vanguard(s)): ArmyModifiers {
-  const m = armyMods(s, heroIds), b = expeditionBonus(s, heroIds);
-  return { ...m, attackPct: m.attackPct + b, defensePct: m.defensePct + b, hpPct: m.hpPct + b };
-}
-export const vanguardPower = (s: GameState) => armyPower(s.troops, expeditionMods(s));
+// ---------------- Expedition (multi-stage PvE): see core/expedition.ts ----------------
+/** Older clients: the first three heroes of the formation. */
+export const vanguard = (s: GameState): string[] => X.formation(s).filter(Boolean).slice(0, 3);
+/** Older clients' 3-hero vanguard: fills the first three formation slots. */
 export function setVanguard(s: GameState, heroIds: string[]): ActionResult {
   const ids = [...new Set(heroIds)].filter((id) => isRecruited(s.heroes[id])).slice(0, 3);
-  s.expedition.heroes = ids;
-  return OK;
+  const r = X.setFormation(s, [...ids, ...X.formation(s).filter((id) => id && !ids.includes(id))].slice(0, 5));
+  return r.ok ? OK : fail(r.reason);
 }
-export function expeditionBattle(s: GameState): ActionResult & { won?: boolean; report?: string } {
-  const st = expeditionStage(s.expedition.stage + 1);
-  if (squadSize(s.troops) <= 0) return fail('Commission subs at the Drydock first');
-  const heroes = vanguard(s);
-  claimIdle(s);
-  const rep = simulateBattle(s, s.troops, expeditionMods(s, heroes), st.enemy, { tier: st.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
-  const won = rep.winner === 'attacker';
-  const r = fileReport(s, 'expedition', `Expedition ${st.stage}: ${st.name}`, rep, { noLosses: true, loot: won ? st.firstClear : [],
-    scene: { mode: 'expedition', name: st.name, stage: st.stage, boss: st.boss, heroBonus: Math.round(expeditionBonus(s) * 10) / 10 } });
-  if (won) {
-    s.expedition.stage++;
-    applyGrants(s, st.firstClear);
-    passXp(s, st.boss ? 40 : 15);
-    log(s, `Expedition stage ${st.stage} cleared${st.boss ? `: ${st.name} defeated!` : ''}.`);
-    return { ok: true, won: true, report: r.id };
-  }
-  maybeTrigger(s, 'battle_lost', { enemyPower: armyPower(st.enemy, { tier: st.tier, attackPct: 0, defensePct: 0, hpPct: 0 }) });
-  log(s, `Expedition stage ${st.stage} failed. Strengthen your fleet and heroes.`);
-  return { ok: true, won: false, report: r.id };
+/** Older clients' one-button battle: the next stage, on Auto. */
+export function expeditionBattle(s: GameState): ActionResult & { won?: boolean } {
+  const r = X.fightStage(s, X.exp(s).stage + 1);
+  return r.ok ? { ok: true, won: r.won } : fail(r.reason);
 }
-/** The idle salvage chest: resources, Combat Manuals and Essence Stones from the deepest stage cleared, for up to 12h. */
-export function idleLoot(s: GameState): { bag: ResourceBag; hours: number; manuals: number; essence: number } {
-  const hours = Math.min(IDLE_CAP_HOURS, (s.now - s.expedition.idleSince) / HOUR);
-  const per = expeditionStage(Math.max(1, s.expedition.stage)).idlePerHour;
-  const salvage = 1 + vanguard(s).reduce((a, id, i) => a + heroBonus(s.heroes[id], 'salvage') * (i === 0 ? 1 : 0.5), 0) / 100;
-  const bag: ResourceBag = {};
-  if (s.expedition.stage > 0) for (const r of RESOURCE_IDS) bag[r] = Math.floor((per[r] ?? 0) * hours * salvage);
-  const st = s.expedition.stage;
-  return { bag, hours, manuals: st > 0 ? Math.floor(hours * (1 + st / 8) * salvage) : 0, essence: st > 0 ? Math.floor(hours * st / 20) : 0 };
-}
-export function claimIdle(s: GameState): ResourceBag {
-  const { bag, manuals, essence } = idleLoot(s);
-  for (const r of RESOURCE_IDS) s.resources[r] += bag[r] ?? 0;
-  s.combatManuals += manuals; s.relicEssence += essence;
-  s.expedition.idleSince = s.now;
-  return bag;
-}
+export const claimIdle = (s: GameState) => X.claimSalvage(s);
 
 // ---------------- Bounties ----------------
 export const bountyWindow = (s: GameState, kind: '8h' | '24h') => Math.floor(s.now / (kind === '8h' ? 8 * HOUR : DAY));
@@ -574,7 +535,7 @@ export function claimCard(s: GameState, t: 'basic' | 'elite'): ActionResult {
 }
 export function vipLogin(s: GameState) {
   // VIP points for daily activity; auto-claim idle loot for VIP 4+.
-  if (vipPerks(s).autoClaimIdle && idleLoot(s).hours >= IDLE_CAP_HOURS) claimIdle(s);
+  if (vipPerks(s).autoClaimIdle && X.salvage(s).full) X.claimSalvage(s);
   void VIP_DAILY_LOGIN_POINTS;
 }
 export function claimPassReward(s: GameState, lvl: number, track: 'free' | 'premium'): ActionResult {

@@ -7,20 +7,24 @@ import type { FleetUi } from './fleet';
 import { type CovTab } from './expcov';
 import type { DoctrineId } from '../data/covenant';
 import * as G from '../core/veil';
+import type { Grant } from '../monetization/catalog';
+import type { ExpUi } from './expedition';
 
 export type Tab = 'base' | 'quests' | 'events' | 'expedition' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'covenant' | 'store';
 
 export type Modal =
   | { kind: 'offer'; id: string } | { kind: 'confirmbuy'; ref: string; offer?: boolean } | { kind: 'preview' } | { kind: 'report' } | { kind: 'recruit'; results: { id?: string; name: string; rarity: string; dup: boolean; shards: number; pity: boolean; sprite: string }[] }
   | { kind: 'odds' } | { kind: 'storm' } | { kind: 'beacon' } | { kind: 'intro' } | { kind: 'settings'; canInstall: boolean } | { kind: 'battery' } | { kind: 'radar' } | { kind: 'gear'; heroId: string; slot: GearSlot }
-  | { kind: 'reports' } | { kind: 'reportview'; id: string } | { kind: 'playback'; id: string; round: number; speed: number } | { kind: 'vanguard' }
+  | { kind: 'reports' } | { kind: 'reportview'; id: string } | { kind: 'playback'; id: string; round: number; speed: number }
   /** Ghost Veil: the inventory, the overwrite prompt for a tier, and the shatter warning holding the hostile action it interrupted. */
   | { kind: 'veil' } | { kind: 'veilconfirm'; tier: G.VeilTier } | { kind: 'veilshatter'; act: string; v: string }
   | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'profile' } | { kind: 'enforcer' } | { kind: 'enforcerkey' }
   /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
   | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }
   /** Account deletion: the player types DELETE to confirm. */
-  | { kind: 'deleteacct'; busy?: boolean; err?: string } | null;
+  | { kind: 'deleteacct'; busy?: boolean; err?: string }
+  /** Abyssal Expedition: the squad editor (a draft of the 5 slots and the slot being filled) and a reward pop-up. */
+  | { kind: 'xsquad'; draft: string[]; pick: number | null; g: number } | { kind: 'xreward'; title: string; grants: Grant[]; note?: string } | null;
 
 export interface UiState {
   /** Relocation preview mode: every tap on the Trench Map places the Exact Teleport footprint. */
@@ -43,6 +47,8 @@ export interface UiState {
   heroDetail?: boolean;
   /** Covenant hub: sub-tab, selected Doctrine and the open rally being joined. */
   covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null;
+  /** Abyssal Expedition: open panel, chapter in view and the selected stage. */
+  xp?: ExpUi;
 }
 export interface LiveRow { rank: number; name: string; value: number; you: boolean }
 export interface RealTarget { id: string; name: string; obelisk: number; power: number; protected: boolean; veilUntil?: number; alliance: string | null; inRange: boolean; travelSec: number }

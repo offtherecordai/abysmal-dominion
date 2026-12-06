@@ -12,6 +12,8 @@ import { TROOP_CLASSES, type Squad, type TroopClass } from '../data/troops';
 import { purchaseSoft } from '../monetization/store';
 import { claimMail } from '../platform/liveops';
 import * as A from './actions';
+import * as X from './expedition';
+import type { Tap } from './expsim';
 import * as I from './intel';
 import { enhanceGear, equipGear, isRecruited, levelUp, masterGear, recruit, skillUp, starUp, unequipGear, type RecruitResult } from './heroes';
 import * as C from './covenant';
@@ -84,6 +86,22 @@ function heroes(s: GameState, a: unknown[], i: number): string[] {
   return v.map((_, j) => hero(s, v, j)).filter((x): x is string => !!x);
 }
 
+/** Five formation slots: hero ids, '' for empty. */
+function formationArg(s: GameState, a: unknown[], i: number): string[] {
+  const v = a[i];
+  if (!Array.isArray(v) || v.length > X.SLOTS) throw new BadArgs();
+  return v.map((_, j) => hero(s, v, j) ?? '');
+}
+/** Manual-mode Ultimate taps: at most 400 [tick, unit] pairs. */
+function taps(a: unknown[], i: number): Tap[] {
+  const v = a[i];
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > 400) throw new BadArgs();
+  return v.map((p) => {
+    if (!Array.isArray(p) || p.length !== 2) throw new BadArgs();
+    return [int(p, 0, 1, 100_000), int(p, 1, 0, 4)] as Tap;
+  });
+}
 const ok = (msg?: string): CommandResult => ({ ok: true, name: msg });
 const no = (reason: string): CommandResult => ({ ok: false, reason });
 const res = (r: A.ActionResult): CommandResult => (r.ok ? { ok: true } : { ok: false, reason: r.reason });
@@ -147,9 +165,21 @@ export const COMMANDS: Record<string, Handler> = {
   supply: (s) => bool(P.claimSupplyChest(s), 'Supply drop not ready'),
   eventclaim: (s, a) => bool(P.claimEventTier(s, oneOf(a, 0, EVENT_IDS), int(a, 1, 0, 50)), 'Tier not reached'),
   bounty: (s, a) => { const r = A.doBounty(s, str(a, 0)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
-  expfight: (s) => { const r = A.expeditionBattle(s); return r.ok ? { ok: true, won: r.won, name: r.report } : no(r.reason); },
+  expfight: (s) => { const r = A.expeditionBattle(s); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
   vanguard: (s, a) => res(A.setVanguard(s, heroes(s, a, 0))),
-  claimidle: (s) => { A.claimIdle(s); return ok(); },
+  claimidle: (s) => { X.claimSalvage(s); return ok(); },
+  // ---- Abyssal Expedition ----
+  xformation: (s, a) => named(X.setFormation(s, formationArg(s, a, 0))),
+  xfight: (s, a) => {
+    const g = int(a, 0, 1, 1_000_000), mode = oneOf(a, 1, ['auto', 'manual', 'quick'] as const);
+    const r = X.fightStage(s, g, { manual: mode === 'manual', quick: mode === 'quick', taps: taps(a, 2) });
+    return r.ok ? { ok: true, won: r.won, name: r.first ? 'first' : undefined } : no(r.reason);
+  },
+  xclaim: (s) => { X.claimSalvage(s); return ok(); },
+  xfast: (s) => named(X.fastSalvage(s)),
+  xmile: (s, a) => named(X.claimMilestone(s, int(a, 0, 1, 1_000_000), oneOf(a, 1, ['free', 'pass'] as const))),
+  xskill: (s, a) => named(X.upgradeSkill(s, str(a, 0))),
+  xforge: (s, a) => named(X.forgeGear(s, gearSlot(a, 0))),
   arena: (s, a) => { const r = A.arenaFight(s, int(a, 0, 0, A.arenaOpponents(s).length - 1)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
   // 'beast' is what clients cached before the Sea Monster rename still send.
   march: (s, a) => {
@@ -214,7 +244,7 @@ export const COMMANDS: Record<string, Handler> = {
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
 // `teleport` waits too: online, only the server knows where other commanders' domes stand.
 // `rename` waits as well: only the server knows which names are taken.
-export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'arena', 'relocate', 'teleport', 'intelrefresh', 'rename']);
+export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'xfight', 'arena', 'relocate', 'teleport', 'intelrefresh', 'rename']);
 
 export function runCommand(s: GameState, cmd: Command): CommandResult {
   if (!cmd || typeof cmd.t !== 'string' || !Object.prototype.hasOwnProperty.call(COMMANDS, cmd.t)) return no('Unknown command');

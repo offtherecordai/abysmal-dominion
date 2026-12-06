@@ -6,6 +6,7 @@ import { grantResources } from './economy';
 import { blankHero } from './heroes';
 import { PERMANENT, log, type GameState } from './state';
 import { addFuelCells } from './storm';
+import { exp, openGearChest } from './expstate';
 
 /** Single entry point for giving players anything. */
 export function applyGrant(state: GameState, g: Grant) {
@@ -53,6 +54,10 @@ export function applyGrant(state: GameState, g: Grant) {
       break;
     }
     case 'seasonPass': state.seasonPass.premium = true; break;
+    case 'expManuals': exp(state).manuals += Math.max(0, Math.floor(g.amount)); break;
+    case 'blueprints': exp(state).blueprints += Math.max(0, Math.floor(g.amount)); break;
+    case 'gearChest': openGearChest(state, g.level); break;
+    case 'depthPass': exp(state).pass = true; break;
     case 'veil': grantVeil(state, g.tier, g.amount); break;
     case 'teleport': state.teleports ??= { random: 0, exact: 0 }; state.teleports[g.kind] = Math.min(9999, (state.teleports[g.kind] ?? 0) + Math.max(0, Math.floor(g.amount))); break;
     // Legacy grant (saved offers, old live-ops mail): hours of protection become the matching Ghost Veil item.

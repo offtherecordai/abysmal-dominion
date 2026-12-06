@@ -1,3 +1,4 @@
+import * as X from '../src/core/expedition';
 import { describe, expect, it } from 'vitest';
 import { TROOPS, squadSize } from '../src/data/troops';
 import { SEA_MONSTERS } from '../src/data/content';
@@ -197,26 +198,25 @@ describe('Covenant', () => {
 });
 
 describe('Expedition and reports', () => {
-  it('expedition battles cost no subs and file a report; the salvage chest pays manuals', () => {
+  it('expedition battles cost no subs; the salvage pod pays manuals', () => {
     const s = game();
     const home = { ...s.troops };
     const r = runCommand(s, { t: 'expfight', a: [] });
     expect(r.ok).toBe(true);
+    expect(r.won).toBe(true);
     expect(s.troops).toEqual(home);
-    expect(s.reports[0].id).toBe(r.name);
-    expect(s.reports[0].noLosses).toBe(true);
     expect(s.expedition.stage).toBe(1);
     s.now += 6 * 3600_000;
     const manuals = s.combatManuals;
-    expect(A.idleLoot(s).manuals).toBeGreaterThan(0);
+    expect(X.salvage(s).loot.heroXp).toBeGreaterThan(1);
     A.claimIdle(s);
     expect(s.combatManuals).toBeGreaterThan(manuals);
   });
-  it('the vanguard is the picked heroes, else the strongest three', () => {
+  it('older clients\' vanguard fills the first formation slots', () => {
     const s = game(); hero(s, 'caspian'); hero(s, 'mara');
     expect(A.vanguard(s)[0]).toBeTruthy();
     expect(runCommand(s, { t: 'vanguard', a: [['mara']] }).ok).toBe(true);
-    expect(A.vanguard(s)).toEqual(['mara']);
+    expect(A.vanguard(s)[0]).toBe('mara');
   });
   it('keeps the newest 20 reports and counts unread ones', () => {
     const s = game();

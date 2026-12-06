@@ -19,9 +19,11 @@ import { isNativeApp } from './platform/native';
 import { DELETE_WORD } from './ui/modals';
 import { OFFLINE_REASON, SyncEngine } from './net/sync';
 import * as A from './core/actions';
-import { armyPower } from './core/combat';
 import * as E from './core/economy';
-import { SEA_MONSTERS, expeditionStage } from './data/content';
+import { SEA_MONSTERS } from './data/content';
+import * as X from './core/expedition';
+import { forgeLevel, milestone, stageDef } from './data/expedition';
+import { newExpUi, type ExpPanel } from './ui/expedition';
 import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { isRecruited, starUpCost } from './core/heroes';
 import * as P from './core/progress';
@@ -271,8 +273,8 @@ function badgeCounts() {
   const canBuildSomething = A.unlockedPlots(state).some((p) => (state.plots[p.id].building ?? p.fixed) && A.buildCheck(state, p.id).ok);
   const heroActions = Object.entries(state.heroes).filter(([, h]) => isRecruited(h) && starUpCost(h!) != null && h!.shards + state.universalShards >= starUpCost(h!)!).length;
   const storeClaims = (A.canClaimCard(state, 'basic') ? 1 : 0) + (A.canClaimCard(state, 'elite') ? 1 : 0) + (state.purchases.some((p) => p.sku === 'vip_daily_free' && Math.floor(p.at / 86400000) === Math.floor(state.now / 86400000)) ? 0 : 1);
-  const next = expeditionStage(state.expedition.stage + 1);
-  const expeditionReady = A.homePower(state) >= armyPower(next.enemy, { tier: next.tier, attackPct: 0, defensePct: 0, hpPct: 0 }) || A.idleLoot(state).hours >= 2;
+  const nextStage = X.exp(state).stage + 1;
+  const expeditionReady = X.squadPower(state) >= X.stagePower(nextStage) || X.salvage(state).minutes >= 120 || X.unclaimedMilestones(state) > 0;
   const bountiesOpen = A.activeBounties(state).filter((b) => !state.bounties.done.includes(b.id)).length;
   const b = { ...P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, expeditionReady, arenaLeft: A.arenaAttemptsLeft(state), bountiesOpen }), raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
   b.quests += pendingMail(state).length;
@@ -587,13 +589,27 @@ function watchNewReports() {
   battleQueue.push(...show.map((r) => r.id));
   nextQueuedBattle();
 }
-const expFight = async () => {
-  const r = await exec('expfight');
-  if (!r.ok) { toast(r.reason ?? 'Not possible', true); return; }
-  const rep = state.reports.find((x) => x.id === r.name);
-  if (rep) { seenReports.add(rep.id); showBattle(rep, () => void expFight()); }
-  void exec('reportsread');
-};
+const xpUi = () => (ui.xp ??= newExpUi());
+const EXP_MANUAL_KEY = 'abysmal-dominion.exp-manual';
+/** Open a live Expedition battle for stage g. Its taps are sent afterwards; the game (or server) decides the result. */
+async function openExp(g: number) {
+  if (!X.squadUnits(state).length) { toast('Put at least one hero in your squad', true); ui.modal = { kind: 'xsquad', draft: [...X.formation(state)], pick: 0, g }; render(); return; }
+  let M: typeof import('./ui/expbattle');
+  try { M = await import('./ui/expbattle'); } catch { toast('Could not load the battle. Check your connection.', true); return; }
+  const st = stageDef(g);
+  M.openExpBattle({
+    battle: X.battleFor(state, g, { manual: true }), stage: st, canSkip: X.canQuick(state, g), manual: localStorage.getItem(EXP_MANUAL_KEY) === '1',
+    submit: async (taps) => { const r = await exec('xfight', g, 'manual', taps); render(); return { ok: r.ok, won: r.won, first: r.name === 'first', reason: r.reason }; },
+    rewards: (first) => (first ? st.firstClear : []),
+    hint: () => X.showUpgradeHint(state),
+    hasNext: () => true,
+    next: () => { xpUi().sel = null; void openExp(X.exp(state).stage + 1); },
+    retry: () => { void openExp(g); },
+    act: (a, v) => pressAct(a, v),
+    closed: () => render(),
+    setManual: (on) => localStorage.setItem(EXP_MANUAL_KEY, on ? '1' : '0'),
+  });
+}
 const purchased = (r: { ok: boolean; reason?: string; name?: string }) => {
   if (r.reason === 'payment_cancelled') return false;
   if (r.reason === 'payment_pending') { toast('Payment pending: your pack arrives as soon as the store confirms it.'); return false; }
@@ -757,13 +773,65 @@ async function handleClick(ev: MouseEvent) {
     case 'herogrid': ui.heroDetail = false; break;
     case 'gearunequip': result(await exec('gearunequip', v, el.dataset.slot), 'Moved to the Armory'); break;
     case 'gearequip': { const r = await exec('gearequip', v, el.dataset.item); result(r, 'Equipped'); if (r.ok) ui.modal = null; break; }
-    case 'vanpicker': ui.modal = { kind: 'vanguard' }; break;
-    case 'vanpick': {
-      const cur = [...A.vanguard(state)], i = cur.indexOf(v);
-      if (i >= 0) cur.splice(i, 1); else if (cur.length < 3) cur.push(v); else { toast('The vanguard holds 3 heroes', true); break; }
-      result(await exec('vanguard', cur));
+    // ---- Abyssal Expedition ----
+    case 'xpanel': xpUi().panel = v as ExpPanel; forgetPaneScroll(); break;
+    case 'xchapter': { const x = xpUi(); x.chapter = Number(v); x.sel = null; break; }
+    case 'xsel': xpUi().sel = Number(v); break;
+    case 'xsquad': ui.modal = { kind: 'xsquad', draft: [...X.formation(state)], pick: null, g: xpUi().sel ?? X.exp(state).stage + 1 }; break;
+    case 'xqslot': {
+      const m = ui.modal; if (m?.kind !== 'xsquad') break;
+      const i = Number(v);
+      if (m.pick === i && m.draft[i]) { m.draft[i] = ''; m.pick = null; } else m.pick = i;
       break;
     }
+    case 'xqhero': {
+      const m = ui.modal; if (m?.kind !== 'xsquad') break;
+      const at = m.draft.indexOf(v);
+      if (at >= 0 && (m.pick === null || m.pick === at)) { m.draft[at] = ''; m.pick = null; break; }
+      const to = m.pick ?? m.draft.indexOf('');
+      if (to < 0) { toast('The squad is full: tap a slot, then a hero to swap', true); break; }
+      if (at >= 0) m.draft[at] = m.draft[to];
+      m.draft[to] = v; m.pick = null;
+      break;
+    }
+    case 'xqauto': if (ui.modal?.kind === 'xsquad') { ui.modal.draft = X.autoFormation(state); ui.modal.pick = null; } break;
+    case 'xqclear': if (ui.modal?.kind === 'xsquad') { ui.modal.draft = ['', '', '', '', '']; ui.modal.pick = 0; } break;
+    case 'xqsave': {
+      if (ui.modal?.kind !== 'xsquad') break;
+      const r = await exec('xformation', ui.modal.draft);
+      if (r.ok) { ui.modal = null; toast('Squad saved'); } else toast(r.reason ?? 'Not saved', true);
+      break;
+    }
+    case 'xfight': await openExp(Number(v)); return;
+    case 'xquick': {
+      const g = Number(v), st = stageDef(g);
+      const r = await exec('xfight', g, 'quick');
+      if (!r.ok) { toast(r.reason ?? 'Not possible', true); break; }
+      if (r.won) { ui.modal = { kind: 'xreward', title: `${st.label} cleared`, grants: r.name === 'first' ? st.firstClear : [], note: r.name === 'first' ? '' : 'Already cleared: replays give no rewards.' }; if (r.name === 'first') xpUi().sel = null; }
+      else toast(`Quick Battle lost at ${st.label}. Retries are free.`, true);
+      break;
+    }
+    case 'xclaim': {
+      const grants = X.salvageGrants(X.salvage(state).loot);
+      const r = await exec('xclaim');
+      if (r.ok) ui.modal = { kind: 'xreward', title: 'Salvage claimed', grants };
+      break;
+    }
+    case 'xfast': {
+      const grants = X.fastSalvageGrants(state);
+      const r = await exec('xfast');
+      if (r.ok) ui.modal = { kind: 'xreward', title: 'Fast Salvage', grants, note: 'Two hours of salvage, recovered at once.' }; else toast(r.reason ?? 'Not possible', true);
+      break;
+    }
+    case 'xmile': {
+      const g = Number(v), track = el.dataset.track === 'pass' ? 'pass' : 'free';
+      const r = await exec('xmile', g, track);
+      if (r.ok) ui.modal = { kind: 'xreward', title: `Depth Milestone ${stageDef(g).label}`, grants: track === 'pass' ? milestone(g).pass : milestone(g).free }; else toast(r.reason ?? 'Not possible', true);
+      break;
+    }
+    case 'xskill': result(await exec('xskill', v), 'Expedition skill trained'); break;
+    case 'xforge': { const lvl = forgeLevel(X.exp(state).stage); result(await exec('xforge', v), `Forged a +${lvl} piece into the Armory`); break; }
+    case 'xstrike': ui.storeCat = 'featured'; pressAct('tab', 'store'); break;
     case 'covjoin': result(await exec('covjoin', v), `Welcome to the Covenant!`); break;
     case 'covfound': { const r = await exec('covfound', ui.forms.covName, ui.forms.covTag); result(r, 'Covenant founded!'); if (r.ok) { ui.forms.covName = ''; ui.forms.covTag = ''; } break; }
     case 'covleave': if (confirm('Leave your Covenant? Doctrine bonuses stop applying.')) result(await exec('covleave'), 'You left the Covenant'); break;
@@ -854,7 +922,7 @@ async function handleClick(ev: MouseEvent) {
     case 'supply': if ((await exec('supply')).ok) toast('Supply drop opened'); break;
     case 'eventclaim': if ((await exec('eventclaim', v, Number(el.dataset.i))).ok) toast('Event reward claimed'); break;
     case 'bounty': battle(await exec('bounty', v)); break;
-    case 'expfight': await expFight(); return;
+    case 'expfight': await openExp(X.exp(state).stage + 1); return;
     case 'watchbattle': { const r = state.reports.find((x) => x.id === v); if (r) showBattle(r); return; }
     // Kill Cam: a selection patches the Battle Log in place, so the clip is never interrupted by a re-render.
     case 'kcselect': kcSelect(Number(v)); return;
@@ -862,7 +930,7 @@ async function handleClick(ev: MouseEvent) {
     case 'kcstep': kcStep(Number(v)); return;
     case 'kcauto': kcAuto(); return;
     case 'kcfold': kcFold(v); break;
-    case 'claimidle': if ((await exec('claimidle')).ok) toast('Idle loot collected'); break;
+    case 'claimidle': if ((await exec('xclaim')).ok) toast('Salvage claimed'); break;
     case 'arena': battle(await exec('arena', Number(v))); break;
     case 'board': ui.board = v as Board; void refreshBoard(); break;
     case 'seltile': ui.selectedTile = v || null; if (v) ui.mapPanel = null; break;
