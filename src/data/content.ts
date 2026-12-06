@@ -29,7 +29,7 @@ export const IDLE_CAP_HOURS = 12;
 /**
  * A storm boss: it only surfaces while the Abyssal Pressure Storm is overhead (core/spawns.ts) and fights with one
  * signature ability. `debuff` weakens the attacking fleet for that battle; `selfHpPct` thickens the boss's own hull;
- * `snareMs` holds a beaten fleet in its jaws that much longer before it limps home; `still` roots it to the seabed.
+ * `snareMs` holds a beaten fleet in its jaws that much longer before it limps home; `still` roots it to the seabed (lore only: every monster now holds its spot on the map).
  */
 export interface StormBoss {
   title: string; ability: string; note: string; lore: string;

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import meta from '../public/terrain/terrain.json';
-import { TERRAIN, terrainHtml, tilesInView } from '../src/ui/terrain';
+import { TERRAIN, seabedHtml, tilesInView } from '../src/ui/terrain';
 import { fromCoord, tilePos, worldSize } from '../src/core/mapgeo';
 import { createWorld, homeTile } from '../src/core/world';
 import { newGame } from '../src/core/state';
-import { seaMapHtml } from '../src/ui/seamap';
+import { deadZoneSvg, seaMapHtml } from '../src/ui/seamap';
 
 /** Every terrain image in public/terrain, by file name. */
 const files = new Set(Object.keys(import.meta.glob('../public/terrain/*.webp')).map((p) => p.split('/').pop()));
@@ -55,15 +55,17 @@ describe('Trench Map terrain', () => {
     expect(far).not.toContain(`t${hi}_${hj}`);
   });
 
-  it('draws the terrain under the map and leaves the old scenery out', () => {
-    const html = terrainHtml();
-    expect((html.match(/<img /g) ?? []).length).toBe(TERRAIN.count ** 2 + TERRAIN.loCount ** 2 + 1); expect(html).toContain('class="sea-rim"');
-    expect(html).not.toContain('undefined'); expect(html).not.toContain('NaN');
+  it('paints the seabed into one canvas under the world layer, and leaves the old scenery out', () => {
+    expect(seabedHtml()).toContain('class="sea-bed"');
     const s = newGame(3);
     const map = seaMapHtml(s, { selectedTile: null, homeColor: '#19d3ff', ownerColor: () => undefined, ownerTag: () => '' });
-    expect(map).toContain('class="sea-terrain"');
-    expect(map.indexOf('sea-terrain')).toBeLessThan(map.indexOf('sea-floor'));
-    for (const gone of ['sb-kelp', 'sb-leaf', 'sbCry', 'sb-cry', 'sea-plume', 'sbRidge', 'sbKelpGlow']) expect(map, gone).not.toContain(gone);
-    expect(map).toContain('dz-rim');   // the Dead Zone's markings are game furniture, not scenery: they stay
+    // One screen-sized canvas, outside the zoomed world layer: no terrain pictures inside it.
+    expect(map.indexOf('class="sea-bed"')).toBeGreaterThan(-1);
+    expect(map.indexOf('class="sea-bed"')).toBeLessThan(map.indexOf('class="sea-world"'));
+    for (const gone of ['sea-terrain', 'sea-rim', 'sea-floor', '/terrain/', 'sb-kelp', 'sb-leaf', 'sbCry', 'sb-cry', 'sea-plume', 'sbRidge', 'sbKelpGlow']) expect(map, gone).not.toContain(gone);
+    // The Dead Zone's markings are game furniture, not scenery: they stay, drawn over the seabed from a standalone picture.
+    const dz = deadZoneSvg(3000);
+    expect(dz.svg).toContain('dz-rim'); expect(dz.svg).toContain('<style>'); expect(dz.svg).toContain('xmlns=');
+    expect(dz.x).toBeLessThan(1500); expect(dz.x + dz.w).toBeGreaterThan(1500);
   });
 });

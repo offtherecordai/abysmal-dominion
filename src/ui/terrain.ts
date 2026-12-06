@@ -7,13 +7,19 @@
  * and controls are drawn over it by the map as before.
  *
  * Two levels of detail, both under public/terrain/:
- *   lo<i>_<j>.webp  2 × 2 half-resolution quarters. Always in the page: they are the whole picture on the zoomed-out
+ *   lo<i>_<j>.webp  2 × 2 half-resolution quarters. Always drawn: they are the whole picture on the zoomed-out
  *                   World Map and the placeholder under the sharp tiles while those load.
  *   t<i>_<j>.webp   8 × 8 full-resolution tiles (the reference's own pixel scale). Only the tiles the camera can see,
- *                   plus a margin, are ever requested; the zoomed-out World Map hides them all.
+ *                   plus a margin, are ever requested; the zoomed-out World Map draws none.
  * Neighbouring tiles overlap by a few pixels, so no hairline shows between them at any zoom.
+ *
+ * It is painted into one canvas the size of the view (`.sea-bed`, under the world layer), redrawn whenever the camera
+ * moves. As pictures inside the zoomed world layer, the seabed made that layer thousands of pixels across, and a phone
+ * ran out of graphics memory re-drawing it mid-zoom (blank patches across the map). The canvas costs one screenful
+ * at every zoom.
  */
 import { STRAT_Z } from './seamap';
+
 
 /** Geometry written by tools/trench-terrain.py (public/terrain/terrain.json holds the same numbers; a test compares them). */
 export const TERRAIN = {
@@ -36,25 +42,6 @@ export const TERRAIN = {
  */
 export const RIM = { reach: 1400, grid: 3000 };
 const url = (name: string) => `${import.meta.env.BASE_URL}terrain/${name}.webp`;
-const f1 = (v: number) => v.toFixed(1);
-
-/** Tiles asked for so far this session: a re-render puts them straight back instead of waiting for the camera. */
-const wanted = new Set<string>();
-
-/** The terrain layer, sized and placed in world units. Goes first inside `.sea-world`. */
-export function terrainHtml(): string {
-  const u = TERRAIN.unitsPerPixel, span = TERRAIN.size * u;
-  const lo: string[] = [], hi: string[] = [];
-  for (let j = 0; j < TERRAIN.loCount; j++) for (let i = 0; i < TERRAIN.loCount; i++) {
-    const w = TERRAIN.loTile * 2 * u;
-    lo.push(`<img src="${url(`lo${i}_${j}`)}" alt="" draggable="false" decoding="async" style="left:${f1(i * TERRAIN.loStride * 2 * u)}px;top:${f1(j * TERRAIN.loStride * 2 * u)}px;width:${f1(w)}px;height:${f1(w)}px">`);
-  }
-  for (let j = 0; j < TERRAIN.count; j++) for (let i = 0; i < TERRAIN.count; i++) {
-    const key = `t${i}_${j}`, w = TERRAIN.tile * u, x = i * TERRAIN.stride * u, y = j * TERRAIN.stride * u;
-    hi.push(`<img ${wanted.has(key) ? `src="${url(key)}"` : `data-tile="${key}"`} data-x="${f1(x)}" data-y="${f1(y)}" alt="" draggable="false" decoding="async" style="left:${f1(x)}px;top:${f1(y)}px;width:${f1(w)}px;height:${f1(w)}px">`);
-  }
-  return `<div class="sea-terrain" aria-hidden="true" style="left:${f1(TERRAIN.x0)}px;top:${f1(TERRAIN.y0)}px;width:${f1(span)}px;height:${f1(span)}px"><div class="st-lo">${lo.join('')}</div><div class="st-hi">${hi.join('')}</div></div><img class="sea-rim" src="${url('rim')}" alt="" aria-hidden="true" draggable="false" decoding="async" style="left:${-RIM.reach}px;top:${-RIM.reach}px;width:${RIM.grid + 2 * RIM.reach}px;height:${RIM.grid + 2 * RIM.reach}px">`;
-}
 
 /** Which full-resolution tiles a camera needs: those touching the view, grown by `margin` world units. */
 export function tilesInView(cam: { x: number; y: number; z: number }, vw: number, vh: number, margin = 260): string[] {
@@ -68,29 +55,111 @@ export function tilesInView(cam: { x: number; y: number; z: number }, vw: number
   return out;
 }
 
-let lastNeed = '';
+/** The seabed canvas. Goes inside `.seamap`, before `.sea-world`. */
+export const seabedHtml = () => '<canvas class="sea-bed" aria-hidden="true"></canvas>';
+
+/** Canvas pixels per CSS pixel: the painting's own detail is about one pixel per world unit, so 1.5 loses nothing. */
+const RES_CAP = 1.5;
+/** Most sharp tiles kept decoded; past it, those far from the view are let go. */
+const KEEP_TILES = 36;
+/** Pictures by file name. A load that finishes redraws the canvas. */
+const pics = new Map<string, HTMLImageElement>();
+function pic(name: string, src = url(name)): HTMLImageElement | null {
+  let im = pics.get(name);
+  if (!im) {
+    im = new Image(); im.decoding = 'async';
+    im.onload = () => requestRedraw();
+    im.src = src; pics.set(name, im);
+  }
+  return im.complete && im.naturalWidth ? im : null;
+}
+/** A picture laid over the seabed in world units (the Dead Zone's markings, from seamap.ts). */
+let overlay: { name: string; src: string; x: number; y: number; w: number; h: number } | null = null;
+export function setSeabedOverlay(src: string, x: number, y: number, w: number, h: number) {
+  if (overlay?.src === src) return;
+  if (overlay) pics.delete(overlay.name);
+  overlay = { name: `overlay:${src.length}:${x}`, src, x, y, w, h };
+  requestRedraw();
+}
+
 /**
- * Call whenever the camera moves: starts loading the sharp tiles that have come into view, and lets go of the ones
- * left far behind, so a long trip across the map never holds more than a screenful or two of them.
+ * The depth darkness and the Scan's glow, painted by seamap.ts in world units straight after the seabed. As canvases
+ * inside the world layer they sat between the map's pins in paint order, and the browser had to give every pin
+ * drawn over them a graphics layer of its own: on a phone that used up the graphics memory and the map blinked.
  */
-export function syncTerrain(vp: HTMLElement, cam: { x: number; y: number; z: number }) {
-  const host = vp.querySelector<HTMLElement>('.st-hi'); if (!host) return;
-  const need = tilesInView(cam, vp.clientWidth, vp.clientHeight);
-  if (!need.length) return;
-  const sig = need.join(' ');
-  const fresh = sig !== lastNeed; lastNeed = sig;
+type Painter = (ctx: CanvasRenderingContext2D) => void;
+let darkPainter: Painter | null = null;
+export function setSeabedDark(p: Painter | null) { darkPainter = p; }
+/** Repaint now with the last camera (the darkness or the glow changed). */
+export function redrawSeabed() { if (last?.vp.isConnected) drawSeabed(last.vp, last.cam, last.size); }
+
+let last: { vp: HTMLElement; cam: { x: number; y: number; z: number }; size: number } | null = null;
+let queued = 0;
+function requestRedraw() {
+  if (queued || typeof requestAnimationFrame === 'undefined') return;
+  queued = requestAnimationFrame(() => { queued = 0; if (last?.vp.isConnected) drawSeabed(last.vp, last.cam, last.size); });
+}
+
+/** Paint the seabed for this camera: the quarters, the sharp tiles in view, the rim, the overlay and the dark past the grid's edge. */
+export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: number }, size: number) {
+  const cv = vp.querySelector<HTMLCanvasElement>('.sea-bed'); if (!cv) return;
+  last = { vp, cam: { ...cam }, size };
+  const k = Math.min(RES_CAP, globalThis.devicePixelRatio || 1), vw = vp.clientWidth, vh = vp.clientHeight;
+  const W = Math.round(vw * k), H = Math.round(vh * k);
+  if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const ctx = cv.getContext('2d', { alpha: false }); if (!ctx) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = TERRAIN.deep; ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(k * cam.z, 0, 0, k * cam.z, k * cam.x, k * cam.y);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
+  const u = TERRAIN.unitsPerPixel, X0 = TERRAIN.x0, Y0 = TERRAIN.y0;
+  for (let j = 0; j < TERRAIN.loCount; j++) for (let i = 0; i < TERRAIN.loCount; i++) {
+    const im = pic(`lo${i}_${j}`), w = TERRAIN.loTile * 2 * u;
+    if (im) ctx.drawImage(im, X0 + i * TERRAIN.loStride * 2 * u, Y0 + j * TERRAIN.loStride * 2 * u, w, w);
+  }
+  const need = tilesInView(cam, vw, vh);
   for (const key of need) {
-    if (wanted.has(key) && !host.querySelector(`img[data-tile="${key}"]`)) continue;
-    wanted.add(key);
-    const img = host.querySelector<HTMLImageElement>(`img[data-tile="${key}"]`);
-    if (img) { img.src = url(key); img.removeAttribute('data-tile'); }
+    const im = pic(key), i = Number(key.slice(1, key.indexOf('_'))), j = Number(key.slice(key.indexOf('_') + 1)), w = TERRAIN.tile * u;
+    if (im) ctx.drawImage(im, X0 + i * TERRAIN.stride * u, Y0 + j * TERRAIN.stride * u, w, w);
   }
-  if (!fresh || wanted.size <= need.length) return;
-  const keep = new Set(tilesInView(cam, vp.clientWidth, vp.clientHeight, 1100));
-  for (const key of [...wanted]) {
-    if (keep.has(key)) continue;
-    wanted.delete(key);
-    const img = host.querySelector<HTMLImageElement>(`img[src$="/${key}.webp"]`);
-    if (img) { img.removeAttribute('src'); img.dataset.tile = key; }
+  const rim = pic('rim');
+  if (rim) ctx.drawImage(rim, -RIM.reach, -RIM.reach, RIM.grid + 2 * RIM.reach, RIM.grid + 2 * RIM.reach);
+  if (overlay) { const im = pic(overlay.name, overlay.src); if (im) ctx.drawImage(im, overlay.x, overlay.y, overlay.w, overlay.h); }
+  // Past the charted grid the water goes dark, edged by a thin cyan line.
+  const far = 6000;
+  ctx.fillStyle = '#0a2238e6';
+  ctx.beginPath(); ctx.rect(-far, -far, size + 2 * far, size + 2 * far); ctx.rect(0, 0, size, size); ctx.fill('evenodd');
+  ctx.strokeStyle = '#38bdf877'; ctx.lineWidth = 3; ctx.strokeRect(-1.5, -1.5, size + 3, size + 3);
+  if (darkPainter) { ctx.save(); darkPainter(ctx); ctx.restore(); }
+  drawHaze(ctx, W, H);
+  // Let go of sharp tiles left far behind, so a long trip across the map never holds more than a screenful or two.
+  const tiles = [...pics.keys()].filter((n) => n.startsWith('t'));
+  if (tiles.length > KEEP_TILES) {
+    const keep = new Set(tilesInView(cam, vw, vh, 1100));
+    for (const n of tiles) if (!keep.has(n)) { const im = pics.get(n)!; im.onload = null; im.src = ''; pics.delete(n); }
   }
+}
+
+/** A soft elliptical patch, like CSS `radial-gradient(rx ry at cx cy, colour, transparent 70%)` on a w × h box at (x, y). */
+function patch(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cx: number, cy: number, rx: number, ry: number, colour: string, edge = 0.7) {
+  ctx.save(); ctx.translate(x + cx * w, y + cy * h); ctx.scale(rx * w, ry * h);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, colour); g.addColorStop(edge, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+}
+/**
+ * The water's mood over the seabed, in screen space: faint drifting-mist patches, a low haze and the edge vignette.
+ * They were a screen-sized layer of their own over the map; painted here they cost nothing.
+ */
+function drawHaze(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // The mist patches sat on a box 18% larger than the view on every side.
+  const bx = -0.18 * W, by = -0.18 * H, bw = 1.36 * W, bh = 1.36 * H;
+  for (const [cx, cy, rx, ry, c] of [[0.3, 0.4, 0.38, 0.26, 'rgba(56,189,248,.08)'], [0.72, 0.64, 0.3, 0.22, 'rgba(34,211,238,.063)'], [0.62, 0.3, 0.34, 0.24, 'rgba(103,232,249,.063)'],
+    [0.22, 0.72, 0.42, 0.28, 'rgba(59,130,246,.07)'], [0.5, 0.55, 0.5, 0.3, 'rgba(96,165,250,.047)']] as const) patch(ctx, bx, by, bw, bh, cx, cy, rx, ry, c);
+  const low = ctx.createLinearGradient(0, 0, 0, H); low.addColorStop(0.72, 'rgba(5,23,48,0)'); low.addColorStop(1, 'rgba(5,23,48,.22)');
+  ctx.fillStyle = low; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(0.5 * W, 0.45 * H); ctx.scale(0.9 * W, 0.8 * H);
+  const v = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); v.addColorStop(0.66, 'rgba(4,18,38,0)'); v.addColorStop(1, 'rgba(4,18,38,.4)');
+  ctx.fillStyle = v; ctx.fillRect(-2, -2, 4, 4); ctx.restore();
 }
