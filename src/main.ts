@@ -19,6 +19,10 @@ import { isNativeApp } from './platform/native';
 import { DELETE_WORD } from './ui/modals';
 import { OFFLINE_REASON, SyncEngine } from './net/sync';
 import * as A from './core/actions';
+import { accordOf, ownerTag as pactTag } from './core/accord';
+import { pvpTargets } from './core/pvp';
+import { tileById } from './core/world';
+import { nodeById, occupantAt } from './core/gather';
 import * as E from './core/economy';
 import { SEA_MONSTERS } from './data/content';
 import * as X from './core/sublevel';
@@ -110,11 +114,11 @@ function startTab(raw: string | null): Tab {
 const ui: UiState = {
   tab: startTab(params.get('tab')), selectedPlot: 'p_magmacore', selectedTile: null, selectedHero: 'rory', storeCat: 'featured',
   march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10, rally: 1 }, board: 'power',
-  covTab: 'assist', covDoctrine: 'torpedo', rallyJoin: null,
+  covTab: 'territory', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
   net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, covenants: null, chat: { channel: 'world', messages: [] } } : null,
-  forms: { rename: '', covName: '', covTag: '', chat: '', domeName: '', devKey: '', recover: '', delConfirm: '' },
-  relocating: false,
+  forms: { rename: '', covName: '', covTag: '', chat: '', pinLabel: '', domeName: '', devKey: '', recover: '', delConfirm: '' },
+  relocating: false, terrPlace: null,
 };
 
 if (!state.introSeen && !netCfg) { ui.modal = { kind: 'intro' }; state.introSeen = true; }
@@ -538,8 +542,25 @@ function veilAsk(r: { ok: boolean; reason?: string } | null | undefined, act: st
   ui.modal = { kind: 'veilshatter', act, v };
   return true;
 }
+/**
+ * Truce / NAP: an attack on a Covenant you hold a Truce with asks first. Returns true when the warning was raised
+ * (TRUCE PROCEED runs the action again with the go-ahead).
+ */
+function truceAsk(act: string, v: string, tag: string | undefined | null): boolean {
+  if (!tag || accordOf(state, tag) !== 'truce') return false;
+  ui.modal = { kind: 'truceconfirm', act, v, tag };
+  return true;
+}
+/** The Covenant tag behind an attack target, for the Truce check. */
+function attackTag(act: string, v: string): string | undefined {
+  if (act === 'attacktile') { const t = tileById(state.world, v); return t ? pactTag(state, t.owner) : undefined; }
+  if (act === 'raid') return pvpTargets(state).find((x) => x.id === v)?.covenant;
+  if (act === 'gather') { const n = nodeById(state, v); const o = n && occupantAt(state, n, state.now, true); return o && o.side === 'rival' ? o.tag : undefined; }
+  return undefined;
+}
 /** Scout, raid or march on a rival dome / The Sunken Citadel; `shatter` is the veiled Commander's go-ahead. */
-async function hostile(act: string, v: string, shatter = false) {
+async function hostile(act: string, v: string, shatter = false, truceOk = false) {
+  if (!shatter && !truceOk && (act === 'attacktile' || act === 'raid') && truceAsk(act, v, attackTag(act, v))) return;
   switch (act) {
     case 'attacktile': await launch({ type: 'tile', id: v }, shatter); break;
     case 'scout': { const r = await exec('scout', v, shatter); if (!veilAsk(r, act, v)) result(r, 'Scout report in'); break; }
@@ -964,7 +985,7 @@ async function handleClick(ev: MouseEvent) {
   const act = el.dataset.act!;
   if (ui.tab === 'map' && SOFT_MAP_ACTS.has(act)) softMap = true;
   switch (act) {
-    case 'tab': if (v !== 'map') ui.relocating = false; if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'covenant') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
+    case 'tab': if (v !== 'map') { ui.relocating = false; ui.terrPlace = null; } if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'covenant') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
     case 'skip': if (DEV_TOOLS && ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
     case 'lockedplot': if (!cityDragged) toast(`Unlocks at Dome Tier ${v}: upgrade the Magma Core`); return;
@@ -1002,7 +1023,7 @@ async function handleClick(ev: MouseEvent) {
     case 'locatenode': ui.mapPanel = null; ui.selectedTile = `node:${v}`; withSea((M) => M.locateNode(state, v)); break;
     case 'locatemonster': ui.mapPanel = null; ui.selectedTile = `monster:${v}`; withSea((M) => { ui.selectedTile = M.locateMonster(state, v) ?? `monster:${v}`; }); break;
     case 'recall': result(await exec('recall', v), '⟲ Fleet recalled'); break;
-    case 'gather': { const r = await exec('gather', v, ...fleetArgs()); result(r, '⛏ Dredging squad sent'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
+    case 'gather': { if (truceAsk('gather', v, attackTag('gather', v))) break; const r = await exec('gather', v, ...fleetArgs()); result(r, '⛏ Dredging squad sent'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
     case 'herogrid': ui.heroDetail = false; break;
     case 'gearunequip': result(await exec('gearunequip', v, el.dataset.slot), 'Moved to the Armory'); break;
     case 'gearequip': { const r = await exec('gearequip', v, el.dataset.item); result(r, 'Equipped'); if (r.ok) ui.modal = null; break; }
@@ -1227,7 +1248,24 @@ async function handleClick(ev: MouseEvent) {
       else { const [n, sec] = (r.name ?? '0:0').split(':').map(Number); toast(`🤝 Assisted ${n} member${n === 1 ? '' : 's'} · ${fmtTime(sec)} shaved · +${n * 3} Honor`); }
       break;
     }
-    case 'donate': result(await exec('donate', v, el.dataset.p), 'Donated to the Doctrine'); break;
+    case 'donate': result(await exec('donate', v, el.dataset.p), 'Donated to the Hullworks'); break;
+    // Covenant territory (ui/territory.ts, core/territory.ts).
+    case 'terrplace':
+      ui.terrPlace = (v || null) as UiState['terrPlace'];
+      if (ui.terrPlace) { ui.relocating = false; ui.selectedTile = null; ui.mapPanel = null; ui.tab = 'map'; toast('Tap the seabed to pick the spot'); }
+      else if (ui.selectedTile?.startsWith('spot:')) ui.selectedTile = null;
+      break;
+    case 'tbuild': { const r = await exec('tbuild', v, Number(el.dataset.x), Number(el.dataset.y)); result(r, v === 'bastion' ? '🏰 Abyssal Bastion raised' : v === 'pylon' ? '📡 Sonar Pylon placed' : '🎣 Leviathan Lure placed'); if (r.ok) { ui.terrPlace = null; ui.selectedTile = null; } break; }
+    case 'tdismantle': { const r = await exec('tdismantle', v); result(r, 'Structure dismantled'); if (r.ok) ui.selectedTile = null; break; }
+    case 'tcontrib': result(await exec('tcontrib', v), 'Added to the Covenant reserves'); break;
+    case 'accord': result(await exec('accord', v, el.dataset.p), 'Accord set'); break;
+    case 'pindrop': { const r = await exec('pindrop', v, Number(el.dataset.x), Number(el.dataset.y), ui.forms.pinLabel); result(r, '📍 Tactical Pin dropped'); if (r.ok) { ui.forms.pinLabel = ''; ui.terrPlace = null; ui.selectedTile = null; } break; }
+    case 'pinclear': { const r = await exec('pinclear', v); result(r, 'Pin removed'); if (r.ok && ui.selectedTile === `pin:${v}`) ui.selectedTile = null; break; }
+    case 'lurefeed': result(await exec('lurefeed', Number(v)), 'Bio-Cores fed to the Leviathan Lure'); break;
+    case 'huntstart': result(await exec('huntstart'), '🐋 ABYSSAL HUNT: the Trench Behemoth has surfaced'); break;
+    case 'behemoth': { const r = await exec('behemoth', ...fleetArgs()); result(r, '📯 Behemoth rally mustering'); if (r.ok) ui.marchHeroes = []; break; }
+    case 'rallyhostile': { const r = await exec('rallyhostile', v, ...fleetArgs()); result(r, '📯 Rally mustering: members have 5 minutes to join'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
+    case 'qmbuy': result(await exec('qmbuy', v), 'Quartermaster Vault: bought'); break;
     case 'rallypick': ui.rallyJoin = v || null; break;
     case 'rallyjoin': { const r = await exec('rallyjoin', v, ...fleetArgs()); result(r, '📯 Joined the rally'); if (r.ok) { ui.rallyJoin = null; ui.marchHeroes = []; } break; }
     case 'rallycancel': result(await exec('rallycancel', v), 'Rally called off'); break;
@@ -1336,6 +1374,13 @@ async function handleClick(ev: MouseEvent) {
     // Hostile acts go through the Ghost Veil check: a veiled Commander gets the shatter warning first.
     case 'attacktile': case 'scout': case 'raid': case 'scoutreal': case 'raidreal': await hostile(act, v); break;
     case 'veilproceed': { const m = ui.modal; ui.modal = null; if (m?.kind === 'veilshatter') await hostile(m.act, m.v, true); break; }
+    case 'truceproceed': {
+      const m = ui.modal; ui.modal = null;
+      if (m?.kind !== 'truceconfirm') break;
+      if (m.act === 'gather') { const r = await exec('gather', m.v, ...fleetArgs()); result(r, '⛏ Contest launched'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } }
+      else await hostile(m.act, m.v, false, true);
+      break;
+    }
     case 'veil': ui.modal = { kind: 'veil' }; break;
     // Thermal Breach: the status screen (a tap on the burning dome or its chip), its two actions, and the forced-teleport notice.
     case 'breach': ui.modal = { kind: 'breach' }; break;
@@ -1514,6 +1559,7 @@ app.addEventListener('input', (ev) => {
   if (kind === 'f-covname') ui.forms.covName = el.value;
   if (kind === 'f-covtag') ui.forms.covTag = el.value.toUpperCase();
   if (kind === 'f-chat') ui.forms.chat = el.value;
+  if (kind === 'f-pinlabel') ui.forms.pinLabel = el.value.slice(0, 24);
   const b = el.parentElement?.querySelector('b'); if (b && (el as HTMLInputElement).type === 'range') b.textContent = el.value;
 });
 app.addEventListener('change', (ev) => { if ((ev.target as HTMLInputElement).type !== 'text') render(); });
@@ -1583,7 +1629,7 @@ function goBack(): boolean {
   if (ui.eng?.node) { ui.eng = { ...ui.eng, node: null }; render(); return true; }
   if (ui.eng) { ui.eng = null; render(); return true; }
   if (ui.fleet) { ui.fleet = null; render(); return true; }
-  if (ui.tab === 'map' && (ui.selectedTile || ui.mapPanel || ui.relocating)) { ui.selectedTile = null; ui.mapPanel = null; ui.relocating = false; render(); return true; }
+  if (ui.tab === 'map' && (ui.selectedTile || ui.mapPanel || ui.relocating || ui.terrPlace)) { ui.selectedTile = null; ui.mapPanel = null; ui.relocating = false; ui.terrPlace = null; render(); return true; }
   if (ui.tab === 'base' && ui.sheet) { ui.sheet = false; render(); return true; }
   if (ui.tab === 'heroes' && ui.heroDetail) { ui.heroDetail = false; render(); return true; }
   // Back never replays the whole visit history. A sub-screen (Store, Raids, Sublevel…) steps once to the dock

@@ -1,4 +1,5 @@
 import type { ScanResult } from '../core/heroes';
+import type { TerrPlace } from './territory';
 import { type GearSlot } from '../data/heroes';
 import { type Squad } from '../data/troops';
 import { type Board } from '../core/social';
@@ -18,7 +19,7 @@ export type Modal =
   | { kind: 'odds' } | { kind: 'storm' } | { kind: 'beacon' } | { kind: 'intro' } | { kind: 'settings'; canInstall: boolean } | { kind: 'battery' } | { kind: 'radar' } | { kind: 'gear'; heroId: string; slot: GearSlot }
   | { kind: 'reports' } | { kind: 'reportview'; id: string } | { kind: 'playback'; id: string; round: number; speed: number }
   /** Ghost Veil: the inventory, the overwrite prompt for a tier, and the shatter warning holding the hostile action it interrupted. */
-  | { kind: 'veil' } | { kind: 'veilconfirm'; tier: G.VeilTier } | { kind: 'veilshatter'; act: string; v: string }
+  | { kind: 'veil' } | { kind: 'veilconfirm'; tier: G.VeilTier } | { kind: 'veilshatter'; act: string; v: string } | { kind: 'truceconfirm'; act: string; v: string; tag: string }
   | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'profile' } | { kind: 'enforcer' } | { kind: 'enforcerkey' }
   /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
   | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }
@@ -30,6 +31,8 @@ export type Modal =
 export interface UiState {
   /** Relocation preview mode: every tap on the Trench Map places the Exact Teleport footprint. */
   relocating: boolean;
+  /** An officer placing a Covenant structure or a Tactical Pin on the Trench Map (ui/territory.ts). */
+  terrPlace: TerrPlace | null;
   tab: Tab; selectedPlot: string; selectedTile: string | null; selectedHero: string; storeCat: StoreCategory | 'all';
   march: Squad; marchHero: string;
   /** Up to three heroes picked for the next fleet, lead first. */
@@ -37,7 +40,7 @@ export interface UiState {
   /** Present only when playing against a game server. */
   net: NetUi | null;
   /** Text-field drafts (commander name, Covenant form, chat). */
-  forms: { rename: string; covName: string; covTag: string; chat: string; domeName: string; devKey: string; recover: string; delConfirm: string };
+  forms: { rename: string; covName: string; covTag: string; chat: string; pinLabel: string; domeName: string; devKey: string; recover: string; delConfirm: string };
   /** Locked-viewport overlays: the Queues drawer, the MOTD bubble, the Dominion building sheet and the Trench Map hunts sheet. */
   queuesOpen?: boolean; motdOpen?: boolean; sheet?: boolean; mapPanel?: 'hunts' | 'gather' | null;
   /** Trench Engineering overlay (the Research Archive's tree): open branch and the node whose drawer is up. */

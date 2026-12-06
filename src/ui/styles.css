@@ -4177,3 +4177,140 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 
 /* Five resources on the HUD (Abyssal Isotope joined): slimmer chips on phones so the row never spills. */
 @media (max-width: 430px) { .hud-top .hr { padding: 4px 4px; gap: 2px; } .hud-top { gap: 3px; } }
+
+/* ================= Covenant territory: the lit Sonar Pylon grid, structures, Tactical Pins, Accords ================= */
+.sea-terr { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
+.sea-terr .tr-fill circle { fill: color-mix(in srgb, var(--tc) 9%, transparent); }
+.sea-terr .tr-edge circle { fill: none; stroke: var(--tc); stroke-width: 5; opacity: .85; filter: drop-shadow(0 0 10px var(--tc)); }
+.sea-terr .tr-edge2 circle { fill: none; stroke: #c4b5fd; stroke-width: 2; stroke-dasharray: 18 26; opacity: .55; animation: trEdge 6s linear infinite; }
+.sea-terr .tt-line { stroke: #7ff3ff; stroke-width: 3; stroke-dasharray: 6 14; stroke-linecap: round; opacity: .8; animation: seaRoute 1.2s linear infinite; filter: drop-shadow(0 0 6px #22d3ee); }
+.sea-terr .tt-line.lure { stroke: #c4b5fd; filter: drop-shadow(0 0 6px #a78bfa); }
+@keyframes trEdge { to { stroke-dashoffset: -440; } }
+
+.sea-obj.terr { transform: translate(-50%, -84%); }
+.sea-obj.terr > .ts-svg { width: 100%; height: auto; display: block; overflow: visible; filter: drop-shadow(0 10px 8px #000c); pointer-events: none; }
+.ts-svg .ts-glow { fill: color-mix(in srgb, var(--tc, #2dd4bf) 30%, transparent); animation: tsGlow 3.2s ease-in-out infinite; }
+.ts-svg .ts-rock { fill: #0b1d33; stroke: #1e3a5f; stroke-width: 1.5; } .ts-svg .ts-rock2 { fill: #13294a; }
+.ts-svg .ts-wall { fill: #16365c; stroke: #2dd4bf66; stroke-width: 1; } .ts-svg .ts-wall2 { fill: #0e2644; }
+.ts-svg .ts-trim { fill: none; stroke: #2dd4bf; stroke-width: 1.6; opacity: .75; }
+.ts-svg .ts-win { fill: #7ff3ff; animation: tsWin 2.6s ease-in-out infinite; }
+.ts-svg .ts-dome { fill: #1b4a7a; stroke: #7ff3ff88; stroke-width: 1.2; } .ts-svg .ts-domehi { fill: none; stroke: #e0f7ffaa; stroke-width: 2; stroke-linecap: round; }
+.ts-svg .ts-spire { fill: #24507f; stroke: #7ff3ff55; }
+.ts-svg .ts-beacon { fill: #5eead4; filter: drop-shadow(0 0 4px #2dd4bf); animation: tsBeacon 1.6s ease-in-out infinite; } .ts-svg .ts-beacon.b2 { fill: #c4b5fd; filter: drop-shadow(0 0 5px #a78bfa); animation-delay: .5s; }
+.ts-svg .ts-mast { stroke: #4b7bab; stroke-width: 2.4; } .ts-svg .ts-dish { fill: none; stroke: #7ff3ff; stroke-width: 2; }
+.ts-svg .ts-gate { fill: #041226; stroke: #2dd4bf; stroke-width: 1.2; }
+.ts-svg .ts-ring { fill: none; stroke: #7ff3ff; stroke-width: 2; animation: tsRing 2.4s ease-in-out infinite; } .ts-svg .ts-ring.r2 { animation-delay: .8s; stroke: #c4b5fd; }
+.ts-svg .ts-vent { fill: none; stroke: #4b7bab; stroke-width: 2.4; stroke-linejoin: round; }
+.ts-svg .ts-heat { fill: none; stroke: #c4b5fd; stroke-width: 2; stroke-linecap: round; opacity: .6; animation: tsHeat 2.2s ease-in-out infinite; }
+.ts-svg .ts-stalk { fill: none; stroke: #4b7bab; stroke-width: 3; stroke-linecap: round; }
+.ts-svg .ts-bulb { fill: #a78bfa55; stroke: #c4b5fd; stroke-width: 1.5; filter: drop-shadow(0 0 8px #a78bfa); animation: tsBeacon 2s ease-in-out infinite; } .ts-svg .ts-bulbcore { fill: #f5f3ff; }
+@keyframes tsGlow { 50% { opacity: .55; } } @keyframes tsWin { 50% { opacity: .45; } } @keyframes tsBeacon { 50% { opacity: .35; } }
+@keyframes tsRing { 50% { opacity: .25; transform: translateY(-3px); } } @keyframes tsHeat { 50% { opacity: .15; transform: translateY(-4px); } }
+.sea-obj.terr.sel > .ts-svg { filter: drop-shadow(0 0 10px #7ff3ff) drop-shadow(0 10px 8px #000c); }
+.ts-charge { position: absolute; left: 50%; top: 6%; translate: -50% 0; display: flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 999px; background: #000c; border: 1px solid #a78bfa; font-size: 15px; color: #ede9fe; }
+.ts-charge i { width: 54px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #a78bfa var(--p), #ffffff1a var(--p)); }
+.seamap.strategic .sea-obj.terr .ts-charge { visibility: hidden; }
+.seamap.strategic .sea-obj.terr .sea-pin2 { border-color: #2dd4bf; background: radial-gradient(circle at 50% 40%, #0e3d52, #041526); box-shadow: 0 0 calc(12px * var(--iz, 1)) #2dd4bfaa; }
+.seamap.strategic .sea-obj.terr.k-bastion .sea-pin2 { width: calc(46px * var(--iz, 1)); }
+.ts-mini { display: block; width: 86%; } .ts-mini svg { width: 100%; height: auto; display: block; }
+.seamap.strategic .sea-obj.terr .sea-badge { border-color: #2dd4bfaa; }
+.ts-ghost { opacity: .78; } .ts-ghost svg { width: 100%; height: auto; display: block; overflow: visible; }
+.sea-spot .ts-ghost.k-bastion { width: 190px; } .sea-spot .ts-ghost.k-pylon { width: 64px; } .sea-spot .ts-ghost.k-lure { width: 116px; }
+
+/* The Trench Behemoth, risen at the Lure */
+.sea-obj.behemoth > img { filter: drop-shadow(0 0 14px #a78bfa) drop-shadow(0 12px 10px #000c); animation: seaBob 3.4s ease-in-out infinite; }
+.bh-hull { display: block; width: 70%; height: 8px; margin-top: 2px; border-radius: 4px; background: #0008; border: 1px solid #c4b5fd; overflow: hidden; }
+.bh-hull i { display: block; height: 100%; background: linear-gradient(90deg, #8b5cf6, #e879f9); }
+.seamap.strategic .sea-obj.behemoth .bh-hull { visibility: hidden; }
+.seamap.strategic .sea-obj.behemoth .sea-pin2 { border-color: #c4b5fd; box-shadow: 0 0 calc(14px * var(--iz, 1)) #a78bfa; animation: seaPred 1.4s ease-in-out infinite; }
+
+/* Tactical Pins */
+.sea-obj.tpin { transform: translate(-50%, -100%); }
+.tp-glyph { width: 100%; height: auto; display: block; overflow: visible; }
+.tp-glyph .tp-drop { fill: color-mix(in srgb, var(--pc, #22d3ee) 30%, #041526); stroke: var(--pc, #22d3ee); stroke-width: 2.2; }
+.tp-glyph .tp-ico { fill: none; stroke: #f0fdff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tp-glyph .tp-ico circle { fill: #f0fdff; }
+.sea-obj.tpin > .tp-glyph { filter: drop-shadow(0 0 8px var(--pc)); animation: tpBob 2.4s ease-in-out infinite; }
+@keyframes tpBob { 50% { transform: translateY(-5px); } }
+.seamap.strategic .sea-obj.tpin .sea-pin2 { border-radius: 0; border: 0; overflow: visible; background: none; box-shadow: none; translate: -50% -88%; width: calc(28px * var(--iz, 1)); filter: drop-shadow(0 0 6px var(--pc)); }
+.seamap.strategic .sea-obj.tpin .sea-badge { border-color: var(--pc); top: calc(100% + 4px * var(--iz, 1)); }
+.seamap.strategic .sea-obj.tpin.sel .sea-pin2 { outline: none; filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px var(--pc)); }
+.rl-item.g-pin .rl-ico { box-shadow: inset 0 0 0 1px #22d3ee88; } .rl-item.g-pin .rl-ico svg { width: 70%; height: 80%; }
+.rl-item.g-pin.k-anchor { --pc: #22d3ee; } .rl-item.g-pin.k-target { --pc: #f43f5e; } .rl-item.g-pin.k-defend { --pc: #34d399; }
+
+/* Accord chips and nameplates */
+.acc-chip { display: inline-block; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .05em; white-space: nowrap; color: var(--a); border: 1px solid var(--a); background: color-mix(in srgb, var(--a) 16%, #020b18); }
+.a-own { --a: #7ff3ff; } .a-allied { --a: #2dd4bf; } .a-truce { --a: #f5b84b; } .a-neutral { --a: #7c93b8; } .a-hostile { --a: #f43f5e; }
+.sea-obj.acc-allied .sea-tag, .sea-obj.acc-allied .sea-badge { border-color: #2dd4bf; color: #ccfbf1; }
+.sea-obj.acc-truce .sea-tag, .sea-obj.acc-truce .sea-badge { border-color: #f5b84b; color: #fde7bd; }
+.sea-obj.acc-neutral .sea-tag, .sea-obj.acc-neutral .sea-badge { border-color: #7c93b8; }
+.sea-obj.acc-hostile .sea-tag, .sea-obj.acc-hostile .sea-badge { border-color: #f43f5e !important; color: #ffe4e6; box-shadow: 0 0 10px #f43f5e88; }
+.sea-obj.acc-hostile > img { filter: drop-shadow(0 0 3px #f43f5e) drop-shadow(0 0 12px #f43f5eaa) drop-shadow(0 10px 8px #000c); }
+.seamap.strategic .sea-obj.acc-hostile .sea-pin2 { border-color: #f43f5e; box-shadow: 0 0 calc(12px * var(--iz, 1)) #f43f5e; }
+.seamap.strategic .sea-obj.acc-allied .sea-pin2 { border-color: #2dd4bf; }
+.seamap.strategic .sea-obj.acc-truce .sea-pin2 { border-color: #f5b84b; }
+.sea-crew.acc-allied { --rc: #2dd4bf; } .sea-crew.acc-truce { --rc: #f5b84b; } .sea-crew.acc-hostile { --rc: #f43f5e; }
+.sea-crew.acc-hostile .crew-sub { filter: drop-shadow(0 0 4px #f43f5e) drop-shadow(0 0 12px #f43f5e99); }
+.sea-tag .acc-chip, .crew-plate .acc-chip { margin-left: 5px; font-size: .62em; vertical-align: middle; }
+
+/* Placement herald and cards */
+.tr-herald { border-color: #2dd4bf; box-shadow: 0 0 16px #2dd4bf55; }
+.ts-head { display: flex; align-items: center; gap: 10px; } .ts-head h3 { margin: 0; } .ts-head small { color: #a9c8e6; }
+.ts-thumb { flex: none; width: 58px; height: 50px; display: grid; place-items: center; border-radius: 10px; background: radial-gradient(circle at 50% 60%, #0e3d52, #041526); border: 1px solid #2dd4bf55; overflow: hidden; }
+.ts-thumb svg { width: 90%; height: 90%; } .ts-thumb.sm { width: 42px; height: 38px; }
+.tp-big { flex: none; width: 34px; } .tp-card2 { border-color: var(--pc); }
+.tr-spot { display: flex; flex-direction: column; gap: 8px; }
+.tr-builds { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
+.tr-build { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; min-width: 0; text-align: center; white-space: normal; }
+.tr-build svg { width: 42px; height: 34px; } .tr-build small, .tr-cost { font-size: 11px; color: #a9c8e6; }
+.tr-pinrow, .tr-drop { display: flex; flex-wrap: wrap; gap: 6px; }
+.tr-pinbtn { display: inline-flex; align-items: center; gap: 5px; border-color: var(--pc) !important; }
+.tr-pinbtn .tp-glyph { width: 14px; }
+.tr-placecard input, .tr-in { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 9px; border: 1px solid #1f5a8a; background: #020d1d; color: #e0f2fe; font: inherit; }
+.tr-acc { margin: 4px 0 0; } .tr-rally { border-color: #f43f5e88; }
+
+/* Covenant: Territory tab */
+.tr-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tr-status { border-color: #2dd4bf66; }
+.tr-meter, .tr-res-row, .tr-srow, .tr-mline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tr-meter .grow, .tr-res-row .grow, .tr-srow .grow, .tr-mline .grow { min-width: 0; display: flex; flex-direction: column; }
+.tr-meter small, .tr-res-row small, .tr-srow small { color: #a9c8e6; font-size: 11.5px; overflow-wrap: anywhere; }
+.tr-pct { font-family: var(--font-display); font-size: 20px; color: #c4b5fd; text-shadow: 0 0 10px #a78bfa; }
+.tr-bar { height: 8px; margin: 4px 0 8px; border-radius: 4px; background: #ffffff12; overflow: hidden; }
+.tr-bar i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #2dd4bf); box-shadow: 0 0 8px #2dd4bf; }
+.tr-bar.isotope i { background: linear-gradient(90deg, #a78bfa, #e879f9); box-shadow: 0 0 8px #e879f9; }
+.tr-bar.lure i { background: linear-gradient(90deg, #8b5cf6, #c4b5fd); } .tr-bar.hunt i { background: linear-gradient(90deg, #f43f5e, #e879f9); }
+.tr-lure, .tr-hunt { display: flex; flex-direction: column; gap: 6px; }
+.tr-srow { padding: 6px 0; border-top: 1px solid #ffffff10; } .tr-srow:first-of-type { border-top: 0; }
+.tr-comms { padding: 0; overflow: hidden; } .tr-comms .chat-head { padding: 8px 10px; }
+.tr-feed { display: flex; flex-direction: column; gap: 6px; padding: 8px; max-height: 260px; overflow-y: auto; }
+.tr-msg { border-left: 3px solid #22d3ee; } .tr-msg .tp-glyph { width: 16px; flex: none; }
+.tr-mline .btn { flex: none; }
+
+/* Covenant: Accords tab */
+.ac-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ac-list { display: flex; flex-direction: column; gap: 6px; }
+.ac-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--ac) 55%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--ac) 14%, #04122a), #04122acc); }
+.ac-row .grow { min-width: 90px; display: flex; flex-direction: column; } .ac-row small { color: var(--ac); font-size: 11.5px; }
+.ac-row.a-hostile { box-shadow: inset 0 0 12px #f43f5e33; }
+.cv-badge.sm { width: 32px; height: 32px; font-size: 10px; }
+.ac-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; width: 100%; }
+.ac-seg button { padding: 6px 2px; border-radius: 8px; font: inherit; font-size: 10.5px; font-weight: 800; letter-spacing: .03em; color: var(--a); border: 1px solid color-mix(in srgb, var(--a) 45%, transparent); background: #020d1d; cursor: pointer; }
+.ac-seg button.on { background: color-mix(in srgb, var(--a) 26%, #020d1d); border-color: var(--a); color: #fff; box-shadow: 0 0 8px color-mix(in srgb, var(--a) 50%, transparent); }
+.ac-legend { display: grid; gap: 6px; } .ac-leg { display: flex; gap: 8px; align-items: flex-start; } .ac-leg small { color: #a9c8e6; font-size: 11.5px; } .ac-leg .acc-chip { flex: none; min-width: 58px; text-align: center; }
+@media (min-width: 520px) { .ac-seg { width: auto; } }
+
+/* Covenant: Quartermaster Vault */
+.qm-wrap { display: flex; flex-direction: column; gap: 8px; }
+.qm-head { display: flex; align-items: center; gap: 8px; } .qm-bal { color: #c4b5fd; font-weight: 800; }
+.qm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.qm-item { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 12px; border: 1px solid #1f5a8a; background: linear-gradient(180deg, #0b2442, #04122a); min-width: 0; }
+.qm-item small { color: #a9c8e6; font-size: 11px; } .qm-item.sold { opacity: .55; }
+
+/* Truce warning */
+.tr-truce { text-align: center; } .tr-truce-emblem .acc-chip { font-size: 16px; padding: 4px 14px; box-shadow: 0 0 18px #f5b84b66; }
+.btn.tr-break { border-color: #f43f5e; background: linear-gradient(180deg, #f43f5e55, #f43f5e1a); color: #fff; }
+
+/* Nine Covenant tabs: two rows on phones */
+.cv-tabs:has(> button:nth-child(6)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 400px) { .cv-tabs:has(> button:nth-child(6)) button { font-size: 9.5px; letter-spacing: 0; padding: 7px 1px; } }

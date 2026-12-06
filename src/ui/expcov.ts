@@ -18,6 +18,9 @@ import { CRY, esc, sprite } from './html';
 import { reignStrip } from './citadel';
 import { crownIcon } from './icons';
 import { chips } from './common';
+import { accordsTab, territoryTab, vaultTab } from './territory';
+import { covRank } from '../core/accord';
+import * as Te from '../core/territory';
 
 /** Fast-forward battle playback: round-by-round fleet strength for both sides, hero bursts, then the verdict. */
 export function playbackModal(_s: GameState, r: CombatReport, round: number, speed: number): string {
@@ -41,7 +44,7 @@ export function playbackModal(_s: GameState, r: CombatReport, round: number, spe
 }
 
 // ---------------- Covenant ----------------
-export type CovTab = 'assist' | 'doctrines' | 'rallies' | 'members' | 'rankings' | 'crucible';
+export type CovTab = 'territory' | 'accords' | 'assist' | 'doctrines' | 'vault' | 'rallies' | 'members' | 'rankings' | 'crucible';
 export interface CovUi extends ComposerUi { covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null; forms: { covName: string; covTag: string } }
 /** A doctrine's icon inside the card's medallion: the painted icon once delivered, else the line icon. */
 const docIcon = (d: { id: string; icon: string }) => {
@@ -113,22 +116,24 @@ function ralliesTab(s: GameState, ui: CovUi): string {
 
 function membersTab(s: GameState): string {
   const you = A.totalPower(s);
-  const list = [{ id: 'you', name: `${s.commander} (you)`, role: s.covenant.founded ? 'R5' : 'R2', power: you, online: true }, ...C.covMembers(s, you)].sort((a, b) => (a.role === b.role ? b.power - a.power : a.role < b.role ? 1 : -1));
+  const list = [{ id: 'you', name: `${s.commander} (you)`, role: covRank(s) ?? 'R2', power: you, online: true }, ...C.covMembers(s, you)].sort((a, b) => (a.role === b.role ? b.power - a.power : a.role < b.role ? 1 : -1));
   return `<div class="cv-members">${list.map((m) => `<div class="cv-mem${m.id === 'you' ? ' you' : ''}"><span class="cv-role r-${m.role}">${m.role}</span><span class="grow"><b>${esc(m.name)}</b>${m.role === 'R5' && s.citadel?.reign?.covenant === 'player' ? `<em class="cv-lord">${crownIcon}Lord Abyss</em>` : ''}</span><span class="cv-pow">${fmtNum(m.power)}</span><i class="cv-on${m.online ? ' on' : ''}" title="${m.online ? 'Online' : 'Offline'}"></i></div>`).join('')}</div>`;
 }
 
 export function covenantScreen(s: GameState, ui: CovUi, rankings: string, crucible: string): string {
   if (!C.inCovenant(s)) return `<section class="cv-screen"><header class="cv-head"><button class="hs2-back" data-act="tab" data-v="base" aria-label="Back">«</button><div class="grow"><h2>Covenant</h2><p class="sub">You sail alone</p></div></header><div class="cv-body" data-keep="pane">${joinScreen(s, ui)}<h3 class="sect">Rankings</h3>${rankings}<h3 class="sect">Crucible</h3>${crucible}</div></section>`;
   const c = s.covenant;
-  const tabs: [CovTab, string][] = [['assist', 'Assist'], ['doctrines', 'Doctrines'], ['rallies', 'Rallies'], ['members', 'Members'], ['rankings', 'Rankings'], ['crucible', 'Crucible']];
+  // Hullworks: the Covenant's shared passive research (its Doctrines). Quartermaster Vault: the personal merit shop.
+  const tabs: [CovTab, string][] = [['territory', 'Territory'], ['accords', 'Accords'], ['rallies', 'Rallies'], ['assist', 'Assist'], ['doctrines', 'Hullworks'], ['vault', 'Vault'], ['members', 'Members'], ['rankings', 'Rankings'], ['crucible', 'Crucible']];
   const openReq = C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length && C.assistsLeft(s) > 0;
   const rallyCount = C.openRallies(s, A.totalPower(s)).filter((r) => !r.joined).length;
-  const badge = (t: CovTab) => (t === 'assist' && openReq ? '<i class="pip"></i>' : t === 'rallies' && rallyCount ? '<i class="pip"></i>' : '');
-  const body = ui.covTab === 'assist' ? assistTab(s) : ui.covTab === 'doctrines' ? doctrineTab(s, ui) : ui.covTab === 'rallies' ? ralliesTab(s, ui) : ui.covTab === 'members' ? membersTab(s) : ui.covTab === 'crucible' ? crucible : rankings;
+  const hunt = !!Te.huntLive(s) && !Te.behemothBound(s);
+  const badge = (t: CovTab) => (t === 'assist' && openReq ? '<i class="pip"></i>' : t === 'rallies' && rallyCount ? '<i class="pip"></i>' : t === 'territory' && hunt ? '<i class="pip"></i>' : '');
+  const body = ui.covTab === 'territory' ? territoryTab(s, ui) : ui.covTab === 'accords' ? accordsTab(s) : ui.covTab === 'vault' ? vaultTab(s) : ui.covTab === 'assist' ? assistTab(s) : ui.covTab === 'doctrines' ? doctrineTab(s, ui) : ui.covTab === 'rallies' ? ralliesTab(s, ui) : ui.covTab === 'members' ? membersTab(s) : ui.covTab === 'crucible' ? crucible : rankings;
   const members = (C.covMembers(s, 1).length || 0) + 1;
   return `<section class="cv-screen">
     <header class="cv-head" style="--cc:${c.color}"><button class="hs2-back" data-act="tab" data-v="base" aria-label="Back">«</button><div class="cv-badge">${esc(c.tag)}</div>
-      <div class="grow"><h2>${esc(c.name)}</h2><p class="sub" title="${C.donationsLeft(s)} donations and ${C.assistsLeft(s)} assists left today">${members} members · Honor ${fmtNum(c.honor)}</p></div>
+      <div class="grow"><h2>${esc(c.name)}</h2><p class="sub" title="${C.donationsLeft(s)} donations and ${C.assistsLeft(s)} assists left today">${members} members · ${covRank(s)} · Honor ${fmtNum(c.honor)}</p></div>
       <button class="btn sm glow cv-surge" data-act="gosys" data-v="surge">Surge</button><button class="btn sm ghost" data-act="covleave">Leave</button></header>
     ${reignStrip(s)}<nav class="cv-tabs">${tabs.map(([t, l]) => `<button class="${ui.covTab === t ? 'on' : ''}" data-act="covtab" data-v="${t}">${l}${badge(t)}</button>`).join('')}</nav>
     <div class="cv-body" data-keep="pane">${body}</div></section>`;

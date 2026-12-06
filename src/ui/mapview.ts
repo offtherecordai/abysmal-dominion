@@ -30,6 +30,9 @@ import * as Wd from '../core/warden';
 import { nameplateHtml, predatorIcon, wardenDomeCard } from './profile';
 import { chips } from './common';
 import type { UiState } from './types';
+import { accordChip, pinCard, placeHerald, spotTerritory, structureCard } from './territory';
+import { ownerTag as pactTag, standing } from '../core/accord';
+import { ALLIED_BLOCK } from '../core/accord';
 
 /** Recharge Searchlight: battery items from inventory, the Instant Crystal Refill, and the supply-pack shortcut. */
 export function batteryModal(s: GameState): string {
@@ -129,8 +132,8 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const homeColor = skin?.palette?.accent ?? E.domeTier(s).palette.accent;
   const color = (o: string) => (o === 'player' ? w.playerPact.color : w.pacts.find((a) => a.id === o)?.color);
   const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : '') : w.pacts.find((a) => a.id === o)?.tag ?? '');
-  const sea = !seaGate.mod ? '<div class="seamap map-loading" role="status"><span class="btn-spin" aria-hidden="true"></span>Charting the trench…</div>' : seaGate.mod.seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAlerts(s), relocating: ui.relocating, soft, storm });
-  const placeBar = ui.relocating ? `<div class="tp-herald" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
+  const sea = !seaGate.mod ? '<div class="seamap map-loading" role="status"><span class="btn-spin" aria-hidden="true"></span>Charting the trench…</div>' : seaGate.mod.seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAlerts(s), relocating: ui.relocating || !!ui.terrPlace, place: ui.terrPlace && !ui.terrPlace.startsWith('pin:') ? ui.terrPlace as 'bastion' | 'pylon' | 'lure' : null, soft, storm });
+  const placeBar = ui.terrPlace ? placeHerald(ui.terrPlace) : ui.relocating ? `<div class="tp-herald" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
   // Storm bosses are listed (first) only while the storm is overhead.
   // Storm bosses ride in a strip of five cells above the list (only while the storm is overhead), so the sheet never scrolls.
   const stormStrip = storm ? `<div class="hunt-strip">${SEA_MONSTERS.filter((b) => b.storm).map((b) => `<button class="hunt-tile" data-act="locatemonster" data-v="${b.id}" title="${esc(b.name)}: ${esc(b.storm!.title)}"><span class="md-art-wrap"><img src="${sprite(monsterArt(b))}" alt="">${surgeAura(b)}</span><b>${esc(b.name.replace(/^The /, ''))}</b><small>Lv ${b.level} · ${b.rally ? 'Rally' : `⚡${b.stamina}`}</small></button>`).join('')}</div>` : '';
@@ -144,24 +147,32 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const pickedDome = ui.selectedTile?.startsWith('wd:') ? Wd.domeById(s, ui.selectedTile.slice(3)) : undefined;
   const pickedReal = ui.selectedTile?.startsWith('rd:') ? s.sector?.domes.find((d) => `rd:${d.id}` === ui.selectedTile) : undefined;
   let detail = '';
-  if (pickedReal) detail = `<div class="card"><h3>${pickedReal.tag ? `[${esc(pickedReal.tag)}] ` : ''}${esc(pickedReal.name)}</h3><dl class="kv"><dt>Coordinates</dt><dd>(${pickedReal.X}, ${pickedReal.Y})</dd><dt>Commander</dt><dd>Another commander's dome</dd></dl><p class="meta">Scout or raid commanders from the Raids screen.</p><button class="btn sm ghost" data-act="tab" data-v="raids">Open Raids</button></div>`;
+  if (ui.selectedTile?.startsWith('ts:')) detail = structureCard(s, ui.selectedTile, ui);
+  else if (ui.selectedTile?.startsWith('pin:')) detail = pinCard(s, ui.selectedTile);
+  else if (pickedSpot && ui.terrPlace) detail = `<div class="card tr-placecard"><h3>(${pickedSpot.X}, ${pickedSpot.Y})</h3>${spotTerritory(s, pickedSpot.X, pickedSpot.Y, ui.terrPlace, ui.forms.pinLabel)}</div>`;
+  else if (pickedReal) detail = `<div class="card"><h3>${pickedReal.tag ? `[${esc(pickedReal.tag)}] ` : ''}${esc(pickedReal.name)}</h3><dl class="kv"><dt>Coordinates</dt><dd>(${pickedReal.X}, ${pickedReal.Y})</dd><dt>Commander</dt><dd>Another commander's dome</dd></dl><p class="meta">Scout or raid commanders from the Raids screen.</p><button class="btn sm ghost" data-act="tab" data-v="raids">Open Raids</button></div>`;
   else if (pickedDome) detail = wardenDomeCard(s, ui, pickedDome);
   else if (pickedIntel) detail = intelDetail(s, ui, pickedIntel);
   else if (pickedMonster) detail = monsterDetail(s, ui, pickedMonster, ui.selectedTile!.split(':')[2]);
   else if (pickedNode) detail = nodeDetail(s, ui, pickedNode.id);
-  else if (pickedSpot) detail = spotCard(s, pickedSpot.X, pickedSpot.Y, ui.relocating);
+  else if (pickedSpot) detail = spotCard(s, pickedSpot.X, pickedSpot.Y, ui.relocating) + (inCovenant(s) && !ui.relocating ? `<div class="card mt tr-spotcard"><h3>Covenant territory</h3>${spotTerritory(s, pickedSpot.X, pickedSpot.Y, null, ui.forms.pinLabel)}</div>` : '');
   else if (t?.kind === 'citadel') detail = citadelDrawer(s, ui);
   else if (t) {
     const at = toCoord(tilePos(t).x, tilePos(t).y);
     const tv = t.kind === 'rival' ? G.tileVeil(s, t) : null;
     const chk = tv ? { ok: false, reason: G.VEIL_BOUNCE } : canAttackTile(w, t);
     const owner = t.owner === 'player' ? (s.covenant?.id ? `[${tagOf('player')}] ${s.covenant.name}` : 'You · no Covenant') : t.owner === 'neutral' ? 'Feral garrison' : `[${w.pacts.find((a) => a.id === t.owner)!.tag}]`;
+    // Diplomacy: Allied holders cannot be attacked; Hostile ones can be rallied in one tap.
+    const htag = t.owner !== 'neutral' && t.owner !== 'player' ? pactTag(s, t.owner) : undefined, acc = htag ? standing(s, htag) : 'neutral';
+    const block = acc === 'allied' ? ALLIED_BLOCK(htag!) : undefined;
+    const rallyBox = acc === 'hostile' && chk.ok && (t.kind === 'vent' || t.kind === 'ruin') ? `<div class="card mt tr-rally"><h3>Hostile: rally on it <small>${accordChip(s, htag)}</small></h3><p class="meta">A Covenant rally: musters 5:00 while members join, then sails with them.</p>${marchComposer(s, ui, { act: 'rallyhostile', target: t.id, travel: travelSeconds(w, t), label: '📯 Rally on target' })}</div>` : '';
     detail = `<div class="card">${t.kind === 'home' ? `<h3 class="home-h">${nameplateHtml(s)}<button class="btn sm ghost" data-act="profile">Customize</button></h3>${Wd.isPredator(s) ? `<p class="wd-state pred">${predatorIcon}<span><b>${Wd.PREDATOR_TITLE}</b><small>You raided far weaker domes three times in 72 hours. Wardens hunt you harder until the flag fades.</small></span></p>` : ''}` : `<h3>${esc(t.name)}${t.level ? ` · Lv ${t.level}` : ''}</h3>`}${t.kind === 'home' ? lordTitleHtml(s) : ''}<dl class="kv"><dt>Coordinates</dt><dd>(${at.X}, ${at.Y})</dd><dt>Holder</dt><dd>${esc(owner)}</dd>
       ${t.kind === 'home' ? `<dt>Commander</dt><dd>${esc(s.commander)}</dd><dt>Dome</dt><dd>${esc(E.domeTier(s).name)}</dd><dt>Skin</dt><dd>${esc(skin?.name ?? 'Standard')}</dd>` : `<dt>Garrison</dt><dd>${squadSize(t.garrison)} · ⚔ ${fmtNum(armyPower(t.garrison, { tier: t.garrisonTier, attackPct: 0, defensePct: 0, hpPct: 0 }))}</dd>`}
       ${RESOURCE_IDS.filter((r) => t.income[r]).map((r) => `<dt>${RESOURCES[r].short}</dt><dd>+${fmtNum(t.income[r]!)}/h</dd>`).join('')}</dl>${tv ? veilRivalRow(s, tv.until) : ''}</div>
       ${t.kind === 'home' ? breachHomeCard(s) : ''}${t.kind === 'home' ? veilHomeCard(s) : ''}
       ${t.kind === 'home' ? teleportCard(s, ui.relocating) : ''}
-      ${t.kind === 'home' || t.kind === 'trench' ? '' : `<div class="card mt">${marchComposer(s, ui, { act: 'attacktile', target: t.id, reason: chk.ok ? undefined : chk.reason, charge: A.ASSAULT_CHARGE, travel: travelSeconds(w, t), label: '⚔ Assault' })}</div>`}`;
+      ${htag ? `<p class="tr-acc">${accordChip(s, htag)}</p>` : ''}${rallyBox}
+      ${t.kind === 'home' || t.kind === 'trench' ? '' : `<div class="card mt">${marchComposer(s, ui, { act: 'attacktile', target: t.id, reason: block ?? (chk.ok ? undefined : chk.reason), charge: A.ASSAULT_CHARGE, travel: travelSeconds(w, t), label: '⚔ Assault' })}</div>`}`;
   }
   const close = `<button class="bs-close" data-act="seltile" data-v="" aria-label="Close">✕</button>`;
   const tileAtlas = ui.selectedTile && detail ? `<section class="bsheet map-sheet" aria-label="Target">${close}<div class="bs-body" data-keep="sheet">${detail}</div></section>` : '';
@@ -169,11 +180,11 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
     <section class="bsheet map-sheet" aria-label="${esc(title)}"><header class="bs-head"><div class="bs-title"><h3>${title}</h3><span class="meta">${sub}</span></div><button class="bs-close" data-act="mappanel" data-v="" aria-label="Close">✕</button></header>
     <div class="bs-body" data-keep="sheet">${body}</div></section>`;
   const panels = ui.mapPanel === 'hunts' ? panel('Leviathans & Kraken Rallies', `Hunts cost Searchlight Charge · you have ⚡${Math.floor(s.charge)}`, `<div class="hunt-list">${monsters}</div>`)
-    : ui.mapPanel === 'gather' ? panel('Strata Pockets', 'Ore, Thermal Gas, Alloy and Kelp pockets · one squad per pocket · no Charge', nodeList(s)) : '';
+    : ui.mapPanel === 'gather' ? panel('Strata Pockets', 'Ore, Thermal Gas, Alloy, Isotope and Kelp pockets · one squad per pocket · no Charge', nodeList(s)) : '';
   const unread = unreadReports(s);
   return `<div class="map-screen${storm ? ' storm' : ''}">${sea}${stormGauge(s)}
     <div class="map-float r">
-      <button class="city-btn" data-act="mappanel" data-v="gather" title="Strata Pockets: dredge Ore, Thermal Gas, Alloy and Kelp"><span aria-hidden="true">⛏</span><small>Dredge</small></button>
+      <button class="city-btn" data-act="mappanel" data-v="gather" title="Strata Pockets: dredge Ore, Thermal Gas, Alloy, Isotope and Kelp"><span aria-hidden="true">⛏</span><small>Dredge</small></button>
       <button class="city-btn" data-act="mappanel" data-v="hunts" title="Leviathans & Trench Kraken rallies"><span aria-hidden="true">🐙</span><small>Hunts</small></button>
       <button class="city-btn" data-act="reports" title="Combat reports"><span aria-hidden="true">📜</span><small>Reports</small>${unread ? `<i class="dot">${unread > 9 ? '9+' : unread}</i>` : ''}</button>
       <button class="city-btn" data-act="tab" data-v="raids" title="Raid other commanders"><span aria-hidden="true">🗡</span><small>Raids</small></button>

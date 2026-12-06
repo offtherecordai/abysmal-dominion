@@ -1,0 +1,278 @@
+/**
+ * Covenant territory, on the Covenant screen and on the Trench Map: the Territory tab (Dome Cluster, reserves,
+ * structures, the Leviathan Lure and its Abyssal Hunt, Tactical Pins and the comms feed), Diplomacy & Accords, the
+ * Quartermaster Vault, the cards for a structure / a pin / a picked spot of seabed, and the map layer itself (the lit
+ * grid, acoustic tethers, the 3/4 isometric Bastion, Pylons and Lure, the Trench Behemoth, pins and Accord badges).
+ * Rules live in core/territory.ts and core/accord.ts.
+ */
+import {
+  ACCORDS, ACCORD_BLURB, ACCORD_COLOR, ACCORD_NAME, BEHEMOTH_NAME, CLUSTER, CONTRIBUTIONS_PER_DAY, LURE, PIN_BLURB, PIN_COLOR, PIN_KINDS, PIN_MAX, PIN_NAME,
+  PYLON_MAX, QM_ITEMS, RESERVE_CAP, RESERVE_PACKETS, STRUCTURE_BLURB, STRUCTURE_COST, STRUCTURE_NAME, type Accord, type PinKind, type StructureKind,
+} from '../data/territory';
+import { MATERIALS } from '../data/materials';
+import { SEA_MONSTERS } from '../data/content';
+import * as Ac from '../core/accord';
+import * as Te from '../core/territory';
+import { fromCoord } from '../core/mapgeo';
+import { fmtNum, fmtTime } from '../core/format';
+import type { GameState } from '../core/state';
+import type { TacticalPin, TerrStructure } from '../core/fresh';
+import { marchComposer, type ComposerUi } from './command';
+import { esc, sprite } from './html';
+import { monsterArt } from './art';
+
+export type TerrPlace = StructureKind | `pin:${PinKind}`;
+const OWN = '#2dd4bf';
+const coord = (X: number, Y: number) => `<button type="button" class="coord-link" data-act="gocoord" data-v="${X},${Y}" title="Show (${X}, ${Y}) on the Trench Map">(${X}, ${Y})</button>`;
+const num = (n: number) => fmtNum(Math.floor(n));
+
+// ---------------- Accord badges ----------------
+/** Short badge text for a standing. */
+export const ACCORD_SHORT: Record<Accord, string> = { allied: 'ALLIED', truce: 'TRUCE', neutral: 'NEUTRAL', hostile: 'HOSTILE' };
+/** `acc-<standing>` for nameplates, borders and the hostile hull glow. */
+export const accordClass = (s: GameState, tag: string | null | undefined) => (tag ? ` acc-${Ac.standing(s, tag)}` : '');
+/** The Diplomacy badge under a nameplate: `[TAG]` in the Accord's colour plus its status (nothing for your own Covenant). */
+export function accordChip(s: GameState, tag: string | null | undefined): string {
+  if (!tag) return '';
+  const st = Ac.standing(s, tag);
+  return st === 'own' ? `<i class="acc-chip a-own">[${esc(tag)}] COVENANT</i>` : `<i class="acc-chip a-${st}">[${esc(tag)}] ${ACCORD_SHORT[st]}</i>`;
+}
+
+// ---------------- 3/4 isometric structure art (SVG; painted sprites drop in at map/<kind>.png) ----------------
+export const STRUCTURE_SVG: Record<StructureKind, string> = {
+  bastion: `<svg class="ts-svg k-bastion" viewBox="0 0 160 130" aria-hidden="true">
+    <ellipse class="ts-glow" cx="80" cy="112" rx="74" ry="16"/>
+    <path class="ts-rock" d="M10 108L24 88L52 80H108L136 88L150 108L120 122H40Z"/>
+    <path class="ts-rock2" d="M24 88L52 80H108L136 88L118 96H42Z"/>
+    <path class="ts-wall" d="M34 94V70L80 58L126 70V94L80 106Z"/><path class="ts-wall2" d="M80 58L126 70V94L80 106Z"/>
+    <path class="ts-trim" d="M34 70L80 82L126 70M80 82V106"/>
+    <rect class="ts-win" x="44" y="80" width="6" height="8" rx="2"/><rect class="ts-win" x="58" y="84" width="6" height="8" rx="2"/><rect class="ts-win" x="96" y="84" width="6" height="8" rx="2"/><rect class="ts-win" x="110" y="80" width="6" height="8" rx="2"/>
+    <path class="ts-dome" d="M52 70C52 42 108 42 108 70Z"/><path class="ts-domehi" d="M60 64C62 50 76 46 86 48"/>
+    <path class="ts-spire" d="M38 72L42 30L46 72Z"/><path class="ts-spire" d="M114 72L118 30L122 72Z"/>
+    <circle class="ts-beacon" cx="42" cy="28" r="3.2"/><circle class="ts-beacon" cx="118" cy="28" r="3.2"/>
+    <path class="ts-mast" d="M80 46V16"/><path class="ts-dish" d="M68 22Q80 12 92 22"/><circle class="ts-beacon b2" cx="80" cy="14" r="3.6"/>
+    <path class="ts-gate" d="M72 106V92Q80 86 88 92V106Z"/></svg>`,
+  pylon: `<svg class="ts-svg k-pylon" viewBox="0 0 80 130" aria-hidden="true">
+    <ellipse class="ts-glow" cx="40" cy="118" rx="34" ry="9"/>
+    <path class="ts-rock" d="M10 116L18 104L32 100H50L62 104L70 116L56 124H24Z"/>
+    <path class="ts-wall" d="M30 106L36 22H44L50 106Z"/><path class="ts-wall2" d="M40 22H44L50 106H40Z"/>
+    <path class="ts-trim" d="M32 84H48M33 62H47M35 42H45"/>
+    <ellipse class="ts-ring r1" cx="40" cy="62" rx="18" ry="5"/><ellipse class="ts-ring r2" cx="40" cy="42" rx="14" ry="4"/>
+    <path class="ts-spire" d="M36 22L40 6L44 22Z"/><circle class="ts-beacon b2" cx="40" cy="8" r="3.4"/></svg>`,
+  lure: `<svg class="ts-svg k-lure" viewBox="0 0 120 130" aria-hidden="true">
+    <ellipse class="ts-glow" cx="60" cy="116" rx="54" ry="12"/>
+    <path class="ts-rock" d="M8 114L20 98L44 92H76L100 98L112 114L88 124H32Z"/>
+    <path class="ts-vent" d="M26 104l4-10h6l3 10M84 104l4-10h6l3 10"/><path class="ts-heat" d="M33 92c-4-6 4-8 0-14M91 92c-4-6 4-8 0-14"/>
+    <path class="ts-wall" d="M44 104L52 52H68L76 104Z"/><path class="ts-wall2" d="M60 52H68L76 104H60Z"/>
+    <path class="ts-trim" d="M47 86H73M49 70H71"/>
+    <path class="ts-stalk" d="M60 52C60 30 74 20 90 22"/>
+    <circle class="ts-bulb" cx="92" cy="24" r="9"/><circle class="ts-bulbcore" cx="92" cy="24" r="4"/></svg>`,
+};
+export const structureArt = (kind: StructureKind) => STRUCTURE_SVG[kind];
+const STRUCT_W: Record<StructureKind, number> = { bastion: 190, pylon: 64, lure: 116 };
+
+// ---------------- Map layer ----------------
+/** The lit grid: each Bastion / Pylon circle with its glowing perimeter (only the outer edge of the union shows), and acoustic tethers. */
+export function territorySvg(s: GameState, size: number): string {
+  const rs = Ac.reaches(s);
+  if (!rs.length) return '';
+  const u = (n: number) => n * 10; // map coordinate → world units
+  const circles = rs.map((c, i) => ({ i, x: fromCoord(c.X, c.Y).x, y: fromCoord(c.X, c.Y).y, r: u(c.r), s: c.s }));
+  const masks = circles.map((c) => `<mask id="trm${c.i}"><rect width="${size}" height="${size}" fill="#fff"/>${circles.filter((o) => o !== c).map((o) => `<circle cx="${o.x.toFixed(0)}" cy="${o.y.toFixed(0)}" r="${(o.r - 2).toFixed(0)}" fill="#000"/>`).join('')}</mask>`).join('');
+  const fill = circles.map((c) => `<circle cx="${c.x.toFixed(0)}" cy="${c.y.toFixed(0)}" r="${c.r}"/>`).join('');
+  const edge = circles.map((c) => `<circle cx="${c.x.toFixed(0)}" cy="${c.y.toFixed(0)}" r="${c.r}" mask="url(#trm${c.i})"/>`).join('');
+  // Tethers: every Pylon to the nearest structure it chains to (the Bastion, or a Pylon nearer the Bastion); the Lure to its nearest light.
+  const all = Ac.terr(s)?.structures ?? [];
+  const b = all.find((x) => x.kind === 'bastion');
+  const dist = (a: TerrStructure, c: TerrStructure) => Math.hypot(a.X - c.X, a.Y - c.Y);
+  const lines = b ? all.filter((x) => x.kind !== 'bastion').map((x) => {
+    const pool = all.filter((y) => y !== x && y.kind !== 'lure' && (y.kind === 'bastion' || dist(y, b) < dist(x, b)));
+    const to = pool.sort((p, q) => dist(p, x) - dist(q, x))[0];
+    if (!to) return '';
+    const a = fromCoord(x.X, x.Y), c = fromCoord(to.X, to.Y);
+    return `<line class="tt-line${x.kind === 'lure' ? ' lure' : ''}" x1="${a.x.toFixed(0)}" y1="${a.y.toFixed(0)}" x2="${c.x.toFixed(0)}" y2="${c.y.toFixed(0)}"/>`;
+  }).join('') : '';
+  return `<svg class="sea-terr" viewBox="0 0 ${size} ${size}" aria-hidden="true" style="--tc:${OWN}"><defs>${masks}</defs>
+    <g class="tr-fill">${fill}</g><g class="tr-edge">${edge}</g><g class="tr-edge2">${edge}</g><g class="tr-tether">${lines}</g></svg>`;
+}
+
+/** Map objects: the structures (and the Behemoth during a Hunt) and the Tactical Pins, as `{ y, html }` for depth sorting. */
+export function territoryObjs(s: GameState, sel: string | null, at: (x: number, y: number, name: string) => string, info: (grp: 'city' | 'monster' | 'node', sub: string, label: string, lv: number) => string): { y: number; html: string }[] {
+  const t = Ac.terr(s);
+  if (!t) return [];
+  const tag = Ac.ownTag(s), out: { y: number; html: string }[] = [];
+  for (const st of t.structures) {
+    const p = fromCoord(st.X, st.Y), key = `ts:${st.id}`, name = STRUCTURE_NAME[st.kind];
+    const charge = st.kind === 'lure' ? `<span class="ts-charge" style="--p:${Math.floor(t.lure.charge)}%"><i></i><b>${Math.floor(t.lure.charge)}%</b></span>` : '';
+    out.push({ y: p.y, html: `<button class="sea-obj terr k-${st.kind} pinned known${sel === key ? ' sel' : ''}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('city', 'Covenant structure', name, 0)}${at(p.x, p.y, name)}width:${STRUCT_W[st.kind]}px;z-index:${Math.round(p.y)};--tc:${OWN}">
+      <span class="sea-target" aria-hidden="true"></span>${STRUCTURE_SVG[st.kind]}${charge}
+      <span class="sea-pin2 ts-pin" aria-hidden="true"><span class="ts-mini">${STRUCTURE_SVG[st.kind]}</span></span><span class="sea-badge"><b>[${esc(tag)}]</b>${st.kind === 'bastion' ? 'Bastion' : st.kind === 'pylon' ? 'Pylon' : 'Lure'}</span>
+      <span class="sea-tag"><b>[${esc(tag)}]</b>${esc(name)}</span></button>` });
+  }
+  const lure = Ac.lureOf(s), h = Te.huntLive(s);
+  if (lure && h) {
+    const p = fromCoord(lure.X + 7, lure.Y - 3), def = SEA_MONSTERS.find((m) => m.id === 'colossus') ?? SEA_MONSTERS.find((m) => m.rally)!;
+    out.push({ y: p.y, html: `<button class="sea-obj behemoth pinned known${sel === 'ts:hunt' ? ' sel' : ''}" data-act="seltile" data-v="ts:hunt" title="${BEHEMOTH_NAME}" ${info('monster', 'Abyssal Hunt', BEHEMOTH_NAME, 0)}${at(p.x, p.y, BEHEMOTH_NAME)}width:250px;z-index:${Math.round(p.y)}">
+      <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(def))}" alt="" draggable="false">
+      <span class="bh-hull"><i style="width:${((h.hp / h.maxHp) * 100).toFixed(0)}%"></i></span>
+      <span class="sea-pin2" aria-hidden="true"><img src="${sprite(monsterArt(def))}" alt="" draggable="false"></span><span class="sea-badge"><b>HUNT</b><u data-until="${h.endAt}">${fmtTime((h.endAt - s.now) / 1000)}</u></span>
+      <span class="sea-tag"><em>Abyssal Hunt</em>${BEHEMOTH_NAME}</span></button>` });
+  }
+  for (const pn of t.pins) {
+    const p = fromCoord(pn.X, pn.Y), key = `pin:${pn.id}`, name = `${PIN_NAME[pn.kind]}${pn.label ? `: ${pn.label}` : ''}`;
+    out.push({ y: p.y + 1, html: `<button class="sea-obj tpin k-${pn.kind} pinned known${sel === key ? ' sel' : ''}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('city', 'Tactical Pin', name, 0)}${at(p.x, p.y, name)}width:46px;z-index:${Math.round(p.y) + 2};--pc:${PIN_COLOR[pn.kind]}">
+      ${pinGlyph(pn.kind)}<span class="sea-pin2 tp-pin2" aria-hidden="true">${pinGlyph(pn.kind)}</span><span class="sea-badge"><b>${PIN_NAME[pn.kind].split(' ')[0].toUpperCase()}</b>${esc(pn.label)}</span>
+      <span class="sea-tag"><em>${esc(PIN_NAME[pn.kind])}</em>${esc(pn.label || `(${pn.X}, ${pn.Y})`)}</span></button>` });
+  }
+  return out;
+}
+const PIN_ICON: Record<PinKind, string> = {
+  anchor: '<path d="M12 5v14M7 9h10M6 15c1 3 3 4 6 4s5-1 6-4"/><circle cx="12" cy="4" r="1.6"/>',
+  target: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>',
+  defend: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>',
+};
+export const pinGlyph = (k: PinKind) => `<svg class="tp-glyph" viewBox="0 0 32 42" aria-hidden="true"><path class="tp-drop" d="M16 41C10 30 3 24 3 15a13 13 0 0 1 26 0c0 9-7 15-13 26Z"/><g transform="translate(4 3)" class="tp-ico">${PIN_ICON[k]}</g></svg>`;
+
+// ---------------- Cards on the Trench Map ----------------
+/** A structure (or the Behemoth) picked on the map. */
+export function structureCard(s: GameState, key: string, ui: ComposerUi): string {
+  const t = Ac.terr(s);
+  if (!t) return '';
+  if (key === 'ts:hunt') return huntPanel(s, ui, true);
+  const st = t.structures.find((x) => `ts:${x.id}` === key);
+  if (!st) return '<div class="card"><p class="meta">That structure is gone.</p></div>';
+  const officer = Ac.isOfficer(s);
+  const pylons = t.structures.filter((x) => x.kind === 'pylon').length;
+  const extra = st.kind === 'lure' ? lurePanel(s, ui) : st.kind === 'bastion' ? `<p class="meta">${pylons}/${PYLON_MAX} Sonar Pylons chained to it.</p>` : '';
+  return `<div class="card ts-card k-${st.kind}"><div class="ts-head"><span class="ts-thumb">${STRUCTURE_SVG[st.kind]}</span><span class="grow"><h3>${STRUCTURE_NAME[st.kind]}</h3><small>[${esc(Ac.ownTag(s))}] · ${coord(st.X, st.Y)} · raised by ${esc(st.by)}</small></span></div>
+    <p class="meta">${STRUCTURE_BLURB[st.kind]}</p>${extra}
+    ${officer ? `<div class="row-flex mt"><button class="btn sm ghost" data-act="tdismantle" data-v="${esc(st.id)}" ${st.kind === 'bastion' && t.structures.length > 1 ? 'disabled title="Dismantle the Pylons and the Lure first"' : ''}>Dismantle · half back</button></div>` : ''}</div>`;
+}
+export function pinCard(s: GameState, key: string): string {
+  const pn = Ac.terr(s)?.pins.find((p) => `pin:${p.id}` === key);
+  if (!pn) return '<div class="card"><p class="meta">That pin was cleared.</p></div>';
+  return `<div class="card tp-card2 k-${pn.kind}" style="--pc:${PIN_COLOR[pn.kind]}"><div class="ts-head"><span class="tp-big">${pinGlyph(pn.kind)}</span><span class="grow"><h3>${PIN_NAME[pn.kind]}</h3><small>${pn.label ? `${esc(pn.label)} · ` : ''}${coord(pn.X, pn.Y)} · pinned by ${esc(pn.by)}</small></span></div>
+    <p class="meta">${PIN_BLURB[pn.kind]}</p>
+    <div class="row-flex mt">${pn.kind === 'anchor' ? `<button class="btn sm" data-act="seltile" data-v="spot:${pn.X},${pn.Y}">Relocate Home Dome here</button>` : ''}${Ac.isOfficer(s) ? `<button class="btn sm ghost" data-act="pinclear" data-v="${esc(pn.id)}">Remove pin</button>` : ''}</div></div>`;
+}
+/** The Covenant part of a picked spot's card: grid status, and the officer's build and pin buttons. */
+export function spotTerritory(s: GameState, X: number, Y: number, place: TerrPlace | null, label = ''): string {
+  const t = Ac.terr(s);
+  if (!t) return '';
+  const inside = Ac.inTerritory(s, X, Y), officer = Ac.isOfficer(s);
+  const status = Ac.bastionOf(s)
+    ? `<p class="tr-in ${inside ? 'on' : ''}">${inside ? `Inside your Sonar Pylon grid: a Home Dome here forms a <b>Dome Cluster</b> (+${CLUSTER.dredgePct}% dredging, +${CLUSTER.garrisonPct}% garrison speed, +${CLUSTER.defensePct}% dome defense).` : 'Outside your Covenant grid.'}</p>`
+    : '<p class="meta">Your Covenant has no Abyssal Bastion yet.</p>';
+  if (!officer) return `<div class="tr-spot">${status}</div>`;
+  const kinds: StructureKind[] = place && !place.startsWith('pin:') ? [place as StructureKind] : ['bastion', 'pylon', 'lure'];
+  const builds = kinds.map((k) => {
+    const chk = Te.spotCheck(s, k, X, Y, t), c = STRUCTURE_COST[k];
+    const pay = t.reserves.orichalcum >= c.orichalcum && t.reserves.isotope >= c.isotope;
+    const why = !chk.ok ? chk.reason : !pay ? 'The reserves are short' : '';
+    if (!place && !chk.ok && /already has|first|at most/.test(chk.reason ?? '')) return '';
+    return `<button class="btn sm${chk.ok && pay ? ' glow' : ''} tr-build" data-act="tbuild" data-v="${k}" data-x="${X}" data-y="${Y}" ${why ? `disabled title="${esc(why)}"` : ''}><b>${k === 'bastion' ? 'Raise' : 'Place'} ${STRUCTURE_NAME[k]}</b><small>${why ? esc(why) : `${num(c.orichalcum)} Alloy · ${num(c.isotope)} Isotope`}</small></button>`;
+  }).join('');
+  const pinKinds = place?.startsWith('pin:') ? [place.slice(4) as PinKind] : PIN_KINDS;
+  const full = t.pins.length >= PIN_MAX;
+  const pins = pinKinds.map((k) => `<button class="btn sm ghost tr-pinbtn" style="--pc:${PIN_COLOR[k]}" data-act="pindrop" data-v="${k}" data-x="${X}" data-y="${Y}" ${full ? 'disabled' : ''}>${pinGlyph(k)}${PIN_NAME[k]}</button>`).join('');
+  return `<div class="tr-spot">${status}${builds ? `<div class="tr-builds">${builds}</div>` : ''}
+    <div class="tr-pinrow"><span class="meta">Tactical Pin ${t.pins.length}/${PIN_MAX}${full ? ' · remove one first' : ''}</span><input class="txt" data-input="f-pinlabel" maxlength="24" placeholder="Pin label (optional)" value="${esc(label)}"></div><div class="tr-pins">${pins}</div></div>`;
+}
+/** The herald on the map while an officer is placing a structure or a pin. */
+export function placeHerald(place: TerrPlace): string {
+  const what = place.startsWith('pin:') ? PIN_NAME[place.slice(4) as PinKind] : STRUCTURE_NAME[place as StructureKind];
+  return `<div class="tp-herald tr-herald" role="status"><span><b>Place: ${what}</b><small>Tap the seabed to pick the spot, then confirm on the card.</small></span><button class="btn sm ghost" data-act="terrplace" data-v="">Cancel</button></div>`;
+}
+
+// ---------------- Covenant screen: Territory ----------------
+function lurePanel(s: GameState, ui: ComposerUi): string {
+  const t = Ac.terr(s)!, h = t.lure.hunt;
+  if (h && !h.over) return huntPanel(s, ui, false);
+  const have = s.materials?.bioCores ?? 0, left = Te.coresFedLeft(s), full = t.lure.charge >= 100;
+  const feed = (n: number) => `<button class="btn sm" data-act="lurefeed" data-v="${n}" ${!full && left > 0 && have > 0 ? '' : 'disabled'}>Feed ${n}</button>`;
+  const last = h?.over ? `<p class="meta">Last Hunt: the ${BEHEMOTH_NAME} ${h.hp <= 0 ? 'was felled' : `escaped with ${Math.round((h.hp / h.maxHp) * 100)}% hull`}${h.strikes ? `; you struck it ${h.strikes}×` : ''}.</p>` : '';
+  return `<div class="tr-lure"><div class="tr-meter"><span class="grow"><b>Lure charge</b><small>${MATERIALS.bioCores.icon} ${num(have)} Bio-Cores held · ${left}/${LURE.coresPerDay} feedable today · members add ${LURE.membersPerHour}%/h</small></span><b class="tr-pct">${Math.floor(t.lure.charge)}%</b></div>
+    <div class="tr-bar lure"><i style="width:${Math.min(100, t.lure.charge)}%"></i></div>
+    <div class="row-flex">${feed(10)}${feed(50)}${Ac.isOfficer(s) ? `<button class="btn sm${full ? ' glow' : ''}" data-act="huntstart" ${full ? '' : 'disabled'}>Start Abyssal Hunt</button>` : `<span class="meta">${full ? 'Fully charged: leadership can call the Hunt.' : 'Charge it to 100% and leadership calls a 30-minute Hunt.'}</span>`}</div>${last}</div>`;
+}
+function huntPanel(s: GameState, ui: ComposerUi, onMap: boolean): string {
+  const t = Ac.terr(s)!, h = t.lure.hunt, lure = Ac.lureOf(s);
+  if (!h || !lure) return '<div class="card"><p class="meta">No Abyssal Hunt is running.</p></div>';
+  const pct = Math.round((h.hp / h.maxHp) * 100), live = !h.over && s.now < h.endAt;
+  const bound = Te.behemothBound(s);
+  const travel = 20 + Math.hypot(Ac.homeCoord(s).X - lure.X, Ac.homeCoord(s).Y - lure.Y) * 0.5;
+  const body = !live ? `<p class="meta">The Hunt is over: the ${BEHEMOTH_NAME} ${h.hp <= 0 ? 'was felled' : 'escaped'}.</p>`
+    : bound ? `<p class="meta">Your rally is ${s.now < bound.departAt ? `mustering: launch in <b data-until="${bound.departAt}">${fmtTime((bound.departAt - s.now) / 1000)}</b>` : s.now < bound.arriveAt ? `on its way: strikes in <b data-until="${bound.arriveAt}">${fmtTime((bound.arriveAt - s.now) / 1000)}</b>` : 'heading home'}.</p>`
+    : marchComposer(s, ui, { act: 'behemoth', target: lure.id, travel, label: 'Launch Behemoth Rally (5:00 muster)' });
+  const inner = `<div class="tr-hunt"><div class="tr-meter"><span class="grow"><b>${BEHEMOTH_NAME}</b><small>${live ? `Abyssal Hunt ends in <b data-until="${h.endAt}">${fmtTime((h.endAt - s.now) / 1000)}</b>` : 'Hunt over'} · ${h.strikes} strike${h.strikes === 1 ? '' : 's'} by you</small></span><b class="tr-pct">${pct}%</b></div>
+    <div class="tr-bar hunt"><i style="width:${pct}%"></i></div>
+    <p class="meta">Each rally musters 5 minutes with the members, then strikes. Spoils per strike: 1 Veteran BioTag, 3 Rig Plating, 4 Abyssal Pearls. Fell it in time for a chest: 3 Veteran BioTags, 8 Rig Plating, 15 Pearls.</p>${body}</div>`;
+  return onMap ? `<div class="card ts-card k-hunt">${inner}</div>` : inner;
+}
+export function territoryTab(s: GameState, ui: ComposerUi): string {
+  const t = Ac.terr(s);
+  if (!t) return '<p class="meta">Setting up the Covenant\'s territory…</p>';
+  const rank = Ac.covRank(s)!, officer = Ac.isOfficer(s), cluster = Ac.inCluster(s), b = Ac.bastionOf(s);
+  const anchor = t.pins.find((p) => p.kind === 'anchor');
+  const statusCard = `<div class="card tr-status${cluster ? ' on' : ''}"><div class="row"><span class="cv-role r-${rank}">${rank}</span><b class="grow">${cluster ? 'Dome Cluster active' : 'Not in a Dome Cluster'}</b>${officer ? '<span class="tag">Officer</span>' : ''}</div>
+    <p class="meta">${cluster ? `Your Home Dome stands inside the grid: <b>+${CLUSTER.dredgePct}% dredging speed</b>, <b>+${CLUSTER.garrisonPct}% garrison reinforcement speed</b>, <b>+${CLUSTER.defensePct}% Home Dome defense</b>.`
+      : b ? `Relocate your Home Dome inside the Sonar Pylon grid for +${CLUSTER.dredgePct}% dredging speed, +${CLUSTER.garrisonPct}% garrison reinforcement speed and +${CLUSTER.defensePct}% Home Dome defense.` : 'Your Covenant has no Abyssal Bastion yet: officers raise it from the reserves.'}</p>
+    ${!cluster && (anchor || b) ? `<div class="row-flex"><button class="btn sm" data-act="gocoord" data-v="${(anchor ?? b)!.X},${(anchor ?? b)!.Y}">Show the ${anchor ? 'Cluster Anchor' : 'Bastion'}</button><button class="btn sm ghost" data-act="seltile" data-v="spot:${(anchor ?? b)!.X},${(anchor ?? b)!.Y}">Relocate there</button></div>` : ''}
+    ${officer ? '' : `<p class="meta">Building, Accords and pins are for officers (R4 and R5). Earn Honor to rise: R3 at 150, R4 at 600 (you have ${num(s.covenant.honor)}).</p>`}</div>`;
+  const resBar = (k: 'orichalcum' | 'isotope', label: string) => `<div class="tr-res-row"><span class="grow"><b>${label}</b><small>${num(t.reserves[k])} / ${num(RESERVE_CAP[k])}</small></span></div><div class="tr-bar ${k}"><i style="width:${Math.min(100, (t.reserves[k] / RESERVE_CAP[k]) * 100).toFixed(0)}%"></i></div>`;
+  const left = Te.contributionsLeft(s);
+  const packs = RESERVE_PACKETS.map((p) => `<button class="btn sm cv-don" data-act="tcontrib" data-v="${p.id}" ${left > 0 && s.resources[p.res] >= p.amount ? '' : 'disabled'}><span>${num(p.amount)} ${p.res === 'isotope' ? 'ISO' : 'ALLOY'}</span><small>+${p.honor} Honor</small></button>`).join('');
+  const resCard = `<div class="card tr-resv"><h3>Covenant Alloy & Isotope Reserves</h3>${resBar('orichalcum', 'Abyssal Alloy')}${resBar('isotope', 'Abyssal Isotope')}
+    <p class="meta">Members pour stores in every hour. Isotope comes only from Isotope Strata Pockets. ${left}/${CONTRIBUTIONS_PER_DAY} contributions left today.</p><div class="cv-packs">${packs}</div></div>`;
+  const row = (kind: StructureKind, list: TerrStructure[], cap: number) => {
+    const c = STRUCTURE_COST[kind], can = officer && list.length < cap && (kind === 'bastion' || !!b);
+    return `<div class="tr-srow"><span class="ts-thumb sm">${STRUCTURE_SVG[kind]}</span><span class="grow"><b>${STRUCTURE_NAME[kind]}${kind === 'pylon' ? ` <small>${list.length}/${PYLON_MAX}</small>` : ''}</b><small>${list.length ? list.map((x) => coord(x.X, x.Y)).join(' ') : kind === 'bastion' ? 'Not raised' : 'None yet'}</small><small class="tr-cost">${num(c.orichalcum)} Alloy · ${num(c.isotope)} Isotope</small></span>
+      ${can ? `<button class="btn sm" data-act="terrplace" data-v="${kind}">${kind === 'bastion' ? 'Raise' : 'Place'}</button>` : ''}</div>`;
+  };
+  const by = (k: StructureKind) => t.structures.filter((x) => x.kind === k);
+  const structCard = `<div class="card tr-structs"><h3>Structures</h3>${row('bastion', by('bastion'), 1)}${row('pylon', by('pylon'), PYLON_MAX)}${row('lure', by('lure'), 1)}
+    <p class="meta">Pylons must stand within reach of the Bastion or another Pylon; the Lure inside the grid. Officers pick the spot on the Trench Map.</p></div>`;
+  const lureCard = Ac.lureOf(s) ? `<div class="card"><h3>Leviathan Lure</h3>${lurePanel(s, ui)}</div>` : '';
+  return `<div class="tr-wrap">${statusCard}${lureCard}${resCard}${structCard}${pinsCard(s)}</div>`;
+}
+/** Tactical Pins and the comms feed: every pin as a dispatch, with its coordinates as a button that pans the map. */
+function pinsCard(s: GameState): string {
+  const t = Ac.terr(s)!, officer = Ac.isOfficer(s);
+  const list = [...t.pins].sort((a, b) => b.at - a.at);
+  const msg = (p: TacticalPin) => `<div class="chat-msg tr-msg" style="--pc:${PIN_COLOR[p.kind]}"><div class="chat-head"><b>${esc(p.by)}</b><span class="meta">${p.at > s.now - 60_000 ? 'just now' : `${fmtTime((s.now - p.at) / 1000)} ago`}</span></div>
+    <div class="tr-mline">${pinGlyph(p.kind)}<span class="grow"><b>${PIN_NAME[p.kind]}</b>${p.label ? ` · ${esc(p.label)}` : ''}</span><button class="btn sm" data-act="gocoord" data-v="${p.X},${p.Y}">${p.X}, ${p.Y}</button>${officer ? `<button class="btn sm ghost" data-act="pinclear" data-v="${esc(p.id)}" aria-label="Remove pin">✕</button>` : ''}</div></div>`;
+  const drop = officer ? `<div class="row-flex tr-drop">${PIN_KINDS.map((k) => `<button class="btn sm ghost tr-pinbtn" style="--pc:${PIN_COLOR[k]}" data-act="terrplace" data-v="pin:${k}" ${t.pins.length >= PIN_MAX ? 'disabled' : ''}>${pinGlyph(k)}${PIN_NAME[k]}</button>`).join('')}</div>` : '';
+  return `<div class="card tr-comms"><h3>Tactical Pins <small>${t.pins.length}/${PIN_MAX}</small></h3><p class="meta">Covenant comms: officers' pins show on every member's Trench Map and Radar. Tap the coordinates to fly there.</p>
+    <div class="chat tr-feed">${list.map(msg).join('') || '<p class="meta">No pins dropped.</p>'}</div>${drop}</div>`;
+}
+
+// ---------------- Covenant screen: Diplomacy & Accords ----------------
+export function accordsTab(s: GameState): string {
+  const officer = Ac.isOfficer(s);
+  const legend = ACCORDS.map((a) => `<div class="ac-leg a-${a}"><i class="acc-chip a-${a}">${ACCORD_SHORT[a]}</i><small>${ACCORD_BLURB[a]}</small></div>`).join('');
+  const rows = Ac.knownCovenants(s).map((c) => {
+    const cur = Ac.accordOf(s, c.tag);
+    const seg = officer ? `<div class="ac-seg">${ACCORDS.map((a) => `<button class="a-${a}${cur === a ? ' on' : ''}" data-act="accord" data-v="${esc(c.tag)}" data-p="${a}" aria-pressed="${cur === a}">${ACCORD_SHORT[a]}</button>`).join('')}</div>` : `<i class="acc-chip a-${cur}">${ACCORD_SHORT[cur]}</i>`;
+    return `<div class="ac-row a-${cur}" style="--ac:${ACCORD_COLOR[cur]}"><span class="cv-badge sm" style="--cc:${c.color}">${esc(c.tag)}</span><span class="grow"><b>${esc(c.name)}</b><small>${ACCORD_NAME[cur]}</small></span>${seg}</div>`;
+  }).join('');
+  return `<div class="ac-wrap"><p class="sub">${officer ? 'Tag every Covenant on the server. Your Accords colour their nameplates and borders on the Trench Map for every member.' : 'Your Covenant\'s Accords, set by its officers (R4 and R5).'}</p>
+    <div class="ac-list">${rows}</div><div class="ac-legend">${legend}</div></div>`;
+}
+
+// ---------------- Covenant screen: Quartermaster Vault ----------------
+export function vaultTab(s: GameState): string {
+  const merit = Te.meritLeft(s);
+  const items = QM_ITEMS.map((it) => {
+    const n = Te.boughtToday(s, it.id), sold = n >= it.perDay;
+    return `<div class="qm-item${sold ? ' sold' : ''}"><b>${esc(it.name)}</b><small>${n}/${it.perDay} today</small><button class="btn sm" data-act="qmbuy" data-v="${it.id}" ${!sold && merit >= it.honor ? '' : 'disabled'}>${num(it.honor)} Honor</button></div>`;
+  }).join('');
+  return `<div class="qm-wrap"><div class="card qm-head"><b>Quartermaster Vault</b><span class="grow"></span><span class="qm-bal">${num(merit)} Honor to spend</span></div>
+    <p class="meta">Your personal merit shop. Earn Honor by assisting, donating to the Hullworks, contributing to the reserves and feeding the Leviathan Lure.</p><div class="qm-grid">${items}</div></div>`;
+}
+
+/** Truce / NAP: the warning before your fleet sails on a Covenant you hold a non-aggression pact with. */
+export function truceModal(tag: string): string {
+  return `<div class="bulkhead tr-truce"><div class="tr-truce-emblem" aria-hidden="true"><i class="acc-chip a-truce">TRUCE</i></div><h2>Break the Truce with [${esc(tag)}]?</h2>
+    <p>Your Covenant holds a Truce / NAP with [${esc(tag)}]. Attacking them breaks the spirit of the pact and may draw their whole Covenant on you.</p>
+    <div class="gv-btns"><button class="btn ghost" data-act="closemodal">CANCEL</button><button class="btn tr-break" data-act="truceproceed">ATTACK ANYWAY</button></div></div>`;
+}

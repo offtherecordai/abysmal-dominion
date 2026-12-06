@@ -1,4 +1,8 @@
 import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
+import { accordChip, accordClass, pinGlyph, structureArt, territoryObjs, territorySvg } from './territory';
+import { spotCheck } from '../core/territory';
+import { ownerTag as pactTag, ownTag, terr } from '../core/accord';
+import { PIN_NAME } from '../data/territory';
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
 import type { GameState, March } from '../core/state';
 import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '../core/economy';
@@ -168,13 +172,14 @@ const scanAlpha = (now: number) => Math.max(0, Math.min(1, (beam.until - now) / 
 // listed in the RADAR drawer until it is defeated, drained, gone from the map, its CONTACT_TTL runs out, or the
 // player clears the list. Kept per save in localStorage, so a reload or a re-render never drops it.
 type RGroup = 'city' | 'monster' | 'node';
+type RFilter = RGroup | 'all' | 'pin';
 interface RadarHit { key: string; grp: RGroup; sub: string; name: string; lv: number; icon: string; x: number; y: number }
 export const CONTACT_TTL = 60 * 60_000;
 interface Contact { key: string; at: number; until: number }
 const contacts = { id: '', map: new Map<string, Contact>() };
 /** `open`: the drawer is showing. `fresh`: contacts added since the drawer was last opened (the button's pulse). */
-const radar = { hits: [] as RadarHit[], open: false, fresh: 0, filter: 'all' as 'all' | RGroup };
-const GROUPS: [RGroup | 'all', string][] = [['all', 'All'], ['monster', 'Monsters'], ['node', 'Pockets']];
+const radar = { hits: [] as RadarHit[], open: false, fresh: 0, filter: 'all' as RFilter };
+const GROUPS: [RFilter, string][] = [['all', 'All'], ['monster', 'Monsters'], ['node', 'Pockets'], ['pin', 'Pins']];
 let homeAt = { x: 0, y: 0 };
 let selKey: string | null = null;
 /** Sailing distance from your Home Dome, as shown on badges and in the radar list. */
@@ -255,9 +260,17 @@ function rewardBits(key: string): string[] {
 const radarButton = () => `<button class="sea-rbtn${radar.open ? ' on' : ''}${radar.fresh ? ' fresh' : ''}" data-radar="toggle" aria-expanded="${radar.open}" title="Radar Contacts: every target your Searchlight found"><span class="rl-ping" aria-hidden="true"></span><b>Radar</b><em>${radar.hits.length}</em></button>`;
 function radarHtml(): string {
   if (!radar.open) return '';
-  const count = (g: RGroup | 'all') => (g === 'all' ? radar.hits.length : radar.hits.filter((h) => h.grp === g).length);
+  // The Covenant's Tactical Pins ride the drawer too (their own tab, and first under All).
+  const st = getState?.(), pins = st ? [...(terr(st)?.pins ?? [])].sort((a, b) => b.at - a.at) : [];
+  const count = (g: RFilter) => (g === 'all' ? radar.hits.length + pins.length : g === 'pin' ? pins.length : radar.hits.filter((h) => h.grp === g).length);
+  const pinRows = radar.filter === 'all' || radar.filter === 'pin' ? pins.map((p) => {
+    const w = fromCoord(p.X, p.Y), key = `pin:${p.id}`;
+    return `<div class="rl-item g-pin k-${p.kind}${key === selKey ? ' sel' : ''}"><span class="rl-ico" aria-hidden="true">${pinGlyph(p.kind)}</span>
+      <span class="rl-txt"><small>Tactical Pin · ${esc(p.by)}</small><b>${PIN_NAME[p.kind]}${p.label ? `: ${esc(p.label)}` : ''}</b><span>(${p.X}, ${p.Y}) · ${meters(w.x, w.y)} ${bearing(w.x, w.y)} of Home Dome</span></span>
+      <span class="rl-acts"><button class="rl-btn" data-radar="locate" data-v="${key}" data-rx="${w.x.toFixed(0)}" data-ry="${w.y.toFixed(0)}">Locate</button><button class="rl-btn go" data-radar="launch" data-act="seltile" data-v="${key}" data-rx="${w.x.toFixed(0)}" data-ry="${w.y.toFixed(0)}">Open</button></span></div>`;
+  }).join('') : '';
   const tabs = GROUPS.map(([g, label]) => `<button class="rl-chip${radar.filter === g ? ' on' : ''}" data-radar="filter" data-v="${g}" aria-pressed="${radar.filter === g}"><small>${label}</small><b>${count(g)}</b></button>`).join('');
-  const rows = radar.hits.filter((h) => radar.filter === 'all' || h.grp === radar.filter).map((h) => {
+  const rows = pinRows + radar.hits.filter((h) => radar.filter === 'all' || h.grp === radar.filter).map((h) => {
     const c = toCoord(h.x, h.y), bits = rewardBits(h.key).slice(0, 4);
     const name = h.lv && !/^Lv /.test(h.name) ? `Lv. ${h.lv} ${h.name}` : h.name;
     return `<div class="rl-item g-${h.grp}${h.key === selKey ? ' sel' : ''}">
@@ -265,7 +278,7 @@ function radarHtml(): string {
       <span class="rl-txt"><small>${esc(h.sub)}</small><b>${esc(name)}</b><span>(${c.X}, ${c.Y}) · ${meters(h.x, h.y)} ${bearing(h.x, h.y)} of Home Dome</span>${bits.length ? `<span class="rl-loot">${bits.map((t) => `<i>${esc(t)}</i>`).join('')}</span>` : ''}</span>
       <span class="rl-acts"><button class="rl-btn" data-radar="locate" data-v="${esc(h.key)}" data-rx="${h.x.toFixed(0)}" data-ry="${h.y.toFixed(0)}">Locate</button><button class="rl-btn go" data-radar="launch" data-act="seltile" data-v="${esc(h.key)}" data-rx="${h.x.toFixed(0)}" data-ry="${h.y.toFixed(0)}">Launch Sub</button></span></div>`;
   }).join('');
-  const empty = radar.hits.length ? 'No contacts of this kind yet.' : `No contacts yet. Use <b>Scan</b> (${SCAN_COST}) or <b>Sweep</b> (${SWEEP_COST}) to find Sea Monsters, Leviathans and Strata Pockets: whatever they reach stays on the map.`;
+  const empty = radar.filter === 'pin' ? 'No Tactical Pins: Covenant officers drop them on the Trench Map.' : radar.hits.length ? 'No contacts of this kind yet.' : `No contacts yet. Use <b>Scan</b> (${SCAN_COST}) or <b>Sweep</b> (${SWEEP_COST}) to find Sea Monsters, Leviathans and Strata Pockets: whatever they reach stays on the map.`;
   return `<aside class="rl open" aria-label="Radar Contacts">
     <header class="rl-head"><span class="rl-ping" aria-hidden="true"></span><b>Radar Contacts</b><em>${radar.hits.length}</em>${radar.hits.length ? '<button class="rl-clear" data-radar="clear" title="Clear the list: contacts drop back into the dark">Clear</button>' : ''}<button class="rl-x" data-radar="toggle" aria-label="Close Radar Contacts">✕</button></header>
     <div class="rl-body"><div class="rl-chips" role="tablist">${tabs}</div><div class="rl-list">${rows || `<p class="rl-empty">${empty}</p>`}</div>
@@ -1257,8 +1270,8 @@ function crewHtml(s: GameState, n: ResourceNode, p: { x: number; y: number }, ho
   return {
     side,
     tether: `<line class="s-${side}" x1="${p.x.toFixed(0)}" y1="${p.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}"/>`,
-    html: `<div class="sea-crew s-${side}" data-v="node:${esc(n.id)}" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;z-index:${Math.round(b.y) + 1}"><i class="crew-ring" aria-hidden="true"></i>${sub}
-      <span class="crew-plate"><b>${tag ? `[${esc(tag)}] ` : ''}${esc(name)}</b>${cargo}</span></div>`,
+    html: `<div class="sea-crew s-${side}${accordClass(s, tag)}" data-v="node:${esc(n.id)}" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;z-index:${Math.round(b.y) + 1}"><i class="crew-ring" aria-hidden="true"></i>${sub}
+      <span class="crew-plate"><b>${tag ? `[${esc(tag)}] ` : ''}${esc(name)}</b>${cargo}${tag ? accordChip(s, tag) : ''}</span></div>`,
   };
 }
 
@@ -1380,6 +1393,7 @@ function placeDeadZone(size: number) {
 
 // ---------------- HTML ----------------
 export interface SeaMapOpts { selectedTile: string | null; homeColor: string; ownerColor: (owner: string) => string | undefined; ownerTag: (owner: string) => string; intelAlerts?: number; /** Relocation preview mode (Exact Teleport). */ relocating?: boolean;
+  /** An officer is placing a Covenant structure: the footprint follows its rules, and shows a ghost of it. */ place?: 'bastion' | 'pylon' | 'lure' | null;
   /** An Abyssal Pressure Storm is overhead: darker current sweeps and sonar static over the map (under the controls). */ storm?: boolean;
   /** Selection-only render: the world layer comes back holding just the selection (the picked target's stub and the spot marker), for a caller that keeps the mounted world and only needs what is round it. */ soft?: boolean }
 /** Relocation preview mode: taps on anything on the map place the dome footprint there. */
@@ -1480,9 +1494,11 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const badge = tv ? `${badge3}<i class="pin-veil">${veilIcon()}<u data-veil="${tv.until}">${veilClock(tv.until - s.now)}</u></i>` : badge2;
     // A burning dome is drawn beneath every other object, so its jets pass behind neighbours and never over their badges.
     const z = tb ? 1 : Math.round(p.y);
-    return { y: p.y, html: `<button class="sea-obj ${t.kind}${pinned ? ' pinned' : ''}${lord ? ' lord' : ''}${sg.level ? ` sieged sg-l${sg.level}` : ''}${tv ? ' veiled' : ''}${tb ? ` burning${breachSwapped() ? ' swapped' : ''}` : ''}${rogue ? ' rogue' : ''}${home && skin.map ? ` skin-${skin.id}` : ''}${o.selectedTile === t.id ? ' sel' : ''}${t.kind === 'home' ? ' known' : known(p.x, p.y)}${loc(t.id)}" data-act="${tb ? 'breach' : 'seltile'}" data-v="${t.id}" title="${esc(tname)}${tb ? ' · Thermal Breach' : ''}${tv ? ' · Ghost Veil' : ''}" ${info(grp, sub, `${label ? `${label} ` : ''}${tname}`, t.level)}${at(p.x, p.y, name)}width:${width.toFixed(0)}px;z-index:${z}${oc ? `;--oc:${oc}` : ''}">
+    // Diplomacy: the holder's Covenant tag and your Accord with it, under the nameplate (crimson hull glow for Hostile).
+    const atag = home ? ownTag(s) : t.owner !== 'neutral' && t.owner !== 'player' ? pactTag(s, t.owner) : t.owner === 'player' ? ownTag(s) : '';
+    return { y: p.y, html: `<button class="sea-obj ${t.kind}${accordClass(s, atag)}${pinned ? ' pinned' : ''}${lord ? ' lord' : ''}${sg.level ? ` sieged sg-l${sg.level}` : ''}${tv ? ' veiled' : ''}${tb ? ` burning${breachSwapped() ? ' swapped' : ''}` : ''}${rogue ? ' rogue' : ''}${home && skin.map ? ` skin-${skin.id}` : ''}${o.selectedTile === t.id ? ' sel' : ''}${t.kind === 'home' ? ' known' : known(p.x, p.y)}${loc(t.id)}" data-act="${tb ? 'breach' : 'seltile'}" data-v="${t.id}" title="${esc(tname)}${tb ? ' · Thermal Breach' : ''}${tv ? ' · Ghost Veil' : ''}" ${info(grp, sub, `${label ? `${label} ` : ''}${tname}`, t.level)}${at(p.x, p.y, name)}width:${width.toFixed(0)}px;z-index:${z}${oc ? `;--oc:${oc}` : ''}">
       <span class="sea-ring${oc ? ' owned' : ''}"></span><span class="sea-target" aria-hidden="true"></span>${gv?.back ?? ''}<img src="${sprite(art.key)}" alt="" draggable="false"${home && skin.map ? ` style="${skinTint(skin)}"` : ''}>${home && !tb ? skinCrest(skin) : ''}${gv?.front ?? ''}${tb ? breachArt() : thermalBreach(sg.level, 'sea-tb')}${sgTag}${gvTag}${lordChip}${rogue ? predChip(home ? Wd.PREDATOR_TITLE : 'Rogue') : ''}${pinned ? pin(sprite(art.key), p.x, p.y, badge) : ''}
-      ${home ? `<span class="sea-tag ${np.cls}" style="${np.style}">${np.crest}${label ? `<b>${esc(label)}</b>` : ''}${esc(myName)}</span>` : `<span class="sea-tag">${label ? `<b>${esc(label)}</b>` : ''}${t.level ? `<em>Lv ${t.level}</em>` : ''}${esc(t.name)}</span>`}${tb ? breachPlate(s, tb) : ''}</button>` };
+      ${home ? `<span class="sea-tag ${np.cls}" style="${np.style}">${np.crest}${label ? `<b>${esc(label)}</b>` : ''}${esc(myName)}</span>` : `<span class="sea-tag">${label ? `<b>${esc(label)}</b>` : ''}${t.level ? `<em>Lv ${t.level}</em>` : ''}${esc(t.name)}</span>`}${atag ? accordChip(s, atag) : ''}${tb ? breachPlate(s, tb) : ''}</button>` };
   });
   const monsters = [...monsterSpawns(s), ...engagedMonsters(s)].map((b) => {
     const width = monsterWidth(b.def);
@@ -1520,18 +1536,18 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const name = `[${d.tag}] ${d.name}`;
     const chip = guarded ? `<span class="sea-guard" title="Guarded / Reinforced">${guardIcon}<b>Guarded</b></span>` : !small ? predChip(flagged ? Wd.PREDATOR_TITLE : 'Raider') : '';
     const badge = `<b>[${esc(d.tag)}]</b>${small ? 'Ally' : 'Raider'}${guarded ? `<i class="pin-guard">${guardIcon}Guarded</i>` : flagged ? predPin : ''}`;
-    return { y: p.y, html: `<button class="sea-obj wdome ${d.role} pinned known${guarded ? ' guarded' : ''}${small ? '' : ' rogue'}${flagged ? ' flagged' : ''}${o.selectedTile === key ? ' sel' : ''}${loc(key)}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('city', small ? 'Allied Dome' : flagged ? Wd.PREDATOR_TITLE : 'Raider', name, 0)}${at(p.x, p.y, name)}width:${small ? 104 : 150}px;z-index:${Math.round(p.y)}">
+    return { y: p.y, html: `<button class="sea-obj wdome ${d.role}${accordClass(s, d.tag)} pinned known${guarded ? ' guarded' : ''}${small ? '' : ' rogue'}${flagged ? ' flagged' : ''}${o.selectedTile === key ? ' sel' : ''}${loc(key)}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('city', small ? 'Allied Dome' : flagged ? Wd.PREDATOR_TITLE : 'Raider', name, 0)}${at(p.x, p.y, name)}width:${small ? 104 : 150}px;z-index:${Math.round(p.y)}">
       <span class="sea-ring owned"></span><span class="sea-target" aria-hidden="true"></span>${guarded ? '<span class="wd-shield" aria-hidden="true"></span>' : ''}<img src="${sprite(artKey)}" alt="" draggable="false">${chip}${pin(sprite(artKey), p.x, p.y, badge)}
-      <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span></button>` };
+      <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span>${accordChip(s, d.tag)}</button>` };
   });
   // Other commanders' domes in this sector (online): the server publishes them, and moves them when they teleport.
   const sector = (s.sector?.domes ?? []).map((d) => {
     const p = fromCoord(d.X, d.Y), key = `rd:${d.id}`, name = `${d.tag ? `[${d.tag}] ` : ''}${d.name}`;
-    return { y: p.y, html: `<button class="sea-obj rdome pinned known${o.selectedTile === key ? ' sel' : ''}" data-act="seltile" data-v="${esc(key)}" title="${esc(name)}" ${info('city', 'Commander', name, 0)}${at(p.x, p.y, name)}width:${ART.home!.w * 0.86}px;z-index:${Math.round(p.y)}">
+    return { y: p.y, html: `<button class="sea-obj rdome${accordClass(s, d.tag)} pinned known${o.selectedTile === key ? ' sel' : ''}" data-act="seltile" data-v="${esc(key)}" title="${esc(name)}" ${info('city', 'Commander', name, 0)}${at(p.x, p.y, name)}width:${ART.home!.w * 0.86}px;z-index:${Math.round(p.y)}">
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(ART.home!.key)}" alt="" draggable="false">${pin(sprite(ART.home!.key), p.x, p.y, `${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}`)}
-      <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span></button>` };
+      <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span>${accordChip(s, d.tag)}</button>` };
   });
-  return [...locations, ...monsters, ...intel, ...nodes, ...wardens, ...sector].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
+  return [...locations, ...monsters, ...intel, ...nodes, ...wardens, ...sector, ...territoryObjs(s, o.selectedTile, at, info)].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
   })();
 
   // Covenant domes that have teleported onto the Dead Zone to stage for the battle.
@@ -1542,8 +1558,9 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   // The placement footprint: cyan where a dome fits, red (with the reason) where it does not. In relocation
   // preview mode a ghost of your dome stands on it.
   placing = !!o.relocating;
-  const selPin = spot ? (() => { const p = fromCoord(spot.X, spot.Y), ok = landingCheck(s, spot.X, spot.Y);
-    return `<div class="sea-spot ${ok.ok ? 'clear' : 'blocked'}${placing ? ' placing' : ''}" style="left:${p.x}px;top:${p.y}px" role="status"><i></i>${placing ? `<img class="ss-ghost" src="${sprite(ART.home!.key)}" alt="" draggable="false">` : ''}<b>(${spot.X}, ${spot.Y})</b>${ok.ok ? '' : `<em class="ss-why">${esc(ok.reason ?? 'Blocked')}</em>`}</div>`; })() : '';
+  const selPin = spot ? (() => { const p = fromCoord(spot.X, spot.Y), ok = o.place ? spotCheck(s, o.place, spot.X, spot.Y) : landingCheck(s, spot.X, spot.Y);
+    const ghost = o.place ? `<span class="ss-ghost ts-ghost k-${o.place}">${structureArt(o.place)}</span>` : placing ? `<img class="ss-ghost" src="${sprite(ART.home!.key)}" alt="" draggable="false">` : '';
+    return `<div class="sea-spot ${ok.ok ? 'clear' : 'blocked'}${placing ? ' placing' : ''}" style="left:${p.x}px;top:${p.y}px" role="status"><i></i>${ghost}<b>(${spot.X}, ${spot.Y})</b>${ok.ok ? '' : `<em class="ss-why">${esc(ok.reason ?? 'Blocked')}</em>`}</div>`; })() : '';
 
   const plans = o.soft ? [] : s.marches.map((m) => subPlan(s, m, s.now));
   // Dredging deployments run on cyan / teal dashes; combat marches on red ones.
@@ -1554,7 +1571,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   if (subPop && !popMarch) subPop = null;
 
 
-  const worldHtml = () => `${staged}${selPin}${pingHtml()}${objects}
+  const worldHtml = () => `${territorySvg(s, size)}${staged}${selPin}${pingHtml()}${objects}
       ${crews.length ? `<svg class="sea-tethers" viewBox="0 0 ${size} ${size}" aria-hidden="true">${crews.map((c) => c.tether).join('')}</svg>${crews.map((c) => c.html).join('')}` : ''}
       ${ringsSvg(size)}
       ${routes ? `<svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}</svg>` : ''}
@@ -1811,7 +1828,7 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
       }
       e.stopPropagation();
       if (a === 'toggle') { radar.open = !radar.open; if (radar.open) radar.fresh = 0; }
-      else if (a === 'filter') radar.filter = (rb.dataset.v as RGroup | 'all') ?? 'all';
+      else if (a === 'filter') radar.filter = (rb.dataset.v as RFilter) ?? 'all';
       else if (a === 'clear') { contacts.map.clear(); saveContacts(); objs.forEach(syncObj); }
       else if (a === 'locate') { radar.open = false; locateContact(rb.dataset.v!, Number(rb.dataset.rx), Number(rb.dataset.ry)); }
       syncRadar(vp);

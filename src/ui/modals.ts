@@ -1,4 +1,5 @@
 /** Every pop-up: picks the body for the open modal and wraps it in the shared frame. */
+import { truceModal } from './territory';
 import { isNativeApp } from '../platform/native';
 /** Must match the server's DELETE_CONFIRM (server/src/social.ts). */
 export const DELETE_WORD = 'DELETE';
@@ -96,6 +97,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'veil') body = veilModal(s, store);
   else if (m.kind === 'veilconfirm') body = veilOverwriteModal(s, m.tier);
   else if (m.kind === 'veilshatter') body = veilShatterModal();
+  else if (m.kind === 'truceconfirm') body = truceModal(m.tag);
   else if (m.kind === 'breach') body = breachModal(s);
   else if (m.kind === 'breachnotice') body = breachNoticeModal(s);
   else if (m.kind === 'profile') body = profileModal(s, ui);
