@@ -1,3 +1,4 @@
+import { ops } from './ops/state';
 import { grantVeil, tierForHours } from './veil';
 import { HERO_BY_ID } from '../data/heroes';
 import { TROOP_CLASSES } from '../data/troops';
@@ -62,6 +63,8 @@ export function applyGrant(state: GameState, g: Grant) {
     case 'teleport': state.teleports ??= { random: 0, exact: 0 }; state.teleports[g.kind] = Math.min(9999, (state.teleports[g.kind] ?? 0) + Math.max(0, Math.floor(g.amount))); break;
     // Legacy grant (saved offers, old live-ops mail): hours of protection become the matching Ghost Veil item.
     case 'shield': grantVeil(state, tierForHours(g.hours), 1); break;
+    case 'pearls': { const o = ops(state); o.dive.pearls += Math.max(0, Math.floor(g.amount)); break; }
+    case 'frame': { const b = (state.badges ??= { owned: ['steel', 'cobalt'], equipped: 'steel' }); if (!b.owned.includes(g.id)) b.owned.push(g.id); break; }
     case 'material': { const n = Math.max(0, Math.floor(g.amount)); state.materials ??= {}; state.materials[g.id] = (state.materials[g.id] ?? 0) + n; break; }
     case 'skin': if (!state.skins.owned.includes(g.skinId)) state.skins.owned.push(g.skinId); break;
   }

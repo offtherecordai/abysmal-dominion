@@ -48,6 +48,8 @@ export function grantValue(g: Grant): number {
     case 'teleport': return (g.kind === 'exact' ? 1500 : 200) * g.amount;
     case 'shield': return VEILS[tierForHours(g.hours)].value;
     case 'material': return g.amount * MATERIAL_VALUE[g.id];
+    case 'pearls': return g.amount * 3;
+    case 'frame': return 1500;
   }
 }
 

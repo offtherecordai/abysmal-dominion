@@ -35,6 +35,9 @@ export type Grant =
   | { type: 'skin'; skinId: string }
   /** Crafting materials (data/materials.ts): Rig Plating, Isotope Slivers, Transit Vouchers and the rest. */
   | { type: 'material'; id: MaterialId; amount: number }
+  /** Abyssal Pearls (the Deep-Core Dive's currency) and an exclusive nameplate frame (data/cosmetics.ts). */
+  | { type: 'pearls'; amount: number }
+  | { type: 'frame'; id: string }
   /** Ghost Veil consumables for the inventory (core/veil.ts). */
   | { type: 'veil'; tier: VeilTier; amount: number }
   /** Dome teleport items (core/citadel.ts). */

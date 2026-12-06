@@ -20,6 +20,7 @@ import { CRUCIBLE_BOARD, publishOps, settleTrialPayouts } from './ops';
 import { RETIRED_BOARDS } from './retired';
 import { publishFreighter } from './freighter';
 import { syncSurge } from './surge';
+import { publishDirective, settleDirective } from './directive';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
@@ -84,6 +85,7 @@ function publishScores(nk: nkruntime.Nakama, userId: string, s: GameState, logge
   } catch (e) { logger?.warn('leaderboard write failed: %v', String(e)); }
   publishOps(nk, userId, s, logger);
   publishFreighter(nk, userId, s, logger);
+  publishDirective(nk, userId, s, logger);
 }
 
 /**
@@ -158,6 +160,7 @@ export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: (
     settleRaids(tx);
     settleTrialPayouts(nk, ctx.userId, tx.state, logger);
     syncSurge(nk, ctx.userId, tx.state, logger);
+    settleDirective(nk, ctx.userId, tx.state, logger);
     const out = fn(tx.state, tx);
     // A move nobody validated (a forced teleport while the clock advanced) must not leave two domes on one spot.
     const after = coordOf(tx.state);

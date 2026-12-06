@@ -25,6 +25,7 @@ import { resolveDomeMarch, tickWarden } from './warden';
 import { ownedVents, tileById } from './world';
 import { settleFreighters } from './ops/freighterEscort';
 import { settleSurge } from './systems/covenantSurge';
+import { syncDirective } from './systems/trenchDirective';
 import { BATTLE_NAME, CITADEL_NAME, occupyCitadel, reinforceCitadel, tickCitadel } from './citadel';
 
 type TimedEvent = { at: number; run: () => void };
@@ -58,6 +59,7 @@ export function advance(state: GameState, now: number): number {
   tickCitadel(state);
   settleFreighters(state);
   settleSurge(state);
+  syncDirective(state);
   tickWarden(state);
   tickCovenant(state);
   const stormEvents = tickStorm(state) ? 1 : 0;

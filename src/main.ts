@@ -31,6 +31,8 @@ import * as Su from './core/systems/covenantSurge';
 import * as Pb from './core/systems/benthicProbes';
 import type { RigSlot, SymbiontId } from './core/systems/state';
 import { newRigUi } from './ui/rig';
+import * as Dr from './core/systems/trenchDirective';
+import { newDirectiveUi, type DirectiveBoard, type DirectiveUi } from './ui/directive';
 import { scanPct as sysScanPct } from './core/systems/bonuses';
 import type { SurgeView } from './ui/surgeui';
 import { laneList, newFreighterUi, probeFreighterArt, type FreighterTab } from './ui/freighter';
@@ -680,6 +682,12 @@ async function openCrucible(idx: number) {
 }
 const frUi = () => (opsUi().freighter ??= newFreighterUi());
 const rgUi = () => (opsUi().rig ??= newRigUi());
+const drUi = () => (opsUi().directive ??= newDirectiveUi());
+async function loadDirectiveBoard() {
+  if (!gameServer) return;
+  const r = await net<DirectiveBoard>('ad_directive_board');
+  if (r) { drUi().board = r; render(); }
+}
 async function loadSurge() {
   if (!gameServer || !state.pact?.id) return;
   const r = await net<SurgeView>('ad_surge_status');
@@ -1010,6 +1018,7 @@ async function handleClick(ev: MouseEvent) {
       if (v === 'trial') void loadTrialBoard();
       if (v === 'freighter') void loadFreighterTargets();
       if (v === 'surge') void loadSurge();
+      if (v === 'directive') void loadDirectiveBoard();
       break;
     }
     case 'gosys': {
@@ -1041,6 +1050,9 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'ofrradar': { const r = await exec('ofrradar'); if (!r.ok) toast(r.reason ?? 'Recharging', true); else void loadFreighterTargets(); break; }
     case 'ofrraid': await openAmbush(Number(v)); return;
+    // ---- 5-Day Trench Directive ----
+    case 'dirtab': drUi().tab = v as DirectiveUi['tab']; forgetPaneScroll(); if (v !== 'today') void loadDirectiveBoard(); break;
+    case 'dirpod': { const ph = Dr.phaseOf(Math.floor(state.now / 86_400_000)), g = Dr.podReward(ph, Number(v)); const r = await exec('dirpod', Number(v)); if (r.ok) ui.modal = { kind: 'xreward', title: 'Directive Supply Pod', grants: g }; else toast(r.reason ?? 'Not yet', true); break; }
     // ---- Commander Pressure Rig ----
     case 'rigsel': rgUi().sel = v as RigSlot; break;
     case 'isosel': { const id = Number(v); rgUi().iso = rgUi().iso === id ? null : id; break; }
@@ -1442,6 +1454,8 @@ function loop(now: number) {
   last = now;
   const prev = state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
   const events = advance(state, state.now + step);
+  // Offline: mail the Trench Directive's finished days and cycles against the rival field (online the server does).
+  if (!gameServer) { const dr = Dr.directive(state); if (dr.owedDays.length || dr.owedCycles.length) void exec('dirsettle'); }
   // On the Trench Map other commanders' domes matter: sync every 15 s there (a socket push syncs at once).
   sync?.tick(Date.now(), ui.tab === 'map' ? 15_000 : 60_000);
   watchNewReports();

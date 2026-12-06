@@ -3830,7 +3830,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .to-glyph svg { width: 30px; height: 30px; fill: none; stroke: #7ff3ff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px #22d3ee); }
 .to-prog.k-symbiont .to-glyph svg, .to-prog.k-vault .to-glyph svg { stroke: #c4b5fd; filter: drop-shadow(0 0 4px #a78bfa); }
 .to-prog.k-rig .to-glyph svg { stroke: #5eead4; filter: drop-shadow(0 0 4px #2dd4bf); }
-.to-prog.k-directive .to-glyph svg { stroke: #86efac; filter: drop-shadow(0 0 4px #22c55e); }
+.to-prog.k-directive .to-glyph svg { stroke: #6ee7b7; filter: drop-shadow(0 0 4px #10b981); }
 .sy-body, .sg-body { display: flex; flex-direction: column; gap: 8px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 
 /* Benthic Surge */
@@ -3935,3 +3935,26 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .rg-isob svg { position: absolute; inset: 0; width: 100%; height: 100%; } .rg-isob path { fill: color-mix(in srgb, var(--ic) 35%, #041226); stroke: var(--ic); stroke-width: 2.4; }
 .rg-isob b { position: relative; margin-top: 8px; font-size: 11px; }
 @keyframes rgRes { 50% { filter: drop-shadow(0 0 22px #a78bfacc); } }
+
+/* 5-Day Trench Directive */
+.dr-phases { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.dr-ph { --pc: #38d6ff; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 10px; border: 1px solid #1f4a72; background: #061a33; opacity: .7; }
+.dr-ph small { font-size: 9px; color: #8fb0c8; text-transform: uppercase; letter-spacing: .08em; }
+.dr-ph b { font-size: 11px; font-family: var(--font-display); letter-spacing: .03em; }
+.dr-ph em { font-style: normal; font-size: 11px; color: var(--pc); }
+.dr-ph.on { opacity: 1; border-color: var(--pc); background: color-mix(in srgb, var(--pc) 18%, #061a33); box-shadow: 0 0 12px color-mix(in srgb, var(--pc) 40%, transparent); }
+.dr-ph.past { opacity: .85; }
+.dr-pts { display: flex; align-items: baseline; gap: 8px; }
+.dr-big { font-family: var(--font-display); font-size: 30px; color: #fff; text-shadow: 0 0 12px var(--fc); }
+.dr-track { position: relative; height: 10px; border-radius: 6px; background: #03101f; border: 1px solid #1f4a72; overflow: visible; }
+.dr-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #0ea5e9, var(--fc)); box-shadow: 0 0 8px var(--fc); }
+.dr-track i { position: absolute; top: -3px; width: 3px; height: 16px; margin-left: -2px; border-radius: 2px; background: #e6f8ff; }
+.dr-pods { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.dr-pod { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid #1f4a72; background: #061a33; }
+.dr-pod > b { font-family: var(--font-display); letter-spacing: .05em; } .dr-pod > small { color: #8fb0c8; font-size: 11px; flex: 1; }
+.dr-pod .rtiles { width: 100%; justify-content: flex-start; margin: 0; } .dr-pod .rtile { min-width: 56px; min-height: 48px; } .dr-pod .rtile b { font-size: 15px; }
+.dr-pod.ready { border-color: #34d399; box-shadow: 0 0 12px #10b98155; } .dr-pod.got { opacity: .55; }
+.dr-ways { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.dr-ways li { display: flex; justify-content: space-between; padding: 5px 9px; border-radius: 8px; background: #061a33; font-size: 13px; } .dr-ways b { color: #86efac; }
+.dr-board { flex: none; display: flex; flex-direction: column; gap: 2px; max-height: 46dvh; overflow-y: auto; }
+.dr-pay { display: flex; align-items: center; gap: 8px; } .dr-pay > b { width: 56px; font-size: 12px; color: #7fb7da; } .dr-pay .rtiles { justify-content: flex-start; margin: 2px 0; } .dr-pay .rtile { min-width: 56px; min-height: 46px; } .dr-pay .rtile b { font-size: 14px; }

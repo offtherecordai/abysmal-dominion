@@ -55,8 +55,26 @@ export interface RigState { pieces: Record<RigSlot, RigPiece>; isotopes: Isotope
 const emptyPiece = (): RigPiece => ({ mark: 0, lv: 0, sockets: [null, null, null] });
 export const newRig = (): RigState => ({ pieces: Object.fromEntries(RIG_SLOTS.map((k) => [k, emptyPiece()])) as Record<RigSlot, RigPiece>, isotopes: [], nextIso: 1 });
 
-export interface SystemsState { surge: SurgeState; probes: ProbesState; rig: RigState }
-export const newSystems = (): SystemsState => ({ surge: newSurge(), probes: newProbes(), rig: newRig() });
+// ---------------- 5-Day Trench Directive ----------------
+export interface DirectiveState {
+  /** The 5-day cycle and UTC day the scores belong to; today's meter reading at 00:00 and today's points. */
+  cycle: number; day: number; base: number; today: number;
+  /** Points per phase this cycle (index = phase 0-4). */
+  scores: number[];
+  /** Supply pods claimed today (tiers 0-2). */
+  pods: number[];
+  /** Running totals of what was spent, read by the phase meters. */
+  spent: { accel: number; bio: number; manuals: number; slurry: number };
+  /** Daily and cycle payouts already mailed. */
+  paidDays: number[]; paidCycles: number[];
+  /** Finished days and cycles waiting for their payout (filled at the rollover, so the scores are kept). */
+  owedDays: { day: number; score: number }[]; owedCycles: { cycle: number; total: number }[];
+  history: { cycle: number; total: number; rank: number }[];
+}
+export const newDirective = (): DirectiveState => ({ cycle: -1, day: -1, base: 0, today: 0, scores: [0, 0, 0, 0, 0], pods: [], spent: { accel: 0, bio: 0, manuals: 0, slurry: 0 }, paidDays: [], paidCycles: [], owedDays: [], owedCycles: [], history: [] });
+
+export interface SystemsState { surge: SurgeState; probes: ProbesState; rig: RigState; directive: DirectiveState }
+export const newSystems = (): SystemsState => ({ surge: newSurge(), probes: newProbes(), rig: newRig(), directive: newDirective() });
 
 const arr = <T>(v: unknown, keep: (x: T) => boolean, max: number): T[] => (Array.isArray(v) ? (v as T[]).filter((x) => x && keep(x)).slice(-max) : []);
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -95,11 +113,22 @@ export function normalizeSystems(raw: Partial<SystemsState> | undefined): System
     return [k, { mark, lv, sockets }];
   })) as Record<RigSlot, RigPiece>;
   const nextIso = Math.max(num(rr.nextIso, 1), ...isotopes.map((x) => x.id + 1), 1);
-  return { surge: su, probes: pr, rig: { pieces, isotopes, nextIso } };
+  const dr = { ...b.directive, ...(r.directive ?? {}) } as DirectiveState;
+  for (const k of ['cycle', 'day', 'base', 'today'] as const) dr[k] = num(dr[k], b.directive[k]);
+  dr.scores = [0, 1, 2, 3, 4].map((i) => Math.max(0, num(Array.isArray(dr.scores) ? dr.scores[i] : 0)));
+  dr.pods = arr<number>(dr.pods, (x) => Number.isInteger(x), 3);
+  const sp = (dr.spent ?? {}) as Partial<DirectiveState['spent']>;
+  dr.spent = { accel: num(sp.accel), bio: num(sp.bio), manuals: num(sp.manuals), slurry: num(sp.slurry) };
+  dr.paidDays = arr<number>(dr.paidDays, (x) => Number.isInteger(x), 10);
+  dr.paidCycles = arr<number>(dr.paidCycles, (x) => Number.isInteger(x), 6);
+  dr.owedDays = arr<DirectiveState['owedDays'][number]>(dr.owedDays, (x) => Number.isInteger(x.day), 5);
+  dr.owedCycles = arr<DirectiveState['owedCycles'][number]>(dr.owedCycles, (x) => Number.isInteger(x.cycle), 3);
+  dr.history = arr<DirectiveState['history'][number]>(dr.history, (x) => Number.isInteger(x.cycle), 8);
+  return { surge: su, probes: pr, rig: { pieces, isotopes, nextIso }, directive: dr };
 }
 /** The Command Programs state, created or repaired in place. */
 export function systems(s: GameState): SystemsState {
   const o = s.systems as SystemsState | undefined;
-  if (!o || !o.surge || !o.probes || !o.rig) s.systems = normalizeSystems(o);
+  if (!o || !o.surge || !o.probes || !o.rig || !o.directive) s.systems = normalizeSystems(o);
   return s.systems;
 }

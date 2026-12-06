@@ -8,6 +8,8 @@ import * as Su from './systems/covenantSurge';
 import * as Pb from './systems/benthicProbes';
 import { ISOTOPE_KINDS, RIG_SLOTS, SYMBIONT_IDS } from './systems/state';
 import * as Rg from './systems/pressureRig';
+import * as Dr from './systems/trenchDirective';
+import { applyGrants } from './grants';
 import { RETIRED_COMMANDS } from './retired';
 import { activateOverdrive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
@@ -281,6 +283,9 @@ export const COMMANDS: Record<string, Handler> = {
   domename: (s, a) => named(Pf.setDomeName(s, a[0])),
   badgeequip: (s, a) => named(Pf.equipBadge(s, str(a, 0))),
   badgeunlock: (s, a) => named(Pf.unlockBadge(s, str(a, 0))),
+  // ---- 5-Day Trench Directive ----
+  dirpod: (s, a) => { const r = Dr.claimPod(s, int(a, 0, 0, 2)); if (!r.ok) return no(r.reason); applyGrants(s, r.grants); return ok(); },
+  dirsettle: (s) => { Dr.settleOffline(s); return ok(); },
   // ---- Commander Pressure Rig ----
   rigup: (s, a) => named(Rg.upgrade(s, oneOf(a, 0, RIG_SLOTS))),
   isoforge: (s, a) => named(Rg.forgeIsotope(s, oneOf(a, 0, ISOTOPE_KINDS))),
@@ -313,7 +318,7 @@ export const COMMANDS: Record<string, Handler> = {
 };
 
 /** Offline-only commands: online, the game server runs these through their own calls (server/src/surge.ts). */
-export const ONLINE_BLOCKED = new Set(['surgestart', 'surgehelp']);
+export const ONLINE_BLOCKED = new Set(['surgestart', 'surgehelp', 'dirsettle']);
 
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
 // `teleport` waits too: online, only the server knows where other commanders' domes stand.
@@ -325,8 +330,11 @@ export function runCommand(s: GameState, cmd: Command): CommandResult {
   if (!cmd || typeof cmd.t !== 'string' || !Object.prototype.hasOwnProperty.call(COMMANDS, cmd.t)) return no('Unknown command');
   const args = Array.isArray(cmd.a) ? cmd.a : [];
   try {
+    // The Trench Directive scores what a command spends (Bio-Signatures, Manuals, Slurry, Hydro-Accelerators).
+    const spent = Dr.spendSnap(s);
     const r = COMMANDS[cmd.t](s, args);
     advance(s, s.now);
+    if (r.ok) Dr.noteSpend(s, spent);
     return r;
   } catch (e) {
     if (e instanceof BadArgs) return no('Invalid request');

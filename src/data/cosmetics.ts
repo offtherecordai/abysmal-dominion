@@ -30,6 +30,8 @@ export const BADGE_FRAMES: BadgeFrame[] = [
     edge: '#a78bfa', fill: ['#3b1a7a', '#1a0b3d'], ink: '#f5f3ff', tag: '#c4b5fd', glow: '#8b5cf6aa' },
   { id: 'warden', name: 'Warden Crest', description: 'Enforcer exclusive. The crest of those who guard small domes.', unlock: { kind: 'exclusive' },
     edge: '#e0f2fe', fill: ['#12306b', '#2a1466'], ink: '#ffffff', tag: '#a5f3fc', glow: '#67e8f9cc', crest: true },
+  { id: 'directive', name: 'Directive Vanguard', description: 'Top-10 finish in a 5-Day Trench Directive. Green-lit hull plating.', unlock: { kind: 'exclusive' },
+    edge: '#34d399', fill: ['#064e3b', '#022c22'], ink: '#ecfdf5', tag: '#6ee7b7', glow: '#10b981aa' },
 ];
 export const BADGE_BY_ID = Object.fromEntries(BADGE_FRAMES.map((b) => [b.id, b])) as Record<string, BadgeFrame>;
 export const DEFAULT_BADGE = 'steel';

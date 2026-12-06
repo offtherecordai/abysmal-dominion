@@ -1,4 +1,5 @@
 /** Small pieces every screen shares: reward chips, badges, the pane frame, queue bars and the legal links. */
+import { BADGE_BY_ID } from '../data/cosmetics';
 import { MATERIALS } from '../data/materials';
 import { SKIN_BY_ID } from '../data/dome';
 import { GEAR_DEFS, GEAR_TIERS, gearTier, HERO_BY_ID } from '../data/heroes';
@@ -44,12 +45,16 @@ export const grantLabel = (g: Grant): string => {
     case 'veil': return `${g.amount > 1 ? `${g.amount}× ` : ''}${G.VEILS[g.tier]?.name ?? 'Ghost Veil'}`;
     case 'shield': return G.VEILS[G.tierForHours(g.hours)].name;
     case 'material': return `${MATERIALS[g.id].icon} ${fmtNum(g.amount)} ${MATERIALS[g.id].name}`;
+    case 'pearls': return `${fmtNum(g.amount)} Abyssal Pearls`;
+    case 'frame': return `Frame: ${BADGE_BY_ID[g.id]?.name ?? 'Portrait Frame'}`;
   }
 };
 /** How rare a reward reads on a victory panel: border colour and shimmer. Cool palette only. */
 export type TileTier = 'common' | 'rare' | 'epic' | 'legendary';
 export function grantTier(g: Grant): TileTier {
   switch (g.type) {
+    case 'frame': return 'legendary';
+    case 'pearls': return 'epic';
     case 'heroUnlock': case 'goldKeys': case 'depthPass': case 'skin': case 'seasonPass': case 'builderDrone': case 'monthlyCard': return 'legendary';
     case 'crystals': case 'bioSignatures': case 'gear': case 'gearChest': case 'blueprints': case 'relicEssence': return 'epic';
     case 'skillManuals': case 'combatManuals': case 'expManuals': case 'material': case 'silverKeys': case 'fuelCells': case 'acceleratorMinutes': return 'rare';
@@ -64,7 +69,9 @@ export const rewardTiles = (gs: Grant[]) => {
     else parts.push({ label: grantLabel(g), tier: grantTier(g) });
   }
   return `<div class="rtiles">${parts.map((p, i) => {
-    const m = /^(\S+)\s+(.+)$/.exec(p.label), big = m && /^[\d.,]+[KMB]?$|^\d+×?$/.test(m[1]) ? m[1] : '', rest = big ? m![2] : p.label;
+    // A leading count becomes the tile's big number (an icon in front of it is kept with the label).
+    const m = /^((?:<[^>]+>|[^\w<\s])*)\s*([\d.,]+[KMB]?×?)\s+(.+)$/u.exec(p.label);
+    const big = m ? m[2] : '', rest = m ? `${m[1]}${m[1] ? ' ' : ''}${m[3]}` : p.label;
     return `<span class="rtile t-${p.tier}" style="--d:${i * 90}ms">${big ? `<b>${big}</b>` : ''}<small>${rest}</small></span>`;
   }).join('')}</div>`;
 };

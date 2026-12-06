@@ -2,6 +2,7 @@
  * Multiplayer features: raids on real players, pacts (Nakama groups) and chat (Nakama channels).
  * Every handler re-checks permissions on the server; nothing the client says about other players is trusted.
  */
+import { cycleBoard, dayBoard } from './directive';
 import { RETIRED_BOARDS, RETIRED_PACT_CHANNEL } from './retired';
 import { TROOP_CLASSES, type Squad } from '../../src/data/troops';
 import { cleanChat, validName } from '../../src/core/moderation';
@@ -223,7 +224,8 @@ export function handleDeleteAccount(ctx: nkruntime.Context, nk: nkruntime.Nakama
     delete reg.domes[me];
     try { nk.storageWrite([registryWrite(reg)]); break; } catch (e) { if (attempt === 3) throw e; }
   }
-  for (const b of [...BOARDS, 'crucible', 'freighters', ...Object.keys(RETIRED_BOARDS)]) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
+  const today = Math.floor(Date.now() / 86_400_000);
+  for (const b of [...BOARDS, 'crucible', 'freighters', ...Object.keys(RETIRED_BOARDS), dayBoard(today), cycleBoard(Math.floor(today / 5))]) { try { nk.leaderboardRecordDelete(b, me); } catch { /* no row on this board */ } }
   nk.accountDeleteId(me, false);
   logger?.info('account deleted user=%s', me);
   return { ok: true };
