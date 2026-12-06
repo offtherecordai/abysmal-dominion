@@ -339,6 +339,9 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
 /* Darkness, Leviathans & Krakens, Searchlight + explore HUD */
 .sea-obj { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s ease, visibility 0s linear .7s; }
 .sea-obj.lit, .sea-obj.inbeam { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .18s ease, visibility 0s; }
+/* What the world map shows (bosses, domes, held vents) and anything already found stays on screen when you zoom in:
+   only contacts nobody has found yet wait in the dark for the beam or the sonar. */
+.sea-obj.pinned, .sea-obj.known { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .18s ease, visibility 0s; }
 .sea-explored b { color: #8ad8ff; }
 .sea-hint { position: absolute; left: 50%; top: 124px; transform: translateX(-50%); z-index: 10; max-width: min(90%, 460px); padding: 8px 14px; border-radius: 12px; background: #000c; border: 1px solid #7ff3ff55; color: #d8f6ff; font-size: 14px; font-weight: 600; text-align: center; pointer-events: none; transition: opacity .6s; }
 .sea-hint.gone { opacity: 0; }
@@ -2283,6 +2286,8 @@ body { margin: 0; padding: 0; }
 /* Monsters hold their spot. Bobbing and patrolling, each was a composited layer, and every pin, label and badge drawn
    over one needed a layer of its own: on a phone the map ran out of graphics memory and panels blinked out. */
 .sea-obj.monster.sonar { animation: sonarFade 2.6s ease-in forwards; }
+/* A sonar ping only fades out contacts it revealed; one already found or pinned stays. */
+.sea-obj.monster.known.sonar, .sea-obj.monster.pinned.sonar { animation: none; }
 @media (prefers-reduced-motion: reduce) { .sea-obj.monster, .sea-obj.monster.sonar { animation: none; } }
 /* A monster's badge never runs wider than 2.3 of its sprite widths: with spawns ≥ 2.5 widths apart, neighbouring
    badges can't touch at any zoom (long names ellipsize; the level always shows first). */
