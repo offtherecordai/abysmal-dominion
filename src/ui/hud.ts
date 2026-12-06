@@ -174,7 +174,7 @@ function marchLabel(s: GameState, m: GameState['marches'][number]): string {
   if (m.target.type === 'dome') { const d = Wd.domeById(s, m.target.id); return `${m.guard?.mode === 'strike' ? 'Strike' : m.holdUntil && m.arriveAt <= s.now ? 'Guarding' : 'Guard'}: ${d?.name ?? m.targetName ?? 'dome'}`; }
   if (m.target.type === 'node') { const n = nodeById(s, m.target.id); return `Gathering: ${n ? NODE_NAME[n.kind] : 'node'}`; }
   if (m.rally) return `${m.rally.you ? 'Rally' : 'Joined rally'}: ${m.targetName ?? 'Trench Kraken'}`;
-  if (m.target.type === 'intel') return `Intel: ${m.targetName ?? 'contact'}`;
+  if (m.target.type === 'intel') return `Sonar Contact: ${m.targetName ?? 'contact'}`;
   if (m.target.type === 'monster') return SEA_MONSTERS.find((b) => b.id === m.target.id)?.name ?? 'Hunt';
   if (m.target.type === 'player') return `Raid: ${V.targetById(s, m.target.id)?.name ?? 'commander'}`;
   if (m.target.type === 'realplayer') return `Raid: ${m.targetName ?? 'commander'}${!m.resolved && m.arriveAt <= s.now ? ' (battle…)' : ''}`;

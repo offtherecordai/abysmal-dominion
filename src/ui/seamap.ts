@@ -4,7 +4,10 @@ import type { GameState, March } from '../core/state';
 import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '../core/economy';
 import { fmtClock, fmtEta, fmtNum } from '../core/format';
 import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
-import { NODE_NAME } from '../core/gather';
+import { NODE_NAME, NODE_RES } from '../core/gather';
+import { RESOURCES, RESOURCE_IDS } from '../data/resources';
+import { grantLabel } from './common';
+import type { Grant } from '../monetization/catalog';
 import { drawSeabed, redrawSeabed, seabedHtml, setSeabedDark, setSeabedOverlay } from './terrain';
 import { CENTER, GRID, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, worldSize } from '../core/mapgeo';
 import { BATTLE_NAME, CITADEL_NAME, LORD_TITLE, citadelStatus, citadelTile, landingCheck, stagedDomes } from '../core/citadel';
@@ -159,44 +162,136 @@ const scanRadius = (now: number) => SCAN_RADIUS * (1 - (1 - Math.min(1, (now - b
 /** 1 while lit, easing to 0 over the final SCAN_FADE_MS. */
 const scanAlpha = (now: number) => Math.max(0, Math.min(1, (beam.until - now) / SCAN_FADE_MS));
 
-// ---------------- Nearby Radar: every target the last pulses reached ----------------
+// ---------------- Radar Contacts: everything SCAN and SWEEP found stays on the map ----------------
+// A contact is a target a Searchlight pulse reached. It stays drawn on the Trench Map (target ring and name) and
+// listed in the RADAR drawer until it is defeated, drained, gone from the map, its CONTACT_TTL runs out, or the
+// player clears the list. Kept per save in localStorage, so a reload or a re-render never drops it.
 type RGroup = 'city' | 'monster' | 'node';
 interface RadarHit { key: string; grp: RGroup; sub: string; name: string; lv: number; icon: string; x: number; y: number }
-/** `closed`: the player folded the drawer away; later scans add to the list without springing it back open. */
-const radar = { hits: [] as RadarHit[], open: true, closed: false, filter: 'all' as 'all' | RGroup };
-const GROUPS: [RGroup | 'all', string][] = [['all', 'All'], ['city', 'Domes'], ['monster', 'Monsters'], ['node', 'Nodes']];
+export const CONTACT_TTL = 60 * 60_000;
+interface Contact { key: string; at: number; until: number }
+const contacts = { id: '', map: new Map<string, Contact>() };
+/** `open`: the drawer is showing. `fresh`: contacts added since the drawer was last opened (the button's pulse). */
+const radar = { hits: [] as RadarHit[], open: false, fresh: 0, filter: 'all' as 'all' | RGroup };
+const GROUPS: [RGroup | 'all', string][] = [['all', 'All'], ['monster', 'Monsters'], ['node', 'Nodes']];
 let homeAt = { x: 0, y: 0 };
 let selKey: string | null = null;
 /** Sailing distance from your Home Dome, as shown on badges and in the radar list. */
 const meters = (x: number, y: number) => `${Math.max(50, Math.round((Math.hypot(x - homeAt.x, y - homeAt.y) * 2) / 50) * 50)}m`;
 
-/** Log every target within `r` of (x, y) into the radar list (merged with what is already there), nearest first. */
-function collectHits(x: number, y: number, r: number, merge: boolean) {
-  const found = objs.filter((o) => o.target && o.key && inCircle(x, y, o.x, o.y, r)).map((o): RadarHit => ({ key: o.key, grp: o.grp, sub: o.sub, name: o.label, lv: o.lv, icon: o.icon, x: o.x, y: o.y }));
-  const byKey = new Map((merge ? radar.hits : []).map((h) => [h.key, h]));
-  for (const h of found) byKey.set(h.key, h);
+function loadContacts(s: GameState) {
+  const id = `abysmal-dominion.contacts.${s.createdAt}`;
+  if (contacts.id === id) return;
+  contacts.id = id; contacts.map = new Map();
+  try {
+    const raw = globalThis.localStorage?.getItem(id), now = Date.now();
+    const list = raw ? (JSON.parse(raw) as Contact[]) : [];
+    for (const c of list) if (c && typeof c.key === 'string' && c.until > now) contacts.map.set(c.key, c);
+  } catch { /* private mode or a damaged entry: start empty */ }
+}
+function saveContacts() {
+  if (!contacts.id) return;
+  try { globalThis.localStorage?.setItem(contacts.id, JSON.stringify([...contacts.map.values()])); } catch { /* quota: ignore */ }
+}
+const tracked = (key: string) => { const c = contacts.map.get(key); return !!c && c.until > Date.now(); };
+/** Log targets as Radar Contacts (a target found again has its timer renewed). Returns how many are new. */
+function addContacts(keys: string[]): number {
+  const now = Date.now(); let fresh = 0;
+  for (const key of keys) {
+    if (!key) continue;
+    const had = tracked(key);
+    contacts.map.set(key, { key, at: had ? contacts.map.get(key)!.at : now, until: now + CONTACT_TTL });
+    if (!had) fresh++;
+  }
+  if (keys.length) saveContacts();
+  radar.fresh += fresh;
+  return fresh;
+}
+/** Forget contacts that are no longer on the map: defeated, drained or despawned (only after a full render). */
+function pruneContacts() {
+  if (!objs.length) return;
+  const live = new Set(objs.filter((o) => !o.el.classList.contains('drained') && !o.el.classList.contains('engaged')).map((o) => o.key));
+  let changed = false;
+  for (const [k, c] of contacts.map) if (!live.has(k) || c.until <= Date.now()) { contacts.map.delete(k); changed = true; }
+  if (changed) saveContacts();
+}
+/** The list the drawer shows: tracked contacts that are on the map now, nearest your Home Dome first. */
+function refreshHits() {
   const d = (h: RadarHit) => Math.hypot(h.x - homeAt.x, h.y - homeAt.y);
-  radar.hits = [...byKey.values()].sort((a, b) => d(a) - d(b));
-  radar.open = !radar.closed;
-  return found.length;
+  radar.hits = objs.filter((o) => o.target && o.key && tracked(o.key) && !o.el.classList.contains('engaged'))
+    .map((o): RadarHit => ({ key: o.key, grp: o.grp, sub: o.sub, name: o.label, lv: o.lv, icon: o.icon, x: o.x, y: o.y }))
+    .sort((a, b) => d(a) - d(b));
 }
 
+/** Log every target within `r` of (x, y) as a Radar Contact, and show it from now on. */
+function collectHits(x: number, y: number, r: number) {
+  const found = objs.filter((o) => o.target && o.key && inCircle(x, y, o.x, o.y, r));
+  const fresh = addContacts(found.map((o) => o.key));
+  found.forEach(syncObj);
+  return fresh;
+}
+
+const COMPASS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
+/** Compass bearing from your Home Dome (north is up the map). */
+const bearing = (x: number, y: number) => COMPASS[(Math.round(Math.atan2(y - homeAt.y, x - homeAt.x) / (Math.PI / 4)) + 8) % 8];
+/** What a contact pays out, in a few words: resources, BioTags, manuals, Rig Plating. */
+function rewardBits(key: string): string[] {
+  const s = getState?.(); if (!s) return [];
+  const res = (gs: Grant[]) => gs.flatMap((g) => g.type === 'resources' ? RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`) : [grantLabel(g)]);
+  const [kind, a] = key.split(':');
+  if (kind === 'monster') {
+    const def = SEA_MONSTERS.find((d) => d.id === a); if (!def) return [];
+    return [...res(def.reward), 'BioTags', 'Combat Manuals'];
+  }
+  if (kind === 'intel') { const c = s.intel.contacts.find((x) => x.id === key.slice(6)); return c ? res(c.reward) : []; }
+  if (kind === 'node') { const n = s.gather?.nodes.find((x) => x.id === key.slice(5)); return n ? [`${fmtNum(n.amount)} ${RESOURCES[NODE_RES[n.kind]].short} left`] : []; }
+  if (kind === 'wd' || kind === 'rd') return ['Raid haul'];
+  const t = s.world.tiles.find((x) => x.id === key);
+  if (t?.kind === 'rival') return ['Raid haul'];
+  return t ? RESOURCE_IDS.filter((r) => t.income[r]).map((r) => `+${fmtNum(t.income[r]!)} ${RESOURCES[r].short}/h`) : [];
+}
+
+const radarButton = () => `<button class="sea-rbtn${radar.open ? ' on' : ''}${radar.fresh ? ' fresh' : ''}" data-radar="toggle" aria-expanded="${radar.open}" title="Radar Contacts: every target your Searchlight found"><span class="rl-ping" aria-hidden="true"></span><b>Radar</b><em>${radar.hits.length}</em></button>`;
 function radarHtml(): string {
-  if (!radar.hits.length) return '';
+  if (!radar.open) return '';
   const count = (g: RGroup | 'all') => (g === 'all' ? radar.hits.length : radar.hits.filter((h) => h.grp === g).length);
-  const chips = GROUPS.map(([g, label]) => `<button class="rl-chip${radar.filter === g ? ' on' : ''}" data-radar="filter" data-v="${g}" aria-pressed="${radar.filter === g}"><b>${count(g)}</b><small>${label}</small></button>`).join('');
-  const rows = radar.hits.filter((h) => radar.filter === 'all' || h.grp === radar.filter).map((h) => `<button class="rl-item g-${h.grp}${h.key === selKey ? ' sel' : ''}" data-act="seltile" data-v="${esc(h.key)}" data-rx="${h.x.toFixed(0)}" data-ry="${h.y.toFixed(0)}">
-      <span class="rl-ico" aria-hidden="true">${h.icon}</span><span class="rl-txt"><small>${esc(h.sub)}</small><b>${esc(h.name)}</b><span>${h.lv ? `Lvl ${h.lv} · ` : ''}${meters(h.x, h.y)}</span></span></button>`).join('');
-  return `<aside class="rl${radar.open ? ' open' : ''}" aria-label="Nearby Radar">
-    <button class="rl-head" data-radar="toggle" aria-expanded="${radar.open}"><span class="rl-ping" aria-hidden="true"></span><b>Nearby Radar</b><em>${radar.hits.length}</em><i class="rl-chev" aria-hidden="true"></i></button>
-    <div class="rl-body"><div class="rl-chips">${chips}</div><div class="rl-list">${rows || '<p class="rl-empty">Nothing of this kind in range.</p>'}</div></div>
+  const tabs = GROUPS.map(([g, label]) => `<button class="rl-chip${radar.filter === g ? ' on' : ''}" data-radar="filter" data-v="${g}" aria-pressed="${radar.filter === g}"><small>${label}</small><b>${count(g)}</b></button>`).join('');
+  const rows = radar.hits.filter((h) => radar.filter === 'all' || h.grp === radar.filter).map((h) => {
+    const c = toCoord(h.x, h.y), bits = rewardBits(h.key).slice(0, 4);
+    const name = h.lv && !/^Lv /.test(h.name) ? `Lv. ${h.lv} ${h.name}` : h.name;
+    return `<div class="rl-item g-${h.grp}${h.key === selKey ? ' sel' : ''}">
+      <span class="rl-ico" aria-hidden="true">${h.icon}</span>
+      <span class="rl-txt"><small>${esc(h.sub)}</small><b>${esc(name)}</b><span>(${c.X}, ${c.Y}) · ${meters(h.x, h.y)} ${bearing(h.x, h.y)} of Home Dome</span>${bits.length ? `<span class="rl-loot">${bits.map((t) => `<i>${esc(t)}</i>`).join('')}</span>` : ''}</span>
+      <span class="rl-acts"><button class="rl-btn" data-radar="locate" data-v="${esc(h.key)}" data-rx="${h.x.toFixed(0)}" data-ry="${h.y.toFixed(0)}">Locate</button><button class="rl-btn go" data-radar="launch" data-act="seltile" data-v="${esc(h.key)}" data-rx="${h.x.toFixed(0)}" data-ry="${h.y.toFixed(0)}">Launch Sub</button></span></div>`;
+  }).join('');
+  const empty = radar.hits.length ? 'No contacts of this kind yet.' : `No contacts yet. Use <b>Scan</b> (${SCAN_COST}) or <b>Sweep</b> (${SWEEP_COST}) to find Sea Monsters, Leviathans and Resource Nodes: whatever they reach stays on the map.`;
+  return `<aside class="rl open" aria-label="Radar Contacts">
+    <header class="rl-head"><span class="rl-ping" aria-hidden="true"></span><b>Radar Contacts</b><em>${radar.hits.length}</em>${radar.hits.length ? '<button class="rl-clear" data-radar="clear" title="Clear the list: contacts drop back into the dark">Clear</button>' : ''}<button class="rl-x" data-radar="toggle" aria-label="Close Radar Contacts">✕</button></header>
+    <div class="rl-body"><div class="rl-chips" role="tablist">${tabs}</div><div class="rl-list">${rows || `<p class="rl-empty">${empty}</p>`}</div>
+      <p class="rl-foot">Contacts stay on the Trench Map for ${Math.round(CONTACT_TTL / 60_000)} minutes, or until defeated or drained.</p></div>
   </aside>`;
 }
 function syncRadar(vp: HTMLElement) {
+  refreshHits();
+  const btn = vp.querySelector<HTMLElement>('.sea-rbtn');
+  if (btn) btn.outerHTML = radarButton();
   const slot = vp.querySelector<HTMLElement>('.rl-slot'); if (!slot) return;
   const keep = slot.querySelector('.rl-list')?.scrollTop ?? 0;
   slot.innerHTML = radarHtml();
   const list = slot.querySelector('.rl-list'); if (list) list.scrollTop = keep;
+}
+/** LOCATE: glide onto a contact and pulse a target ring round it. */
+function locateContact(key: string, x: number, y: number) {
+  located.add(key);
+  const o = objs.find((q) => q.key === key); if (o) o.el.classList.add('located');
+  camTo(x, y, Math.max(cam.z, TACT_Z), 0.5, 600);
+  const world = viewport()?.querySelector('.sea-world'); if (!world) return;
+  const w = o ? Math.max(90, o.el.offsetWidth * 1.4) : 140;
+  const ring = document.createElement('div');
+  ring.className = 'sea-locring';
+  ring.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${w}px`;
+  ring.innerHTML = '<i></i><i></i><i></i>';
+  world.appendChild(ring); window.setTimeout(() => ring.remove(), 3200);
 }
 
 // ---------------- Searchlight Charge ----------------
@@ -232,7 +327,7 @@ const scanZoneHtml = () => `<div class="sea-scan-zone" style="left:${beam.x.toFi
 
 /** SCAN: spend 10 Charge on a circular pulse that lights a wide area round the centre of the view and lists what is in it. */
 async function scan(vp: HTMLElement) {
-  if (beam.on) { radar.open = !radar.closed; syncRadar(vp); return; } // already lit: just bring the list back
+  if (beam.on) { radar.open = true; radar.fresh = 0; syncRadar(vp); return; } // already lit: bring up the list
   if (spending) return;
   if (charge() < SCAN_COST) shake(vp, '[data-sea="scan"]');
   spending = true;
@@ -243,10 +338,10 @@ async function scan(vp: HTMLElement) {
   // Ease out just far enough that the whole lit circle fits on screen.
   const fit = (Math.min(v.clientWidth, v.clientHeight * 0.7) * 0.98) / (2 * SCAN_RADIUS);
   if (cam.z > fit) camTo(at.x, at.y, Math.max(STRAT_Z + 0.02, fit), 0.5, 700);
-  collectHits(at.x, at.y, SCAN_RADIUS, false);
+  collectHits(at.x, at.y, SCAN_RADIUS);
   syncRadar(v); chargeShown = ''; updateCharge(v);
 }
-/** SWEEP: spend 20 Charge on a long-range 360° ping: targets flash up briefly and join the radar list. */
+/** SWEEP: spend 20 Charge on a long-range 360° ping: every target it reaches becomes a Radar Contact and stays on the map. */
 async function sweep(vp: HTMLElement) {
   if (spending || sonar) return;
   if (charge() < SWEEP_COST) shake(vp, '[data-sea="sweep"]');
@@ -254,10 +349,7 @@ async function sweep(vp: HTMLElement) {
   const ok = await hooks.spend('sweep').finally(() => { spending = false; });
   if (!ok) return;
   const v = viewport() ?? vp;
-  pulse(v);
-  const at = probePos(v);
-  collectHits(at.x, at.y, SWEEP_RANGE, true);
-  syncRadar(v);
+  pulse(v); // contacts are logged as the ring reaches them (updateSonar)
 }
 
 let chargeShown = '';
@@ -266,7 +358,7 @@ function updateCharge(vp: HTMLElement) {
   const s = getState?.(); if (!s) return;
   const cap = chargeCap(s), c = Math.floor(s.charge), t = chargeTimers(s);
   const left = beam.on ? Math.max(0, Math.ceil((beam.until - performance.now()) / 1000)) : 0;
-  const sub = beam.on ? `Scan active · ${radar.hits.length} nearby contact${radar.hits.length === 1 ? '' : 's'} · ${left}s` : s.charge > cap ? `Over the cap · regen resumes below ${cap}` : s.charge >= cap ? 'Fully charged' : `+1 in ${fmtClock(t.next)} · Full in ${fmtEta(t.full)}`;
+  const sub = beam.on ? `Scan active · ${radar.hits.length} radar contact${radar.hits.length === 1 ? '' : 's'} · ${left}s` : s.charge > cap ? `Over the cap · regen resumes below ${cap}` : s.charge >= cap ? 'Fully charged' : `+1 in ${fmtClock(t.next)} · Full in ${fmtEta(t.full)}`;
   const items = s.batteryCells + s.batteryPacks;
   const key = `${c}|${cap}|${sub}|${items}`;
   if (key === chargeShown && vp.dataset.batt === '1') return;
@@ -376,6 +468,7 @@ let objs: Obj[] = [];
 
 function indexObjects(vp: HTMLElement) {
   objs = [];
+  if (getState) loadContacts(getState());
   const f = fog, world = vp.querySelector('.sea-world'); if (!f || !world) return;
   for (const el of vp.querySelectorAll<HTMLElement>('.sea-obj[data-x]')) {
     const x = Number(el.dataset.x), y = Number(el.dataset.y), cell = fogCell(f, x, y);
@@ -391,8 +484,11 @@ function indexObjects(vp: HTMLElement) {
     if (lit && !f.bits[cell]) { f.bits[cell] = 1; f.dirty = true; }
     el.classList.toggle('lit', lit); el.classList.toggle('known', o.known);
     objs.push(o);
-    syncObj(o);
-  }  cullFx(vp);
+  }
+  pruneContacts();
+  objs.forEach(syncObj);
+  refreshHits();
+  cullFx(vp);
 }
 /**
  * Pins well outside the view stop their looping effects. A running effect holds a graphics layer even off screen,
@@ -408,7 +504,9 @@ function cullFx(vp: HTMLElement) {
   }
 }
 function syncObj(o: Obj) {
-  o.el.classList.toggle('sonar', o.sonarUntil > performance.now() && !o.on && !o.lit);
+  const t = tracked(o.key);
+  o.el.classList.toggle('tracked', t);
+  o.el.classList.toggle('sonar', !t && o.sonarUntil > performance.now() && !o.on && !o.lit);
 }
 
 /** Light reached an object this frame: show it (with its target ring), and if it was never found before, log it. */
@@ -452,9 +550,9 @@ function updateSonar(vp: HTMLElement, now: number) {
     const k = Math.min(1, (now - sonar.t0) / SONAR_MS), r = SWEEP_RANGE * (1 - (1 - k) ** 2);
     for (const o of objs) {
       if (!o.target || o.sonarUntil > now) continue;
-      if (Math.hypot(o.x - sonar.x, o.y - sonar.y) <= r) { o.sonarUntil = now + SONAR_HOLD; discover(o); syncObj(o); }
+      if (Math.hypot(o.x - sonar.x, o.y - sonar.y) <= r) { o.sonarUntil = now + SONAR_HOLD; discover(o); if (addContacts([o.key])) syncRadar(vp); syncObj(o); }
     }
-    if (k >= 1) { sonar = null; vp.querySelector('[data-sea="sweep"]')?.classList.remove('on'); }
+    if (k >= 1) { sonar = null; vp.querySelector('[data-sea="sweep"]')?.classList.remove('on'); syncRadar(vp); }
   }
   for (const o of objs) if (o.el.classList.contains('sonar') && o.sonarUntil <= now) syncObj(o);
 }
@@ -682,7 +780,7 @@ export function revealArrival(s: GameState) {
   const vp = viewport(); if (!vp) return;
   const h = tilePos(homeTile(s.world));
   setBeam(true, h);
-  collectHits(h.x, h.y, SCAN_RADIUS, false);
+  collectHits(h.x, h.y, SCAN_RADIUS);
   syncRadar(vp);
 }
 
@@ -1109,7 +1207,7 @@ export function releaseEngaged(spawnId?: string) { if (spawnId) engaged.delete(s
 
 // ---------------- Animation loop ----------------
 // Game time advances in 250 ms ticks; subs are drawn every frame between them.
-let syncNow = 0, syncWall = 0, frame = 0, lastKey = '';
+let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0;
 let getState: (() => GameState) | null = null;
 let getScale: () => number = () => 1;
 
@@ -1137,6 +1235,11 @@ function animate(tNow: number) {
   if (beam.on && pnow >= beam.until) setBeam(false); // the Scan window is over
   updateCharge(vp);
   updateSonar(vp, pnow);
+  if (pnow >= contactCheckAt) { // a contact's timer ran out: it drops back into the dark and off the list
+    contactCheckAt = pnow + 5000;
+    const n = radar.hits.length; objs.forEach(syncObj); refreshHits();
+    if (radar.hits.length !== n) syncRadar(vp);
+  }
   drawRadar(vp, tNow / 1000);
   drawSnow(vp, tNow / 1000);
 
@@ -1334,9 +1437,9 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const p = intelPos(w, c); if (!p) return [];
     const key = `intel:${c.id}`, width = c.kind === 'kraken' ? (hasArt(KRAKEN_ART) ? 190 : 140) : c.kind === 'hunt' ? 84 + c.level * 6 : 96;
     const lit = located.has(c.id) || c.status !== 'new' ? ' located' : '';
-    return [{ y: p.y, html: `<button class="sea-obj intel r-${c.rarity} k-${c.kind}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(c.name)}" ${info(c.kind === 'hunt' || c.kind === 'kraken' ? 'monster' : 'node', 'Intel', c.name, c.kind === 'hunt' || c.kind === 'kraken' ? c.level : 0)}${at(p.x, p.y, c.name)}width:${width}px;z-index:${Math.round(p.y)}">
+    return [{ y: p.y, html: `<button class="sea-obj intel r-${c.rarity} k-${c.kind}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(c.name)}" ${info(c.kind === 'hunt' || c.kind === 'kraken' ? 'monster' : 'node', 'Sonar Contact', c.name, c.kind === 'hunt' || c.kind === 'kraken' ? c.level : 0)}${at(p.x, p.y, c.name)}width:${width}px;z-index:${Math.round(p.y)}">
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(INTEL_ART(c))}" alt="" draggable="false">
-      <span class="sea-tag"><em>${c.kind === 'hunt' || c.kind === 'kraken' ? `Lv ${c.level}` : 'Intel'}</em>${esc(c.name)}</span></button>` }];
+      <span class="sea-tag"><em>${c.kind === 'hunt' || c.kind === 'kraken' ? `Lv ${c.level}` : 'Contact'}</em>${esc(c.name)}</span></button>` }];
   });
   const nodes = (s.gather?.nodes ?? []).flatMap((n) => {
     const p = nodePos(w, n); if (!p) return [];
@@ -1402,10 +1505,11 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     ${hintHtml()}
     <div class="sea-mode" aria-hidden="true"><b>Trench World Map</b><span>${GRID} × ${GRID} grid · tap a pin to zoom in</span></div>
     <div class="sj-slot">${jumpHtml(toCoord(homeAt.x, homeAt.y))}</div>
+    <div class="rb-slot">${radarButton()}</div>
     <i class="sea-reticle" aria-hidden="true"></i>
     <div class="rl-slot">${radarHtml()}</div>
     <div class="sea-hud top">
-      <button class="sea-radar hud-panel" data-act="radar" title="Open the Sonar Radar: Intel contacts, refreshed every 6 hours"><canvas width="168" height="168" aria-hidden="true"></canvas><div class="sea-explored"></div>${o.intelAlerts ? `<span class="rd-badge">${o.intelAlerts}</span>` : ''}</button>
+      <button class="sea-radar hud-panel" data-act="radar" title="Open the Sonar Radar: Sonar Contacts, refreshed every 6 hours"><canvas width="168" height="168" aria-hidden="true"></canvas><div class="sea-explored"></div>${o.intelAlerts ? `<span class="rd-badge">${o.intelAlerts}</span>` : ''}</button>
       <div class="sea-meter hud-panel${beam.on ? ' on' : ''}" title="Searchlight Charge: +1 every 5 minutes. Scan ${SCAN_COST}, SWEEP ${SWEEP_COST}.">
         <span class="sl-top"><span>Searchlight</span><span class="sl-num"></span></span><span class="sl-bar"><i></i></span><small class="sl-sub"></small></div>
       <button class="sea-plus hud-panel" data-act="batteryprompt" title="Recharge the Searchlight: battery items, Crystal Refill or supply packs">
@@ -1448,7 +1552,7 @@ export function mountSeaMap(s: GameState, soft = false) {
     }
   }
   syncCoord(vp);
-  if (!soft) { buildBase(); lastKey = ''; }
+  if (!soft) { buildBase(); lastKey = ''; syncRadar(vp); }
   refreshSeaMap(s);
   chargeShown = '';
   updateExplored(); updateCharge(vp);
@@ -1628,21 +1732,24 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
       else camTo(c.x, c.y, cam.z * (act === 'in' ? 1.6 : 1 / 1.6), 0.5, 300);
       return;
     }
-    // Nearby Radar drawer: collapse / filter in place.
+    // RADAR drawer: open / close, filter, LOCATE, clear in place. LAUNCH SUB also lets the app open the target's
+    // card, which holds the submarine dispatch.
     const rb = el.closest<HTMLElement>('[data-radar]');
     if (rb) {
-      e.stopPropagation();
       const vp = viewport(); if (!vp) return;
-      if (rb.dataset.radar === 'toggle') { radar.open = !radar.open; radar.closed = !radar.open; }
-      else radar.filter = (rb.dataset.v as RGroup | 'all') ?? 'all';
+      const a = rb.dataset.radar;
+      if (a === 'launch') {
+        radar.open = false; located.add(rb.dataset.v!);
+        camTo(Number(rb.dataset.rx), Number(rb.dataset.ry), Math.max(cam.z, TACT_Z), 0.32);
+        syncRadar(vp);
+        return; // no stopPropagation: the app's seltile opens the dispatch card
+      }
+      e.stopPropagation();
+      if (a === 'toggle') { radar.open = !radar.open; if (radar.open) radar.fresh = 0; }
+      else if (a === 'filter') radar.filter = (rb.dataset.v as RGroup | 'all') ?? 'all';
+      else if (a === 'clear') { contacts.map.clear(); saveContacts(); objs.forEach(syncObj); }
+      else if (a === 'locate') { radar.open = false; locateContact(rb.dataset.v!, Number(rb.dataset.rx), Number(rb.dataset.ry)); }
       syncRadar(vp);
-      return;
-    }
-    // A radar entry: glide onto the target (sitting above the action card) and let the app open that card.
-    const item = el.closest<HTMLElement>('.rl-item');
-    if (item) {
-      located.add(item.dataset.v!);
-      camTo(Number(item.dataset.rx), Number(item.dataset.ry), Math.max(cam.z, TACT_Z), 0.32);
       return;
     }
     const pop = el.closest<HTMLElement>('.sub-pop');

@@ -58,7 +58,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   subdock: { id: 'subdock', name: 'Fleet Command Berth', maxLevel: 30, timeScale: 0.55, magmaCoreReq: 11, sprite: 'subdock',
     description: 'Launch berths for your fleet. Adds march queues and fleet capacity.', baseCost: { obsidian: 500, ventgas: 420 } },
   hall: { id: 'hall', name: 'Sonar Radar Array', maxLevel: 30, timeScale: 0.5, magmaCoreReq: 11, sprite: 'hall',
-    description: 'Sweeps the trench for daily Intel contacts and relays Covenant help and rally signals: more helps per timer.', baseCost: { obsidian: 450, ventgas: 300, orichalcum: 60 } },
+    description: 'Sweeps the trench for daily Sonar Contacts and relays Covenant help and rally signals: more helps per timer.', baseCost: { obsidian: 450, ventgas: 300, orichalcum: 60 } },
   mirror: { id: 'mirror', name: 'Thermal Mirror Array', maxLevel: 30, timeScale: 0.6, magmaCoreReq: 16, sprite: 'mirror',
     description: 'Golden mirrors focus Magma Core heat across the citadel.', baseCost: { obsidian: 900, orichalcum: 300 }, heatPerLevel: 14 },
 };

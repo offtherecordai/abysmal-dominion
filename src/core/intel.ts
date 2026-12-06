@@ -1,5 +1,5 @@
 /**
- * Sonar Radar Intel: a batch of 5-6 Sonar Contacts every 6 hours (Whiteout-style Lighthouse missions).
+ * Sonar Radar Intel: a batch of 5-6 Sonar Contacts every 6 hours.
  * Locating a contact costs no Searchlight Charge; the player dispatches a sub straight to it.
  *
  *  - Leviathan Hunt (combat)      → Skill Manuals, Orichalcum salvage ore, Essence Stones
@@ -211,7 +211,7 @@ export function dispatchIntel(s: GameState, id: string, squad: Squad, heroArg: s
 export function settleIntel(s: GameState, m: March, won: boolean) {
   const c = contactById(s, m.target.id); if (!c) return;
   c.marchId = undefined;
-  if (won) { c.status = 'ready'; log(s, `Intel complete: ${c.name}. Claim the reward on the Sonar Radar.`); }
+  if (won) { c.status = 'ready'; log(s, `Sonar Contact complete: ${c.name}. Claim the reward on the Sonar Radar.`); }
   else { c.status = 'new'; log(s, `${c.name} drove off your dispatch. It is still on the radar.`); }
 }
 

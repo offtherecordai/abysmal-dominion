@@ -1265,7 +1265,7 @@ async function handleClick(ev: MouseEvent) {
     case 'inteldispatch': { const r = await exec('inteldispatch', v, ...fleetArgs()); result(r, 'Dispatched: the fleet is on its way'); if (r.ok) ui.marchHeroes = []; break; }
     case 'intelclaim': {
       const before = state.intel.level, r = await exec('intelclaim', v);
-      result(r, state.intel.level > before ? `📡 Intel reward claimed · Radar Array Lv. ${state.intel.level}! +1 Sonar Beacon` : '📡 Intel reward claimed');
+      result(r, state.intel.level > before ? `📡 Sonar Contact reward claimed · Radar Array Lv. ${state.intel.level}! +1 Sonar Beacon` : '📡 Sonar Contact reward claimed');
       break;
     }
     case 'intelrefresh': result(await exec('intelrefresh'), '📡 Fresh Sonar Contacts on the scope'); break;

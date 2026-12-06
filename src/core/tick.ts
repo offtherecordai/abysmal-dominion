@@ -289,7 +289,7 @@ function resolveIntel(state: GameState, m: March, mods: ReturnType<typeof armyMo
     passXp(state, c.kind === 'kraken' ? 60 : 20);
   }
   const kind: ReportKind = c.kind === 'kraken' ? 'rally' : 'intel';
-  fileReport(state, kind, `${c.kind === 'kraken' ? 'Kraken Rally' : 'Intel Hunt'}: ${c.name}`, rep, { ...cas, loot: won ? c.reward : [], allies: m.allies,
+  fileReport(state, kind, `${c.kind === 'kraken' ? 'Kraken Rally' : 'Contact Hunt'}: ${c.name}`, rep, { ...cas, loot: won ? c.reward : [], allies: m.allies,
     scene: { mode: c.kind === 'kraken' ? 'boss' : 'hunt', name: c.name, level: c.level, monster: c.monsterId, kraken: c.kind === 'kraken' } });
   settleIntel(state, m, won);
 }
