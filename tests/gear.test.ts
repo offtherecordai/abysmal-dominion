@@ -43,14 +43,14 @@ describe('relic gear', () => {
     expect(s.relicEssence).toBe(0);
     expect(gearStats('harpoon', s.heroes.korrath.gear.harpoon!).attack!).toBeCloseTo(before * 1.2);
   });
-  it('the four slots boost Submarine Attack, Hull Armor, March Speed and Expedition Power', () => {
+  it('the four slots boost Submarine Attack, Hull Armor, March Speed and Sortie Power', () => {
     const s = withHero();
     for (const slot of ['helm', 'harpoon', 'exosuit', 'rebreather'] as const) enhanceGear(s, 'korrath', slot);
     const hs = heroStats(s.heroes.korrath);
     expect(hs.gear.attack).toBeGreaterThan(0);
     expect(hs.gear.armor).toBeGreaterThan(0);
     expect(hs.gear.speed).toBeGreaterThan(0);
-    expect(hs.gear.expedition).toBeGreaterThan(0);
+    expect(hs.gear.sublevel).toBeGreaterThan(0);
   });
   it('pieces move through the Armory between heroes', () => {
     const s = withHero();

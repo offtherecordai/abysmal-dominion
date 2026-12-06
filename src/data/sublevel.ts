@@ -1,5 +1,5 @@
 /**
- * Abyssal Expedition: the 5v5 stage road. Stages are numbered globally (1, 2, 3 …) and shown as chapter-node
+ * Sub-Level Push: the 5v5 depth strata. Stages are numbered globally (1, 2, 3 …) and shown as chapter-node
  * labels: 20 nodes a chapter (1-1 … 1-20, 2-1 …), with no end. Every 5th node is a guarded node, every 10th a
  * Leviathan boss node, and every boss node of a chapter's 10th or 20th is a Depth Milestone.
  *
@@ -18,9 +18,34 @@ export const isGuardStage = (g: number) => nodeOf(g) % 5 === 0 && nodeOf(g) % 10
 /** A boss node (every 10th): a Leviathan with two escorts. */
 export const isBossStage = (g: number) => nodeOf(g) % 10 === 0;
 
-const CHAPTER_NAMES = ['Kelp Shelf', 'Vent Fields', 'Brine Abyss', 'Glyph Canyons', 'Drowned Colonnades', 'Ember Rift', 'Hadal Shelf', 'Citadel Deep', 'Pressure Maw', 'Black Smoker Reach'];
-export const chapterName = (c: number) => CHAPTER_NAMES[(c - 1) % CHAPTER_NAMES.length] + (c > CHAPTER_NAMES.length ? ` ${['II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][Math.min(8, Math.floor((c - 1) / CHAPTER_NAMES.length) - 1)]}` : '');
-export const depthMeters = (g: number) => 220 + g * 38;
+/**
+ * Depth strata: each chapter is one descent into a harsher pressure zone. Chapters past the fifth go on down the
+ * Hadal Trench without end.
+ */
+export const STRATA = [
+  { name: 'Kelp Shelf', from: 250, to: 980 },
+  { name: 'Vent Fields', from: 1000, to: 1800 },
+  { name: 'Bathyal Drop', from: 1850, to: 3000 },
+  { name: 'Abyssal Plain', from: 3050, to: 5500 },
+  { name: 'Hadal Trench', from: 5550, to: 10900 },
+] as const;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
+export const roman = (n: number) => ROMAN[n - 1] ?? String(n);
+/** The stratum number a chapter belongs to (1-5; every chapter past the fifth is in Stratum V). */
+export const stratumOf = (c: number) => Math.min(STRATA.length, Math.max(1, c));
+export const stratumLabel = (c: number) => `Stratum ${roman(stratumOf(c))}`;
+export const chapterName = (c: number) => (c <= STRATA.length ? STRATA[c - 1].name : `Hadal Trench ${roman(c - STRATA.length + 1)}`);
+/** Depth of a stage in metres: spread across its stratum's bracket, then on down the trench in 25 m steps. */
+export function depthMeters(g: number): number {
+  const c = chapterOf(g), n = nodeOf(g);
+  if (c <= STRATA.length) { const s = STRATA[c - 1]; return Math.round(s.from + ((s.to - s.from) * (n - 1)) / (NODES_PER_CHAPTER - 1)); }
+  return STRATA[STRATA.length - 1].to + ((c - STRATA.length - 1) * NODES_PER_CHAPTER + n) * 25;
+}
+/** Ambient pressure: one atmosphere at the surface plus one for every 10 m of water. */
+export const pressureAtm = (m: number) => Math.round(m / 10) + 1;
+export const depthText = (g: number) => `${depthMeters(g).toLocaleString('en-US')} m · ${pressureAtm(depthMeters(g)).toLocaleString('en-US')} ATM`;
+/** Every 5th node is a Pressure Bulkhead, every 10th a Leviathan Gate: both must be breached to go deeper. */
+export const gateName = (g: number) => (isBossStage(g) ? 'Leviathan Gate' : isGuardStage(g) ? 'Pressure Bulkhead' : '');
 
 // ---------------- Combat tuning ----------------
 export const TICKS_PER_SECOND = 10;
@@ -97,7 +122,7 @@ export function stageDef(g: number): StageDef {
   } else if (kind === 'guard') {
     const lead = front[0];
     enemies = [{ ...mk(0, lead, 2.4), name: `Elder ${MONSTERS[lead].name}`, boss: 'guard' }, mk(1, front[1]), mk(2, back[0]), mk(3, back[1]), mk(4, back[2])];
-    name = `${chapterName(chapter)} Gate`;
+    name = `${chapterName(chapter)} Bulkhead`;
   } else {
     enemies = [mk(0, front[0]), mk(2, back[0]), mk(1, front[1]), mk(3, back[1]), mk(4, back[2])].slice(0, packSize(g)).sort((x, y) => x.slot - y.slot);
     name = `${chapterName(chapter)} · ${['Drift', 'Shelf', 'Fissure', 'Wreck Line', 'Kelp Wall', 'Vent Mouth', 'Sink', 'Gully', 'Spine', 'Hollow'][(node - 1) % 10]}`;
@@ -111,10 +136,10 @@ function firstClearFor(g: number, kind: StageDef['kind']): Grant[] {
   return [{ type: 'resources', bag: { obsidian: 260 * g, ventgas: 200 * g, orichalcum: 6 * g } }, { type: 'combatManuals', amount: 2 + Math.floor(g / 10) }];
 }
 
-// ---------------- Expedition skills ----------------
+// ---------------- Sortie Skills ----------------
 /** What a hero's Ultimate does when its energy bar fills (or the player taps it in Manual mode). */
 export type UltKind = 'shockwave' | 'shield' | 'barrage' | 'stun' | 'repair' | 'pierce' | 'rally';
-/** The hero's always-on Expedition trait. */
+/** The hero's always-on Sub-Level Push trait. */
 export type PassiveKind = 'lowArmor' | 'bossCrit' | 'atkAura' | 'hpAura' | 'energy' | 'execute' | 'thorns' | 'regen';
 export interface ExpSkillDef { ult: { name: string; kind: UltKind }; passive: { name: string; kind: PassiveKind } }
 
@@ -165,7 +190,7 @@ export const FALLBACK_SKILL = xs('Harpoon Volley', 'barrage', 'Scrapper\'s Grit'
 export const expSkillOf = (heroId: string) => EXP_SKILLS[heroId] ?? FALLBACK_SKILL;
 
 export const EXP_SKILL_MAX = 10;
-/** Expedition Manuals to go from level N to N+1 (index = current level). */
+/** Sortie Manuals to go from level N to N+1 (index = current level). */
 export const EXP_SKILL_COST = [0, 8, 16, 30, 50, 80, 120, 170, 240, 330];
 const ULT_BASE: Record<UltKind, [number, number]> = {
   // [% at level 1, extra % per level]

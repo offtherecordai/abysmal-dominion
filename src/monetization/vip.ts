@@ -6,7 +6,7 @@ export interface VipTier {
   freeFinishMinutes: number; extraMarches: number; staminaCapBonus: number;
   /** Auto-gather drones: passive resource income per hour (0 = locked). */
   autoGatherPerHour: number;
-  /** Auto-claims Expedition idle loot when it fills. */
+  /** Auto-claims Sub-Level Push idle loot when it fills. */
   autoClaimIdle: boolean;
   dailyChestGems: number;
 }

@@ -122,7 +122,7 @@ export function nodeList(s: GameState): string {
 }
 
 // ---------------- Combat reports ----------------
-const KIND_ICON: Record<string, string> = { hunt: '🎯', rally: '🐙', assault: '⚔', intel: '📡', expedition: '🧭', raid: '🗡', bounty: '🎯', arena: '🏟', gather: '⛏', defense: '⚓' };
+const KIND_ICON: Record<string, string> = { hunt: '🎯', rally: '🐙', assault: '⚔', intel: '📡', sublevel: '🧭', raid: '🗡', bounty: '🎯', arena: '🏟', gather: '⛏', defense: '⚓' };
 const ago = (s: GameState, at: number) => { const m = Math.floor((s.now - at) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
 
 export function reportsList(s: GameState): string {
@@ -130,7 +130,7 @@ export function reportsList(s: GameState): string {
   return `<div class="rp"><h2>Combat Reports</h2><p class="sub">Your last ${rs.length} battles. Damaged subs dock at the Trench Medbay for repair.</p>
     <div class="rp-list">${rs.map((r) => `<button class="rp-row ${r.won ? 'win' : 'loss'}${r.read ? '' : ' unread'}" data-act="reportview" data-v="${r.id}">
       <span class="rp-ico" aria-hidden="true">${KIND_ICON[r.kind] ?? '⚔'}</span><span class="grow"><b>${esc(r.title)}</b><small>${r.won ? 'Victory' : 'Defeat'} · ${ago(s, r.at)}${squadSize(r.damaged) ? ` · ${fmtNum(squadSize(r.damaged))} damaged` : ''}${squadSize(r.lost) ? ` · ${fmtNum(squadSize(r.lost))} lost` : ''}</small></span>
-      <span class="rp-res">${r.won ? 'WIN' : 'LOSS'}</span></button>`).join('') || '<p class="meta">No battles yet. Hunt a Leviathan or push the Expedition.</p>'}</div></div>`;
+      <span class="rp-res">${r.won ? 'WIN' : 'LOSS'}</span></button>`).join('') || '<p class="meta">No battles yet. Hunt a Leviathan or push the Sub-Levels.</p>'}</div></div>`;
 }
 
 /**
@@ -140,7 +140,7 @@ export function reportsList(s: GameState): string {
 export function reportView(s: GameState, r: CombatReport): string {
   const b = r.battle;
   const fleetRow = (label: string, start: Squad, end: Squad, dmg?: Squad, lost?: Squad) => TROOP_CLASSES.filter((c) => (start[c] ?? 0) > 0).map((c) => `<tr style="--sc:${CLASS_COLOR[c]}"><td>${subSvg(c, 'rv-sub')}<span>${esc(TROOPS[c].short)}</span></td><td>${fmtNum(start[c])}</td><td>${fmtNum(end[c] ?? 0)}</td>${dmg ? `<td class="dm">${dmg[c] ? fmtNum(dmg[c]) : '–'}</td><td class="ls">${lost?.[c] ? fmtNum(lost[c]) : '–'}</td>` : `<td class="ls">${fmtNum(Math.max(0, start[c] - (end[c] ?? 0)))}</td><td></td>`}</tr>`).join('') || `<tr><td colspan="5" class="meta">${label}: none</td></tr>`;
-  // Simulated battles (Expedition, Arena) cost nothing: subs knocked out in the fight all return, so the row says so.
+  // Simulated battles (Sub-Level Push, Arena) cost nothing: subs knocked out in the fight all return, so the row says so.
   const simRow = TROOP_CLASSES.filter((c) => (b.attackerStart[c] ?? 0) > 0).map((c) => `<tr style="--sc:${CLASS_COLOR[c]}"><td>${subSvg(c, 'rv-sub')}<span>${esc(TROOPS[c].short)}</span></td><td>${fmtNum(b.attackerStart[c])}</td><td class="dm">${fmtNum(Math.max(0, b.attackerStart[c] - (b.attackerEnd[c] ?? 0)))}</td><td>${fmtNum(b.attackerStart[c])}</td><td class="ls">0</td></tr>`).join('');
   const dmgN = squadSize(r.damaged), lostN = squadSize(r.lost);
   const watch = watchable(r) ? `<button class="kc-watch" data-act="watchbattle" data-v="${r.id}">▶ Full battle</button>` : '';
@@ -150,7 +150,7 @@ export function reportView(s: GameState, r: CombatReport): string {
     ${killCamHtml(r, watch)}
     ${hangarHtml(r)}
     ${timelineHtml(r)}
-    <div class="rv-note">${r.noLosses ? 'Expedition battles are simulations: no troops are lost.' : dmgN || lostN ? `${dmgN ? `<b>${fmtNum(dmgN)}</b> wounded troops are at the Trench Medbay for repair. ` : ''}${lostN ? `<b>${fmtNum(lostN)}</b> lost (Medbay full or the line broke).` : ''} ${dmgN ? '<button class="btn sm" data-act="openmedbay">Open Medbay</button>' : ''}` : 'No troops wounded.'}</div>
+    <div class="rv-note">${r.noLosses ? 'Sub-Level battles are simulations: no troops are lost.' : dmgN || lostN ? `${dmgN ? `<b>${fmtNum(dmgN)}</b> wounded troops are at the Trench Medbay for repair. ` : ''}${lostN ? `<b>${fmtNum(lostN)}</b> lost (Medbay full or the line broke).` : ''} ${dmgN ? '<button class="btn sm" data-act="openmedbay">Open Medbay</button>' : ''}` : 'No troops wounded.'}</div>
     <section class="kc-sec${ledger ? ' shut' : ''}"><button class="kc-sech" data-act="kcfold" data-v="ledger" aria-expanded="${!ledger}"><b>Fleet Ledger</b><small>${fmtNum(b.attackerPower)} vs ${fmtNum(b.defenderPower)} power</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       ${ledger ? '' : `<div class="rv-power"><span><small>Your fleet</small><b>${fmtNum(b.attackerPower)}</b></span><i>vs</i><span><small>Enemy</small><b>${fmtNum(b.defenderPower)}</b></span></div>
       <table class="rv-table"><thead>${r.noLosses ? '<tr><th>Your troops</th><th>Sent</th><th>Downed</th><th>Back</th><th>Lost</th></tr>' : '<tr><th>Your troops</th><th>Sent</th><th>Afloat</th><th>Damaged</th><th>Lost</th></tr>'}</thead><tbody>${r.noLosses ? simRow : fleetRow('Your troops', b.attackerStart, b.attackerEnd, r.damaged, r.lost)}</tbody></table>

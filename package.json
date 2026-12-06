@@ -2,7 +2,7 @@
   "name": "abysmal-dominion",
   "version": "0.1.0",
   "private": true,
-  "description": "Abysmal Dominion — abyssal-trench 4X/SLG strategy: base building, research, squad combat, heroes, PvE expeditions, Covenant territory war and the monthly Battle Of The Abyss for The Sunken Citadel.",
+  "description": "Abysmal Dominion — abyssal-trench 4X/SLG strategy: base building, research, squad combat, heroes, Sub-Level Push PvE, Covenant territory war and the monthly Battle Of The Abyss for The Sunken Citadel.",
   "type": "module",
   "scripts": {
     "dev": "vite",

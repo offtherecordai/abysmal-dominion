@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, type GameState } from '../src/core/state';
 import { runCommand } from '../src/core/commands';
-import * as X from '../src/core/expedition';
+import * as X from '../src/core/sublevel';
 import { ExpBattle, type UnitSpec } from '../src/core/expsim';
 import { deserialize, serialize } from '../src/core/save';
-import { FAST_SALVAGE_GEMS, SALVAGE_CAP_HOURS, chapterOf, isBossStage, isGuardStage, nodeOf, stageDef, stageLabel } from '../src/data/expedition';
+import { FAST_SALVAGE_GEMS, SALVAGE_CAP_HOURS, chapterOf, isBossStage, isGuardStage, nodeOf, stageDef, stageLabel } from '../src/data/sublevel';
 import { applyGrant } from '../src/core/grants';
 
 const T0 = Date.UTC(2026, 11, 6, 12);
@@ -22,7 +22,7 @@ function strong(s: GameState) {
   for (const c of ['ironclad', 'rifleman', 'sapper', 'rally'] as const) s.troops[c] = 5000;
 }
 
-describe('stage road numbering', () => {
+describe('depth strata numbering', () => {
   it('20 nodes a chapter, guards every 5th, Leviathans every 10th', () => {
     expect(stageLabel(1)).toBe('1-1');
     expect(stageLabel(20)).toBe('1-20');
@@ -83,7 +83,7 @@ describe('fighting stages', () => {
     const s = game();
     const { r } = liveFight(s, 1);
     expect(r).toMatchObject({ ok: true, won: true, name: 'first' });
-    expect(s.expedition.stage).toBe(1);
+    expect(s.sublevel.stage).toBe(1);
     const t = game();
     expect(runCommand(t, { t: 'xfight', a: [1, 'auto'] })).toMatchObject({ ok: true, won: true });
   });
@@ -125,11 +125,11 @@ describe('fighting stages', () => {
   });
   it('two losses in a row on a boss node bring the Upgrade Squad hint, never a lock', () => {
     const s = game();
-    s.expedition.stage = 9;
+    s.sublevel.stage = 9;
     expect(X.showUpgradeHint(s)).toBe(false);
     runCommand(s, { t: 'xfight', a: [10, 'auto'] });
     runCommand(s, { t: 'xfight', a: [10, 'auto'] });
-    expect(s.expedition.lost).toEqual({ g: 10, n: 2 });
+    expect(s.sublevel.lost).toEqual({ g: 10, n: 2 });
     expect(X.showUpgradeHint(s)).toBe(true);
     expect(runCommand(s, { t: 'xfight', a: [10, 'auto'] }).ok).toBe(true);
   });
@@ -161,17 +161,17 @@ describe('the squad', () => {
   });
   it('an old save\'s 3-hero vanguard becomes the first three slots', () => {
     const s = game(); hero(s, 'mara');
-    (s as unknown as { expedition: unknown }).expedition = { stage: 7, idleSince: T0, heroes: ['mara', 'rory'] };
+    (s as unknown as { sublevel: unknown }).sublevel = { stage: 7, idleSince: T0, heroes: ['mara', 'rory'] };
     const back = deserialize(serialize(s))!;
-    expect(back.expedition.stage).toBe(7);
-    expect(back.expedition.heroes).toEqual(['mara', 'rory', '', '', '']);
-    expect(back.expedition.miles).toEqual({ free: [], pass: [] });
+    expect(back.sublevel.stage).toBe(7);
+    expect(back.sublevel.heroes).toEqual(['mara', 'rory', '', '', '']);
+    expect(back.sublevel.miles).toEqual({ free: [], pass: [] });
   });
 });
 
 describe('Idle Salvage Pod', () => {
   it('fills for 12 hours at most, then holds', () => {
-    const s = game(); s.expedition.stage = 20; s.expedition.idleSince = T0;
+    const s = game(); s.sublevel.stage = 20; s.sublevel.idleSince = T0;
     s.now = T0 + 6 * H;
     const half = X.salvage(s).loot.expManuals;
     s.now = T0 + SALVAGE_CAP_HOURS * H;
@@ -181,13 +181,13 @@ describe('Idle Salvage Pod', () => {
     s.now = T0 + 30 * H;
     expect(X.salvage(s).loot.expManuals).toBeCloseTo(full.loot.expManuals, 5);
   });
-  it('claims Hero XP, Expedition Manuals, Blueprints and materials, then restarts', () => {
-    const s = game(); s.expedition.stage = 20; s.expedition.idleSince = T0; s.now = T0 + 10 * H;
+  it('claims Hero XP, Sortie Manuals, Blueprints and materials, then restarts', () => {
+    const s = game(); s.sublevel.stage = 20; s.sublevel.idleSince = T0; s.now = T0 + 10 * H;
     const cm = s.combatManuals, ore = s.resources.obsidian;
     expect(runCommand(s, { t: 'xclaim' }).ok).toBe(true);
     expect(s.combatManuals).toBeGreaterThan(cm);
-    expect(s.expedition.manuals).toBeGreaterThan(0);
-    expect(s.expedition.blueprints).toBeGreaterThan(0);
+    expect(s.sublevel.manuals).toBeGreaterThan(0);
+    expect(s.sublevel.blueprints).toBeGreaterThan(0);
     expect(s.resources.obsidian).toBeGreaterThan(ore);
     expect(X.salvage(s).minutes).toBe(0);
   });
@@ -201,7 +201,7 @@ describe('Idle Salvage Pod', () => {
     expect(X.salvage(s).minutes).toBeCloseTo(180, 3);
   });
   it('Fast Salvage: one free a day, then Crystals, then none', () => {
-    const s = game(); s.expedition.stage = 10; s.gems = 10_000;
+    const s = game(); s.sublevel.stage = 10; s.gems = 10_000;
     expect(runCommand(s, { t: 'xfast' }).ok).toBe(true);
     expect(s.gems).toBe(10_000);
     let spent = 0;
@@ -219,7 +219,7 @@ describe('Depth Milestones, skills and the forge', () => {
   it('free track on clearing; the Deep-Sea Pass track needs the pass, including past milestones', () => {
     const s = game();
     expect(runCommand(s, { t: 'xmile', a: [10, 'free'] }).ok).toBe(false);
-    s.expedition.stage = 25;
+    s.sublevel.stage = 25;
     expect(X.unclaimedMilestones(s)).toBe(2);
     expect(runCommand(s, { t: 'xmile', a: [10, 'free'] }).ok).toBe(true);
     expect(runCommand(s, { t: 'xmile', a: [10, 'free'] }).ok).toBe(false);
@@ -230,11 +230,11 @@ describe('Depth Milestones, skills and the forge', () => {
     expect(s.armory.length).toBe(armory + 1); // the Gear Chest
     expect(runCommand(s, { t: 'xmile', a: [15, 'free'] }).ok).toBe(false);
   });
-  it('Expedition skills level with Expedition Manuals and make the Ultimate stronger', () => {
+  it('Sortie Skills level with Sortie Manuals and make the Ultimate stronger', () => {
     const s = game();
     const before = X.heroUnit(s, 'rory', 0)!.ult!.pct;
     expect(runCommand(s, { t: 'xskill', a: ['rory'] }).ok).toBe(false);
-    s.expedition.manuals = 5000;
+    s.sublevel.manuals = 5000;
     expect(runCommand(s, { t: 'xskill', a: ['rory'] }).ok).toBe(true);
     expect(X.skillLevel(s, 'rory')).toBe(2);
     expect(X.heroUnit(s, 'rory', 0)!.ult!.pct).toBeGreaterThan(before);
@@ -244,19 +244,43 @@ describe('Depth Milestones, skills and the forge', () => {
   it('Gear Blueprints forge Armory pieces', () => {
     const s = game();
     expect(runCommand(s, { t: 'xforge', a: ['helm'] }).ok).toBe(false);
-    s.expedition.blueprints = 30;
+    s.sublevel.blueprints = 30;
     expect(runCommand(s, { t: 'xforge', a: ['helm'] }).ok).toBe(true);
     expect(s.armory.at(-1)).toMatchObject({ slot: 'helm', stars: 0 });
-    expect(s.expedition.blueprints).toBe(0);
+    expect(s.sublevel.blueprints).toBe(0);
   });
 });
 
 describe('copy', () => {
   it('never uses the banned words', async () => {
     const { readFileSync } = await import('node:fs');
-    for (const f of ['src/data/expedition.ts', 'src/core/expedition.ts', 'src/ui/expedition.ts', 'src/ui/expbattle.ts', 'src/core/expsim.ts']) {
-      const t = readFileSync(f, 'utf8').toLowerCase();
-      for (const w of ['furnace', 'bathysphere', 'bathyhouse', 'bathyal']) expect(t.includes(w), `${f}: ${w}`).toBe(false);
+    for (const f of ['src/data/sublevel.ts', 'src/core/sublevel.ts', 'src/ui/sublevel.ts', 'src/ui/expbattle.ts', 'src/core/expsim.ts']) {
+      // Stratum III is named "Bathyal Drop" by request; any other use of the word is still out.
+      const t = readFileSync(f, 'utf8').toLowerCase().replaceAll('bathyal drop', '');
+      for (const w of ['furnace', 'bathysphere', 'bathyhouse', 'bathyal', 'expedition']) expect(t.includes(w), `${f}: ${w}`).toBe(false);
     }
+  });
+});
+
+describe('Sub-Level Push rename', () => {
+  it('saves from before the rename keep their campaign progress and old reports', () => {
+    const s = game();
+    s.sublevel.stage = 37;
+    const raw = JSON.parse(serialize(s)) as Record<string, unknown>;
+    raw['expe' + 'dition'] = raw.sublevel; delete raw.sublevel;
+    const back = deserialize(JSON.stringify(raw))!;
+    expect(back.sublevel.stage).toBe(37);
+    expect(Object.keys(back).some((k) => /expe/i.test(k))).toBe(false);
+  });
+  it('depth strata: metres and pressure per stratum, gates every 5th and 10th node', async () => {
+    const D = await import('../src/data/sublevel');
+    expect(D.depthMeters(1)).toBe(250); expect(D.depthMeters(20)).toBe(980);
+    expect(D.depthMeters(21)).toBe(1000); expect(D.depthMeters(40)).toBe(1800);
+    expect(D.depthMeters(41)).toBe(1850); expect(D.depthMeters(80)).toBe(5500);
+    expect(D.depthMeters(81)).toBe(5550); expect(D.depthMeters(100)).toBe(10900);
+    expect(D.depthMeters(101)).toBeGreaterThan(10900);
+    expect(D.pressureAtm(250)).toBe(26); expect(D.pressureAtm(980)).toBe(99); expect(D.pressureAtm(1000)).toBe(101); expect(D.pressureAtm(10900)).toBe(1091);
+    expect(D.chapterName(3)).toBe('Bathyal Drop'); expect(D.stratumLabel(7)).toBe('Stratum V');
+    expect(D.gateName(5)).toBe('Pressure Bulkhead'); expect(D.gateName(10)).toBe('Leviathan Gate'); expect(D.gateName(3)).toBe('');
   });
 });

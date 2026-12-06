@@ -36,12 +36,13 @@ const DOCK_ICON: Record<string, string> = {
   base: '<path d="M3 19h18M5 19v-5a7 7 0 0 1 14 0v5M12 7V4M9 19v-3h6v3"/>',
   heroes: '<path d="M12 3a5 5 0 0 1 5 5v2H7V8a5 5 0 0 1 5-5zM7 10l1 4h8l1-4M6 21c0-3 3-5 6-5s6 2 6 5"/>',
   map: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>',
-  expedition: '<path d="M4 4c6 0 10 2 10 5s-8 3-8 6 4 5 12 5"/><circle cx="4" cy="4" r="1.6"/><circle cx="14" cy="9" r="1.6"/><circle cx="7" cy="15" r="1.6"/><circle cx="18" cy="20" r="2.2"/>',
+  sublevel: '<path d="M4 4c6 0 10 2 10 5s-8 3-8 6 4 5 12 5"/><circle cx="4" cy="4" r="1.6"/><circle cx="14" cy="9" r="1.6"/><circle cx="7" cy="15" r="1.6"/><circle cx="18" cy="20" r="2.2"/>',
   quests: '<path d="M7 3h10v18H7z"/><path d="M10 8h4M10 12h4M10 16h2"/><path d="M4 6l1.5 1.5L8 5"/>',
   covenant: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
   events: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
 };
-const dockLabel = (tab: Tab) => t(`tab.${tab}` as Parameters<typeof t>[0]).split(/\s(?:&|y|e|und)\s/)[0];
+/** One short word per dock button: the Trench Map and the Sub-Level Push have their own dock labels so nothing is cut off. */
+const dockLabel = (tab: Tab) => (tab === 'map' || tab === 'sublevel' ? t(`dock.${tab}`) : t(`tab.${tab}` as Parameters<typeof t>[0]).split(/\s(?:&|y|e|und)\s/)[0]);
 
 export function hudTop(s: GameState, ui: UiState): string {
   const prod = E.productionPerHour(s), cap = E.storageCap(s);

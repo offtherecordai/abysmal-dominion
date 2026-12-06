@@ -3,7 +3,7 @@ import { DAY, HOUR, MIN, dayIndex, newGame, type GameState } from '../src/core/s
 import { advance } from '../src/core/tick';
 import { runCommand } from '../src/core/commands';
 import { deserialize, serialize } from '../src/core/save';
-import * as X from '../src/core/expedition';
+import * as X from '../src/core/sublevel';
 import * as Ar from '../src/core/ops/arena';
 import * as Dv from '../src/core/ops/rogueliteDive';
 import * as So from '../src/core/ops/sonarSalvage';

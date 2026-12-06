@@ -2,7 +2,7 @@ import { SURGE_NODE, isSurgeNode } from './storm';
 import { BUILDINGS, OPEN_PLOT_BUILDINGS, type BuildingId } from '../data/buildings';
 import { huntTarget } from './spawns';
 import { SEA_MONSTERS, bountiesFor } from '../data/content';
-import * as X from './expedition';
+import * as X from './sublevel';
 import { DOME_TIERS, PLOT_BY_ID, domeTierFor, newPlotsAtTier, plotsForTier, type DomeTierDef } from '../data/dome';
 import { HEROES, HERO_BY_ID } from '../data/heroes';
 import { RESEARCH_BY_ID } from '../data/research';
@@ -445,7 +445,7 @@ export function recallMarch(s: GameState, id: string): ActionResult {
   return OK;
 }
 
-// ---------------- Expedition (multi-stage PvE): see core/expedition.ts ----------------
+// ---------------- Sub-Level Push (multi-stage PvE): see core/sublevel.ts ----------------
 /** Older clients: the first three heroes of the formation. */
 export const vanguard = (s: GameState): string[] => X.formation(s).filter(Boolean).slice(0, 3);
 /** Older clients' 3-hero vanguard: fills the first three formation slots. */
@@ -455,7 +455,7 @@ export function setVanguard(s: GameState, heroIds: string[]): ActionResult {
   return r.ok ? OK : fail(r.reason);
 }
 /** Older clients' one-button battle: the next stage, on Auto. */
-export function expeditionBattle(s: GameState): ActionResult & { won?: boolean } {
+export function sublevelBattle(s: GameState): ActionResult & { won?: boolean } {
   const r = X.fightStage(s, X.exp(s).stage + 1);
   return r.ok ? { ok: true, won: r.won } : fail(r.reason);
 }

@@ -8,9 +8,9 @@
  * Only the Sunken Blackbox's gamble draws on the save's random numbers (decided by the server).
  */
 import type { Grant } from '../../monetization/catalog';
-import { stageDef } from '../../data/expedition';
+import { stageDef } from '../../data/sublevel';
 import { ExpBattle, type Tap, type UnitSpec } from '../expsim';
-import { enemyUnits, formation, heroUnit, squadPower, stagePower } from '../expedition';
+import { enemyUnits, formation, heroUnit, squadPower, stagePower } from '../sublevel';
 import { applyGrants } from '../grants';
 import { isRecruited } from '../heroes';
 import { nextRandom } from '../rng';
@@ -246,7 +246,7 @@ export function abandonDive(s: GameState): R { ops(s).dive.run = null; return { 
 
 // ---------------- Dive Armory ----------------
 export const DIVE_SHOP: { id: string; name: string; cost: number; limit: number; grants: Grant[] }[] = [
-  { id: 'manuals', name: 'Expedition Manuals ×20', cost: 40, limit: 5, grants: [{ type: 'expManuals', amount: 20 }] },
+  { id: 'manuals', name: 'Sortie Manuals ×20', cost: 40, limit: 5, grants: [{ type: 'expManuals', amount: 20 }] },
   { id: 'blueprints', name: 'Gear Blueprints ×15', cost: 45, limit: 4, grants: [{ type: 'blueprints', amount: 15 }] },
   { id: 'xp', name: 'Combat Manuals ×25', cost: 35, limit: 5, grants: [{ type: 'combatManuals', amount: 25 }] },
   { id: 'shards', name: 'Universal Hero Shards ×5', cost: 90, limit: 2, grants: [{ type: 'heroShards', heroId: 'universal', amount: 5 }] },

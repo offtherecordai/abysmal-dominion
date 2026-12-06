@@ -63,7 +63,7 @@ function modelOf(r: CombatReport): KcModel {
   if (sc.mode === 'siege') return 'dome';
   if (sc.kraken || sc.mode === 'boss') return 'kraken';
   if (sc.mode === 'beacon') return 'pack';
-  if (sc.mode === 'expedition') return sc.boss ? 'beast' : 'pack';
+  if (sc.mode === 'sublevel') return sc.boss ? 'beast' : 'pack';
   return 'beast';
 }
 

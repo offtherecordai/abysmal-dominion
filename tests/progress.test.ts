@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame, HOUR, DAY } from '../src/core/state';
 import * as P from '../src/core/progress';
 import { advance } from '../src/core/tick';
-import { startBuild, startTraining, expeditionBattle, totalPower, activeBounties } from '../src/core/actions';
+import { startBuild, startTraining, sublevelBattle, totalPower, activeBounties } from '../src/core/actions';
 import { recruit } from '../src/core/heroes';
 import { LOGIN_REWARDS } from '../src/data/content';
 
@@ -17,7 +17,7 @@ describe('tutorial & first-session dopamine', () => {
     s.resources.rations = 1e6; s.resources.obsidian = 1e6;
     expect(startTraining(s, 'ironclad', 20).ok).toBe(true);
     advance(s, s.queues.train!.endAt);
-    expect(expeditionBattle(s).ok).toBe(true);
+    expect(sublevelBattle(s).ok).toBe(true);
     recruit(s, 'silver');
     advance(s, s.now + 1000);
     expect(s.tutorial.done).toBe(true);
@@ -26,7 +26,7 @@ describe('tutorial & first-session dopamine', () => {
   });
   it('red dots light up for claimable quests and free chests', () => {
     const s = newGame(T0);
-    const b = P.badges(s, { canBuildSomething: true, idleBuilder: true, heroActions: 0, storeClaims: 0, expeditionReady: true, arenaLeft: 0, bountiesOpen: 0 });
+    const b = P.badges(s, { canBuildSomething: true, idleBuilder: true, heroActions: 0, storeClaims: 0, sublevelReady: true, arenaLeft: 0, bountiesOpen: 0 });
     expect(b.quests).toBeGreaterThan(0); // login + supply chest available on day one
     expect(b.base).toBe(1);
   });

@@ -15,7 +15,7 @@ import type { UiState } from './types';
 /** Buildings that open their own screen from the building sheet. */
 const BUILDING_SCREEN: Partial<Record<string, { act: string; v: string; label: string }>> = {
   barracks: { act: 'openfleet', v: 'drydock', label: 'Train Troops' }, dome: { act: 'openfleet', v: 'medbay', label: 'Repair Bay' },
-  archive: { act: 'tab', v: 'research', label: '⚙ Trench Engineering' }, subdock: { act: 'tab', v: 'expedition', label: 'Expedition' },
+  archive: { act: 'tab', v: 'research', label: '⚙ Trench Engineering' }, subdock: { act: 'tab', v: 'sublevel', label: 'Depths' },
   hall: { act: 'radar', v: '', label: '📡 Sonar Radar' }, relicbeacon: { act: 'tab', v: 'heroes', label: 'Heroes' },
 };
 /** The building sheet only slides up when it opens or the building changes. */
@@ -74,7 +74,7 @@ export function baseView(s: GameState, ui: UiState, badges: Record<string, numbe
   const scene = domeScene(s, { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: tut, queueTargets, upgradable });
   // A slim row on the empty dome glass, top-left: only the shortcuts with no building of their own in the city
   // (Barracks and Archive open from their buildings), clear of the structures along the right edge.
-  const side = ([['store', '🛒', 'Store'], ['expedition', '⚔', 'Expedition'], ['raids', '🗡', 'Raids']] as const)
+  const side = ([['store', '🛒', 'Store'], ['sublevel', '⚔', 'Depths'], ['raids', '🗡', 'Raids']] as const)
     .map(([tab, ico, label]) => `<button class="city-btn${!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.tab === tab ? ' tut-target' : ''}" data-act="tab" data-v="${tab}" title="${label}${badges[tab] ? ` · ${badges[tab]} new` : ''}"><span aria-hidden="true">${ico}</span><small>${label}</small>${badges[tab] ? '<i class="pip" aria-hidden="true"></i>' : ''}</button>`).join('');
   return `<div class="city-screen">
     <div class="city-blur" style="background-image:url('${sprite('dome_interior.jpg')}')" aria-hidden="true"></div>

@@ -34,7 +34,7 @@ export const grantLabel = (g: Grant): string => {
     case 'builderDrone': return g.days === 'permanent' ? 'Permanent Builder Drone' : `Builder Drone ${g.days}d`;
     case 'monthlyCard': return `${g.days}-day ${g.tier === 'elite' ? 'Elite ' : ''}Supply Card`;
     case 'seasonPass': return 'Season Relic Pass';
-    case 'expManuals': return `${fmtNum(g.amount)} Expedition Manual${g.amount === 1 ? '' : 's'}`;
+    case 'expManuals': return `${fmtNum(g.amount)} Sortie Manual${g.amount === 1 ? '' : 's'}`;
     case 'blueprints': return `${fmtNum(g.amount)} Gear Blueprint${g.amount === 1 ? '' : 's'}`;
     case 'gearChest': return `Gear Chest (+${g.level})`;
     case 'depthPass': return 'Deep-Sea Pass';
@@ -49,7 +49,7 @@ export const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</
 export const tutClass = (ui: UiState, s: GameState, key: string) => (!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.target === key && ui.tab === P.TUTORIAL[s.tutorial.step]?.tab ? ' tut-target' : '');
 
 /** The seven tabs on the fixed bottom dock. Barracks, Archive, Raids and the Store open from the Dominion screen. */
-export const DOCK_TABS: Tab[] = ['base', 'heroes', 'map', 'expedition', 'quests', 'covenant', 'events'];
+export const DOCK_TABS: Tab[] = ['base', 'heroes', 'map', 'sublevel', 'quests', 'covenant', 'events'];
 
 export function queueBox(s: GameState, q: QueueItem, label: string) {
   const total = q.endAt - q.startAt, left = Math.max(0, q.endAt - s.now);

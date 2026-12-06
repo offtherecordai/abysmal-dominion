@@ -1,11 +1,11 @@
 /**
- * The Abyssal Expedition battle: five heroes (each with an escort squad) against up to five monsters, in real time.
+ * The Sub-Level Push battle: five heroes (each with an escort squad) against up to five monsters, in real time.
  *
  * Deterministic: the same squad, stage, seed and taps always give the same fight, tick for tick. The browser plays
  * it live on the battle canvas (ui/expbattle.ts) while the player watches or taps Ultimates; the game server then
  * runs it again with the same inputs to decide the result and the rewards.
  */
-import { ATTACK_INTERVAL, BEATS, COUNTER_PCT, GOLIATH_BOSS_PCT, MAX_TICKS, TICKS_PER_SECOND, type PassiveKind, type UltKind } from '../data/expedition';
+import { ATTACK_INTERVAL, BEATS, COUNTER_PCT, GOLIATH_BOSS_PCT, MAX_TICKS, TICKS_PER_SECOND, type PassiveKind, type UltKind } from '../data/sublevel';
 import type { TroopClass } from '../data/troops';
 
 export interface UnitSpec {

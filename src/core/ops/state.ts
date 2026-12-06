@@ -8,7 +8,7 @@ import type { GameState } from '../state';
 export interface ArenaOps {
   /** The 5-hero defense squad other commanders fight (slots 0-1 front, 2-4 back). */
   defense: string[];
-  /** The attack squad ('' slots fall back to the Expedition squad). */
+  /** The attack squad ('' slots fall back to the Strike Squad). */
   attack: string[];
   tokens: number;
   /** Seeds the three simulated opponents; Refresh Targets bumps it. */

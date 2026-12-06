@@ -1,7 +1,7 @@
 /**
- * The Abyssal Expedition's saved state and its repair for older saves. Kept free of game-logic imports so the save
+ * The Sub-Level Push's saved state and its repair for older saves. Kept free of game-logic imports so the save
  * format (core/state.ts, core/save.ts) and the grant code can use it without import cycles; the rules are in
- * core/expedition.ts.
+ * core/sublevel.ts.
  */
 import { GEAR_SLOTS } from '../data/heroes';
 import type { GameState } from './state';
@@ -12,7 +12,7 @@ const ARMORY_CAP = 40;
 export const SLOTS = 5;
 
 export interface SalvageLoot { heroXp: number; expManuals: number; blueprints: number; bag: Record<string, number> }
-export interface ExpeditionState {
+export interface SublevelState {
   /** Deepest stage cleared (global numbering: 21 is 2-1). */
   stage: number;
   /** When the Idle Salvage Pod last started filling. */
@@ -31,9 +31,9 @@ export interface ExpeditionState {
   pass: boolean;
   /** Losses in a row on the next boss node: drives the gentle "Upgrade Squad" hint. */
   lost: { g: number; n: number };
-  /** Expedition skill level by hero (1 when missing). */
+  /** Sortie Skill level by hero (1 when missing). */
   skills: Record<string, number>;
-  /** Expedition Manuals (level Expedition skills) and Gear Blueprints (forge gear). */
+  /** Sortie Manuals (level Sortie Skills) and Gear Blueprints (forge gear). */
   manuals: number;
   blueprints: number;
   /** Gear Chests opened so far: picks the next chest's slot in turn. */
@@ -41,14 +41,14 @@ export interface ExpeditionState {
 }
 
 const emptyLoot = (): SalvageLoot => ({ heroXp: 0, expManuals: 0, blueprints: 0, bag: {} });
-export function newExpedition(now: number): ExpeditionState {
+export function newSublevel(now: number): SublevelState {
   return { stage: 0, idleSince: now, heroes: ['', '', '', '', ''], tries: 0, fast: { day: -1, count: 0 }, bank: { minutes: 0, loot: emptyLoot() }, miles: { free: [], pass: [] }, pass: false, lost: { g: 0, n: 0 }, skills: {}, manuals: 0, blueprints: 0, chests: 0 };
 }
 
 /** Bring an older or partial save up to the current shape (the old 3-hero vanguard becomes the first three slots). */
-export function normalizeExpedition(raw: Partial<ExpeditionState> | undefined, now: number): ExpeditionState {
-  const base = newExpedition(now);
-  const e = { ...base, ...(raw ?? {}) } as ExpeditionState;
+export function normalizeSublevel(raw: Partial<SublevelState> | undefined, now: number): SublevelState {
+  const base = newSublevel(now);
+  const e = { ...base, ...(raw ?? {}) } as SublevelState;
   const heroes = Array.isArray(e.heroes) ? e.heroes.map((h) => (typeof h === 'string' ? h : '')) : [];
   e.heroes = Array.from({ length: SLOTS }, (_, i) => heroes[i] ?? '');
   e.stage = Math.max(0, Math.floor(Number(e.stage) || 0));
@@ -65,11 +65,11 @@ export function normalizeExpedition(raw: Partial<ExpeditionState> | undefined, n
   e.chests = Math.max(0, Math.floor(Number(e.chests) || 0));
   return e;
 }
-/** The expedition state, repaired in place if a save or server copy left something out. */
-export function exp(s: GameState): ExpeditionState {
-  const e = s.expedition as Partial<ExpeditionState>;
-  if (!e || !Array.isArray(e.heroes) || e.heroes.length !== SLOTS || !e.bank || !e.miles || !e.fast || !e.lost || !e.skills) s.expedition = normalizeExpedition(e, s.now);
-  return s.expedition;
+/** The sublevel state, repaired in place if a save or server copy left something out. */
+export function exp(s: GameState): SublevelState {
+  const e = s.sublevel as Partial<SublevelState>;
+  if (!e || !Array.isArray(e.heroes) || e.heroes.length !== SLOTS || !e.bank || !e.miles || !e.fast || !e.lost || !e.skills) s.sublevel = normalizeSublevel(e, s.now);
+  return s.sublevel;
 }
 
 /** A Gear Chest: an Armory piece of the given level; slots come round in turn (helm, harpoon, exo-suit, rebreather). */

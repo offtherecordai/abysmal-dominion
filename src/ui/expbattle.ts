@@ -1,5 +1,5 @@
 /**
- * The live Abyssal Expedition battle: a side-view deep-sea arena on a canvas, five heroes (with their escort subs)
+ * The live Sub-Level Push battle: a side-view deep-sea arena on a canvas, five heroes (with their escort subs)
  * on the left against the monsters on the right, played out tick by tick from the battle engine (core/expsim.ts).
  *
  * It lives in its own layer on <body>, outside the app's render cycle. The seabed is painted once (ui/arena.ts);
@@ -9,7 +9,7 @@
  * player can switch between the two mid-fight and the server can replay exactly what happened from the list of taps.
  * Strictly cool colours: cyan, teal and violet on deep blue.
  */
-import { TICKS_PER_SECOND, MAX_TICKS } from '../data/expedition';
+import { TICKS_PER_SECOND, MAX_TICKS } from '../data/sublevel';
 import { HERO_BY_ID } from '../data/heroes';
 import type { TroopClass } from '../data/troops';
 import type { BattleEvent, ExpBattle, Tap, Unit } from '../core/expsim';
@@ -36,7 +36,9 @@ export interface BattleOutcome {
 }
 export interface ExpBattleOpts {
   battle: ExpBattle;
-  head: { label: string; name: string; hue: number; seed: number };
+  head: { label: string; name: string; hue: number; seed: number; /** Depth and pressure readout (Sub-Level Push). */ depth?: string };
+  /** The banner over a won fight (default VICTORY). */
+  winBanner?: string;
   /** Score attack: a live damage counter, and the timer is the goal. */
   score?: boolean;
   /** Skip is offered once the squad has 125% of the recommended power (and always in a score attack). */
@@ -87,7 +89,7 @@ export function openExpBattle(o: ExpBattleOpts) {
   root.setAttribute('aria-label', `Battle ${st.label}`);
   const allies = b.units.filter((u) => u.side === 'a');
   root.innerHTML = `<canvas class="xb-bg" aria-hidden="true"></canvas><canvas class="xb-cv" aria-hidden="true"></canvas>
-    <div class="xb-top"><div class="xb-title"><b>${esc(st.label)}</b><span>${esc(st.name)}</span></div>${o.score ? '<b class="xb-score">0</b>' : ''}<b class="xb-timer">1:30</b>
+    <div class="xb-top"><div class="xb-title"><b>${esc(st.label)}</b><span>${esc(st.name)}${st.depth ? ` · ${esc(st.depth)}` : ''}</span></div>${o.score ? '<b class="xb-score">0</b>' : ''}<b class="xb-timer">1:30</b>
       <div class="xb-ctrl"><button data-xb="speed" aria-label="Battle speed">${speed}x</button><button data-xb="auto" class="${auto ? 'on' : ''}">${auto ? 'Auto' : 'Manual'}</button>
         ${o.canSkip ? '<button data-xb="skip">Skip ⏭</button>' : ''}<button data-xb="exit" aria-label="Retreat">✕</button></div></div>
     <div class="xb-banner" aria-live="polite"></div>
@@ -358,7 +360,7 @@ export function openExpBattle(o: ExpBattleOpts) {
     if (ended) return;
     ended = true;
     const localWon = b.won;
-    banner(o.score ? `${fmtNum(Math.round(b.dealt))} DAMAGE` : localWon ? 'STAGE CLEARED' : b.timeout ? 'OUT OF AIR' : 'THE SQUAD FELL BACK', localWon ? 'win' : 'loss');
+    banner(o.score ? `${fmtNum(Math.round(b.dealt))} DAMAGE` : localWon ? (o.winBanner ?? 'VICTORY') : b.timeout ? 'OUT OF AIR' : 'THE SQUAD FELL BACK', localWon ? 'win' : 'loss');
     const res = $<HTMLDivElement>('.xb-result');
     setTimeout(() => {
       if (closed) return;
@@ -381,12 +383,12 @@ export function openExpBattle(o: ExpBattleOpts) {
     const lines = r.lines ?? (o.score ? [] : won ? [`${alive}/${allies.length} heroes standing · ${(b.tick / TICKS_PER_SECOND).toFixed(1)} s`] : [`${b.timeout ? 'Ninety seconds passed and the air ran out.' : 'The squad was pushed back.'}`]);
     const retry = r.retry === false ? '' : `<button class="btn${r.next ? ' ghost' : ' glow'}" data-xb="retry">${esc(r.retry ?? (won ? 'Replay' : 'Retry'))}</button>`;
     res.innerHTML = `<div class="xb-panel ${won ? 'win' : 'loss'}">
-      <h2>${esc(r.title ?? (won ? 'Victory' : 'Defeat'))}</h2><p class="xb-sub">${esc(st.label)} · ${esc(st.name)}</p>
+      <h2>${esc(r.title ?? (won ? 'Victory' : 'Defeat'))}</h2><p class="xb-sub">${esc(st.label)} · ${esc(st.name)}${st.depth ? ` · ${esc(st.depth)}` : ''}</p>
       ${lines.map((l) => `<p class="meta">${esc(l)}</p>`).join('')}
       ${!o.score && won !== localWon ? '<p class="meta">The server\'s replay decided this result.</p>' : ''}
       ${r.grants?.length ? `<div class="meta">${esc(r.grantsLabel ?? 'Rewards')}</div>${chips(r.grants)}` : ''}
       ${r.hint ? `<div class="xb-hint"><b>Upgrade your squad</b><p class="meta">This one has held twice. Grow stronger: nothing is ever locked.</p>
-        <div class="xb-acts"><button class="btn sm" data-xb="go" data-act="tab" data-v="heroes">Level heroes &amp; gear</button><button class="btn sm ghost" data-xb="go" data-act="xpanel" data-v="skills">Expedition skills</button><button class="btn sm ghost" data-xb="go" data-act="xstrike" data-v="">Trench Strike Bundle</button></div></div>` : ''}
+        <div class="xb-acts"><button class="btn sm" data-xb="go" data-act="tab" data-v="heroes">Level heroes &amp; gear</button><button class="btn sm ghost" data-xb="go" data-act="xpanel" data-v="skills">Sortie Skills</button><button class="btn sm ghost" data-xb="go" data-act="xstrike" data-v="">Trench Strike Bundle</button></div></div>` : ''}
       <div class="xb-acts"><button class="btn ghost" data-xb="close">${back}</button>${retry}${r.next ? `<button class="btn glow" data-xb="next">${esc(r.next)}</button>` : ''}</div></div>`;
   }
 

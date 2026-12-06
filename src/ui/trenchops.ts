@@ -1,11 +1,11 @@
 /**
- * Trench Ops: the hub of solo and asynchronous modes inside the Expedition tab (the Stage Road, the Abyssal Arena,
+ * Trench Ops: the hub of solo and asynchronous modes inside the Sub-Level Push tab (the Depth Strata, the Abyssal Arena,
  * the Deep-Core Dive, Sonar Salvage, the Leviathan Trial, and a door to the Sunken Citadel), and each mode's screen.
  * Battles open in ui/expbattle.ts; the rules live in core/ops.
  */
 import { HERO_BY_ID } from '../data/heroes';
-import { chapterName, chapterOf, stageDef } from '../data/expedition';
-import * as X from '../core/expedition';
+import { chapterName, chapterOf, stageDef } from '../data/sublevel';
+import * as X from '../core/sublevel';
 import * as Ar from '../core/ops/arena';
 import * as Dv from '../core/ops/rogueliteDive';
 import * as So from '../core/ops/sonarSalvage';
@@ -17,7 +17,7 @@ import { DAY, dayIndex, type GameState } from '../core/state';
 import { RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
 import { chips } from './common';
 import { CRY, esc, sprite } from './html';
-import { squadStrip } from './expedition';
+import { squadStrip } from './sublevel';
 
 export type OpsMode = 'hub' | 'road' | 'arena' | 'dive' | 'sonar' | 'trial';
 export interface TrialBoardView { day: number; solo: { rank: number; name: string; tag: string; score: number; you: boolean }[]; covenants: { rank: number; tag: string; total: number; you: boolean }[]; you: { rank: number; score: number } | null }
@@ -52,7 +52,7 @@ export function hubScreen(s: GameState, back: string): string {
   return `<section class="ex-screen to-screen">
     ${head('Trench Ops', 'Solo dives, ranked duels and the deep salvage grounds', 'tab', back)}
     <div class="ex-body to-grid">
-      ${card('road', 'k-road', 'boss_maw_cluster', 'Abyssal Expedition', `Next ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))}`, sal.full ? 'Pod full' : sal.minutes >= 60 ? 'Salvage' : '')}
+      ${card('road', 'k-road', 'boss_maw_cluster', 'Sub-Level Push', `Next ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))}`, sal.full ? 'Pod full' : sal.minutes >= 60 ? 'Salvage' : '')}
       ${card('arena', 'k-arena', 'guardian_colossus', 'Abyssal Arena', `${tier.name} · ${fmtNum(s.arena.rating)} rating · ${left} challenge${left === 1 ? '' : 's'} left`, left ? `${left}` : '')}
       ${card('dive', 'k-dive', 'beast_angler', 'Deep-Core Dive', run ? (run.done ? 'Dive complete · resets in ' : `Floor ${run.floor} of ${Dv.FLOORS} · resets in `) + fmtTime((cycleEnd - s.now) / 1000) : `Three floors, twelve nodes each · resets in ${fmtTime((cycleEnd - s.now) / 1000)}`, run && !run.done ? 'Live' : !run ? 'New' : '')}
       ${card('sonar', 'k-sonar', 'boss_carrion_crab', 'Sonar Salvage', `Depth ${so.depth} · ${so.charges} charge${so.charges === 1 ? '' : 's'} · ${so.claws} Deep-Claw${so.claws === 1 ? '' : 's'}`, so.charges ? `${so.charges}` : '')}
@@ -83,7 +83,7 @@ function arenaBattleTab(s: GameState, ou: OpsUi): string {
   return `<section class="ex-card ar-squads">
       <div class="row"><h3>Attack squad</h3><button class="btn sm ghost" data-act="osquad" data-v="attack">Edit</button></div>${squadStrip(s, Ar.attackSquad(s), 'osquad" data-v="attack')}
       <div class="row"><h3>Defense squad</h3><button class="btn sm ghost" data-act="osquad" data-v="defense">Edit</button></div>${squadStrip(s, Ar.defenseSquad(s), 'osquad" data-v="defense')}
-      <p class="meta">Other commanders fight your defense squad while you are away. An empty attack squad uses your Expedition squad.</p></section>
+      <p class="meta">Other commanders fight your defense squad while you are away. An empty attack squad uses your Strike Squad.</p></section>
     <section class="ex-card ar-list">
       <div class="row"><h3>Opponents</h3><button class="btn sm" data-act="oarenarefresh" ${wait ? 'disabled' : ''}>${wait ? `Sonar ${Math.ceil(wait / 1000)}s` : '⟳ Refresh'}</button></div>
       ${list.map((x, i) => opponentRow(x, i, left > 0)).join('')}

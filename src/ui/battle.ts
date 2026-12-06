@@ -1,6 +1,6 @@
 /**
  * Animated battle scene: every combat encounter plays out here (solo hunts, dome sieges, rally bosses,
- * Expedition stages and Distress Beacon ambushes), driven by the battle report the game core already resolved.
+ * Sub-Level strata and Distress Beacon ambushes), driven by the battle report the game core already resolved.
  *
  * It lives in its own layer on <body>, outside the app's render cycle, so the animation never restarts when the
  * game re-renders underneath. One battle clock drives everything (projectiles, numbers, banners), so 1x / 2x
@@ -15,7 +15,7 @@
  *  - DOME SIEGE: a fortified dome behind a shield barrier, turret counter-volleys; once the shield is breached the
  *    core starts venting violet / cyan plasma (thermal breach) harder as the hull fails. Outposts use the same siege.
  *  - RALLY BOSS: a large boss with an armoured, phased health bar (slam, abyssal beam, frenzy) and heavy impacts.
- *  - EXPEDITION: the sector's atmosphere, two or three escalating waves, the vanguard's hero bonus shown.
+ *  - SUBLEVEL: the sector's atmosphere, two or three escalating waves, the vanguard's hero bonus shown.
  *  - DISTRESS BEACON: scavengers ambush the fleet round a downed pod; ward them off and the pod is lifted out.
  */
 import { SEA_MONSTERS } from '../data/content';
@@ -36,7 +36,7 @@ export interface BattleHooks {
   toMap(): void;
   /** Label for that button: the scene closes in place when it was opened from another screen. */
   closeLabel?: string;
-  /** Expedition: fight the next stage (only offered after a win). */
+  /** Sub-Level Push: fight the next stage (only offered after a win). */
   next?(): void;
   /** Open the full written report. */
   report(id: string): void;
@@ -44,9 +44,9 @@ export interface BattleHooks {
   closed?(): void;
 }
 
-const LABEL: Record<BattleMode, string> = { hunt: 'Solo Hunt', siege: 'Dome Siege', boss: 'Rally Boss', expedition: 'Expedition', beacon: 'Distress Beacon' };
+const LABEL: Record<BattleMode, string> = { hunt: 'Solo Hunt', siege: 'Dome Siege', boss: 'Rally Boss', sublevel: 'Sub-Level Push', beacon: 'Distress Beacon' };
 /** Battle-clock milliseconds per round at 1x. */
-const ROUND_MS: Record<BattleMode, number> = { hunt: 640, siege: 1050, boss: 1320, expedition: 860, beacon: 820 };
+const ROUND_MS: Record<BattleMode, number> = { hunt: 640, siege: 1050, boss: 1320, sublevel: 860, beacon: 820 };
 const HP_PER_SUB = 100;
 const SPEED_KEY = 'abysmal-dominion.battle-speed';
 const SECTOR_HUE = [186, 196, 218, 262, 232, 276, 204, 248]; // teal, cyan, cobalt, violet, indigo, amethyst, azure, deep violet
@@ -109,9 +109,9 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   const left = (i: number, side: 'a' | 'd') => (i <= 0 ? (side === 'a' ? b.attackerStart : b.defenderStart) : side === 'a' ? rounds[i - 1].attackerLeft : rounds[i - 1].defenderLeft);
   const hpAt = (i: number, side: 'a' | 'd') => Math.round(squadSize(left(Math.min(i, rounds.length), side)) * HP_PER_SUB);
   const outpost = !!sc.outpost;
-  const waves = mode === 'expedition' ? (sc.boss ? 3 : 2) : 1;
+  const waves = mode === 'sublevel' ? (sc.boss ? 3 : 2) : 1;
   const waveOf = (round: number) => Math.min(waves - 1, Math.floor(((round - 1) * waves) / n));
-  const hue = mode === 'expedition' ? SECTOR_HUE[(Math.floor(((sc.stage ?? 1) - 1) / 10)) % SECTOR_HUE.length] : mode === 'siege' ? 250 : mode === 'boss' ? 270 : mode === 'beacon' ? 168 : 196;
+  const hue = mode === 'sublevel' ? SECTOR_HUE[(Math.floor(((sc.stage ?? 1) - 1) / 10)) % SECTOR_HUE.length] : mode === 'siege' ? 250 : mode === 'boss' ? 270 : mode === 'beacon' ? 168 : 196;
   let speed = Number(localStorage.getItem(`${SPEED_KEY}.${mode}`)) || (mode === 'hunt' ? 2 : 1);
 
   // Fleet: one sub per class you sent (lead hero tagged), plus ghost subs for rally members.
@@ -130,7 +130,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
       <i class="bt-turret t1"></i><i class="bt-turret t2"></i>${outpost ? '' : '<i class="bt-turret t3"></i>'}</div>`;
   } else if (mode === 'boss') {
     foe = `<div class="bt-unit bt-foe bt-boss" style="--x:73%;--y:47%">${GROUND}${pic(foeArt(sc))}<i class="bt-aura"></i></div>`;
-  } else if (mode === 'expedition') {
+  } else if (mode === 'sublevel') {
     const stage = sc.stage ?? 1;
     foe = Array.from({ length: waves }, (_, w) => {
       const last = w === waves - 1 && sc.boss;
@@ -145,9 +145,9 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     foe = `<div class="bt-unit bt-foe solo" style="--x:73%;--y:48%">${GROUND}${pic(foeArt(sc))}</div>`;
   }
 
-  const sub = mode === 'expedition' ? `Stage ${sc.stage ?? ''}${sc.boss ? ' · Boss' : ''}${sc.heroBonus ? ` · Vanguard +${sc.heroBonus}%` : ''}`
+  const sub = mode === 'sublevel' ? `Stage ${sc.stage ?? ''}${sc.boss ? ' · Boss' : ''}${sc.heroBonus ? ` · Vanguard +${sc.heroBonus}%` : ''}`
     : `${sc.level ? `Lv ${sc.level} ` : ''}${esc(sc.name)}${r.allies ? ` · ${r.allies} rally members` : ''}`;
-  const foeLabel = mode === 'expedition' ? esc(sc.name) : mode === 'beacon' ? 'Scavenger ambush' : esc(sc.name);
+  const foeLabel = mode === 'sublevel' ? esc(sc.name) : mode === 'beacon' ? 'Scavenger ambush' : esc(sc.name);
   const root = document.createElement('div');
   root.className = `bt m-${mode}`;
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', `${LABEL[mode]} battle`);
@@ -157,7 +157,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
         <span class="bt-ctrl"><button class="bt-speed" data-bt="speed" aria-label="Battle speed">${speed}x</button><button class="bt-skip" data-bt="skip">Skip ⏭</button></span></div>
       <div class="bt-bars">
         <div class="bt-hp you"><small>Your Fleet</small><span class="bt-bar"><i class="bt-fill"></i><i class="bt-lag"></i></span><b class="bt-num"></b></div>
-        <div class="bt-hp foe${mode === 'boss' ? ' boss' : ''}${mode === 'siege' ? ' siege' : ''}"><small>${foeLabel}${mode === 'expedition' ? ` · <em class="bt-wavelbl">Wave 1/${waves}</em>` : ''}</small>
+        <div class="bt-hp foe${mode === 'boss' ? ' boss' : ''}${mode === 'siege' ? ' siege' : ''}"><small>${foeLabel}${mode === 'sublevel' ? ` · <em class="bt-wavelbl">Wave 1/${waves}</em>` : ''}</small>
           ${mode === 'siege' ? '<span class="bt-bar shield"><i class="bt-fill"></i></span>' : ''}
           <span class="bt-bar"><i class="bt-fill"></i><i class="bt-lag"></i>${mode === 'boss' ? '<i class="bt-ph p1"></i><i class="bt-ph p2"></i>' : ''}</span><b class="bt-num"></b></div>
       </div>
@@ -178,7 +178,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
 
   // ---- Arena: the seabed behind the fight and the particle layer over it ----
   const bg = $('.bt-bg'), pfx = arenaFx($<HTMLCanvasElement>('.bt-fxc'));
-  const seed = { hunt: 11, siege: 23, boss: 37, expedition: 41, beacon: 59 }[mode] + (mode === 'expedition' ? Math.floor(((sc.stage ?? 1) - 1) / 10) : 0);
+  const seed = { hunt: 11, siege: 23, boss: 37, sublevel: 41, beacon: 59 }[mode] + (mode === 'sublevel' ? Math.floor(((sc.stage ?? 1) - 1) / 10) : 0);
   const usePainting = () => { bg.classList.add('painted'); bg.style.backgroundImage = `url("${ARENA_BG}")`; };
   const layout = () => { if (!bg.classList.contains('painted')) paintSeabed($<HTMLCanvasElement>('.bt-floor'), root.clientWidth, root.clientHeight, hue, seed); pfx.resize(); };
   if (arenaPainted()) usePainting(); else void arenaImage().then((ok) => { if (ok && alive) usePainting(); });
@@ -193,7 +193,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   const pos = (el: Element) => { const a = el.getBoundingClientRect(), s = stage.getBoundingClientRect(); return { x: a.left - s.left + a.width / 2, y: a.top - s.top + a.height / 2, w: a.width, h: a.height }; };
   const subs = () => [...root.querySelectorAll<HTMLElement>('.bt-sub:not(.sunk), .bt-ghost')];
   const foes = () => {
-    if (mode === 'expedition') return [...root.querySelectorAll<HTMLElement>('.bt-wave.on .bt-foe')];
+    if (mode === 'sublevel') return [...root.querySelectorAll<HTMLElement>('.bt-wave.on .bt-foe')];
     if (mode === 'beacon') return [...root.querySelectorAll<HTMLElement>('.bt-amb:not(.gone)')];
     return [...root.querySelectorAll<HTMLElement>('.bt-foe')];
   };
@@ -295,7 +295,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     root.querySelectorAll<HTMLElement>('.bt-sub').forEach((u) => { if ((lft[u.dataset.cls as TroopClass] ?? 0) < 0.5) u.classList.add('sunk'); });
   }
   function setWave(w: number, quiet = false) {
-    if (mode !== 'expedition' || w === wave) return;
+    if (mode !== 'sublevel' || w === wave) return;
     wave = w;
     root.querySelectorAll<HTMLElement>('.bt-wave').forEach((x) => x.classList.toggle('on', Number(x.dataset.w) === w));
     const l = root.querySelector('.bt-wavelbl'); if (l) l.textContent = `Wave ${w + 1}/${waves}`;
@@ -367,13 +367,13 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     for (let k = 0; k < 3; k++) pfx.ring(p.x, p.y, COL.you, 12, reach, 1500, { w: 1.6, sq: 0.52, a: 0.5, delay: k * 230 });
   });
   at(80, () => {
-        banner(mode === 'boss' ? `${sc.name}` : mode === 'siege' ? (outpost ? 'Assault the outpost' : 'Breach the dome') : mode === 'beacon' ? 'Ambush! Defend the pod' : mode === 'expedition' ? `Wave 1 / ${waves}` : 'Engage', mode === 'boss' ? 'boss' : '');
+        banner(mode === 'boss' ? `${sc.name}` : mode === 'siege' ? (outpost ? 'Assault the outpost' : 'Breach the dome') : mode === 'beacon' ? 'Ambush! Defend the pod' : mode === 'sublevel' ? `Wave 1 / ${waves}` : 'Engage', mode === 'boss' ? 'boss' : '');
   });
   for (let i = 1; i <= rounds.length; i++) {
     const rd = rounds[i - 1], dOut = squadSize(rd.defenderLosses) * HP_PER_SUB, dIn = squadSize(rd.attackerLosses) * HP_PER_SUB;
     const bursts = (b.bursts ?? []).filter((u) => u.round === i);
     const t0 = T;
-    if (mode === 'expedition') { const w = waveOf(i); at(t0, () => setWave(w)); }
+    if (mode === 'sublevel') { const w = waveOf(i); at(t0, () => setWave(w)); }
     if (bursts.length) at(t0, () => { bursts.forEach((u) => burstCallout(`✦ ${heroShort(u.hero)} · ${u.skill} +${u.pct}%`)); });
     yourVolley(t0 + (bursts.length ? D * 0.12 : 0), dOut, bursts.length > 0, D);
     at(t0 + D * 0.42 + (bursts.length ? D * 0.12 : 0), () => { foeHp = hpAt(i, 'd'); setBars(); foeState(); });
@@ -390,14 +390,14 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     for (let pass = 0; pass < 4 && fx.length; pass++) { const running = fx; fx = []; for (const f of running) { f.step(1); f.end?.(); } } // ends spawn more: flush those too
     fx = []; fxl.replaceChildren(); pfx.clear();
     youHp = hpAt(rounds.length, 'a'); foeHp = hpAt(rounds.length, 'd'); setBars(); foeState(true); sinkLosses(rounds.length);
-    if (mode === 'expedition') setWave(waveOf(rounds.length), true);
+    if (mode === 'sublevel') setWave(waveOf(rounds.length), true);
     root.querySelector('.bt-skip')?.setAttribute('disabled', '');
     root.classList.add(r.won ? 'won' : 'lost');
     if (r.won) root.querySelectorAll('.bt-foe:not(.bt-amb)').forEach((f) => f.classList.add('down'));
         const dealt = foeStart - foeHp, taken = youStart - youHp;
     const subtitle = r.won
-      ? { hunt: 'Leviathan slain', siege: outpost ? 'Outpost taken' : 'Dome breached', boss: 'Boss slain', expedition: 'Stage cleared', beacon: 'Beacon recovered' }[mode]
-      : { hunt: 'The Leviathan escaped', siege: 'Assault repelled', boss: 'The boss holds the deep', expedition: 'The vanguard fell back', beacon: 'Beacon lost: still on the radar' }[mode];
+      ? { hunt: 'Leviathan slain', siege: outpost ? 'Outpost taken' : 'Dome breached', boss: 'Boss slain', sublevel: 'Stratum breached', beacon: 'Beacon recovered' }[mode]
+      : { hunt: 'The Leviathan escaped', siege: 'Assault repelled', boss: 'The boss holds the deep', sublevel: 'The vanguard fell back', beacon: 'Beacon lost: still on the radar' }[mode];
     const lostSubs = squadSize(r.lost), dmgSubs = squadSize(r.damaged);
     const res = $('.bt-result');
     res.hidden = false;
@@ -408,7 +408,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
         <div><dt>Rounds</dt><dd>${rounds.length}</dd></div><div><dt>${r.noLosses ? 'Subs lost' : 'Subs to Medbay'}</dt><dd>${r.noLosses ? 'None' : `${fmtNum(dmgSubs)}${lostSubs ? ` · ${fmtNum(lostSubs)} sunk` : ''}`}</dd></div></dl>
       ${r.loot.length ? `<div class="bt-loot"><small>${mode === 'beacon' ? 'Beacon reward (claim on the Sonar Radar)' : mode === 'siege' ? 'Raid haul' : mode === 'boss' ? 'Boss loot' : 'Rewards'}</small>${chips(r.loot)}</div>` : r.won ? '' : '<p class="bt-tip">Level heroes, enhance gear and commission more subs, then try again.</p>'}
       <div class="bt-acts"><button class="bt-btn ghost" data-bt="report">Full report</button>
-        ${mode === 'expedition' ? (r.won && hooks.next ? '<button class="bt-btn ghost" data-bt="close">Back to Expedition</button><button class="bt-btn" data-bt="next">Next Stage ▸</button>' : '<button class="bt-btn" data-bt="close">Back to Expedition</button>') : `<button class="bt-btn" data-bt="map">${hooks.closeLabel ?? 'Return to Trench Map'}</button>`}</div></div>`;
+        ${mode === 'sublevel' ? (r.won && hooks.next ? '<button class="bt-btn ghost" data-bt="close">Back to the Depths</button><button class="bt-btn" data-bt="next">Next Stage ▸</button>' : '<button class="bt-btn" data-bt="close">Back to the Depths</button>') : `<button class="bt-btn" data-bt="map">${hooks.closeLabel ?? 'Return to Trench Map'}</button>`}</div></div>`;
     res.querySelector<HTMLElement>('.bt-acts .bt-btn:last-child')?.focus();
   }
 

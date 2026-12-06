@@ -1,5 +1,5 @@
 /**
- * The Abyssal Arena: ranked, asynchronous 5v5 hero battles on the Expedition engine. You attack with your attack
+ * The Abyssal Arena: ranked, asynchronous 5v5 hero battles on the Sub-Level Push engine. You attack with your attack
  * squad; other commanders fight the defense squad you leave behind. Opponents come from the game server (real
  * commanders near your rating, ad_arena_targets / ad_arena_fight); when it cannot supply three, or offline,
  * simulated challengers built from your rating fill the list.
@@ -8,10 +8,10 @@
  * and a weekly season chest arrive on their own; tokens buy shards, manuals and gear chests at the Exchange.
  */
 import { HEROES, HERO_BY_ID } from '../../data/heroes';
-import { EXP_SKILL_MAX, expSkillOf, passivePct, ultPct } from '../../data/expedition';
+import { EXP_SKILL_MAX, expSkillOf, passivePct, ultPct } from '../../data/sublevel';
 import type { Grant } from '../../monetization/catalog';
 import { ExpBattle, sidePower, type Tap, type UnitSpec } from '../expsim';
-import { autoFormation, formation, heroUnit } from '../expedition';
+import { autoFormation, formation, heroUnit } from '../sublevel';
 import { applyGrants } from '../grants';
 import { isRecruited } from '../heroes';
 import { DAY, dayIndex, log, type GameState } from '../state';
@@ -41,7 +41,7 @@ export function attemptsLeft(s: GameState) {
   return Math.max(0, ARENA_DAILY + passes - used);
 }
 
-/** The squads: attack ('' slots use the Expedition squad) and defense (empty falls back to your strongest five). */
+/** The squads: attack ('' slots use the Strike Squad) and defense (empty falls back to your strongest five). */
 export const attackSquad = (s: GameState) => { const a = ops(s).arena.attack.map((id) => (id && isRecruited(s.heroes[id]) ? id : '')); return a.some(Boolean) ? a : formation(s); };
 export const defenseSquad = (s: GameState) => { const d = ops(s).arena.defense.map((id) => (id && isRecruited(s.heroes[id]) ? id : '')); return d.some(Boolean) ? d : autoFormation(s); };
 const units = (s: GameState, slots: string[], side: 'a' | 'e') => slots.map((id, slot) => (id ? heroUnit(s, id, slot) : null)).filter((u): u is UnitSpec => !!u).map((u) => ({ ...u, side }));
@@ -149,7 +149,7 @@ export function payouts(s: GameState): Grant[] {
 const MYTHICS = HEROES.filter((h) => h.rarity === 'mythic').map((h) => h.id);
 export const ARENA_SHOP: { id: string; name: string; cost: number; limit: number; grants: Grant[] }[] = [
   ...MYTHICS.map((id) => ({ id: `shard_${id}`, name: `${HERO_BY_ID[id].name.split(' ')[0]} shards ×10`, cost: 300, limit: 2, grants: [{ type: 'heroShards', heroId: id, amount: 10 }] as Grant[] })),
-  { id: 'manuals', name: 'Expedition Manuals ×30', cost: 90, limit: 5, grants: [{ type: 'expManuals', amount: 30 }] },
+  { id: 'manuals', name: 'Sortie Manuals ×30', cost: 90, limit: 5, grants: [{ type: 'expManuals', amount: 30 }] },
   { id: 'epic_chest', name: 'Epic Gear Chest (+40)', cost: 400, limit: 2, grants: [{ type: 'gearChest', level: 40 }] },
   { id: 'mythic_chest', name: 'Mythic Gear Chest (+70)', cost: 900, limit: 1, grants: [{ type: 'gearChest', level: 70 }] },
 ];

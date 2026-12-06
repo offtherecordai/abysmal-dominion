@@ -6,7 +6,7 @@ export type Lang = 'en' | 'es' | 'pt' | 'de';
 export const LANGS: { id: Lang; name: string }[] = [{ id: 'en', name: 'English' }, { id: 'es', name: 'Español' }, { id: 'pt', name: 'Português' }, { id: 'de', name: 'Deutsch' }];
 
 const en = {
-  'tab.base': 'Dominion', 'tab.quests': 'Quests', 'tab.events': 'Events', 'tab.expedition': 'Expedition', 'tab.heroes': 'Heroes', 'tab.barracks': 'Drydock',
+  'tab.base': 'Dominion', 'tab.quests': 'Quests', 'tab.events': 'Events', 'tab.sublevel': 'Depths', 'dock.sublevel': 'Depths', 'dock.map': 'Trench', 'tab.heroes': 'Heroes', 'tab.barracks': 'Drydock',
   'tab.research': 'Archive', 'tab.map': 'Trench Map', 'tab.raids': 'Raids', 'tab.covenant': 'Covenant & Ranks', 'tab.store': 'Store',
   'settings.title': 'Settings', 'settings.music': 'Music', 'settings.notify': 'Timer notifications',
   'settings.notifyHelp': 'Builds, commissioning, repairs, a full Searchlight, surges and raids. Fires while the game or installed app is open in the background.',
@@ -17,20 +17,20 @@ type Key = keyof typeof en;
 const dict: Record<Lang, Partial<Record<Key, string>>> = {
   en,
   es: {
-    'tab.base': 'Dominio', 'tab.quests': 'Misiones', 'tab.events': 'Eventos', 'tab.expedition': 'Expedición', 'tab.heroes': 'Héroes', 'tab.barracks': 'Cuartel',
+    'tab.base': 'Dominio', 'tab.quests': 'Misiones', 'tab.events': 'Eventos', 'tab.sublevel': 'Profundidades', 'dock.sublevel': 'Fondo', 'dock.map': 'Fosa', 'tab.heroes': 'Héroes', 'tab.barracks': 'Cuartel',
     'tab.research': 'Archivo', 'tab.map': 'Mapa de la fosa', 'tab.raids': 'Asaltos', 'tab.covenant': 'Pacto y rangos', 'tab.store': 'Tienda',
     'settings.title': 'Ajustes', 'settings.music': 'Música', 'settings.notify': 'Avisos de temporizadores',
     'settings.notifyHelp': 'Construcciones, submarinos, reparaciones, reflector cargado, oleadas y asaltos.', 'settings.lang': 'Idioma', 'settings.install': 'Instalar app',
     'intro.begin': 'Encender el Obelisco', 'common.close': 'Cerrar',
   },
   pt: {
-    'tab.base': 'Domínio', 'tab.quests': 'Missões', 'tab.events': 'Eventos', 'tab.expedition': 'Expedição', 'tab.heroes': 'Heróis', 'tab.barracks': 'Quartel',
+    'tab.base': 'Domínio', 'tab.quests': 'Missões', 'tab.events': 'Eventos', 'tab.sublevel': 'Profundezas', 'dock.sublevel': 'Fundo', 'dock.map': 'Fossa', 'tab.heroes': 'Heróis', 'tab.barracks': 'Quartel',
     'tab.research': 'Arquivo', 'tab.map': 'Mapa da fossa', 'tab.raids': 'Ataques', 'tab.covenant': 'Pacto e ranking', 'tab.store': 'Loja',
     'settings.title': 'Configurações', 'settings.music': 'Música', 'settings.notify': 'Notificações de tempo',
     'settings.lang': 'Idioma', 'settings.install': 'Instalar app', 'intro.begin': 'Acender o Obelisco', 'common.close': 'Fechar',
   },
   de: {
-    'tab.base': 'Dominion', 'tab.quests': 'Aufträge', 'tab.events': 'Events', 'tab.expedition': 'Expedition', 'tab.heroes': 'Helden', 'tab.barracks': 'Kaserne',
+    'tab.base': 'Dominion', 'tab.quests': 'Aufträge', 'tab.events': 'Events', 'tab.sublevel': 'Tiefen', 'dock.sublevel': 'Tiefen', 'dock.map': 'Graben', 'tab.heroes': 'Helden', 'tab.barracks': 'Kaserne',
     'tab.research': 'Archiv', 'tab.map': 'Grabenkarte', 'tab.raids': 'Überfälle', 'tab.covenant': 'Bund & Ränge', 'tab.store': 'Shop',
     'settings.title': 'Einstellungen', 'settings.music': 'Musik', 'settings.notify': 'Timer-Benachrichtigungen',
     'settings.lang': 'Sprache', 'settings.install': 'App installieren', 'intro.begin': 'Magma-Kern entzünden', 'common.close': 'Schließen',

@@ -184,7 +184,7 @@ select { background: #0008; color: var(--text); border: 1px solid #ffffff22; bor
 .login-day.claimed { opacity: .45; }
 .login-day.big { background: linear-gradient(180deg, #0d243e, #010d1b); border-color: var(--brass); }
 
-/* ---------- Events / expedition ---------- */
+/* ---------- Events / sublevel ---------- */
 .tile-card.event.live { border-color: var(--warn); }
 .tag.live { background: #e5322b; color: #fff; }
 .tile-card.claimed { opacity: .5; }
@@ -1068,7 +1068,7 @@ body { margin: 0; padding: 0; }
 .al-chip.offer .al-ico { font-family: var(--font-display); font-size: 14px; font-weight: 700; color: #7fe6ff; }
 .dev-float { position: absolute; left: 6px; bottom: 6px; z-index: 39; display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: #000a; transform: scale(.8); transform-origin: left bottom; }
 .tab-base .dev-float, .tab-map .dev-float { bottom: auto; top: calc(50% + 56px); }
-.tab-quests .alert-rail, .tab-events .alert-rail, .tab-covenant .alert-rail, .tab-barracks .alert-rail, .tab-research .alert-rail, .tab-store .alert-rail, .tab-expedition .alert-rail, .tab-raids .alert-rail { top: 62px; }
+.tab-quests .alert-rail, .tab-events .alert-rail, .tab-covenant .alert-rail, .tab-barracks .alert-rail, .tab-research .alert-rail, .tab-store .alert-rail, .tab-sublevel .alert-rail, .tab-raids .alert-rail { top: 62px; }
 .tab-map .alert-rail { top: 112px; }
 .tab-heroes .alert-rail { top: 56px; }
 
@@ -1909,8 +1909,8 @@ body { margin: 0; padding: 0; }
 @keyframes kcHit { 0%, 100% { transform: none; filter: none; } 25% { transform: translateX(-3px); filter: drop-shadow(0 0 8px #a78bfa) brightness(1.6); } 60% { transform: translateX(2px); } }
 @media (prefers-reduced-motion: reduce) { .kc-src i, .kc-load, .kc-pad.hit .kc-sub { animation: none !important; } .kc-bar i, .kc-again, .kc-sech svg, .kc-pad::before, .kc-sub { transition: none; } }
 
-/* ======================= Expedition ======================= */
-.screen-expedition { padding: 0; }
+/* ======================= Sub-Level Push ======================= */
+.screen-sublevel { padding: 0; }
 .ex-screen { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 900px; margin: 0 auto; padding: 6px 8px 0;
   background: radial-gradient(90% 50% at 50% 0%, #0e3a6a55, transparent 70%); }
 .ex-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding-bottom: 6px; }
@@ -1923,7 +1923,7 @@ body { margin: 0; padding: 0; }
 .ex-node.current { color: #fff; border-color: #7ff3ff; background: #0e7fc0; box-shadow: 0 0 12px #38d6ff; transform: scale(1.15); }
 .ex-node.boss { border-color: #8b5cf6; } .ex-node.boss.done { background: #8b5cf6; border-color: #c4b5fd; color: #fff; }
 .ex-link { flex: 1 1 auto; height: 2px; min-width: 4px; background: linear-gradient(90deg, #1f5a8a, #38d6ff55); }
-.ex-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 8px; align-content: start; padding-bottom: 70px; }
+.ex-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 8px; align-content: start; padding-bottom: calc(24px + env(safe-area-inset-bottom)); scroll-padding-bottom: 24px; }
 .ex-card { padding: 8px 10px; border-radius: 14px; border: 1px solid #2f86c4; background: linear-gradient(180deg, #ffffff10, #ffffff00 30%), linear-gradient(180deg, #0b2a50f2, #061a33f5); }
 .ex-card .row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .ex-card h3 { margin: 0; font-family: var(--font-display); font-size: 15px; letter-spacing: .05em; text-transform: uppercase; color: #fff; }
@@ -1965,7 +1965,7 @@ body { margin: 0; padding: 0; }
 .pb-acts { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
 @media (max-height: 700px) { .ex-path { padding: 2px 4px 6px; } .ex-card { padding: 6px 8px; } .ex-stage .chips { display: none; } }
 
-/* ======================= Abyssal Expedition (ui/expedition.ts, ui/expbattle.ts) ======================= */
+/* ======================= Sub-Level Push (ui/sublevel.ts, ui/expbattle.ts) ======================= */
 .xt-row { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
 .xt { position: relative; padding: 7px 4px; border-radius: 10px; border: 1px solid #1f5a8a; background: #061a33; color: #9fc6e0; font-family: var(--font-display); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
 .xt.on { color: #fff; border-color: #38d6ff; background: linear-gradient(180deg, #0f4f86, #0a2a4c); box-shadow: inset 0 2px 0 #7fe6ff55, 0 0 12px #00c8ff33; }
@@ -2648,7 +2648,7 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 .bt-row1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .bt-badge { --bc: #22d3ee; flex: none; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--bc); background: color-mix(in srgb, var(--bc) 18%, #020c1c);
   color: #f0fbff; font: 800 11.5px/1.25 var(--font-display, sans-serif); letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 0 12px color-mix(in srgb, var(--bc) 50%, transparent); }
-.m-siege .bt-badge { --bc: #a78bfa; } .m-boss .bt-badge { --bc: #c084fc; } .m-expedition .bt-badge { --bc: #818cf8; } .m-beacon .bt-badge { --bc: #34d399; }
+.m-siege .bt-badge { --bc: #a78bfa; } .m-boss .bt-badge { --bc: #c084fc; } .m-sublevel .bt-badge { --bc: #818cf8; } .m-beacon .bt-badge { --bc: #34d399; }
 .bt-sub-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 600; color: #bae6fd; }
 .bt-ctrl { flex: none; display: flex; gap: 6px; }
 .bt-ctrl button { min-height: 34px; min-width: 44px; padding: 0 11px; border-radius: 10px; border: 1px solid #38bdf8aa; background: linear-gradient(180deg, #0e3a5f, #06213a); color: #e0f7ff; font-weight: 800; font-size: 13px; }
@@ -3531,8 +3531,8 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .rv-table th { white-space: normal; overflow-wrap: anywhere; }
 
 /* ---- Visual polish pass (audit V1–V27) ---- */
-/* V4: toasts sit above the dock, clear of modal titles and close buttons, and may wrap to two lines. */
-.toast { top: auto; bottom: calc(env(safe-area-inset-bottom) + 112px); white-space: normal; text-align: center; border-radius: 16px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+/* V4: toasts are pinned top-centre just under the resource bar, clear of lineups and action buttons, and may wrap. */
+.toast { top: calc(env(safe-area-inset-top) + 58px); bottom: auto; white-space: normal; text-align: center; border-radius: 16px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 /* V5: on list screens the Quest Tracker is a bar above the dock that reserves its own space. */
 .quest-pill.bar { display: block; overflow: visible; min-height: 42px; position: relative; left: auto; bottom: auto; transform: none; width: auto; max-width: none; z-index: 29; flex: 0 0 auto; padding: 4px 10px; background: #04101cf2; border-top: 1px solid #1f5a8a; pointer-events: auto; }
 .quest-pill.bar .qp-row { width: 100%; max-width: 580px; margin: 0 auto; box-sizing: border-box; min-height: 32px; }

@@ -4,15 +4,15 @@ import type { Grant } from '../monetization/catalog';
 import type { BattleReport } from './combat';
 import { uid, type GameState } from './state';
 
-export type ReportKind = 'hunt' | 'rally' | 'assault' | 'intel' | 'expedition' | 'raid' | 'bounty' | 'arena' | 'gather' | 'defense';
+export type ReportKind = 'hunt' | 'rally' | 'assault' | 'intel' | 'sublevel' | 'raid' | 'bounty' | 'arena' | 'gather' | 'defense';
 
 /** How the battle scene stages a fight: each encounter type has its own pacing, layout and effects. */
-export type BattleMode = 'hunt' | 'siege' | 'boss' | 'expedition' | 'beacon';
+export type BattleMode = 'hunt' | 'siege' | 'boss' | 'sublevel' | 'beacon';
 export interface BattleScene {
   mode: BattleMode; name: string; level?: number;
   /** Sea-monster id (for its art), a Kraken sighting, the map location kind, or an outpost rather than a dome. */
   monster?: string; kraken?: boolean; tile?: string; outpost?: boolean;
-  /** Expedition: stage number, boss stage, and the vanguard's Expedition power bonus (%). */
+  /** Sub-Level Push: stage number, boss stage, and the vanguard's Sortie power bonus (%). */
   stage?: number; boss?: boolean; heroBonus?: number;
 }
 
@@ -23,7 +23,7 @@ export interface CombatReport {
   /** Your subs that were damaged and sent to the Trench Medbay, and those lost outright (Medbay full or sunk). */
   damaged: Squad; lost: Squad;
   loot: Grant[];
-  /** Expedition battles cost no subs. */
+  /** Sub-Level battles cost no subs. */
   noLosses?: boolean;
   allies?: number;
   /** What the battle scene shows (missing on reports from older saves: shown as a plain hunt). */

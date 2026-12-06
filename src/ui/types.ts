@@ -8,9 +8,9 @@ import { type CovTab } from './expcov';
 import type { DoctrineId } from '../data/covenant';
 import * as G from '../core/veil';
 import type { Grant } from '../monetization/catalog';
-import type { ExpUi } from './expedition';
+import type { ExpUi } from './sublevel';
 
-export type Tab = 'base' | 'quests' | 'events' | 'expedition' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'covenant' | 'store';
+export type Tab = 'base' | 'quests' | 'events' | 'sublevel' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'covenant' | 'store';
 
 export type Modal =
   | { kind: 'offer'; id: string } | { kind: 'confirmbuy'; ref: string; offer?: boolean } | { kind: 'preview' } | { kind: 'report' } | { kind: 'recruit'; results: { id?: string; name: string; rarity: string; dup: boolean; shards: number; pity: boolean; sprite: string }[] }
@@ -23,7 +23,7 @@ export type Modal =
   | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }
   /** Account deletion: the player types DELETE to confirm. */
   | { kind: 'deleteacct'; busy?: boolean; err?: string }
-  /** Abyssal Expedition: the squad editor (a draft of the 5 slots and the slot being filled) and a reward pop-up. */
+  /** Sub-Level Push: the squad editor (a draft of the 5 slots and the slot being filled) and a reward pop-up. */
   | { kind: 'xsquad'; draft: string[]; pick: number | null; g: number; target?: 'exp' | 'attack' | 'defense' | 'dive' } | { kind: 'xreward'; title: string; grants: Grant[]; note?: string } | null;
 
 export interface UiState {
@@ -47,7 +47,7 @@ export interface UiState {
   heroDetail?: boolean;
   /** Covenant hub: sub-tab, selected Doctrine and the open rally being joined. */
   covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null;
-  /** Abyssal Expedition: open panel, chapter in view and the selected stage. */
+  /** Sub-Level Push: open panel, chapter in view and the selected stage. */
   xp?: ExpUi;
 }
 export interface LiveRow { rank: number; name: string; value: number; you: boolean }

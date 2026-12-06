@@ -26,7 +26,7 @@ export type Grant =
   | { type: 'builderDrone'; days: number | 'permanent' }
   | { type: 'monthlyCard'; tier: 'basic' | 'elite'; days: number }
   | { type: 'seasonPass' }
-  /** Abyssal Expedition: Expedition Manuals (level Expedition skills), Gear Blueprints (forge gear), a Gear Chest (an Armory piece) and the Deep-Sea Pass. */
+  /** Sub-Level Push: Sortie Manuals (level Sortie Skills), Gear Blueprints (forge gear), a Gear Chest (an Armory piece) and the Deep-Sea Pass. */
   | { type: 'expManuals'; amount: number }
   | { type: 'blueprints'; amount: number }
   | { type: 'gearChest'; level: number }
@@ -78,12 +78,12 @@ export const CATALOG: Sku[] = [
   { sku: 'builder_drone_rent', name: 'Builder Drone · 2 days', category: 'builder', description: 'Short rental paid with Crystals.',
     price: { kind: 'gems', amount: 300 }, grants: [{ type: 'builderDrone', days: 2 }] },
 
-  // ---- Abyssal Expedition ----
+  // ---- Sub-Level Push ----
   { sku: 'deep_sea_pass', name: 'Deep-Sea Pass', category: 'featured', badge: 'ONE-TIME',
-    description: 'Opens the second Depth Milestones track for good: Mythic hero shards, a Gear Chest, Expedition Manuals and skill manuals at every milestone you clear, including the ones already behind you.',
+    description: 'Opens the second Depth Milestones track for good: Mythic hero shards, a Gear Chest, Sortie Manuals and skill manuals at every milestone you clear, including the ones already behind you.',
     price: { kind: 'real', usd: 9.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'depthPass' }] },
-  { sku: 'trench_strike_bundle', name: 'Trench Strike Bundle', category: 'featured', badge: 'EXPEDITION',
-    description: 'Squad upgrades for a stubborn boss node: Combat Manuals for hero levels, Expedition Manuals for Ultimates, Gear Blueprints and 300 Crystals.',
+  { sku: 'trench_strike_bundle', name: 'Trench Strike Bundle', category: 'featured', badge: 'SUB-LEVEL',
+    description: 'Squad upgrades for a stubborn boss node: Combat Manuals for hero levels, Sortie Manuals for Ultimates, Gear Blueprints and 300 Crystals.',
     price: { kind: 'real', usd: 4.99 }, limit: { count: 2, window: 'weekly' },
     grants: [{ type: 'combatManuals', amount: 80 }, { type: 'expManuals', amount: 60 }, { type: 'blueprints', amount: 30 }, { type: 'gems', amount: 300 }] },
 

@@ -1,4 +1,4 @@
-import * as X from '../src/core/expedition';
+import * as X from '../src/core/sublevel';
 import { describe, expect, it } from 'vitest';
 import { TROOPS, squadSize } from '../src/data/troops';
 import { SEA_MONSTERS } from '../src/data/content';
@@ -197,15 +197,15 @@ describe('Covenant', () => {
   });
 });
 
-describe('Expedition and reports', () => {
-  it('expedition battles cost no subs; the salvage pod pays manuals', () => {
+describe('Sublevel and reports', () => {
+  it('sublevel battles cost no subs; the salvage pod pays manuals', () => {
     const s = game();
     const home = { ...s.troops };
     const r = runCommand(s, { t: 'expfight', a: [] });
     expect(r.ok).toBe(true);
     expect(r.won).toBe(true);
     expect(s.troops).toEqual(home);
-    expect(s.expedition.stage).toBe(1);
+    expect(s.sublevel.stage).toBe(1);
     s.now += 6 * 3600_000;
     const manuals = s.combatManuals;
     expect(X.salvage(s).loot.heroXp).toBeGreaterThan(1);

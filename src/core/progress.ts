@@ -54,7 +54,7 @@ export function questProgress(s: GameState, q: QuestDef): [number, number] {
     case 'obelisk': return [Math.min(obeliskLevel(s), g.level), g.level];
     case 'building': return [Math.min(level(s, g.building as BuildingId), g.level), g.level];
     case 'stat': return [Math.min(s.stats[g.stat], g.count), g.count];
-    case 'stage': return [Math.min(s.expedition.stage, g.stage), g.stage];
+    case 'stage': return [Math.min(s.sublevel.stage, g.stage), g.stage];
     case 'heroStars': return [Math.min(Math.max(0, ...Object.values(s.heroes).map((h) => h.stars)), g.stars), g.stars];
     case 'power': { const p = powerFn(s); return [Math.min(p, g.power), g.power]; }
   }
@@ -147,7 +147,7 @@ export const TUTORIAL: TutorialStep[] = [
   { text: 'The cold is creeping in. Tap the Magma Core and upgrade it — it only takes 10 seconds.', short: 'Upgrade the Magma Core', tab: 'base', target: 'build-p_obelisk', done: (s) => obeliskLevel(s) >= 2 },
   { text: 'Quest complete! Open Quests and claim your reward.', short: 'Claim your first quest reward', tab: 'quests', target: 'quest-c1a', done: (s) => s.quests.claimed.includes('c1a') },
   { text: 'Train Hullguards, Spearheads or Divers in the Submarine Drydock to defend the dome.', short: 'Train troops', tab: 'barracks', target: 'train', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
-  { text: 'Launch your first Trench Expedition battle.', short: 'Win your first Expedition battle', tab: 'expedition', target: 'exp-fight', done: (s) => s.expedition.stage >= 1 },
+  { text: 'Launch your first Sub-Level Push battle.', short: 'Win your first Sub-Level battle', tab: 'sublevel', target: 'exp-fight', done: (s) => s.sublevel.stage >= 1 },
   { text: 'Use your free Silver Relic Key to recruit a hero.', short: 'Recruit a hero with your Silver Key', tab: 'heroes', target: 'recruit-silver', done: (s) => s.stats.recruits >= 1 },
 ];
 /** Paid once when the last step is done: enough ALLOY to forge a first piece of hero gear, plus a little to spend. */
@@ -161,7 +161,7 @@ export function advanceTutorial(s: GameState): boolean {
 }
 
 // ---------------- Red-dot badges ----------------
-export function badges(s: GameState, extra: { canBuildSomething: boolean; idleBuilder: boolean; heroActions: number; storeClaims: number; expeditionReady: boolean; arenaLeft: number; bountiesOpen: number }) {
+export function badges(s: GameState, extra: { canBuildSomething: boolean; idleBuilder: boolean; heroActions: number; storeClaims: number; sublevelReady: boolean; arenaLeft: number; bountiesOpen: number }) {
   const ch = currentChapter(s);
   const quests = (ch?.quests.filter((q) => !s.quests.claimed.includes(q.id) && questDone(s, q)).length ?? 0)
     + (chapterChestReady(s) ? 1 : 0)
@@ -172,7 +172,7 @@ export function badges(s: GameState, extra: { canBuildSomething: boolean; idleBu
   return {
     base: extra.idleBuilder && extra.canBuildSomething ? 1 : 0,
     quests, events,
-    expedition: extra.expeditionReady ? 1 : 0,
+    sublevel: extra.sublevelReady ? 1 : 0,
     heroes: extra.heroActions + s.silverKeys + s.goldKeys + (beaconFreeReady(s) ? 1 : 0),
     covenant: extra.arenaLeft,
     store: extra.storeClaims,

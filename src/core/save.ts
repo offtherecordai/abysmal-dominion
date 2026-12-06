@@ -1,4 +1,4 @@
-import { normalizeExpedition } from './expstate';
+import { normalizeSublevel } from './expstate';
 import { normalizeOps } from './ops/state';
 import { SAVE_VERSION, log, newGame, type GameState, type HeroState } from './state';
 import { ASH_COLOR, CITADEL_NAME } from './world';
@@ -198,14 +198,25 @@ export function migrateResearch(s: GameState): GameState {
  * the repair bay and Armory appear, older marches get their hero list, and players who were already sailing with the
  * default Covenant stay in it. Combat Manuals are seeded so existing heroes can level with the new XP system.
  */
+/**
+ * Saves from before the Sub-Level Push rename keep the campaign under its old key (and old reports carry the old
+ * kind). This is the one place the retired name is still spelled out, so existing progress carries over.
+ */
+const LEGACY_SUBLEVEL_KEY = 'expedition';
 export function migrateFleet(s: GameState, fresh: boolean): GameState {
+  const legacy = (s as unknown as Record<string, unknown>)[LEGACY_SUBLEVEL_KEY] as GameState['sublevel'] | undefined;
   const marches = (s.marches ?? []).map((m) => ({ ...m, squad: fullSquad(m.squad), heroIds: m.heroIds ?? (m.heroId ? [m.heroId] : []) }));
   const out: GameState = {
     ...s, troops: fullSquad(s.troops), wounded: fullSquad(s.wounded), marches,
     queues: { ...s.queues, repair: s.queues.repair ?? null },
-    expedition: normalizeExpedition(s.expedition, s.now ?? Date.now()),
+    sublevel: normalizeSublevel(legacy ?? s.sublevel, s.now ?? Date.now()),
+    reports: (s.reports ?? []).map((r) => {
+      const old = (r.kind as string) === LEGACY_SUBLEVEL_KEY, oldScene = (r.scene?.mode as string) === LEGACY_SUBLEVEL_KEY;
+      return old || oldScene ? { ...r, kind: old ? 'sublevel' as const : r.kind, scene: oldScene && r.scene ? { ...r.scene, mode: 'sublevel' as const } : r.scene } : r;
+    }),
     ops: normalizeOps(s.ops),
   };
+  delete (out as unknown as Record<string, unknown>)[LEGACY_SUBLEVEL_KEY];
   if (fresh) {
     out.combatManuals = (s.combatManuals ?? 0) + 60;
     if (!s.covenant?.id) {

@@ -175,7 +175,7 @@ export function equipGear(state: GameState, heroId: string, itemId: string): str
 
 /** All gear on a hero, summed. */
 export function heroGearStats(h: HeroState): Record<GearStatKey, number> {
-  const t: Record<GearStatKey, number> = { attack: 0, armor: 0, speed: 0, expedition: 0 };
+  const t: Record<GearStatKey, number> = { attack: 0, armor: 0, speed: 0, sublevel: 0 };
   for (const [slot, g] of Object.entries(h.gear ?? {})) {
     if (!g || !(slot in GEAR_DEFS)) continue;
     for (const [k, v] of Object.entries(gearStats(slot as GearSlot, g))) if (k in t) t[k as GearStatKey] += v ?? 0;
@@ -189,7 +189,7 @@ export const skillPct = (h: HeroState, i: 0 | 1 | 2) => {
   return sk ? Math.round(sk.pctPerLevel * (h.skills[i] ?? 1) * (1 + 0.2 * (h.stars - 1)) * 10) / 10 : 0;
 };
 
-/** `gear` holds the gear percentages (fleet-wide while the hero sails); `trait` is the Expedition skill. */
+/** `gear` holds the gear percentages (fleet-wide while the hero sails); `trait` is the Sortie Skill. */
 export interface HeroStats {
   attack: number; defense: number;
   specialty: { attack: number; defense: number; hp: number };
@@ -209,22 +209,22 @@ export function heroStats(h: HeroState): HeroStats {
   const r1 = (v: number) => Math.round(v * 10) / 10;
   return {
     attack: Math.round(attack), defense: Math.round(defense), specialty,
-    gear: { attack: r1(gs.attack), armor: r1(gs.armor), speed: r1(gs.speed), expedition: r1(gs.expedition) },
+    gear: { attack: r1(gs.attack), armor: r1(gs.armor), speed: r1(gs.speed), sublevel: r1(gs.sublevel) },
     trait: { kind: def.skills[2].kind, pct: skillPct(h, 2) },
   };
 }
 
-/** % a hero adds to one of the fleet-wide sailing bonuses (gear plus the Expedition skill). */
-export function heroBonus(h: HeroState | null | undefined, kind: 'expedition' | 'march' | 'gather' | 'salvage'): number {
+/** % a hero adds to one of the fleet-wide sailing bonuses (gear plus the Sortie Skill). */
+export function heroBonus(h: HeroState | null | undefined, kind: 'sublevel' | 'march' | 'gather' | 'salvage'): number {
   if (!h || !isRecruited(h) || !HERO_BY_ID[h.id]) return 0;
   const hs = heroStats(h);
-  const gear = kind === 'expedition' ? hs.gear.expedition : kind === 'march' ? hs.gear.speed : 0;
+  const gear = kind === 'sublevel' ? hs.gear.sublevel : kind === 'march' ? hs.gear.speed : 0;
   return gear + (hs.trait.kind === kind ? hs.trait.pct : 0);
 }
 
 export function heroPower(h: HeroState): number {
   if (!isRecruited(h) || !HERO_BY_ID[h.id]) return 0;
   const s = heroStats(h);
-  const g = s.gear.attack + s.gear.armor + s.gear.speed + s.gear.expedition;
+  const g = s.gear.attack + s.gear.armor + s.gear.speed + s.gear.sublevel;
   return Math.round((s.attack + s.defense) * 12 + (s.specialty.attack + s.specialty.defense + s.specialty.hp + skillPct(h, 0) + s.trait.pct + g) * 60);
 }

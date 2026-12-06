@@ -1,4 +1,4 @@
-import { newExpedition, type ExpeditionState } from './expstate';
+import { newSublevel, type SublevelState } from './expstate';
 import { newOps, type OpsState } from './ops/state';
 import type { MonsterPop } from './spawns';
 import type { CitadelState } from './reign';
@@ -183,8 +183,8 @@ export interface GameState {
   chests: { supplyReadyAt: number; beaconDay: number };
   bounties: { done: string[] };
   events: { points: Record<string, number>; claimed: Record<string, number[]> };
-  /** Abyssal Expedition: stage road progress, the 5-hero formation, the Idle Salvage Pod and Depth Milestones (core/expedition.ts). */
-  expedition: ExpeditionState;
+  /** Sub-Level Push: depth strata progress, the 5-hero formation, the Idle Salvage Pod and Depth Milestones (core/sublevel.ts). */
+  sublevel: SublevelState;
   /** Trench Ops side-modes: Arena, Deep-Core Dive, Sonar Salvage, Leviathan Trial (core/ops/). */
   ops: OpsState;
   arena: { rating: number; day: number; attempts: number };
@@ -256,7 +256,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     chests: { supplyReadyAt: now, beaconDay: -1 },
     bounties: { done: [] },
     events: { points: {}, claimed: {} },
-    expedition: newExpedition(now),
+    sublevel: newSublevel(now),
     ops: newOps(),
     arena: { rating: 1000, day: dayIndex(now), attempts: 0 },
     tutorial: { step: 0, done: false }, introSeen: false, mailClaimed: [],

@@ -42,6 +42,6 @@ describe('battle scene modes', () => {
     const base = { title: 'Rally: Abyssal Sentinel', battle: { rounds: [] } } as never;
     expect(sceneOf({ ...(base as object), kind: 'rally' } as never)).toMatchObject({ mode: 'boss', name: 'Abyssal Sentinel' });
     expect(sceneOf({ ...(base as object), kind: 'raid', title: 'Raid: Ash Hold' } as never).mode).toBe('siege');
-    expect(sceneOf({ ...(base as object), kind: 'expedition' } as never).mode).toBe('expedition');
+    expect(sceneOf({ ...(base as object), kind: 'sublevel' } as never).mode).toBe('sublevel');
   });
 });

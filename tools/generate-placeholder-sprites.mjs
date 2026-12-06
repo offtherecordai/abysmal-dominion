@@ -146,7 +146,7 @@ const SPRITES = {
     <path d="M200,186 L236,206" stroke="url(#steel)" stroke-width="10" stroke-linecap="round"/><circle cx="238" cy="206" r="10" fill="#c24e12" stroke="#222" stroke-width="2"/>
     ${rivets(70, 160, 128, 6)}${rivets(70, 160, 174, 6)}<circle cx="96" cy="150" r="12" fill="url(#core)"/>`,
 
-  // --- Expedition foes ---
+  // --- Sub-Level Push foes ---
   beast_eel: `<path d="M20,160 Q60,90 110,140 T200,120 Q236,110 236,80" stroke="#1d3d44" stroke-width="40" fill="none" stroke-linecap="round"/>
     <path d="M20,160 Q60,90 110,140 T200,120 Q236,110 236,80" stroke="#2f6b6f" stroke-width="30" fill="none" stroke-linecap="round"/>
     ${[50, 90, 130, 170, 210].map((x, i) => `<circle cx="${x}" cy="${[130, 118, 138, 124, 104][i]}" r="5" fill="#9ffcff"/>`).join('')}

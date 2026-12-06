@@ -1,4 +1,4 @@
-/** Screens reached from the dock or the Dominion, loaded on first use (ui/lazy.ts): Quests, Events, Expedition, Heroes, Covenant and Raids. */
+/** Screens reached from the dock or the Dominion, loaded on first use (ui/lazy.ts): Quests, Events, Sub-Level Push, Heroes, Covenant and Raids. */
 import { stormCard } from './stormui';
 import { linkCoords } from './coords';
 import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS } from '../data/content';
@@ -17,7 +17,7 @@ import { crownIcon } from './icons';
 import { heroesScreen } from './heroui';
 import { marchComposer } from './command';
 import { covenantScreen } from './expcov';
-import { expeditionScreen } from './expedition';
+import { sublevelScreen } from './sublevel';
 import * as Ar from '../core/ops/arena';
 import * as V from '../core/pvp';
 import * as G from '../core/veil';
@@ -87,9 +87,9 @@ export function eventsView(s: GameState, ui: UiState): string {
     <h3 class="sect">Bounty Board · 8h & 24h rotations</h3><div class="grid">${bounties}</div>${reportCard(s)}`);
 }
 
-// ---------------- Expedition ----------------
-export function expeditionView(s: GameState, ui: UiState): string { return expeditionScreen(s, ui, 'base'); }
-export { squadModal, rewardModal } from './expedition';
+// ---------------- Sub-Level Push ----------------
+export function sublevelView(s: GameState, ui: UiState): string { return sublevelScreen(s, ui, 'base'); }
+export { squadModal, rewardModal } from './sublevel';
 
 function reportCard(s: GameState) {
   const r = s.reports?.[0];

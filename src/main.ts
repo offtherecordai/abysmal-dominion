@@ -21,9 +21,9 @@ import { OFFLINE_REASON, SyncEngine } from './net/sync';
 import * as A from './core/actions';
 import * as E from './core/economy';
 import { SEA_MONSTERS } from './data/content';
-import * as X from './core/expedition';
-import { forgeLevel, milestone, stageDef } from './data/expedition';
-import { newExpUi, type ExpPanel, type SquadTarget } from './ui/expedition';
+import * as X from './core/sublevel';
+import { depthText, forgeLevel, milestone, stageDef } from './data/sublevel';
+import { newExpUi, type ExpPanel, type SquadTarget } from './ui/sublevel';
 import { arenaList, type OpsMode, type TrialBoardView } from './ui/trenchops';
 import * as Ar from './core/ops/arena';
 import * as Dv from './core/ops/rogueliteDive';
@@ -90,7 +90,7 @@ shop.onEvent((e) => { if (import.meta.env.DEV) console.debug('[store]', e); });
 /** The screen named in ?tab=, if it is one the game has; anything else opens the Dominion. */
 function startTab(raw: string | null): Tab {
   const t = raw === 'alliance' ? 'covenant' : raw;
-  return (['base', 'quests', 'events', 'expedition', 'heroes', 'barracks', 'research', 'map', 'raids', 'covenant', 'store'] as Tab[]).find((x) => x === t) ?? 'base';
+  return (['base', 'quests', 'events', 'sublevel', 'heroes', 'barracks', 'research', 'map', 'raids', 'covenant', 'store'] as Tab[]).find((x) => x === t) ?? 'base';
 }
 const ui: UiState = {
   tab: startTab(params.get('tab')), selectedPlot: 'p_obelisk', selectedTile: null, selectedHero: 'rory', storeCat: 'featured',
@@ -279,9 +279,9 @@ function badgeCounts() {
   const heroActions = Object.entries(state.heroes).filter(([, h]) => isRecruited(h) && starUpCost(h!) != null && h!.shards + state.universalShards >= starUpCost(h!)!).length;
   const storeClaims = (A.canClaimCard(state, 'basic') ? 1 : 0) + (A.canClaimCard(state, 'elite') ? 1 : 0) + (state.purchases.some((p) => p.sku === 'vip_daily_free' && Math.floor(p.at / 86400000) === Math.floor(state.now / 86400000)) ? 0 : 1);
   const nextStage = X.exp(state).stage + 1;
-  const expeditionReady = X.squadPower(state) >= X.stagePower(nextStage) || X.salvage(state).minutes >= 120 || X.unclaimedMilestones(state) > 0;
+  const sublevelReady = X.squadPower(state) >= X.stagePower(nextStage) || X.salvage(state).minutes >= 120 || X.unclaimedMilestones(state) > 0;
   const bountiesOpen = A.activeBounties(state).filter((b) => !state.bounties.done.includes(b.id)).length;
-  const b = { ...P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, expeditionReady, arenaLeft: A.arenaAttemptsLeft(state), bountiesOpen }), raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
+  const b = { ...P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, sublevelReady, arenaLeft: A.arenaAttemptsLeft(state), bountiesOpen }), raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
   b.quests += pendingMail(state).length;
   b.map += unreadReports(state);
   // During the tutorial the highlighted next step is the only prompt: no red dots competing with it.
@@ -356,7 +356,7 @@ function render() {
     case 'base': main = baseView(state, ui, badges); break;
     case 'quests': main = lazyHtml('screens', (M) => M.questsView(state, ui)); break;
     case 'events': main = lazyHtml('screens', (M) => M.eventsView(state, ui)); break;
-    case 'expedition': main = lazyHtml('screens', (M) => M.expeditionView(state, ui)); break;
+    case 'sublevel': main = lazyHtml('screens', (M) => M.sublevelView(state, ui)); break;
     case 'heroes': main = lazyHtml('screens', (M) => M.heroesView(state, ui)); break;
     case 'map': main = mapView(state, ui, !!liveWorld); break;
     case 'covenant': main = lazyHtml('screens', (M) => M.covenantView(state, ui)); break;
@@ -581,7 +581,7 @@ function watchNewReports() {
   const fresh = (state.reports ?? []).filter((r) => !seenReports.has(r.id));
   if (!fresh.length) return;
   fresh.forEach((r) => seenReports.add(r.id));
-  const show = fresh.filter((r) => r.scene && watchable(r) && r.kind !== 'expedition' && r.kind !== 'bounty' && state.now - r.at < 120_000).reverse().slice(-3);
+  const show = fresh.filter((r) => r.scene && watchable(r) && r.kind !== 'sublevel' && r.kind !== 'bounty' && state.now - r.at < 120_000).reverse().slice(-3);
   if (!show.length) return;
   // Off the map, or in the middle of something: do not take over the screen. A notice offers the replay, and the
   // report waits (unread) under Reports.
@@ -596,23 +596,23 @@ function watchNewReports() {
 }
 const xpUi = () => (ui.xp ??= newExpUi());
 const EXP_MANUAL_KEY = 'abysmal-dominion.exp-manual';
-/** Open a live Expedition battle for stage g. Its taps are sent afterwards; the game (or server) decides the result. */
+/** Open a live Sub-Level battle for stage g. Its taps are sent afterwards; the game (or server) decides the result. */
 async function openExp(g: number) {
   if (!X.squadUnits(state).length) { toast('Put at least one hero in your squad', true); ui.modal = { kind: 'xsquad', draft: [...X.formation(state)], pick: 0, g }; render(); return; }
   let M: typeof import('./ui/expbattle');
   try { M = await import('./ui/expbattle'); } catch { toast('Could not load the battle. Check your connection.', true); return; }
   const st = stageDef(g);
   M.openExpBattle({
-    battle: X.battleFor(state, g, { manual: true }), head: { label: st.label, name: st.name, hue: 190 + (st.chapter * 23) % 80, seed: st.chapter * 13 + 5 },
-    canSkip: X.canQuick(state, g), manual: localStorage.getItem(EXP_MANUAL_KEY) === '1', backLabel: 'Back to the road',
+    battle: X.battleFor(state, g, { manual: true }), head: { label: st.label, name: st.name, hue: 190 + (st.chapter * 23) % 80, seed: st.chapter * 13 + 5, depth: depthText(g) }, winBanner: st.kind === 'normal' ? 'DEPTH SECURED' : 'STRATUM BREACHED',
+    canSkip: X.canQuick(state, g), manual: localStorage.getItem(EXP_MANUAL_KEY) === '1', backLabel: 'Back to the strata',
     submit: async (taps) => {
       const r = await exec('xfight', g, 'manual', taps); render();
       if (!r.ok) return { ok: false, reason: r.reason };
       const first = r.name === 'first';
       return {
-        ok: true, won: r.won, grants: first ? st.firstClear : [], grantsLabel: 'First clear',
+        ok: true, won: r.won, title: r.won ? (st.kind === 'normal' ? 'Depth Secured' : 'Stratum Breached') : 'Pushed Back', grants: first ? st.firstClear : [], grantsLabel: 'First clear',
         lines: r.won ? (first ? undefined : ['Already cleared: replays give no rewards.']) : [`${r.won ? '' : 'The squad was pushed back.'} Retries are free.`],
-        hint: !r.won && X.showUpgradeHint(state), next: r.won && first ? 'Next stage ▸' : undefined,
+        hint: !r.won && X.showUpgradeHint(state), next: r.won && first ? 'Descend ▸' : undefined,
       };
     },
     next: () => { xpUi().sel = null; void openExp(X.exp(state).stage + 1); },
@@ -871,7 +871,7 @@ async function handleClick(ev: MouseEvent) {
     case 'herogrid': ui.heroDetail = false; break;
     case 'gearunequip': result(await exec('gearunequip', v, el.dataset.slot), 'Moved to the Armory'); break;
     case 'gearequip': { const r = await exec('gearequip', v, el.dataset.item); result(r, 'Equipped'); if (r.ok) ui.modal = null; break; }
-    // ---- Abyssal Expedition ----
+    // ---- Sub-Level Push ----
     case 'xpanel': xpUi().panel = v as ExpPanel; forgetPaneScroll(); break;
     case 'xchapter': { const x = xpUi(); x.chapter = Number(v); x.sel = null; break; }
     case 'xsel': xpUi().sel = Number(v); break;
@@ -906,7 +906,7 @@ async function handleClick(ev: MouseEvent) {
       const g = Number(v), st = stageDef(g);
       const r = await exec('xfight', g, 'quick');
       if (!r.ok) { toast(r.reason ?? 'Not possible', true); break; }
-      if (r.won) { ui.modal = { kind: 'xreward', title: `${st.label} cleared`, grants: r.name === 'first' ? st.firstClear : [], note: r.name === 'first' ? '' : 'Already cleared: replays give no rewards.' }; if (r.name === 'first') xpUi().sel = null; }
+      if (r.won) { ui.modal = { kind: 'xreward', title: st.kind === 'normal' ? `${st.label} · Depth Secured` : 'Stratum Breached', grants: r.name === 'first' ? st.firstClear : [], note: r.name === 'first' ? '' : 'Already cleared: replays give no rewards.' }; if (r.name === 'first') xpUi().sel = null; }
       else toast(`Quick Battle lost at ${st.label}. Retries are free.`, true);
       break;
     }
@@ -928,7 +928,7 @@ async function handleClick(ev: MouseEvent) {
       if (r.ok) ui.modal = { kind: 'xreward', title: `Depth Milestone ${stageDef(g).label}`, grants: track === 'pass' ? milestone(g).pass : milestone(g).free }; else toast(r.reason ?? 'Not possible', true);
       break;
     }
-    case 'xskill': result(await exec('xskill', v), 'Expedition skill trained'); break;
+    case 'xskill': result(await exec('xskill', v), 'Sortie Skill trained'); break;
     case 'xforge': { const lvl = forgeLevel(X.exp(state).stage); result(await exec('xforge', v), `Forged a +${lvl} piece into the Armory`); break; }
     case 'xstrike': ui.storeCat = 'featured'; pressAct('tab', 'store'); break;
     // ---- Trench Ops ----
@@ -938,7 +938,7 @@ async function handleClick(ev: MouseEvent) {
       if (v === 'trial') void loadTrialBoard();
       break;
     }
-    case 'goarena': ui.modal = null; ui.tab = 'expedition'; xpUi().mode = 'arena'; void exec('oarenapay'); void loadArenaTargets(); forgetPaneScroll(); break;
+    case 'goarena': ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = 'arena'; void exec('oarenapay'); void loadArenaTargets(); forgetPaneScroll(); break;
     case 'oarenatab': opsUi().arenaTab = v as 'battle'; break;
     case 'odivetab': opsUi().diveTab = v as 'run'; break;
     case 'otrialtab': opsUi().trialTab = v as 'fight'; if (v !== 'fight') void loadTrialBoard(); break;
@@ -1343,7 +1343,7 @@ function goBack(): boolean {
   if (ui.tab === 'map' && (ui.selectedTile || ui.mapPanel || ui.relocating)) { ui.selectedTile = null; ui.mapPanel = null; ui.relocating = false; render(); return true; }
   if (ui.tab === 'base' && ui.sheet) { ui.sheet = false; render(); return true; }
   if (ui.tab === 'heroes' && ui.heroDetail) { ui.heroDetail = false; render(); return true; }
-  // Back never replays the whole visit history. A sub-screen (Store, Raids, Expedition…) steps once to the dock
+  // Back never replays the whole visit history. A sub-screen (Store, Raids, Sublevel…) steps once to the dock
   // screen it was opened from; everything else goes to the Dominion, and from there Back offers to exit.
   const prev = tabTrail.pop();
   tabTrail.length = 0;

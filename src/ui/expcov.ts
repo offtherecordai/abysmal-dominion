@@ -1,5 +1,5 @@
 /**
- * Fast-forward battle playback for written reports (the Abyssal Expedition itself is ui/expedition.ts).
+ * Fast-forward battle playback for written reports (the Sub-Level Push itself is ui/sublevel.ts).
  * Covenant: join or found one, Assist All, Covenant Doctrines, Trench Kraken rallies and the member roster.
  */
 import { SEA_MONSTERS } from '../data/content';

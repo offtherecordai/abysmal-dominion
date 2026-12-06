@@ -6,7 +6,7 @@
  */
 import type { Grant } from '../../monetization/catalog';
 import { ExpBattle, type Tap, type UnitSpec } from '../expsim';
-import { squadUnits } from '../expedition';
+import { squadUnits } from '../sublevel';
 import { applyGrants } from '../grants';
 import { DAY, dayIndex, type GameState } from '../state';
 import { ops, type TrialOps } from './state';

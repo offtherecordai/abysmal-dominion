@@ -1,13 +1,13 @@
 /**
- * Abyssal Expedition rules: the 5-hero formation, building the squad for the battle engine (core/expsim.ts),
- * fighting stages, the Idle Salvage Pod, Fast Salvage, Depth Milestones, Expedition skills and Blueprint forging.
+ * Sub-Level Push rules: the 5-hero formation, building the squad for the battle engine (core/expsim.ts),
+ * fighting stages, the Idle Salvage Pod, Fast Salvage, Depth Milestones, Sortie Skills and Blueprint forging.
  *
  * The browser and the game server run these same functions, so every change goes through core/commands.ts.
  */
 import {
   EXP_SKILL_COST, EXP_SKILL_MAX, FAST_SALVAGE_GEMS, FAST_SALVAGE_HOURS, FORGE_BLUEPRINTS, MILESTONE_EVERY, QUICK_RATIO, SALVAGE_CAP_HOURS,
   UPGRADE_HINT_LOSSES, expSkillOf, forgeLevel, isBossStage, milestone, passivePct, salvagePerMinute, stageDef, ultPct, type StageDef,
-} from '../data/expedition';
+} from '../data/sublevel';
 import { HEROES, HERO_BY_ID, type GearSlot } from '../data/heroes';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
 import { TROOPS, TROOP_TIERS } from '../data/troops';
@@ -22,7 +22,7 @@ import { maybeTrigger } from '../monetization/offers';
 import { dayIndex, log, uid, type GameState } from './state';
 import { SLOTS, exp, type SalvageLoot } from './expstate';
 
-export { SLOTS, exp, newExpedition, normalizeExpedition, openGearChest, type ExpeditionState, type SalvageLoot } from './expstate';
+export { SLOTS, exp, newSublevel, normalizeSublevel, openGearChest, type SublevelState, type SalvageLoot } from './expstate';
 const MIN = 60_000;
 const emptyLoot = (): SalvageLoot => ({ heroXp: 0, expManuals: 0, blueprints: 0, bag: {} });
 
@@ -65,7 +65,7 @@ export function heroUnit(s: GameState, id: string, slot: number): UnitSpec | nul
   const h = s.heroes[id], def = HERO_BY_ID[id];
   if (!def || !isRecruited(h)) return null;
   const hs = heroStats(h), m = armyMods(s, []);
-  const xp = hs.gear.expedition;
+  const xp = hs.gear.sublevel;
   const tierMult = TROOP_TIERS.find((t) => t.tier === troopTier(s).tier)?.statMult ?? 1;
   const cls = def.specialty, troop = TROOPS[cls];
   const n = Math.max(0, Math.min(s.troops[cls] ?? 0, escortCap(h.level)));
@@ -122,7 +122,7 @@ export function fightStage(s: GameState, g: number, opts: { manual?: boolean; ta
     applyGrants(s, grants);
     passXp(s, st.kind === 'boss' ? 40 : st.kind === 'guard' ? 25 : 12);
     e.lost = { g: 0, n: 0 };
-    log(s, `Expedition ${st.label} cleared${st.kind === 'boss' ? `: ${st.name} defeated!` : '.'}`);
+    log(s, `Sub-Level Push ${st.label} cleared${st.kind === 'boss' ? `: ${st.name} defeated!` : '.'}`);
   } else if (!r.won && g === e.stage + 1) {
     e.lost = e.lost.g === g ? { g, n: e.lost.n + 1 } : { g, n: 1 };
     if (st.kind === 'boss') maybeTrigger(s, 'battle_lost', {});
@@ -223,13 +223,13 @@ export function unclaimedMilestones(s: GameState): number {
   return n;
 }
 
-// ---------------- Expedition skills & Blueprints ----------------
+// ---------------- Sortie Skills & Blueprints ----------------
 export function upgradeSkill(s: GameState, heroId: string): { ok: true } | { ok: false; reason: string } {
   if (!isRecruited(s.heroes[heroId]) || !HERO_BY_ID[heroId]) return { ok: false, reason: 'Recruit that hero first' };
   const e = exp(s), lvl = skillLevel(s, heroId);
   if (lvl >= EXP_SKILL_MAX) return { ok: false, reason: 'Already at max level' };
   const cost = EXP_SKILL_COST[lvl];
-  if (e.manuals < cost) return { ok: false, reason: `Need ${cost} Expedition Manuals` };
+  if (e.manuals < cost) return { ok: false, reason: `Need ${cost} Sortie Manuals` };
   e.manuals -= cost;
   e.skills[heroId] = lvl + 1;
   return { ok: true };

@@ -12,7 +12,7 @@ import { TROOP_CLASSES, type Squad, type TroopClass } from '../data/troops';
 import { purchaseSoft } from '../monetization/store';
 import { claimMail } from '../platform/liveops';
 import * as A from './actions';
-import * as X from './expedition';
+import * as X from './sublevel';
 import * as Ar from './ops/arena';
 import * as Dv from './ops/rogueliteDive';
 import * as So from './ops/sonarSalvage';
@@ -171,10 +171,10 @@ export const COMMANDS: Record<string, Handler> = {
   supply: (s) => bool(P.claimSupplyChest(s), 'Supply drop not ready'),
   eventclaim: (s, a) => bool(P.claimEventTier(s, oneOf(a, 0, EVENT_IDS), int(a, 1, 0, 50)), 'Tier not reached'),
   bounty: (s, a) => { const r = A.doBounty(s, str(a, 0)); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
-  expfight: (s) => { const r = A.expeditionBattle(s); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
+  expfight: (s) => { const r = A.sublevelBattle(s); return r.ok ? { ok: true, won: r.won } : no(r.reason); },
   vanguard: (s, a) => res(A.setVanguard(s, heroes(s, a, 0))),
   claimidle: (s) => { X.claimSalvage(s); return ok(); },
-  // ---- Abyssal Expedition ----
+  // ---- Sub-Level Push ----
   xformation: (s, a) => named(X.setFormation(s, formationArg(s, a, 0))),
   xfight: (s, a) => {
     const g = int(a, 0, 1, 1_000_000), mode = oneOf(a, 1, ['auto', 'manual', 'quick'] as const);

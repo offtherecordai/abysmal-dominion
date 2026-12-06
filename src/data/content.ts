@@ -2,13 +2,13 @@ import type { ResourceBag } from './resources';
 import type { Squad } from './troops';
 import type { Grant } from '../monetization/catalog';
 
-// ---------------- Multi-stage Trench Expedition ----------------
-export interface ExpeditionStage { stage: number; name: string; boss: boolean; enemy: Squad; tier: number; firstClear: Grant[]; idlePerHour: ResourceBag }
+// ---------------- Multi-stage Sub-Level Push ----------------
+export interface SublevelStage { stage: number; name: string; boss: boolean; enemy: Squad; tier: number; firstClear: Grant[]; idlePerHour: ResourceBag }
 
 const STAGE_NAMES = ['Kelp Shallows', 'Vent Fields', 'Brine Pools', 'Glyph Causeway', 'Drowned Colonnade', 'Ember Rift', 'Pressure Shelf', 'Citadel Approach'];
 const BOSSES = ['Lantern-Eel Matriarch', 'Brine-Shell Colossus', 'Abyssal Sentinel', 'Trench Hydra', 'Trench Colossus'];
 
-export function expeditionStage(n: number): ExpeditionStage {
+export function sublevelStage(n: number): SublevelStage {
   const boss = n % 5 === 0;
   const p = 30 * Math.pow(1.17, n - 1) * (boss ? 1.6 : 1);
   const enemy: Squad = { ironclad: Math.round(p * 0.4), rifleman: Math.round(p * 0.35), sapper: Math.round(p * 0.25), rally: 0 };
@@ -119,14 +119,14 @@ export const CHAPTERS: ChapterDef[] = [
     q('c1a', 'Upgrade the Magma Core to Lv 2', { kind: 'obelisk', level: 2 }, [{ type: 'speedupMinutes', amount: 15 }]),
     q('c1b', 'Upgrade the Thermal Exchanger to Lv 2', { kind: 'building', building: 'exchanger', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
     q('c1c', 'Commission 40 submarines', { kind: 'stat', stat: 'troopsTrained', count: 40 }, [{ type: 'resources', bag: { rations: 1500 } }]),
-    q('c1d', 'Clear Expedition stage 2', { kind: 'stage', stage: 2 }, [{ type: 'silverKeys', amount: 1 }]),
+    q('c1d', 'Clear Sub-Level stage 2', { kind: 'stage', stage: 2 }, [{ type: 'silverKeys', amount: 1 }]),
     q('c1e', 'Recruit a hero', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'gems', amount: 50 }]),
   ] },
   { n: 2, lore: 'Feral things stir in the trench, drawn by the glow. The dome must hold.', title: 'Holding the Line', chest: [{ type: 'gems', amount: 300 }, { type: 'goldKeys', amount: 1 }, { type: 'speedupMinutes', amount: 120 }], quests: [
     q('c2a', 'Upgrade the Magma Core to Lv 5', { kind: 'obelisk', level: 5 }, [{ type: 'speedupMinutes', amount: 60 }]),
     q('c2b', 'Build an Abyssal Alloy Foundry', { kind: 'building', building: 'foundry', level: 1 }, [{ type: 'resources', bag: { orichalcum: 400 } }]),
     q('c2c', 'Defeat 3 Leviathans', { kind: 'stat', stat: 'monstersKilled', count: 3 }, [{ type: 'stamina', amount: 30 }]),
-    q('c2d', 'Clear Expedition stage 5 (boss)', { kind: 'stage', stage: 5 }, [{ type: 'gems', amount: 80 }]),
+    q('c2d', 'Clear Sub-Level stage 5 (boss)', { kind: 'stage', stage: 5 }, [{ type: 'gems', amount: 80 }]),
     q('c2e', 'Request Covenant Help 2 times', { kind: 'stat', stat: 'helpsRequested', count: 2 }, [{ type: 'speedupMinutes', amount: 30 }]),
   ] },
   { n: 3, lore: 'The salvage holds. Brass ribs rise around you, and the old glyphs on the Magma Core begin to answer.', title: 'Brass Horizon', chest: [{ type: 'gems', amount: 500 }, { type: 'goldKeys', amount: 2 }, { type: 'relicEssence', amount: 20 }], quests: [
@@ -141,7 +141,7 @@ export const CHAPTERS: ChapterDef[] = [
     q('c4a', 'Upgrade the Magma Core to Lv 11 (Dome Tier 3)', { kind: 'obelisk', level: 11 }, [{ type: 'speedupMinutes', amount: 480 }]),
     q('c4b', 'Restore the Ancient Temple Arch', { kind: 'building', building: 'temple', level: 1 }, [{ type: 'relicEssence', amount: 30 }]),
     q('c4c', 'Reach 25,000 power', { kind: 'power', power: 25000 }, [{ type: 'gems', amount: 200 }]),
-    q('c4d', 'Clear Expedition stage 20', { kind: 'stage', stage: 20 }, [{ type: 'goldKeys', amount: 1 }]),
+    q('c4d', 'Clear Sub-Level stage 20', { kind: 'stage', stage: 20 }, [{ type: 'goldKeys', amount: 1 }]),
   ] },
   { n: 5, lore: 'Other commanders have seen your light. In the trench, warmth is wealth, and wealth is a target.', title: 'Rivals in the Dark', chest: [{ type: 'gems', amount: 1000 }, { type: 'veil', tier: '8h', amount: 1 }, { type: 'goldKeys', amount: 2 }], quests: [
     q('c5a', 'Win 3 raids against rival commanders', { kind: 'stat', stat: 'raidsWon', count: 3 }, [{ type: 'speedupMinutes', amount: 240 }]),
@@ -159,7 +159,7 @@ export const CHAPTERS: ChapterDef[] = [
     q('c7a', 'Upgrade the Magma Core to Lv 16 (Dome Tier 4)', { kind: 'obelisk', level: 16 }, [{ type: 'speedupMinutes', amount: 960 }]),
     q('c7b', 'Build the Thermal Mirror Array', { kind: 'building', building: 'mirror', level: 1 }, [{ type: 'resources', bag: { orichalcum: 4000 } }]),
     q('c7c', 'Ascend any hero to 4★', { kind: 'heroStars', stars: 4 }, [{ type: 'heroShards', heroId: 'universal', amount: 40 }]),
-    q('c7d', 'Clear Expedition stage 40', { kind: 'stage', stage: 40 }, [{ type: 'goldKeys', amount: 2 }]),
+    q('c7d', 'Clear Sub-Level stage 40', { kind: 'stage', stage: 40 }, [{ type: 'goldKeys', amount: 2 }]),
   ] },
   { n: 8, lore: 'Every legion in the trench answers to steel and numbers. Yours must answer to both.', title: 'Iron Tide', chest: [{ type: 'gems', amount: 1800 }, { type: 'goldKeys', amount: 4 }], quests: [
     q('c8a', 'Commission 5,000 submarines', { kind: 'stat', stat: 'troopsTrained', count: 5000 }, [{ type: 'speedupMinutes', amount: 720 }]),
@@ -170,7 +170,7 @@ export const CHAPTERS: ChapterDef[] = [
   { n: 9, lore: 'The trench bows to the light of your crown. Only The Sunken Citadel remains unclaimed.', title: 'Sovereign Light', chest: [{ type: 'gems', amount: 2500 }, { type: 'goldKeys', amount: 6 }], quests: [
     q('c9a', 'Upgrade the Magma Core to Lv 21 (Dome Tier 5)', { kind: 'obelisk', level: 21 }, [{ type: 'speedupMinutes', amount: 1440 }]),
     q('c9b', 'Capture 6 vents or ruins', { kind: 'stat', stat: 'tilesCaptured', count: 6 }, [{ type: 'relicEssence', amount: 150 }]),
-    q('c9c', 'Clear Expedition stage 60', { kind: 'stage', stage: 60 }, [{ type: 'goldKeys', amount: 3 }]),
+    q('c9c', 'Clear Sub-Level stage 60', { kind: 'stage', stage: 60 }, [{ type: 'goldKeys', amount: 3 }]),
   ] },
   { n: 10, lore: 'Beneath The Sunken Citadel the first Magma Core still burns. Whoever holds it holds the trench.', title: 'The First Flame', chest: [{ type: 'gems', amount: 5000 }, { type: 'goldKeys', amount: 10 }], quests: [
     q('c10a', 'Upgrade the Magma Core to Lv 25', { kind: 'obelisk', level: 25 }, [{ type: 'speedupMinutes', amount: 2880 }]),
