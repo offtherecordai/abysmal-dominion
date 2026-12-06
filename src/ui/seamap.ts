@@ -2,7 +2,7 @@ import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
 import type { GameState, March } from '../core/state';
 import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '../core/economy';
-import { fmtClock, fmtEta } from '../core/format';
+import { fmtClock, fmtEta, fmtNum } from '../core/format';
 import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
 import { NODE_NAME } from '../core/gather';
 import { drawSeabed, redrawSeabed, seabedHtml, setSeabedDark, setSeabedOverlay } from './terrain';
@@ -61,6 +61,23 @@ export interface MonsterSpawnView { key: string; id: string; def: SeaMonsterDef;
 /** The live Leviathans and Krakens on the map (src/core/spawns.ts keeps the population, spacing and respawns). */
 export function monsterSpawns(s: GameState): MonsterSpawnView[] {
   return liveMonsters(s).flatMap((sp) => {
+    const def = SEA_MONSTERS.find((d) => d.id === sp.def); if (!def) return [];
+    return [{ key: `monster:${def.id}:${sp.id}`, id: sp.id, def, x: sp.x, y: sp.y }];
+  });
+}
+
+/**
+ * Monsters a fleet has just reached: the core marks one defeated the moment the fleet arrives, but it stays drawn
+ * (full body, not a portrait) through the on-map strike and the battle scene, and only leaves once that is over.
+ */
+const engaged = new Set<string>();
+/** A fleet that has just arrived keeps its monster drawn this long even before the encounter starts. */
+const ENGAGE_GRACE = 4000;
+function engagedMonsters(s: GameState): MonsterSpawnView[] {
+  const ids = new Set(engaged);
+  for (const m of s.marches) if (m.target.type === 'monster' && m.spawn && s.now >= m.arriveAt && s.now < m.arriveAt + ENGAGE_GRACE) ids.add(m.spawn);
+  return [...ids].flatMap((id) => {
+    const sp = spawnById(s, id); if (!sp || sp.diedAt === undefined) return [];
     const def = SEA_MONSTERS.find((d) => d.id === sp.def); if (!def) return [];
     return [{ key: `monster:${def.id}:${sp.id}`, id: sp.id, def, x: sp.x, y: sp.y }];
   });
@@ -748,9 +765,22 @@ function marchTarget(s: GameState, m: March, home: { x: number; y: number }) {
   return offMapPos(s.world, `${m.target.type}:${m.target.id}`, home);
 }
 
+/**
+ * A hunting fleet stops short of the monster, on its side of the course, instead of sailing into the sprite:
+ * the gap is where the on-map strike plays out.
+ */
+function standOff(m: March, home: { x: number; y: number }, target: { x: number; y: number }) {
+  if (m.target.type !== 'monster') return target;
+  const def = SEA_MONSTERS.find((d) => d.id === m.target.id); if (!def) return target;
+  const gap = monsterWidth(def) * 0.55 + 34, dx = target.x - home.x, dy = target.y - home.y, len = Math.hypot(dx, dy);
+  if (len < gap * 1.6) return target;
+  return { x: target.x - (dx / len) * gap, y: target.y - (dy / len) * gap };
+}
 function subPlan(s: GameState, m: March, now: number): SubPlan {
   const home = tilePos(homeTile(s.world));
-  const target = marchTarget(s, m, home);
+  const target = standOff(m, home, marchTarget(s, m, home));
+  // During its on-map strike the fleet holds at the stand-off point, bow on the monster.
+  if (enc?.march === m.id) now = Math.min(now, m.arriveAt - 1);
   const out = now < m.arriveAt;
   // A rally waits at home until it launches; a gathering fleet holds at its node until its cargo holds are full.
   const turn = m.recall ? (() => { const k = m.recall.k * m.recall.k * (3 - 2 * m.recall.k); return { x: home.x + (target.x - home.x) * k, y: home.y + (target.y - home.y) * k }; })() : target;
@@ -977,6 +1007,106 @@ function drawSnow(vp: HTMLElement, tSec: number) {
   ctx.globalAlpha = 1;
 }
 
+// ---------------- On-map encounter: a hunting fleet reaches its monster ----------------
+/** The fleet whose strike is playing (its sub holds at the stand-off point while it does). */
+let enc: { march: string } | null = null;
+export const encounterActive = () => !!enc;
+
+export interface EncounterInfo { won: boolean; dealt: number; taken: number }
+/**
+ * Before the battle scene opens: pan the camera onto the fleet and its monster, then play the first exchange right
+ * on the Trench Map. Torpedoes with glowing wakes cross the gap and burst on the hide, the monster lunges back and its
+ * bio-bolt flashes on the hull, damage numbers rise from both. About 3 seconds, then `done` (the battle scene). Tap Skip
+ * (or anywhere on the strike) to go straight on. Returns false when there is no map to play it on.
+ */
+export function mapEncounter(s: GameState, m: March, info: EncounterInfo, done: () => void): boolean {
+  const vp = viewport(); if (!vp || !cam.ready || enc) return false;
+  const home = tilePos(homeTile(s.world)), mon = marchTarget(s, m, home), sub = standOff(m, home, mon);
+  const def = SEA_MONSTERS.find((d) => d.id === m.target.id); if (!def) return false;
+  enc = { march: m.id };
+  if (m.spawn) engaged.add(m.spawn);
+  // Frame both: centred on the gap, a little above the middle (the sheet sits below), close enough to read.
+  const vpw = vp.clientWidth, gapPx = Math.hypot(mon.x - sub.x, mon.y - sub.y) + monsterWidth(def);
+  camTo((sub.x + mon.x) / 2, (sub.y + mon.y) / 2, Math.min(1.1, Math.max(cam.z, 0.78, Math.min(1.1, (vpw * 0.6) / Math.max(1, gapPx)))), 0.42, 650);
+  const layer = document.createElement('div');
+  layer.className = 'se-enc'; layer.setAttribute('aria-hidden', 'false');
+  layer.innerHTML = `<div class="se-hud"><b>Contact</b><span>Lv ${def.level} ${esc(def.name)}</span><button class="se-skip" type="button">Skip ⏭</button></div>`;
+  document.body.appendChild(layer);
+  const monEl = () => vp.isConnected ? viewport()?.querySelector<HTMLElement>(`.sea-obj.monster[data-v="monster:${def.id}:${m.spawn}"]`) : null;
+  const subEl = () => viewport()?.querySelector<HTMLElement>(`.sea-sub[data-march="${CSS.escape(m.id)}"]`);
+  const scr = (p: { x: number; y: number }) => { const v = viewport(), r = v?.getBoundingClientRect(); return r ? { x: r.left + cam.x + p.x * cam.z, y: r.top + cam.y + p.y * cam.z } : { x: -999, y: -999 }; };
+  const mw = monsterWidth(def);
+  // Everything that moves, stepped on one clock so Skip stops it all at once.
+  interface Fx { t0: number; dur: number; step: (k: number) => void; end?: () => void }
+  let fx: Fx[] = [], raf = 0, over = false;
+  const timers: number[] = [];
+  const later = (ms: number, fn: () => void) => timers.push(window.setTimeout(() => { if (!over) fn(); }, ms));
+  const anim = (dur: number, step: (k: number) => void, end?: () => void) => fx.push({ t0: performance.now(), dur, step, end });
+  const put = (cls: string, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; layer.appendChild(e); return e; };
+  const place = (e: HTMLElement, p: { x: number; y: number }, rot = 0, sc = 1) => { e.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg) scale(${sc.toFixed(3)})`; };
+  const jitter = (p: { x: number; y: number }, r: number) => ({ x: p.x + (Math.random() - 0.5) * r, y: p.y + (Math.random() - 0.5) * r * 0.6 });
+  function splash(w: { x: number; y: number }, cls: string) {
+    for (const [d, big] of [[0, 1], [90, 0.7]] as const) later(d, () => { const e = put(`se-splash ${cls}`); anim(560, (k) => { place(e, scr(w), 0, (0.3 + k * 1.5) * big * Math.max(0.6, cam.z)); e.style.opacity = `${1 - k}`; }, () => e.remove()); });
+    const f = put(`se-flash ${cls}`); anim(260, (k) => { place(f, scr(w), 0, (0.6 + k) * Math.max(0.6, cam.z)); f.style.opacity = `${1 - k}`; }, () => f.remove());
+  }
+  function number(w: { x: number; y: number }, v: number, cls: string) {
+    const e = put(`se-dmg ${cls}`, `-${fmtNum(Math.max(1, Math.round(v)))}`), dx = (Math.random() - 0.5) * 30;
+    anim(1000, (k) => { const p = scr(w); place(e, { x: p.x + dx * k, y: p.y - 18 - k * 46 }, 0, k < 0.15 ? 0.6 + k * 4 : 1.2 - k * 0.2); e.style.opacity = `${k < 0.7 ? 1 : (1 - k) / 0.3}`; }, () => e.remove());
+  }
+  function hitFlash(el: HTMLElement | null | undefined) { if (!el) return; el.classList.remove('se-hit'); void el.offsetWidth; el.classList.add('se-hit'); }
+  /** A projectile with a glowing wake from `a` to `b` (world points), riding a shallow arc. */
+  function torpedo(a: { x: number; y: number }, b: { x: number; y: number }, cls: string, dur: number, arc: number, onHit: () => void) {
+    const head = put(`se-torp ${cls}`, '<i></i>'), trail: HTMLElement[] = Array.from({ length: 7 }, () => put(`se-trail ${cls}`));
+    const pts: { x: number; y: number }[] = [];
+    anim(dur, (k) => {
+      const e = k * k * (3 - 2 * k) * 0.35 + k * 0.65, w = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e - Math.sin(e * Math.PI) * arc };
+      const p = scr(w), q = pts[pts.length - 1] ?? p;
+      place(head, p, (Math.atan2(p.y - q.y, p.x - q.x) * 180) / Math.PI);
+      pts.push(p); if (pts.length > 14) pts.shift();
+      trail.forEach((t, i) => { const tp = pts[Math.max(0, pts.length - 1 - (i + 1) * 2)] ?? p; place(t, tp, 0, 1 - i / 8); t.style.opacity = `${(1 - i / 7) * 0.8}`; });
+    }, () => { head.remove(); trail.forEach((t) => t.remove()); onHit(); });
+  }
+  const muzzle = (w: { x: number; y: number }) => { const e = put('se-muzzle'); anim(220, (k) => { place(e, scr(w), 0, 0.5 + k); e.style.opacity = `${1 - k}`; }, () => e.remove()); };
+  // ---- The exchange ----
+  const nose = (k: number) => ({ x: sub.x + (mon.x - sub.x) * k, y: sub.y + (mon.y - sub.y) * k });
+  const hide = () => jitter({ x: mon.x - (mon.x - sub.x) * (mw * 0.18) / Math.max(1, Math.hypot(mon.x - sub.x, mon.y - sub.y)), y: mon.y }, mw * 0.4);
+  const volley = Math.max(1, info.dealt / 4), back = Math.max(1, info.taken / 2);
+  const START = 720; // the camera settles first
+  later(START - 120, () => { const e = put('se-ping'); anim(900, (k) => { place(e, scr(sub), 0, 0.2 + k * 2.6 * Math.max(0.6, cam.z)); e.style.opacity = `${(1 - k) * 0.8}`; }, () => e.remove()); });
+  [0, 230, 460].forEach((d, i) => later(START + d, () => {
+    muzzle(nose(0.06)); const tg = hide();
+    torpedo(nose(0.06), tg, 'you', 430, 18 + i * 10, () => { splash(tg, 'you'); number(tg, volley, 'out'); hitFlash(monEl()); });
+  }));
+  // The monster strikes back: it lunges along the course and spits a bio-bolt that bursts on the hull.
+  later(START + 1050, () => {
+    const el = monEl();
+    if (el) { el.style.setProperty('--lx', `${(sub.x - mon.x) > 0 ? 1 : -1}`); el.classList.remove('se-lunge'); void el.offsetWidth; el.classList.add('se-lunge'); }
+    later(160, () => { const from = jitter(nose(0.82), 8), to = jitter(sub, 12); torpedo(from, to, 'foe', 380, 26, () => { splash(to, 'foe'); number(to, back, 'in'); hitFlash(subEl()); }); });
+    later(330, () => { const from = jitter(nose(0.8), 8), to = jitter(sub, 18); torpedo(from, to, 'foe', 400, 12, () => { splash(to, 'foe'); number(to, back, 'in'); }); });
+  });
+  later(START + 1700, () => { muzzle(nose(0.06)); const tg = hide(); torpedo(nose(0.06), tg, 'you heavy', 420, 28, () => { splash(tg, 'you big'); number(tg, volley, info.won ? 'crit' : 'out'); hitFlash(monEl()); }); });
+  later(START + 2450, () => finish());
+  function finish() {
+    if (over) return;
+    over = true; timers.forEach((t) => window.clearTimeout(t)); cancelAnimationFrame(raf); fx = [];
+    layer.remove(); enc = null;
+    monEl()?.classList.remove('se-lunge', 'se-hit');
+    done();
+  }
+  layer.querySelector('.se-skip')!.addEventListener('click', (e) => { e.stopPropagation(); finish(); });
+  const loop = (now: number) => {
+    if (over) return;
+    if (!viewport()) { finish(); return; } // the map closed under it
+    const running = fx; fx = [];
+    for (const f of running) { const k = Math.min(1, (now - f.t0) / f.dur); f.step(k); if (k >= 1) f.end?.(); else fx.push(f); }
+    raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+  return true;
+}
+/** The battle scene for this monster has closed: it can leave the map now. */
+export function releaseEngaged(spawnId?: string) { if (spawnId) engaged.delete(spawnId); else engaged.clear(); }
+
 // ---------------- Animation loop ----------------
 // Game time advances in 250 ms ticks; subs are drawn every frame between them.
 let syncNow = 0, syncWall = 0, frame = 0, lastKey = '';
@@ -1192,11 +1322,11 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <span class="sea-ring${oc ? ' owned' : ''}"></span><span class="sea-target" aria-hidden="true"></span>${gv?.back ?? ''}<img src="${sprite(art.key)}" alt="" draggable="false"${home && skin.map ? ` style="${skinTint(skin)}"` : ''}>${home && !tb ? skinCrest(skin) : ''}${gv?.front ?? ''}${tb ? breachArt() : thermalBreach(sg.level, 'sea-tb')}${sgTag}${gvTag}${lordChip}${rogue ? predChip(home ? Wd.PREDATOR_TITLE : 'Rogue') : ''}${pinned ? pin(sprite(art.key), p.x, p.y, badge) : ''}
       ${home ? `<span class="sea-tag ${np.cls}" style="${np.style}">${np.crest}${label ? `<b>${esc(label)}</b>` : ''}${esc(myName)}</span>` : `<span class="sea-tag">${label ? `<b>${esc(label)}</b>` : ''}${t.level ? `<em>Lv ${t.level}</em>` : ''}${esc(t.name)}</span>`}${tb ? breachPlate(s, tb) : ''}</button>` };
   });
-  const monsters = monsterSpawns(s).map((b) => {
+  const monsters = [...monsterSpawns(s), ...engagedMonsters(s)].map((b) => {
     const width = monsterWidth(b.def);
     const surge = isSurgeSpawn(s, b.id);
     const name = `Lv ${b.def.level} ${b.def.name}`, boss = b.def.rally || b.def.kind === 'guardian';
-    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', surge ? 'Storm Boss' : b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)}">
+    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${engaged.has(b.id) || spawnById(s, b.id)?.diedAt !== undefined ? ' engaged' : ''}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', surge ? 'Storm Boss' : b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)}">
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(b.def))}" alt="" draggable="false">${surge ? surgeAura(b.def) : ''}${boss ? pin(sprite(monsterArt(b.def)), b.x, b.y, `Lv ${b.def.level} ${esc(b.def.name.split(' ').pop()!)}`) : ''}
       <span class="sea-tag"><em>Lv ${b.def.level}</em>${esc(b.def.name)}</span></button>` };
   });

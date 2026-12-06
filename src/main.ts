@@ -587,15 +587,36 @@ function showBattle(r: CombatReport, next?: () => void) {
     closeLabel: onMap ? 'Return to Trench Map' : 'Close',
     next,
     report: (id) => { ui.modal = { kind: 'reportview', id }; render(); },
-    closed: () => { render(); window.setTimeout(nextQueuedBattle, 400); },
-  }); }).catch(() => { battleLoading = false; ui.modal = { kind: 'reportview', id: r.id }; render(); });
+    closed: () => { sea.mod?.releaseEngaged(); render(); window.setTimeout(nextQueuedBattle, 400); },
+  }); }).catch(() => { battleLoading = false; sea.mod?.releaseEngaged(); ui.modal = { kind: 'reportview', id: r.id }; render(); });
 }
 let battleLoading = false;
+/** The fleet behind a fresh hunt report, still at (or just leaving) the monster it reached. */
+function huntMarch(r: CombatReport) {
+  const id = r.scene?.monster;
+  if (!id || (r.kind !== 'hunt' && r.kind !== 'rally') || state.now - r.at > 15_000) return undefined;
+  return state.marches.find((m) => m.target.type === 'monster' && m.target.id === id && Math.abs(m.arriveAt - r.at) < 5_000);
+}
+/**
+ * Sea Monster hunts seen on the Trench Map play out there first: the camera pans onto the fleet and its monster and
+ * the opening exchange plays on the map, then the battle scene takes over for the rest of the fight.
+ */
+function huntOnMap(r: CombatReport): boolean {
+  const M = sea.mod, m = huntMarch(r);
+  if (!M || !m || ui.tab !== 'map' || ui.modal || ui.sheet || ui.eng || ui.fleet) return false;
+  const b = r.battle, sum = (q: Partial<Record<string, number>>) => Object.values(q).reduce<number>((a, n) => a + (n ?? 0), 0);
+  const end = b.rounds[b.rounds.length - 1];
+  const dealt = (sum(b.defenderStart) - sum(end?.defenderLeft ?? b.defenderStart)) * 100, taken = (sum(b.attackerStart) - sum(end?.attackerLeft ?? b.attackerStart)) * 100;
+  battleLoading = true;
+  const ok = M.mapEncounter(state, m, { won: r.won, dealt: Math.max(100, dealt * 0.25), taken: Math.max(100, taken * 0.25) }, () => { battleLoading = false; showBattle(r); });
+  if (!ok) battleLoading = false;
+  return ok;
+}
 function nextQueuedBattle() {
   if (battleOpen() || battleLoading || document.hidden) return;
   while (battleQueue.length) {
     const r = state.reports.find((x) => x.id === battleQueue.shift());
-    if (r) { showBattle(r); return; }
+    if (r) { if (!huntOnMap(r)) showBattle(r); return; }
   }
 }
 /** New reports from marches resolving (hunts, rallies, sieges, raids, beacons) open the scene, newest few only. */

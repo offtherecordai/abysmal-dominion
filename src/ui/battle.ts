@@ -11,7 +11,8 @@
  * particles on a second canvas; numbers, banners and hero call-outs stay crisp DOM text above them.
  *
  * Modes (pacing, layout and effects differ):
- *  - SOLO HUNT: one Leviathan, brisk cadence, 2x remembered for farming, Skip always on.
+ *  - SOLO HUNT: one Leviathan. The fleet glides in, trades at least five volleys, and the beast goes down (or slips
+ *    away) before the result card: 3-5 seconds at 1x, 2x remembered once picked, Skip always on.
  *  - DOME SIEGE: a fortified dome behind a shield barrier, turret counter-volleys; once the shield is breached the
  *    core starts venting violet / cyan plasma (thermal breach) harder as the hull fails. Outposts use the same siege.
  *  - RALLY BOSS: a large boss with an armoured, phased health bar (slam, abyssal beam, frenzy) and heavy impacts.
@@ -46,9 +47,12 @@ export interface BattleHooks {
 
 const LABEL: Record<BattleMode, string> = { hunt: 'Solo Hunt', siege: 'Dome Siege', boss: 'Rally Boss', sublevel: 'Sub-Level Push', beacon: 'Distress Beacon' };
 /** Battle-clock milliseconds per round at 1x. */
-const ROUND_MS: Record<BattleMode, number> = { hunt: 640, siege: 1050, boss: 1320, sublevel: 860, beacon: 820 };
+const ROUND_MS: Record<BattleMode, number> = { hunt: 780, siege: 1050, boss: 1320, sublevel: 860, beacon: 820 };
 const HP_PER_SUB = 100;
-const SPEED_KEY = 'abysmal-dominion.battle-speed';
+/** v2: every mode now opens at 1x (a stored 2x from the old Solo Hunt default is ignored); 2x is remembered once picked. */
+const SPEED_KEY = 'abysmal-dominion.battle-speed.v2';
+/** Every fight shows at least this many exchanges, however few rounds the core needed to settle it. */
+const MIN_BEATS = 5;
 const SECTOR_HUE = [186, 196, 218, 262, 232, 276, 204, 248]; // teal, cyan, cobalt, violet, indigo, amethyst, azure, deep violet
 
 export { battleOpen, closeBattle, sceneOf, watchable };
@@ -108,11 +112,14 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   const youStart = squadSize(b.attackerStart) * HP_PER_SUB, foeStart = squadSize(b.defenderStart) * HP_PER_SUB;
   const left = (i: number, side: 'a' | 'd') => (i <= 0 ? (side === 'a' ? b.attackerStart : b.defenderStart) : side === 'a' ? rounds[i - 1].attackerLeft : rounds[i - 1].defenderLeft);
   const hpAt = (i: number, side: 'a' | 'd') => Math.round(squadSize(left(Math.min(i, rounds.length), side)) * HP_PER_SUB);
+  /** Health part-way through round i (f from 0 to 1): a short fight is split into several visible exchanges. */
+  const hpMid = (i: number, f: number, side: 'a' | 'd') => Math.round(hpAt(i - 1, side) + (hpAt(i, side) - hpAt(i - 1, side)) * f);
   const outpost = !!sc.outpost;
   const waves = mode === 'sublevel' ? (sc.boss ? 3 : 2) : 1;
   const waveOf = (round: number) => Math.min(waves - 1, Math.floor(((round - 1) * waves) / n));
   const hue = mode === 'sublevel' ? SECTOR_HUE[(Math.floor(((sc.stage ?? 1) - 1) / 10)) % SECTOR_HUE.length] : mode === 'siege' ? 250 : mode === 'boss' ? 270 : mode === 'beacon' ? 168 : 196;
-  let speed = Number(localStorage.getItem(`${SPEED_KEY}.${mode}`)) || (mode === 'hunt' ? 2 : 1);
+  let speed = 1;
+  try { speed = Number(localStorage.getItem(`${SPEED_KEY}.${mode}`)) === 2 ? 2 : 1; } catch { /* private mode */ }
 
   // Fleet: one sub per class you sent (lead hero tagged), plus ghost subs for rally members.
   const classes = TROOP_CLASSES.filter((c) => (b.attackerStart[c] ?? 0) >= 0.5).slice(0, 4);
@@ -358,30 +365,68 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   }
 
   // ---- Script the whole fight on the battle clock ----
-  const OPEN = 900;
+  // Hunts and bosses open with the fleet gliding in from the left edge, so the first volley is a visible approach,
+  // not a cut.
+  const glide = mode === 'hunt' || mode === 'boss' || mode === 'beacon';
+  const OPEN = glide ? 1350 : 900;
   let T = OPEN;
   const D = ROUND_MS[mode];
-  at(160, () => { // the flagship pings the field
+  if (glide) {
+    const units = [...root.querySelectorAll<HTMLElement>('.bt-sub, .bt-ghost')], far = -stage.clientWidth * 0.32;
+    units.forEach((u) => { u.style.translate = `${far}px 0`; });
+    anim(1100, (k) => { const e = 1 - (1 - k) ** 3; units.forEach((u) => { u.style.translate = `${far * (1 - e)}px 0`; }); }, () => units.forEach((u) => { u.style.translate = ''; }));
+  }
+  at(glide ? 700 : 160, () => { // the flagship pings the field
     const lead = subs()[0]; if (!lead) return;
     const p = pos(lead), reach = stage.clientWidth * 0.62;
     for (let k = 0; k < 3; k++) pfx.ring(p.x, p.y, COL.you, 12, reach, 1500, { w: 1.6, sq: 0.52, a: 0.5, delay: k * 230 });
   });
   at(80, () => {
-        banner(mode === 'boss' ? `${sc.name}` : mode === 'siege' ? (outpost ? 'Assault the outpost' : 'Breach the dome') : mode === 'beacon' ? 'Ambush! Defend the pod' : mode === 'sublevel' ? `Wave 1 / ${waves}` : 'Engage', mode === 'boss' ? 'boss' : '');
+    banner(mode === 'boss' ? `${sc.name}` : mode === 'siege' ? (outpost ? 'Assault the outpost' : 'Breach the dome') : mode === 'beacon' ? 'Ambush! Defend the pod' : mode === 'sublevel' ? `Wave 1 / ${waves}` : 'Contact · Weapons free', mode === 'boss' ? 'boss' : '');
   });
+  // A fight settled in one or two rounds still plays at least MIN_BEATS exchanges: each round is split into equal
+  // beats, damage and health interpolated across them, so the bars still land exactly on the report's numbers.
+  const per = Math.max(1, Math.ceil(MIN_BEATS / n));
+  // Long fights are compressed so the exchange itself stays within about 4.5 seconds at 1x (Skip and 2x still apply).
+  const beatD = Math.max(380, Math.min(per > 1 ? Math.max(D * 0.82, 560) : D, 4500 / (n * per)));
   for (let i = 1; i <= rounds.length; i++) {
     const rd = rounds[i - 1], dOut = squadSize(rd.defenderLosses) * HP_PER_SUB, dIn = squadSize(rd.attackerLosses) * HP_PER_SUB;
     const bursts = (b.bursts ?? []).filter((u) => u.round === i);
-    const t0 = T;
-    if (mode === 'sublevel') { const w = waveOf(i); at(t0, () => setWave(w)); }
-    if (bursts.length) at(t0, () => { bursts.forEach((u) => burstCallout(`✦ ${heroShort(u.hero)} · ${u.skill} +${u.pct}%`)); });
-    yourVolley(t0 + (bursts.length ? D * 0.12 : 0), dOut, bursts.length > 0, D);
-    at(t0 + D * 0.42 + (bursts.length ? D * 0.12 : 0), () => { foeHp = hpAt(i, 'd'); setBars(); foeState(); });
-    foeVolley(t0 + D * 0.5, dIn, D);
-    at(t0 + D * 0.88, () => { youHp = hpAt(i, 'a'); setBars(); sinkLosses(i); });
-    T += D + (bursts.length ? D * 0.12 : 0);
+    for (let j = 0; j < per; j++) {
+      const t0 = T, f = (j + 1) / per, first = j === 0, bd = first && bursts.length ? beatD * 0.12 : 0;
+      if (mode === 'sublevel' && first) { const w = waveOf(i); at(t0, () => setWave(w)); }
+      if (first && bursts.length) at(t0, () => { bursts.forEach((u) => burstCallout(`✦ ${heroShort(u.hero)} · ${u.skill} +${u.pct}%`)); });
+      yourVolley(t0 + bd, dOut / per, first && bursts.length > 0, beatD);
+      at(t0 + beatD * 0.42 + bd, () => { foeHp = hpMid(i, f, 'd'); setBars(); foeState(); });
+      foeVolley(t0 + beatD * 0.5 + bd, dIn / per, beatD);
+      at(t0 + beatD * 0.88 + bd, () => { youHp = hpMid(i, f, 'a'); setBars(); if (j === per - 1) sinkLosses(i); });
+      T += beatD + bd;
+    }
   }
-  at(T + 300, () => finish());
+  // Finale: the beast goes down (or the fleet breaks off) on screen before the result card covers the field.
+  const FINALE = mode === 'hunt' || mode === 'boss' ? 1150 : 500;
+  at(T + 120, () => finale());
+  at(T + FINALE, () => finish());
+
+  function finale() {
+    const tgs = [...root.querySelectorAll<HTMLElement>('.bt-foe:not(.bt-amb)')];
+    if (r.won) {
+      tgs.forEach((t, k) => at(clock + k * 90, () => {
+        const p = pos(t);
+        pfx.impact(p.x, p.y, '#a5f3fc', 2.2); pfx.ring(p.x, p.y, '#67e8f9', p.w * 0.2, p.w * 1.1, 760, { w: 3.4, sq: 0.6 });
+        pfx.ring(p.x, p.y, '#a78bfa', p.w * 0.1, p.w * 0.8, 860, { w: 2, sq: 0.6, delay: 120 });
+        t.classList.add('down');
+      }));
+      shake(stage, 'bt-quake');
+      if (mode === 'hunt' || mode === 'boss') banner(mode === 'boss' ? 'Boss slain' : `${sc.name} slain`, 'win');
+    } else {
+      // The beast lands a last blow and the fleet breaks off toward the left edge.
+      tgs.forEach((t) => { t.classList.remove('lunge'); void t.offsetWidth; t.classList.add('lunge'); });
+      const units = subs(), far = -stage.clientWidth * 0.18;
+      anim(900, (k) => { units.forEach((u) => { u.style.translate = `${far * k * k}px 0`; u.style.opacity = `${1 - k * 0.5}`; }); });
+      if (mode === 'hunt' || mode === 'boss') banner('Fleet breaking off', 'lose');
+    }
+  }
 
   // ---- Result ----
   function finish() {
