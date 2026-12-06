@@ -3,7 +3,7 @@
  * Locating a contact costs no Searchlight Charge; the player dispatches a sub straight to it.
  *
  *  - Leviathan Hunt (combat)      → Skill Manuals, Orichalcum salvage ore, Essence Stones
- *  - Distress Beacon (rescue)     → Bio-Signatures, crew recruits (troops), Hydro-Accelerators
+ *  - Distress Beacon (rescue)     → BioTags, crew recruits (troops), Hydro-Accelerators
  *  - Abyssal Salvage (cache)      → Crystals, Small Battery Cells, base resources
  *  - Trench Kraken Sighting (rally, Mythic) → a Covenant Rally on a Trench Kraken
  *
@@ -111,9 +111,9 @@ function makeContact(s: GameState, tile: Tile, lv: number, force?: IntelKind): I
   if (roll < 0.75) {
     const hero = pick(s, SIGNATURE_HEROES[rarity]);
     const crew = Math.round([10, 20, 40][t] * k);
-    return { ...base, kind: 'rescue', name: pick(s, RESCUE_NAMES), blurb: `A distress beacon is pinging from the deep. Rescue the crew and recover ${HERO_BY_ID[hero]?.name.replace(/ ".*"/, '') ?? 'a hero'}'s Bio-Signatures.`,
+    return { ...base, kind: 'rescue', name: pick(s, RESCUE_NAMES), blurb: `A distress beacon is pinging from the deep. Rescue the crew and recover ${HERO_BY_ID[hero]?.name.replace(/ ".*"/, '') ?? 'a hero'}'s BioTags.`,
       level: lv,
-      reward: [{ type: 'bioSignatures', heroId: rarity === 'common' && nextRandom(s) < 0.5 ? 'universal' : hero, amount: [2, 4, 7][t] },
+      reward: [{ type: 'bioSignatures', heroId: rarity === 'common' && nextRandom(s) < 0.5 ? 'universal' : hero, amount: [1, 2, 3][t] },
         { type: 'troops', squad: { ironclad: Math.round(crew * 0.4), rifleman: Math.round(crew * 0.35), sapper: Math.round(crew * 0.25) } }, { type: 'acceleratorMinutes', amount: [15, 30, 60][t] }] };
   }
   const bag = { obsidian: Math.round([3000, 6000, 12000][t] * k), ventgas: Math.round([2500, 5000, 10000][t] * k), rations: Math.round([2500, 5000, 10000][t] * k) };

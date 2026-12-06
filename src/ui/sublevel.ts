@@ -202,7 +202,7 @@ function milesPanel(s: GameState): string {
       <div class="xm-cell"><small>Free Salvage</small>${chips(m.free)}${fbtn}</div><div class="xm-cell pass"><small>Deep-Sea Pass</small>${chips(m.pass)}${pbtn}</div></div>`;
   }).join('');
   return `<section class="ex-card xm-card"><div class="row"><h3>Depth Milestones</h3>${e.pass ? '<span class="tag badge">PASS ACTIVE</span>' : '<button class="btn sm glow" data-act="buy" data-v="deep_sea_pass">Unlock Deep-Sea Pass</button>'}</div>
-    <p class="meta">Every 10th stage cleared pays out. The Deep-Sea Pass is a one-time unlock: it adds Mythic Bio-Signatures, a Gear Chest, Sortie Manuals and skill manuals to every milestone, including the ones already behind you. The descent itself is never locked.</p>
+    <p class="meta">Every 10th stage cleared pays out. The Deep-Sea Pass is a one-time unlock: it adds Apex BioTags, a Gear Chest, Sortie Manuals and skill manuals to every milestone, including the ones already behind you. The descent itself is never locked.</p>
     <div class="xm-list">${rows}</div></section>`;
 }
 
@@ -216,7 +216,7 @@ function skillsPanel(s: GameState): string {
       <p><em>Ultimate · ${esc(sk.ult.name)}</em> ${esc(ULT_TEXT[sk.ult.kind](ultPct(sk.ult.kind, lvl, h.rarity)))}</p>
       <p><em>Trait · ${esc(sk.passive.name)}</em> ${esc(PASSIVE_TEXT[sk.passive.kind](passivePct(sk.passive.kind, lvl, h.rarity)))}</p></div>
       ${lvl >= EXP_SKILL_MAX ? '<span class="tag ok">MAX</span>' : `<button class="btn sm" data-act="xskill" data-v="${h.id}" ${e.manuals >= cost ? '' : 'disabled'}>Train · ${cost}</button>`}</div>`;
-  }).join('') || '<p class="meta">Recruit heroes at the Beacon to train their Sortie Skills.</p>';
+  }).join('') || '<p class="meta">Recruit heroes with BioTags to train their Sortie Skills.</p>';
   const lvl = forgeLevel(e.stage);
   return `<section class="ex-card xk-card"><div class="row"><h3>Sortie Skills</h3><span class="meta"><b>${fmtNum(e.manuals)}</b> Sortie Manuals</span></div>
       <p class="meta">Separate from Trench Skills (world-map marches): these only work in the Sub-Level Push. The Ultimate fires when the energy bar fills, from dealing and taking damage (or when you tap it in Manual).</p>${rows}</section>
@@ -292,7 +292,7 @@ export function squadModal(s: GameState, draft: string[], pick: number | null, g
     <p class="sub">${sub}</p>
     <div class="xq-lines"><div class="xq-line"><small>Frontline</small><div>${slot(0)}${slot(1)}</div></div><div class="xq-line"><small>Backline</small><div>${slot(2)}${slot(3)}${slot(4)}</div></div></div>
     <div class="row xq-pow"><span>Squad power <b>${fmtNum(power)}</b></span>${target === 'exp' ? `<span class="meta">${st.label} recommends ${fmtNum(X.stagePower(g))}</span>` : ''}</div>
-    <div class="xq-roster">${list || '<p class="meta">Recruit heroes at the Beacon first.</p>'}</div>
+    <div class="xq-roster">${list || '<p class="meta">Recruit heroes with BioTags first.</p>'}</div>
     <div class="xc-acts"><button class="btn ghost" data-act="xqauto">Auto-fill</button><button class="btn ghost" data-act="xqclear">Clear</button><button class="btn glow" data-act="xqsave">Save squad</button></div></div>`;
 }
 

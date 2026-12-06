@@ -14,7 +14,7 @@ const T0 = Date.UTC(2026, 11, 6, 9);
 const run = (s: GameState, t: string, ...a: unknown[]) => runCommand(s, { t, a });
 function game(): GameState {
   const s = newGame(T0);
-  for (const id of ['gideon', 'soren', 'mara', 'silas', 'caspian']) s.heroes[id] = { id, stars: 3, level: 30, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} };
+  for (const id of ['gideon', 'soren', 'mara', 'silas', 'caspian']) s.heroes[id] = { id, stars: 3, step: (3 - 1) * 5, level: 30, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} };
   for (const c of ['ironclad', 'rifleman', 'sapper', 'rally'] as const) s.troops[c] = 2000;
   X.setFormation(s, X.autoFormation(s));
   Object.assign(s.materials, { nutrientSlurry: 5000, helixSamples: 500, probeCatalysts: 500 });

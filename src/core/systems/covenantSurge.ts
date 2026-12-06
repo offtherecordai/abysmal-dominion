@@ -205,7 +205,7 @@ export function cacheReward(s: GameState, tier: number): Grant[] {
     { type: 'material', id: 'probeCatalysts', amount: [5, 10, 18, 30][tier] },
     { type: 'material', id: 'helixSamples', amount: [2, 4, 7, 12][tier] },
   ];
-  if (tier >= 2) g.push({ type: 'bioSignatures', heroId: mythicOf(`${ev?.id}:${tier}`), amount: tier === 3 ? 10 : 4 });
+  if (tier >= 2) g.push({ type: 'bioSignatures', heroId: mythicOf(`${ev?.id}:${tier}`), amount: tier === 3 ? 3 : 2 });
   return g;
 }
 /** Claim a Personal Containment Cache once your merits reach its tier. */
@@ -231,7 +231,7 @@ export function chestReward(s: GameState): Grant[] {
     { type: 'material', id: 'rigPlating', amount: 30 * t },
     { type: 'material', id: 'probeCatalysts', amount: 8 * t },
     { type: 'material', id: 'helixSamples', amount: 3 * t },
-    { type: 'bioSignatures', heroId: mythicOf(`${ev?.id}:chest`), amount: 3 * t },
+    { type: 'bioSignatures', heroId: mythicOf(`${ev?.id}:chest`), amount: Math.min(3, t) },
   ];
 }
 export function claimChest(s: GameState) {

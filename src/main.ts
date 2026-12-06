@@ -44,7 +44,7 @@ import * as So from './core/ops/sonarSalvage';
 import * as Tr from './core/ops/leviathanTrial';
 import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { RESOURCES, type ResourceId } from './data/resources';
-import { isRecruited, starUpCost } from './core/heroes';
+import { canRecruit, isRecruited, promoteCost } from './core/heroes';
 import * as P from './core/progress';
 import * as G from './core/veil';
 import { musicDebug, preloadMusic, setMusic, unlockAudio } from './platform/audio';
@@ -59,7 +59,7 @@ import type { Tap } from './core/expsim';
 import { StoreService } from './monetization/store';
 import type { Board } from './core/social';
 import { tintWarmEmoji } from './ui/html';
-import type { GearSlot } from './data/heroes';
+import { HERO_BY_ID, type GearSlot } from './data/heroes';
 import { kcAuto, kcFold, kcReplay, kcSelect, kcStep, mountKillCam } from './ui/killcam';
 import { inGrid } from './ui/coords';
 import { sea } from './ui/mapgate';
@@ -291,7 +291,7 @@ async function refreshBoard() {
 function badgeCounts() {
   const idleBuilder = state.queues.build.length < A.builderSlots(state);
   const canBuildSomething = A.unlockedPlots(state).some((p) => (state.plots[p.id].building ?? p.fixed) && A.buildCheck(state, p.id).ok);
-  const heroActions = Object.entries(state.heroes).filter(([, h]) => isRecruited(h) && starUpCost(h!) != null && h!.signatures + state.universalSignatures >= starUpCost(h!)!).length;
+  const heroActions = Object.entries(state.heroes).filter(([id, h]) => (isRecruited(h) ? promoteCost(h!) != null && h!.signatures >= promoteCost(h!)! : canRecruit(state, id))).length;
   const storeClaims = (A.canClaimCard(state, 'basic') ? 1 : 0) + (A.canClaimCard(state, 'elite') ? 1 : 0) + (state.purchases.some((p) => p.sku === 'vip_daily_free' && Math.floor(p.at / 86400000) === Math.floor(state.now / 86400000)) ? 0 : 1);
   const nextStage = X.exp(state).stage + 1;
   const sublevelReady = X.squadPower(state) >= X.stagePower(nextStage) || X.salvage(state).minutes >= 120 || X.unclaimedMilestones(state) > 0;
@@ -1260,13 +1260,25 @@ async function handleClick(ev: MouseEvent) {
     case 'equipskin': result(await exec('equipskin', v), 'Dome skin equipped'); break;
     case 'selhero': ui.selectedHero = v; ui.heroDetail = true; break;
     case 'recruit': {
-      const r = await exec('recruit', v, Number(el.dataset.n ?? 1));
-      const results = r.recruits ?? [];
-      if (results.length) { ui.modal = { kind: 'recruit', results }; } else result(r);
+      const key = v === 'gold' ? 'gold' : 'silver';
+      const r = await exec('recruit', key, Number(el.dataset.n ?? 1));
+      const results = r.scans ?? [];
+      if (results.length) { ui.modal = { kind: 'recruit', key, results }; } else result(r);
       break;
     }
-    case 'beaconfree': if ((await exec('beaconfree')).ok) toast('Free Silver Key claimed'); break;
+    case 'beaconfree': if ((await exec('beaconfree')).ok) toast('Free Standard Relay Beacon claimed'); break;
     case 'herostar': result(await exec('herostar', v)); break;
+    case 'herorecruit': { const r = await exec('herorecruit', v); if (r.ok) { ui.modal = null; toast(`${HERO_BY_ID[v]?.name ?? 'Hero'} joins your command!`); } else toast(r.reason ?? 'Not yet', true); break; }
+    case 'heropromote': { const r = await exec('heropromote', v); if (r.ok) toast(r.name === 'rank' ? 'New Clearance Rank: Trench and Sortie Skills strengthen' : 'Promoted a sub-tier'); else toast(r.reason ?? 'Not yet', true); break; }
+    case 'heroblank': { const r = await exec('heroblank', v, Number(el.dataset.n ?? 1)); if (r.ok) toast('Blank BioTags converted'); else toast(r.reason ?? 'Not possible', true); break; }
+    case 'findtags': ui.modal = { kind: 'findtags', heroId: v }; break;
+    case 'findgo': {
+      ui.modal = null; ui.heroDetail = false;
+      if (v === 'relay') ui.modal = { kind: 'beacon' };
+      else if (v === 'hunt') pressAct('tab', 'map');
+      else { pressAct('tab', 'sublevel'); xpUi().mode = 'hub'; }
+      break;
+    }
     case 'herolevel': { const r = await exec('herolevel', v, Number(el.dataset.n || 1)); result(r, r.ok ? `Level ${r.name ?? ''}` : undefined); break; }
     case 'skillup': result(await exec('skillup', v, Number(el.dataset.i))); break;
     case 'gearopen': ui.modal = { kind: 'gear', heroId: v, slot: el.dataset.slot as GearSlot }; break;

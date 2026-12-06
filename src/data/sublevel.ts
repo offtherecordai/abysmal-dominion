@@ -131,8 +131,8 @@ export function stageDef(g: number): StageDef {
 }
 
 function firstClearFor(g: number, kind: StageDef['kind']): Grant[] {
-  if (kind === 'boss') return [{ type: 'crystals', amount: 80 + g * 3 }, { type: 'expManuals', amount: 10 + Math.floor(g / 4) }, { type: 'bioSignatures', heroId: 'universal', amount: 3 + Math.floor(g / 20) }, { type: 'blueprints', amount: 6 + Math.floor(g / 10) }];
-  if (kind === 'guard') return [{ type: 'crystals', amount: 40 + g * 2 }, { type: 'combatManuals', amount: 6 + Math.floor(g / 5) }, { type: 'expManuals', amount: 5 + Math.floor(g / 8) }];
+  if (kind === 'boss') return [{ type: 'crystals', amount: 80 + g * 3 }, { type: 'expManuals', amount: 10 + Math.floor(g / 4) }, { type: 'tagDraw', rarity: g >= 120 ? 'mythic' : g >= 40 ? 'epic' : 'rare', amount: g >= 120 ? 1 : g >= 40 ? 2 : 3 }, { type: 'blueprints', amount: 6 + Math.floor(g / 10) }];
+  if (kind === 'guard') return [{ type: 'crystals', amount: 40 + g * 2 }, { type: 'combatManuals', amount: 6 + Math.floor(g / 5) }, { type: 'expManuals', amount: 5 + Math.floor(g / 8) }, { type: 'tagDraw', rarity: 'rare', amount: 1 }];
   return [{ type: 'resources', bag: { obsidian: 260 * g, ventgas: 200 * g, orichalcum: 6 * g } }, { type: 'combatManuals', amount: 2 + Math.floor(g / 10) }];
 }
 
@@ -233,8 +233,10 @@ export function milestone(g: number): Milestone {
   const i = g / MILESTONE_EVERY; // 1, 2, 3 …
   const free: Grant[] = [{ type: 'crystals', amount: 100 + i * 20 }, { type: 'combatManuals', amount: 10 + i * 4 }];
   if (i % 2 === 0) free.push({ type: 'silverKeys', amount: 1 + Math.floor(i / 6) });
+  // BioTags: 2 Veteran at most milestones, 1 Apex every fifth.
+  free.push({ type: 'tagDraw', rarity: i % 5 === 0 ? 'mythic' : 'epic', amount: i % 5 === 0 ? 1 : 2 });
   const pass: Grant[] = [
-    { type: 'bioSignatures', heroId: MYTHICS[(i - 1) % MYTHICS.length], amount: 5 + Math.floor(i / 2) },
+    { type: 'bioSignatures', heroId: MYTHICS[(i - 1) % MYTHICS.length], amount: 3 },
     { type: 'gearChest', level: Math.min(80, 10 + i * 4) },
     { type: 'expManuals', amount: 20 + i * 6 },
     { type: 'skillManuals', amount: 3 + Math.floor(i / 2) },

@@ -4,8 +4,6 @@ import { StoreService } from '../src/monetization/store';
 import { MockPaymentProvider } from '../src/monetization/payments';
 import { builderSlots, claimCard, startBuild } from '../src/core/actions';
 import { VIP_TIERS, vipLevel, vipPerks } from '../src/monetization/vip';
-import { recruit, starUp } from '../src/core/heroes';
-import { KEY_ODDS, PITY, MAX_STARS, SIGNATURES_TO_STAR } from '../src/data/heroes';
 import { PRICE_LADDER, maybeTrigger, ladderIndex } from '../src/monetization/offers';
 import { valuePct } from '../src/monetization/valuation';
 import { SKU_BY_ID } from '../src/monetization/catalog';
@@ -71,29 +69,6 @@ describe('headline packs', () => {
     expect(SKU_BY_ID.relic_pass.price).toMatchObject({ usd: 19.99 });
     const skins = PASS_TRACK.flatMap((p) => p.premium).filter((g) => g.type === 'skin');
     expect(skins.length).toBeGreaterThanOrEqual(2);
-  });
-});
-
-describe('gacha', () => {
-  it('published odds sum to 100%', () => {
-    for (const k of ['silver', 'gold'] as const) expect(KEY_ODDS[k].rare + KEY_ODDS[k].epic + KEY_ODDS[k].mythic).toBeCloseTo(1);
-  });
-  it('gold key pity guarantees a Mythic', () => {
-    const s = newGame(T0); s.goldKeys = PITY.goldMythic;
-    const r = Array.from({ length: PITY.goldMythic }, () => recruit(s, 'gold')!.rarity);
-    expect(r).toContain('mythic');
-  });
-  it('silver key pity guarantees an Epic', () => {
-    const s = newGame(T0); s.silverKeys = PITY.silverEpic;
-    const r = Array.from({ length: PITY.silverEpic }, () => recruit(s, 'silver')!.rarity);
-    expect(r.some((x) => x !== 'rare')).toBe(true);
-  });
-  it('heroes ascend to 5 stars with signatures', () => {
-    const s = newGame(T0);
-    s.heroes.rory!.signatures = SIGNATURES_TO_STAR.reduce((a, b) => a + b, 0);
-    let n = 0; while (starUp(s, 'rory')) n++;
-    expect(s.heroes.rory!.stars).toBe(MAX_STARS);
-    expect(n).toBeGreaterThan(0);
   });
 });
 

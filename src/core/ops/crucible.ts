@@ -25,7 +25,7 @@ export const TIERS = [
   { name: 'Hadal Vanguard', from: 1200, tokens: 14, daily: [{ type: 'crystals', amount: 40 }] as Grant[], week: [{ type: 'crystals', amount: 200 }, { type: 'expManuals', amount: 30 }] as Grant[] },
   { name: 'Abyssal Commander', from: 1500, tokens: 18, daily: [{ type: 'crystals', amount: 70 }] as Grant[], week: [{ type: 'crystals', amount: 350 }, { type: 'silverKeys', amount: 2 }] as Grant[] },
   { name: 'Leviathan Slayer', from: 1800, tokens: 24, daily: [{ type: 'crystals', amount: 110 }] as Grant[], week: [{ type: 'crystals', amount: 600 }, { type: 'goldKeys', amount: 1 }] as Grant[] },
-  { name: 'Lord Abyss Contender', from: 2200, tokens: 32, daily: [{ type: 'crystals', amount: 160 }] as Grant[], week: [{ type: 'crystals', amount: 900 }, { type: 'goldKeys', amount: 2 }, { type: 'bioSignatures', heroId: 'universal', amount: 20 }] as Grant[] },
+  { name: 'Lord Abyss Contender', from: 2200, tokens: 32, daily: [{ type: 'crystals', amount: 160 }] as Grant[], week: [{ type: 'crystals', amount: 900 }, { type: 'goldKeys', amount: 2 }, { type: 'blankTags', rarity: 'epic', amount: 3 }] as Grant[] },
 ];
 export const tierOf = (rating: number) => { let t = 0; TIERS.forEach((x, i) => { if (rating >= x.from) t = i; }); return t; };
 export const DAILY_TOKENS = (tier: number) => 20 + tier * 15;
@@ -148,7 +148,7 @@ export function payouts(s: GameState): Grant[] {
 // ---------------- Exchange Shop ----------------
 const MYTHICS = HEROES.filter((h) => h.rarity === 'mythic').map((h) => h.id);
 export const CRUCIBLE_SHOP: { id: string; name: string; cost: number; limit: number; grants: Grant[] }[] = [
-  ...MYTHICS.map((id) => ({ id: `signature_${id}`, name: `${HERO_BY_ID[id].name.split(' ')[0]} Bio-Signatures ×10`, cost: 300, limit: 2, grants: [{ type: 'bioSignatures', heroId: id, amount: 10 }] as Grant[] })),
+  ...MYTHICS.map((id) => ({ id: `signature_${id}`, name: `${HERO_BY_ID[id].name.split(' ').slice(-1)[0]} BioTags ×10`, cost: 300, limit: 2, grants: [{ type: 'bioSignatures', heroId: id, amount: 10 }] as Grant[] })),
   { id: 'manuals', name: 'Sortie Manuals ×30', cost: 90, limit: 5, grants: [{ type: 'expManuals', amount: 30 }] },
   { id: 'epic_chest', name: 'Epic Gear Chest (+40)', cost: 400, limit: 2, grants: [{ type: 'gearChest', level: 40 }] },
   { id: 'mythic_chest', name: 'Mythic Gear Chest (+70)', cost: 900, limit: 1, grants: [{ type: 'gearChest', level: 70 }] },

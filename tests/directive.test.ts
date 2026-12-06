@@ -43,7 +43,7 @@ describe('5-Day Trench Directive', () => {
     advance(s, (D0 + 1) * DAY + 1000);
     expect(Dr.phaseOf(Math.floor(s.now / DAY))).toBe(1);
     s.universalSignatures = 0;
-    s.heroes.gideon = { id: 'gideon', stars: 1, level: 1, xp: 0, signatures: 30, skills: [1, 1, 1], gear: {} };
+    s.heroes.gideon = { id: 'gideon', stars: 1, step: (1 - 1) * 5, level: 1, xp: 0, signatures: 30, skills: [1, 1, 1], gear: {} };
     const snap2 = Dr.spendSnap(s);
     s.heroes.gideon.signatures = 0;
     Dr.noteSpend(s, snap2);

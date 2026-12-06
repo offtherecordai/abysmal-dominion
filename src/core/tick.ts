@@ -210,7 +210,9 @@ function resolveMarch(state: GameState, m: March) {
       if (b.rally) state.stats.rallies++;
       passXp(state, b.rally ? 60 : 20);
       // Hunts feed the Symbionts: Nutrient Slurry from every kill, Helix Samples from the bigger ones.
-      m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }, { type: 'material', id: 'nutrientSlurry', amount: b.rally ? 40 : 6 + b.level * 2 }, ...(b.rally || b.level >= 4 ? [{ type: 'material' as const, id: 'helixSamples' as const, amount: b.rally ? 8 : Math.ceil(b.level / 4) }] : [])];
+      m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }, { type: 'material', id: 'nutrientSlurry', amount: b.rally ? 40 : 6 + b.level * 2 }, ...(b.rally || b.level >= 4 ? [{ type: 'material' as const, id: 'helixSamples' as const, amount: b.rally ? 8 : Math.ceil(b.level / 4) }] : []),
+        // BioTags of a random hero: 1-2 Standard from a hunt, 1 Veteran from a big one, 3 Veteran from a Kraken rally.
+        { type: 'tagDraw' as const, rarity: b.rally || b.level >= 8 ? 'epic' as const : 'rare' as const, amount: b.rally ? 3 : b.level >= 8 ? 1 : b.level >= 4 ? 2 : 1 }];
       // Core Overdrive: +20% on the resources a hunt brings home.
       if (overdriveOn(state)) m.loot = m.loot.map((g) => (g.type === 'resources' ? { ...g, bag: Object.fromEntries(Object.entries(g.bag).map(([r, n]) => [r, Math.round((n ?? 0) * (1 + OVERDRIVE.yieldPct / 100))])) } : g));
       // A storm boss counts toward this storm's recovery rewards (its own drops are in its reward list).

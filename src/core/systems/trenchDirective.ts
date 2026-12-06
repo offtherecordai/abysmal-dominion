@@ -2,7 +2,7 @@
  * The 5-Day Trench Directive: a recurring server-wide point race. Each UTC day is one phase; points come from the
  * progress that phase rewards, read from your own state (so the client and the game server agree), and each phase
  * has three supply pods any commander reaches through normal play. Daily Top-100 boards, and the 5-day total on
- * Individual and Covenant boards, pay out by mail: Mythic Bio-Signatures, Abyssal Pearls and the Directive Vanguard
+ * Individual and Covenant boards, pay out by mail: Apex BioTags, Abyssal Pearls and the Directive Vanguard
  * Portrait Frame. Online the boards are real (server/src/directive.ts); offline a field of rival commanders scores.
  */
 import { HEROES } from '../../data/heroes';
@@ -14,7 +14,7 @@ import { systems, type DirectiveState } from './state';
 
 export const PHASES = [
   { name: 'Dome Reinforcement', short: 'Dome', text: 'Dome module and Magma Core upgrades, Construction Hydro-Accelerators', color: '#38d6ff' },
-  { name: 'Roster & Symbiont Readiness', short: 'Roster', text: 'Spending Bio-Signatures, Combat Manuals and Nutrient Slurry', color: '#a78bfa' },
+  { name: 'Roster & Symbiont Readiness', short: 'Roster', text: 'Spending BioTags, Combat Manuals and Nutrient Slurry', color: '#a78bfa' },
   { name: 'Fleet & Crew Mobilization', short: 'Fleet', text: 'Training Hullguards, Spearheads, Divers and Goliaths; upgrading the Drydock', color: '#4f8dff' },
   { name: 'Deep-Tech & Rig Calibration', short: 'Deep-Tech', text: 'Tech Lab research, Pressure Rig upgrades and Trench Isotope refining', color: '#2dd4bf' },
   { name: 'Trench Leviathan Cull', short: 'Cull', text: 'Hunting Sea Monsters and Trench Krakens, clearing Deep Trench stages', color: '#34d399' },
@@ -22,7 +22,7 @@ export const PHASES = [
 /** Points per unit of progress, phase by phase (shown on the Directive screen). */
 export const POINTS = [
   [['Building level', 20], ['Magma Core level', 60], ['Hydro-Accelerator minute', 2]],
-  [['Bio-Signature spent', 4], ['Combat Manual spent', 1], ['Nutrient Slurry spent', 3]],
+  [['BioTag spent', 4], ['Combat Manual spent', 1], ['Nutrient Slurry spent', 3]],
   [['Crew trained', 1], ['Drydock level', 40]],
   [['Research level', 40], ['Rig level', 25], ['Isotope level', 15]],
   [['Sea Monster hunted', 60], ['Trench Kraken felled', 200], ['Deep Trench stage', 25]],
@@ -78,9 +78,9 @@ export const cycleEndsAt = (s: GameState) => (cycleOf(dayIndex(s.now)) + 1) * 5 
 // ---------------- Supply pods ----------------
 export function podReward(phase: number, tier: number): Grant[] {
   const r: Grant[][] = [
-    [{ type: 'acceleratorMinutes', amount: 30 }, { type: 'resources', bag: { obsidian: 4000, ventgas: 3000 } }],
-    [{ type: 'acceleratorMinutes', amount: 60 }, { type: 'material', id: 'rigPlating', amount: 25 }, { type: 'combatManuals', amount: 30 }],
-    [{ type: 'crystals', amount: 60 }, { type: 'material', id: 'schematics', amount: 3 }, { type: 'material', id: 'isotopeSlivers', amount: 30 }],
+    [{ type: 'acceleratorMinutes', amount: 30 }, { type: 'resources', bag: { obsidian: 4000, ventgas: 3000 } }, { type: 'tagDraw', rarity: 'rare', amount: 1 }],
+    [{ type: 'acceleratorMinutes', amount: 60 }, { type: 'material', id: 'rigPlating', amount: 25 }, { type: 'combatManuals', amount: 30 }, { type: 'tagDraw', rarity: 'rare', amount: 2 }],
+    [{ type: 'crystals', amount: 60 }, { type: 'material', id: 'schematics', amount: 3 }, { type: 'material', id: 'isotopeSlivers', amount: 30 }, { type: 'tagDraw', rarity: 'epic', amount: 2 }],
   ];
   const extra: Grant[] = phase === 1 ? [{ type: 'material', id: 'nutrientSlurry', amount: 40 }] : phase === 4 ? [{ type: 'material', id: 'helixSamples', amount: 4 }] : [];
   return [...r[tier], ...(tier === 2 ? extra : [])];
@@ -100,28 +100,28 @@ const mythics = HEROES.filter((h) => h.rarity === 'mythic').map((h) => h.id);
 const mythic = (k: number) => mythics[((k % mythics.length) + mythics.length) % mythics.length] ?? 'universal';
 const tierFor = <T>(table: [number, T][], rank: number): T | null => { if (rank < 1) return null; for (const [max, v] of table) if (rank <= max) return v; return null; };
 export const DAILY_PAYOUT: [number, Grant[]][] = [
-  [1, [{ type: 'crystals', amount: 300 }, { type: 'bioSignatures', heroId: 'universal', amount: 10 }]],
-  [3, [{ type: 'crystals', amount: 200 }, { type: 'bioSignatures', heroId: 'universal', amount: 6 }]],
-  [10, [{ type: 'crystals', amount: 120 }, { type: 'bioSignatures', heroId: 'universal', amount: 3 }]],
+  [1, [{ type: 'crystals', amount: 300 }, { type: 'blankTags', rarity: 'rare', amount: 3 }]],
+  [3, [{ type: 'crystals', amount: 200 }, { type: 'blankTags', rarity: 'rare', amount: 2 }]],
+  [10, [{ type: 'crystals', amount: 120 }, { type: 'blankTags', rarity: 'rare', amount: 1 }]],
   [50, [{ type: 'crystals', amount: 60 }]],
   [100, [{ type: 'crystals', amount: 30 }]],
 ];
 export function cyclePayout(cycle: number, rank: number, total: number): Grant[] {
   const k = mythic(cycle);
   const t = tierFor<Grant[]>([
-    [1, [{ type: 'bioSignatures', heroId: k, amount: 40 }, { type: 'pearls', amount: 300 }, { type: 'frame', id: 'directive' }]],
-    [3, [{ type: 'bioSignatures', heroId: k, amount: 25 }, { type: 'pearls', amount: 200 }, { type: 'frame', id: 'directive' }]],
-    [10, [{ type: 'bioSignatures', heroId: k, amount: 15 }, { type: 'pearls', amount: 120 }, { type: 'frame', id: 'directive' }]],
-    [100, [{ type: 'bioSignatures', heroId: k, amount: 6 }, { type: 'pearls', amount: 60 }]],
+    [1, [{ type: 'bioSignatures', heroId: k, amount: 3 }, { type: 'pearls', amount: 300 }, { type: 'frame', id: 'directive' }]],
+    [3, [{ type: 'bioSignatures', heroId: k, amount: 3 }, { type: 'pearls', amount: 200 }, { type: 'frame', id: 'directive' }]],
+    [10, [{ type: 'bioSignatures', heroId: k, amount: 2 }, { type: 'pearls', amount: 120 }, { type: 'frame', id: 'directive' }]],
+    [100, [{ type: 'bioSignatures', heroId: k, amount: 1 }, { type: 'pearls', amount: 60 }]],
   ], rank);
   return t ?? (total > 0 ? [{ type: 'pearls', amount: 20 }] : []);
 }
 export function covenantPayout(cycle: number, rank: number): Grant[] {
   const k = mythic(cycle + 1);
   return tierFor<Grant[]>([
-    [1, [{ type: 'bioSignatures', heroId: k, amount: 20 }, { type: 'pearls', amount: 150 }]],
-    [3, [{ type: 'bioSignatures', heroId: k, amount: 12 }, { type: 'pearls', amount: 100 }]],
-    [10, [{ type: 'bioSignatures', heroId: k, amount: 6 }, { type: 'pearls', amount: 50 }]],
+    [1, [{ type: 'bioSignatures', heroId: k, amount: 3 }, { type: 'pearls', amount: 150 }]],
+    [3, [{ type: 'bioSignatures', heroId: k, amount: 2 }, { type: 'pearls', amount: 100 }]],
+    [10, [{ type: 'bioSignatures', heroId: k, amount: 1 }, { type: 'pearls', amount: 50 }]],
   ], rank) ?? [];
 }
 const mail = (s: GameState, id: string, title: string, body: string, grants: Grant[]) => {

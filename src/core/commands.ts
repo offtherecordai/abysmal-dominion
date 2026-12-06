@@ -30,7 +30,7 @@ import * as Tr from './ops/leviathanTrial';
 import { DECREES, TITLES, type Decree, type TitleId } from './reign';
 import type { Tap } from './expsim';
 import * as I from './intel';
-import { enhanceGear, equipGear, isRecruited, levelUp, masterGear, recruit, skillUp, starUp, unequipGear, type RecruitResult } from './heroes';
+import { convertBlanks, enhanceGear, equipGear, isRecruited, levelUp, masterGear, promote, recruitHero, relayScan, skillUp, unequipGear, type ScanResult } from './heroes';
 import * as C from './covenant';
 import * as Cit from './citadel';
 import { markReportsRead } from './reports';
@@ -45,8 +45,7 @@ import type { GameState } from './state';
 import { advance } from './tick';
 
 export interface Command { t: string; a?: unknown[] }
-export interface CommandResult { ok: boolean; reason?: string; won?: boolean; recruits?: RecruitSummary[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number }
-export interface RecruitSummary { name: string; rarity: RecruitResult['rarity']; dup: boolean; signatures: number; pity: boolean; sprite: string; id?: string }
+export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number }
 
 class BadArgs extends Error {}
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
@@ -147,22 +146,23 @@ export const COMMANDS: Record<string, Handler> = {
   claimcard: (s, a) => res(A.claimCard(s, oneOf(a, 0, ['basic', 'elite'] as const))),
   passclaim: (s, a) => res(A.claimPassReward(s, int(a, 0, 1, 1000), oneOf(a, 1, ['free', 'premium'] as const))),
   equipskin: (s, a) => res(A.equipSkin(s, str(a, 0))),
+  // Sonar Relay: spend Relay Beacons on scans (`recruit` is the name older apps still send).
   recruit: (s, a) => {
     const key = oneOf(a, 0, ['silver', 'gold'] as const), n = int(a, 1, 1, 10);
-    const recruits: RecruitSummary[] = [];
-    for (let i = 0; i < n; i++) {
-      const r = recruit(s, key);
-      if (!r) break;
-      recruits.push({ name: r.hero.name, rarity: r.rarity, dup: r.duplicate, signatures: r.signatures, pity: r.pity, sprite: r.hero.sprite ?? '', id: r.hero.id });
-    }
-    return recruits.length ? { ok: true, recruits } : no(`No ${key} keys`);
+    const scans: ScanResult[] = [];
+    for (let i = 0; i < n; i++) { const r = relayScan(s, key); if (!r) break; scans.push(r); }
+    return scans.length ? { ok: true, scans } : no('No Relay Beacons of that kind');
   },
   beaconfree: (s) => bool(P.claimBeaconFree(s), 'Nothing to claim'),
   // Teleport the Home Dome to map coordinates (X, Y); the Citadel's core ring refuses.
   teleport: (s, a) => { const r = Cit.teleportDome(s, int(a, 0, 0, 299), int(a, 1, 0, 299)); return r.ok ? ok(r.name) : no(r.reason ?? 'Cannot teleport there'); },
   // The reigning Covenant's daily Citadel Tribute.
   tribute: (s) => { const r = Cit.claimTribute(s); return r.ok ? ok() : no(r.reason ?? 'Nothing to claim'); },
-  herostar: (s, a) => bool(starUp(s, str(a, 0)), 'Not enough Bio-Signatures'),
+  // Recruit a hero with their BioTags, or promote a recruited one a sub-tier (`herostar` from older apps does either).
+  herorecruit: (s, a) => { const r = recruitHero(s, str(a, 0)); return r.ok ? ok() : no(r.reason); },
+  heropromote: (s, a) => { const r = promote(s, str(a, 0)); return r.ok ? ok(r.rankUp ? 'rank' : 'tier') : no(r.reason); },
+  herostar: (s, a) => { const id = str(a, 0), r = isRecruited(s.heroes[id]) ? promote(s, id) : recruitHero(s, id); return r.ok ? ok() : no(r.reason); },
+  heroblank: (s, a) => { const r = convertBlanks(s, str(a, 0), int(a, 1, 1, 10_000)); return r.ok ? ok() : no(r.reason); },
   // Feed Combat Manuals: one level, or up to `n` levels (999 = as far as the manuals and the cap allow).
   herolevel: (s, a) => { const n = a[1] === undefined ? 1 : int(a, 1, 1, 999); const d = levelUp(s, str(a, 0), n); return d ? ok(`+${d}`) : no('Not enough Combat Manuals (or the level cap is reached)'); },
   skillup: (s, a) => bool(skillUp(s, str(a, 0), int(a, 1, 0, 2) as 0 | 1 | 2), 'Cannot upgrade skill'),
@@ -343,7 +343,7 @@ export function runCommand(s: GameState, cmd: Command): CommandResult {
   if (!cmd || typeof cmd.t !== 'string' || !Object.prototype.hasOwnProperty.call(COMMANDS, cmd.t)) return no('Unknown command');
   const args = Array.isArray(cmd.a) ? cmd.a : [];
   try {
-    // The Trench Directive scores what a command spends (Bio-Signatures, Manuals, Slurry, Hydro-Accelerators).
+    // The Trench Directive scores what a command spends (BioTags, Manuals, Slurry, Hydro-Accelerators).
     const spent = Dr.spendSnap(s);
     const r = COMMANDS[cmd.t](s, args);
     advance(s, s.now);

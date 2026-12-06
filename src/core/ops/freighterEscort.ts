@@ -42,8 +42,8 @@ export type CargoTier = 0 | 1 | 2;
 export type EscortSub = 'sentinel' | 'striker';
 export const CARGO_TIERS = [
   { id: 'standard', name: 'Standard Hull', color: '#4f8dff', art: 'freighter_blue', blurb: 'Abyssal Alloy, Ore, Gas and Combat Manuals' },
-  { id: 'reinforced', name: 'Reinforced Bulkhead', color: '#9b6bff', art: 'freighter_purple', blurb: 'Rig Plating, Isotope Slivers and Bio-Signatures' },
-  { id: 'vault', name: 'Hadal Vault Freighter', color: '#5eead4', art: 'freighter_gold', blurb: 'Mythic Bio-Signatures, Fabrication Schematics and Crystals' },
+  { id: 'reinforced', name: 'Reinforced Bulkhead', color: '#9b6bff', art: 'freighter_purple', blurb: 'Rig Plating, Isotope Slivers and BioTags' },
+  { id: 'vault', name: 'Hadal Vault Freighter', color: '#5eead4', art: 'freighter_gold', blurb: 'Apex BioTags, Fabrication Schematics and Crystals' },
 ] as const;
 export const ESCORT_SUBS: Record<EscortSub, { name: string; line: string; hp: number; atk: number }> = {
   sentinel: { name: 'Sentinel', line: '+20% escort hull', hp: 1.2, atk: 1 },
@@ -105,16 +105,17 @@ export function cargoFor(tier: CargoTier, coreLevel: number, seed: number): Gran
   if (tier === 0) return [
     { type: 'resources', bag: { orichalcum: n(450), obsidian: n(14_000), ventgas: n(11_000) } },
     { type: 'combatManuals', amount: n(30) },
+    { type: 'tagDraw', rarity: 'rare', amount: 1 },
   ];
   if (tier === 1) return [
     { type: 'material', id: 'rigPlating', amount: n(40) },
     { type: 'material', id: 'isotopeSlivers', amount: n(60) },
-    { type: 'bioSignatures', heroId: 'universal', amount: n(10) },
+    { type: 'tagDraw', rarity: 'epic', amount: 2 },
     { type: 'resources', bag: { orichalcum: n(300) } },
   ];
   const hero = MYTHICS[Math.abs(seed) % MYTHICS.length] ?? 'universal';
   return [
-    { type: 'bioSignatures', heroId: hero, amount: n(20) },
+    { type: 'bioSignatures', heroId: hero, amount: 3 },
     { type: 'material', id: 'schematics', amount: 3 + Math.floor(coreLevel / 10) },
     { type: 'material', id: 'rigPlating', amount: n(60) },
     { type: 'crystals', amount: n(250) },

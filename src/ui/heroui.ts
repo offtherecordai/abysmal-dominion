@@ -1,13 +1,14 @@
 /**
  * HEROES tab: a roster grid of all 20 commanders with rarity tier frames, and a detailed hero view with
- * Combat Manual levelling, signature star-ups, the three fleet / Sortie Skills and the four gear slots.
+ * Combat Manual levelling, BioTag recruiting and Clearance Rank promotion, the three fleet / Sortie Skills and the four gear slots.
  * The gear modal forges, enhances, masters, unequips and equips pieces from the Armory.
  */
 import { GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, GEAR_SLOTS, GEAR_STAT_KEYS, GEAR_STAT_LABEL, GEAR_TIERS, HEROES, HERO_BY_ID, MANUAL_XP, MASTERY_PCT_PER_STAR,
-  MAX_SKILL_LEVEL, MAX_STARS, SKILL_KIND_TEXT, SKILL_MANUAL_COST, SKILL_SLOT_NAME, gearTier, heroXpNeed, type GearSlot, type GearStatKey } from '../data/heroes';
+  MAX_SKILL_LEVEL, MAX_STEP, RANK_NAMES, RARITY_NAME, SKILL_KIND_TEXT, SKILL_MANUAL_COST, SKILL_SLOT_NAME, STEP_SORTIE_PCT, STEP_STAT_PCT, TIERS_PER_RANK, UNLOCK_TAGS,
+  gearTier, heroXpNeed, rankOf, type GearSlot, type GearStatKey } from '../data/heroes';
 import { TROOPS } from '../data/troops';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
-import { ARMORY_MAX, GEAR_FORGE_COST, gearEnhanceCost, gearStarCost, gearStats, heroLevelCap, heroPower, heroStats, isRecruited, manualsToCap, manualsToNext, skillPct, starUpCost } from '../core/heroes';
+import { ARMORY_MAX, GEAR_FORGE_COST, blankName, canRecruit, gearEnhanceCost, gearStarCost, gearStats, heroLevelCap, heroPower, heroStats, heroTagName, isRecruited, manualsToCap, manualsToNext, promoteCost, promotesRank, rankLabel, skillPct, tierInRank } from '../core/heroes';
 import * as A from '../core/actions';
 import * as P from '../core/progress';
 import { fmtNum } from '../core/format';
@@ -18,26 +19,35 @@ import { costHtml, esc } from './html';
 type HeroSave = NonNullable<GameState['heroes'][string]>;
 const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
 export const beaconReady = (s: GameState) => P.beaconFreeReady(s) || s.silverKeys > 0 || s.goldKeys > 0;
-const RARITY_NAME = { rare: 'Rare', epic: 'Epic', mythic: 'Mythic' } as const;
 const pct = (v: number) => `+${v.toFixed(1)}%`;
-const starRow = (n: number, max = MAX_STARS) => `<span class="h-stars" aria-label="${n} of ${max} stars">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 const gearStarsHtml = (n: number) => `<span class="g-stars" aria-label="${n} of ${GEAR_MAX_STARS} mastery stars">${Array.from({ length: GEAR_MAX_STARS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+/** Clearance Rank badge: the Roman numeral and five sub-tier pips. */
+const rankBadge = (st: HeroSave, big = false) => `<span class="h-rank${big ? ' big' : ''}${st.step >= MAX_STEP ? ' max' : ''}" aria-label="${rankLabel(st)}, tier ${tierInRank(st)} of ${TIERS_PER_RANK}"><b>${RANK_NAMES[rankOf(st.step) - 1]}</b><span>${Array.from({ length: TIERS_PER_RANK }, (_, i) => `<i class="${i < tierInRank(st) ? 'on' : ''}"></i>`).join('')}</span></span>`;
+const tagBar = (have: number, need: number, big = false) => `<span class="hr-signatures${big ? ' big' : ''}${have >= need ? ' full' : ''}"><i style="width:${Math.min(100, (have / need) * 100).toFixed(1)}%"></i><small>${fmtNum(have)} / ${fmtNum(need)} BioTags</small></span>`;
 
-/** A hero can act on something right now: star-up, a level, or a skill. */
-function heroAction(s: GameState, st: HeroSave | undefined): boolean {
-  if (!st || !isRecruited(st)) return !!st && st.signatures + s.universalSignatures >= 10;
-  const sc = starUpCost(st);
-  return (sc != null && st.signatures + s.universalSignatures >= sc) || (st.level < heroLevelCap(st) && s.combatManuals >= manualsToNext(st));
+/** A hero can act on something right now: recruit, a promotion, or a level. */
+function heroAction(s: GameState, id: string, st: HeroSave | undefined): boolean {
+  if (!st || !isRecruited(st)) return canRecruit(s, id);
+  const pc = promoteCost(st);
+  return (pc != null && st.signatures >= pc) || (st.level < heroLevelCap(st) && s.combatManuals >= manualsToNext(st));
 }
 
 function rosterCard(s: GameState, id: string, tut: string): string {
   const h = HERO_BY_ID[id], st = s.heroes[id], rec = isRecruited(st);
-  const signatures = (st?.signatures ?? 0);
-  return `<button class="hr-card rar-${h.rarity}${rec ? '' : ' locked'}${tut}" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="selhero" data-v="${id}" title="${esc(h.name)}">
-    <span class="hr-frame">${heroPortrait(id, 'hr-img')}<span class="hr-cls">${classIcon(h.specialty)}</span>${rec ? `<span class="hr-lv">Lv ${st!.level}</span>` : '<span class="hr-lock">🔒</span>'}</span>
-    <span class="hr-name">${esc(heroShort(id))}</span>
-    ${rec ? starRow(st!.stars) : `<span class="hr-signatures"><i style="width:${Math.min(100, signatures * 10)}%"></i><small>${signatures}/10</small></span>`}
-    ${heroAction(s, st) ? dot(1) : ''}</button>`;
+  const have = st?.signatures ?? 0, need = UNLOCK_TAGS[h.rarity], ready = !rec && have >= need;
+  const foot = rec ? rankBadge(st!) : `${tagBar(have, need)}${ready ? `<button class="btn sm glow hr-recruit" data-act="herorecruit" data-v="${id}">RECRUIT</button>` : `<button class="btn sm ghost hr-find" data-act="findtags" data-v="${id}">Find BioTags</button>`}`;
+  return `<div class="hr-card rar-${h.rarity}${rec ? '' : ' locked'}${ready ? ' ready' : ''}${tut}" role="button" tabindex="0" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="selhero" data-v="${id}" title="${esc(h.name)}">
+    <span class="hr-frame">${heroPortrait(id, 'hr-img')}<span class="hr-cls">${classIcon(h.specialty)}</span>${rec ? `<span class="hr-lv">Lv ${st!.level}</span>` : '<span class="hr-lock" aria-hidden="true">🔒</span>'}</span>
+    <span class="hr-name">${esc(heroShort(id))}</span><span class="hr-grade">${RARITY_NAME[h.rarity]}</span>
+    ${foot}${heroAction(s, id, st) ? dot(1) : ''}</div>`;
+}
+
+/** The hero's grade of Blank BioTags, offered when they can cover (part of) what is missing. */
+function blankRow(s: GameState, id: string, missing: number): string {
+  const r = HERO_BY_ID[id].rarity, have = s.blankTags[r];
+  if (!have || missing <= 0) return '';
+  const n = Math.min(have, missing);
+  return `<button class="btn hd-blank" data-act="heroblank" data-v="${id}" data-n="${n}"><span>Use ${n} ${blankName(r)}${n === 1 ? '' : 's'}</span><small>${have} owned · 1 for 1 into ${esc(heroTagName(id))}s</small></button>`;
 }
 
 /** Roster grid: recruited heroes first (strongest first), then the locked ones by rarity. */
@@ -47,14 +57,17 @@ function rosterGrid(s: GameState, tutTarget: boolean): string {
     const ra = isRecruited(s.heroes[a]), rb = isRecruited(s.heroes[b]);
     if (ra !== rb) return ra ? -1 : 1;
     if (ra) return heroPower(s.heroes[b]!) - heroPower(s.heroes[a]!);
-    return rank[HERO_BY_ID[a].rarity] - rank[HERO_BY_ID[b].rarity];
+    const ca = canRecruit(s, a), cb = canRecruit(s, b);
+    if (ca !== cb) return ca ? -1 : 1;
+    return rank[HERO_BY_ID[a].rarity] - rank[HERO_BY_ID[b].rarity] || (s.heroes[b]?.signatures ?? 0) / UNLOCK_TAGS[HERO_BY_ID[b].rarity] - (s.heroes[a]?.signatures ?? 0) / UNLOCK_TAGS[HERO_BY_ID[a].rarity];
   });
   const owned = ids.filter((id) => isRecruited(s.heroes[id])).length;
   return `<section class="hr-screen">
     <header class="hr-head"><button class="hs2-back" data-act="tab" data-v="base" aria-label="Back">«</button>
-      <div class="grow"><h2>Heroes</h2><p class="sub">${owned}/${HEROES.length} commanders · tap one to train, skill and gear up</p></div>
-      <button class="hs2-beacon${tutTarget ? ' tut-target' : ''}" data-act="beacon" title="Sonar Beacon: recruit heroes"><span aria-hidden="true">📡</span><b>Beacon</b>${beaconReady(s) ? dot(1) : ''}</button></header>
-    <div class="hr-wallet"><span title="Combat Manuals: hero XP">📘 <b>${fmtNum(s.combatManuals)}</b> Manuals</span><span title="Skill Manuals">📗 <b>${fmtNum(s.skillManuals)}</b> Skill</span><span title="Bio-Signatures usable on anyone">◆ <b>${fmtNum(s.universalSignatures)}</b> Bio-Signatures</span><span title="Essence Stones: gear Mastery">✦ <b>${fmtNum(s.relicEssence)}</b> Essence</span></div>
+      <div class="grow"><h2>Heroes</h2><p class="sub">${owned}/${HEROES.length} commanders · collect BioTags to recruit and promote</p></div>
+      <button class="hs2-beacon${tutTarget ? ' tut-target' : ''}" data-act="beacon" title="Sonar Relay: scan for BioTags"><span aria-hidden="true">📡</span><b>Relay</b>${beaconReady(s) ? dot(1) : ''}</button></header>
+    <div class="hr-wallet"><span title="Combat Manuals: hero XP">📘 <b>${fmtNum(s.combatManuals)}</b> Manuals</span><span title="Skill Manuals">📗 <b>${fmtNum(s.skillManuals)}</b> Skill</span><span title="Essence Stones: gear Mastery">✦ <b>${fmtNum(s.relicEssence)}</b> Essence</span></div>
+    <div class="hr-blanks" title="Blank BioTags: each becomes one BioTag of any hero of the same grade">${(['rare', 'epic', 'mythic'] as const).map((r) => `<span class="bt-${r}"><i aria-hidden="true"></i><b>${fmtNum(s.blankTags[r])}</b> ${RARITY_NAME[r]} Blank</span>`).join('')}</div>
     <div class="hr-grid" data-keep="heroes">${ids.map((id) => rosterCard(s, id, '')).join('')}</div></section>`;
 }
 
@@ -76,7 +89,7 @@ function heroDetail(s: GameState, id: string): string {
   const head = `<header class="hd-head"><button class="hs2-back" data-act="herogrid" aria-label="Back to the roster">«</button>
     <div class="grow"><span class="hd-rar">${RARITY_NAME[h.rarity]} · ${esc(TROOPS[h.specialty].short)} commander</span><h2 class="hd-name">${nameHtml}</h2></div>
     <button class="hd-nav" data-act="selhero" data-v="${prev}" aria-label="Previous hero">‹</button><button class="hd-nav" data-act="selhero" data-v="${next}" aria-label="Next hero">›</button></header>`;
-  const portrait = `<div class="hd-portrait rar-${h.rarity}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'hd-img')}<span class="hd-cls" style="--sc:${CLASS_COLOR[h.specialty]}">${classIcon(h.specialty)}</span>${rec ? starRow(st!.stars) : ''}</div>`;
+  const portrait = `<div class="hd-portrait rar-${h.rarity}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'hd-img')}<span class="hd-cls" style="--sc:${CLASS_COLOR[h.specialty]}">${classIcon(h.specialty)}</span>${rec ? rankBadge(st!, true) : ''}</div>`;
   const skills = h.skills.map((sk, i) => {
     const lv = rec ? st!.skills[i] ?? 1 : 1, max = lv >= MAX_SKILL_LEVEL, cost = SKILL_MANUAL_COST[lv];
     const capped = rec && lv > st!.stars;
@@ -86,21 +99,22 @@ function heroDetail(s: GameState, id: string): string {
     return `<div class="hd-skill k-${kind}"><span class="hd-sk-ico" aria-hidden="true">${i === 0 ? '✹' : i === 1 ? '⛨' : '⟴'}</span>
       <div class="grow"><small>${SKILL_SLOT_NAME[i]}</small><b>${esc(sk.name)}</b><span>+${val}% ${esc(SKILL_KIND_TEXT[sk.kind])}${i === 1 && sk.kind !== 'burst' ? ` (${esc(TROOPS[h.specialty].short)})` : ''}</span></div>
       <span class="hd-sk-lv">Lv ${lv}/${MAX_SKILL_LEVEL}</span>
-      ${rec ? `<button class="btn sm" data-act="skillup" data-v="${h.id}" data-i="${i}" ${ok ? '' : 'disabled'} title="${max ? 'Max level' : capped ? `Needs ${lv}★ to raise further` : `${cost} Skill Manuals`}">${max ? 'MAX' : capped ? `${lv}★` : `📗${cost}`}</button>` : ''}</div>`;
+      ${rec ? `<button class="btn sm" data-act="skillup" data-v="${h.id}" data-i="${i}" ${ok ? '' : 'disabled'} title="${max ? 'Max level' : capped ? `Needs Clearance Rank ${RANK_NAMES[lv - 1]} to raise further` : `${cost} Skill Manuals`}">${max ? 'MAX' : capped ? `R${RANK_NAMES[lv - 1]}` : `📗${cost}`}</button>` : ''}</div>`;
   }).join('');
 
   if (!rec) {
-    const have = (st?.signatures ?? 0) + s.universalSignatures;
+    const have = st?.signatures ?? 0, need = UNLOCK_TAGS[h.rarity], ready = have >= need;
     return `<section class="hd-screen is-locked">${head}<div class="hd-body" data-keep="herodetail">
       <div class="hd-top">${portrait}<div class="hd-side"><div class="hd-power"><small>Locked</small><b>🔒</b></div>
-        <p class="hd-title">${esc(h.title)}</p><div class="hr-signatures big"><i style="width:${Math.min(100, have * 10)}%"></i><small>${have}/10 Bio-Signatures</small></div></div></div>
-      <div class="hd-skills">${skills}</div>
-      <div class="hd-acts"><button class="btn hd-big" data-act="herostar" data-v="${h.id}" ${have >= 10 ? '' : 'disabled'}><span>Summon</span><small>${have}/10 Bio-Signatures</small></button>
-        <button class="btn hd-big sapphire" data-act="beacon"><span>Sonar Beacon</span><small>Recruit with Relic Keys</small></button></div></div></section>`;
+        <p class="hd-title">${esc(h.title)}</p>${tagBar(have, need, true)}
+        <p class="meta">${RARITY_NAME[h.rarity]} heroes join at ${need} ${esc(heroTagName(h.id))}s.</p></div></div>
+      <div class="hd-acts"><button class="btn hd-big${ready ? ' glow' : ''}" data-act="herorecruit" data-v="${h.id}" ${ready ? '' : 'disabled'}><span>RECRUIT</span><small>${fmtNum(have)} / ${need} BioTags</small></button>
+        <button class="btn hd-big sapphire" data-act="findtags" data-v="${h.id}"><span>Find BioTags</span><small>Milestones · hunts · Sonar Relay</small></button></div>
+      ${blankRow(s, h.id, need - have)}
+      <div class="hd-skills">${skills}</div></div></section>`;
   }
   const x = st!, hs = heroStats(x), cap = heroLevelCap(x), capped = x.level >= cap;
   const need = heroXpNeed(x.level), toNext = manualsToNext(x), toCap = manualsToCap(x);
-  const sc = starUpCost(x), canStar = sc != null && x.signatures + s.universalSignatures >= sc;
   const gearCan = (slot: GearSlot) => { const g = x.gear[slot]; return !g ? canPay(s, GEAR_FORGE_COST) : g.level < GEAR_MAX_LEVEL && canPay(s, gearEnhanceCost(g.level)); };
   const SHORT: Record<GearStatKey, string> = { attack: 'Sub ATK', armor: 'Hull', speed: 'Speed', sublevel: 'Sortie' };
   const bonuses = GEAR_STAT_KEYS.map((k) => `<span title="${GEAR_STAT_LABEL[k]} (from gear, fleet-wide)"><small>${SHORT[k]}</small><b>${pct(hs.gear[k])}</b></span>`).join('');
@@ -111,16 +125,30 @@ function heroDetail(s: GameState, id: string): string {
         <div class="hd-stats"><span><small>ATK</small><b>${fmtNum(hs.attack)}</b></span><span><small>DEF</small><b>${fmtNum(hs.defense)}</b></span></div>
         <div class="hd-bonus">${bonuses}</div>
       </div></div>
-    <div class="hd-xp"><div class="row"><b>Lv ${x.level}<small>/${cap}</small></b><span>${capped ? 'Level cap · ascend to raise it' : `${fmtNum(x.xp ?? 0)} / ${fmtNum(need)} XP · ${MANUAL_XP} XP per manual`}</span></div>
+    <div class="hd-xp"><div class="row"><b>Lv ${x.level}<small>/${cap}</small></b><span>${capped ? 'Level cap · a higher Clearance Rank raises it' : `${fmtNum(x.xp ?? 0)} / ${fmtNum(need)} XP · ${MANUAL_XP} XP per manual`}</span></div>
       <div class="hd-xpbar"><i style="width:${capped ? 100 : Math.min(100, ((x.xp ?? 0) / need) * 100).toFixed(1)}%"></i></div>
       <div class="hd-acts">
         <button class="btn hd-big" data-act="herolevel" data-v="${x.id}" data-n="1" ${!capped && s.combatManuals >= toNext ? '' : 'disabled'}><span>Level Up</span><small>📘 ${capped ? '—' : fmtNum(toNext)}</small></button>
         <button class="btn hd-big ghost" data-act="herolevel" data-v="${x.id}" data-n="999" ${!capped && s.combatManuals >= toNext ? '' : 'disabled'}><span>Max</span><small>📘 ${capped ? '—' : `${fmtNum(Math.min(toCap, s.combatManuals))}/${fmtNum(toCap)}`}</small></button>
-        <button class="btn hd-big sapphire" data-act="herostar" data-v="${x.id}" ${canStar ? '' : 'disabled'}><span>${sc == null ? 'Max ★' : `Ascend ${x.stars + 1}★`}</span><small>◆ ${sc == null ? '—' : `${x.signatures + s.universalSignatures}/${sc}`}</small></button>
       </div></div>
+    ${rankPanel(s, x)}
     <div class="hd-gear">${GEAR_SLOTS.map((g) => gearBox(x.id, x, g, gearCan(g))).join('')}</div>
     <div class="hd-skills">${skills}</div>
   </div></section>`;
+}
+
+/** Clearance Rank: the badge, BioTags against the next sub-tier, what it adds, and the Promote button. */
+function rankPanel(s: GameState, x: HeroSave): string {
+  const cost = promoteCost(x), have = x.signatures, can = cost != null && have >= cost, rank = rankOf(x.step);
+  const milestone = cost != null && promotesRank(x);
+  const gain = cost == null ? '<p class="meta">Rank V complete: this commander is fully cleared.</p>'
+    : `<p class="hd-gain">Next sub-tier: <b>+${STEP_STAT_PCT}% Unit Attack</b> · <b>+${STEP_STAT_PCT}% Unit Defense</b> · <b>+${STEP_SORTIE_PCT}% Sortie Power</b></p>
+       ${milestone ? `<p class="hd-gain ms">Completes <b>Rank ${RANK_NAMES[rank]}</b>: Trench and Sortie Skills grow stronger, skill cap Lv ${Math.min(MAX_SKILL_LEVEL, rank + 2)}, level cap ${10 + (rank + 1) * 12}</p>` : ''}`;
+  return `<div class="hd-rankp"><div class="row">${rankBadge(x, true)}<div class="grow"><b>Clearance ${rankLabel(x)}</b><small>Tier ${tierInRank(x)} of ${TIERS_PER_RANK} · ${x.step}/${MAX_STEP} promotions</small></div></div>
+    ${cost != null ? tagBar(have, cost, true) : ''}${gain}
+    <div class="hd-acts">${cost != null ? `<button class="btn hd-big${can ? ' glow' : ''}" data-act="heropromote" data-v="${x.id}" ${can ? '' : 'disabled'}><span>${milestone ? `Promote to Rank ${RANK_NAMES[rank]}` : 'Promote'}</span><small>${fmtNum(have)} / ${cost} ${esc(heroTagName(x.id))}s</small></button>` : ''}
+      <button class="btn hd-big ghost" data-act="findtags" data-v="${x.id}"><span>Find BioTags</span><small>Milestones · hunts · Sonar Relay</small></button></div>
+    ${cost != null ? blankRow(s, x.id, cost - have) : ''}</div>`;
 }
 
 const canPay = (s: GameState, c: ResourceBag) => RESOURCE_IDS.every((r) => s.resources[r] >= (c[r] ?? 0));

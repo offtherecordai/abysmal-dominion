@@ -15,7 +15,7 @@ import { pendingMail, claimMail } from '../src/platform/liveops';
 
 const T0 = Date.UTC(2026, 11, 6, 12);
 function game(): GameState { return newGame(T0); }
-function hero(s: GameState, id: string, level = 1, stars = 1) { s.heroes[id] = { id, stars, level, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} }; }
+function hero(s: GameState, id: string, level = 1, stars = 1) { s.heroes[id] = { id, stars, step: (stars - 1) * 5, level, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} }; }
 function strong(s: GameState) {
   for (const id of ['gideon', 'soren', 'mara', 'silas', 'caspian']) hero(s, id, 60, 5);
   for (const c of ['ironclad', 'rifleman', 'sapper', 'rally'] as const) s.troops[c] = 5000;

@@ -14,7 +14,7 @@
  *    element that `mountKillCam` moves into the fresh markup after each render (as the Trench Map does). A re-render
  *    therefore never restarts or blanks a clip.
  *  - Updates between renders: selecting an event does not re-render the app. `sync()` patches just the parts that
- *    changed (selected row, caption, gauges, fleet rings, hangar pads), using the same fragment builders the view
+ *    changed (selected row, caption, gauges, fleet rings, hangar pads), using the same markup builders the view
  *    uses, so a patched screen and a freshly rendered one are identical.
  *  - Sources: every event has a clip drawn on a canvas (./killcamfx). If public/killcam/clips.json names an .mp4
  *    for that kind of event, the video plays instead; a missing, broken or slow file falls back to the canvas.
@@ -400,7 +400,7 @@ export function timelineHtml(r: CombatReport): string {
 const wrote = new WeakMap<Element, string>();
 /**
  * Bring the Battle Log on screen in step with the store without re-rendering the app. With `prime` the markup has
- * just been rendered from this same store, so the fragments are only remembered, not written again.
+ * just been rendered from this same store, so the pieces are only remembered, not written again.
  */
 function sync(prime = false) {
   const root = document.querySelector<HTMLElement>('.kc-root'), log = root?.parentElement, r = kc.report, tl = kc.tl, ev = tl?.events[kc.sel];

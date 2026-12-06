@@ -60,7 +60,7 @@ export function cacheLoot(depth: number, i: number): Grant[] {
   if (pick === 2) return [{ type: 'combatManuals', amount: Math.round(6 * k) }];
   return [{ type: 'blueprints', amount: Math.round(4 * k) }];
 }
-export const CACHE_NAMES = ['Magma Core Catalyst', 'Abyssal Alloy', 'Hero XP manuals', 'Blueprint Fragments'];
+export const CACHE_NAMES = ['Magma Core Catalyst', 'Abyssal Alloy', 'Hero XP manuals', 'Blueprint Cache'];
 export const BEACON_LOOT = (depth: number): Grant[] => [{ type: 'crystals', amount: 30 + depth * 10 }, { type: 'expManuals', amount: 6 + depth * 2 }];
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; reason: string };

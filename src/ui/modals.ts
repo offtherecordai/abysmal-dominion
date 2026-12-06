@@ -4,19 +4,18 @@ import { isNativeApp } from '../platform/native';
 export const DELETE_WORD = 'DELETE';
 import { stormModal } from './stormui';
 import { INTRO_LORE } from '../data/content';
-import { KEY_ODDS, PITY } from '../data/heroes';
+import { findTagsModal, oddsTable, scanResultsModal } from './relay';
 import { type GameState } from '../core/state';
 import { type StoreService } from '../monetization/store';
 import { artThumb } from './dome';
 import { profileCard } from './citadel';
 import { reportView, reportsList } from './command';
-import { heroPortrait } from './art';
 import { veilModal, veilOverwriteModal, veilShatterModal } from './veil';
 import { breachModal, breachNoticeModal } from './breach';
 import { LANGS, READY_LANGS, getLang, t } from '../platform/i18n';
 import { musicOn } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
-import { esc, sprite } from './html';
+import { esc } from './html';
 import * as Pf from '../core/profile';
 import { enforcerKeyModal, enforcerModal, profileModal } from './profile';
 import { legalLinks } from './common';
@@ -40,7 +39,8 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
     if (!body) return '';
   } else if (m.kind === 'preview') body = previewModal(s);
   else if (m.kind === 'beacon') body = lazyHtml('screens', (M) => M.beaconModal(s, ui));
-  else if (m.kind === 'recruit') body = `<h2>Recruitment</h2><div class="recruit-results">${m.results.map((r) => `<div class="rr rar-${r.rarity}">${r.id ? heroPortrait(r.id, 'rr-img') : `<img src="${sprite(r.sprite)}" alt="">`}<b>${esc(r.name)}</b><span>${r.rarity.toUpperCase()}${r.pity ? ' · PITY' : ''}</span><span class="meta">${r.dup ? `+${r.signatures} Bio-Signatures` : 'NEW!'}</span></div>`).join('')}</div><button class="btn big mt" data-act="beacon">📡 Back to the Beacon</button>`;
+  else if (m.kind === 'recruit') body = scanResultsModal(s, m.key, m.results);
+  else if (m.kind === 'findtags') body = findTagsModal(s, m.heroId);
   else if (m.kind === 'report' && s.reports?.[0]) body = reportView(s, s.reports[0]);
   else if (m.kind === 'reports') body = reportsList(s);
   else if (m.kind === 'reportview') { const r = s.reports?.find((x) => x.id === m.id); body = r ? reportView(s, r) : reportsList(s); }
@@ -102,9 +102,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'enforcer') body = enforcerModal(s, ui.net?.userId ?? null);
   else if (m.kind === 'enforcerkey') body = enforcerKeyModal(ui);
   else if (m.kind === 'storm') body = stormModal(s, store, !!ui.dev);
-  else if (m.kind === 'odds') body = `<h2>Published Odds</h2><table class="board"><tr><td></td><td>Rare</td><td>Epic</td><td>Mythic</td><td>Pity</td></tr>
-    ${(['silver', 'gold'] as const).map((k) => `<tr><td>${k} key</td><td>${(KEY_ODDS[k].rare * 100).toFixed(1)}%</td><td>${(KEY_ODDS[k].epic * 100).toFixed(1)}%</td><td>${(KEY_ODDS[k].mythic * 100).toFixed(1)}%</td><td>${k === 'silver' ? `Epic every ${PITY.silverEpic}` : `Mythic by ${PITY.goldMythic}`}</td></tr>`).join('')}</table>
-    <p class="meta mt">Heroes within a rarity are equally likely. Duplicates convert to Bio-Signatures.</p>`;
+  else if (m.kind === 'odds') body = `<h2>Published Odds · Sonar Relay</h2><h3>Standard Relay Beacon</h3>${oddsTable('silver')}<h3>Deep-Pulse Relay Beacon</h3>${oddsTable('gold')}`;
   // The Battle Log keeps its scroll position when the app re-renders under it.
   const keep = m.kind === 'reportview' ? ` data-keep="log-${esc(m.id)}"` : m.kind === 'report' ? ' data-keep="log-latest"' : '';
   return `<div class="modal-back" data-act="closemodal"><div class="modal ${m.kind}" data-stop${keep}><button class="modal-x" data-act="closemodal" aria-label="Close">✕</button>${body}</div></div>`;

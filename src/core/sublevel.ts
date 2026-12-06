@@ -66,7 +66,7 @@ export function heroUnit(s: GameState, id: string, slot: number): UnitSpec | nul
   const h = s.heroes[id], def = HERO_BY_ID[id];
   if (!def || !isRecruited(h)) return null;
   const hs = heroStats(h), m = armyMods(s, []);
-  const xp = hs.gear.sublevel;
+  const xp = hs.gear.sublevel + hs.rankSortie;
   const tierMult = TROOP_TIERS.find((t) => t.tier === troopTier(s).tier)?.statMult ?? 1;
   const cls = def.specialty, troop = TROOPS[cls];
   const n = Math.max(0, Math.min(s.troops[cls] ?? 0, escortCap(h.level)));

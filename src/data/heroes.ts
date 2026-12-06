@@ -92,13 +92,29 @@ export const RETIRED_HEROES: Record<string, string> = {
   okoro: 'silas', rhoswen: 'silas', tamsin: 'soren', dax: 'soren', corvin: 'mara',
   brack: 'rory', pim: 'rory', nell: 'orin', oona: 'orin', hask: 'bram',
 };
+/** A brand-new save starts with two heroes: Krag holds the front line (Hullguard), Shaw fires from the back (Spearhead). */
+export const STARTER_HEROES = ['bram', 'rory'] as const;
 export const STARTER_HERO = 'rory';
 export const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h])) as Record<string, HeroDef>;
 
+// ---------------- BioTags & Clearance Ranks ----------------
+/** Hero grades as players see them: Standard (blue), Veteran (purple), Apex (the top grade). */
+export const RARITY_NAME: Record<Rarity, string> = { rare: 'Standard', epic: 'Veteran', mythic: 'Apex' };
+/** A hero's BioTags needed to recruit them. */
+export const UNLOCK_TAGS: Record<Rarity, number> = { rare: 10, epic: 20, mythic: 40 };
+/** Clearance Ranks I-V, five sub-tiers each: 25 promotions per hero. */
+export const RANK_NAMES = ['I', 'II', 'III', 'IV', 'V'] as const;
+export const TIERS_PER_RANK = 5;
+export const MAX_STEP = RANK_NAMES.length * TIERS_PER_RANK;
+/** BioTags per sub-tier while in Rank I, II, III, IV, V (I→II costs 50 in all, II→III 100, III→IV 200, IV→V 300). */
+export const TIER_TAG_COST = [10, 20, 40, 60, 80];
+/** What each sub-tier adds: +5% hero Unit Attack and Unit Defense, +0.4% Sortie Power. */
+export const STEP_STAT_PCT = 5;
+export const STEP_SORTIE_PCT = 0.4;
+/** The rank a hero holds after `step` promotions (1-5). */
+export const rankOf = (step: number) => Math.min(RANK_NAMES.length, 1 + Math.floor(Math.max(0, step) / TIERS_PER_RANK));
+/** Kept for saves and tests from before Clearance Ranks: a rank is still stored as `stars`. */
 export const MAX_STARS = 5;
-/** Bio-Signatures to go from star N to N+1 (index = current star; 0 = summon). */
-export const SIGNATURES_TO_STAR = [10, 15, 30, 60, 120];
-export const DUPLICATE_SIGNATURES: Record<Rarity, number> = { rare: 4, epic: 10, mythic: 25 };
 export const MAX_SKILL_LEVEL = 5;
 /** XP one Combat Manual gives; a hero needs heroXpNeed(level) XP to reach the next level. */
 export const MANUAL_XP = 100;
@@ -107,14 +123,38 @@ export const heroXpNeed = (level: number) => Math.round(100 * Math.pow(1.08, lev
 export const heroPortraitPath = (id: string) => `heroes/${id}.png`;
 export const SKILL_MANUAL_COST = [0, 5, 15, 40, 100]; // index = current level
 
-/** Published odds (shown in UI — required by App Store / Google Play / several regions). */
+// ---------------- Sonar Relay ----------------
+/** Relay Beacons: Standard (stored as `silverKeys`) and Deep-Pulse (`goldKeys`). */
 export type KeyType = 'silver' | 'gold';
-export const KEY_ODDS: Record<KeyType, Record<Rarity, number>> = {
-  silver: { rare: 0.88, epic: 0.115, mythic: 0.005 },
-  gold: { rare: 0, epic: 0.88, mythic: 0.12 },
+export const BEACON_NAME: Record<KeyType, string> = { silver: 'Standard Relay Beacon', gold: 'Deep-Pulse Relay Beacon' };
+export type ScanKind = 'tags' | 'manuals' | 'plating' | 'blank' | 'hero';
+export interface ScanEntry { kind: ScanKind; rarity?: Rarity; min: number; max: number; /** Chance in percent (each table sums to 100). */ pct: number }
+/** Published odds of one scan (shown in the Sonar Relay, as App Store / Google Play and several regions require). */
+export const SCAN_TABLE: Record<KeyType, ScanEntry[]> = {
+  silver: [
+    { kind: 'tags', rarity: 'rare', min: 1, max: 3, pct: 40 },
+    { kind: 'manuals', min: 10, max: 20, pct: 25 },
+    { kind: 'plating', min: 5, max: 10, pct: 15 },
+    { kind: 'tags', rarity: 'epic', min: 1, max: 2, pct: 12 },
+    { kind: 'blank', rarity: 'rare', min: 1, max: 1, pct: 6 },
+    { kind: 'tags', rarity: 'mythic', min: 1, max: 1, pct: 1.5 },
+    { kind: 'hero', rarity: 'rare', min: 1, max: 1, pct: 0.5 },
+  ],
+  gold: [
+    { kind: 'tags', rarity: 'epic', min: 2, max: 4, pct: 38 },
+    { kind: 'tags', rarity: 'mythic', min: 1, max: 3, pct: 18 },
+    { kind: 'manuals', min: 30, max: 50, pct: 14 },
+    { kind: 'plating', min: 15, max: 25, pct: 12 },
+    { kind: 'blank', rarity: 'epic', min: 1, max: 2, pct: 10 },
+    { kind: 'blank', rarity: 'mythic', min: 1, max: 1, pct: 4 },
+    { kind: 'hero', rarity: 'epic', min: 1, max: 1, pct: 3 },
+    { kind: 'hero', rarity: 'mythic', min: 1, max: 1, pct: 1 },
+  ],
 };
-/** Silver: guaranteed Epic every 10 pulls. Gold: guaranteed Mythic by pull 30. */
+/** Standard: Veteran BioTags at least every 10 scans. Deep-Pulse: an Apex hero recruited directly by scan 30. */
 export const PITY = { silverEpic: 10, goldMythic: 30 } as const;
+export const PITY_SILVER: ScanEntry = { kind: 'tags', rarity: 'epic', min: 3, max: 3, pct: 0 };
+export const PITY_GOLD: ScanEntry = { kind: 'hero', rarity: 'mythic', min: 1, max: 1, pct: 0 };
 
 // ---------------- Relic Gear (deep-sea diving equipment) ----------------
 export type GearSlot = 'helm' | 'harpoon' | 'exosuit' | 'rebreather';

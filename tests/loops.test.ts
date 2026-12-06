@@ -19,7 +19,7 @@ import { advance } from '../src/core/tick';
 const T0 = 1_700_000_000_000;
 const rich = (s: GameState) => { for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 1e8; s.crystals = 1e5; return s; };
 const game = () => { const s = rich(newGame(T0)); s.troops = { sapper: 200, rifleman: 200, ironclad: 200, rally: 5 }; advance(s, s.now); return s; };
-const hero = (s: GameState, id: string, stars = 2) => { s.heroes[id] = { id, stars, level: 5, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} }; };
+const hero = (s: GameState, id: string, stars = 2) => { s.heroes[id] = { id, stars, step: (stars - 1) * 5, level: 5, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} }; };
 
 describe('Submarine Drydock', () => {
   it('trains the four troop types; the Goliath unlocks at Drydock Lv 3', () => {

@@ -42,7 +42,7 @@ function buffRows(s: GameState): string {
     <div class="ct-buff"><span class="grow"><b>Citadel Perks</b><small>The whole reigning Covenant: +${COVENANT_PERKS.attack}% fleet attack · +${COVENANT_PERKS.hp}% hull HP · +${COVENANT_PERKS.march}% march speed · +${COVENANT_PERKS.gather}% gathering</small></span>${who}</div>
     <div class="ct-buff"><span class="grow"><b>Citadel Vents</b><small>The Covenant holding the Citadel draws ${income}</small></span>${holder}</div>`;
 }
-const grantText = (gs: Grant[]) => gs.map((g) => (g.type === 'crystals' ? `${g.amount} Crystals` : g.type === 'silverKeys' ? `${g.amount} Silver Key${g.amount === 1 ? '' : 's'}` : g.type === 'acceleratorMinutes' ? `${g.amount >= 120 ? `${g.amount / 60}h` : `${g.amount}m`} Hydro-Accelerators`
+const grantText = (gs: Grant[]) => gs.map((g) => (g.type === 'crystals' ? `${g.amount} Crystals` : g.type === 'silverKeys' ? `${g.amount} Standard Relay Beacon${g.amount === 1 ? '' : 's'}` : g.type === 'acceleratorMinutes' ? `${g.amount >= 120 ? `${g.amount / 60}h` : `${g.amount}m`} Hydro-Accelerators`
   : g.type === 'resources' ? RESOURCE_IDS.filter((k) => g.bag[k]).map((k) => `${fmtNum(g.bag[k]!)} ${RESOURCES[k].short}`).join(', ') : '')).filter(Boolean).join(' · ');
 
 /** The four Relay Towers in a live battle, and the uncontested-hold clocks. */

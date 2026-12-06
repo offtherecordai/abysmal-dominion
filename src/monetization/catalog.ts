@@ -1,6 +1,6 @@
 import type { ResourceBag } from '../data/resources';
 import type { MaterialId } from '../data/materials';
-import type { GearSlot } from '../data/heroes';
+import type { GearSlot, Rarity } from '../data/heroes';
 import type { Squad } from '../data/troops';
 import type { VeilTier } from '../core/veil';
 
@@ -14,6 +14,10 @@ export type Grant =
   | { type: 'silverKeys'; amount: number }
   | { type: 'goldKeys'; amount: number }
   | { type: 'bioSignatures'; heroId: string | 'universal'; amount: number }
+  /** Blank BioTags of a hero grade (each becomes one BioTag of any hero of that grade). */
+  | { type: 'blankTags'; rarity: Rarity; amount: number }
+  /** BioTags for one hero of a grade, picked when the reward is opened. */
+  | { type: 'tagDraw'; rarity: Rarity; amount: number }
   | { type: 'heroUnlock'; heroId: string }
   | { type: 'gear'; heroId: string; slot: GearSlot; level: number; stars?: number }
   | { type: 'stamina'; amount: number }
@@ -86,7 +90,7 @@ export const CATALOG: Sku[] = [
 
   // ---- Sub-Level Push ----
   { sku: 'deep_sea_pass', name: 'Deep-Sea Pass', category: 'featured', badge: 'ONE-TIME',
-    description: 'Opens the second Depth Milestones track for good: Mythic Bio-Signatures, a Gear Chest, Sortie Manuals and skill manuals at every milestone you clear, including the ones already behind you.',
+    description: 'Opens the second Depth Milestones track for good: Apex BioTags, a Gear Chest, Sortie Manuals and skill manuals at every milestone you clear, including the ones already behind you.',
     price: { kind: 'real', usd: 9.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'depthPass' }] },
   { sku: 'trench_strike_bundle', name: 'Trench Strike Bundle', category: 'featured', badge: 'SUB-LEVEL',
     description: 'Squad upgrades for a stubborn boss node: Combat Manuals for hero levels, Sortie Manuals for Ultimates, Gear Blueprints and 300 Crystals.',
@@ -101,19 +105,19 @@ export const CATALOG: Sku[] = [
     description: '980 Crystals now, then daily: 300 Crystals + 60 Searchlight Charge + 1h Hydro-Accelerators + 400 Abyssal Alloy for 30 days.',
     price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'crystals', amount: 980 }, { type: 'monthlyCard', tier: 'elite', days: 30 }] },
   { sku: 'relic_pass', name: 'Season Relic Pass', category: 'pass', badge: 'EXCLUSIVE SKINS',
-    description: '30-day premium track: Gold Keys, Mythic Bio-Signatures, and the exclusive Magma Core Eclipse + Sovereign Pearl Crown dome skins.',
+    description: '30-day premium track: Deep-Pulse Relay Beacons, Apex BioTags, and the exclusive Magma Core Eclipse + Sovereign Pearl Crown dome skins.',
     price: { kind: 'real', usd: 19.99 }, limit: { count: 1, window: 'season' }, grants: [{ type: 'seasonPass' }] },
 
   // ---- Heroes ----
-  { sku: 'gold_keys_5', name: 'Gold Relic Key ×5', category: 'heroes', random: true, description: '5 premium recruitment keys (Epic or Mythic every pull).',
+  { sku: 'gold_keys_5', name: 'Deep-Pulse Relay Beacon ×5', category: 'heroes', random: true, description: '5 Deep-Pulse Relay Beacons: Veteran and Apex BioTags, with a chance of a direct recruit.',
     price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'goldKeys', amount: 5 }] },
-  { sku: 'gold_keys_30', name: 'Gold Relic Key ×30', category: 'heroes', random: true, badge: '+25%', description: '30 Gold Keys + 30 universal Bio-Signatures.',
+  { sku: 'gold_keys_30', name: 'Deep-Pulse Relay Beacon ×30', category: 'heroes', random: true, badge: '+25%', description: '30 Deep-Pulse Relay Beacons + 30 Standard Blank BioTags.',
     price: { kind: 'real', usd: 49.99 }, grants: [{ type: 'goldKeys', amount: 30 }, { type: 'bioSignatures', heroId: 'universal', amount: 30 }] },
-  { sku: 'signatures_isolde', name: 'Caspian Bio-Signature Chest', category: 'heroes', description: '60 Caspian "Volt" Mako Bio-Signatures (Mythic) — direct, no randomness.',
+  { sku: 'signatures_isolde', name: 'Mako BioTag Chest', category: 'heroes', description: '60 Mako BioTags for Caspian "Volt" Mako (Apex): enough to recruit him and promote him twice. Direct, no randomness.',
     price: { kind: 'real', usd: 19.99 }, grants: [{ type: 'bioSignatures', heroId: 'caspian', amount: 60 }], limit: { count: 2, window: 'weekly' } },
-  { sku: 'silver_key_crystals', name: 'Silver Relic Key', category: 'heroes', random: true, description: 'Single standard recruitment key.',
+  { sku: 'silver_key_crystals', name: 'Standard Relay Beacon', category: 'heroes', random: true, description: 'One Standard Relay Beacon for the Sonar Relay.',
     price: { kind: 'crystals', amount: 150 }, grants: [{ type: 'silverKeys', amount: 1 }], limit: { count: 10, window: 'daily' } },
-  { sku: 'gold_key_crystals', name: 'Gold Relic Key', category: 'heroes', random: true, description: 'Single premium recruitment key.',
+  { sku: 'gold_key_crystals', name: 'Deep-Pulse Relay Beacon', category: 'heroes', random: true, description: 'One Deep-Pulse Relay Beacon for the Sonar Relay.',
     price: { kind: 'crystals', amount: 600 }, grants: [{ type: 'goldKeys', amount: 1 }], limit: { count: 5, window: 'daily' } },
 
   // ---- Hydro-Accelerators ----
@@ -163,9 +167,9 @@ export const CATALOG: Sku[] = [
     limit: { count: 1, window: 'daily' }, grants: [] },
   { sku: 'vip_daily_pack', name: 'VIP Daily Pack', category: 'vip', badge: '800% VALUE', description: 'VIP-only daily bundle: Crystals, Searchlight Charge, Hydro-Accelerators, Abyssal Alloy.', price: { kind: 'real', usd: 0.99 }, requires: { vip: 1 },
     limit: { count: 1, window: 'daily' }, grants: [{ type: 'crystals', amount: 120 }, { type: 'stamina', amount: 40 }, { type: 'acceleratorMinutes', amount: 60 }, { type: 'resources', bag: { orichalcum: 600 } }] },
-  { sku: 'vip_weekly_pack', name: 'VIP Weekly Armory', category: 'vip', description: 'VIP 3+: Relic Essence, skill manuals and a Gold Key every week.', price: { kind: 'real', usd: 4.99 }, requires: { vip: 3 },
+  { sku: 'vip_weekly_pack', name: 'VIP Weekly Armory', category: 'vip', description: 'VIP 3+: Relic Essence, skill manuals and a Deep-Pulse Relay Beacon every week.', price: { kind: 'real', usd: 4.99 }, requires: { vip: 3 },
     limit: { count: 1, window: 'weekly' }, grants: [{ type: 'relicEssence', amount: 40 }, { type: 'skillManuals', amount: 15 }, { type: 'goldKeys', amount: 1 }, { type: 'crystals', amount: 300 }] },
-  { sku: 'vip_sovereign', name: 'Sovereign Coffer', category: 'vip', badge: 'VIP 8+', description: 'Whale-tier weekly: 8 Gold Keys, 200 Relic Essence, 3 days of Hydro-Accelerators, 5,000 Crystals.', price: { kind: 'real', usd: 99.99 }, requires: { vip: 8 },
+  { sku: 'vip_sovereign', name: 'Sovereign Coffer', category: 'vip', badge: 'VIP 8+', description: 'Whale-tier weekly: 8 Deep-Pulse Relay Beacons, 200 Relic Essence, 3 days of Hydro-Accelerators, 5,000 Crystals.', price: { kind: 'real', usd: 99.99 }, requires: { vip: 8 },
     limit: { count: 1, window: 'weekly' }, random: true, grants: [{ type: 'goldKeys', amount: 8 }, { type: 'relicEssence', amount: 200 }, { type: 'acceleratorMinutes', amount: 4320 }, { type: 'crystals', amount: 5000 }] },
 
   // ---- Dome skins ----

@@ -3,7 +3,7 @@ import { newGame, HOUR, DAY } from '../src/core/state';
 import * as P from '../src/core/progress';
 import { advance } from '../src/core/tick';
 import { startBuild, startTraining, sublevelBattle, totalPower, activeBounties } from '../src/core/actions';
-import { recruit } from '../src/core/heroes';
+import { relayScan } from '../src/core/heroes';
 import { LOGIN_REWARDS } from '../src/data/content';
 
 const T0 = 1_700_000_000_000;
@@ -18,7 +18,7 @@ describe('tutorial & first-session dopamine', () => {
     expect(startTraining(s, 'ironclad', 20).ok).toBe(true);
     advance(s, s.queues.train!.endAt);
     expect(sublevelBattle(s).ok).toBe(true);
-    recruit(s, 'silver');
+    relayScan(s, 'silver');
     advance(s, s.now + 1000);
     expect(s.tutorial.done).toBe(true);
     expect(s.now - T0).toBeLessThan(10 * 60_000);

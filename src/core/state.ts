@@ -46,7 +46,13 @@ export interface QueueItem {
   squad?: Squad;
 }
 
-export interface HeroState { id: string; stars: number; level: number; xp: number; signatures: number; skills: [number, number, number]; gear: Partial<Record<GearSlot, GearPiece>> }
+/**
+ * One hero. `signatures` holds the hero's own BioTags; `stars` is the Clearance Rank (0 = not recruited, 1-5 = Rank I-V)
+ * and `step` the promotions done (0-25, five sub-tiers per Rank).
+ */
+export interface HeroState { id: string; stars: number; step: number; level: number; xp: number; signatures: number; skills: [number, number, number]; gear: Partial<Record<GearSlot, GearPiece>> }
+/** Blank BioTags, by hero grade: each turns into one BioTag of any hero of that grade. */
+export interface BlankTags { rare: number; epic: number; mythic: number }
 export interface PlotState { building: BuildingId | null; level: number }
 
 export interface March {
@@ -164,7 +170,7 @@ export interface GameState {
   queues: { build: QueueItem[]; research: QueueItem | null; train: QueueItem | null; repair: QueueItem | null };
   builderDroneUntil: number;
   heroes: Record<string, HeroState>;
-  silverKeys: number; goldKeys: number; universalSignatures: number; skillManuals: number; relicEssence: number;
+  silverKeys: number; goldKeys: number; /** Retired: moved into Standard Blank BioTags on load. */ universalSignatures: number; blankTags: BlankTags; skillManuals: number; relicEssence: number;
   /** Hero XP items (100 XP each). */
   combatManuals: number;
   /** Unequipped gear pieces. */
@@ -251,8 +257,11 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     plots, research: Object.fromEntries(RESEARCH.map((r) => [r.id, 0])),
     troops: { ironclad: 40, rifleman: 30, sapper: 15, rally: 0 }, wounded: emptySquad(),
     queues: { build: [], research: null, train: null, repair: null }, builderDroneUntil: 0,
-    heroes: { rory: { id: 'rory', stars: 1, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} } },
-    silverKeys: 1, goldKeys: 0, universalSignatures: 0, skillManuals: 0, relicEssence: 0, combatManuals: 20, armory: [], pity: { silverEpic: 0, goldMythic: 0 },
+    heroes: {
+      bram: { id: 'bram', stars: 1, step: 0, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} },
+      rory: { id: 'rory', stars: 1, step: 0, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} },
+    },
+    silverKeys: 1, goldKeys: 0, universalSignatures: 0, blankTags: { rare: 0, epic: 0, mythic: 0 }, skillManuals: 0, relicEssence: 0, combatManuals: 20, armory: [], pity: { silverEpic: 0, goldMythic: 0 },
     acceleratorMinutes: 30, materials: {}, veils: { '2h': 0, '8h': 1, '24h': 0, '3d': 0, '7d': 0, '30d': 0 }, vipPoints: 0,
     thermal: { integrity: 100, gasOut: false }, breach: newBreach(),
     stats: zeroStats(),

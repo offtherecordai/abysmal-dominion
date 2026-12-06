@@ -47,7 +47,8 @@ export function subSvg(cls: TroopClass, extra = ''): string {
 }
 
 // ---------------- Hero silhouettes ----------------
-export const RARITY_COLOR: Record<Rarity, string> = { rare: '#2dd4bf', epic: '#38bdf8', mythic: '#a78bfa' };
+/** Hero grades: Standard blue, Veteran purple, Apex bright abyssal teal. */
+export const RARITY_COLOR: Record<Rarity, string> = { rare: '#4f8dff', epic: '#a78bfa', mythic: '#5eead4' };
 const HELM: Record<HeroDef['look']['helm'], string> = {
   dome: '<circle class="hp" cx="50" cy="50" r="24"/><circle class="vz" cx="50" cy="52" r="11.5"/><circle class="bolt" cx="30" cy="50" r="2"/><circle class="bolt" cx="70" cy="50" r="2"/><circle class="bolt" cx="50" cy="29" r="2"/>',
   visor: '<rect class="hp" x="27" y="25" width="46" height="48" rx="15"/><rect class="vz" x="32" y="44" width="36" height="9" rx="4.5"/><path class="ln" d="M50 26V40M36 62H64"/>',

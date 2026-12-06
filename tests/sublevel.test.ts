@@ -11,7 +11,7 @@ import { applyGrant } from '../src/core/grants';
 const T0 = Date.UTC(2026, 11, 6, 12);
 const H = 3600_000;
 function game(): GameState { return newGame(T0); }
-function hero(s: GameState, id: string, level = 1, stars = 1) { s.heroes[id] = { id, stars, level, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} }; }
+function hero(s: GameState, id: string, level = 1, stars = 1) { s.heroes[id] = { id, stars, step: (stars - 1) * 5, level, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} }; }
 /** Fight on Auto the way the battle screen does: tap each Ultimate as soon as it is charged, then send the taps. */
 function liveFight(s: GameState, g: number) {
   const b = X.battleFor(s, g, { manual: true });

@@ -1,10 +1,10 @@
 import { ops } from './ops/state';
 import { grantVeil, tierForHours } from './veil';
-import { HERO_BY_ID } from '../data/heroes';
+import { HERO_BY_ID, UNLOCK_TAGS } from '../data/heroes';
 import { TROOP_CLASSES } from '../data/troops';
 import type { Grant } from '../monetization/catalog';
 import { grantResources } from './economy';
-import { blankHero } from './heroes';
+import { blankHero, drawTags, heroTagName } from './heroes';
 import { PERMANENT, log, type GameState } from './state';
 import { addFuelCells } from './storm';
 import { exp, openGearChest } from './expstate';
@@ -20,13 +20,16 @@ export function applyGrant(state: GameState, g: Grant) {
     case 'silverKeys': state.silverKeys += g.amount; break;
     case 'goldKeys': state.goldKeys += g.amount; break;
     case 'bioSignatures':
-      if (g.heroId === 'universal') state.universalSignatures += g.amount;
-      else (state.heroes[g.heroId] ??= blankHero(g.heroId)).signatures += g.amount;
+      // 'universal' (older rewards and mail) means Standard Blank BioTags now.
+      if (g.heroId === 'universal') state.blankTags.rare += g.amount;
+      else if (HERO_BY_ID[g.heroId]) (state.heroes[g.heroId] ??= blankHero(g.heroId)).signatures += g.amount;
       break;
+    case 'blankTags': state.blankTags[g.rarity] += Math.max(0, Math.floor(g.amount)); break;
+    case 'tagDraw': { const id = drawTags(state, g.rarity, g.amount); log(state, `+${g.amount} ${heroTagName(id)}${g.amount === 1 ? '' : 's'}`); break; }
     case 'heroUnlock': {
       const h = state.heroes[g.heroId];
-      if (h && h.stars > 0) h.signatures += 25;
-      else state.heroes[g.heroId] = { ...blankHero(g.heroId), stars: 1, signatures: h?.signatures ?? 0, gear: h?.gear ?? {} };
+      if (h && h.stars > 0) h.signatures += UNLOCK_TAGS[HERO_BY_ID[g.heroId].rarity];
+      else state.heroes[g.heroId] = { ...blankHero(g.heroId), stars: 1, step: 0, signatures: h?.signatures ?? 0, gear: h?.gear ?? {} };
       log(state, `${HERO_BY_ID[g.heroId].name} joins your command!`);
       break;
     }

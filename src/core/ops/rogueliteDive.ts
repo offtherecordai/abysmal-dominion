@@ -198,7 +198,7 @@ export function enterNode(s: GameState, nodeId: string, taps: Tap[] = []): R<{ w
   run.draft = draftFor(run, node.id, node.kind);
   return { ok: true, won: true, pearls, kind: node.kind, grants };
 }
-export const FLOOR_REWARD = (floor: number): Grant[] => [{ type: 'crystals', amount: 40 * floor }, { type: 'expManuals', amount: 10 * floor }, ...(floor === FLOORS ? [{ type: 'bioSignatures', heroId: 'universal', amount: 10 } as Grant] : [])];
+export const FLOOR_REWARD = (floor: number): Grant[] => [{ type: 'crystals', amount: 40 * floor }, { type: 'expManuals', amount: 10 * floor }, ...(floor === FLOORS ? [{ type: 'blankTags', rarity: 'rare', amount: 3 } as Grant] : [])];
 
 export function pickRelic(s: GameState, id: string): R {
   const run = dive(s);
@@ -249,7 +249,7 @@ export const DIVE_SHOP: { id: string; name: string; cost: number; limit: number;
   { id: 'manuals', name: 'Sortie Manuals ×20', cost: 40, limit: 5, grants: [{ type: 'expManuals', amount: 20 }] },
   { id: 'blueprints', name: 'Gear Blueprints ×15', cost: 45, limit: 4, grants: [{ type: 'blueprints', amount: 15 }] },
   { id: 'xp', name: 'Combat Manuals ×25', cost: 35, limit: 5, grants: [{ type: 'combatManuals', amount: 25 }] },
-  { id: 'signatures', name: 'Universal Bio-Signatures ×5', cost: 90, limit: 2, grants: [{ type: 'bioSignatures', heroId: 'universal', amount: 5 }] },
+  { id: 'signatures', name: 'Standard Blank BioTags ×5', cost: 90, limit: 2, grants: [{ type: 'bioSignatures', heroId: 'universal', amount: 5 }] },
   { id: 'chest', name: 'Gear Chest (+45)', cost: 160, limit: 1, grants: [{ type: 'gearChest', level: 45 }] },
 ];
 export function buyDiveShop(s: GameState, id: string): R<{ grants: Grant[] }> {

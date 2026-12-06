@@ -27,7 +27,7 @@ export const THRESHOLDS: { at: number; grants: Grant[] }[] = [
   { at: 100_000, grants: [{ type: 'crystals', amount: 40 }, { type: 'expManuals', amount: 8 }] },
   { at: 500_000, grants: [{ type: 'crystals', amount: 80 }, { type: 'blueprints', amount: 10 }] },
   { at: 1_000_000, grants: [{ type: 'crystals', amount: 120 }, { type: 'expManuals', amount: 20 }, { type: 'silverKeys', amount: 1 }] },
-  { at: 5_000_000, grants: [{ type: 'crystals', amount: 200 }, { type: 'bioSignatures', heroId: 'universal', amount: 10 }] },
+  { at: 5_000_000, grants: [{ type: 'crystals', amount: 200 }, { type: 'blankTags', rarity: 'rare', amount: 3 }] },
   { at: 10_000_000, grants: [{ type: 'crystals', amount: 300 }, { type: 'goldKeys', amount: 1 }] },
 ];
 

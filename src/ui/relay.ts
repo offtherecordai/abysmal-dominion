@@ -1,0 +1,83 @@
+/**
+ * The Sonar Relay (hero recruitment terminal): spend Standard or Deep-Pulse Relay Beacons on scans for BioTags,
+ * Combat Manuals, Rig Plating, Blank BioTags or a rare direct recruit. Also the scan results, the published odds,
+ * and the Find BioTags sheet. Rules in core/heroes.ts (relayScan) and data/heroes.ts (SCAN_TABLE).
+ */
+import { BEACON_NAME, HERO_BY_ID, PITY, RARITY_NAME, SCAN_TABLE, UNLOCK_TAGS, type KeyType, type ScanEntry } from '../data/heroes';
+import { MATERIALS } from '../data/materials';
+import { blankName, heroTagName, isRecruited, type ScanResult } from '../core/heroes';
+import * as P from '../core/progress';
+import { fmtNum } from '../core/format';
+import type { GameState } from '../core/state';
+import { RARITY_COLOR, heroPortrait } from './art';
+import { esc } from './html';
+import { tutClass } from './common';
+import type { UiState } from './types';
+
+const entryLabel = (e: ScanEntry) => {
+  const n = e.min === e.max ? `${e.min}` : `${e.min}-${e.max}`;
+  switch (e.kind) {
+    case 'tags': return `${n} ${RARITY_NAME[e.rarity!]} hero BioTags`;
+    case 'manuals': return `${n} Combat Manuals`;
+    case 'plating': return `${n} ${MATERIALS.rigPlating.name}`;
+    case 'blank': return `${n} ${blankName(e.rarity!)}${e.max > 1 ? 's' : ''}`;
+    case 'hero': return `Direct recruit: a ${RARITY_NAME[e.rarity!]} hero`;
+  }
+};
+export function oddsTable(key: KeyType): string {
+  return `<table class="board relay-odds">${SCAN_TABLE[key].map((e) => `<tr><td>${esc(entryLabel(e))}</td><td>${e.pct}%</td></tr>`).join('')}</table>
+    <p class="meta">${key === 'silver' ? `Veteran BioTags guaranteed at least every ${PITY.silverEpic} scans.` : `An Apex hero is recruited directly by scan ${PITY.goldMythic} at the latest.`} Heroes within a grade are equally likely. A direct recruit of a hero you already command becomes their full recruit cost in BioTags.</p>`;
+}
+
+const BEACON_ICON = (key: KeyType) => `<svg class="relay-ico ${key}" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="30" r="5"/><path d="M14 20a14 14 0 0 1 20 0M9 14a21 21 0 0 1 30 0"/>${key === 'gold' ? '<path d="M4 8a28 28 0 0 1 40 0"/>' : ''}<path d="M24 35v9"/></svg>`;
+
+export function relayModal(s: GameState, ui: UiState): string {
+  const card = (key: KeyType) => {
+    const have = key === 'silver' ? s.silverKeys : s.goldKeys, p = key === 'silver' ? s.pity.silverEpic : s.pity.goldMythic, cap = key === 'silver' ? PITY.silverEpic : PITY.goldMythic;
+    return `<div class="card relay-card ${key}">${BEACON_ICON(key)}<h3>${BEACON_NAME[key]}<span class="relay-have">${have}</span></h3>
+      <p class="meta">${key === 'silver' ? 'Mostly Standard BioTags, manuals and plating; a sliver of Apex.' : 'Veteran and Apex BioTags, Blank BioTags and the best chance of a direct recruit.'}</p>
+      <div class="relay-pity"><i style="width:${Math.min(100, (p / cap) * 100)}%"></i><small>${key === 'silver' ? 'Veteran guarantee' : 'Apex recruit guarantee'} · ${p}/${cap}</small></div>
+      <div class="row-flex mt"><button class="btn big${key === 'gold' ? ' glow' : ''}${key === 'silver' ? tutClass(ui, s, 'recruit-silver') : ''}" data-act="recruit" data-v="${key}" data-n="1" ${have ? '' : 'disabled'}>Scan ×1</button>
+        <button class="btn big${key === 'gold' ? ' glow' : ''}" data-act="recruit" data-v="${key}" data-n="10" ${have >= 10 ? '' : 'disabled'}>Scan ×10</button>
+        ${key === 'silver' && P.beaconFreeReady(s) ? '<button class="btn glow big" data-act="beaconfree">Free daily Beacon</button>' : ''}
+        ${key === 'gold' ? '<button class="btn ghost big" data-act="gotostore" data-v="heroes">Get Beacons</button>' : ''}</div>
+      <details class="relay-details"><summary>Published odds</summary>${oddsTable(key)}</details></div>`;
+  };
+  return `<div class="beacon relay"><h2>📡 Sonar Relay</h2><p class="sub">Ping the trench with Relay Beacons to pick up BioTags. Collect a hero's BioTags to recruit them in the Roster.</p>
+    <div class="recruit-row">${card('silver')}${card('gold')}</div></div>`;
+}
+
+/** The scan results pop-up: one tile per scan. */
+export function scanResultsModal(s: GameState, key: KeyType, results: ScanResult[]): string {
+  const tile = (r: ScanResult) => {
+    const col = r.rarity ? RARITY_COLOR[r.rarity] : '#4f8dff';
+    if ((r.kind === 'tags' || r.kind === 'hero') && r.heroId) {
+      const h = HERO_BY_ID[r.heroId], st = s.heroes[r.heroId], need = UNLOCK_TAGS[h.rarity];
+      const line = r.kind === 'hero' && !r.converted ? '<b class="rr-new">RECRUITED!</b>' : `+${r.amount} ${esc(heroTagName(r.heroId))}${r.amount === 1 ? '' : 's'}`;
+      const prog = isRecruited(st) ? `<small>${fmtNum(st!.signatures)} BioTags banked</small>` : `<small>${fmtNum(st?.signatures ?? 0)} / ${need} to recruit</small>`;
+      return `<div class="rr rar-${h.rarity}${r.kind === 'hero' ? ' contact' : ''}" style="--rc:${col}">${heroPortrait(h.id, 'rr-img')}<b>${esc(h.name.split(' ').slice(-1)[0])}</b><span>${RARITY_NAME[h.rarity].toUpperCase()}${r.pity ? ' · GUARANTEE' : ''}</span><span class="meta">${line}</span>${prog}</div>`;
+    }
+    const text = r.kind === 'manuals' ? `${r.amount} Combat Manuals` : r.kind === 'plating' ? `${r.amount} ${MATERIALS.rigPlating.name}` : `${r.amount} ${blankName(r.rarity!)}${r.amount === 1 ? '' : 's'}`;
+    const ico = r.kind === 'manuals' ? '📘' : r.kind === 'plating' ? MATERIALS.rigPlating.icon : '<i class="bt-chip" aria-hidden="true"></i>';
+    return `<div class="rr item${r.rarity ? ` rar-${r.rarity}` : ''}" style="--rc:${col}"><span class="rr-ico">${ico}</span><span class="meta">${text}</span></div>`;
+  };
+  const left = key === 'silver' ? s.silverKeys : s.goldKeys;
+  return `<h2>Relay contacts</h2><div class="recruit-results">${results.map(tile).join('')}</div>
+    <div class="row-flex mt">${left ? `<button class="btn" data-act="recruit" data-v="${key}" data-n="1">Scan again · ${left} left</button>` : ''}<button class="btn ghost" data-act="tab" data-v="heroes">Open the Roster</button></div>`;
+}
+
+/** Where a hero's BioTags come from, with a button to each. */
+export function findTagsModal(s: GameState, heroId: string): string {
+  const h = HERO_BY_ID[heroId];
+  if (!h) return '';
+  const st = s.heroes[heroId], need = UNLOCK_TAGS[h.rarity];
+  const src = (go: string, title: string, text: string) => `<button class="ft-src" data-act="findgo" data-v="${go}"><b>${title}</b><small>${text}</small><span aria-hidden="true">›</span></button>`;
+  return `<h2>Find ${esc(heroTagName(heroId))}s</h2>
+    <p class="sub">${isRecruited(st) ? `Promote ${esc(h.name)} with more BioTags.` : `${fmtNum(st?.signatures ?? 0)} of ${need} to recruit this ${RARITY_NAME[h.rarity]} hero.`}</p>
+    <div class="ft-list">
+      ${src('sublevel', 'Sub-Level Push milestones', 'Boss and guardian stages, Depth Milestones and Trench Ops chests drop 1-3 BioTags.')}
+      ${src('hunt', 'Sea Monster hunts', 'Every hunt and Kraken rally brings back BioTags of a random hero.')}
+      ${src('relay', 'Sonar Relay', `Scan with Relay Beacons. ${s.silverKeys + s.goldKeys} Beacon${s.silverKeys + s.goldKeys === 1 ? '' : 's'} ready.`)}
+    </div>
+    <p class="meta mt">${blankName(h.rarity)}s turn into ${esc(heroTagName(heroId))}s one for one: you hold ${s.blankTags[h.rarity]}.</p>`;
+}

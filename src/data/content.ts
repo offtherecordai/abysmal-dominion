@@ -14,7 +14,7 @@ export function sublevelStage(n: number): SublevelStage {
   const enemy: Squad = { ironclad: Math.round(p * 0.4), rifleman: Math.round(p * 0.35), sapper: Math.round(p * 0.25), rally: 0 };
   const tier = Math.min(5, 1 + Math.floor(n / 12));
   const firstClear: Grant[] = boss
-    ? [{ type: 'crystals', amount: 60 + n * 4 }, { type: n % 10 === 0 ? 'goldKeys' : 'silverKeys', amount: 1 }, { type: 'bioSignatures', heroId: 'universal', amount: 3 + Math.floor(n / 10) }]
+    ? [{ type: 'crystals', amount: 60 + n * 4 }, { type: n % 10 === 0 ? 'goldKeys' : 'silverKeys', amount: 1 }, { type: 'tagDraw', rarity: 'rare', amount: 3 }]
     : [{ type: 'resources', bag: { obsidian: 300 * n, ventgas: 240 * n } }, { type: 'acceleratorMinutes', amount: 5 }];
   return {
     stage: n, boss,
@@ -49,7 +49,7 @@ export const SEA_MONSTERS: SeaMonsterDef[] = [
   { id: 'lev6', name: 'Trench Hydra', kind: 'monster', level: 6, enemy: { ironclad: 200, rifleman: 160, sapper: 150, rally: 0 }, tier: 2, stamina: 12, rally: false,
     reward: [{ type: 'resources', bag: { obsidian: 8000, ventgas: 8000, orichalcum: 600 } }, { type: 'skillManuals', amount: 3 }, { type: 'relicEssence', amount: 8 }], sprite: 'beast_leviathan' },
   { id: 'sentinel', name: 'Abyssal Sentinel', kind: 'guardian', level: 8, enemy: { ironclad: 600, rifleman: 420, sapper: 300, rally: 0 }, tier: 2, stamina: 15, rally: true,
-    reward: [{ type: 'relicEssence', amount: 20 }, { type: 'bioSignatures', heroId: 'universal', amount: 8 }, { type: 'silverKeys', amount: 2 }], sprite: 'guardian_sentinel' },
+    reward: [{ type: 'relicEssence', amount: 20 }, { type: 'blankTags', rarity: 'rare', amount: 3 }, { type: 'silverKeys', amount: 2 }], sprite: 'guardian_sentinel' },
   { id: 'colossus', name: 'Trench Colossus', kind: 'guardian', level: 12, enemy: { ironclad: 1600, rifleman: 1200, sapper: 1000, rally: 0 }, tier: 3, stamina: 15, rally: true,
     reward: [{ type: 'relicEssence', amount: 60 }, { type: 'goldKeys', amount: 1 }, { type: 'skillManuals', amount: 10 }], sprite: 'guardian_colossus' },
   // ---- Storm bosses: on the Trench Map only while the Abyssal Pressure Storm is overhead ----
@@ -66,7 +66,7 @@ export const SEA_MONSTERS: SeaMonsterDef[] = [
     storm: { title: 'Amorphous Devourer', ability: 'Engulf', note: 'Swallows a submarine whole and dissolves it slowly: your fleet fights at -12% hull strength.', debuff: { hpPct: -12 },
       lore: 'A drifting, half-clear mass of cyan and violet digestive pools. Melted brass and whole wrecks hang inside it, still coming apart.' } },
   { id: 'carrion', name: 'The Carrion-Crab', kind: 'guardian', level: 10, enemy: { ironclad: 1100, rifleman: 380, sapper: 320, rally: 0 }, tier: 2, stamina: 15, rally: true,
-    reward: [{ type: 'relicEssence', amount: 35 }, { type: 'bioSignatures', heroId: 'universal', amount: 10 }, { type: 'combatManuals', amount: 30 }, { type: 'fuelCells', amount: 1 }], sprite: 'boss_carrion_crab',
+    reward: [{ type: 'relicEssence', amount: 35 }, { type: 'blankTags', rarity: 'epic', amount: 2 }, { type: 'combatManuals', amount: 30 }, { type: 'fuelCells', amount: 1 }], sprite: 'boss_carrion_crab',
     storm: { title: 'Salvaged Monstrosity', ability: 'Sever', note: 'Armored tank. Its blades shear weapon mounts off submarines: your fleet fights at -15% attack.', debuff: { attackPct: -15 },
       lore: 'Its shell is a scrapyard of crushed mini-sub hulls and armor plate, and the barbed tentacles beneath end in salvaged blades.' } },
   { id: 'synapse', name: 'The Chained Synapse', kind: 'guardian', level: 13, enemy: { ironclad: 1500, rifleman: 1300, sapper: 1100, rally: 0 }, tier: 3, stamina: 15, rally: true,
@@ -120,7 +120,7 @@ export const CHAPTERS: ChapterDef[] = [
     q('c1b', 'Upgrade the Thermal Exchanger to Lv 2', { kind: 'building', building: 'exchanger', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
     q('c1c', 'Commission 40 submarines', { kind: 'stat', stat: 'troopsTrained', count: 40 }, [{ type: 'resources', bag: { rations: 1500 } }]),
     q('c1d', 'Clear Sub-Level stage 2', { kind: 'stage', stage: 2 }, [{ type: 'silverKeys', amount: 1 }]),
-    q('c1e', 'Recruit a hero', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'crystals', amount: 50 }]),
+    q('c1e', 'Scan the Sonar Relay', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'crystals', amount: 50 }]),
   ] },
   { n: 2, lore: 'Feral things stir in the trench, drawn by the glow. The dome must hold.', title: 'Holding the Line', chest: [{ type: 'crystals', amount: 300 }, { type: 'goldKeys', amount: 1 }, { type: 'acceleratorMinutes', amount: 120 }], quests: [
     q('c2a', 'Upgrade the Magma Core to Lv 5', { kind: 'magmacore', level: 5 }, [{ type: 'acceleratorMinutes', amount: 60 }]),
@@ -133,7 +133,7 @@ export const CHAPTERS: ChapterDef[] = [
     q('c3a', 'Reach Dome Tier 2 (Magma Core Lv 6)', { kind: 'magmacore', level: 6 }, [{ type: 'acceleratorMinutes', amount: 120 }]),
     q('c3b', 'Build the Research Archive', { kind: 'building', building: 'archive', level: 1 }, [{ type: 'resources', bag: { orichalcum: 600 } }]),
     q('c3c', 'Complete 3 Trench Engineering projects', { kind: 'stat', stat: 'researchCompleted', count: 3 }, [{ type: 'skillManuals', amount: 5 }]),
-    q('c3d', 'Ascend any hero to 2★', { kind: 'heroStars', stars: 2 }, [{ type: 'bioSignatures', heroId: 'universal', amount: 10 }]),
+    q('c3d', 'Promote any hero to Rank II', { kind: 'heroStars', stars: 2 }, [{ type: 'blankTags', rarity: 'rare', amount: 3 }]),
     q('c3e', 'Win 2 Crucible battles', { kind: 'stat', stat: 'crucibleWins', count: 2 }, [{ type: 'crystals', amount: 100 }]),
     q('c3f', 'Join a Trench Kraken rally', { kind: 'stat', stat: 'rallies', count: 1 }, [{ type: 'relicEssence', amount: 10 }]),
   ] },
@@ -158,7 +158,7 @@ export const CHAPTERS: ChapterDef[] = [
   { n: 7, lore: 'Mirror arrays drink the vent-light and pour it back as gold. The citadel takes shape.', title: 'The Spire Rises', chest: [{ type: 'crystals', amount: 1500 }, { type: 'goldKeys', amount: 4 }, { type: 'relicEssence', amount: 80 }], quests: [
     q('c7a', 'Upgrade the Magma Core to Lv 16 (Dome Tier 4)', { kind: 'magmacore', level: 16 }, [{ type: 'acceleratorMinutes', amount: 960 }]),
     q('c7b', 'Build the Thermal Mirror Array', { kind: 'building', building: 'mirror', level: 1 }, [{ type: 'resources', bag: { orichalcum: 4000 } }]),
-    q('c7c', 'Ascend any hero to 4★', { kind: 'heroStars', stars: 4 }, [{ type: 'bioSignatures', heroId: 'universal', amount: 40 }]),
+    q('c7c', 'Promote any hero to Rank IV', { kind: 'heroStars', stars: 4 }, [{ type: 'blankTags', rarity: 'epic', amount: 3 }]),
     q('c7d', 'Clear Sub-Level stage 40', { kind: 'stage', stage: 40 }, [{ type: 'goldKeys', amount: 2 }]),
   ] },
   { n: 8, lore: 'Every legion in the trench answers to steel and numbers. Yours must answer to both.', title: 'Iron Tide', chest: [{ type: 'crystals', amount: 1800 }, { type: 'goldKeys', amount: 4 }], quests: [
@@ -193,7 +193,7 @@ export const DAILY_QUESTS: DailyDef[] = [
   { id: 'd_train', text: 'Commission 50 submarines', stat: 'troopsTrained', count: 50, points: 20 },
   { id: 'd_monster', text: 'Defeat 2 Leviathans', stat: 'monstersKilled', count: 2, points: 20 },
   { id: 'd_stamina', text: 'Spend 40 Searchlight Charge', stat: 'staminaSpent', count: 40, points: 20 },
-  { id: 'd_recruit', text: 'Recruit 1 hero', stat: 'recruits', count: 1, points: 10 },
+  { id: 'd_recruit', text: 'Run 1 Sonar Relay scan', stat: 'recruits', count: 1, points: 10 },
   { id: 'd_bounty', text: 'Complete 1 bounty', stat: 'bountiesDone', count: 1, points: 10 },
   { id: 'd_help', text: 'Request Covenant Help', stat: 'helpsRequested', count: 1, points: 10 },
   { id: 'd_raid', text: 'Win 1 raid', stat: 'raidsWon', count: 1, points: 10 },
@@ -210,7 +210,7 @@ export const DAILY_MILESTONES: { points: number; reward: Grant[] }[] = [
 export type EventId = 'trench_kill' | 'mobilization' | 'throne_clash';
 export interface ServerEventDef { id: EventId; name: string; blurb: string; periodHours: number; durationHours: number; offsetHours: number; scoring: string; tiers: { points: number; reward: Grant[] }[] }
 export const SERVER_EVENTS: ServerEventDef[] = [
-  { id: 'trench_kill', name: 'Trench Kill Event', blurb: 'Slay Leviathans, Trench Krakens, bounties and rival fleets. Top killers earn Gold Keys.', periodHours: 72, durationHours: 48, offsetHours: 0,
+  { id: 'trench_kill', name: 'Trench Kill Event', blurb: 'Slay Leviathans, Trench Krakens, bounties and rival fleets. Top killers earn Deep-Pulse Relay Beacons.', periodHours: 72, durationHours: 48, offsetHours: 0,
     scoring: '10 pts per Leviathan/Kraken/bounty · 1 pt per enemy sub sunk',
     tiers: [{ points: 50, reward: [{ type: 'acceleratorMinutes', amount: 60 }] }, { points: 200, reward: [{ type: 'silverKeys', amount: 3 }] }, { points: 600, reward: [{ type: 'goldKeys', amount: 1 }] }, { points: 1500, reward: [{ type: 'goldKeys', amount: 2 }, { type: 'crystals', amount: 300 }] }] },
   { id: 'mobilization', name: 'Covenant Mobilization', blurb: 'Every build, research and training batch scores for Brass Tide.', periodHours: 168, durationHours: 96, offsetHours: 0,

@@ -148,7 +148,7 @@ export const TUTORIAL: TutorialStep[] = [
   { text: 'Quest complete! Open Quests and claim your reward.', short: 'Claim your first quest reward', tab: 'quests', target: 'quest-c1a', done: (s) => s.quests.claimed.includes('c1a') },
   { text: 'Train Hullguards, Spearheads or Divers in the Submarine Drydock to defend the dome.', short: 'Train troops', tab: 'barracks', target: 'train', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
   { text: 'Launch your first Sub-Level Push battle.', short: 'Win your first Sub-Level battle', tab: 'sublevel', target: 'exp-fight', done: (s) => s.sublevel.stage >= 1 },
-  { text: 'Use your free Silver Relic Key to recruit a hero.', short: 'Recruit a hero with your Silver Key', tab: 'heroes', target: 'recruit-silver', done: (s) => s.stats.recruits >= 1 },
+  { text: 'Use your free Standard Relay Beacon to scan the Sonar Relay for BioTags.', short: 'Scan the Sonar Relay', tab: 'heroes', target: 'recruit-silver', done: (s) => s.stats.recruits >= 1 },
 ];
 /** Paid once when the last step is done: enough ALLOY to forge a first piece of hero gear, plus a little to spend. */
 export const TUTORIAL_REWARD: Grant[] = [{ type: 'crystals', amount: 100 }, { type: 'resources', bag: { orichalcum: 200 } }, { type: 'acceleratorMinutes', amount: 15 }];

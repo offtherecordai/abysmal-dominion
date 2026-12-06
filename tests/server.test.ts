@@ -196,7 +196,7 @@ describe('client sync engine against the server module', () => {
     expect(statuses).toContain('online');
   });
 
-  it('takes random outcomes (recruits) from the server', async () => {
+  it('takes random outcomes (Sonar Relay scans) from the server', async () => {
     const nk = new FakeNakama(); setupLeaderboards(nk, logger);
     let state = newGame(T0);
     const sync = new SyncEngine(wire(nk, () => T0), { getState: () => state, setState: (s) => { state = s; }, onStatus: () => {} });
@@ -206,7 +206,7 @@ describe('client sync engine against the server module', () => {
     const r = await sync.authoritative({ t: 'recruit', a: ['silver', 1] });
     if (keys > 0) {
       expect(r.ok).toBe(true);
-      expect(r.recruits).toHaveLength(1);
+      expect(r.scans).toHaveLength(1);
       expect(state.silverKeys).toBe(keys - 1);
     } else expect(r.ok).toBe(false);
   });

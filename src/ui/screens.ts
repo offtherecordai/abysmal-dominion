@@ -2,7 +2,7 @@
 import { stormCard } from './stormui';
 import { linkCoords } from './coords';
 import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS } from '../data/content';
-import { KEY_ODDS, PITY } from '../data/heroes';
+import { relayModal } from './relay';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, squadSize } from '../data/troops';
 import * as A from '../core/actions';
@@ -104,17 +104,7 @@ export function heroesView(s: GameState, ui: UiState): string {
 }
 
 /** Sonar Beacon drawer: the Relic Key recruitment that used to sit on top of the hero screen. */
-export function beaconModal(s: GameState, ui: UiState) {
-  const odds = (k: 'silver' | 'gold') => `${Math.round(KEY_ODDS[k].rare * 1000) / 10}% Rare · ${Math.round(KEY_ODDS[k].epic * 1000) / 10}% Epic · ${Math.round(KEY_ODDS[k].mythic * 1000) / 10}% Mythic`;
-  return `<div class="beacon"><h2>📡 Sonar Beacon</h2><p class="sub">Ping the abyss with Relic Keys to recruit new commanders. Published odds and pity below.</p>
-    <div class="recruit-row">
-      <div class="card key silver"><h3>Silver Relic Key · ${s.silverKeys}</h3><div class="meta">${odds('silver')}</div><div class="meta">Epic guaranteed every ${PITY.silverEpic} · ${s.pity.silverEpic}/${PITY.silverEpic}</div>
-        <div class="row-flex mt"><button class="btn big${tutClass(ui, s, 'recruit-silver')}" data-act="recruit" data-v="silver" data-n="1" ${s.silverKeys ? '' : 'disabled'}>Recruit ×1</button><button class="btn big" data-act="recruit" data-v="silver" data-n="10" ${s.silverKeys >= 10 ? '' : 'disabled'}>×10</button>
-        ${P.beaconFreeReady(s) ? '<button class="btn glow big" data-act="beaconfree">Free daily key</button>' : ''}</div></div>
-      <div class="card key gold"><h3>Gold Relic Key · ${s.goldKeys}</h3><div class="meta">${odds('gold')}</div><div class="meta">Mythic guaranteed by pull ${PITY.goldMythic} · ${s.pity.goldMythic}/${PITY.goldMythic}</div>
-        <div class="row-flex mt"><button class="btn glow big" data-act="recruit" data-v="gold" data-n="1" ${s.goldKeys ? '' : 'disabled'}>Recruit ×1</button><button class="btn glow big" data-act="recruit" data-v="gold" data-n="10" ${s.goldKeys >= 10 ? '' : 'disabled'}>×10</button>
-        <button class="btn ghost big" data-act="gotostore" data-v="heroes">Get keys</button></div></div></div></div>`;
-}
+export const beaconModal = (s: GameState, ui: UiState) => relayModal(s, ui);
 
 // ---------------- Covenant & leaderboards ----------------
 /** Leaderboards and the Crucible: two cards, shown under the Covenant hub's Rankings and Crucible tabs. */

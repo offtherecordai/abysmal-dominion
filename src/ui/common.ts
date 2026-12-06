@@ -2,7 +2,8 @@
 import { BADGE_BY_ID } from '../data/cosmetics';
 import { MATERIALS } from '../data/materials';
 import { SKIN_BY_ID } from '../data/dome';
-import { GEAR_DEFS, GEAR_TIERS, gearTier, HERO_BY_ID } from '../data/heroes';
+import { BEACON_NAME, GEAR_DEFS, GEAR_TIERS, gearTier, HERO_BY_ID, RARITY_NAME } from '../data/heroes';
+import { heroTagName } from '../core/heroes';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import * as A from '../core/actions';
 import { fmtNum, fmtTime } from '../core/format';
@@ -21,10 +22,12 @@ export const grantLabel = (g: Grant): string => {
     case 'batteryCells': return `🔋 ${g.amount} Small Battery Cell${g.amount > 1 ? 's' : ''}`;
     case 'resources': return RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`).join(' · ');
     case 'acceleratorMinutes': return `${fmtTime(g.amount * 60)} Hydro-Accelerators`;
-    case 'silverKeys': return `${g.amount} Silver Key${g.amount > 1 ? 's' : ''}`;
-    case 'goldKeys': return `${g.amount} Gold Key${g.amount > 1 ? 's' : ''}`;
-    case 'bioSignatures': return `${g.amount} ${g.heroId === 'universal' ? 'universal' : HERO_BY_ID[g.heroId].name.split(' ')[0]} Bio-Signatures`;
-    case 'heroUnlock': return `${HERO_BY_ID[g.heroId].rarity.toUpperCase()} hero ${HERO_BY_ID[g.heroId].name}`;
+    case 'silverKeys': return `${g.amount} ${BEACON_NAME.silver}${g.amount > 1 ? 's' : ''}`;
+    case 'goldKeys': return `${g.amount} ${BEACON_NAME.gold}${g.amount > 1 ? 's' : ''}`;
+    case 'bioSignatures': return g.heroId === 'universal' ? `${g.amount} Standard Blank BioTag${g.amount === 1 ? '' : 's'}` : `${g.amount} ${heroTagName(g.heroId)}${g.amount === 1 ? '' : 's'}`;
+    case 'blankTags': return `${g.amount} ${RARITY_NAME[g.rarity]} Blank BioTag${g.amount === 1 ? '' : 's'}`;
+    case 'tagDraw': return `${g.amount} ${RARITY_NAME[g.rarity]} BioTag${g.amount === 1 ? '' : 's'}`;
+    case 'heroUnlock': return `${RARITY_NAME[HERO_BY_ID[g.heroId].rarity].toUpperCase()} hero ${HERO_BY_ID[g.heroId].name}`;
     case 'gear': return `${GEAR_TIERS[gearTier(g.level) - 1].name} ${GEAR_DEFS[g.slot].label} +${g.level}${g.stars ? ` ${g.stars}★` : ''}`;
     case 'stamina': return `${g.amount} Searchlight Charge`;
     case 'skillManuals': return `${g.amount} skill manuals`;
@@ -56,6 +59,7 @@ export function grantTier(g: Grant): TileTier {
     case 'frame': return 'legendary';
     case 'pearls': return 'epic';
     case 'heroUnlock': case 'goldKeys': case 'depthPass': case 'skin': case 'seasonPass': case 'builderDrone': case 'monthlyCard': return 'legendary';
+    case 'blankTags': case 'tagDraw': return g.rarity === 'mythic' ? 'legendary' : g.rarity === 'epic' ? 'epic' : 'rare';
     case 'crystals': case 'bioSignatures': case 'gear': case 'gearChest': case 'blueprints': case 'relicEssence': return 'epic';
     case 'skillManuals': case 'combatManuals': case 'expManuals': case 'material': case 'silverKeys': case 'fuelCells': case 'acceleratorMinutes': return 'rare';
     default: return 'common';

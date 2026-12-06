@@ -10,7 +10,7 @@ import { RESEARCH, RESEARCH_BY_ID } from '../data/research';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
 import { buildingCost, scaled } from './economy';
 import { fullSquad } from '../data/troops';
-import { GEAR_MAX_LEVEL, GEAR_SLOTS, HERO_BY_ID, LEGACY_GEAR_SLOT, RETIRED_HEROES, STARTER_HERO, type GearPiece, type GearSlot } from '../data/heroes';
+import { GEAR_MAX_LEVEL, GEAR_SLOTS, HERO_BY_ID, LEGACY_GEAR_SLOT, RETIRED_HEROES, STARTER_HERO, rankOf, MAX_STEP, type GearPiece, type GearSlot } from '../data/heroes';
 
 const KEY = 'abysmal-dominion.save';
 
@@ -72,7 +72,9 @@ export function migrateHeroes(s: GameState): GameState {
     const id = HERO_BY_ID[oldId] ? oldId : RETIRED_HEROES[oldId];
     if (!id || !HERO_BY_ID[id]) continue;
     const sk = (h.skills ?? []) as number[];
-    const moved: HeroState = { ...h, id, xp: h.xp ?? 0, skills: [sk[0] ?? 1, sk[1] ?? 1, sk[2] ?? 1], gear: migrateGear(h.gear as Record<string, unknown>) };
+    // Clearance Ranks: a save from the star system keeps its rank (N stars = Rank N at sub-tier 0).
+    const step = Number.isInteger(h.step) ? Math.max(0, Math.min(MAX_STEP, h.step)) : Math.max(0, ((h.stars ?? 0) - 1) * 5);
+    const moved: HeroState = { ...h, id, step, stars: (h.stars ?? 0) > 0 ? rankOf(step) : 0, xp: h.xp ?? 0, skills: [sk[0] ?? 1, sk[1] ?? 1, sk[2] ?? 1], gear: migrateGear(h.gear as Record<string, unknown>) };
     heroes[id] = heroes[id] ? mergeHero(heroes[id], moved, id) : moved;
   }
   if (!Object.values(heroes).some((h) => h.stars > 0)) heroes[STARTER_HERO] = { ...newGame(s.createdAt).heroes[STARTER_HERO], ...heroes[STARTER_HERO], stars: 1 };
@@ -210,6 +212,8 @@ export function migrateFleet(s: GameState, fresh: boolean): GameState {
     ops: normalizeOps(s.ops),
     systems: normalizeSystems(s.systems),
     materials: normalizeMaterials(s.materials),
+    blankTags: normalizeBlanks(s.blankTags, s.universalSignatures),
+    universalSignatures: 0,
   };
   if (fresh) {
     out.combatManuals = (s.combatManuals ?? 0) + 60;
@@ -283,6 +287,12 @@ export function save(store: SaveStore | null, state: GameState, key = KEY) {
 export function wipe(store: SaveStore | null) { try { store?.remove(KEY); } catch { /* ignore */ } }
 
 /** Only known material ids with whole, non-negative counts. */
+/** Blank BioTags; BioTags usable on anyone (the old system) become Standard Blank BioTags. */
+function normalizeBlanks(raw: unknown, universal: unknown): GameState['blankTags'] {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+  return { rare: n(o.rare) + n(universal), epic: n(o.epic), mythic: n(o.mythic) };
+}
 function normalizeMaterials(raw: unknown): GameState['materials'] {
   const out: GameState['materials'] = {};
   if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (isMaterial(k) && typeof v === 'number' && v > 0) out[k] = Math.floor(v);

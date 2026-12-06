@@ -56,7 +56,7 @@ function cycle(s: GameState, du: DirectiveUi, online: boolean): string {
   const indiv = online ? rows(du.board?.cycle ?? [], du.board ? 'Nobody has scored this Directive yet.' : 'Loading…') : `<p class="meta">You stand #${solo} of ${Dr.RIVALS + 1} commanders${s.covenant?.tag ? ` · your Covenant #${off!.cov}` : ''}.</p>`;
   const covs = online ? rows((du.board?.covenants ?? []).map((r) => ({ rank: r.rank, name: `[${r.tag || '???'}]`, score: r.total, you: r.you })), 'No Covenant has scored yet.') : '';
   return `<div class="fe-card"><div class="row"><b>5-day total · ${fmtNum(total)}</b><span class="fe-eta" data-until="${Dr.cycleEndsAt(s)}">${fmtTime((Dr.cycleEndsAt(s) - s.now) / 1000)}</span></div>
-      <p class="meta">Top finishers earn Mythic Bio-Signatures and Abyssal Pearls; the top ten wear the Directive Vanguard frame.</p></div>
+      <p class="meta">Top finishers earn Apex BioTags and Abyssal Pearls; the top ten wear the Directive Vanguard frame.</p></div>
     <h3 class="fe-h">Individual</h3>${indiv}${online ? `<h3 class="fe-h">Covenant</h3>${covs}` : ''}
     <h3 class="fe-h">End-of-Directive rewards</h3>
     <div class="dr-pay"><b>#1</b>${rewardTiles(Dr.cyclePayout(c, 1, 1))}</div><div class="dr-pay"><b>#4-10</b>${rewardTiles(Dr.cyclePayout(c, 5, 1))}</div><div class="dr-pay"><b>#11-100</b>${rewardTiles(Dr.cyclePayout(c, 50, 1))}</div>

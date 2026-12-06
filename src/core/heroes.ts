@@ -1,6 +1,7 @@
 import {
-  DUPLICATE_SIGNATURES, GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, MANUAL_XP, MASTERY_PCT_PER_STAR, HEROES, HERO_BY_ID, KEY_ODDS, MAX_SKILL_LEVEL, MAX_STARS,
-  PITY, SIGNATURES_TO_STAR, SKILL_MANUAL_COST, heroXpNeed, type GearPiece, type GearSlot, type GearStatKey, type HeroDef, type KeyType, type Rarity, type SkillKind,
+  GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, MANUAL_XP, MASTERY_PCT_PER_STAR, HEROES, HERO_BY_ID, MAX_SKILL_LEVEL, MAX_STEP, PITY, PITY_GOLD, PITY_SILVER,
+  RANK_NAMES, RARITY_NAME, SCAN_TABLE, SKILL_MANUAL_COST, STEP_SORTIE_PCT, STEP_STAT_PCT, TIERS_PER_RANK, TIER_TAG_COST, UNLOCK_TAGS, heroXpNeed, rankOf,
+  type GearPiece, type GearSlot, type GearStatKey, type HeroDef, type KeyType, type Rarity, type ScanEntry, type ScanKind, type SkillKind,
 } from '../data/heroes';
 import type { FullResourceBag } from '../data/resources';
 import { canAfford, spend } from './economy';
@@ -8,53 +9,108 @@ import { nextRandom } from './rng';
 import { log, uid, type GameState, type HeroState } from './state';
 
 export const isRecruited = (h: HeroState | undefined): boolean => !!h && h.stars > 0;
-export const blankHero = (id: string): HeroState => ({ id, stars: 0, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} });
+export const blankHero = (id: string): HeroState => ({ id, stars: 0, step: 0, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} });
+const heroOf = (s: GameState, id: string) => (s.heroes[id] ??= blankHero(id));
 
-export interface RecruitResult { hero: HeroDef; rarity: Rarity; duplicate: boolean; signatures: number; pity: boolean }
+// ---------------- Recruiting with BioTags ----------------
+export const unlockCost = (id: string) => UNLOCK_TAGS[HERO_BY_ID[id]?.rarity ?? 'rare'];
+export const canRecruit = (s: GameState, id: string) => !!HERO_BY_ID[id] && !isRecruited(s.heroes[id]) && (s.heroes[id]?.signatures ?? 0) >= unlockCost(id);
+/** Recruit a hero at Rank I with their own BioTags (10 Standard, 20 Veteran, 40 Apex). */
+export function recruitHero(s: GameState, id: string): { ok: true } | { ok: false; reason: string } {
+  const def = HERO_BY_ID[id];
+  if (!def) return { ok: false, reason: 'Unknown hero' };
+  if (isRecruited(s.heroes[id])) return { ok: false, reason: 'Already in your command' };
+  const h = heroOf(s, id), need = unlockCost(id);
+  if (h.signatures < need) return { ok: false, reason: `Needs ${need} ${heroTagName(id)}s` };
+  h.signatures -= need; h.stars = 1; h.step = 0;
+  log(s, `${def.rarity === 'mythic' ? '✦ APEX ✦ ' : ''}${def.name} joins your command!`);
+  return { ok: true };
+}
+/** "Krag BioTag": the hero's surname (the last word of the name). */
+export const heroTagName = (id: string) => `${HERO_BY_ID[id]?.name.split(' ').slice(-1)[0] ?? 'Hero'} BioTag`;
+export const blankName = (r: Rarity) => `${RARITY_NAME[r]} Blank BioTag`;
 
-export function recruit(state: GameState, key: KeyType): RecruitResult | null {
-  if (key === 'silver' ? state.silverKeys <= 0 : state.goldKeys <= 0) return null;
-  if (key === 'silver') state.silverKeys--; else state.goldKeys--;
-  let rarity: Rarity;
-  let pity = false;
-  const r = nextRandom(state), odds = KEY_ODDS[key];
-  rarity = r < odds.mythic ? 'mythic' : r < odds.mythic + odds.epic ? 'epic' : 'rare';
+/** Turn `n` Blank BioTags of the hero's grade into that hero's BioTags, one for one. */
+export function convertBlanks(s: GameState, id: string, n: number): { ok: true } | { ok: false; reason: string } {
+  const def = HERO_BY_ID[id];
+  if (!def) return { ok: false, reason: 'Unknown hero' };
+  const k = Math.floor(n);
+  if (!(k > 0)) return { ok: false, reason: 'Pick how many' };
+  if (s.blankTags[def.rarity] < k) return { ok: false, reason: `Not enough ${blankName(def.rarity)}s` };
+  s.blankTags[def.rarity] -= k;
+  heroOf(s, id).signatures += k;
+  return { ok: true };
+}
+
+// ---------------- Clearance Rank promotion ----------------
+/** BioTags for the next sub-tier, or null at Rank V tier 5. */
+export const promoteCost = (h: HeroState): number | null => (h.step >= MAX_STEP ? null : TIER_TAG_COST[Math.floor(h.step / TIERS_PER_RANK)]);
+/** Sub-tiers filled within the current Rank (0-5; 5 only at the very top). */
+export const tierInRank = (h: HeroState) => (h.step >= MAX_STEP ? TIERS_PER_RANK : h.step % TIERS_PER_RANK);
+export const rankLabel = (h: HeroState) => `Rank ${RANK_NAMES[rankOf(h.step) - 1]}`;
+/** The next promotion completes a Rank (and so strengthens the hero's skills). */
+export const promotesRank = (h: HeroState) => h.step < MAX_STEP - TIERS_PER_RANK && (h.step + 1) % TIERS_PER_RANK === 0;
+export function promote(s: GameState, id: string): { ok: true; rankUp: boolean } | { ok: false; reason: string } {
+  const h = s.heroes[id];
+  if (!h || !isRecruited(h)) return { ok: false, reason: 'Recruit that hero first' };
+  const cost = promoteCost(h);
+  if (cost == null) return { ok: false, reason: 'Rank V is complete' };
+  if (h.signatures < cost) return { ok: false, reason: `Needs ${cost} ${heroTagName(id)}s` };
+  const before = rankOf(h.step);
+  h.signatures -= cost; h.step++; h.stars = rankOf(h.step);
+  const rankUp = h.stars > before;
+  if (rankUp) log(s, `${HERO_BY_ID[id].name} reaches Clearance ${rankLabel(h)}: Trench and Sortie Skills strengthen.`);
+  return { ok: true, rankUp };
+}
+
+// ---------------- Sonar Relay ----------------
+export interface ScanResult { kind: ScanKind; rarity?: Rarity; heroId?: string; amount: number; pity: boolean; /** A direct recruit of a hero already in command became their BioTags. */ converted?: boolean }
+const pickHero = (s: GameState, r: Rarity) => { const pool = HEROES.filter((h) => h.rarity === r); return pool[Math.floor(nextRandom(s) * pool.length)]; };
+function rollEntry(s: GameState, key: KeyType): ScanEntry {
+  const t = SCAN_TABLE[key], total = t.reduce((a, e) => a + e.pct, 0);
+  let r = nextRandom(s) * total;
+  for (const e of t) { r -= e.pct; if (r < 0) return e; }
+  return t[0];
+}
+/** Spend one Relay Beacon on a Sonar Relay scan. */
+export function relayScan(s: GameState, key: KeyType): ScanResult | null {
+  if (key === 'silver' ? s.silverKeys <= 0 : s.goldKeys <= 0) return null;
+  if (key === 'silver') s.silverKeys--; else s.goldKeys--;
+  let e = rollEntry(s, key), pity = false;
   if (key === 'silver') {
-    state.pity.silverEpic++;
-    if (rarity === 'rare' && state.pity.silverEpic >= PITY.silverEpic) { rarity = 'epic'; pity = true; }
-    if (rarity !== 'rare') state.pity.silverEpic = 0;
+    s.pity.silverEpic++;
+    const good = e.rarity === 'epic' || e.rarity === 'mythic';
+    if (!good && s.pity.silverEpic >= PITY.silverEpic) { e = PITY_SILVER; pity = true; }
+    if (good || pity) s.pity.silverEpic = 0;
   } else {
-    state.pity.goldMythic++;
-    if (rarity !== 'mythic' && state.pity.goldMythic >= PITY.goldMythic) { rarity = 'mythic'; pity = true; }
-    if (rarity === 'mythic') state.pity.goldMythic = 0;
+    s.pity.goldMythic++;
+    const apex = e.kind === 'hero' && e.rarity === 'mythic';
+    if (!apex && s.pity.goldMythic >= PITY.goldMythic) { e = PITY_GOLD; pity = true; }
+    if (apex || pity) s.pity.goldMythic = 0;
   }
-  const pool = HEROES.filter((h) => h.rarity === rarity);
-  const hero = pool[Math.floor(nextRandom(state) * pool.length)];
-  state.stats.recruits++;
-  const existing = state.heroes[hero.id];
-  if (existing && existing.stars > 0) {
-    const signatures = DUPLICATE_SIGNATURES[rarity];
-    existing.signatures += signatures;
-    return { hero, rarity, duplicate: true, signatures, pity };
+  s.stats.recruits++;
+  const amount = e.min + Math.floor(nextRandom(s) * (e.max - e.min + 1));
+  switch (e.kind) {
+    case 'manuals': s.combatManuals += amount; return { kind: e.kind, amount, pity };
+    case 'plating': s.materials ??= {}; s.materials.rigPlating = (s.materials.rigPlating ?? 0) + amount; return { kind: e.kind, amount, pity };
+    case 'blank': s.blankTags[e.rarity!] += amount; return { kind: e.kind, rarity: e.rarity, amount, pity };
+    case 'tags': { const h = pickHero(s, e.rarity!); heroOf(s, h.id).signatures += amount; return { kind: e.kind, rarity: e.rarity, heroId: h.id, amount, pity }; }
+    case 'hero': {
+      const h = pickHero(s, e.rarity!), st = heroOf(s, h.id);
+      if (isRecruited(st)) { const n = UNLOCK_TAGS[h.rarity]; st.signatures += n; return { kind: 'hero', rarity: h.rarity, heroId: h.id, amount: n, pity, converted: true }; }
+      st.stars = 1; st.step = 0;
+      log(s, `Sonar Relay contact: ${h.name}, ${h.title}, joins your command!`);
+      return { kind: 'hero', rarity: h.rarity, heroId: h.id, amount: 1, pity };
+    }
   }
-  state.heroes[hero.id] = { ...(existing ?? blankHero(hero.id)), stars: 1 };
-  log(state, `${rarity === 'mythic' ? '✦ MYTHIC ✦ ' : ''}New hero: ${hero.name}, ${hero.title}!`);
-  return { hero, rarity, duplicate: false, signatures: 0, pity };
 }
-
-export function starUpCost(h: HeroState): number | null { return h.stars >= MAX_STARS ? null : SIGNATURES_TO_STAR[h.stars]; }
-
-export function starUp(state: GameState, heroId: string): boolean {
-  const h = state.heroes[heroId];
-  if (!h) return false;
-  const cost = starUpCost(h);
-  if (cost == null) return false;
-  const own = Math.min(h.signatures, cost), uni = cost - own;
-  if (uni > state.universalSignatures) return false;
-  h.signatures -= own; state.universalSignatures -= uni; h.stars++;
-  log(state, `${HERO_BY_ID[heroId].name} ${h.stars === 1 ? 'summoned' : `ascends to ${h.stars}★`}.`);
-  return true;
+/** A grant of BioTags for a random hero of one grade (drops from stages, hunts, freighters and the Directive). */
+export function drawTags(s: GameState, r: Rarity, amount: number): string {
+  const h = pickHero(s, r);
+  heroOf(s, h.id).signatures += Math.max(0, Math.floor(amount));
+  return h.id;
 }
+export type { HeroDef };
 
 export const heroLevelCap = (h: HeroState) => 10 + h.stars * 12;
 /** Combat Manuals needed to reach the next level from the current XP. */
@@ -195,12 +251,15 @@ export interface HeroStats {
   specialty: { attack: number; defense: number; hp: number };
   gear: Record<GearStatKey, number>;
   trait: { kind: SkillKind; pct: number };
+  /** Sortie Power % from Clearance promotions. */
+  rankSortie: number;
 }
 
 export function heroStats(h: HeroState): HeroStats {
   const def = HERO_BY_ID[h.id];
   const lvl = 1 + 0.07 * (h.level - 1);
-  const star = 1 + 0.25 * (h.stars - 1);
+  // Each promotion: +5% Unit Attack and Defense (a save's old N stars map to the same multiplier at Rank N).
+  const star = 1 + (STEP_STAT_PCT / 100) * (h.step ?? Math.max(0, (h.stars - 1) * 5));
   const attack = def.baseAttack * lvl * star, defense = def.baseDefense * lvl * star;
   const gs = heroGearStats(h);
   const specialty = { attack: 0, defense: 0, hp: 0 };
@@ -211,6 +270,7 @@ export function heroStats(h: HeroState): HeroStats {
     attack: Math.round(attack), defense: Math.round(defense), specialty,
     gear: { attack: r1(gs.attack), armor: r1(gs.armor), speed: r1(gs.speed), sublevel: r1(gs.sublevel) },
     trait: { kind: def.skills[2].kind, pct: skillPct(h, 2) },
+    rankSortie: r1((h.step ?? 0) * STEP_SORTIE_PCT),
   };
 }
 
@@ -218,13 +278,13 @@ export function heroStats(h: HeroState): HeroStats {
 export function heroBonus(h: HeroState | null | undefined, kind: 'sublevel' | 'march' | 'gather' | 'salvage'): number {
   if (!h || !isRecruited(h) || !HERO_BY_ID[h.id]) return 0;
   const hs = heroStats(h);
-  const gear = kind === 'sublevel' ? hs.gear.sublevel : kind === 'march' ? hs.gear.speed : 0;
+  const gear = kind === 'sublevel' ? hs.gear.sublevel + hs.rankSortie : kind === 'march' ? hs.gear.speed : 0;
   return gear + (hs.trait.kind === kind ? hs.trait.pct : 0);
 }
 
 export function heroPower(h: HeroState): number {
   if (!isRecruited(h) || !HERO_BY_ID[h.id]) return 0;
   const s = heroStats(h);
-  const g = s.gear.attack + s.gear.armor + s.gear.speed + s.gear.sublevel;
+  const g = s.gear.attack + s.gear.armor + s.gear.speed + s.gear.sublevel + s.rankSortie;
   return Math.round((s.attack + s.defense) * 12 + (s.specialty.attack + s.specialty.defense + s.specialty.hp + skillPct(h, 0) + s.trait.pct + g) * 60);
 }
