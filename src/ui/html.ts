@@ -25,6 +25,40 @@ export const priceHtml = (text: string) => text.replace(/^(\d[\d,]*) Crystals$/,
  */
 export const sprite = (key: string) => `${import.meta.env.BASE_URL}sprites/${key.includes('.') ? key.replace(/\.png$/, '.webp') : `${key}.webp`}`;
 
+/** UI art (badges, crate, currencies, chests, drydock chip) lives in public/sprites/ui. */
+export const uiSprite = (key: string) => sprite(`ui/${key}`);
+
+/** Next URL to try when a sprite fails: .webp → .png, then sprites/ui/x → sprites/x. Null when out of options. */
+export function spriteFallback(url: string, tried: string[]): string | null {
+  const opts: string[] = [];
+  if (/\.webp(\?|$)/.test(url)) opts.push(url.replace(/\.webp/, '.png'));
+  for (const u of [url, ...opts]) if (u.includes('/sprites/ui/')) opts.push(u.replace('/sprites/ui/', '/sprites/'));
+  return opts.find((u) => !tried.includes(u)) ?? null;
+}
+
+/** One capture-phase listener walks every broken sprite <img> down the fallback chain, then hides it rather than showing a broken-image glyph. */
+export function installSpriteFallback(root: Document = document): void {
+  root.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || !img.src.includes('/sprites/')) return;
+    const tried = (img.dataset.fbTried ?? '').split('|').filter(Boolean).concat(img.src);
+    const next = spriteFallback(tried[0] ?? img.src, tried);
+    img.dataset.fbTried = tried.join('|');
+    if (next) img.src = next; else img.classList.add('sprite-missing');
+  }, true);
+}
+
+/** Resolve the first loadable URL in a sprite's fallback chain (for CSS custom properties, which can't fall back on their own). */
+export function resolveSprite(url: string): Promise<string | null> {
+  const tried: string[] = [];
+  const attempt = (u: string | null): Promise<string | null> => u === null ? Promise.resolve(null) : new Promise((res) => {
+    tried.push(u); const im = new Image();
+    im.onload = () => res(u); im.onerror = () => res(attempt(spriteFallback(tried[0], tried)));
+    im.src = u;
+  });
+  return attempt(url);
+}
+
 /** Small painted item icons (public/sprites/storm). */
 export const itemIcon = (k: 'fuel_cell' | 'supply_crate') => `<img class="ic-item" src="${sprite(`storm/${k}.webp`)}" alt="" draggable="false">`;
 /** Put the Core Fuel Cell and Covenant Supply Crate icons in front of their names in a line of (already escaped) log or chat HTML. */

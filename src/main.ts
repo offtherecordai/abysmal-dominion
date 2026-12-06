@@ -68,10 +68,15 @@ import { SKU_BY_ID, type Grant, type StoreCategory } from './monetization/catalo
 import type { Tap } from './core/expsim';
 import { StoreService } from './monetization/store';
 import type { Board } from './core/social';
-import { sprite, tintWarmEmoji } from './ui/html';
+import { installSpriteFallback, resolveSprite, tintWarmEmoji, uiSprite } from './ui/html';
 
 // Currency icons painted by the art team, shared with the stylesheet as custom properties (so the Vite base path applies).
-for (const k of ['crystal', 'pearl', 'hydro', 'biotag', 'beacon_standard', 'beacon_deep']) document.documentElement.style.setProperty(`--cur-${k}`, `url("${sprite(`cur_${k}`)}")`);
+installSpriteFallback();
+for (const k of ['crystal', 'pearl', 'hydro', 'biotag', 'beacon_standard', 'beacon_deep']) {
+  const url = uiSprite(`cur_${k}`);
+  document.documentElement.style.setProperty(`--cur-${k}`, `url("${url}")`);
+  void resolveSprite(url).then((ok) => { if (ok !== url) document.documentElement.style.setProperty(`--cur-${k}`, ok ? `url("${ok}")` : 'none'); });
+}
 import { HERO_BY_ID, type GearSlot } from './data/heroes';
 import { kcAuto, kcFold, kcReplay, kcSelect, kcStep, mountKillCam } from './ui/killcam';
 import { inGrid } from './ui/coords';
@@ -85,6 +90,7 @@ import { hullPct } from './core/breach';
 import { refreshBreach } from './ui/breach';
 import { unreadReports, type CombatReport } from './core/reports';
 import { drydockOverlay, medbayOverlay, repairCount } from './ui/fleet';
+import { resupplyAnim } from './ui/catchup';
 import { probeArt } from './ui/art';
 import { fleetHeroes } from './ui/command';
 import type { CovTab } from './ui/expcov';
@@ -150,7 +156,7 @@ const app = document.getElementById('app')!;
 const sonarHost = document.createElement('div');
 app.after(sonarHost);
 const sonar = new SonarAlertOverlay(sonarHost);
-const updateSonar = () => sonar.update(state, { modalOpen: !!ui.modal, tab: ui.tab });
+const updateSonar = () => sonar.update(state, { modalOpen: !!(ui.modal || ui.fleet || ui.eng), tab: ui.tab });
 let toastTimer = 0;
 function toast(msg: string, err = false, plain = false) {
   document.querySelector('.toast')?.remove();
@@ -1065,7 +1071,13 @@ async function handleClick(ev: MouseEvent) {
     // Drydock & Hull-Repair Bay (the badge, its per-batch Hydro-Accelerators and REPAIR ALL).
     case 'drydock': openFleet('medbay'); break;
     case 'resupply': ui.modal = { kind: 'resupply' }; break;
-    case 'resupplyclaim': { const r = await exec('resupplyclaim', v === 'veil'); result(r, v === 'veil' ? '📦 Crate opened · Ghost Veil raised for 8 hours' : '📦 Crate opened · the 8-hour Ghost Veil is in your inventory'); if (r.ok) ui.modal = null; break; }
+    case 'resupplyclaim': {
+      // Lift the lid first so the player sees the crate open, then land the claim.
+      if (!resupplyAnim.opening && document.querySelector('.rs-crate')) {
+        resupplyAnim.opening = true; render();
+        await new Promise((res) => setTimeout(res, matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 750));
+      }
+      const r = await exec('resupplyclaim', v === 'veil'); resupplyAnim.opening = false; result(r, v === 'veil' ? '📦 Crate opened · Ghost Veil raised for 8 hours' : '📦 Crate opened · the 8-hour Ghost Veil is in your inventory'); if (r.ok) ui.modal = null; break; }
     case 'milestoneclaim': result(await exec('milestoneclaim', v), '🏅 Milestone claimed'); break;
     case 'hullaccel': result(await exec('hullaccel', v), '⏩ Refit sped up'); break;
     case 'repairall': { const before = Dd.repairAllMinutes(state); const r = await exec('repairall'); result(r, Dd.repairAllMinutes(state) ? `⏩ ${before - Dd.repairAllMinutes(state)} min of Hydro-Accelerators spent: more time remains` : '🛠 Everything in the Hull-Repair Bay is back in service'); break; }

@@ -114,8 +114,9 @@ export class SonarAlertOverlay {
     // The bar sits just under the HUD; a modal hides it (its own header must stay clear), the edges stay.
     // A battle scene has its own header across the top: the bar steps aside there too.
     const show = !!top && !info.modalOpen && !document.querySelector('#app .xb, #app .bt');
-    const hud = document.querySelector('#app .hud-top');
-    const y = hud ? Math.round(hud.getBoundingClientRect().bottom) : 56;
+    // It anchors under the HUD and, on screens that have one, the alert chip strip below it, so neither gets covered.
+    const anchors = [...document.querySelectorAll<HTMLElement>('#app .hud-top, #app .alert-bar')].filter((e) => e.offsetParent);
+    const y = anchors.length ? Math.round(Math.max(...anchors.map((e) => e.getBoundingClientRect().bottom))) : 56;
     const root = document.documentElement;
     root.style.setProperty('--sb-top', `${y + 4}px`);
     // Toasts drop below the bar while it shows (styles.css).

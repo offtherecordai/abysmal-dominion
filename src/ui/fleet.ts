@@ -11,7 +11,7 @@ import { inCovenant } from '../core/covenant';
 import { TUTORIAL } from '../core/progress';
 import { vipPerks } from '../monetization/vip';
 import { CLASS_COLOR, TROOP_ART, subSvg } from './art';
-import { CRY, costHtml, esc, sprite } from './html';
+import { CRY, HYD, costHtml, esc, sprite, uiSprite } from './html';
 import * as Dd from '../core/drydock';
 import { SUBMARINES } from '../data/submarines';
 
@@ -29,7 +29,7 @@ function queueStrip(s: GameState, q: QueueItem | null, label: string, sub: strin
     <div class="grow"><div class="row"><b>${esc(label)}</b><span class="fl-time" data-until="${q.endAt}">${fmtTime(left / 1000)}</span></div>
       <div class="fl-bar"><div data-bar="${q.startAt},${q.endAt}" style="width:${Math.min(100, ((s.now - q.startAt) / Math.max(1, q.endAt - q.startAt)) * 100)}%"></div></div></div>
     <div class="fl-strip-acts">${A.canFreeFinish(s, q) ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free</button>` : ''}${help}
-      ${q.kind === 'repair' ? `<button class="btn sm dd-accel" data-act="accelerator" data-v="${q.id}" data-min="${Math.max(1, Math.ceil(left / 60_000))}" ${s.acceleratorMinutes ? '' : 'disabled'} title="Spend Hydro-Accelerator minutes on this batch">⏩ HA</button>` : `<button class="btn sm ghost" data-act="accelerator" data-v="${q.id}" data-min="60" ${s.acceleratorMinutes ? '' : 'disabled'}>−1h</button>`}
+      ${q.kind === 'repair' ? `<button class="btn sm dd-accel" data-act="accelerator" data-v="${q.id}" data-min="${Math.max(1, Math.ceil(left / 60_000))}" ${s.acceleratorMinutes ? '' : 'disabled'} title="Spend Hydro-Accelerator minutes on this batch">${HYD} HA</button>` : `<button class="btn sm ghost" data-act="accelerator" data-v="${q.id}" data-min="60" ${s.acceleratorMinutes ? '' : 'disabled'}>−1h</button>`}
       <button class="btn sm fl-crystal" data-act="crystalfinish" data-v="${q.id}" ${s.crystals >= crystals ? '' : 'disabled'} title="Finish now with Crystals">${CRY}${crystals}</button></div></div>`;
 }
 
@@ -39,7 +39,7 @@ const head = (title: string, sub: string, plot: string) => `<header class="fl-he
     <button class="fl-x" data-act="fleetclose" aria-label="Close">✕</button></header>`;
 
 /** Painted squadron badge; a dented or breached row draws its crack over it in CSS. */
-const sqBadge = (sub: string) => `<span class="dd-ico badge" aria-hidden="true"><img src="${sprite(`sq_${sub}`)}" alt="" draggable="false"></span>`;
+const sqBadge = (sub: string) => `<span class="dd-ico badge" aria-hidden="true"><img src="${uiSprite(`sq_${sub}`)}" alt="" draggable="false"></span>`;
 
 /** Submarine squadrons in the Hull-Repair Bay: one row per class, a refit timer and a Hydro-Accelerator button each, and REPAIR ALL. */
 function squadronCard(s: GameState): string {
@@ -50,10 +50,10 @@ function squadronCard(s: GameState): string {
     const left = Math.max(0, r.endAt - now), min = Math.ceil(left / 60_000);
     return `<div class="dd-row ${r.damage}">${sqBadge(sub)}<span class="grow"><b>${esc(def.name)}</b><small>${r.damage === 'heavy' ? 'Hull breached' : 'Hull dented'} · ${esc(r.cause)}</small>
         <span class="fl-bar"><span data-bar="${r.startAt},${r.endAt}" style="width:${Math.min(100, ((now - r.startAt) / Math.max(1, r.endAt - r.startAt)) * 100).toFixed(1)}%"></span></span></span>
-      <span class="dd-side"><b class="fl-time" data-until="${r.endAt}">${fmtTime(left / 1000)}</b><button class="btn sm dd-accel" data-act="hullaccel" data-v="${esc(r.id)}" ${s.acceleratorMinutes >= 1 ? '' : 'disabled'} title="Spend ${min} min of Hydro-Accelerators">⏩ ${min}m</button></span></div>`;
+      <span class="dd-side"><b class="fl-time" data-until="${r.endAt}">${fmtTime(left / 1000)}</b><button class="btn sm dd-accel" data-act="hullaccel" data-v="${esc(r.id)}" ${s.acceleratorMinutes >= 1 ? '' : 'disabled'} title="Spend ${min} min of Hydro-Accelerators">${HYD} ${min}m</button></span></div>`;
   }).join('');
   const need = Dd.repairAllMinutes(s), have = Math.floor(s.acceleratorMinutes);
-  const all = need ? `<div class="dd-all"><span class="grow"><b>Hydro-Accelerators</b><small>${fmtNum(have)} min held · ${fmtNum(need)} min finishes the whole bay</small></span>
+  const all = need ? `<div class="dd-all"><span class="grow"><b>${HYD} Hydro-Accelerators</b><small>${fmtNum(have)} min held · ${fmtNum(need)} min finishes the whole bay</small></span>
       <button class="btn dd-allbtn" data-act="repairall" ${have >= 1 ? '' : 'disabled'}>USE HYDRO-ACCELERATOR · REPAIR ALL</button></div>` : '';
   return `<section class="fl-card dd-card"><h3 class="dd-h">Submarine Squadrons</h3><p class="dd-note">A lost battle (or a costly win) sends the squadron that sailed for a refit. It cannot launch new marches until the refit ends.</p>
     <div class="dd-list">${rows}</div>${all}</section>`;

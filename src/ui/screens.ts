@@ -25,7 +25,7 @@ import * as G from '../core/veil';
 import { veilRivalRow, veilStatus, veilTimer } from './veil';
 import { veilIcon } from './veilfx';
 import { pendingMail } from '../platform/liveops';
-import { costHtml, esc, sprite, withItemIcons } from './html';
+import { costHtml, esc, uiSprite, withItemIcons } from './html';
 import * as Wd from '../core/warden';
 import { predatorIcon } from './profile';
 import { chips, dot, grantLabel, grantText, pane, tutClass } from './common';
@@ -43,7 +43,7 @@ export function questsView(s: GameState, ui: UiState): string {
   const dp = P.dailyPoints(s);
   const daily = `<div class="card"><h3>Daily Trench Directives · resets in <span data-until="${(dayIndex(s.now) + 1) * 86400000}">${fmtTime(((dayIndex(s.now) + 1) * 86400000 - s.now) / 1000)}</span></h3>
     <div class="milestones">${DAILY_MILESTONES.map((m, i) => { const ok = dp >= m.points, c = s.daily.milestonesClaimed.includes(i);
-      return `<button class="milestone ${ok && !c ? 'ready' : ''} ${c ? 'claimed' : ''}" data-act="dailymilestone" data-v="${i}" ${ok && !c ? '' : 'disabled'} title="${esc(m.reward.map(grantText).join(' + '))}"><img class="ms-chest" src="${sprite(c ? `chest_${m.points}_open` : `chest_${m.points}`)}" alt="" draggable="false">${c ? '<i class="ms-done" aria-label="Claimed">✓</i>' : ''}<b>${m.points}</b><span>${m.reward.map(grantLabel).join(' · ')}</span></button>`; }).join('')}</div>
+      return `<button class="milestone ${ok && !c ? 'ready' : ''} ${c ? 'claimed' : ''}" data-act="dailymilestone" data-v="${i}" ${ok && !c ? '' : 'disabled'} title="${esc(m.reward.map(grantText).join(' + '))}"><img class="ms-chest" src="${uiSprite(c ? `chest_${m.points}_open` : `chest_${m.points}`)}" alt="" draggable="false">${c ? '<i class="ms-done" aria-label="Claimed">✓</i>' : ''}<b>${m.points}</b><span>${m.reward.map(grantLabel).join(' · ')}</span></button>`; }).join('')}</div>
     <div class="dir-bar mt"><span>Directive Progress</span><b>${dp} / 100</b></div><div class="bar"><div style="width:${dp}%"></div></div>
     ${DAILY_QUESTS.map((q) => { const p = P.dailyProgress(s, q.id), c = s.daily.claimed.includes(q.id);
       return `<div class="quest ${c ? 'claimed' : p >= q.count ? 'ready' : ''}"><div class="grow"><b>${esc(q.text)}</b> <span class="meta">+${q.points} activity</span></div><span class="meta">${p}/${q.count}</span>

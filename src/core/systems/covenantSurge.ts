@@ -87,7 +87,7 @@ function crewShare(s: GameState, cls: TroopClass): number {
   const total = TROOP_CLASSES.reduce((a, c) => a + (s.troops[c] ?? 0), 0);
   return total ? (s.troops[cls] ?? 0) / total : 0;
 }
-/** Your Dome's defense against one wave: garrison (minus posted subs), teammates' posted subs, mutation penalty. */
+/** Your Dome's defense against one wave: home defenders (minus posted subs), teammates' posted subs, mutation penalty. */
 export function domeDefense(s: GameState, wave: number): number {
   const su = surge(s), ev = su.event!;
   const away = su.reinforce.filter((r) => wave >= r.from && wave <= r.to).reduce((a, r) => a + r.power, 0);

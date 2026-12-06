@@ -175,11 +175,12 @@ select { background: #0008; color: var(--text); border: 1px solid #ffffff22; bor
 .milestones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .milestone { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 8px; background: #0007; border: 1px solid #ffffff1a; font-size: 12px; color: var(--muted); }
 .milestone b { color: var(--brass-hi); font-size: 16px; }
-.milestone.ready { border-color: var(--ok); background: #143322; opacity: 1; animation: pulse 1.4s infinite; }
+.milestone.ready { border-color: #2dd4bf; background: #0b2a33; opacity: 1; animation: msGlow 1.6s ease-in-out infinite; }
+@keyframes msGlow { 50% { box-shadow: 0 0 0 1px #2dd4bf88, 0 0 16px #2dd4bf55; } }
 .milestone.claimed { opacity: .8; }
 /* Painted Directive chests, one per tier; ready ones glow, claimed ones dim with a check. */
 .milestone { position: relative; }
-.ms-chest { width: 100%; max-width: 72px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 5px #000a); }
+.ms-chest { width: 100%; max-width: 80px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 5px #000a); }
 .milestone.ready .ms-chest { filter: drop-shadow(0 0 8px #2dd4bf) drop-shadow(0 4px 5px #000a); animation: msBob 1.6s ease-in-out infinite; }
 .milestone.claimed .ms-chest { filter: saturate(.75) brightness(.85) drop-shadow(0 4px 5px #000a); }
 .ms-group h4 { display: flex; align-items: center; gap: 8px; }
@@ -187,7 +188,7 @@ select { background: #0008; color: var(--text); border: 1px solid #ffffff22; bor
 .ms-badge { width: 32px; height: 32px; flex: none; object-fit: contain; filter: drop-shadow(0 2px 3px #000a); }
 .ms-done { position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #2dd4bf; color: #04122a; font-style: normal; font-weight: 900; font-size: 12px; }
 @keyframes msBob { 50% { translate: 0 -3px; } }
-@media (prefers-reduced-motion: reduce) { .milestone.ready .ms-chest { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .milestone.ready, .milestone.ready .ms-chest { animation: none; } }
 .login-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .login-day { padding: 6px 4px; border-radius: 8px; background: #0007; border: 1px solid #ffffff1a; font-size: 12px; text-align: center; display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
 .login-day b { color: var(--sand); }
@@ -1078,6 +1079,9 @@ body { margin: 0; padding: 0; }
 .tab-quests .alert-rail, .tab-events .alert-rail, .tab-covenant .alert-rail, .tab-barracks .alert-rail, .tab-research .alert-rail, .tab-store .alert-rail, .tab-sublevel .alert-rail, .tab-raids .alert-rail { top: 62px; }
 .tab-map .alert-rail { top: 112px; }
 .tab-heroes .alert-rail { top: 56px; }
+/* While the Sonar alert bar shows, the rail steps down under it (the Trench Map moves its own HUD; see .sonar-bar-on .tab-map). */
+.sonar-bar-on :is(.alert-rail, .city-hud.tl) { margin-top: var(--sb-h, 0px); transition: margin-top .2s; }
+.sonar-bar-on .tab-map .alert-rail { margin-top: 0; }
 
 /* ---- Queues button + drawer ---- */
 .q-fab { position: absolute; left: 0; top: 50%; z-index: 36; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 7px 8px 5px;
@@ -1573,6 +1577,8 @@ body { margin: 0; padding: 0; }
 .btg { background-image: var(--cur-biotag); }
 .bcn { display: inline-block; width: 1.15em; height: 1.05em; vertical-align: -.2em; margin: 0 .14em 0 .04em; background: var(--cur-beacon_standard) center / contain no-repeat; }
 .bcn.deep { width: 1.3em; height: 1.2em; vertical-align: -.28em; background-image: var(--cur-beacon_deep); filter: drop-shadow(0 0 3px #a78bfa99); }
+/* Inline currency icons never shrink below 14px, even inside small reward text. */
+.cry, .prl, .hyd, .btg, .bcn { min-width: 14px; min-height: 14px; }
 .dd-chip img.chip-ico { width: 18px; height: 18px; display: block; }
 .fl-acts { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
 .fl-acts .fl-crystal.big { padding: 10px 14px; font-size: 15px; }
@@ -4332,13 +4338,13 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 /* ================= Perimeter Sonar: screen-edge warning, SONAR PERIMETER ALERT bar, Defense Response Drawer ================= */
 .toast { z-index: 8100; }
 .toast.placing { visibility: hidden; }
-.toast:not(.err):not(.in-sonar) { background: #04192af7; }
+.toast:not(.err):not(.in-sonar) { background: #04192a; }
 /* Under the Sonar Alert bar the toast is a row of the bar's own stack (main.ts toast()): bar, toast, drawer. */
 .sonar-bar-body { display: contents; }
 .sonar-bar { order: 0; } .sonar-toast-slot { order: 1; } .sonar-drawer { order: 2; }
 .sonar-toast-slot:empty { display: none; }
-.toast.in-sonar { position: static; transform: none; translate: none; top: auto; left: auto; max-width: none; width: 100%; box-sizing: border-box; z-index: auto; background: #020617f2; border-color: #2dd4bf; border-radius: 12px; box-shadow: 0 6px 18px #000c; -webkit-line-clamp: 2; }
-.toast.in-sonar.err { border-color: #f43f5e; background: #1a0610f2; }
+.toast.in-sonar { position: static; transform: none; translate: none; top: auto; left: auto; max-width: none; width: 100%; box-sizing: border-box; z-index: auto; background: #020617; border-color: #2dd4bf; border-radius: 12px; box-shadow: 0 6px 18px #000c; -webkit-line-clamp: 2; }
+.toast.in-sonar.err { border-color: #f43f5e; background: #1a0610; }
 .sonar-edge { position: fixed; inset: 0; z-index: 9500; pointer-events: none; opacity: 0; transition: opacity .4s; }
 .sonar-edge.on { opacity: 1; }
 .sonar-edge { --e1: #f43f5e; --e2: #7c3aed; --pulse: 1.6s; }
@@ -4464,7 +4470,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .dd-row .fl-bar { display: block; height: 5px; } .dd-row .fl-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #22d3ee, #a78bfa); }
 .dd-row.heavy { border-color: #a78bfa; background: linear-gradient(90deg, #1b1240, #04122a); } .dd-row.light { border-color: #38bdf8; }
 .dd-ico { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: #0b2442; font-size: 16px; }
-.dd-ico.badge { position: relative; width: 44px; height: 44px; background: none; border-radius: 50%; }
+.dd-ico.badge { position: relative; width: 30px; height: 30px; flex: none; background: none; border-radius: 50%; }
 .dd-ico.badge img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 2px 3px #000a); }
 .dd-row.light .dd-ico.badge::after, .dd-row.heavy .dd-ico.badge::after { content: ''; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M26 12 L22 19 L27 23' fill='none' stroke='%23050b18' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M26 12 L22 19 L27 23' fill='none' stroke='%237dd3fc' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; pointer-events: none; }
 .dd-row.heavy .dd-ico.badge img { filter: saturate(.55) brightness(.72) drop-shadow(0 0 4px #a78bfacc); }
@@ -4489,12 +4495,15 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .rs-wrap { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; max-width: 420px; margin: 0 auto; }
 .rs-crate { position: relative; width: 120px; height: 98px; }
 .rs-crate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 10px #000a); }
-/* The crate arrives sealed, then its lid lifts: the painted open state fades in with a soft teal-violet bloom. */
-.rs-crate .rs-shut { animation: rsShut 1.6s ease-out forwards; }
-.rs-crate .rs-open { opacity: 0; animation: rsOpen 1.6s ease-out forwards; filter: drop-shadow(0 0 14px #a78bfa66) drop-shadow(0 8px 10px #000a); }
-@keyframes rsShut { 0%, 45% { opacity: 1; transform: none; } 38% { transform: translateY(-3px) rotate(-1.5deg); } 70%, 100% { opacity: 0; } }
-@keyframes rsOpen { 0%, 45% { opacity: 0; transform: scale(.96); } 75%, 100% { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .rs-crate .rs-shut { animation: none; opacity: 0; } .rs-crate .rs-open { animation: none; opacity: 1; } }
+/* Sealed until the player claims: then the lid comes up (main.ts adds .opened before the claim lands). */
+.rs-crate .rs-shut { animation: rsIdle 2.4s ease-in-out infinite; }
+.rs-crate .rs-open { opacity: 0; filter: drop-shadow(0 0 14px #a78bfa66) drop-shadow(0 8px 10px #000a); }
+.rs-crate.opened .rs-shut { animation: rsShut .7s ease-out forwards; }
+.rs-crate.opened .rs-open { animation: rsOpen .7s ease-out forwards; }
+@keyframes rsIdle { 50% { translate: 0 -3px; } }
+@keyframes rsShut { 0% { opacity: 1; transform: none; } 30% { transform: translateY(-4px) rotate(-1.5deg); } 70%, 100% { opacity: 0; } }
+@keyframes rsOpen { 0%, 25% { opacity: 0; transform: scale(.96); } 80%, 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rs-crate .rs-shut { animation: none; } .rs-crate.opened .rs-shut { animation: none; opacity: 0; } .rs-crate.opened .rs-open { animation: none; opacity: 1; } }
 .rs-mini { width: 26px; height: 21px; vertical-align: -5px; margin-right: 6px; object-fit: contain; }
 .rs-away { margin: 0; color: #cfe6f5; font-size: 13.5px; line-height: 1.4; }
 .rs-grants .chips { justify-content: center; }
@@ -4502,3 +4511,5 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .rs-acts { width: 100%; display: flex; flex-direction: column; gap: 6px; } .rs-acts .btn { width: 100%; }
 .rs-card { border-color: #2dd4bf; }
 .set-h { margin: 10px 0 2px; font-family: var(--font-display); font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase; color: #9fe8ff; }
+
+img.sprite-missing { visibility: hidden; }
