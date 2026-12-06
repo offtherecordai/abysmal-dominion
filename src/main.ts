@@ -23,7 +23,7 @@ import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { isRecruited, starUpCost } from './core/heroes';
 import * as P from './core/progress';
 import * as G from './core/veil';
-import { musicDebug, setMusic, unlockAudio } from './platform/audio';
+import { musicDebug, preloadMusic, setMusic, unlockAudio } from './platform/audio';
 import { enableNotifications, schedule as scheduleNotifications } from './platform/notify';
 import { setLang, type Lang } from './platform/i18n';
 import { loadLiveOps, pendingMail } from './platform/liveops';
@@ -1100,6 +1100,36 @@ document.addEventListener('error', (e) => {
   img.classList.add('img-missing'); img.src = IMG_FALLBACK;
 }, true);
 
+// ---------------- The loading screen (index.html #boot) ----------------
+// It stays up while the game loads and connects to the server, then asks for one tap. Browsers only allow sound after
+// a tap, so that tap is what starts the music, at the moment the game appears. A tap made while it was still loading
+// already started the music, so then it simply fades away. Dev builds with ?dev skip it.
+const BOOT_MAX_MS = 9000, BOOT_MUSIC_WAIT_MS = 3000;
+const boot = document.getElementById('boot');
+let bootTapped = false;
+function bootDone() {
+  if (!boot?.isConnected || boot.classList.contains('out')) return;
+  boot.classList.add('out');
+  setTimeout(() => boot.remove(), 450);
+}
+/** The game is up: ask for the tap once the music is downloaded too, or after a short wait for it (it can stream). */
+function gameLoaded() {
+  void Promise.race([musicLoaded, new Promise((r) => setTimeout(r, BOOT_MUSIC_WAIT_MS))]).then(bootReady);
+}
+function bootReady() {
+  if (!boot?.isConnected || boot.classList.contains('ready')) return;
+  if (bootTapped || ui.dev) { bootDone(); return; }
+  boot.classList.add('ready');
+  const msg = boot.querySelector('small'); if (msg) msg.textContent = 'Tap anywhere to dive in';
+}
+if (boot) {
+  // The tap itself unlocks audio (platform/audio.ts listens for the first tap anywhere, before this runs).
+  const tap = (ev: Event) => { ev.preventDefault(); unlockAudio(); bootTapped = true; if (boot.classList.contains('ready')) bootDone(); };
+  boot.addEventListener('pointerdown', tap);
+  window.addEventListener('keydown', (ev) => { if (boot.isConnected && !boot.classList.contains('out')) tap(ev); }, { capture: true });
+  if (ui.dev) bootDone();
+}
+
 // PWA: offline shell + install prompt (production only, so dev reloads stay fresh).
 let installPrompt: (Event & { prompt: () => Promise<void> }) | null = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e as typeof installPrompt; });
@@ -1112,6 +1142,7 @@ if (ui.tab === 'map') void loadSea();
 if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 4000 }); else setTimeout(warm, 1500);
 probeArt(render);
 render();
+const musicLoaded = preloadMusic(); // download the theme while the loading screen is up, so the tap that dismisses it starts the music at once
 requestAnimationFrame(loop);
 startCoreFx();
 void loadLiveOps(state).then((ok) => { if (ok) render(); });
@@ -1119,7 +1150,10 @@ if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.
 if (sync) void sync.start().then((ok) => {
   if (ok && !state.introSeen) ui.modal = { kind: 'intro' };
   render();
-});
+}).finally(gameLoaded);
+else requestAnimationFrame(gameLoaded);
+// Never hold the player on the loading screen: past this the game shows its own connection status.
+setTimeout(bootReady, BOOT_MAX_MS);
 
 if (DEV_TOOLS) (window as unknown as { ad: unknown }).ad = { music: musicDebug,
   get state() { return state; }, set state(s: GameState) { state = s; },

@@ -2,15 +2,17 @@
  * Music. The game has one piece of audio: the ambient theme (public/audio/theme.mp3, just under four minutes),
  * looping without a seam everywhere outside battle. There are no sound effects.
  *
- *  - Browsers only allow audio after a user gesture, so nothing loads or plays until `unlockAudio()` is called from
- *    the player's first tap.
+ *  - Browsers only allow audio after a user gesture, so nothing plays until `unlockAudio()` is called from the
+ *    player's first tap (the loading screen asks for it). The file is downloaded before that, while the game loads
+ *    (`preloadMusic()`), so the tap starts it at once. A tap that comes before the download has finished streams the
+ *    file straight from the server instead, which starts within a second or so.
  *  - Entering a battle fades the theme out and pauses it where it is; leaving the battle resumes it from that spot.
  *    It pauses the same way while the tab is hidden.
  *  - Seamless loop: two players take turns. As one nears its end the other starts from the top, and the last
  *    THEME_XFADE seconds cross-fade (equal power) into the first, so there is never a gap, a click or a restart.
  *    The file streams from memory as compressed audio (a few MB), not as a decoded buffer (which would be ~80 MB).
- *  - The file is fetched once and handed to the players as a blob, so it plays offline from the service worker's
- *    cache (tools/theme-loop.py builds it; vite.config.ts lists it in precache.json).
+ *  - The downloaded file is handed to the players as a blob, so it plays offline from the service worker's cache
+ *    (tools/theme-loop.py builds it; vite.config.ts lists it in precache.json).
  */
 const SRC = `${import.meta.env.BASE_URL}audio/theme.mp3`;
 /** Seconds of the file's end that overlap its start when it loops (tools/theme-loop.py uses the same figure). */
@@ -26,7 +28,11 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let decks: Deck[] = [];
 let cur = 0;
-let state: 'idle' | 'loading' | 'playing' = 'idle';
+let state: 'idle' | 'playing' = 'idle';
+/** The theme, downloaded ahead of the first tap: a blob URL once it has arrived. */
+let blobUrl: string | null = null;
+let fetching: Promise<string | null> | null = null;
+let fetchAbort: AbortController | null = null;
 let inBattle = false;
 let pauseTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -73,34 +79,53 @@ function apply() {
   }
 }
 
-/** Call from a user gesture (the first tap): loads the theme and starts the loop. Safe to call on every tap. */
+/**
+ * Start downloading the theme now, ahead of the first tap (no gesture is needed to download). Safe to call again.
+ * Resolves when the theme is ready to play at once (or could not be had).
+ */
+export function preloadMusic(): Promise<unknown> {
+  if (blobUrl) return Promise.resolve(blobUrl);
+  if (fetching) return fetching;
+  if (!on || typeof fetch === 'undefined' || typeof URL.createObjectURL !== 'function') return Promise.resolve(null);
+  fetchAbort = typeof AbortController === 'function' ? new AbortController() : null;
+  return fetching = fetch(SRC, { signal: fetchAbort?.signal }).then((r) => { if (!r.ok) throw new Error('theme unavailable'); return r.blob(); }).then((blob) => {
+    blobUrl = URL.createObjectURL(blob);
+    // A tap already started the theme streaming: the deck that is waiting its turn takes the downloaded copy.
+    for (const d of decks) if (!d.live && d.el.src !== blobUrl) d.el.src = blobUrl;
+    return blobUrl;
+  }).catch(() => { fetching = null; return null; }); // offline before the first cache: a later call tries again
+}
+
+/** Call from a user gesture (the first tap): starts the loop at once. Safe to call on every tap. */
 export function unlockAudio() {
   if (!on || typeof window === 'undefined' || !('AudioContext' in window)) return;
   if (state === 'playing') { if (wanted() && (ctx?.state === 'suspended' || decks.some((d) => d.live && d.el.paused))) apply(); return; }
-  if (state === 'loading') return;
-  state = 'loading';
+  state = 'playing';
   ctx ??= new AudioContext();
   void ctx.resume();
   const c = ctx;
-  // Both players are created inside the gesture, which is what lets them start later without another tap.
-  const els = [new Audio(), new Audio()];
-  for (const el of els) { el.preload = 'auto'; el.loop = false; }
-  fetch(SRC).then((r) => { if (!r.ok) throw new Error('theme unavailable'); return r.blob(); }).then((blob) => {
-    const url = URL.createObjectURL(blob);
-    master = c.createGain(); master.gain.value = 0; master.connect(c.destination);
-    decks = els.map((el, i) => {
-      el.src = url;
-      const gain = c.createGain(); gain.gain.value = 0;
-      c.createMediaElementSource(el).connect(gain).connect(master!);
-      const d: Deck = { el, gain, live: false };
-      el.addEventListener('timeupdate', () => onTime(i));
-      el.addEventListener('ended', () => { d.live = false; if (i === cur) { cur = 1 - i; startDeck(cur, 0); } }); // safety net: never fall silent
-      return d;
-    });
-    cur = 0; state = 'playing';
-    startDeck(0, 0);
-    apply();
-  }).catch(() => { state = 'idle'; }); // offline before the first cache: the next tap tries again
+  // Not downloaded yet: the players stream the file, and the download stops so the two do not split a slow connection.
+  if (!blobUrl) { fetchAbort?.abort(); fetchAbort = null; }
+  // Both players are created and started inside the gesture, which is what lets them play later without another tap.
+  // With the download done they play the blob; until then they stream the file from the server.
+  master = c.createGain(); master.gain.value = 0; master.connect(c.destination);
+  decks = [0, 1].map((i) => {
+    const el = new Audio();
+    // The second player waits its turn (about four minutes): it loads nothing until then, so a streaming start is not
+    // two downloads of the same file splitting the connection. By then the file is in the browser's cache.
+    el.preload = i === 0 ? 'auto' : 'none'; el.loop = false; el.src = blobUrl ?? SRC;
+    const gain = c.createGain(); gain.gain.value = 0;
+    c.createMediaElementSource(el).connect(gain).connect(master!);
+    const d: Deck = { el, gain, live: false };
+    el.addEventListener('timeupdate', () => onTime(i));
+    el.addEventListener('ended', () => { d.live = false; if (i === cur) { cur = 1 - i; startDeck(cur, 0); } }); // safety net: never fall silent
+    // Could not load at all (offline before the first cache): start over on the next tap.
+    el.addEventListener('error', () => { if (i === cur && el.currentTime === 0 && state === 'playing') { state = 'idle'; for (const x of decks) x.el.pause(); decks = []; } });
+    return d;
+  });
+  cur = 0;
+  startDeck(0, 0);
+  apply();
 }
 
 /** The battle scene opened (true) or closed (false). */
