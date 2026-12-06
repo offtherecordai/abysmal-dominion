@@ -29,7 +29,8 @@ import * as Ar from './core/ops/crucible';
 import * as Fr from './core/ops/freighterEscort';
 import * as Su from './core/systems/covenantSurge';
 import * as Pb from './core/systems/benthicProbes';
-import type { SymbiontId } from './core/systems/state';
+import type { RigSlot, SymbiontId } from './core/systems/state';
+import { newRigUi } from './ui/rig';
 import { scanPct as sysScanPct } from './core/systems/bonuses';
 import type { SurgeView } from './ui/surgeui';
 import { laneList, newFreighterUi, probeFreighterArt, type FreighterTab } from './ui/freighter';
@@ -678,6 +679,7 @@ async function openCrucible(idx: number) {
   });
 }
 const frUi = () => (opsUi().freighter ??= newFreighterUi());
+const rgUi = () => (opsUi().rig ??= newRigUi());
 async function loadSurge() {
   if (!gameServer || !state.pact?.id) return;
   const r = await net<SurgeView>('ad_surge_status');
@@ -1039,6 +1041,13 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'ofrradar': { const r = await exec('ofrradar'); if (!r.ok) toast(r.reason ?? 'Recharging', true); else void loadFreighterTargets(); break; }
     case 'ofrraid': await openAmbush(Number(v)); return;
+    // ---- Commander Pressure Rig ----
+    case 'rigsel': rgUi().sel = v as RigSlot; break;
+    case 'isosel': { const id = Number(v); rgUi().iso = rgUi().iso === id ? null : id; break; }
+    case 'rigup': { const r = await exec('rigup', v); if (r.ok) toast(r.name === 'fab' ? 'Piece fabricated' : r.name === 'mark' ? 'New classification reached!' : 'Piece upgraded'); else toast(r.reason ?? 'Not possible', true); break; }
+    case 'isoforge': { const r = await exec('isoforge', v); if (r.ok) { rgUi().iso = Number(r.name); toast('Isotope forged: tap an open socket to slot it'); } else toast(r.reason ?? 'Not possible', true); break; }
+    case 'isorefine': { const r = await exec('isorefine', Number(v)); if (r.ok) toast(`Refined to level ${r.name}`); else toast(r.reason ?? 'Not possible', true); break; }
+    case 'isosock': { const [slot, idx, id] = v.split('|'); const r = await exec('isosock', slot, Number(idx), id === '' ? null : Number(id)); if (r.ok) rgUi().iso = null; else toast(r.reason ?? 'Not possible', true); break; }
     // ---- Symbionts & Recon Probes ----
     case 'symbond': result(await exec('symbond', v), `${Pb.SYMBIONTS[v as SymbiontId]?.name ?? 'Companion'} bonded`); break;
     case 'symfeed': { const [id, n] = v.split('|'); const r = await exec('symfeed', id, Number(n)); if (r.ok) toast(`Level ${r.name}`); else toast(r.reason ?? 'Not possible', true); break; }

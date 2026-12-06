@@ -6,7 +6,8 @@
 import * as Fr from './ops/freighterEscort';
 import * as Su from './systems/covenantSurge';
 import * as Pb from './systems/benthicProbes';
-import { SYMBIONT_IDS } from './systems/state';
+import { ISOTOPE_KINDS, RIG_SLOTS, SYMBIONT_IDS } from './systems/state';
+import * as Rg from './systems/pressureRig';
 import { RETIRED_COMMANDS } from './retired';
 import { activateOverdrive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
@@ -280,6 +281,11 @@ export const COMMANDS: Record<string, Handler> = {
   domename: (s, a) => named(Pf.setDomeName(s, a[0])),
   badgeequip: (s, a) => named(Pf.equipBadge(s, str(a, 0))),
   badgeunlock: (s, a) => named(Pf.unlockBadge(s, str(a, 0))),
+  // ---- Commander Pressure Rig ----
+  rigup: (s, a) => named(Rg.upgrade(s, oneOf(a, 0, RIG_SLOTS))),
+  isoforge: (s, a) => named(Rg.forgeIsotope(s, oneOf(a, 0, ISOTOPE_KINDS))),
+  isorefine: (s, a) => named(Rg.refineIsotope(s, int(a, 0, 1, 1e9))),
+  isosock: (s, a) => named(Rg.socket(s, oneOf(a, 0, RIG_SLOTS), int(a, 1, 0, 2), a[2] === null || a[2] === '' ? null : int(a, 2, 1, 1e9))),
   // ---- Symbionts & Recon Probes ----
   symbond: (s, a) => named(Pb.bond(s, oneOf(a, 0, SYMBIONT_IDS))),
   symfeed: (s, a) => named(Pb.feed(s, oneOf(a, 0, SYMBIONT_IDS), int(a, 1, 1, 30))),

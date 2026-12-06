@@ -1,4 +1,4 @@
-import { gatherPct as sysGatherPct } from './systems/bonuses';
+import { gatherPct as sysGatherPct, marchPct as sysMarchPct } from './systems/bonuses';
 import { OVERDRIVE, STORM_GAS_PCT, STORM_MARCH_SLOW_PCT, conservationMult, overdriveOn, stormActive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { domeTierFor } from '../data/dome';
@@ -64,7 +64,7 @@ export function covenantBonus(state: GameState, id: DoctrineId): number {
  */
 export function marchTravel(state: GameState, seconds: number, squad?: Partial<Squad>, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'march') * (i === 0 ? 1 : 0.5), 0);
-  const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + (overdriveOn(state) ? OVERDRIVE.marchPct : 0);
+  const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + sysMarchPct(state) + (overdriveOn(state) ? OVERDRIVE.marchPct : 0);
   const hull = squad && squadSize(squad) > 0 ? squadSpeed(squad) : 1;
   // High winds and violent currents: an Abyssal Pressure Storm slows every march.
   const storm = stormActive(state) ? 1 - STORM_MARCH_SLOW_PCT / 100 : 1;

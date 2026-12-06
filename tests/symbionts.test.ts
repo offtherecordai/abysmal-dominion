@@ -82,7 +82,7 @@ describe('Symbionts & Recon Probes', () => {
     expect(unitStats('ironclad', armyMods(s, [])).hp).toBeCloseTo(base.hp * 1.15, 0);
     expect(X.squadUnits(s)[0].companion).toBeUndefined();
     run(s, 'symbond', 'mantis'); run(s, 'symlink', 'mantis', 'march');
-    expect(armyMods(s, []).classPct!.rally.attack).toBeCloseTo(12);
+    expect(armyMods(s, []).classPct!.rally!.attack).toBeCloseTo(12);
   });
 
   it('the Nautilus widens scans and its pulse lifts harvesting yield; hunts drop Nutrient Slurry', () => {

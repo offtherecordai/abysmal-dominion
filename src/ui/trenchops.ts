@@ -5,6 +5,8 @@
  */
 import { freighterArt, type FreighterUi } from './freighter';
 import type { SurgeView } from './surgeui';
+import type { RigUi } from './rig';
+import * as Rg from '../core/systems/pressureRig';
 import * as Su from '../core/systems/covenantSurge';
 import * as Pb from '../core/systems/benthicProbes';
 import * as Fr from '../core/ops/freighterEscort';
@@ -24,7 +26,7 @@ import { chips } from './common';
 import { CRY, esc, sprite } from './html';
 import { squadStrip } from './sublevel';
 
-export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial' | 'freighter' | 'surge' | 'symbiont';
+export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial' | 'freighter' | 'surge' | 'symbiont' | 'rig';
 export interface TrialBoardView { day: number; solo: { rank: number; name: string; tag: string; score: number; you: boolean }[]; covenants: { rank: number; tag: string; total: number; you: boolean }[]; you: { rank: number; score: number } | null }
 export interface OpsUi {
   crucibleTab: 'battle' | 'shop' | 'ranks';
@@ -39,6 +41,8 @@ export interface OpsUi {
   freighter?: FreighterUi;
   /** Benthic Surge standings from the server (ui/surgeui.ts). */
   surge?: SurgeView | null;
+  /** Pressure Rig selection (ui/rig.ts). */
+  rig?: RigUi;
 }
 export const newOpsUi = (): OpsUi => ({ crucibleTab: 'battle', real: null, diveTab: 'run', trialTab: 'fight', board: null, ping: null });
 
@@ -84,7 +88,12 @@ function programCards(s: GameState): string {
   return [
     prog('surge', '<svg viewBox="0 0 24 24"><path d="M2 16c3-3 5-3 8 0s5 3 8 0 3-2 4-1"/><path d="M2 11c3-3 5-3 8 0s5 3 8 0 3-2 4-1"/><path d="M12 2v5"/></svg>', 'Benthic Surge', surgeLine, ph === 'live' ? 'Live' : ph === 'scheduled' ? 'Soon' : ''),
     prog('symbiont', '<svg viewBox="0 0 24 24"><path d="M3 14c3-5 6 1 9-2s5-6 8-3c1.5 1.5 1 3-1 3"/><circle cx="19" cy="9" r=".8"/><path d="M7 13l1.5-2 1 1.5 1.5-2"/></svg>', 'Symbionts &amp; Probes', symLine(s), Pb.pulseOn(s) ? 'Pulse' : ''),
+    prog('rig', '<svg viewBox="0 0 24 24"><path d="M12 2c3 0 4.5 2 4.5 4.5S15 10 12 10 7.5 9 7.5 6.5 9 2 12 2z"/><path d="M6 21l1-8 5-2 5 2 1 8"/><path d="M9.5 6h5"/></svg>', 'Pressure Rig', rigLine(s), Rg.resonance(s).three ? 'Resonance' : ''),
   ].join('');
+}
+function rigLine(s: GameState): string {
+  const r = Rg.rig(s), made = Object.values(r.pieces).filter((p) => p.mark).length;
+  return made ? `${made}/6 pieces · best ${Rg.MARKS[Math.max(...Object.values(r.pieces).map((p) => p.mark)) - 1].split(' ').slice(0, 2).join(' ')}` : 'Six exosuit pieces for every crew';
 }
 function symLine(s: GameState): string {
   const p = Pb.probes(s), n = Object.keys(p.owned).length;

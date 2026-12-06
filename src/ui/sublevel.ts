@@ -4,6 +4,7 @@
  */
 import { surgeScreen } from './surgeui';
 import { symbiontScreen } from './symbionts';
+import { newRigUi, rigScreen } from './rig';
 import { biomeSvg } from './biomes';
 import { freighterScreen, newFreighterUi } from './freighter';
 import {
@@ -233,6 +234,7 @@ export function sublevelScreen(s: GameState, ui: UiState, back: string): string 
     case 'trial': return trialScreen(s, xu.ops);
     case 'freighter': return freighterScreen(s, xu.ops.freighter ??= newFreighterUi(), !!ui.net);
     case 'symbiont': return symbiontScreen(s);
+    case 'rig': return rigScreen(s, xu.ops.rig ??= newRigUi());
     case 'surge': return surgeScreen(s, xu.ops.surge ?? null, !!ui.net && !!s.pact);
   }
   const e = X.exp(s), next = e.stage + 1;

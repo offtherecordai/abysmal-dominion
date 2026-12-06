@@ -3894,3 +3894,44 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 @keyframes syGlow { 50% { opacity: .45; } }
 @keyframes syFloat { 50% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .sy-art svg, .sy-art .sy-glow { animation: none !important; } }
+
+/* Commander Pressure Rig */
+.pf-sys { display: flex; gap: 6px; margin: 8px 0; } .pf-sys .btn { flex: 1; }
+.rg-top { display: grid; place-items: center; }
+.rg-suit { width: min(64vw, 240px); height: auto; overflow: visible; }
+.rg-shell { fill: url(#rgv); stroke: #3b82c4; stroke-width: 2; }
+.rg-suit.three .rg-shell { stroke: url(#rgr); filter: drop-shadow(0 0 8px #a78bfa88); }
+.rg-suit.six .rg-shell { stroke: url(#rgr); stroke-width: 3; filter: drop-shadow(0 0 14px #2dd4bfaa); animation: rgRes 3s ease-in-out infinite; }
+.rg-visor { fill: #0b3a66; stroke: #7ff3ff; stroke-width: 1.5; filter: drop-shadow(0 0 6px #22d3ee); }
+.rg-seam { fill: none; stroke: #1e5a8f; stroke-width: 1.2; stroke-dasharray: 3 4; }
+.rg-node { cursor: pointer; }
+.rg-node .rg-halo { fill: color-mix(in srgb, var(--mc) 25%, transparent); }
+.rg-node .rg-ring { fill: #041226; stroke: var(--mc); stroke-width: 2.5; filter: drop-shadow(0 0 5px var(--mc)); }
+.rg-node.off .rg-ring { stroke-dasharray: 4 3; filter: none; }
+.rg-node.sel .rg-halo { fill: color-mix(in srgb, var(--mc) 45%, transparent); animation: rbPulse 1.6s ease-in-out infinite; }
+.rg-node.sel .rg-ring { stroke: #fff; }
+.rg-mk { fill: #fff; font: 800 13px var(--font-display, sans-serif); text-anchor: middle; pointer-events: none; }
+.rg-res { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; border: 1px solid #a78bfa; background: linear-gradient(120deg, #2e1065cc, #064e4bcc); box-shadow: 0 0 16px #a78bfa44; font-size: 12px; color: #e9d5ff; }
+.rg-res.six { border-color: #2dd4bf; box-shadow: 0 0 20px #2dd4bf66; }
+.rg-res b { font-family: var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: #fff; }
+.rg-hint { text-align: center; margin: 0; }
+.rg-mark { font-size: 12px; font-weight: 800; }
+.rg-val { color: #7ff3ff; }
+.rg-bar { height: 6px; } .rg-bar > div { background: linear-gradient(90deg, #0ea5e9, var(--fc)); }
+.rg-socks { display: flex; align-items: center; gap: 8px; }
+.rg-sock { --ic: #1f4a72; position: relative; width: 44px; height: 40px; padding: 0; border: 0; background: none; color: #fff; display: grid; place-items: center; }
+.rg-sock svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rg-sock path { fill: #041226; stroke: var(--ic); stroke-width: 2.4; stroke-linejoin: round; }
+.rg-sock.full path { fill: color-mix(in srgb, var(--ic) 35%, #041226); filter: drop-shadow(0 0 5px var(--ic)); }
+.rg-sock.locked { opacity: .45; }
+.rg-sock b, .rg-sock small { position: relative; margin-top: 10px; font-size: 12px; }
+.rg-forges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rg-forge { border-color: var(--ic) !important; box-shadow: 0 0 8px color-mix(in srgb, var(--ic) 40%, transparent); }
+.rg-isos { display: flex; flex-direction: column; gap: 4px; }
+.rg-iso { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 10px; border: 1px solid #1f4a72; background: #061a33d9; }
+.rg-iso.sel { border-color: var(--ic); box-shadow: 0 0 12px color-mix(in srgb, var(--ic) 45%, transparent); }
+.rg-iso .grow { min-width: 0; display: flex; flex-direction: column; } .rg-iso .grow b { font-size: 13px; } .rg-iso .grow small { font-size: 11px; color: #8fb0c8; }
+.rg-isob { position: relative; width: 36px; height: 32px; padding: 0; border: 0; background: none; color: #fff; display: grid; place-items: center; }
+.rg-isob svg { position: absolute; inset: 0; width: 100%; height: 100%; } .rg-isob path { fill: color-mix(in srgb, var(--ic) 35%, #041226); stroke: var(--ic); stroke-width: 2.4; }
+.rg-isob b { position: relative; margin-top: 8px; font-size: 11px; }
+@keyframes rgRes { 50% { filter: drop-shadow(0 0 22px #a78bfacc); } }

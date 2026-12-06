@@ -100,6 +100,7 @@ export function profileModal(s: GameState, ui: ProfileUi): string {
     </header>
     ${chips ? `<div class="pf-chips">${chips}</div>` : ''}
     ${owner}
+    <div class="pf-sys"><button class="btn glow" data-act="gosys" data-v="rig">Pressure Rig</button></div>
     <h3 class="sect">Names</h3>
     <div class="pf-fields">${field('Commander', 'rename', ui.forms.rename || s.commander, 'rename')}${field('Dome', 'domeName', ui.forms.domeName || domeName(s), 'domename')}</div>
     <p class="meta">${NAME_RULE}. Change them any time.</p>

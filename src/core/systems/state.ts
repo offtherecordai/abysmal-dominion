@@ -43,8 +43,20 @@ export interface ProbesState {
 }
 export const newProbes = (): ProbesState => ({ owned: { eel: { lv: 1, tier: 1 } }, linked: 'eel', link: 'squad', pulseAt: -1e15 });
 
-export interface SystemsState { surge: SurgeState; probes: ProbesState }
-export const newSystems = (): SystemsState => ({ surge: newSurge(), probes: newProbes() });
+// ---------------- Commander Pressure Rig ----------------
+export type RigSlot = 'rebreather' | 'optics' | 'mantle' | 'manifold' | 'thrusters' | 'gauntlets';
+export const RIG_SLOTS: RigSlot[] = ['rebreather', 'optics', 'mantle', 'manifold', 'thrusters', 'gauntlets'];
+export type IsotopeKind = 'crimson' | 'cyan' | 'violet';
+export const ISOTOPE_KINDS: IsotopeKind[] = ['crimson', 'cyan', 'violet'];
+export interface Isotope { id: number; kind: IsotopeKind; lv: number }
+/** Mark 0 = not fabricated yet; level 1-10 within a Mark; three Abyssal Lattice sockets (isotope ids). */
+export interface RigPiece { mark: number; lv: number; sockets: (number | null)[] }
+export interface RigState { pieces: Record<RigSlot, RigPiece>; isotopes: Isotope[]; nextIso: number }
+const emptyPiece = (): RigPiece => ({ mark: 0, lv: 0, sockets: [null, null, null] });
+export const newRig = (): RigState => ({ pieces: Object.fromEntries(RIG_SLOTS.map((k) => [k, emptyPiece()])) as Record<RigSlot, RigPiece>, isotopes: [], nextIso: 1 });
+
+export interface SystemsState { surge: SurgeState; probes: ProbesState; rig: RigState }
+export const newSystems = (): SystemsState => ({ surge: newSurge(), probes: newProbes(), rig: newRig() });
 
 const arr = <T>(v: unknown, keep: (x: T) => boolean, max: number): T[] => (Array.isArray(v) ? (v as T[]).filter((x) => x && keep(x)).slice(-max) : []);
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -72,11 +84,22 @@ export function normalizeSystems(raw: Partial<SystemsState> | undefined): System
   if (!pr.linked || !owned[pr.linked]) pr.linked = null;
   if (pr.link !== 'march') pr.link = 'squad';
   pr.pulseAt = num(pr.pulseAt, -1e15);
-  return { surge: su, probes: pr };
+  const rr = (r.rig ?? {}) as Partial<RigState>;
+  const isotopes = (Array.isArray(rr.isotopes) ? rr.isotopes : []).filter((x) => x && Number.isInteger(x.id) && ISOTOPE_KINDS.includes(x.kind))
+    .map((x) => ({ id: x.id, kind: x.kind, lv: Math.max(1, Math.min(10, Math.floor(num(x.lv, 1)))) })).slice(0, 60);
+  const ids = new Set(isotopes.map((x) => x.id)), used = new Set<number>();
+  const pieces = Object.fromEntries(RIG_SLOTS.map((k) => {
+    const p = (rr.pieces ?? ({} as Record<RigSlot, RigPiece>))[k];
+    const mark = Math.max(0, Math.min(5, Math.floor(num(p?.mark, 0)))), lv = mark ? Math.max(1, Math.min(10, Math.floor(num(p?.lv, 1)))) : 0;
+    const sockets = [0, 1, 2].map((i) => { const v = Array.isArray(p?.sockets) ? p!.sockets[i] : null; if (typeof v !== 'number' || !ids.has(v) || used.has(v)) return null; used.add(v); return v; });
+    return [k, { mark, lv, sockets }];
+  })) as Record<RigSlot, RigPiece>;
+  const nextIso = Math.max(num(rr.nextIso, 1), ...isotopes.map((x) => x.id + 1), 1);
+  return { surge: su, probes: pr, rig: { pieces, isotopes, nextIso } };
 }
 /** The Command Programs state, created or repaired in place. */
 export function systems(s: GameState): SystemsState {
   const o = s.systems as SystemsState | undefined;
-  if (!o || !o.surge || !o.probes) s.systems = normalizeSystems(o);
+  if (!o || !o.surge || !o.probes || !o.rig) s.systems = normalizeSystems(o);
   return s.systems;
 }
