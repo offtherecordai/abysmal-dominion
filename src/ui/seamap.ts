@@ -1,7 +1,7 @@
 import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
 import { accordChip, accordClass, pinGlyph, structureArt, territoryObjs, territorySvg } from './territory';
 import { spotCheck } from '../core/territory';
-import { threats, threatPath } from '../core/sonar';
+import { garrisonsSent, tetherPath, threats, threatPath } from '../core/sonar';
 import { ownerTag as pactTag, ownTag, terr } from '../core/accord';
 import { PIN_NAME } from '../data/territory';
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
@@ -630,9 +630,10 @@ const foeNear = (p: { pos: { X: number; Y: number }; to: { X: number; Y: number 
 const fullWidth = new WeakMap<HTMLElement, number>();
 function declutter(vp: HTMLElement) {
   const box = vp.getBoundingClientRect();
-  const els = [...vp.querySelectorAll<HTMLElement>('.sea-obj .sea-tag, .foe-tag, .crew-plate')];
+  const els = [...vp.querySelectorAll<HTMLElement>('.sea-obj .sea-tag, .foe-tag, .ally-tag, .crew-plate')];
   const prio = (el: HTMLElement) => {
     if (el.classList.contains('foe-tag')) return el.closest('.near') ? -1 : 2;
+    if (el.classList.contains('ally-tag')) return 2;
     if (el.classList.contains('crew-plate')) return 4;
     const o = el.closest('.sea-obj')!;
     return o.classList.contains('home') || o.classList.contains('sel') ? 0 : o.classList.contains('pinned') ? 1 : 3;
@@ -1363,6 +1364,17 @@ function animate(tNow: number) {
       el.classList.toggle('near', foeNear(pth));
     }
   }
+  // Tether Support escorts glide in and then hold station.
+  const allyEls = vp.querySelectorAll<HTMLElement>('.sea-sub.ally');
+  if (allyEls.length) {
+    const st = { ...s, now } as GameState, list = garrisonsSent(st);
+    for (const el of allyEls) {
+      const g = list.find((x) => `${x.for}:${x.sentAt}` === el.dataset.ally), pth = g && tetherPath(st, g, now);
+      if (!pth) { el.remove(); continue; }
+      el.style.transform = subTransform(fromCoord(pth.pos.X, pth.pos.Y), 0);
+      el.classList.toggle('held', pth.k >= 1);
+    }
+  }
   updateSubPop(vp, s, now);
   if (tNow >= declutterAt) { declutterAt = tNow + 200; declutter(vp); }
   if (tNow >= cargoAt) { cargoAt = tNow + 400; document.querySelectorAll<HTMLElement>('.crew-cargo').forEach((el) => cargoText(el, now)); } // the map and the pocket card
@@ -1641,6 +1653,11 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const k = foes.slice(0, i).filter((g) => g.to.X === f.to.X && g.to.Y === f.to.Y).length;
     const off = k ? `--fx:${(k % 2 ? 1 : -1) * 18 * Math.ceil(k / 2)}px;--fy:${-14 * k}px;` : '';
     return `<div class="sea-sub foe${f.t.kind === 'rally' ? ' rally' : ''}${flip ? ' flip' : ''}${foeNear(f) ? ' near' : ''}" data-foe="${esc(f.t.id)}" aria-label="Hostile submarine: [${esc(f.t.tag)}] ${esc(f.t.name)}" style="${off}transform:${subTransform(p, 0)}"><i class="foe-ring" aria-hidden="true"></i><img src="${sprite(f.t.kind === 'rally' ? 'map_sub_hostile_rally' : 'map_sub_hostile')}" alt="" draggable="false"><span class="foe-tag map-label" data-lp="2">${f.t.tag ? `<b>[${esc(f.t.tag)}]</b> ` : ''}${esc(f.t.name)}</span></div>`; }).join('');
+  // Tether Support answering your call: a fellow member's escort sailing in to stand beside your Home Dome (teal).
+  const allies = o.soft ? [] : garrisonsSent(s).flatMap((g) => { const pth = tetherPath(s, g, s.now); return pth ? [{ g, ...pth }] : []; });
+  const allyLines = allies.filter((a) => a.k < 1).map((a) => { const p = fromCoord(a.pos.X, a.pos.Y), b = fromCoord(a.to.X, a.to.Y); return `<line x1="${p.x.toFixed(0)}" y1="${p.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}" class="tether-ally"/>`; }).join('');
+  const allySubs = allies.map((a) => { const p = fromCoord(a.pos.X, a.pos.Y), b = fromCoord(a.to.X, a.to.Y), f = fromCoord(a.from.X, a.from.Y), flip = b.x < f.x;
+    return `<div class="sea-sub ally${flip ? ' flip' : ''}${a.k >= 1 ? ' held' : ''}" data-ally="${esc(`${a.g.for}:${a.g.sentAt}`)}" aria-label="Tether Support: ${esc(a.g.name)}" style="transform:${subTransform(p, 0)}"><img src="${sprite('map_sub_tether')}" alt="" draggable="false"><span class="ally-tag map-label" data-lp="2"><b>Tether</b> ${esc(a.g.name)}</span></div>`; }).join('');
   const popMarch = subPop ? s.marches.find((m) => m.id === subPop && m.returnAt > s.now) : undefined;
   if (subPop && !popMarch) subPop = null;
 
@@ -1648,8 +1665,8 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const worldHtml = () => `${territorySvg(s, size)}${staged}${selPin}${pingHtml()}${objects}
       ${crews.length ? `<svg class="sea-tethers" viewBox="0 0 ${size} ${size}" aria-hidden="true">${crews.map((c) => c.tether).join('')}</svg>${crews.map((c) => c.html).join('')}` : ''}
       ${ringsSvg(size)}
-      ${routes || foeLines ? `<svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}${foeLines}</svg>` : ''}
-      ${subs}${foeSubs}
+      ${routes || foeLines || allyLines ? `<svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}${allyLines}${foeLines}</svg>` : ''}
+      ${subs}${allySubs}${foeSubs}
       ${beam.on ? scanZoneHtml() : ''}`;
 
   return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">

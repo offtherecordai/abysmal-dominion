@@ -82,7 +82,7 @@ export function alertRail(s: GameState, ui: UiState): string {
     out.push(`<button class="al-chip ${integ < 40 ? 'danger' : 'warn'}" ${th.balance < 0 ? 'data-act="selplotgo" data-v="p_magmacore"' : 'data-act="breach"'} title="Heat ${th.heat} vs. cold/pressure demand ${th.demand} · Dome integrity ${integ}% · burning ${fmtNum(th.gasBurn)} GAS/h"><span class="al-ico" aria-hidden="true">❄</span><b>${th.balance < 0 ? `${th.heat}/${th.demand}` : `${integ}%`}</b><small>${th.balance < 0 ? 'Heat' : 'Hull'}</small></button>`);
   }
   const dd = drydockStatus(s);
-  if (dd) out.push(`<button class="al-chip dd-chip" data-act="drydock" title="Drydock & Hull-Repair Bay: ${esc(dd.title)}"><span class="al-ico" aria-hidden="true">🛠</span>${dd.until ? `<b data-until="${dd.until}">${fmtTime((dd.until - s.now) / 1000)}</b>` : `<b>${dd.count}</b>`}<small>Repair</small></button>`);
+  if (dd) out.push(`<button class="al-chip dd-chip" data-act="drydock" title="Drydock & Hull-Repair Bay: ${esc(dd.title)}"><span class="al-ico" aria-hidden="true"><img class="chip-ico" src="${sprite('icon_drydock')}" alt="" draggable="false"></span>${dd.until ? `<b data-until="${dd.until}">${fmtTime((dd.until - s.now) / 1000)}</b>` : `<b>${dd.count}</b>`}<small>Repair</small></button>`);
   // On the Trench Map the storm has its own gauge under the coordinates, clear of the map buttons.
   if (s.tutorial.done && ui.tab === 'base') out.push(stormRailChip(s));
   const inc = s.pvp.incoming;
@@ -112,7 +112,7 @@ export function alertBar(s: GameState, ui: UiState): string {
     out.push(`<button class="ab-chip danger" data-act="tab" data-v="raids" title="Player raid: ${esc(r.attackerName)}"><span aria-hidden="true">⚔</span><small>Raid</small><b data-until="${r.arriveAt}">${fmtTime((r.arriveAt - s.now) / 1000)}</b></button>`);
   }
   const dd = drydockStatus(s);
-  if (dd) out.push(`<button class="ab-chip dd-chip" data-act="drydock" title="Drydock & Hull-Repair Bay: ${esc(dd.title)}"><span aria-hidden="true">🛠</span><small>Repair</small>${dd.until ? `<b data-until="${dd.until}">${fmtTime((dd.until - s.now) / 1000)}</b>` : `<b>${dd.count}</b>`}</button>`);
+  if (dd) out.push(`<button class="ab-chip dd-chip" data-act="drydock" title="Drydock & Hull-Repair Bay: ${esc(dd.title)}"><img class="chip-ico" src="${sprite('icon_drydock')}" alt="" aria-hidden="true" draggable="false"><small>Repair</small>${dd.until ? `<b data-until="${dd.until}">${fmtTime((dd.until - s.now) / 1000)}</b>` : `<b>${dd.count}</b>`}</button>`);
   const tb = breachChip(s);
   if (tb) out.push(`<button class="ab-chip danger" data-act="breach" title="Thermal Breach"><span aria-hidden="true">🔥</span><small>Breach</small></button>`);
   const sg = E.surgeAt(s);

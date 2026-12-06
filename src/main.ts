@@ -68,7 +68,10 @@ import { SKU_BY_ID, type Grant, type StoreCategory } from './monetization/catalo
 import type { Tap } from './core/expsim';
 import { StoreService } from './monetization/store';
 import type { Board } from './core/social';
-import { tintWarmEmoji } from './ui/html';
+import { sprite, tintWarmEmoji } from './ui/html';
+
+// Currency icons painted by the art team, shared with the stylesheet as custom properties (so the Vite base path applies).
+for (const k of ['crystal', 'pearl', 'hydro', 'biotag']) document.documentElement.style.setProperty(`--cur-${k}`, `url("${sprite(`cur_${k}`)}")`);
 import { HERO_BY_ID, type GearSlot } from './data/heroes';
 import { kcAuto, kcFold, kcReplay, kcSelect, kcStep, mountKillCam } from './ui/killcam';
 import { inGrid } from './ui/coords';

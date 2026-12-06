@@ -121,6 +121,22 @@ export function callGarrison(s: GameState, threatId: string): { ok: true; name: 
   return { ok: true, name: t.target === 'dome' ? name : '' };
 }
 
+/**
+ * Where a Tether Support march is on the Trench Map: it sails in from a fellow member's side of the sector and then
+ * holds station just beside your Home Dome until it stands down.
+ */
+export function tetherPath(s: GameState, g: GarrisonMarch, now: number): { from: { X: number; Y: number }; to: { X: number; Y: number }; pos: { X: number; Y: number }; k: number } | null {
+  if (!g.dome || now < g.sentAt || now >= g.until) return null;
+  const home = coordOf(tilePos(homeTile(s.world)));
+  const clamp = (v: number) => Math.max(0, Math.min(GRID_MAX, Math.round(v)));
+  const a = hash01(`ally:${g.for}`) * Math.PI * 2, d = 22 + hash01(`allyd:${g.for}`) * 10;
+  const from = { X: clamp(home.X + Math.cos(a) * d), Y: clamp(home.Y + Math.sin(a) * d) };
+  // Hold station two units off the dome on the side it came from, so it never sits on the dome plate.
+  const to = { X: home.X + Math.cos(a) * 2, Y: home.Y + Math.sin(a) * 2 };
+  const k = Math.max(0, Math.min(1, (now - g.sentAt) / Math.max(1, g.arriveAt - g.sentAt)));
+  return { from, to, pos: { X: from.X + (to.X - from.X) * k, Y: from.Y + (to.Y - from.Y) * k }, k };
+}
+
 // ---------------- The hostile march on the Trench Map ----------------
 /** How long before arrival each kind of lock set sail (Home Dome raids are warned 15 minutes out). */
 const LEAD_MS: Record<ThreatTarget, number> = { dome: 15 * 60_000, pocket: POCKET_WARN_MS, freighter: FREIGHTER_WARN_MS };

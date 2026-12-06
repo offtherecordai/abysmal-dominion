@@ -3,7 +3,7 @@ import * as Cu from '../core/catchup';
 import { DAY, type GameState } from '../core/state';
 import { veiled } from '../core/veil';
 import { chips } from './common';
-import { esc } from './html';
+import { esc, sprite } from './html';
 import { fmtNum } from '../core/format';
 
 export function resupplyModal(s: GameState): string {
@@ -13,7 +13,7 @@ export function resupplyModal(s: GameState): string {
   const hits = [c.raids ? `${c.raids} raid${c.raids > 1 ? 's' : ''} breached your Home Dome` : '', c.freighterRaids ? `${c.freighterRaids} Sunken Freighter ambush${c.freighterRaids > 1 ? 'es' : ''}` : ''].filter(Boolean);
   const up = veiled(s);
   return `<div class="rs-wrap">
-    <div class="rs-crate" aria-hidden="true"><i class="rs-lid"></i><i class="rs-box"></i><i class="rs-glow"></i></div>
+    <div class="rs-crate" aria-hidden="true"><img class="rs-shut" src="${sprite('crate_closed')}" alt="" draggable="false"><img class="rs-open" src="${sprite('crate_open')}" alt="" draggable="false"></div>
     <h2>Re-Supply Catch-Up Crate</h2>
     <p class="rs-away">Welcome back, Commander. You were away <b>${days} day${days > 1 ? 's' : ''}</b>.${hits.length ? ` While you were gone: ${esc(hits.join(' and '))}. The Covenant packed extra to get you moving.` : ' The Covenant kept your berth warm.'}</p>
     <div class="rs-grants">${chips(c.grants)}</div>
@@ -41,5 +41,5 @@ export function milestonesCard(s: GameState): string {
 
 export function resupplyCard(s: GameState): string {
   if (!s.resupply) return '';
-  return `<div class="card rs-card"><div class="row-flex"><span class="grow"><b>📦 Re-Supply Catch-Up Crate</b><small class="meta"> waiting for you</small></span><button class="btn sm glow" data-act="resupply">Open</button></div></div>`;
+  return `<div class="card rs-card"><div class="row-flex"><span class="grow"><b><img class="rs-mini" src="${sprite('crate_closed')}" alt="" aria-hidden="true" draggable="false">Re-Supply Catch-Up Crate</b><small class="meta"> waiting for you</small></span><button class="btn sm glow" data-act="resupply">Open</button></div></div>`;
 }
