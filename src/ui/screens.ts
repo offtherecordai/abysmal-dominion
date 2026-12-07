@@ -145,13 +145,13 @@ function serverEvent(s: GameState, id: EventId): { body: string; ready: number }
     if (ok) ready++;
     return tierRow(`${fmtNum(t.points)} pts`, (pts / t.points) * 100, t.reward, c ? 'claimed' : ok ? 'ready' : 'locked', 'eventclaim', `data-v="${w.def.id}" data-i="${i}"`);
   }).join('');
-  return { body: `${evHead({ title: w.def.name, live: w.active, until: w.active ? w.endAt : w.startAt, now: s.now, label: w.active ? 'Ends in' : 'Starts in', pts: fmtNum(pts), info: `ev:${id}`, icon: img(EV_ICON[id]) })}<div class="crows">${rows}</div>`, ready };
+  return { body: `${evHead({ title: w.def.name, live: w.active, until: w.active ? w.endAt : w.startAt, now: s.now, label: w.active ? 'Ends in' : 'Starts in', pts: fmtNum(pts), info: `ev:${id}`, icon: img(EV_ICON[id]), bg: sprite(`ev/${id}`) })}<div class="crows">${rows}</div>`, ready };
 }
 
 function stormView(s: GameState): string {
   const i = stormInfo(s), st = stormOf(s), live = i.phase === 'active';
   const score = live && st.scoreFor === i.id ? st.score : 0;
-  return `${evHead({ title: 'Abyssal Pressure Storm', live, tag: live ? 'LIVE' : i.phase === 'forecast' ? 'FORECAST' : 'RECOVERY', until: i.until, now: s.now, label: live ? 'Ends in' : i.phase === 'forecast' ? 'Starts in' : 'Next in', pts: live ? fmtNum(score) : undefined, info: 'storm', icon: img('cons_core_fuel_cell') })}
+  return `${evHead({ title: 'Abyssal Pressure Storm', live, tag: live ? 'LIVE' : i.phase === 'forecast' ? 'FORECAST' : 'RECOVERY', until: i.until, now: s.now, label: live ? 'Ends in' : i.phase === 'forecast' ? 'Starts in' : 'Next in', pts: live ? fmtNum(score) : undefined, info: 'storm', icon: img('cons_core_fuel_cell'), bg: sprite('ev/storm') })}
     <div class="ev-stats"><span class="t36 t-rare" data-act="tip" data-v="Core Fuel Cells"><span class="t36-i">${img('cons_core_fuel_cell')}</span><b>${st.fuelCells}</b></span>
       <span class="ev-stat${overdriveOn(s) ? ' on' : ''}"><small>Overdrive</small><b>${overdriveOn(s) ? 'ON' : 'OFF'}</b></span>
       <button class="btn glow" data-act="storm">${live ? 'STORM STATUS' : 'PREPARE'}</button></div>`;
@@ -160,7 +160,7 @@ function stormView(s: GameState): string {
 function thermalView(s: GameState): string {
   const th = E.thermal(s), sg = E.surgeAt(s), live = !!sg?.active, next = sg ? (sg.active ? sg.endAt : sg.startAt) : E.nextSurgeStart(s);
   const pct = th.demand ? Math.min(100, (th.heat / th.demand) * 100) : 100, short = th.heat < th.demand;
-  return `${evHead({ title: sg ? sg.name : 'Thermal Surge', live, until: next, now: s.now, label: live ? 'Ends in' : 'Starts in', info: 'thermal', icon: plumeIcon, tag: live ? 'LIVE' : sg ? 'INCOMING' : 'SOON' })}
+  return `${evHead({ title: sg ? sg.name : 'Thermal Surge', live, until: next, now: s.now, label: live ? 'Ends in' : 'Starts in', info: 'thermal', icon: plumeIcon, tag: live ? 'LIVE' : sg ? 'INCOMING' : 'SOON', bg: sprite('ev/thermal') })}
     <div class="heat${short ? ' short' : ''}"><div class="heat-row"><span class="heat-i">${plumeIcon}<b>${fmtNum(th.heat)}</b></span><span>/ <b>${fmtNum(th.demand)}</b></span>${sg ? `<span class="tag">×${sg.intensity.toFixed(2)}</span>` : ''}</div><div class="bar"><div style="width:${pct}%"></div></div></div>
     <div class="ev-acts"><button class="btn${short ? ' glow' : ' ghost'}" data-act="selplotgo" data-v="p_exchanger">EXCHANGER</button><button class="btn ghost" data-act="selplotgo" data-v="p_magmacore">MAGMA CORE</button></div>`;
 }
@@ -180,7 +180,7 @@ function bountiesView(s: GameState): string {
       <div class="bty-m">${stat(POW, fmtNum(ep))}${stat(SLC, String(b.stamina))}</div>${rIcons(b.reward, 3)}
       <div class="bty-f"><small>⏳ <b data-until="${resetAt}">${fmtTime((resetAt - s.now) / 1000)}</b></small><button class="btn sm${done ? '' : ' glow'}" data-act="bounty" data-v="${b.id}" ${done ? 'disabled' : ''}>${done ? '✓' : 'HUNT'}</button></div></div>`;
   }).join('');
-  return `<div class="bty-head"><b>BOUNTIES</b>${infoBtn('bounties')}</div><div class="bty-grid">${cards}</div>`;
+  return `<div class="bty-head" style="--ban:url(${sprite('ev/bounties')})"><b>BOUNTIES</b>${infoBtn('bounties')}</div><div class="bty-grid">${cards}</div>`;
 }
 
 export function eventsView(s: GameState, ui: UiState): string {

@@ -4720,3 +4720,8 @@ img.sprite-missing { visibility: hidden; }
 .i-btn { font: 800 13px/1 var(--font-display, sans-serif); font-style: normal; }
 .ld .t36 { width: 27px; height: 27px; border-radius: 6px; } .ld .t36-i, .ld .t36-i img, .ld .t36-i i, .ld .t36-i svg { width: 19px !important; height: 19px !important; } .ld .t36 > b { font-size: 9px; }
 .ld small { font-size: 9px; white-space: nowrap; }
+/* Batch 12: event backdrops, skill badges */
+.ev-ban { background: linear-gradient(90deg, #071d36f2 0%, #071d36c8 40%, #071d3630 100%), var(--ban, none) right center / cover; }
+.bty-head { padding: 8px 10px; border-radius: 12px; border: 1px solid #2c6aa0; background: linear-gradient(90deg, #071d36f2 0%, #071d36c8 40%, #071d3630 100%), var(--ban, none) right center / cover; }
+.hd-sk-ico, .hd-skill.k-act .hd-sk-ico, .hd-skill.k-exp .hd-sk-ico { border: 0; background: none; box-shadow: none; }
+.hd-sk-ico img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 4px #2dd4bf66); }

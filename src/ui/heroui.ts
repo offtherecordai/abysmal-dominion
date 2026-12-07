@@ -14,7 +14,7 @@ import * as P from '../core/progress';
 import { fmtNum } from '../core/format';
 import type { GameState } from '../core/state';
 import { CLASS_COLOR, RARITY_COLOR, classIcon, gearArt, heroPortrait, heroShort } from './art';
-import { CBM, PFL, SKM, costHtml, esc } from './html';
+import { CBM, PFL, SKM, costHtml, esc, uiSprite } from './html';
 
 type HeroSave = NonNullable<GameState['heroes'][string]>;
 const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
@@ -96,7 +96,7 @@ function heroDetail(s: GameState, id: string): string {
     const ok = rec && !max && !capped && s.skillManuals >= cost;
     const val = rec ? skillPct(st!, i as 0 | 1 | 2) : sk.pctPerLevel;
     const kind = i === 0 ? 'act' : i === 1 ? 'pas' : 'exp';
-    return `<div class="hd-skill k-${kind}"><span class="hd-sk-ico" aria-hidden="true">${i === 0 ? '✹' : i === 1 ? '⛨' : '⟴'}</span>
+    return `<div class="hd-skill k-${kind}"><span class="hd-sk-ico" aria-hidden="true"><img src="${uiSprite(i === 0 ? 'skill_strike' : i === 1 ? 'skill_guard' : 'skill_passive')}" alt="" draggable="false"></span>
       <div class="grow"><small>${SKILL_SLOT_NAME[i]}</small><b>${esc(sk.name)}</b><span>+${val}% ${esc(SKILL_KIND_TEXT[sk.kind])}${i === 1 && sk.kind !== 'burst' ? ` (${esc(TROOPS[h.specialty].short)})` : ''}</span></div>
       <span class="hd-sk-lv">Lv ${lv}/${MAX_SKILL_LEVEL}</span>
       ${rec ? `<button class="btn sm" data-act="skillup" data-v="${h.id}" data-i="${i}" ${ok ? '' : 'disabled'} title="${max ? 'Max level' : capped ? `Needs Clearance Rank ${RANK_NAMES[lv - 1]} to raise further` : `${cost} Skill Manuals`}">${max ? 'MAX' : capped ? `R${RANK_NAMES[lv - 1]}` : `${SKM}${cost}`}</button>` : ''}</div>`;
