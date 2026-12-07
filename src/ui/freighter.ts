@@ -106,7 +106,7 @@ function convoyTab(s: GameState, online: boolean): string {
 function seaCard(s: GameState, x: Fr.Freighter, online: boolean): string {
   const left = Math.max(0, x.arriveAt - s.now), robbed = Fr.successfulRaids(x);
   const backup = x.backup
-    ? `<span class="fe-backup on">🛡 ${esc(x.backup.name)}'s backup guard · power ${fmtNum(x.backup.power)}</span>`
+    ? `<span class="fe-backup on">⚓ ${esc(x.backup.name)}'s backup guard · power ${fmtNum(x.backup.power)}</span>`
     : x.tier >= 1 ? `<button class="btn sm ally" data-act="ofrbackup" data-v="${x.id}">Request Covenant backup</button>` : '';
   return `<div class="fe-card fe-sea" style="--fc:${Fr.CARGO_TIERS[x.tier].color}">
     <div class="fe-mhead">${freighterArt(x.tier, 'fe-art sm')}<div class="grow">${tierTag(x.tier)}<small class="meta">${Fr.ESCORT_SUBS[x.sub].name} escort · raided ${robbed}/${Fr.RAID_CAP}${online ? '' : ''}</small></div><b class="fe-eta" data-until="${x.arriveAt}">${fmtTime(left / 1000)}</b></div>
@@ -142,7 +142,7 @@ function laneTab(s: GameState, fu: FreighterUi): string {
 
 // ---------------- Telemetry ----------------
 const KIND: Record<Fr.LogKind, [string, string]> = {
-  delivered: ['⚓', 'reached port'], raided: ['⚠', 'ambushed your freighter'], repelled: ['🛡', 'was driven off by your escort'],
+  delivered: ['⚓', 'reached port'], raided: ['⚠', 'ambushed your freighter'], repelled: ['⚓', 'was driven off by your escort'],
   'ambush-won': ['🎯', 'lost cargo to your ambush'], 'ambush-lost': ['✖', 'held off your ambush'],
   'revenge-won': ['⚔', 'paid for the raid'], 'revenge-lost': ['✖', 'held off your Revenge Raid'],
 };

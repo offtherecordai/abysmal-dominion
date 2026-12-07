@@ -114,7 +114,7 @@ export function alertBar(s: GameState, ui: UiState): string {
   const dd = drydockStatus(s);
   if (dd) out.push(`<button class="ab-chip dd-chip" data-act="drydock" title="Drydock & Hull-Repair Bay: ${esc(dd.title)}"><img class="chip-ico" src="${uiSprite('icon_drydock')}" alt="" aria-hidden="true" draggable="false"><small>Repair</small>${dd.until ? `<b data-until="${dd.until}">${fmtTime((dd.until - s.now) / 1000)}</b>` : `<b>${dd.count}</b>`}</button>`);
   const tb = breachChip(s);
-  if (tb) out.push(`<button class="ab-chip danger" data-act="breach" title="Thermal Breach"><span aria-hidden="true">🔥</span><small>Breach</small></button>`);
+  if (tb) out.push(`<button class="ab-chip danger" data-act="breach" title="Thermal Breach"><img class="chip-ico" src="${uiSprite('icon_alert')}" alt="" aria-hidden="true" draggable="false"><small>Breach</small></button>`);
   const sg = E.surgeAt(s);
   if (sg) out.push(`<button class="ab-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_exchanger" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'}"><span aria-hidden="true">❄</span><small>${sg.active ? 'Surge' : 'Cold'}</small><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b></button>`);
   else if (s.thermal.gasOut) out.push(`<button class="ab-chip danger" data-act="selplotgo" data-v="o2" title="Hydrothermal Gas depleted"><span aria-hidden="true">⚠</span><small>Gas empty</small></button>`);

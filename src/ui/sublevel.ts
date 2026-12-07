@@ -168,7 +168,7 @@ function salvagePod(s: GameState): string {
       <div class="xp-rate"><small>Per minute</small>${rate}</div></div></div>
     ${held.length ? chips(held) : '<p class="meta">Salvaging…</p>'}
     <div class="xc-acts"><button class="btn glow" data-act="xclaim" ${held.length ? '' : 'disabled'}>Claim Salvage</button>
-      <button class="btn ghost" data-act="xfast" ${fast.crystals === null ? 'disabled' : ''}>⚡ Fast Salvage · ${fast.free ? 'Free' : fast.crystals === null ? 'Used' : `${CRY}${fast.crystals}`}</button></div>
+      <button class="btn ghost" data-act="xfast" ${fast.crystals === null ? 'disabled' : ''}>⏩ Fast Salvage · ${fast.free ? 'Free' : fast.crystals === null ? 'Used' : `${CRY}${fast.crystals}`}</button></div>
     <small class="meta">Fast Salvage: 2 hours of salvage at once. One free a day${fast.used ? `, ${Math.max(0, 5 - Math.max(0, fast.used - 1))} more with Crystals today` : ''}.</small></section>`;
 }
 
