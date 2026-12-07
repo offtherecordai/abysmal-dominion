@@ -56,7 +56,13 @@ export function rIcons(gs: Grant[], max = 4): string {
 }
 
 /** The small round [i] button: opens the rules sheet for `key` (screens.ts infoModal). */
-export const infoBtn = (key: string) => `<button class="i-btn" data-act="info" data-v="${esc(key)}" aria-label="Rules">i</button>`;
+export const infoBtn = (key: string) => `<button class="i-btn" data-act="info" data-v="${esc(key)}" aria-label="Rules" title="Rules">?</button>`;
+
+/** 14px stat icons: power (fist), people, level. A stat is an icon and a number, never a word. */
+export const POW = '<svg class="st14" viewBox="0 0 16 16" aria-label="Power"><path d="M4 6.6V4.2a1 1 0 0 1 2 0V6V3.2a1 1 0 0 1 2 0V6V3.6a1 1 0 0 1 2 0V6.2V4.8a1 1 0 0 1 2 0V10a4 4 0 0 1-4 4H7.6A3.6 3.6 0 0 1 4 10.4V9.2L2.9 8.1a1 1 0 0 1 1.4-1.4z"/></svg>';
+export const PPL = '<svg class="st14" viewBox="0 0 16 16" aria-label="Members"><circle cx="8" cy="4.8" r="3"/><path d="M2.2 15a5.8 5.8 0 0 1 11.6 0z"/></svg>';
+export const LVL = '<svg class="st14" viewBox="0 0 16 16" aria-label="Magma Core level"><path d="M8 1.5c.8 2.6 4.5 4.4 4.5 8a4.5 4.5 0 0 1-9 0c0-2 1.2-3.2 2.1-4.2.2 1.3.9 2 1.6 2.3C6.8 5.3 7.3 3.3 8 1.5z"/></svg>';
+export const stat = (icon: string, n: string, cls = '') => `<span class="st${cls ? ` ${cls}` : ''}">${icon}<b>${n}</b></span>`;
 
 /** A row of sub-tabs pinned under the pane title. Each item: [value, label, dot?]. */
 export function subTabs(act: string, cur: string, items: [string, string, boolean?][]): string {

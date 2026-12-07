@@ -4699,3 +4699,24 @@ img.sprite-missing { visibility: hidden; }
 @keyframes cp-pulse { 50% { transform: scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { .ch-chest.ready .cc-chest, .dchest.ready img { animation: none; } }
 .heat-i { display: inline-flex; align-items: center; gap: 4px; } .heat-i svg { width: 18px; height: 18px; fill: #7dd3fc; }
+/* Icon + number stats (ui/compact.ts stat()): 14px icon, the number beside it, no stat words. */
+.st { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st b { font-weight: 700; }
+.st14 { width: 14px; height: 14px; flex: none; fill: #7dd3fc; object-fit: contain; }
+.st-g { display: inline-block; width: 14px; text-align: center; font-size: 12px; line-height: 1; color: #c4b5fd; }
+.st .ic-mat { width: 14px !important; height: 14px !important; min-width: 0; min-height: 0; margin: 0; vertical-align: 0; }
+.mem-c { width: auto; min-width: 34px; justify-content: flex-end; } .mem-p { width: auto; min-width: 70px; justify-content: flex-end; }
+.mem-c .st14 { fill: #fb7185; }
+.cv-count, .cr-n.st { color: #9fd8f5; }
+.bty-m .st { color: #9fd8f5; } .cru-m .st { color: #c4b5fd; }
+/* Login streak: Day X, icons only, a check on claimed days. */
+.ld { position: relative; }
+.ld .t36s { flex-direction: column; gap: 2px; }
+.ld-ok { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%; background: #10b981; color: #fff; font-style: normal; font-weight: 900; font-size: 13px; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px #031020; }
+.ld.got { opacity: 1; } .ld.got .t36s { opacity: .45; }
+.crow.supply { padding-left: 6px; } .sup-t { font-size: 13px; }
+/* [?] rules button sits in the top-right of event headers. */
+.ev-ban > .i-btn, .ch-ban > .i-btn, .cru-card > .i-btn { align-self: flex-start; }
+.i-btn { font: 800 13px/1 var(--font-display, sans-serif); font-style: normal; }
+.ld .t36 { width: 27px; height: 27px; border-radius: 6px; } .ld .t36-i, .ld .t36-i img, .ld .t36-i i, .ld .t36-i svg { width: 19px !important; height: 19px !important; } .ld .t36 > b { font-size: 9px; }
+.ld small { font-size: 9px; white-space: nowrap; }

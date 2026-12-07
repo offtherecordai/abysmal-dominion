@@ -6,7 +6,7 @@ import * as C from '../core/covenant';
 import { overdriveOn, stormInfo, stormOf } from '../core/storm';
 import { BATTLE_NAME, citadelStatus } from '../core/citadel';
 import { plumeIcon } from './thermal';
-import { evHead, infoBtn, subTabs, tabPane, tierRow, rIcons } from './compact';
+import { LVL, POW, PPL, evHead, infoBtn, stat, subTabs, tabPane, tierRow, rIcons } from './compact';
 import { relayModal } from './relay';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, squadSize } from '../data/troops';
@@ -28,7 +28,7 @@ import * as G from '../core/veil';
 import { veilRivalRow, veilStatus, veilTimer } from './veil';
 import { veilIcon } from './veilfx';
 import { pendingMail } from '../platform/liveops';
-import { costHtml, esc, sprite, uiSprite, withItemIcons } from './html';
+import { SLC, costHtml, esc, sprite, uiSprite, withItemIcons } from './html';
 import * as Wd from '../core/warden';
 import { predatorIcon } from './profile';
 import { dot, grantText, pane, tutClass } from './common';
@@ -92,9 +92,9 @@ function dailyTab(s: GameState): { body: string; ready: number } {
   }).sort((x, y) => rank(x.st) - rank(y.st));
   const nd = P.nextLoginDay(s), canLogin = P.loginClaimable(s);
   const login = `<div class="login-strip">${LOGIN_REWARDS.map((g, i) => { const got = canLogin ? i < nd : i < s.login.streak, today = canLogin && i === nd;
-      return `<span class="ld${got ? ' got' : ''}${today ? ' today' : ''}" data-act="tip" data-v="${esc(`Day ${i + 1}: ${g.map(grantText).join(' + ')}`)}"><small>D${i + 1}</small>${rIcons(g, 1)}</span>`; }).join('')}
+      return `<span class="ld${got ? ' got' : ''}${today ? ' today' : ''}"><small>Day ${i + 1}</small>${rIcons(g, 1)}${got ? '<i class="ld-ok" aria-label="Claimed">✓</i>' : ''}</span>`; }).join('')}
     <button class="btn sm${canLogin ? ' glow' : ''} cr-btn" data-act="claimlogin" ${canLogin ? '' : 'disabled'}>${canLogin ? 'CLAIM' : '✓'}</button></div>`;
-  const supply = `<div class="crow ${P.supplyChestReady(s) ? 'ready' : 'open'}"><b class="cr-t">🎁 Supply Drop</b>${rIcons(P.supplyChestContents(s), 3)}${P.supplyChestReady(s) ? '<button class="btn sm glow cr-btn" data-act="supply">OPEN</button>' : `<span class="cr-n"><b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b></span>`}</div>`;
+  const supply = `<div class="crow supply ${P.supplyChestReady(s) ? 'ready' : 'open'}">${rIcons(P.supplyChestContents(s), 5)}<span class="grow"></span>${P.supplyChestReady(s) ? '<button class="btn sm glow cr-btn" data-act="supply">CLAIM</button>' : `<span class="cr-n sup-t">⏳ <b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b></span>`}</div>`;
   return { body: `${track}<div class="crows">${rows.map((r) => r.html).join('')}</div>${login}${supply}`, ready: rows.filter((r) => r.st === 'ready').length };
 }
 
@@ -177,7 +177,7 @@ function bountiesView(s: GameState): string {
     const done = s.bounties.done.includes(b.id), ep = armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
     const resetAt = (A.bountyWindow(s, b.window) + 1) * (b.window === '8h' ? 8 * 3600000 : 86400000);
     return `<div class="bty${done ? ' done' : ''}"><div class="bty-h"><b>${esc(b.name)}</b><span class="tag">${b.window.toUpperCase()}</span></div>
-      <div class="bty-m"><span>⚔ <b>${fmtNum(ep)}</b></span><span>⚡${b.stamina}</span></div>${rIcons(b.reward, 3)}
+      <div class="bty-m">${stat(POW, fmtNum(ep))}${stat(SLC, String(b.stamina))}</div>${rIcons(b.reward, 3)}
       <div class="bty-f"><small>⏳ <b data-until="${resetAt}">${fmtTime((resetAt - s.now) / 1000)}</b></small><button class="btn sm${done ? '' : ' glow'}" data-act="bounty" data-v="${b.id}" ${done ? 'disabled' : ''}>${done ? '✓' : 'HUNT'}</button></div></div>`;
   }).join('');
   return `<div class="bty-head"><b>BOUNTIES</b>${infoBtn('bounties')}</div><div class="bty-grid">${cards}</div>`;
@@ -255,9 +255,9 @@ function rankingsTab(s: GameState, ui: UiState): string {
 /** Crucible: tier, rating, challenges left and the way in, then the last battle report as one row. */
 function crucibleTab(s: GameState): string {
   const left = Ar.attemptsLeft(s), r = s.reports?.[0];
-  const last = r ? `<div class="crow ${r.won ? 'ready' : 'lost'}"><span class="tag ${r.won ? 'live' : 'bad'}">${r.won ? 'VICTORY' : 'DEFEAT'}</span><b class="cr-t">${linkCoords(r.title)}</b><span class="cr-n">⚔ ${fmtNum(r.battle.attackerPower)} / ${fmtNum(r.battle.defenderPower)}</span><button class="btn sm ghost cr-btn" data-act="reportview" data-v="${r.id}">VIEW</button></div>` : '';
+  const last = r ? `<div class="crow ${r.won ? 'ready' : 'lost'}"><span class="tag ${r.won ? 'live' : 'bad'}">${r.won ? 'VICTORY' : 'DEFEAT'}</span><b class="cr-t">${linkCoords(r.title)}</b>${stat(POW, `${fmtNum(r.battle.attackerPower)} / ${fmtNum(r.battle.defenderPower)}`, 'cr-n')}<button class="btn sm ghost cr-btn" data-act="reportview" data-v="${r.id}">VIEW</button></div>` : '';
   return `<div class="cru-card"><img class="cru-art" src="${uiSprite('act_crucible')}" alt="" draggable="false"><div class="grow"><div class="ev-t"><b>ABYSSAL CRUCIBLE</b><span class="tag">5v5</span></div>
-      <div class="cru-m"><span>${esc(Ar.TIERS[Ar.tierOf(s.crucible.rating)].name)}</span><span>★ <b>${fmtNum(s.crucible.rating)}</b></span><span>⚔ <b>${left}</b> left</span></div></div>${infoBtn('crucible')}</div>
+      <div class="cru-m"><span>${esc(Ar.TIERS[Ar.tierOf(s.crucible.rating)].name)}</span>${stat('<span class="st-g">★</span>', fmtNum(s.crucible.rating))}${stat(`<img class="st14" src="${uiSprite('act_crucible')}" alt="Challenges" draggable="false">`, String(left))}</div></div>${infoBtn('crucible')}</div>
     <button class="btn glow big-cta" data-act="gocrucible">🏟 CHALLENGE</button>
     ${last ? `<div class="sect-h">LAST BATTLE</div>${last}<button class="btn sm ghost" data-act="reports">ALL REPORTS</button>` : ''}`;
 }
@@ -287,11 +287,10 @@ function myCovenantTab(s: GameState, ui: UiState): string {
   if (a.mine) {
     const m = a.mine;
     const roster = [...m.roster].sort((x, y) => (x.role === y.role ? y.power - x.power : x.role === 'leader' ? -1 : y.role === 'leader' ? 1 : x.role === 'officer' ? -1 : 1));
-    return `<div class="cv-ban"><span class="cv-tag">${esc(m.tag)}</span><b class="grow">${esc(m.name.toUpperCase())}</b><span class="cv-count">👥 ${m.members}/${m.max}</span></div>
-      <div class="mem-h"><span>RANK</span><span class="grow">NAME</span><span>CORE</span><span>POWER</span></div>
-      <div class="mem-list">${roster.map((r) => `<div class="mem${r.you ? ' you' : ''}"><span class="mem-r">${r.role === 'leader' ? crownIcon : r.role === 'officer' ? '★' : '•'}</span><b class="grow">${esc(r.name)}</b><span class="mem-c">${r.magmacore}</span><span class="mem-p">${fmtNum(r.power)}</span></div>`).join('')}</div>`;
+    return `<div class="cv-ban"><span class="cv-tag">${esc(m.tag)}</span><b class="grow">${esc(m.name.toUpperCase())}</b>${stat(PPL, `${m.members}/${m.max}`, 'cv-count')}</div>
+      <div class="mem-list">${roster.map((r) => `<div class="mem${r.you ? ' you' : ''}"><span class="mem-r">${r.role === 'leader' ? crownIcon : r.role === 'officer' ? '★' : '•'}</span><b class="grow">${esc(r.name)}</b>${stat(LVL, String(r.magmacore), 'mem-c')}${stat(POW, fmtNum(r.power), 'mem-p')}</div>`).join('')}</div>`;
   }
-  return `<div class="sect-h">JOIN</div><div class="crows">${a.open.map((g) => `<div class="crow open"><span class="cv-tag sm">${esc(g.tag)}</span><b class="cr-t">${esc(g.name)}</b><span class="cr-n">👥 ${g.members}/${g.max}</span><button class="btn sm glow cr-btn" data-act="netcovjoin" data-v="${g.id}">JOIN</button></div>`).join('') || '<p class="meta">—</p>'}</div>
+  return `<div class="sect-h">JOIN</div><div class="crows">${a.open.map((g) => `<div class="crow open"><span class="cv-tag sm">${esc(g.tag)}</span><b class="cr-t">${esc(g.name)}</b>${stat(PPL, `${g.members}/${g.max}`, 'cr-n')}<button class="btn sm glow cr-btn" data-act="netcovjoin" data-v="${g.id}">JOIN</button></div>`).join('') || '<p class="meta">—</p>'}</div>
     <div class="sect-h">FOUND · 500 <i class="cry" aria-hidden="true"></i></div>
     <div class="row-flex"><input class="txt grow" data-input="f-covname" maxlength="24" placeholder="Name" value="${esc(ui.forms.covName)}"><input class="txt" style="width:72px" data-input="f-covtag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.covTag)}"><button class="btn sm" data-act="netcovcreate" ${s.crystals < 500 ? 'disabled' : ''}>FOUND</button></div>`;
 }

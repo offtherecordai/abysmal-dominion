@@ -25,20 +25,20 @@ const tags = (rarity: 'rare' | 'epic' | 'mythic', amount: number): Grant => ({ t
 const plating = (amount: number): Grant => ({ type: 'material', id: 'rigPlating', amount });
 const bag = (alloy: number, ore: number, gas: number): Grant => ({ type: 'resources', bag: { orichalcum: alloy, obsidian: ore, ventgas: gas } });
 export const MILESTONES: MilestoneDef[] = [
-  { id: 'st10', group: 'stratum', name: 'Clear Sub-Level stage 10', need: 10, reward: [tags('rare', 3), bag(300, 6000, 4000)] },
-  { id: 'st30', group: 'stratum', name: 'Clear Sub-Level stage 30', need: 30, reward: [tags('epic', 1), plating(3), bag(800, 15000, 10000)] },
-  { id: 'st60', group: 'stratum', name: 'Clear Sub-Level stage 60', need: 60, reward: [tags('epic', 2), plating(6), bag(1500, 30000, 20000)] },
-  { id: 'st100', group: 'stratum', name: 'Clear Sub-Level stage 100', need: 100, reward: [tags('epic', 3), plating(10), bag(3000, 60000, 40000)] },
-  { id: 'st150', group: 'stratum', name: 'Clear Sub-Level stage 150', need: 150, reward: [tags('mythic', 1), plating(15), bag(5000, 100000, 70000)] },
-  { id: 'mc5', group: 'dome', name: 'Magma Core Lv 5', need: 5, reward: [tags('rare', 3), bag(400, 8000, 6000)] },
-  { id: 'mc10', group: 'dome', name: 'Magma Core Lv 10', need: 10, reward: [tags('epic', 1), plating(4), bag(1200, 20000, 15000)] },
-  { id: 'mc15', group: 'dome', name: 'Magma Core Lv 15', need: 15, reward: [tags('epic', 2), plating(8), bag(2500, 45000, 30000)] },
-  { id: 'mc20', group: 'dome', name: 'Magma Core Lv 20', need: 20, reward: [tags('epic', 3), plating(12), bag(4500, 80000, 55000)] },
-  { id: 'mc25', group: 'dome', name: 'Magma Core Lv 25', need: 25, reward: [tags('mythic', 1), plating(20), bag(8000, 140000, 90000)] },
-  { id: 'cv_join', group: 'covenant', name: 'Join or found a Covenant', need: 1, reward: [tags('rare', 2), bag(300, 5000, 3000)] },
-  { id: 'cv150', group: 'covenant', name: 'Earn 150 Covenant Honor (R3)', need: 150, reward: [tags('epic', 1), plating(3)] },
-  { id: 'cv600', group: 'covenant', name: 'Earn 600 Covenant Honor (R4 officer)', need: 600, reward: [tags('epic', 2), plating(6), bag(1500, 25000, 15000)] },
-  { id: 'cv2000', group: 'covenant', name: 'Earn 2,000 Covenant Honor', need: 2000, reward: [tags('epic', 3), plating(10), bag(3000, 50000, 30000)] },
+  { id: 'st10', group: 'stratum', name: 'Depths Stage 10', need: 10, reward: [tags('rare', 3), bag(300, 6000, 4000)] },
+  { id: 'st30', group: 'stratum', name: 'Depths Stage 30', need: 30, reward: [tags('epic', 1), plating(3), bag(800, 15000, 10000)] },
+  { id: 'st60', group: 'stratum', name: 'Depths Stage 60', need: 60, reward: [tags('epic', 2), plating(6), bag(1500, 30000, 20000)] },
+  { id: 'st100', group: 'stratum', name: 'Depths Stage 100', need: 100, reward: [tags('epic', 3), plating(10), bag(3000, 60000, 40000)] },
+  { id: 'st150', group: 'stratum', name: 'Depths Stage 150', need: 150, reward: [tags('mythic', 1), plating(15), bag(5000, 100000, 70000)] },
+  { id: 'mc5', group: 'dome', name: 'Magma Core Lv. 5', need: 5, reward: [tags('rare', 3), bag(400, 8000, 6000)] },
+  { id: 'mc10', group: 'dome', name: 'Magma Core Lv. 10', need: 10, reward: [tags('epic', 1), plating(4), bag(1200, 20000, 15000)] },
+  { id: 'mc15', group: 'dome', name: 'Magma Core Lv. 15', need: 15, reward: [tags('epic', 2), plating(8), bag(2500, 45000, 30000)] },
+  { id: 'mc20', group: 'dome', name: 'Magma Core Lv. 20', need: 20, reward: [tags('epic', 3), plating(12), bag(4500, 80000, 55000)] },
+  { id: 'mc25', group: 'dome', name: 'Magma Core Lv. 25', need: 25, reward: [tags('mythic', 1), plating(20), bag(8000, 140000, 90000)] },
+  { id: 'cv_join', group: 'covenant', name: 'Join Covenant', need: 1, reward: [tags('rare', 2), bag(300, 5000, 3000)] },
+  { id: 'cv150', group: 'covenant', name: 'Honor Rank R3', need: 150, reward: [tags('epic', 1), plating(3)] },
+  { id: 'cv600', group: 'covenant', name: 'Honor Rank R4', need: 600, reward: [tags('epic', 2), plating(6), bag(1500, 25000, 15000)] },
+  { id: 'cv2000', group: 'covenant', name: 'Covenant Honor', need: 2000, reward: [tags('epic', 3), plating(10), bag(3000, 50000, 30000)] },
 ];
 
 /** Progress toward a milestone: what you have and what it asks. */

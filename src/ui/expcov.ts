@@ -2,6 +2,7 @@
  * Fast-forward battle playback for written reports (the Sub-Level Push itself is ui/sublevel.ts).
  * Covenant: join or found one, Assist All, Covenant Doctrines, Trench Kraken rallies and the member roster.
  */
+import { POW, PPL, stat } from './compact';
 import { SEA_MONSTERS } from '../data/content';
 import { COVENANTS, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATIONS_PER_DAY, ASSISTS_PER_DAY, FOUND_COST_CRYSTALS, doctrineXpNeed, type DoctrineId } from '../data/covenant';
 import { RESOURCES } from '../data/resources';
@@ -56,7 +57,7 @@ const docIcon = (d: { id: string; icon: string }) => {
 
 export function joinScreen(s: GameState, ui: CovUi): string {
   // One line per Covenant: tag, name, members, JOIN. The motto is the row's tooltip.
-  const rows = COVENANTS.map((c) => `<div class="crow open" title="${esc(c.motto)}"><span class="cv-tag sm" style="background:${c.color}">${esc(c.tag)}</span><b class="cr-t">${esc(c.name)}</b><span class="cr-n">👥 ${c.members}</span><button class="btn sm glow cr-btn" data-act="covjoin" data-v="${c.id}">JOIN</button></div>`).join('');
+  const rows = COVENANTS.map((c) => `<div class="crow open" title="${esc(c.motto)}"><span class="cv-tag sm" style="background:${c.color}">${esc(c.tag)}</span><b class="cr-t">${esc(c.name)}</b>${stat(PPL, String(c.members), 'cr-n')}<button class="btn sm glow cr-btn" data-act="covjoin" data-v="${c.id}">JOIN</button></div>`).join('');
   return `<div class="sect-h">JOIN</div><div class="crows">${rows}</div>
     <div class="sect-h">FOUND · ${CRY}${FOUND_COST_CRYSTALS}</div>
     <div class="row-flex"><input class="txt grow" data-input="f-covname" maxlength="24" placeholder="Name" value="${esc(ui.forms.covName)}"><input class="txt" style="width:72px" data-input="f-covtag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.covTag)}"><button class="btn sm" data-act="covfound" ${s.crystals >= FOUND_COST_CRYSTALS ? '' : 'disabled'}>FOUND</button></div>`;
@@ -115,7 +116,7 @@ function ralliesTab(s: GameState, ui: CovUi): string {
 function membersTab(s: GameState): string {
   const you = A.totalPower(s);
   const list = [{ id: 'you', name: `${s.commander} (you)`, role: covRank(s) ?? 'R2', power: you, online: true }, ...C.covMembers(s, you)].sort((a, b) => (a.role === b.role ? b.power - a.power : a.role < b.role ? 1 : -1));
-  return `<div class="cv-members">${list.map((m) => `<div class="cv-mem${m.id === 'you' ? ' you' : ''}"><span class="cv-role r-${m.role}">${m.role}</span><span class="grow"><b>${esc(m.name)}</b>${m.role === 'R5' && s.citadel?.reign?.covenant === 'player' ? `<em class="cv-lord">${crownIcon}Lord Abyss</em>` : ''}</span><span class="cv-pow">${fmtNum(m.power)}</span><i class="cv-on${m.online ? ' on' : ''}" title="${m.online ? 'Online' : 'Offline'}"></i></div>`).join('')}</div>`;
+  return `<div class="cv-members">${list.map((m) => `<div class="cv-mem${m.id === 'you' ? ' you' : ''}"><span class="cv-role r-${m.role}">${m.role}</span><span class="grow"><b>${esc(m.name)}</b>${m.role === 'R5' && s.citadel?.reign?.covenant === 'player' ? `<em class="cv-lord">${crownIcon}Lord Abyss</em>` : ''}</span>${stat(POW, fmtNum(m.power), 'cv-pow')}<i class="cv-on${m.online ? ' on' : ''}" title="${m.online ? 'Online' : 'Offline'}"></i></div>`).join('')}</div>`;
 }
 
 export function covenantScreen(s: GameState, ui: CovUi, rankings: string, crucible: string): string {
@@ -131,7 +132,7 @@ export function covenantScreen(s: GameState, ui: CovUi, rankings: string, crucib
   const members = (C.covMembers(s, 1).length || 0) + 1;
   return `<section class="cv-screen">
     <header class="cv-head" style="--cc:${c.color}"><button class="hs2-back" data-act="tab" data-v="base" aria-label="Back">«</button><div class="cv-badge">${esc(c.tag)}</div>
-      <div class="grow"><h2>${esc(c.name)}</h2><p class="sub" title="${C.donationsLeft(s)} donations and ${C.assistsLeft(s)} assists left today">${members} members · ${covRank(s)} · Honor ${fmtNum(c.honor)}</p></div>
+      <div class="grow"><h2>${esc(c.name)}</h2><p class="sub" title="${C.donationsLeft(s)} donations and ${C.assistsLeft(s)} assists left today">${stat(PPL, String(members))} · ${covRank(s)} · ${stat('<span class="st-g">✦</span>', fmtNum(c.honor))}</p></div>
       <button class="btn sm glow cv-surge" data-act="gosys" data-v="surge">Surge</button><button class="btn sm ghost" data-act="covleave">Leave</button></header>
     ${reignStrip(s)}<nav class="cv-tabs">${tabs.map(([t, l]) => `<button class="${ui.covTab === t ? 'on' : ''}" data-act="covtab" data-v="${t}">${l}${badge(t)}</button>`).join('')}</nav>
     <div class="cv-body" data-keep="pane">${body}</div></section>`;
