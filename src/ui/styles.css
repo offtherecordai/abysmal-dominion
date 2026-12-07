@@ -3741,6 +3741,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .surge-node.k-gas .sn-fx.f2 { inset: 30% 28% 22%; -webkit-mask-image: none; mask-image: none; border-radius: 50%; background: radial-gradient(ellipse, #c084fcbb, #22d3ee55 45%, #0000 70%); animation: podPulse 1.6s ease-in-out infinite; }
 @keyframes ventBoil { 0% { transform: scaleY(.94) skewX(-2deg); opacity: .45; } 100% { transform: scaleY(1.1) skewX(2.5deg); opacity: .95; } }
 .offer-art { width: 100%; max-width: 220px; align-self: center; border-radius: 10px; }
+.offer-art.prem { width: 96px; max-width: 96px; border-radius: 0; filter: drop-shadow(0 6px 12px #000a); }
 .sm-pack-art { width: 100%; border-radius: 8px; }
 .sm-bosses { display: flex; flex-direction: column; gap: 8px; } .sm-boss { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid #3b3a8a; background: #0d1033; }
 .sm-boss .md-art-wrap img { width: 56px; height: 56px; object-fit: contain; } .sm-boss b { display: block; color: #e9e5ff; } .sm-boss small { display: block; font-size: 12px; color: #a9b8e6; } .sm-boss em { color: #c4b5fd; font-style: normal; font-weight: 700; }

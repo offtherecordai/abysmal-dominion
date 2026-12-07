@@ -145,7 +145,7 @@ function opponentRow(o: Ar.CrucibleOpponent, i: number, can: boolean): string {
   const front = o.front.map((id) => (HERO_BY_ID[id] ? `<span class="ar-front" style="--rc:${RARITY_COLOR[HERO_BY_ID[id].rarity]}">${heroPortrait(id, 'ar-fimg')}${classIcon(HERO_BY_ID[id].specialty)}</span>` : '')).join('');
   return `<div class="ar-opp${o.real ? ' real' : ''}">${ava}
     <span class="grow"><b>${o.tag ? `<i class="ar-tag">[${esc(o.tag)}]</i> ` : ''}${esc(o.name)}</b><small>${fmtNum(o.rating)} rating · ${esc(Ar.TIERS[Ar.tierOf(o.rating)].name)} · power ${fmtNum(o.power)}${o.real ? '' : ' · sim'}</small><span class="ar-fronts">${front}</span></span>
-    <button class="btn glow sm" data-act="ocruciblefight" data-v="${i}" ${can ? '' : 'disabled'}>Challenge</button></div>`;
+    <button class="btn glow sm" data-act="ocruciblefight" data-v="${i}" ${can ? '' : 'disabled'}>🏟 Challenge</button></div>`;
 }
 function crucibleBattleTab(s: GameState, ou: OpsUi): string {
   const o = ops(s).crucible, left = Ar.attemptsLeft(s), wait = Math.max(0, o.refreshAt - s.now);

@@ -12,7 +12,7 @@ import { inCovenant } from '../core/covenant';
 import { type GameState, type QueueItem } from '../core/state';
 import { type Grant } from '../monetization/catalog';
 import * as G from '../core/veil';
-import { BCD, BCN, BPR, GCH, FUEL, SRM, TPR, TPX, resAmt, BTG, CBM, CELL, CRY, GVL, HYD, PACK, PFL, PRL, SKM, SLC, esc, haTime, itemIcon, matIcon } from './html';
+import { BCD, BCN, BPR, GCH, VIP, DRN, RLP, DSP, SUPC, SUPE, FUEL, SRM, TPR, TPX, resAmt, BTG, CBM, CELL, CRY, GVL, HYD, PACK, PFL, PRL, SKM, SLC, esc, haTime, itemIcon, matIcon } from './html';
 import type { Tab, UiState } from './types';
 
 export const grantLabel = (g: Grant): string => {
@@ -35,14 +35,14 @@ export const grantLabel = (g: Grant): string => {
     case 'fuelCells': return `${FUEL}${g.amount} Core Fuel Cell${g.amount === 1 ? '' : 's'}`;
     case 'relicEssence': return `${PFL}${g.amount} Pulse Filament${g.amount === 1 ? '' : 's'}`;
     case 'troops': return `${fmtNum(Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0))} rescued subs`;
-    case 'vipPoints': return `${g.amount} VIP pts`;
-    case 'builderDrone': return g.days === 'permanent' ? 'Permanent Builder Drone' : `Builder Drone ${g.days}d`;
-    case 'monthlyCard': return `${g.days}-day ${g.tier === 'elite' ? 'Elite ' : ''}Supply Card`;
-    case 'seasonPass': return 'Season Relic Pass';
+    case 'vipPoints': return `${VIP}${g.amount} VIP pts`;
+    case 'builderDrone': return `${DRN}${g.days === 'permanent' ? 'Permanent Builder Drone' : `Builder Drone ${g.days}d`}`;
+    case 'monthlyCard': return `${g.tier === 'elite' ? SUPE : SUPC}${g.days}-day ${g.tier === 'elite' ? 'Elite ' : ''}Supply Card`;
+    case 'seasonPass': return `${RLP}Season Relic Pass`;
     case 'expManuals': return `${SRM}${fmtNum(g.amount)} Sortie Manual${g.amount === 1 ? '' : 's'}`;
     case 'blueprints': return `${BPR}${fmtNum(g.amount)} Gear Blueprint${g.amount === 1 ? '' : 's'}`;
     case 'gearChest': return `${GCH}Gear Chest (+${g.level})`;
-    case 'depthPass': return 'Deep-Sea Pass';
+    case 'depthPass': return `${DSP}Deep-Sea Pass`;
     case 'skin': return `Dome skin: ${SKIN_BY_ID[g.skinId].name}`;
     case 'teleport': return `${g.kind === 'exact' ? TPX : TPR}${g.amount > 1 ? `${g.amount}× ` : ''}${g.kind === 'exact' ? 'Exact Teleport' : 'Random Teleport'}`;
     case 'veil': return `${GVL}${g.amount > 1 ? `${g.amount}× ` : ''}${G.VEILS[g.tier]?.name ?? 'Ghost Veil'}`;

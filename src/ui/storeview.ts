@@ -3,7 +3,7 @@ import { DOME_SKINS } from '../data/dome';
 import * as A from '../core/actions';
 import { fmtNum, fmtTime } from '../core/format';
 import { type ActiveOffer, type GameState } from '../core/state';
-import { SKU_BY_ID, type Sku, type StoreCategory } from '../monetization/catalog';
+import { SKU_BY_ID, type Grant, type Sku, type StoreCategory } from '../monetization/catalog';
 import * as E from '../core/economy';
 import { paidRandomAllowed } from '../monetization/compliance';
 import { activeOffers } from '../monetization/offers';
@@ -12,14 +12,26 @@ import { purchasesRemaining, skuGrants, type StoreService } from '../monetizatio
 import { valuePct } from '../monetization/valuation';
 import { VIP_TIERS, nextVipTier, vipLevel, vipPerks } from '../monetization/vip';
 import { veilStore } from './veil';
-import { CRY, esc, priceHtml, sprite } from './html';
+import { CRY, esc, priceHtml, sprite, uiSprite } from './html';
 import { chips, grantLabel, legalLinks, pane } from './common';
 import type { UiState } from './types';
 
 // ---------------- Store ----------------
+/** Batch 9 store art for a pack, chosen by what it holds (passes, cards and drones first). */
+function premArt(grants: Grant[]): string | null {
+  const has = (t: Grant['type']) => grants.find((g) => g.type === t);
+  if (has('seasonPass')) return 'relic_pass';
+  if (has('depthPass')) return 'deep_sea_pass';
+  const card = has('monthlyCard'); if (card && card.type === 'monthlyCard') return card.tier === 'elite' ? 'supply_card_elite' : 'supply_card';
+  if (has('builderDrone')) return 'builder_drone';
+  if (has('gearChest')) return 'gear_chest';
+  if (has('vipPoints') && grants.every((g) => g.type === 'vipPoints' || g.type === 'crystals')) return 'vip';
+  return null;
+}
+const premImg = (grants: Grant[]) => { const k = premArt(grants); return k ? `<img class="offer-art prem" src="${uiSprite(`prem_${k}`)}" alt="" draggable="false">` : ''; };
 export function offerCard(s: GameState, o: ActiveOffer, store: StoreService) {
   void store;
-  return `<div class="offer hot"><span class="tag badge">${o.valuePct}% VALUE!</span><h4>${esc(o.title)}</h4><p>${esc(o.subtitle)}</p>${chips(o.grants)}
+  return `<div class="offer hot"><span class="tag badge">${o.valuePct}% VALUE!</span>${premImg(o.grants)}<h4>${esc(o.title)}</h4><p>${esc(o.subtitle)}</p>${chips(o.grants)}
     <div class="meta">Expires in <b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></div>
     <button class="btn" data-act="buyoffer" data-v="${o.id}">${esc(store.offerPrice(o.usd))}</button></div>`;
 }
@@ -28,7 +40,7 @@ function skuCard(s: GameState, sku: Sku, store: StoreService) {
   const rem = purchasesRemaining(s, sku);
   const grants = skuGrants(s, sku);
   const vp = sku.price.kind === 'real' ? valuePct(grants, sku.price.usd) : 0;
-  return `<div class="offer">${sku.badge || vp >= 300 ? `<span class="tag badge">${esc(sku.badge ?? `${vp}% VALUE`)}</span>` : ''}${sku.category === 'storm' ? `<img class="offer-art" src="${sprite(`storm/${sku.sku}.webp`)}" alt="" draggable="false">` : ''}<h4>${esc(sku.name)}</h4><p>${esc(sku.description)}</p>${chips(grants)}
+  return `<div class="offer">${sku.badge || vp >= 300 ? `<span class="tag badge">${esc(sku.badge ?? `${vp}% VALUE`)}</span>` : ''}${sku.category === 'storm' ? `<img class="offer-art" src="${sprite(`storm/${sku.sku}.webp`)}" alt="" draggable="false">` : premImg(grants)}<h4>${esc(sku.name)}</h4><p>${esc(sku.description)}</p>${chips(grants)}
     ${sku.random && s.compliance.showOdds ? '<button class="linkbtn" data-act="odds">View odds</button>' : ''}
     ${sku.limit ? `<div class="meta">${rem ? `${rem} of ${sku.limit.count} left` : 'Sold out'} ${({ daily: 'today', weekly: 'this week', season: 'this season', lifetime: '· one-time purchase' } as Record<string, string>)[sku.limit.window] ?? ''}</div>` : ''}
     <button class="btn ${sku.price.kind !== 'real' ? 'glow' : ''}" data-act="buy" data-v="${sku.sku}" ${rem > 0 ? '' : 'disabled'}>${priceHtml(store.displayPrice(sku))}</button></div>`;
