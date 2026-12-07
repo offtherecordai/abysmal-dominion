@@ -12,7 +12,7 @@ import {
 } from '../core/veil';
 import { SKU_BY_ID } from '../monetization/catalog';
 import { purchasesRemaining, type StoreService } from '../monetization/store';
-import { esc, priceHtml } from './html';
+import { consIcon, esc, priceHtml } from './html';
 import { veilIcon } from './veilfx';
 
 /** A live countdown the game loop keeps ticking (`HH:MM:SS`, or `DDd HHh` beyond a day). */
@@ -43,11 +43,11 @@ export function veilStatus(s: GameState, compact = false): string {
     : cd ? `<span class="gv-state cd">Shattered</span><h4>Recharging</h4>${veilTimer(s, s.pvp.veilCooldownUntil, 'big')}`
     : `<span class="gv-state off">Exposed</span><h4>No Ghost Veil</h4><b class="gv-clock big off">--:--:--</b>`;
   const note = up ? 'Your dome is hidden from raids, rallies and recon.' : cd ? 'A new Ghost Veil can be raised when the cooldown ends.' : 'Rival Commanders can scout and raid your dome.';
-  return `<div class="gv-status${up ? ' on' : cd ? ' cd' : ''}${compact ? ' compact' : ''}"><div class="gv-emblem">${veilIcon('xl')}</div><div class="gv-st-body">${head}<p>${note}</p></div></div>`;
+  return `<div class="gv-status${up ? ' on' : cd ? ' cd' : ''}${compact ? ' compact' : ''}"><div class="gv-emblem">${consIcon('ghost_veil', 'gv-item-art')}</div><div class="gv-st-body">${head}<p>${note}</p></div></div>`;
 }
 
 const ownedTag = (n: number) => `<span class="gv-own${n ? '' : ' none'}">×${n}</span>`;
-const artOf = (d: VeilDef) => `<div class="gv-art t-${d.tier}">${veilIcon('lg')}<span class="gv-badge">${d.badge}</span></div>`;
+const artOf = (d: VeilDef) => `<div class="gv-art t-${d.tier}">${consIcon('ghost_veil', 'gv-item-art')}<span class="gv-badge">${d.badge}</span></div>`;
 
 /** One inventory item in its silver bulkhead frame. */
 function itemCard(s: GameState, d: VeilDef, store: StoreService): string {

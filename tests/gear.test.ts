@@ -31,13 +31,13 @@ describe('relic gear', () => {
     s.resources.orichalcum = GEAR_FORGE_COST.orichalcum + 10;
     expect(enhanceGear(s, 'korrath', 'helm', 10)).toBe(1);
   });
-  it('mastery stars need the level and Essence Stones, and multiply stats', () => {
+  it('mastery stars need the level and Pulse Filaments, and multiply stats', () => {
     const s = withHero();
     enhanceGear(s, 'korrath', 'harpoon', 10);
     expect(masterGear(s, 'korrath', 'harpoon')).toMatch(/\+20/);
     enhanceGear(s, 'korrath', 'harpoon', 10);
-    expect(masterGear(s, 'korrath', 'harpoon')).toMatch(/Essence/);
-    s.relicEssence = gearStarCost(0).essence;
+    expect(masterGear(s, 'korrath', 'harpoon')).toMatch(/Pulse Filament/);
+    s.relicEssence = gearStarCost(0).filament;
     const before = gearStats('harpoon', s.heroes.korrath.gear.harpoon!).attack!;
     expect(masterGear(s, 'korrath', 'harpoon')).toBeNull();
     expect(s.relicEssence).toBe(0);

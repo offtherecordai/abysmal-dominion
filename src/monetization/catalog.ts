@@ -167,9 +167,9 @@ export const CATALOG: Sku[] = [
     limit: { count: 1, window: 'daily' }, grants: [] },
   { sku: 'vip_daily_pack', name: 'VIP Daily Pack', category: 'vip', badge: '800% VALUE', description: 'VIP-only daily bundle: Crystals, Searchlight Charge, Hydro-Accelerators, Abyssal Alloy.', price: { kind: 'real', usd: 0.99 }, requires: { vip: 1 },
     limit: { count: 1, window: 'daily' }, grants: [{ type: 'crystals', amount: 120 }, { type: 'stamina', amount: 40 }, { type: 'acceleratorMinutes', amount: 60 }, { type: 'resources', bag: { orichalcum: 600 } }] },
-  { sku: 'vip_weekly_pack', name: 'VIP Weekly Armory', category: 'vip', description: 'VIP 3+: Relic Essence, skill manuals and a Deep-Pulse Relay Beacon every week.', price: { kind: 'real', usd: 4.99 }, requires: { vip: 3 },
+  { sku: 'vip_weekly_pack', name: 'VIP Weekly Armory', category: 'vip', description: 'VIP 3+: Pulse Filaments, skill manuals and a Deep-Pulse Relay Beacon every week.', price: { kind: 'real', usd: 4.99 }, requires: { vip: 3 },
     limit: { count: 1, window: 'weekly' }, grants: [{ type: 'relicEssence', amount: 40 }, { type: 'skillManuals', amount: 15 }, { type: 'goldKeys', amount: 1 }, { type: 'crystals', amount: 300 }] },
-  { sku: 'vip_sovereign', name: 'Sovereign Coffer', category: 'vip', badge: 'VIP 8+', description: 'Whale-tier weekly: 8 Deep-Pulse Relay Beacons, 200 Relic Essence, 3 days of Hydro-Accelerators, 5,000 Crystals.', price: { kind: 'real', usd: 99.99 }, requires: { vip: 8 },
+  { sku: 'vip_sovereign', name: 'Sovereign Coffer', category: 'vip', badge: 'VIP 8+', description: 'Whale-tier weekly: 8 Deep-Pulse Relay Beacons, 200 Pulse Filaments, 3 days of Hydro-Accelerators, 5,000 Crystals.', price: { kind: 'real', usd: 99.99 }, requires: { vip: 8 },
     limit: { count: 1, window: 'weekly' }, random: true, grants: [{ type: 'goldKeys', amount: 8 }, { type: 'relicEssence', amount: 200 }, { type: 'acceleratorMinutes', amount: 4320 }, { type: 'crystals', amount: 5000 }] },
 
   // ---- Dome skins ----

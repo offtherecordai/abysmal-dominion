@@ -32,14 +32,19 @@ import { chips, dot, grantLabel, grantText, pane, tutClass } from './common';
 import type { UiState } from './types';
 
 // ---------------- Quests ----------------
+/** Set while the Chapter Chest's lid lifts after the player taps Open, so a re-render keeps it open (main.ts). */
+export const chapterAnim = { opening: false };
+/** The painted Chapter Chest: sealed, or open (lid lifting when `open`; already open when `still`). */
+const chapterChestArt = (open: boolean, still = false) => `<div class="cc-chest${open ? ' opened' : ''}${still ? ' still' : ''}" aria-hidden="true"><img class="cc-shut" src="${uiSprite('chest_chapter')}" alt="" draggable="false"><img class="cc-open" src="${uiSprite('chest_chapter_open')}" alt="" draggable="false"></div>`;
+
 export function questsView(s: GameState, ui: UiState): string {
   const ch = P.currentChapter(s);
   const chapter = ch ? `<div class="card"><h3>Chapter ${ch.n}: ${esc(ch.title)}</h3>${ch.lore ? `<p class="lore">${esc(ch.lore)}</p>` : ''}
     ${ch.quests.map((q) => { const [a, b] = P.questProgress(s, q); const claimed = s.quests.claimed.includes(q.id); const done = a >= b;
       return `<div class="quest ${claimed ? 'claimed' : done ? 'ready' : ''}"><div class="grow"><b>${esc(q.text)}</b><div class="bar"><div style="width:${(a / b) * 100}%"></div></div>${chips(q.reward)}</div>
         <span class="meta">${fmtNum(a)}/${fmtNum(b)}</span><button class="btn sm${tutClass(ui, s, `quest-${q.id}`)}" data-act="claimquest" data-v="${q.id}" ${done && !claimed ? '' : 'disabled'}>${claimed ? '✓' : 'Claim'}</button>${done && !claimed ? dot(1) : ''}</div>`; }).join('')}
-    <div class="quest chest ${P.chapterChestReady(s) ? 'ready' : ''}"><div class="grow"><b>📦 Chapter Chest</b>${chips(ch.chest)}</div><button class="btn sm glow" data-act="chapterchest" ${P.chapterChestReady(s) ? '' : 'disabled'}>Open</button></div></div>`
-    : `<div class="card"><h3>All chapters complete</h3><p class="meta">More chapters arrive with new seasons.</p></div>`;
+    <div class="quest chest ${P.chapterChestReady(s) ? 'ready' : ''}">${chapterChestArt(chapterAnim.opening)}<div class="grow"><b>Chapter Chest</b>${chips(ch.chest)}</div><button class="btn sm glow" data-act="chapterchest" ${P.chapterChestReady(s) ? '' : 'disabled'}>Open</button></div></div>`
+    : `<div class="card cc-done">${chapterChestArt(true, true)}<div><h3>All chapters complete</h3><p class="meta">More chapters arrive with new seasons.</p></div></div>`;
   const dp = P.dailyPoints(s);
   const daily = `<div class="card"><h3>Daily Trench Directives · resets in <span data-until="${(dayIndex(s.now) + 1) * 86400000}">${fmtTime(((dayIndex(s.now) + 1) * 86400000 - s.now) / 1000)}</span></h3>
     <div class="milestones">${DAILY_MILESTONES.map((m, i) => { const ok = dp >= m.points, c = s.daily.milestonesClaimed.includes(i);

@@ -91,6 +91,7 @@ import { refreshBreach } from './ui/breach';
 import { unreadReports, type CombatReport } from './core/reports';
 import { drydockOverlay, medbayOverlay, repairCount } from './ui/fleet';
 import { resupplyAnim } from './ui/catchup';
+import { chapterAnim } from './ui/screens';
 import { probeArt } from './ui/art';
 import { fleetHeroes } from './ui/command';
 import type { CovTab } from './ui/expcov';
@@ -240,7 +241,7 @@ function loadSea(): Promise<Sea> {
       // Scan / SWEEP spend a fixed amount of Charge; no re-render, so the map keeps running smoothly.
       spend: async (kind) => {
         const r = await exec('searchlight', kind);
-        if (!r.ok) { toast(`🔋 ${r.reason ?? 'Not enough Charge'}. +1 every 5 min, or tap ＋ to recharge.`, true); return false; }
+        if (!r.ok) { toast(`${r.reason ?? 'Not enough Charge'}. +1 every 5 min, or tap ＋ to recharge.`, true); return false; }
         return true;
       },
     });
@@ -1077,7 +1078,7 @@ async function handleClick(ev: MouseEvent) {
         resupplyAnim.opening = true; render();
         await new Promise((res) => setTimeout(res, matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 750));
       }
-      const r = await exec('resupplyclaim', v === 'veil'); resupplyAnim.opening = false; result(r, v === 'veil' ? '📦 Crate opened · Ghost Veil raised for 8 hours' : '📦 Crate opened · the 8-hour Ghost Veil is in your inventory'); if (r.ok) ui.modal = null; break; }
+      const r = await exec('resupplyclaim', v === 'veil'); resupplyAnim.opening = false; result(r, v === 'veil' ? 'Crate opened · Ghost Veil raised for 8 hours' : 'Crate opened · the 8-hour Ghost Veil is in your inventory'); if (r.ok) ui.modal = null; break; }
     case 'milestoneclaim': result(await exec('milestoneclaim', v), '🏅 Milestone claimed'); break;
     case 'hullaccel': result(await exec('hullaccel', v), '⏩ Refit sped up'); break;
     case 'repairall': { const before = Dd.repairAllMinutes(state); const r = await exec('repairall'); result(r, Dd.repairAllMinutes(state) ? `⏩ ${before - Dd.repairAllMinutes(state)} min of Hydro-Accelerators spent: more time remains` : '🛠 Everything in the Hull-Repair Bay is back in service'); break; }
@@ -1383,7 +1384,7 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'intelrefresh': result(await exec('intelrefresh'), '📡 Fresh Sonar Contacts on the scope'); break;
-    case 'usebattery': { const r = await exec('usebattery', v || 'pack'); result(r, `🔋 +${v === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE} Searchlight Charge`); break; }
+    case 'usebattery': { const r = await exec('usebattery', v || 'pack'); result(r, `+${v === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE} Searchlight Charge`); break; }
     case 'crystalrefill': result(await exec('crystalrefill'), `⚡ +${E.REFILL_CHARGE} Searchlight Charge`); break;
     case 'storecat': ui.storeCat = v as StoreCategory | 'all'; break;
     // Every paid pack asks first: the confirmation lists exactly what is bought and for how much. Free claims go straight through.
@@ -1418,9 +1419,18 @@ async function handleClick(ev: MouseEvent) {
     case 'skillup': result(await exec('skillup', v, Number(el.dataset.i))); break;
     case 'gearopen': ui.modal = { kind: 'gear', heroId: v, slot: el.dataset.slot as GearSlot }; break;
     case 'gear': { const r = await exec('gear', v, el.dataset.slot, Number(el.dataset.n || 1)); toast(r.ok ? `Enhanced ${r.name ?? ''}`.trim() : r.reason ?? 'Not enough Ore, Gas or Alloy', !r.ok); break; }
-    case 'gearstar': { const r = await exec('gearstar', v, el.dataset.slot); toast(r.ok ? '★ Mastery star reforged' : r.reason ?? 'Not enough Essence Stones', !r.ok); break; }
+    case 'gearstar': { const r = await exec('gearstar', v, el.dataset.slot); toast(r.ok ? '★ Mastery star reforged' : r.reason ?? 'Not enough Pulse Filaments', !r.ok); break; }
     case 'claimquest': if ((await exec('claimquest', v)).ok) toast('Quest reward claimed'); break;
-    case 'chapterchest': if ((await exec('chapterchest')).ok) toast('Chapter chest opened!'); break;
+    case 'chapterchest': {
+      // Lift the lid first so the player sees the chest open, then land the claim (which moves to the next chapter).
+      if (!chapterAnim.opening && document.querySelector('.cc-chest')) {
+        chapterAnim.opening = true; render();
+        await new Promise((res) => setTimeout(res, matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 750));
+      }
+      const r = await exec('chapterchest'); chapterAnim.opening = false;
+      if (r.ok) toast('Chapter Chest opened!'); else render();
+      break;
+    }
     case 'claimmail': if ((await exec('claimmail', v)).ok) toast('Mail claimed'); break;
     case 'claimdaily': await exec('claimdaily', v); break;
     case 'dailymilestone': if ((await exec('dailymilestone', Number(v))).ok) toast('Activity chest opened'); break;

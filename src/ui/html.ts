@@ -60,7 +60,13 @@ export function resolveSprite(url: string): Promise<string | null> {
 }
 
 /** A painted crafting-material icon (MATERIALS[id].art), sized to the text around it. */
-export const matIcon = (art: string) => `<img class="ic-mat" src="${uiSprite(art)}" alt="" draggable="false">`;
+export const matIcon = (art: string, cls = 'ic-mat') => `<img class="${cls}" src="${uiSprite(art)}" alt="" draggable="false">`;
+
+/** A painted Batch 6 consumable (public/sprites/ui/cons_*), inline with text like the material icons. */
+export const consIcon = (key: 'battery_cell' | 'battery_pack' | 'skill_manual' | 'combat_manual' | 'pulse_filament' | 'ghost_veil' | 'searchlight_charge', cls = 'ic-mat') =>
+  `<img class="${cls}" src="${uiSprite(`cons_${key}`)}" alt="" draggable="false">`;
+export const CELL = consIcon('battery_cell'), PACK = consIcon('battery_pack'), SKM = consIcon('skill_manual'), CBM = consIcon('combat_manual');
+export const PFL = consIcon('pulse_filament'), GVL = consIcon('ghost_veil'), SLC = consIcon('searchlight_charge');
 
 /** Small painted item icons (public/sprites/storm). */
 export const itemIcon = (k: 'fuel_cell' | 'supply_crate') => `<img class="ic-item" src="${sprite(`storm/${k}.webp`)}" alt="" draggable="false">`;

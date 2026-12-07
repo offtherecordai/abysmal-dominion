@@ -37,7 +37,7 @@ export function applyGrant(state: GameState, g: Grant) {
       const h = (state.heroes[g.heroId] ??= blankHero(g.heroId));
       const cur = h.gear[g.slot];
       if (!cur || cur.level < g.level) h.gear[g.slot] = { level: g.level, stars: Math.max(cur?.stars ?? 0, g.stars ?? 0) };
-      else state.relicEssence += Math.round(g.level / 2); // duplicate: refunded as Essence Stones
+      else state.relicEssence += Math.round(g.level / 2); // duplicate: refunded as Pulse Filaments
       break;
     }
     // Stamina rewards now fill the Searchlight (items may push Charge past the cap).

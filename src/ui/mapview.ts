@@ -25,7 +25,7 @@ import * as G from '../core/veil';
 import { veilHomeCard, veilRivalRow } from './veil';
 import { breachHomeCard } from './breach';
 import * as I from '../core/intel';
-import { CRY, esc, sprite } from './html';
+import { CRY, SLC, consIcon, esc, sprite } from './html';
 import * as Wd from '../core/warden';
 import { nameplateHtml, predatorIcon, wardenDomeCard } from './profile';
 import { chips } from './common';
@@ -51,8 +51,8 @@ export function batteryModal(s: GameState): string {
       <p class="cp-timer">${s.charge > cap ? `Over the cap · +1 regen resumes below ${cap}` : s.charge >= cap ? 'Fully charged' : `+1 in <b>${fmtClock(tm.next)}</b> · Full in <b>${fmtEta(tm.full)}</b>`}</p></div></div>
     <p class="cp-costs">Scan <b>${E.SCAN_COST}</b> · SWEEP <b>${E.SWEEP_COST}</b> · +1 Charge every ${E.CHARGE_REGEN_SEC / 60} min</p>
     <div class="cp-list">
-      ${item('🔋', 'Small Battery Cell', `+${E.CELL_CHARGE} Charge`, `Owned ×${s.batteryCells}`, use('cell', s.batteryCells))}
-      ${item('<span class="cp-heavy">🔋</span>', 'Heavy Battery Pack', `+${E.HEAVY_CHARGE} Charge`, `Owned ×${s.batteryPacks}`, use('pack', s.batteryPacks))}
+      ${item(consIcon('battery_cell', 'cp-art'), 'Small Battery Cell', `+${E.CELL_CHARGE} Charge`, `Owned ×${s.batteryCells}`, use('cell', s.batteryCells))}
+      ${item(consIcon('battery_pack', 'cp-art'), 'Heavy Battery Pack', `+${E.HEAVY_CHARGE} Charge`, `Owned ×${s.batteryPacks}`, use('pack', s.batteryPacks))}
       ${item(`<span class="cp-cry">${CRY}</span>`, 'Instant Crystal Refill', `+${E.REFILL_CHARGE} Charge`, `Refills today ${ref.used}/${E.REFILL_COSTS.length}${ref.cost != null && ref.used ? ' · price rises each refill' : ' · resets 00:00 UTC'}`, refillBtn)}
     </div>
     <button class="btn ghost mt cp-store" data-act="gotostore" data-v="batteries">Battery Supply Packs</button></div>`;
@@ -179,7 +179,7 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const panel = (title: string, sub: string, body: string) => `<div class="sheet-scrim" data-act="mappanel" data-v="" aria-hidden="true"></div>
     <section class="bsheet map-sheet" aria-label="${esc(title)}"><header class="bs-head"><div class="bs-title"><h3>${title}</h3><span class="meta">${sub}</span></div><button class="bs-close" data-act="mappanel" data-v="" aria-label="Close">✕</button></header>
     <div class="bs-body" data-keep="sheet">${body}</div></section>`;
-  const panels = ui.mapPanel === 'hunts' ? panel('Leviathans & Kraken Rallies', `Hunts cost Searchlight Charge · you have ⚡${Math.floor(s.charge)}`, `<div class="hunt-list">${monsters}</div>`)
+  const panels = ui.mapPanel === 'hunts' ? panel('Leviathans & Kraken Rallies', `Hunts cost Searchlight Charge · you have ${SLC}${Math.floor(s.charge)}`, `<div class="hunt-list">${monsters}</div>`)
     : ui.mapPanel === 'gather' ? panel('Strata Pockets', 'Ore, Thermal Gas, Alloy, Isotope and Kelp pockets · one squad per pocket · no Charge', nodeList(s)) : '';
   const unread = unreadReports(s);
   return `<div class="map-screen${storm ? ' storm' : ''}">${sea}${stormGauge(s)}

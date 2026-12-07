@@ -38,7 +38,7 @@ export function storeView(s: GameState, ui: UiState, store: StoreService): strin
   const lvl = vipLevel(s.vipPoints), perks = vipPerks(s), nxt = nextVipTier(s.vipPoints);
   const cats: { id: StoreCategory | 'all'; n: string }[] = [
     { id: 'featured', n: 'Featured' }, { id: 'offers', n: 'Limited' }, { id: 'storm', n: 'Surge Supply' }, { id: 'vip', n: 'VIP' }, { id: 'builder', n: 'Builder' }, { id: 'monthly', n: 'Supply Cards' },
-    { id: 'pass', n: 'Relic Pass' }, { id: 'skins', n: 'Dome Skins' }, { id: 'veils', n: 'Ghost Veil' }, { id: 'heroes', n: 'Heroes' }, { id: 'accelerators', n: 'Hydro-Accelerators' }, { id: 'batteries', n: '🔋 Batteries' }, { id: 'crystals', n: 'Crystals' }, { id: 'all', n: 'All' },
+    { id: 'pass', n: 'Relic Pass' }, { id: 'skins', n: 'Dome Skins' }, { id: 'veils', n: 'Ghost Veil' }, { id: 'heroes', n: 'Heroes' }, { id: 'accelerators', n: 'Hydro-Accelerators' }, { id: 'batteries', n: 'Batteries' }, { id: 'crystals', n: 'Crystals' }, { id: 'all', n: 'All' },
   ];
   const show = (c: StoreCategory) => ui.storeCat === 'all' || ui.storeCat === c;
   const offers = activeOffers(s);

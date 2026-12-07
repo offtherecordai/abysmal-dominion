@@ -157,8 +157,8 @@ export const GEAR_FORGE_COST: FullResourceBag = { obsidian: 1500, ventgas: 1000,
 export function gearEnhanceCost(level: number): FullResourceBag {
   return { obsidian: Math.round(220 * Math.pow(1.05, level)), ventgas: Math.round(160 * Math.pow(1.05, level)), rations: 0, orichalcum: Math.round(24 * Math.pow(1.045, level)), isotope: 0 };
 }
-/** Essence Stones for the next Mastery star, and the enhancement level it needs. */
-export const gearStarCost = (stars: number) => ({ essence: [20, 50, 120, 280, 600][stars] ?? Infinity, needLevel: (stars + 1) * 20 });
+/** Pulse Filaments for the next Mastery star, and the enhancement level it needs. */
+export const gearStarCost = (stars: number) => ({ filament: [20, 50, 120, 280, 600][stars] ?? Infinity, needLevel: (stars + 1) * 20 });
 
 /** Every stat a piece gives at its level (all percentages), multiplied by its Mastery stars. */
 export function gearStats(slot: GearSlot, g: GearPiece): Partial<Record<GearStatKey, number>> {
@@ -193,15 +193,15 @@ export function enhanceGear(state: GameState, heroId: string, slot: GearSlot, ti
   return done;
 }
 
-/** Reforge a Mastery star with Essence Stones. */
+/** Reforge a Mastery star with Pulse Filaments. */
 export function masterGear(state: GameState, heroId: string, slot: GearSlot): string | null {
   const h = state.heroes[heroId], g = h?.gear[slot];
   if (!h || !isRecruited(h) || !g) return 'Forge this piece first';
   if (g.stars >= GEAR_MAX_STARS) return 'Mastery is maxed';
   const c = gearStarCost(g.stars);
   if (g.level < c.needLevel) return `Enhance to +${c.needLevel} first`;
-  if (state.relicEssence < c.essence) return `Need ${c.essence} Essence Stones`;
-  state.relicEssence -= c.essence; g.stars++; state.stats.gearUpgrades++;
+  if (state.relicEssence < c.filament) return `Need ${c.filament} Pulse Filaments`;
+  state.relicEssence -= c.filament; g.stars++; state.stats.gearUpgrades++;
   return null;
 }
 

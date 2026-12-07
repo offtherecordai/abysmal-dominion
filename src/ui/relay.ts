@@ -10,7 +10,7 @@ import * as P from '../core/progress';
 import { fmtNum } from '../core/format';
 import type { GameState } from '../core/state';
 import { RARITY_COLOR, heroPortrait } from './art';
-import { esc } from './html';
+import { consIcon, esc, matIcon } from './html';
 import { tutClass } from './common';
 import type { UiState } from './types';
 
@@ -58,7 +58,7 @@ export function scanResultsModal(s: GameState, key: KeyType, results: ScanResult
       return `<div class="rr rar-${h.rarity}${r.kind === 'hero' ? ' contact' : ''}" style="--rc:${col}">${heroPortrait(h.id, 'rr-img')}<b>${esc(h.name.split(' ').slice(-1)[0])}</b><span>${RARITY_NAME[h.rarity].toUpperCase()}${r.pity ? ' · GUARANTEE' : ''}</span><span class="meta">${line}</span>${prog}</div>`;
     }
     const text = r.kind === 'manuals' ? `${r.amount} Combat Manuals` : r.kind === 'plating' ? `${r.amount} ${MATERIALS.rigPlating.name}` : `${r.amount} ${blankName(r.rarity!)}${r.amount === 1 ? '' : 's'}`;
-    const ico = r.kind === 'manuals' ? '📘' : r.kind === 'plating' ? MATERIALS.rigPlating.icon : '<i class="bt-chip" aria-hidden="true"></i>';
+    const ico = r.kind === 'manuals' ? consIcon('combat_manual', 'rr-art') : r.kind === 'plating' ? matIcon(MATERIALS.rigPlating.art, 'rr-art') : '<i class="bt-chip" aria-hidden="true"></i>';
     return `<div class="rr item${r.rarity ? ` rar-${r.rarity}` : ''}" style="--rc:${col}"><span class="rr-ico">${ico}</span><span class="meta">${text}</span></div>`;
   };
   const left = key === 'silver' ? s.silverKeys : s.goldKeys;

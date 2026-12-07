@@ -14,7 +14,7 @@ import * as P from '../core/progress';
 import { fmtNum } from '../core/format';
 import type { GameState } from '../core/state';
 import { CLASS_COLOR, RARITY_COLOR, classIcon, gearArt, heroPortrait, heroShort } from './art';
-import { costHtml, esc } from './html';
+import { CBM, PFL, SKM, costHtml, esc } from './html';
 
 type HeroSave = NonNullable<GameState['heroes'][string]>;
 const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
@@ -66,7 +66,7 @@ function rosterGrid(s: GameState, tutTarget: boolean): string {
     <header class="hr-head"><button class="hs2-back" data-act="tab" data-v="base" aria-label="Back">«</button>
       <div class="grow"><h2>Heroes</h2><p class="sub">${owned}/${HEROES.length} commanders · collect BioTags to recruit and promote</p></div>
       <button class="hs2-beacon${tutTarget ? ' tut-target' : ''}" data-act="beacon" title="Sonar Relay: scan for BioTags"><span aria-hidden="true">📡</span><b>Relay</b>${beaconReady(s) ? dot(1) : ''}</button></header>
-    <div class="hr-wallet"><span title="Combat Manuals: hero XP">📘 <b>${fmtNum(s.combatManuals)}</b> Manuals</span><span title="Skill Manuals">📗 <b>${fmtNum(s.skillManuals)}</b> Skill</span><span title="Essence Stones: gear Mastery">✦ <b>${fmtNum(s.relicEssence)}</b> Essence</span></div>
+    <div class="hr-wallet"><span title="Combat Manuals: hero XP">${CBM}<b>${fmtNum(s.combatManuals)}</b> Manuals</span><span title="Skill Manuals">${SKM}<b>${fmtNum(s.skillManuals)}</b> Skill</span><span title="Pulse Filaments: gear Mastery">${PFL}<b>${fmtNum(s.relicEssence)}</b> Pulse Filament</span></div>
     <div class="hr-blanks" title="Blank BioTags: each becomes one BioTag of any hero of the same grade">${(['rare', 'epic', 'mythic'] as const).map((r) => `<span class="bt-${r}"><i aria-hidden="true"></i><b>${fmtNum(s.blankTags[r])}</b> ${RARITY_NAME[r]} Blank</span>`).join('')}</div>
     <div class="hr-grid" data-keep="heroes">${ids.map((id) => rosterCard(s, id, '')).join('')}</div></section>`;
 }
@@ -99,7 +99,7 @@ function heroDetail(s: GameState, id: string): string {
     return `<div class="hd-skill k-${kind}"><span class="hd-sk-ico" aria-hidden="true">${i === 0 ? '✹' : i === 1 ? '⛨' : '⟴'}</span>
       <div class="grow"><small>${SKILL_SLOT_NAME[i]}</small><b>${esc(sk.name)}</b><span>+${val}% ${esc(SKILL_KIND_TEXT[sk.kind])}${i === 1 && sk.kind !== 'burst' ? ` (${esc(TROOPS[h.specialty].short)})` : ''}</span></div>
       <span class="hd-sk-lv">Lv ${lv}/${MAX_SKILL_LEVEL}</span>
-      ${rec ? `<button class="btn sm" data-act="skillup" data-v="${h.id}" data-i="${i}" ${ok ? '' : 'disabled'} title="${max ? 'Max level' : capped ? `Needs Clearance Rank ${RANK_NAMES[lv - 1]} to raise further` : `${cost} Skill Manuals`}">${max ? 'MAX' : capped ? `R${RANK_NAMES[lv - 1]}` : `📗${cost}`}</button>` : ''}</div>`;
+      ${rec ? `<button class="btn sm" data-act="skillup" data-v="${h.id}" data-i="${i}" ${ok ? '' : 'disabled'} title="${max ? 'Max level' : capped ? `Needs Clearance Rank ${RANK_NAMES[lv - 1]} to raise further` : `${cost} Skill Manuals`}">${max ? 'MAX' : capped ? `R${RANK_NAMES[lv - 1]}` : `${SKM}${cost}`}</button>` : ''}</div>`;
   }).join('');
 
   if (!rec) {
@@ -128,8 +128,8 @@ function heroDetail(s: GameState, id: string): string {
     <div class="hd-xp"><div class="row"><b>Lv ${x.level}<small>/${cap}</small></b><span>${capped ? 'Level cap · a higher Clearance Rank raises it' : `${fmtNum(x.xp ?? 0)} / ${fmtNum(need)} XP · ${MANUAL_XP} XP per manual`}</span></div>
       <div class="hd-xpbar"><i style="width:${capped ? 100 : Math.min(100, ((x.xp ?? 0) / need) * 100).toFixed(1)}%"></i></div>
       <div class="hd-acts">
-        <button class="btn hd-big" data-act="herolevel" data-v="${x.id}" data-n="1" ${!capped && s.combatManuals >= toNext ? '' : 'disabled'}><span>Level Up</span><small>📘 ${capped ? '—' : fmtNum(toNext)}</small></button>
-        <button class="btn hd-big ghost" data-act="herolevel" data-v="${x.id}" data-n="999" ${!capped && s.combatManuals >= toNext ? '' : 'disabled'}><span>Max</span><small>📘 ${capped ? '—' : `${fmtNum(Math.min(toCap, s.combatManuals))}/${fmtNum(toCap)}`}</small></button>
+        <button class="btn hd-big" data-act="herolevel" data-v="${x.id}" data-n="1" ${!capped && s.combatManuals >= toNext ? '' : 'disabled'}><span>Level Up</span><small>${CBM}${capped ? '—' : fmtNum(toNext)}</small></button>
+        <button class="btn hd-big ghost" data-act="herolevel" data-v="${x.id}" data-n="999" ${!capped && s.combatManuals >= toNext ? '' : 'disabled'}><span>Max</span><small>${CBM}${capped ? '—' : `${fmtNum(Math.min(toCap, s.combatManuals))}/${fmtNum(toCap)}`}</small></button>
       </div></div>
     ${rankPanel(s, x)}
     <div class="hd-gear">${GEAR_SLOTS.map((g) => gearBox(x.id, x, g, gearCan(g))).join('')}</div>
@@ -168,7 +168,7 @@ export function gearModal(s: GameState, heroId: string, slot: GearSlot): string 
   const ten: Record<string, number> = {}; let tenLv = 0;
   for (let l = level, i = 0; i < 10 && l < GEAR_MAX_LEVEL; i++, l++) { const c: ResourceBag = l === 0 ? GEAR_FORGE_COST : gearEnhanceCost(l); for (const r of RESOURCE_IDS) ten[r] = (ten[r] ?? 0) + (c[r] ?? 0); tenLv++; }
   const nextTier = GEAR_TIERS.find((t) => t.from > level);
-  const sc = gearStarCost(stars), canStar = !!g && stars < GEAR_MAX_STARS && level >= sc.needLevel && s.relicEssence >= sc.essence;
+  const sc = gearStarCost(stars), canStar = !!g && stars < GEAR_MAX_STARS && level >= sc.needLevel && s.relicEssence >= sc.filament;
   const spare = s.armory.filter((a) => a.slot === slot).sort((a, b) => b.level - a.level || b.stars - a.stars);
   const armory = spare.length ? spare.slice(0, 8).map((a) => `<div class="gm-arm"><span class="gbox mini t${gearTier(a.level)}"><span class="gbox-svg">${gearArt(slot)}</span></span><span class="grow"><b>+${a.level}</b> ${gearStarsHtml(a.stars)}<small>${GEAR_TIERS[gearTier(a.level) - 1].name}</small></span>
       <button class="btn sm" data-act="gearequip" data-v="${heroId}" data-item="${a.id}">Equip</button></div>`).join('') : `<p class="meta">No spare ${esc(d.label.toLowerCase())}s in the Armory. Unequip one from another hero to move it here.</p>`;
@@ -190,7 +190,7 @@ export function gearModal(s: GameState, heroId: string, slot: GearSlot): string 
     </div>
     <div class="gm-track">
       <h3>Mastery <small>${stars}★ / ${GEAR_MAX_STARS}★ · +${stars * MASTERY_PCT_PER_STAR}%</small></h3>
-      ${stars >= GEAR_MAX_STARS ? '<p class="gm-max">Mastery complete</p>' : `<button class="btn glow" data-act="gearstar" data-v="${heroId}" data-slot="${slot}" ${canStar ? '' : 'disabled'}><span>Reforge ${stars + 1}★</span><small>${sc.essence} Essence Stones${level < sc.needLevel ? ` · needs +${sc.needLevel}` : ''} · have ${fmtNum(s.relicEssence)}</small></button>`}
+      ${stars >= GEAR_MAX_STARS ? '<p class="gm-max">Mastery complete</p>' : `<button class="btn glow" data-act="gearstar" data-v="${heroId}" data-slot="${slot}" ${canStar ? '' : 'disabled'}><span>Reforge ${stars + 1}★</span><small>${PFL}${sc.filament} Pulse Filaments${level < sc.needLevel ? ` · needs +${sc.needLevel}` : ''} · have ${fmtNum(s.relicEssence)}</small></button>`}
     </div>
     <div class="gm-track"><h3>Armory <small>${s.armory.length}/${ARMORY_MAX}</small></h3><div class="gm-armory">${armory}</div></div></div>`;
 }

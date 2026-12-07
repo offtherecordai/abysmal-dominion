@@ -171,7 +171,17 @@ select { background: #0008; color: var(--text); border: 1px solid #ffffff22; bor
 .quest.ready { background: #143322; box-shadow: inset 0 0 0 1px var(--ok); }
 .quest.claimed { opacity: .5; }
 .quest .bar { margin: 4px 0; }
-.quest.chest { background: linear-gradient(90deg, #0f1d2e, #12100a); }
+.quest.chest { background: linear-gradient(90deg, #0f1d2e, #0a1326); align-items: center; }
+/* The painted Chapter Chest: sealed until Open is tapped, then the lid lifts (main.ts adds .opened before the claim). */
+.cc-chest { position: relative; flex: none; width: 80px; height: 80px; margin-right: 4px; }
+.cc-chest img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 6px #000a); }
+.cc-chest .cc-open { opacity: 0; }
+.quest.chest.ready .cc-chest:not(.opened) .cc-shut { animation: rsIdle 2.4s ease-in-out infinite; filter: drop-shadow(0 0 8px #2dd4bf88) drop-shadow(0 4px 6px #000a); }
+.cc-chest.opened .cc-shut { animation: rsShut .7s ease-out forwards; }
+.cc-chest.opened .cc-open { animation: rsOpen .7s ease-out forwards; filter: drop-shadow(0 0 12px #a78bfa66) drop-shadow(0 4px 6px #000a); }
+.cc-chest.still .cc-shut { animation: none; opacity: 0; } .cc-chest.still .cc-open { animation: none; opacity: 1; }
+.cc-done { display: flex; align-items: center; gap: 10px; } .cc-done h3 { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .quest.chest.ready .cc-chest .cc-shut { animation: none; } .cc-chest.opened .cc-shut { animation: none; opacity: 0; } .cc-chest.opened .cc-open { animation: none; opacity: 1; } }
 .milestones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .milestone { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 8px; background: #0007; border: 1px solid #ffffff1a; font-size: 12px; color: var(--muted); }
 .milestone b { color: var(--brass-hi); font-size: 16px; }
@@ -876,7 +886,7 @@ h2, .card h3, .sect { color: var(--ice); text-shadow: 0 0 14px #00c8ff40; }
 .batt-prompt.charge { text-align: left; align-items: stretch; gap: 10px; min-width: min(440px, 86vw); }
 .cp-head { display: flex; align-items: center; gap: 18px; }
 .cp-head .bp-cell { flex: none; margin: 8px 0 0; }
-.cp-head h2 { margin: 0; }
+.cp-head h2 { margin: 0; } .cp-head > div { min-width: 0; flex: 1; }
 .cp-amount { font-family: var(--font-display); font-size: 20px; color: #9fdcff; letter-spacing: .03em; }
 .cp-amount b { font-size: 34px; color: #fff; text-shadow: 0 0 12px #00b4ff; }
 .cp-amount span { font-size: 14px; text-transform: uppercase; letter-spacing: .12em; margin-left: 4px; }
@@ -899,7 +909,7 @@ h2, .card h3, .sect { color: var(--ice); text-shadow: 0 0 14px #00c8ff40; }
 @media (max-width: 640px) {
   .cp-item { grid-template-columns: 40px 1fr auto; gap: 8px; padding: 8px; } .cp-ico { width: 40px; height: 40px; font-size: 22px; }
   .cp-txt b { font-size: 15px; } .cp-amount b { font-size: 28px; }
-  .cp-head { gap: 12px; padding-right: 30px; } .cp-head h2 { font-size: 21px; } .cp-head .bp-cell { width: 38px; height: 62px; }
+  .cp-head { gap: 12px; padding-right: 72px; } .cp-head h2 { font-size: clamp(17px, 5.2vw, 21px); line-height: 1.1; } .cp-head .bp-cell { width: 38px; height: 62px; }
   .sea-plus { width: 76px; padding: 6px 4px 5px; } .sea-plus .plus { width: 32px; height: 32px; font-size: 24px; } .sea-plus b { font-size: 10px; letter-spacing: .03em; } .sea-plus em { font-size: 10px; }
   .sea-meter { padding: 8px 10px; } .sl-top { font-size: 14px; gap: 6px; }
   .sea-obj .sea-tag { font-size: calc(11px * var(--iz, 1)); }
@@ -2236,7 +2246,7 @@ body { margin: 0; padding: 0; }
 .dv-h em { position: absolute; top: 14px; font-style: normal; font-size: 10px; color: #fca5a5; background: #2b0b16cc; padding: 0 4px; border-radius: 4px; }
 .dv-hp, .dv-en { display: block; width: 100%; height: 4px; border-radius: 2px; background: #0a1d31; overflow: hidden; }
 .dv-hp u, .dv-en u { display: block; height: 100%; text-decoration: none; }
-.dv-hp u { background: linear-gradient(90deg, #22c55e, #4fe3a0); }
+.dv-hp u { background: linear-gradient(90deg, #34d399, #4fe3a0); }
 .dv-en u { background: linear-gradient(90deg, #6366f1, #a78bfa); }
 .dv-map { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 4px; background: radial-gradient(ellipse at 50% 100%, #2dd4bf14, transparent 70%); }
 .dv-row { display: flex; justify-content: space-evenly; gap: 6px; }
@@ -3644,7 +3654,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .mc-hero.big .mc-hname { position: absolute; top: auto; font-size: 10px; }
 .mc-fc { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; padding: 5px 9px; border-radius: 8px; font-size: 12.5px; border: 1px solid #1f5a8a; background: #061a33; color: #cfe6f5; }
 .mc-fc small { flex: 0 0 auto; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9fc6e0; }
-.mc-fc.great { border-color: #34d399aa; color: #a7f3d0; } .mc-fc.good { border-color: #38bdf8aa; color: #bae6fd; } .mc-fc.even { border-color: #fbbf24aa; color: #fde68a; } .mc-fc.bad { border-color: #f87171aa; color: #fecaca; }
+.mc-fc.great { border-color: #34d399aa; color: #a7f3d0; } .mc-fc.good { border-color: #38bdf8aa; color: #bae6fd; } .mc-fc.even { border-color: #f5b84baa; color: #fde68a; } .mc-fc.bad { border-color: #f87171aa; color: #fecaca; }
 /* G9: shown for a moment if the Trench Map is opened before its code has arrived. */
 .seamap.map-loading { display: flex; align-items: center; justify-content: center; gap: 10px; flex: 1 1 auto; height: auto; color: #9fdcff; font-family: var(--font-display); letter-spacing: .12em; text-transform: uppercase; cursor: default; }
 
@@ -4059,7 +4069,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .rr { border-color: color-mix(in srgb, var(--rc, #4f8dff) 60%, transparent); }
 .rr.contact { box-shadow: 0 0 16px color-mix(in srgb, var(--rc) 70%, transparent); }
 .rr small { font-size: 11px; color: #8fb4d4; } .rr-new { color: #7ff3ff; letter-spacing: .06em; }
-.rr.item { justify-content: center; min-height: 120px; } .rr-ico { font-size: 28px; line-height: 1; }
+.rr.item { justify-content: center; min-height: 120px; } .rr-ico { font-size: 28px; line-height: 1; display: grid; place-items: center; }
 .ft-list { display: flex; flex-direction: column; gap: 6px; }
 .ft-src { display: grid; grid-template-columns: 1fr auto; text-align: left; gap: 2px 8px; padding: 10px 12px; border-radius: 12px; background: #061a33; border: 1px solid #1e4f7a; color: #fff; cursor: pointer; }
 .ft-src small { grid-column: 1; font-size: 12px; color: #8fb4d4; } .ft-src span { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 22px; color: #7ff3ff; }
@@ -4165,18 +4175,18 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 @media (prefers-reduced-motion: reduce) { .node-art.k-isotope, .node-svg.k-isotope .halo { animation: none; } }
 
 /* ---- Strata Pocket occupants (ui/seamap.ts pocketCrew): berth ring, tether beam, nameplate ---- */
-.sea-routes line.out { stroke: #ef4444cc; }
+.sea-routes line.out { stroke: #f43f5ecc; }
 .sea-routes line.dredge { stroke: #2dd4bfdd; stroke-dasharray: 8 9; filter: drop-shadow(0 0 4px #22d3ee); }
 .sea-tethers { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5090; pointer-events: none; overflow: visible; }
 .sea-tethers line { stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 3 7; animation: tether 0.9s linear infinite; }
 .sea-tethers line.s-you { stroke: #60a5fa; filter: drop-shadow(0 0 5px #3b82f6); }
 .sea-tethers line.s-ally { stroke: #34d399; filter: drop-shadow(0 0 5px #10b981); }
-.sea-tethers line.s-rival { stroke: #f87171; filter: drop-shadow(0 0 5px #ef4444); }
+.sea-tethers line.s-rival { stroke: #f87171; filter: drop-shadow(0 0 5px #f43f5e); }
 @keyframes tether { to { stroke-dashoffset: -20; } }
 .sea-crew { position: absolute; width: 0; height: 0; pointer-events: none; }
 .sea-crew .crew-ring { position: absolute; left: 0; top: 0; width: 104px; height: 44px; translate: -50% -30%; border-radius: 50%; border: 3px solid var(--rc); box-shadow: 0 0 14px var(--rc), inset 0 0 12px color-mix(in srgb, var(--rc) 50%, transparent); animation: crewRing 2.4s ease-in-out infinite; }
 @keyframes crewRing { 50% { opacity: .6; scale: 1.06; } }
-.sea-crew.s-you { --rc: #3b82f6; } .sea-crew.s-ally { --rc: #10b981; } .sea-crew.s-rival { --rc: #ef4444; }
+.sea-crew.s-you { --rc: #3b82f6; } .sea-crew.s-ally { --rc: #10b981; } .sea-crew.s-rival { --rc: #f43f5e; }
 .sea-crew .crew-sub { position: absolute; left: 0; top: 0; width: 92px; translate: -50% -60%; filter: drop-shadow(0 16px 9px #0009); animation: seaBob 3s ease-in-out infinite; }
 .sea-crew .crew-sub.flip { scale: -1 1; }
 .sea-crew.s-rival .crew-sub { filter: hue-rotate(150deg) saturate(1.2) drop-shadow(0 16px 9px #0009); }
@@ -4187,7 +4197,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 @media (prefers-reduced-motion: reduce) { .sea-tethers line, .sea-crew .crew-ring, .sea-crew .crew-sub { animation: none; } }
 
 /* ---- Strata Pocket card (ui/command.ts nodeDetail) ---- */
-.nd-run.s-you { --rc: #3b82f6; } .nd-run.s-ally { --rc: #10b981; } .nd-run.s-rival { --rc: #ef4444; }
+.nd-run.s-you { --rc: #3b82f6; } .nd-run.s-ally { --rc: #10b981; } .nd-run.s-rival { --rc: #f43f5e; }
 .nd-run[class*=" s-"] { border: 1px solid color-mix(in srgb, var(--rc) 70%, transparent); border-radius: 12px; padding: 9px 10px; background: color-mix(in srgb, var(--rc) 10%, #031427); box-shadow: 0 0 12px color-mix(in srgb, var(--rc) 25%, transparent); margin-top: 8px; display: grid; gap: 6px; }
 .nd-owner { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .nd-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--rc); box-shadow: 0 0 6px var(--rc); }
@@ -4195,7 +4205,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .nd-recall { justify-self: stretch; background: linear-gradient(180deg, #1d4ed8, #1e3a8a); border-color: #60a5fa; color: #eff6ff; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .nd-blocked { justify-self: stretch; text-transform: uppercase; letter-spacing: .1em; font-weight: 800; background: #052e22; border-color: #10b981; color: #a7f3d0; opacity: 1; cursor: not-allowed; }
 .nl-tag.s-you { background: #1e3a8a; color: #dbeafe; } .nl-tag.s-ally { background: #064e3b; color: #a7f3d0; } .nl-tag.s-rival { background: #7f1d1d; color: #fee2e2; }
-.se-torp.rival { background: radial-gradient(circle, #fff1f2 0 30%, #f87171 70%); box-shadow: 0 0 14px 4px #ef4444; }
+.se-torp.rival { background: radial-gradient(circle, #fff1f2 0 30%, #f87171 70%); box-shadow: 0 0 14px 4px #f43f5e; }
 .sea-crew .crew-sub.se-hit { animation: seHit .32s ease-out; }
 
 /* Five resources on the HUD (Abyssal Isotope joined): slimmer chips on phones so the row never spills. */
@@ -4516,3 +4526,15 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .set-h { margin: 10px 0 2px; font-family: var(--font-display); font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase; color: #9fe8ff; }
 
 img.sprite-missing { visibility: hidden; }
+
+/* Batch 6: painted consumables in the Searchlight panel, the Relay results and the Ghost Veil cards. */
+.cp-ico .cp-art { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 2px 4px #000a); }
+.rr-ico .rr-art { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 4px #000a); }
+.gv-item-art { width: 72%; max-width: 96px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 3px 6px #000a); }
+.gv-emblem .gv-item-art { width: 64px; height: 64px; }
+.gv-status.compact .gv-emblem .gv-item-art { width: 48px; height: 48px; }
+.gv-item:not(.owned) .gv-art .gv-item-art { opacity: .62; }
+.gv-status:not(.on) .gv-emblem .gv-item-art { opacity: .45; filter: grayscale(.4); }
+.gv-status.on .gv-emblem .gv-item-art { animation: gvBreathe 3s ease-in-out infinite; }
+.gv-emblem.crack .gv-item-art { filter: drop-shadow(0 0 6px #f43f5e88); }
+@media (prefers-reduced-motion: reduce) { .gv-status.on .gv-emblem .gv-item-art { animation: none; } }

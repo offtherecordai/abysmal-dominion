@@ -12,14 +12,14 @@ import { inCovenant } from '../core/covenant';
 import { type GameState, type QueueItem } from '../core/state';
 import { type Grant } from '../monetization/catalog';
 import * as G from '../core/veil';
-import { BCD, BCN, BTG, CRY, HYD, PRL, esc, haTime, itemIcon, matIcon } from './html';
+import { BCD, BCN, BTG, CBM, CELL, CRY, GVL, HYD, PACK, PFL, PRL, SKM, SLC, esc, haTime, itemIcon, matIcon } from './html';
 import type { Tab, UiState } from './types';
 
 export const grantLabel = (g: Grant): string => {
   switch (g.type) {
     case 'crystals': return `${CRY}${fmtNum(g.amount)} Crystals`;
-    case 'batteryPacks': return `🔋 ${g.amount} Heavy Battery Pack${g.amount > 1 ? 's' : ''}`;
-    case 'batteryCells': return `🔋 ${g.amount} Small Battery Cell${g.amount > 1 ? 's' : ''}`;
+    case 'batteryPacks': return `${PACK}${g.amount} Heavy Battery Pack${g.amount > 1 ? 's' : ''}`;
+    case 'batteryCells': return `${CELL}${g.amount} Small Battery Cell${g.amount > 1 ? 's' : ''}`;
     case 'resources': return RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`).join(' · ');
     case 'acceleratorMinutes': return `${HYD}${haTime(g.amount)} Hydro-Accelerators`;
     case 'silverKeys': return `${BCN}${g.amount} ${BEACON_NAME.silver}${g.amount > 1 ? 's' : ''}`;
@@ -29,11 +29,11 @@ export const grantLabel = (g: Grant): string => {
     case 'tagDraw': return `${BTG}${g.amount} ${RARITY_NAME[g.rarity]} BioTag${g.amount === 1 ? '' : 's'}`;
     case 'heroUnlock': return `${RARITY_NAME[HERO_BY_ID[g.heroId].rarity].toUpperCase()} hero ${HERO_BY_ID[g.heroId].name}`;
     case 'gear': return `${GEAR_TIERS[gearTier(g.level) - 1].name} ${GEAR_DEFS[g.slot].label} +${g.level}${g.stars ? ` ${g.stars}★` : ''}`;
-    case 'stamina': return `${g.amount} Searchlight Charge`;
-    case 'skillManuals': return `${g.amount} Skill Manuals`;
-    case 'combatManuals': return `${g.amount} Combat Manuals`;
+    case 'stamina': return `${SLC}${g.amount} Searchlight Charge`;
+    case 'skillManuals': return `${SKM}${g.amount} Skill Manual${g.amount === 1 ? '' : 's'}`;
+    case 'combatManuals': return `${CBM}${g.amount} Combat Manual${g.amount === 1 ? '' : 's'}`;
     case 'fuelCells': return `${g.amount} Core Fuel Cell${g.amount === 1 ? '' : 's'}`;
-    case 'relicEssence': return `${g.amount} Essence Stone${g.amount === 1 ? '' : 's'}`;
+    case 'relicEssence': return `${PFL}${g.amount} Pulse Filament${g.amount === 1 ? '' : 's'}`;
     case 'troops': return `${fmtNum(Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0))} rescued subs`;
     case 'vipPoints': return `${g.amount} VIP pts`;
     case 'builderDrone': return g.days === 'permanent' ? 'Permanent Builder Drone' : `Builder Drone ${g.days}d`;
@@ -45,8 +45,8 @@ export const grantLabel = (g: Grant): string => {
     case 'depthPass': return 'Deep-Sea Pass';
     case 'skin': return `Dome skin: ${SKIN_BY_ID[g.skinId].name}`;
     case 'teleport': return `${g.amount > 1 ? `${g.amount}× ` : ''}${g.kind === 'exact' ? 'Exact Teleport' : 'Random Teleport'}`;
-    case 'veil': return `${g.amount > 1 ? `${g.amount}× ` : ''}${G.VEILS[g.tier]?.name ?? 'Ghost Veil'}`;
-    case 'shield': return G.VEILS[G.tierForHours(g.hours)].name;
+    case 'veil': return `${GVL}${g.amount > 1 ? `${g.amount}× ` : ''}${G.VEILS[g.tier]?.name ?? 'Ghost Veil'}`;
+    case 'shield': return `${GVL}${G.VEILS[G.tierForHours(g.hours)].name}`;
     case 'material': return `${matIcon(MATERIALS[g.id].art)}${fmtNum(g.amount)} ${materialName(g.id, g.amount)}`;
     case 'pearls': return `${PRL}${fmtNum(g.amount)} Abyssal Pearl${g.amount === 1 ? '' : 's'}`;
     case 'frame': return `Frame: ${BADGE_BY_ID[g.id]?.name ?? 'Portrait Frame'}`;

@@ -165,7 +165,7 @@ export const LEGACY_GEAR_SLOT: Record<string, GearSlot> = { cuirass: 'exosuit', 
 /**
  * Two upgrade tracks per piece:
  * - Enhancement level +1..+100 (Abyssal Ore, Hydrothermal Gas and Abyssal Alloy): raises the stats; frame tier and glow follow it.
- * - Mastery stars 0..5★ (Essence Stones from Leviathans & Trench Krakens): multiplies the piece's stats.
+ * - Mastery stars 0..5★ (Pulse Filaments from Leviathans & Trench Krakens): multiplies the piece's stats.
  * A piece can be unequipped into the Armory and equipped on another hero.
  */
 export interface GearPiece { level: number; stars: number }

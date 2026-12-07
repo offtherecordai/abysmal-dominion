@@ -2,7 +2,7 @@
  * Sonar Radar Intel: a batch of 5-6 Sonar Contacts every 6 hours.
  * Locating a contact costs no Searchlight Charge; the player dispatches a sub straight to it.
  *
- *  - Leviathan Hunt (combat)      → Skill Manuals, Orichalcum salvage ore, Essence Stones
+ *  - Leviathan Hunt (combat)      → Skill Manuals, Orichalcum salvage ore, Pulse Filaments
  *  - Distress Beacon (rescue)     → BioTags, crew recruits (troops), Hydro-Accelerators
  *  - Abyssal Salvage (cache)      → Crystals, Small Battery Cells, base resources
  *  - Trench Kraken Sighting (rally, Mythic) → a Covenant Rally on a Trench Kraken

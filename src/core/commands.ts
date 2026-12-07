@@ -175,7 +175,7 @@ export const COMMANDS: Record<string, Handler> = {
   gearequip: (s, a) => { const r = equipGear(s, str(a, 0), str(a, 1)); return r ? no(r) : ok(); },
   // Enhancement: +1 level per step (an empty slot is forged first), up to 10 steps per command.
   gear: (s, a) => { const n = a[2] === undefined ? 1 : int(a, 2, 1, 10); const d = enhanceGear(s, str(a, 0), gearSlot(a, 1), n); return d ? ok(`+${d}`) : no('Not enough Ore, Gas or Alloy (or already +100)'); },
-  // Mastery: reforge a star with Essence Stones.
+  // Mastery: reforge a star with Pulse Filaments.
   gearstar: (s, a) => { const r = masterGear(s, str(a, 0), gearSlot(a, 1)); return r ? no(r) : ok(); },
   claimquest: (s, a) => bool(P.claimQuest(s, str(a, 0)), 'Quest not complete'),
   chapterchest: (s) => bool(P.claimChapterChest(s), 'Chapter not complete'),

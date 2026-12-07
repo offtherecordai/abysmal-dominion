@@ -117,9 +117,9 @@ export function scoreSurge(s: GameState) {
   st.score++;
 }
 /** What the recovery log pays for a storm's score. */
-export function stormReward(score: number): { ventgas: number; rations: number; essence: number; cells: number } {
+export function stormReward(score: number): { ventgas: number; rations: number; filament: number; cells: number } {
   const n = Math.min(10, score);
-  return { ventgas: 400 * n, rations: 400 * n, essence: Math.floor(n / 2), cells: n >= 3 ? 1 : 0 };
+  return { ventgas: 400 * n, rations: 400 * n, filament: Math.floor(n / 2), cells: n >= 3 ? 1 : 0 };
 }
 
 /** Called from advance(): issues the forecast cell, announces the storm, and logs its rewards afterwards. */
@@ -141,9 +141,9 @@ export function tickStorm(s: GameState): boolean {
   if (i.phase !== 'active' && cur.scoreFor >= 0 && cur.rewardedFor < cur.scoreFor) {
     const st = mut(s), r = stormReward(st.score);
     st.rewardedFor = st.scoreFor;
-    s.resources.ventgas += r.ventgas; s.resources.rations += r.rations; s.relicEssence += r.essence; st.fuelCells += r.cells;
+    s.resources.ventgas += r.ventgas; s.resources.rations += r.rations; s.relicEssence += r.filament; st.fuelCells += r.cells;
     log(s, st.score
-      ? `The Abyssal Pressure Storm has passed. Recovery log: ${st.score} surge target${st.score === 1 ? '' : 's'} cleared: +${r.ventgas} Hydrothermal Gas, +${r.rations} Kelp${r.essence ? `, +${r.essence} Essence Stone${r.essence === 1 ? '' : 's'}` : ''}${r.cells ? ', +1 Core Fuel Cell' : ''}.`
+      ? `The Abyssal Pressure Storm has passed. Recovery log: ${st.score} surge target${st.score === 1 ? '' : 's'} cleared: +${r.ventgas} Hydrothermal Gas, +${r.rations} Kelp${r.filament ? `, +${r.filament} Pulse Filament${r.filament === 1 ? '' : 's'}` : ''}${r.cells ? ', +1 Core Fuel Cell' : ''}.`
       : 'The Abyssal Pressure Storm has passed. The dome held; no surge targets were cleared this time.');
     changed = true;
   }
