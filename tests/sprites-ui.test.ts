@@ -2,11 +2,13 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { spriteFallback } from '../src/ui/html';
+import { MATERIALS } from '../src/data/materials';
 
 const UI = ['sq_scout', 'sq_striker', 'sq_sentinel', 'sq_rally', 'crate_closed', 'crate_open',
   'cur_crystal', 'cur_pearl', 'cur_hydro', 'cur_beacon_standard', 'cur_beacon_deep', 'cur_biotag',
   ...[25, 50, 75, 100].flatMap((p) => [`chest_${p}`, `chest_${p}_open`]),
-  'badge_sublevel', 'badge_magmacore', 'badge_covenant', 'icon_drydock'];
+  'badge_sublevel', 'badge_magmacore', 'badge_covenant', 'icon_drydock',
+  ...Object.values(MATERIALS).map((m) => m.art)];
 const MAP = ['map_sub_hostile', 'map_sub_hostile_rally', 'map_sub_tether'];
 /** A webp with an alpha channel: RIFF/WEBP header, and either a VP8L (lossless) stream or a VP8X header with its alpha flag set. */
 const webpHasAlpha = (b: Buffer) => b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP'

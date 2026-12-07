@@ -18,7 +18,7 @@ import { fmtNum, fmtTime } from '../core/format';
 import type { GameState } from '../core/state';
 import type { TacticalPin, TerrStructure } from '../core/fresh';
 import { marchComposer, type ComposerUi } from './command';
-import { esc, sprite } from './html';
+import { esc, matIcon, sprite } from './html';
 import { monsterArt } from './art';
 
 export type TerrPlace = StructureKind | `pin:${PinKind}`;
@@ -191,7 +191,7 @@ function lurePanel(s: GameState, ui: ComposerUi): string {
   const have = s.materials?.bioCores ?? 0, left = Te.coresFedLeft(s), full = t.lure.charge >= 100;
   const feed = (n: number) => `<button class="btn sm" data-act="lurefeed" data-v="${n}" ${!full && left > 0 && have > 0 ? '' : 'disabled'}>Feed ${n}</button>`;
   const last = h?.over ? `<p class="meta">Last Hunt: the ${BEHEMOTH_NAME} ${h.hp <= 0 ? 'was felled' : `escaped with ${Math.round((h.hp / h.maxHp) * 100)}% hull`}${h.strikes ? `; you struck it ${h.strikes}×` : ''}.</p>` : '';
-  return `<div class="tr-lure"><div class="tr-meter"><span class="grow"><b>Lure charge</b><small>${MATERIALS.bioCores.icon} ${num(have)} Bio-Cores held · ${left}/${LURE.coresPerDay} feedable today · members add ${LURE.membersPerHour}%/h</small></span><b class="tr-pct">${Math.floor(t.lure.charge)}%</b></div>
+  return `<div class="tr-lure"><div class="tr-meter"><span class="grow"><b>Lure charge</b><small>${matIcon(MATERIALS.bioCores.art)}${num(have)} Bio-Cores held · ${left}/${LURE.coresPerDay} feedable today · members add ${LURE.membersPerHour}%/h</small></span><b class="tr-pct">${Math.floor(t.lure.charge)}%</b></div>
     <div class="tr-bar lure"><i style="width:${Math.min(100, t.lure.charge)}%"></i></div>
     <div class="row-flex">${feed(10)}${feed(50)}${Ac.isOfficer(s) ? `<button class="btn sm${full ? ' glow' : ''}" data-act="huntstart" ${full ? '' : 'disabled'}>Start Abyssal Hunt</button>` : `<span class="meta">${full ? 'Fully charged: leadership can call the Hunt.' : 'Charge it to 100% and leadership calls a 30-minute Hunt.'}</span>`}</div>${last}</div>`;
 }

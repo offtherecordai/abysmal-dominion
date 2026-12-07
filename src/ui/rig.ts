@@ -5,10 +5,10 @@
  */
 import * as Rg from '../core/systems/pressureRig';
 import { RIG_SLOTS, type IsotopeKind, type RigSlot } from '../core/systems/state';
-import { MATERIALS } from '../data/materials';
+import { MATERIALS, materialName } from '../data/materials';
 import { fmtNum } from '../core/format';
 import type { GameState } from '../core/state';
-import { esc } from './html';
+import { esc, matIcon } from './html';
 import { sysHead } from './surgeui';
 
 export interface RigUi { sel: RigSlot; iso: number | null }
@@ -74,7 +74,7 @@ function locker(s: GameState, ru: RigUi): string {
 
 export function rigScreen(s: GameState, ru: RigUi): string {
   const res = Rg.resonance(s);
-  const mats = (['rigPlating', 'schematics', 'isotopeSlivers'] as const).map((m) => `<span class="sy-mat">${MATERIALS[m].icon} <b>${fmtNum(s.materials[m] ?? 0)}</b> <small>${esc(MATERIALS[m].name)}</small></span>`).join('');
+  const mats = (['rigPlating', 'schematics', 'isotopeSlivers'] as const).map((m) => `<span class="sy-mat">${matIcon(MATERIALS[m].art)}<b>${fmtNum(s.materials[m] ?? 0)}</b> <small>${esc(materialName(m, s.materials[m] ?? 0))}</small></span>`).join('');
   const herald = res.three ? `<div class="rg-res${res.six ? ' six' : ''}"><b>Rig Harmonic Resonance</b>
       <span>3 × ${esc(Rg.MARKS[res.three - 1].split(' ').slice(0, 2).join(' '))}: +${Rg.resonanceHp(res.three)}% All Unit Hull HP</span>
       ${res.six ? `<span>6 × ${esc(Rg.MARKS[res.six - 1].split(' ').slice(0, 2).join(' '))}: +${Rg.resonanceSpeed(res.six)}% Submarine Cruise Speed · +${Rg.resonanceAtk(res.six)}% attack</span>` : '<span class="meta">Six pieces at one Mark add cruise speed and attack.</span>'}</div>`

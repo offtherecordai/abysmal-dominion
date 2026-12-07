@@ -59,6 +59,9 @@ export function resolveSprite(url: string): Promise<string | null> {
   return attempt(url);
 }
 
+/** A painted crafting-material icon (MATERIALS[id].art), sized to the text around it. */
+export const matIcon = (art: string) => `<img class="ic-mat" src="${uiSprite(art)}" alt="" draggable="false">`;
+
 /** Small painted item icons (public/sprites/storm). */
 export const itemIcon = (k: 'fuel_cell' | 'supply_crate') => `<img class="ic-item" src="${sprite(`storm/${k}.webp`)}" alt="" draggable="false">`;
 /** Put the Core Fuel Cell and Covenant Supply Crate icons in front of their names in a line of (already escaped) log or chat HTML. */

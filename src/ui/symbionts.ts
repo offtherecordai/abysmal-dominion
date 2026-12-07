@@ -4,10 +4,10 @@
  */
 import * as Pb from '../core/systems/benthicProbes';
 import { SYMBIONT_IDS, type SymbiontId } from '../core/systems/state';
-import { MATERIALS } from '../data/materials';
+import { MATERIALS, materialName } from '../data/materials';
 import { fmtNum, fmtTime } from '../core/format';
 import type { GameState } from '../core/state';
-import { esc } from './html';
+import { esc, matIcon } from './html';
 import { sysHead } from './surgeui';
 
 const RARITY: Record<string, string> = { rare: '#4f8dff', epic: '#9b6bff', mythic: '#5eead4' };
@@ -56,7 +56,7 @@ function card(s: GameState, id: SymbiontId): string {
 
 export function symbiontScreen(s: GameState): string {
   const p = Pb.probes(s), on = Pb.pulseOn(s), ready = Pb.pulseReadyAt(s);
-  const mats = (['nutrientSlurry', 'helixSamples', 'probeCatalysts'] as const).map((m) => `<span class="sy-mat" title="${esc(MATERIALS[m].name)}">${MATERIALS[m].icon} <b>${fmtNum(s.materials[m] ?? 0)}</b> <small>${esc(MATERIALS[m].name)}</small></span>`).join('');
+  const mats = (['nutrientSlurry', 'helixSamples', 'probeCatalysts'] as const).map((m) => `<span class="sy-mat" title="${esc(MATERIALS[m].name)}">${matIcon(MATERIALS[m].art)}<b>${fmtNum(s.materials[m] ?? 0)}</b> <small>${esc(materialName(m, s.materials[m] ?? 0))}</small></span>`).join('');
   const lk = p.linked ? Pb.SYMBIONTS[p.linked] : null;
   const pulse = !lk ? '<p class="meta">Link a companion to use the Field Pulse.</p>'
     : on ? `<p class="sy-pulse on">Field Pulse active · <b data-until="${p.pulseAt + Pb.PULSE_MS}">${fmtTime((p.pulseAt + Pb.PULSE_MS - s.now) / 1000)}</b> left (+50% effect)</p>`

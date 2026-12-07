@@ -3704,6 +3704,9 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 
 /* ---- Storm art: item icons, boss auras, surge nodes, pack cells, storm crucible ---- */
 .ic-item { width: 1.35em; height: 1.35em; object-fit: contain; vertical-align: -.3em; margin-right: .25em; filter: drop-shadow(0 0 3px #22d3ee88); }
+/* Painted crafting materials inline with text: never below 16px so the shape still reads. */
+.ic-mat { display: inline-block; width: max(16px, 1.35em); height: max(16px, 1.35em); object-fit: contain; vertical-align: -.32em; margin: 0 .22em 0 .02em; filter: drop-shadow(0 1px 2px #000a); }
+.sy-mat .ic-mat { width: 22px; height: 22px; }
 .surge-aura { position: absolute; inset: -30% -34%; background: center / contain no-repeat; pointer-events: none; }
 .surge-aura.lev { animation: auraCrackle 1.7s steps(1) infinite, auraBreathe 3.4s ease-in-out infinite; }
 .surge-aura.kra { inset: -22% -26%; animation: auraSwirl 9s ease-in-out infinite; }

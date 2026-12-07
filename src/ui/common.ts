@@ -1,6 +1,6 @@
 /** Small pieces every screen shares: reward chips, badges, the pane frame, queue bars and the legal links. */
 import { BADGE_BY_ID } from '../data/cosmetics';
-import { MATERIALS } from '../data/materials';
+import { MATERIALS, materialName } from '../data/materials';
 import { SKIN_BY_ID } from '../data/dome';
 import { BEACON_NAME, GEAR_DEFS, GEAR_TIERS, gearTier, HERO_BY_ID, RARITY_NAME } from '../data/heroes';
 import { heroTagName } from '../core/heroes';
@@ -12,7 +12,7 @@ import { inCovenant } from '../core/covenant';
 import { type GameState, type QueueItem } from '../core/state';
 import { type Grant } from '../monetization/catalog';
 import * as G from '../core/veil';
-import { BCD, BCN, BTG, CRY, HYD, PRL, esc, haTime, itemIcon } from './html';
+import { BCD, BCN, BTG, CRY, HYD, PRL, esc, haTime, itemIcon, matIcon } from './html';
 import type { Tab, UiState } from './types';
 
 export const grantLabel = (g: Grant): string => {
@@ -47,7 +47,7 @@ export const grantLabel = (g: Grant): string => {
     case 'teleport': return `${g.amount > 1 ? `${g.amount}× ` : ''}${g.kind === 'exact' ? 'Exact Teleport' : 'Random Teleport'}`;
     case 'veil': return `${g.amount > 1 ? `${g.amount}× ` : ''}${G.VEILS[g.tier]?.name ?? 'Ghost Veil'}`;
     case 'shield': return G.VEILS[G.tierForHours(g.hours)].name;
-    case 'material': return `${MATERIALS[g.id].icon} ${fmtNum(g.amount)} ${MATERIALS[g.id].name}`;
+    case 'material': return `${matIcon(MATERIALS[g.id].art)}${fmtNum(g.amount)} ${materialName(g.id, g.amount)}`;
     case 'pearls': return `${PRL}${fmtNum(g.amount)} Abyssal Pearl${g.amount === 1 ? '' : 's'}`;
     case 'frame': return `Frame: ${BADGE_BY_ID[g.id]?.name ?? 'Portrait Frame'}`;
   }
