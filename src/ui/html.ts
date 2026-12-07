@@ -100,7 +100,40 @@ export function stars(n: number, max = 6) {
 const WARM_EMOJI = '⚡|🔥|📣|🔒|🔓|⭐|🌟|✨|🏆|💰|🪙|🔦|🎁|⏳|⌛|⏱|👑|🎖|💡|🔔|📜|🗝|🔑|💛|🧡|🟡|🟠|🥇|🎉|🎊|💥|🔱|🔋|🍞|🌾|☀|🕯|🏅|📯|🧈|🍺|🎺|🪔|🦺';
 const WARM_TEST = new RegExp(`(?:${WARM_EMOJI})`, 'u');
 const WARM_SPLIT = new RegExp(`((?:${WARM_EMOJI})\uFE0F?)`, 'u');
+/**
+ * Batch 8 action emblems: the action and status emoji in visible text become painted icons (public/sprites/ui/act_*).
+ * A glyph followed by U+FE0E (text presentation) is left alone, e.g. the Settings cog.
+ */
+const ACT_EMOJI: Record<string, string> = {
+  '🎯': 'act_hunt', '📯': 'act_rally', '🐙': 'act_rally', '⚔': 'act_assault', '📡': 'act_scout', '🗡': 'act_raid', '⛏': 'act_dredge',
+  '⚓': 'act_defend', '🤝': 'act_help', '✚': 'act_repair', '🔨': 'act_build', '⚒': 'act_build', '⚙': 'act_research', '🔒': 'icon_lock',
+};
+const ACT_RE = /(🎯|📯|🐙|⚔|📡|🗡|⛏|⚓|🤝|✚|🔨|⚒|⚙|🔒)(?!\uFE0E)\uFE0F? ?/u;
+const ACT_SPLIT = /((?:🎯|📯|🐙|⚔|📡|🗡|⛏|⚓|🤝|✚|🔨|⚒|⚙|🔒)(?!\uFE0E)\uFE0F? ?)/u;
+export const actIcon = (key: string, cls = 'ic-act') => `<img class="${cls}" src="${uiSprite(key)}" alt="" draggable="false">`;
+function paintActionEmoji(root: ParentNode) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits: Text[] = [];
+  while (walker.nextNode()) {
+    const n = walker.currentNode as Text;
+    if (ACT_RE.test(n.data) && !n.parentElement?.closest('script, style, textarea, option, title')) hits.push(n);
+  }
+  for (const n of hits) {
+    const frag = document.createDocumentFragment();
+    for (const part of n.data.split(ACT_SPLIT)) {
+      if (!part) continue;
+      const m = ACT_RE.exec(part);
+      if (m && m.index === 0 && m[0] === part) {
+        const img = document.createElement('img');
+        img.className = 'ic-act'; img.src = uiSprite(ACT_EMOJI[m[1]]); img.alt = ''; img.draggable = false;
+        frag.appendChild(img);
+      } else frag.appendChild(document.createTextNode(part));
+    }
+    n.replaceWith(frag);
+  }
+}
 export function tintWarmEmoji(root: ParentNode) {
+  paintActionEmoji(root);
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const hits: Text[] = [];
   while (walker.nextNode()) {

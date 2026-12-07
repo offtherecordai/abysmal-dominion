@@ -4539,3 +4539,8 @@ img.sprite-missing { visibility: hidden; }
 .gv-status.on .gv-emblem .gv-item-art { animation: gvBreathe 3s ease-in-out infinite; }
 .gv-emblem.crack .gv-item-art { filter: drop-shadow(0 0 6px #f43f5e88); }
 @media (prefers-reduced-motion: reduce) { .gv-status.on .gv-emblem .gv-item-art { animation: none; } }
+
+/* Batch 8: painted action emblems (html.ts paints them over the action emoji after each render). */
+.ic-act { display: inline-block; width: max(15px, 1.2em); height: max(15px, 1.2em); object-fit: contain; vertical-align: -.24em; margin: 0 .22em 0 0; filter: drop-shadow(0 1px 2px #000b); }
+.ic-act:only-child, [aria-hidden="true"] > .ic-act:only-child { margin: 0; }
+.ic-act:last-child:not(:only-child) { margin: 0 0 0 .22em; }

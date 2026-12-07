@@ -101,7 +101,7 @@ export function domeScene(s: GameState, o: SceneOpts): string {
     const plate = locked
       ? (isNew ? '<span class="lv new">NEW</span>' : o.preview ? '' : `<span class="lv lock" aria-hidden="true">🔒 T${pl.tier}</span>`)
       : o.preview ? (isNew ? '<span class="lv new">NEW</span>' : '')
-      : b ? `<span class="lv${busy ? ' busy' : up ? ' up' : st.level ? '' : ' build'}">${st.level ? `Lv ${st.level}` : 'Build'}${busy ? ' ⚙' : up ? ' ▲' : ''}</span>` : '';
+      : b ? `<span class="lv${busy ? ' busy' : up ? ' up' : st.level ? '' : ' build'}">${st.level ? `Lv ${st.level}` : 'Build'}${busy ? ' 🔨' : up ? ' ▲' : ''}</span>` : '';
     const box = ART_BOX[pl.id];
     if (box) {
       const [x0, y0, x1, y1, lx = 0.5] = box;

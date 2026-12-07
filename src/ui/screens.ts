@@ -162,7 +162,7 @@ function realCovenantPanel(s: GameState, ui: UiState): string {
   const chat = `<div class="card chat"><h3>Chat</h3><div class="store-cats"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'active' : ''}">WORLD</button><button data-act="chatchan" data-v="pact" class="${c.channel === 'pact' ? 'active' : ''}" ${canCovenant ? '' : 'disabled'}>COVENANT</button><button data-act="chatchan" data-v="system" class="${c.channel === 'system' ? 'active' : ''}">SYSTEM</button></div>
     <div class="chat-log">${c.channel === 'system' ? sysMsgs : msgs}</div>
     ${c.channel === 'system' ? '<p class="meta mt">System dispatches from your dome. Read only.</p>' : `<div class="row-flex mt"><input class="txt grow" data-input="f-chat" maxlength="200" placeholder="Message (be kind — reports are reviewed)" value="${esc(ui.forms.chat)}"><button class="btn sm" data-act="chatsend">Send</button></div>`}</div>`;
-  return `<p class="sub">Playing online as <b>${esc(s.commander)}</b>${s.pact ? ` · [${esc(s.pact.tag)}] ${esc(s.pact.name)}` : ''} · change your name in ⚙ Settings.</p><div class="two-col">${left}${chat}</div>`;
+  return `<p class="sub">Playing online as <b>${esc(s.commander)}</b>${s.pact ? ` · [${esc(s.pact.tag)}] ${esc(s.pact.name)}` : ''} · change your name in Settings.</p><div class="two-col">${left}${chat}</div>`;
 }
 
 
