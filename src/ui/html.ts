@@ -111,10 +111,10 @@ const WARM_SPLIT = new RegExp(`((?:${WARM_EMOJI})\uFE0F?)`, 'u');
 const ACT_EMOJI: Record<string, string> = {
   '🎯': 'act_hunt', '📯': 'act_rally', '🐙': 'act_rally', '⚔': 'act_assault', '📡': 'act_scout', '🗡': 'act_raid', '⛏': 'act_dredge',
   '⚓': 'act_defend', '🤝': 'act_help', '✚': 'act_repair', '🔨': 'act_build', '⚒': 'act_build', '⚙': 'act_research', '🔒': 'icon_lock',
-  '⏳': 'icon_wait', '⌛': 'icon_wait', '⚠': 'icon_alert', '🛒': 'act_store', '🧭': 'act_depths', '🏟': 'act_crucible', '🛟': 'act_rescue', '✉': 'icon_mail',
+  '⏳': 'icon_wait', '⌛': 'icon_wait', '⚠': 'icon_alert', '🛒': 'act_store', '🧭': 'act_depths', '🏟': 'act_crucible', '🛟': 'act_rescue', '✉': 'icon_mail', '🏰': 'act_bastion', '🎣': 'act_lure', '📍': 'act_pin', '🐋': 'act_behemoth',
 };
-const ACT_RE = /(🎯|📯|🐙|⚔|📡|🗡|⛏|⚓|🤝|✚|🔨|⚒|⚙|🔒|⏳|⌛|⚠|🛒|🧭|🏟|🛟|✉)(?!\uFE0E)\uFE0F? ?/u;
-const ACT_SPLIT = /((?:🎯|📯|🐙|⚔|📡|🗡|⛏|⚓|🤝|✚|🔨|⚒|⚙|🔒|⏳|⌛|⚠|🛒|🧭|🏟|🛟|✉)(?!\uFE0E)\uFE0F? ?)/u;
+const ACT_RE = /(🎯|📯|🐙|⚔|📡|🗡|⛏|⚓|🤝|✚|🔨|⚒|⚙|🔒|⏳|⌛|⚠|🛒|🧭|🏟|🛟|✉|🏰|🎣|📍|🐋)(?!\uFE0E)\uFE0F? ?/u;
+const ACT_SPLIT = /((?:🎯|📯|🐙|⚔|📡|🗡|⛏|⚓|🤝|✚|🔨|⚒|⚙|🔒|⏳|⌛|⚠|🛒|🧭|🏟|🛟|✉|🏰|🎣|📍|🐋)(?!\uFE0E)\uFE0F? ?)/u;
 export const actIcon = (key: string, cls = 'ic-act') => `<img class="${cls}" src="${uiSprite(key)}" alt="" draggable="false">`;
 function paintActionEmoji(root: ParentNode) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
