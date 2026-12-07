@@ -16,5 +16,7 @@ export const HAPTIC = { sonar: [90, 70, 90, 70, 160], battle: [40, 30, 60], tap:
 /** Buzz a pattern (milliseconds on, off, on...). Silent when off or unsupported; never throws. */
 export function vibrate(pattern: readonly number[]) {
   if (!on || !hapticsSupported()) return;
+  // Browsers refuse (and log) a buzz before the first tap: skip it until the page has been touched.
+  if ((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive === false) return;
   try { navigator.vibrate([...pattern]); } catch { /* blocked (no user gesture yet, or a policy): ignore */ }
 }

@@ -236,7 +236,7 @@ export interface GameState {
   covenant: CovenantState;
   /** Covenant territory on the Trench Map: Bastion, Sonar Pylons, Leviathan Lure, Accords and Tactical Pins (core/territory.ts). */
   territory: TerritoryState;
-  /** Perimeter Sonar: Covenant garrisons called against hostile locks (core/sonar.ts). */
+  /** Perimeter Sonar: Covenant Tether Support called against hostile locks (core/sonar.ts). */
   sonar?: SonarState;
   /** Drydock & Hull-Repair Bay: submarine squadrons under refit (core/drydock.ts). */
   drydock?: DrydockState;
