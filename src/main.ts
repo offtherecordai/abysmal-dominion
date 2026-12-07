@@ -1096,7 +1096,8 @@ async function handleClick(ev: MouseEvent) {
     case 'locatenode': ui.mapPanel = null; ui.selectedTile = `node:${v}`; withSea((M) => M.locateNode(state, v)); break;
     case 'locatemonster': ui.mapPanel = null; ui.selectedTile = `monster:${v}`; withSea((M) => { ui.selectedTile = M.locateMonster(state, v) ?? `monster:${v}`; }); break;
     case 'recall': result(await exec('recall', v), '⟲ Fleet recalled'); break;
-    case 'gather': { if (truceAsk('gather', v, attackTag('gather', v))) break; const r = await exec('gather', v, ...fleetArgs()); result(r, '⛏ Dredging squad sent'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
+    case 'gather': { if (truceAsk('gather', v, attackTag('gather', v))) break; const node = nodeById(state, v), rivalHeld = node && occupantAt(state, node)?.side === 'rival';
+      const r = await exec('gather', v, ...fleetArgs()); result(r, rivalHeld ? '⚔ Contest launched: your squad fights for the pocket on arrival' : '⛏ Dredging squad sent'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
     case 'herogrid': ui.heroDetail = false; break;
     case 'gearunequip': result(await exec('gearunequip', v, el.dataset.slot), 'Moved to the Armory'); break;
     case 'gearequip': { const r = await exec('gearequip', v, el.dataset.item); result(r, 'Equipped'); if (r.ok) ui.modal = null; break; }
@@ -1432,7 +1433,7 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'claimmail': if ((await exec('claimmail', v)).ok) toast('Mail claimed'); break;
-    case 'claimdaily': await exec('claimdaily', v); break;
+    case 'claimdaily': result(await exec('claimdaily', v), 'Directive reward claimed'); break;
     case 'dailymilestone': if ((await exec('dailymilestone', Number(v))).ok) toast('Activity chest opened'); break;
     case 'claimlogin': if ((await exec('claimlogin')).ok) toast(`Login reward claimed — Day ${state.login.streak}`); break;
     case 'supply': if ((await exec('supply')).ok) toast('Supply drop opened'); break;

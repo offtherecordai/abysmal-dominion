@@ -59,7 +59,8 @@ export function threats(s: GameState): Threat[] {
   const seen = new Set<string>();
   for (const m of s.marches) {
     const id = m.gather?.nodeId;
-    if (!id || m.resolved || m.returnAt <= s.now || seen.has(id)) continue;
+    // A squad that has arrived is marked resolved but still holds the pocket until it sails: warn for it too (core/tick.ts).
+    if (!id || m.returnAt <= s.now || seen.has(id)) continue;
     const n = nodeById(s, id);
     if (!n) continue;
     seen.add(id);

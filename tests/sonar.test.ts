@@ -55,8 +55,9 @@ describe('Perimeter Sonar: hostile locks', () => {
     }
     expect(found).not.toBeNull();
     const { id, from } = found!;
+    // Already anchored: the tick marks an arrived march resolved while it keeps holding the pocket.
     s.now = from - POCKET_WARN_MS - 60_000;
-    const m = { id: 'm1', target: { type: 'node', id }, squad: { ironclad: 10, rifleman: 10, sapper: 0, rally: 0 }, heroId: null, departAt: s.now - 120_000, arriveAt: s.now - 60_000, returnAt: from + 3_600_000, holdUntil: from + 3_000_000, resolved: false, gather: { nodeId: id } } as unknown as March;
+    const m = { id: 'm1', target: { type: 'node', id }, squad: { ironclad: 10, rifleman: 10, sapper: 0, rally: 0 }, heroId: null, departAt: s.now - 120_000, arriveAt: s.now - 60_000, returnAt: from + 3_600_000, holdUntil: from + 3_000_000, resolved: true, gather: { nodeId: id } } as unknown as March;
     s.marches.push(m);
     expect(threats(s).filter((t) => t.target === 'pocket')).toEqual([]);
     s.now = from - 4 * 60_000;

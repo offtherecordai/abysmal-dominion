@@ -166,7 +166,7 @@ export class SonarAlertOverlay {
       : g ? `<button class="sd-act k-tether" disabled><b>${g.dome ? 'TETHER SUPPORT EN ROUTE' : 'PING SENT'}</b><small>${g.dome ? `${esc(g.name)} answered · +15% Home Dome defense on arrival` : 'Your Covenant has the coordinates'}</small></button>`
         : `<button class="sd-act k-tether" data-act="sonargarrison" data-v="${esc(t.id)}"><b>REQUEST TETHER SUPPORT</b><small>Urgent reinforcement ping to Covenant chat</small></button>`;
     // 3. Recall Subs (a held pocket) / View on Map / the convoy.
-    const holder = t.target === 'pocket' ? s.marches.find((m) => m.gather?.nodeId === t.ref && m.returnAt > s.now && !m.resolved) : undefined;
+    const holder = t.target === 'pocket' ? s.marches.find((m) => m.gather?.nodeId === t.ref && m.returnAt > s.now) : undefined;
     const recall = holder ? `<button class="sd-act k-recall" data-act="recall" data-v="${esc(holder.id)}"><b>RECALL SUBS</b><small>Sail the dredging squad home</small></button>` : '';
     const view = t.at ? `<button class="sd-act k-view" data-act="gocoord" data-v="${t.at.X},${t.at.Y}"><b>VIEW ON MAP</b><small>(${t.at.X}, ${t.at.Y}) · the red march trajectory</small></button>`
       : `<button class="sd-act k-view" data-act="sonarconvoy"><b>VIEW CONVOY</b><small>Sunken Freighter Escort</small></button>`;
