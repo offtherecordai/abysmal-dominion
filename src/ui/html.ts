@@ -70,6 +70,8 @@ export const consIcon = (key: ConsKey, cls = 'ic-mat') =>
 export const CELL = consIcon('battery_cell'), PACK = consIcon('battery_pack'), SKM = consIcon('skill_manual'), CBM = consIcon('combat_manual');
 export const PFL = consIcon('pulse_filament'), GVL = consIcon('ghost_veil'), SLC = consIcon('searchlight_charge');
 export const FUEL = consIcon('core_fuel_cell'), SRM = consIcon('sortie_manual'), BPR = consIcon('gear_blueprint'), TPX = consIcon('teleport_exact'), TPR = consIcon('teleport_random');
+/** Batch 9 store art (public/sprites/ui/prem_*). */
+export const GCH = `<img class="ic-mat" src="${uiSprite('prem_gear_chest')}" alt="" draggable="false">`;
 /** The painted base-resource icons (Batch 7): top bar, costs and reward lines. */
 export const RES_ART: Record<ResourceId, string> = { obsidian: 'res_ore', ventgas: 'res_gas', rations: 'res_kelp', orichalcum: 'res_alloy', isotope: 'res_isotope' };
 export const resIcon = (r: ResourceId, cls = 'ic-mat') => `<img class="${cls}" src="${uiSprite(RES_ART[r])}" alt="" draggable="false">`;
@@ -101,15 +103,16 @@ const WARM_EMOJI = '⚡|🔥|📣|🔒|🔓|⭐|🌟|✨|🏆|💰|🪙|🔦|�
 const WARM_TEST = new RegExp(`(?:${WARM_EMOJI})`, 'u');
 const WARM_SPLIT = new RegExp(`((?:${WARM_EMOJI})\uFE0F?)`, 'u');
 /**
- * Batch 8 action emblems: the action and status emoji in visible text become painted icons (public/sprites/ui/act_*).
+ * Batch 8 action emblems (plus the Batch 9 hourglass and warning plate): the action and status emoji in visible text become painted icons (public/sprites/ui/act_*).
  * A glyph followed by U+FE0E (text presentation) is left alone, e.g. the Settings cog.
  */
 const ACT_EMOJI: Record<string, string> = {
   '🎯': 'act_hunt', '📯': 'act_rally', '🐙': 'act_rally', '⚔': 'act_assault', '📡': 'act_scout', '🗡': 'act_raid', '⛏': 'act_dredge',
   '⚓': 'act_defend', '🤝': 'act_help', '✚': 'act_repair', '🔨': 'act_build', '⚒': 'act_build', '⚙': 'act_research', '🔒': 'icon_lock',
+  '⏳': 'icon_wait', '⌛': 'icon_wait', '⚠': 'icon_alert',
 };
-const ACT_RE = /(🎯|📯|🐙|⚔|📡|🗡|⛏|⚓|🤝|✚|🔨|⚒|⚙|🔒)(?!\uFE0E)\uFE0F? ?/u;
-const ACT_SPLIT = /((?:🎯|📯|🐙|⚔|📡|🗡|⛏|⚓|🤝|✚|🔨|⚒|⚙|🔒)(?!\uFE0E)\uFE0F? ?)/u;
+const ACT_RE = /(🎯|📯|🐙|⚔|📡|🗡|⛏|⚓|🤝|✚|🔨|⚒|⚙|🔒|⏳|⌛|⚠)(?!\uFE0E)\uFE0F? ?/u;
+const ACT_SPLIT = /((?:🎯|📯|🐙|⚔|📡|🗡|⛏|⚓|🤝|✚|🔨|⚒|⚙|🔒|⏳|⌛|⚠)(?!\uFE0E)\uFE0F? ?)/u;
 export const actIcon = (key: string, cls = 'ic-act') => `<img class="${cls}" src="${uiSprite(key)}" alt="" draggable="false">`;
 function paintActionEmoji(root: ParentNode) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

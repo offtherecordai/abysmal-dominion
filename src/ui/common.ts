@@ -12,7 +12,7 @@ import { inCovenant } from '../core/covenant';
 import { type GameState, type QueueItem } from '../core/state';
 import { type Grant } from '../monetization/catalog';
 import * as G from '../core/veil';
-import { BCD, BCN, BPR, FUEL, SRM, TPR, TPX, resAmt, BTG, CBM, CELL, CRY, GVL, HYD, PACK, PFL, PRL, SKM, SLC, esc, haTime, itemIcon, matIcon } from './html';
+import { BCD, BCN, BPR, GCH, FUEL, SRM, TPR, TPX, resAmt, BTG, CBM, CELL, CRY, GVL, HYD, PACK, PFL, PRL, SKM, SLC, esc, haTime, itemIcon, matIcon } from './html';
 import type { Tab, UiState } from './types';
 
 export const grantLabel = (g: Grant): string => {
@@ -41,7 +41,7 @@ export const grantLabel = (g: Grant): string => {
     case 'seasonPass': return 'Season Relic Pass';
     case 'expManuals': return `${SRM}${fmtNum(g.amount)} Sortie Manual${g.amount === 1 ? '' : 's'}`;
     case 'blueprints': return `${BPR}${fmtNum(g.amount)} Gear Blueprint${g.amount === 1 ? '' : 's'}`;
-    case 'gearChest': return `Gear Chest (+${g.level})`;
+    case 'gearChest': return `${GCH}Gear Chest (+${g.level})`;
     case 'depthPass': return 'Deep-Sea Pass';
     case 'skin': return `Dome skin: ${SKIN_BY_ID[g.skinId].name}`;
     case 'teleport': return `${g.kind === 'exact' ? TPX : TPR}${g.amount > 1 ? `${g.amount}× ` : ''}${g.kind === 'exact' ? 'Exact Teleport' : 'Random Teleport'}`;
