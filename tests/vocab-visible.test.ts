@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Words players must never read, even where the code keeps an older internal name (save keys, identifiers). */
-const VISIBLE_BANNED = [/\bgarrisons?\b/i, /\bessences?\b/i];
+const VISIBLE_BANNED = [/\bgarrisons?\b/i, /\bessences?\b/i, /\bbear[- ]?traps?\b/i];
 
 /** Every string and template literal in a source file (template `${…}` holes removed), skipping comments. */
 function literals(src: string): string[] {

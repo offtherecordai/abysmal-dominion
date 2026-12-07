@@ -25,7 +25,7 @@ import type { GameState } from '../core/state';
 import type { Grant } from '../monetization/catalog';
 import { CLASS_COLOR, RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
 import { chips, rewardCells, tutClass } from './common';
-import { CRY, esc, sprite } from './html';
+import { BPR, CRY, SRM, esc, resIcon, sprite } from './html';
 import type { UiState } from './types';
 import { crucibleScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScreen, type OpsMode, type OpsUi } from './trenchops';
 
@@ -159,8 +159,8 @@ function salvagePod(s: GameState): string {
   const sv = X.salvage(s), r = salvagePerMinute(e.stage), k = X.salvageMult(s), fast = X.fastSalvageInfo(s);
   const pct = (sv.minutes / (SALVAGE_CAP_HOURS * 60)) * 100;
   const rate = [
-    `<span><b>${fmtRate(r.heroXp * 100 * k)}</b> Hero XP</span>`, `<span><b>${fmtRate(r.expManuals * k)}</b> Exp. Manuals</span>`, `<span><b>${fmtRate(r.blueprints * k)}</b> Blueprints</span>`,
-    ...RESOURCE_IDS.map((id) => `<span><b>${fmtRate((r.bag[id] ?? 0) * k)}</b> ${RESOURCES[id].short}</span>`),
+    `<span><b>${fmtRate(r.heroXp * 100 * k)}</b> Hero XP</span>`, `<span>${SRM}<b>${fmtRate(r.expManuals * k)}</b> Sortie Manuals</span>`, `<span>${BPR}<b>${fmtRate(r.blueprints * k)}</b> Blueprints</span>`,
+    ...RESOURCE_IDS.map((id) => `<span>${resIcon(id)}<b>${fmtRate((r.bag[id] ?? 0) * k)}</b> ${RESOURCES[id].short}</span>`),
   ].join('');
   const held: Grant[] = X.salvageGrants(sv.loot);
   return `<section class="ex-card xc-pod${sv.full ? ' full' : ''}"><div class="row"><h3>Idle Salvage Pod</h3><span class="meta">${sv.full ? 'Full: claim to restart' : `full in <b data-until="${sv.fullAt}">${fmtTime((sv.fullAt - s.now) / 1000)}</b>`}</span></div>

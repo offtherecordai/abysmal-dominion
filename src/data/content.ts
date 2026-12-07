@@ -56,7 +56,7 @@ export const SEA_MONSTERS: SeaMonsterDef[] = [
   { id: 'anemone', name: 'The Iron-Trap Anemone', kind: 'monster', level: 5, enemy: { ironclad: 150, rifleman: 40, sapper: 60, rally: 0 }, tier: 2, stamina: 11, rally: false,
     reward: [{ type: 'resources', bag: { ventgas: 6000, rations: 5000 } }, { type: 'relicEssence', amount: 7 }, { type: 'combatManuals', amount: 10 }, { type: 'fuelCells', amount: 1 }], sprite: 'boss_iron_trap_anemone',
     storm: { title: 'Stationary Predator', ability: 'Snare', note: 'Ambush predator. A fleet it beats is held in its jaws for 5 minutes before limping home.', snareMs: 5 * 60_000, still: true,
-      lore: 'Rooted in the wreck fields, its jagged petals close like bear-traps on anything that drifts near. The cyan glow at its core is the last thing a careless Scout sub sees.' } },
+      lore: 'Rooted in the wreck fields, its jagged petals close like snare jaws on anything that drifts near. The cyan glow at its core is the last thing a careless Scout sub sees.' } },
   { id: 'maw', name: 'The Maw-Cluster', kind: 'monster', level: 7, enemy: { ironclad: 60, rifleman: 260, sapper: 240, rally: 0 }, tier: 2, stamina: 12, rally: false,
     reward: [{ type: 'resources', bag: { obsidian: 9000, ventgas: 9000, orichalcum: 700 } }, { type: 'relicEssence', amount: 10 }, { type: 'combatManuals', amount: 14 }, { type: 'fuelCells', amount: 1 }], sprite: 'boss_maw_cluster',
     storm: { title: 'Trench Horror', ability: 'Rending Bites', note: 'High damage. Its many bites leave hulls bleeding: your fleet fights at -15% defense.', debuff: { defensePct: -15 },

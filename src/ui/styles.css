@@ -1017,7 +1017,7 @@ body { margin: 0; padding: 0; }
   color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hr b { font-size: 13px; font-weight: 700; }
 .hr small { font-size: 9px; font-weight: 600; color: var(--muted); letter-spacing: .04em; }
-.hr-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg); }
+.hr-ic { flex: 0 0 auto; width: 17px; height: 17px; object-fit: contain; margin: -2px 0; filter: drop-shadow(0 1px 2px #000c); }
 .hr.cap b { color: var(--danger); } .hr.neg b { color: #ffb4a6; }
 .hr .cry-res { flex: 0 0 auto; display: inline-block; width: 14px; height: 14px; background: var(--cur-crystal) center / contain no-repeat; filter: drop-shadow(0 0 3px #3ee0ff88); }
 .charge-hr { cursor: pointer; border-color: #38bdf8aa; background: linear-gradient(180deg, #0c2c55, #061a33); }
@@ -1245,7 +1245,7 @@ body { margin: 0; padding: 0; }
 }
 .btn.hs2-big > span { white-space: nowrap; }
 
-@media (max-width: 360px) { .hp-num small { display: none; } .hr-dot { flex-basis: 6px; width: 6px; height: 6px; } .charge-hr .ch-ico { width: 9px; height: 9px; } }
+@media (max-width: 360px) { .hp-num small { display: none; } .hr-ic { width: 14px; height: 14px; } .charge-hr .ch-ico { width: 9px; height: 9px; } }
 /* Very short screens (iPhone SE class): drop the secondary lines so the art and gear stay visible. */
 @media (max-height: 640px) {
   .hs2-head { padding-bottom: 4px; } .hs2-head h2 { font-size: 18px; } .hs2-back, .hs2-beacon { height: 32px; }
@@ -4209,7 +4209,8 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-crew .crew-sub.se-hit { animation: seHit .32s ease-out; }
 
 /* Five resources on the HUD (Abyssal Isotope joined): slimmer chips on phones so the row never spills. */
-@media (max-width: 430px) { .hud-top .hr { padding: 4px 4px; gap: 2px; } .hud-top { gap: 3px; } }
+@media (max-width: 430px) { .hud-top .hr { padding: 4px 3px; gap: 2px; } .hud-top { gap: 3px; } .hud-top .hr-ic { width: 15px; height: 15px; margin: -2px -1px -2px -2px; } }
+@media (max-width: 390px) { .hud-top .hr { padding: 4px 2px; gap: 1px; } .hud-top { gap: 2px; } .hud-top .hr-ic { width: 14px; height: 14px; } .hud-top .hr b { letter-spacing: -.02em; } }
 
 /* ================= Covenant territory: the lit Sonar Pylon grid, structures, Tactical Pins, Accords ================= */
 .sea-terr { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }

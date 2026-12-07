@@ -10,7 +10,9 @@ const UI = ['sq_scout', 'sq_striker', 'sq_sentinel', 'sq_rally', 'crate_closed',
   'badge_sublevel', 'badge_magmacore', 'badge_covenant', 'icon_drydock',
   ...Object.values(MATERIALS).map((m) => m.art),
   'cons_battery_cell', 'cons_battery_pack', 'cons_skill_manual', 'cons_combat_manual', 'cons_pulse_filament',
-  'cons_ghost_veil', 'cons_searchlight_charge', 'chest_chapter', 'chest_chapter_open'];
+  'cons_ghost_veil', 'cons_searchlight_charge', 'chest_chapter', 'chest_chapter_open',
+  'res_ore', 'res_gas', 'res_kelp', 'res_alloy', 'res_isotope',
+  'cons_core_fuel_cell', 'cons_sortie_manual', 'cons_gear_blueprint', 'cons_teleport_exact', 'cons_teleport_random'];
 const MAP = ['map_sub_hostile', 'map_sub_hostile_rally', 'map_sub_tether'];
 /** A webp with an alpha channel: RIFF/WEBP header, and either a VP8L (lossless) stream or a VP8X header with its alpha flag set. */
 const webpHasAlpha = (b: Buffer) => b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP'

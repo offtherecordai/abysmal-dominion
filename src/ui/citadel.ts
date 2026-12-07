@@ -22,7 +22,7 @@ import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import type { Grant } from '../monetization/catalog';
 import { marchComposer, type ComposerUi } from './command';
 import { artThumb } from './dome';
-import { CRY, esc, haTime, sprite } from './html';
+import { CRY, TPX, esc, haTime, sprite } from './html';
 import { crownIcon } from './icons';
 
 const until = (s: GameState, at: number) => `<b data-until="${at}">${fmtTime((at - s.now) / 1000)}</b>`;
@@ -152,7 +152,7 @@ export function spotCard(s: GameState, X: number, Y: number, placing = false): s
   const needItem = open.ok && !chk.ok && /no Exact Teleport/.test(chk.reason ?? '');
   const cta = needItem
     ? `<button class="btn" data-act="tpbuy" data-v="exact" ${s.crystals >= TELEPORT_ITEMS.exact.crystals ? '' : 'disabled'}>Buy Exact Teleport · ${CRY}${fmtNum(TELEPORT_ITEMS.exact.crystals)}</button>`
-    : `<button class="btn${chk.ok ? ' glow' : ''}" data-act="teleport" data-v="${X},${Y}" ${chk.ok ? '' : 'disabled'}>Teleport Dome here · ${staging ? `${CRY}${STAGING_COST_CRYSTALS}` : `Exact Teleport ×${have}`}</button>`;
+    : `<button class="btn${chk.ok ? ' glow' : ''}" data-act="teleport" data-v="${X},${Y}" ${chk.ok ? '' : 'disabled'}>Teleport Dome here · ${staging ? `${CRY}${STAGING_COST_CRYSTALS}` : `${TPX}Exact Teleport ×${have}`}</button>`;
   const note = !open.ok ? 'Pick another spot: tap the seabed, or enter coordinates.'
     : !chk.ok ? esc(chk.reason ?? '')
     : staging ? `Staging jump: ${STAGING_COST_CRYSTALS} Crystals on the Dead Zone, no item needed.` : 'Spends 1 Exact Teleport once the dome has landed. Your monsters move with you; raiders lose track of it.';

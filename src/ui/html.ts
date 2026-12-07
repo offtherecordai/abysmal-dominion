@@ -1,4 +1,4 @@
-import { RESOURCES, RESOURCE_IDS, type ResourceBag } from '../data/resources';
+import { RESOURCES, RESOURCE_IDS, type ResourceBag, type ResourceId } from '../data/resources';
 import { fmtNum } from '../core/format';
 import type { GameState } from '../core/state';
 
@@ -63,20 +63,28 @@ export function resolveSprite(url: string): Promise<string | null> {
 export const matIcon = (art: string, cls = 'ic-mat') => `<img class="${cls}" src="${uiSprite(art)}" alt="" draggable="false">`;
 
 /** A painted Batch 6 consumable (public/sprites/ui/cons_*), inline with text like the material icons. */
-export const consIcon = (key: 'battery_cell' | 'battery_pack' | 'skill_manual' | 'combat_manual' | 'pulse_filament' | 'ghost_veil' | 'searchlight_charge', cls = 'ic-mat') =>
+export type ConsKey = 'battery_cell' | 'battery_pack' | 'skill_manual' | 'combat_manual' | 'pulse_filament' | 'ghost_veil' | 'searchlight_charge'
+  | 'core_fuel_cell' | 'sortie_manual' | 'gear_blueprint' | 'teleport_exact' | 'teleport_random';
+export const consIcon = (key: ConsKey, cls = 'ic-mat') =>
   `<img class="${cls}" src="${uiSprite(`cons_${key}`)}" alt="" draggable="false">`;
 export const CELL = consIcon('battery_cell'), PACK = consIcon('battery_pack'), SKM = consIcon('skill_manual'), CBM = consIcon('combat_manual');
 export const PFL = consIcon('pulse_filament'), GVL = consIcon('ghost_veil'), SLC = consIcon('searchlight_charge');
+export const FUEL = consIcon('core_fuel_cell'), SRM = consIcon('sortie_manual'), BPR = consIcon('gear_blueprint'), TPX = consIcon('teleport_exact'), TPR = consIcon('teleport_random');
+/** The painted base-resource icons (Batch 7): top bar, costs and reward lines. */
+export const RES_ART: Record<ResourceId, string> = { obsidian: 'res_ore', ventgas: 'res_gas', rations: 'res_kelp', orichalcum: 'res_alloy', isotope: 'res_isotope' };
+export const resIcon = (r: ResourceId, cls = 'ic-mat') => `<img class="${cls}" src="${uiSprite(RES_ART[r])}" alt="" draggable="false">`;
+/** "1,500 KELP" with its painted icon in front. */
+export const resAmt = (r: ResourceId, n: number) => `${resIcon(r)}${fmtNum(n)} ${RESOURCES[r].short}`;
 
 /** Small painted item icons (public/sprites/storm). */
-export const itemIcon = (k: 'fuel_cell' | 'supply_crate') => `<img class="ic-item" src="${sprite(`storm/${k}.webp`)}" alt="" draggable="false">`;
+export const itemIcon = (k: 'fuel_cell' | 'supply_crate') => `<img class="ic-item" src="${k === 'fuel_cell' ? uiSprite('cons_core_fuel_cell') : sprite(`storm/${k}.webp`)}" alt="" draggable="false">`;
 /** Put the Core Fuel Cell and Covenant Supply Crate icons in front of their names in a line of (already escaped) log or chat HTML. */
 export const withItemIcons = (html: string) => html.replace(/Covenant Supply (?:Crate|Beacon)/, (m) => `${itemIcon('supply_crate')}${m}`).replace(/Core Fuel Cell/, (m) => `${itemIcon('fuel_cell')}${m}`);
 
 export function costHtml(state: GameState, cost: ResourceBag): string {
   const parts = RESOURCE_IDS.filter((r) => (cost[r] ?? 0) > 0).map((r) => {
     const short = state.resources[r] < (cost[r] ?? 0);
-    return `<span class="${short ? 'short' : ''}" style="border-left:3px solid var(--${r})" title="${RESOURCES[r].name}">${fmtNum(cost[r]!)} ${RESOURCES[r].short}</span>`;
+    return `<span class="${short ? 'short' : ''}" style="border-left:3px solid var(--${r})" title="${RESOURCES[r].name}">${resAmt(r, cost[r]!)}</span>`;
   });
   return `<div class="cost">${parts.join('')}</div>`;
 }
