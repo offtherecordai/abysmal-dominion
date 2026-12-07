@@ -10,7 +10,7 @@ import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
 import '@fontsource/inter/latin-800.css';
 import './ui/styles.css';
-import { PLOT_BY_ID } from './data/dome';
+import { PLOTS, PLOT_BY_ID } from './data/dome';
 import { TROOP_CLASSES, type TroopClass } from './data/troops';
 import { RANDOM_COMMANDS, runCommand, sanitizeSquad, type CommandResult } from './core/commands';
 import { GameServer, REQUEST_TIMEOUT_MS, forgetDevice, serverConfig } from './net/server';
@@ -24,7 +24,7 @@ import { pvpTargets } from './core/pvp';
 import { tileById } from './core/world';
 import { nodeById, occupantAt } from './core/gather';
 import * as E from './core/economy';
-import { SEA_MONSTERS } from './data/content';
+import { DAILY_QUESTS, SEA_MONSTERS } from './data/content';
 import * as X from './core/sublevel';
 import { depthText, forgeLevel, milestone, stageDef } from './data/sublevel';
 import { newExpUi, type ExpPanel, type SquadTarget } from './ui/sublevel';
@@ -451,9 +451,13 @@ function render() {
     ${withQueues || ui.tab === 'quests' ? '' : questPill(state, ui, true)}${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
   // Soft map render: the selection is carried across to the live world. If the trees do not line up, the soft
   // HTML has no map contents to fall back on, so render again in full.
+  // The Events pill strip scrolls sideways: keep where the player left it across re-renders, else bring the open pill into view.
+  const evScroll = app.querySelector<HTMLElement>('.ev-strip')?.scrollLeft;
   if (liveWorld) { if (!keepWorld(html, liveWorld)) { render(); return; } }
   else app.innerHTML = html;
   tintWarmEmoji(app);
+  const evStrip = app.querySelector<HTMLElement>('.ev-strip'), evOn = evStrip?.querySelector<HTMLElement>('.on');
+  if (evStrip) evStrip.scrollLeft = evScroll ?? (evOn ? Math.max(0, evOn.offsetLeft - (evStrip.clientWidth - evOn.offsetWidth) / 2) : 0);
   markPending();
   // Building sheet: leave room to pan the city's bottom row clear of it (set before scroll positions are restored).
   const city = ui.tab === 'base' ? app.querySelector<HTMLElement>('.city') : null;
@@ -1347,6 +1351,41 @@ async function handleClick(ev: MouseEvent) {
     case 'queues': ui.queuesOpen = !ui.queuesOpen; break;
     case 'motd': ui.motdOpen = !ui.motdOpen; break;
     case 'mappanel': ui.mapPanel = v === 'hunts' || v === 'gather' ? v : null; if (v) ui.selectedTile = null; break;
+    case 'qtab': ui.questTab = v as 'chapter' | 'daily' | 'milestones'; forgetPaneScroll(); break;
+    case 'evtab': ui.eventTab = v; forgetPaneScroll(); break;
+    case 'cvntab': ui.covNetTab = v as 'mine' | 'chat' | 'rankings' | 'crucible'; forgetPaneScroll(); if (v === 'chat') void loadChat(); if (v === 'rankings') void refreshBoard(); break;
+    case 'tip': if (v) toast(v, false, true); break;
+    case 'info': ui.modal = v === 'storm' ? { kind: 'storm' } : { kind: 'info', key: v }; break;
+    case 'qgo': {
+      // A quest's GO: open the building, screen or map panel where it is done.
+      ui.eng = null; ui.fleet = null; ui.queuesOpen = false; forgetPaneScroll();
+      if (v.startsWith('b:')) {
+        const b = v.slice(2), id = Object.keys(state.plots).find((k) => state.plots[k].building === b) ?? PLOTS.find((p) => p.fixed === b)?.id;
+        ui.tab = 'base'; if (id) { ui.selectedPlot = id; ui.sheet = true; centerCityOn = id; }
+      } else if (v === 'hunts' || v === 'gather' || v === 'map') { ui.tab = 'map'; ui.mapPanel = v === 'map' ? null : v; ui.selectedTile = null; }
+      else if (v === 'barracks') openFleet('drydock');
+      else if (v === 'research') openEngineering();
+      else if (v === 'freighter') { ui.tab = 'sublevel'; xpUi().mode = 'freighter'; }
+      else if (v === 'crucible') { ui.tab = 'sublevel'; xpUi().mode = 'crucible'; void loadCrucibleTargets(); }
+      else if (v === 'queues') { ui.tab = 'base'; ui.queuesOpen = true; }
+      else ui.tab = (['heroes', 'sublevel', 'raids', 'base'].includes(v) ? v : 'base') as Tab;
+      break;
+    }
+    case 'claimallquests': case 'claimalldaily': case 'claimallmilestones': {
+      let n = 0;
+      if (act === 'claimallquests') { const ch = P.currentChapter(state); for (const q of ch?.quests ?? []) { const [a, b] = P.questProgress(state, q); if (a >= b && !state.quests.claimed.includes(q.id) && (await exec('claimquest', q.id)).ok) n++; } }
+      else if (act === 'claimalldaily') { for (const q of DAILY_QUESTS) if (P.dailyProgress(state, q.id) >= q.count && !state.daily.claimed.includes(q.id) && (await exec('claimdaily', q.id)).ok) n++; }
+      else for (const m of Cu.MILESTONES) if (Cu.milestoneReady(state, m) && (await exec('milestoneclaim', m.id)).ok) n++;
+      if (n) toast(`${n} reward${n > 1 ? 's' : ''} claimed`);
+      break;
+    }
+    case 'eventclaimall': {
+      const w = P.eventWindows(state).find((x) => x.def.id === v);
+      let n = 0;
+      if (w) for (let i = 0; i < w.def.tiers.length; i++) { const pts = state.events.points[w.key] ?? 0; if (w.active && pts >= w.def.tiers[i].points && !(state.events.claimed[w.key] ?? []).includes(i) && (await exec('eventclaim', v, i)).ok) n++; }
+      if (n) toast(`${n} event reward${n > 1 ? 's' : ''} claimed`);
+      break;
+    }
     case 'questgo': {
       const st = P.TUTORIAL[state.tutorial.step];
       if (st) { ui.eng = null; ui.tab = st.tab as Tab; ui.queuesOpen = false; ui.mapPanel = null; forgetPaneScroll(); if (st.target.startsWith('build-')) { ui.selectedPlot = st.target.slice(6); ui.sheet = true; centerCityOn = ui.selectedPlot; } else ui.sheet = false; }

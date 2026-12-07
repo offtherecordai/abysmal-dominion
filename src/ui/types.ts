@@ -20,6 +20,7 @@ export type Modal =
   | { kind: 'reports' } | { kind: 'reportview'; id: string } | { kind: 'playback'; id: string; round: number; speed: number }
   /** Ghost Veil: the inventory, the overwrite prompt for a tier, and the shatter warning holding the hostile action it interrupted. */
   | { kind: 'veil' } | { kind: 'veilconfirm'; tier: G.VeilTier } | { kind: 'veilshatter'; act: string; v: string } | { kind: 'truceconfirm'; act: string; v: string; tag: string } | { kind: 'resupply' }
+  | { kind: 'info'; key: string }
   | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'profile' } | { kind: 'enforcer' } | { kind: 'enforcerkey' }
   /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
   | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }
@@ -51,6 +52,8 @@ export interface UiState {
   heroDetail?: boolean;
   /** Covenant hub: sub-tab, selected Doctrine and the open rally being joined. */
   covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null;
+  /** Sub-tabs of the Quests, Events and (server / solo) Covenant screens. */
+  questTab?: 'chapter' | 'daily' | 'milestones'; eventTab?: string; covNetTab?: 'mine' | 'chat' | 'rankings' | 'crucible';
   /** Sub-Level Push: open panel, chapter in view and the selected stage. */
   xp?: ExpUi;
 }

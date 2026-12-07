@@ -1,8 +1,12 @@
 /** Screens reached from the dock or the Dominion, loaded on first use (ui/lazy.ts): Quests, Events, Sub-Level Push, Heroes, Covenant and Raids. */
-import { milestonesCard, resupplyCard } from './catchup';
-import { stormCard } from './stormui';
 import { linkCoords } from './coords';
-import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS } from '../data/content';
+import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SERVER_EVENTS, type EventId, type QuestGoal } from '../data/content';
+import * as Cu from '../core/catchup';
+import * as C from '../core/covenant';
+import { overdriveOn, stormInfo, stormOf } from '../core/storm';
+import { BATTLE_NAME, citadelStatus } from '../core/citadel';
+import { plumeIcon } from './thermal';
+import { evHead, infoBtn, subTabs, tabPane, tierRow, rIcons } from './compact';
 import { relayModal } from './relay';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, squadSize } from '../data/troops';
@@ -13,11 +17,10 @@ import { fmtNum, fmtTime } from '../core/format';
 import * as P from '../core/progress';
 import { leaderboard, type Board } from '../core/social';
 import { dayIndex, type GameState } from '../core/state';
-import { battleCard } from './citadel';
 import { crownIcon } from './icons';
 import { heroesScreen } from './heroui';
 import { marchComposer } from './command';
-import { covenantScreen } from './expcov';
+import { covenantScreen, joinScreen } from './expcov';
 import { sublevelScreen } from './sublevel';
 import * as Ar from '../core/ops/crucible';
 import * as V from '../core/pvp';
@@ -25,10 +28,10 @@ import * as G from '../core/veil';
 import { veilRivalRow, veilStatus, veilTimer } from './veil';
 import { veilIcon } from './veilfx';
 import { pendingMail } from '../platform/liveops';
-import { costHtml, esc, uiSprite, withItemIcons } from './html';
+import { costHtml, esc, sprite, uiSprite, withItemIcons } from './html';
 import * as Wd from '../core/warden';
 import { predatorIcon } from './profile';
-import { chips, dot, grantLabel, grantText, pane, tutClass } from './common';
+import { dot, grantText, pane, tutClass } from './common';
 import type { UiState } from './types';
 
 // ---------------- Quests ----------------
@@ -37,60 +40,178 @@ export const chapterAnim = { opening: false };
 /** The painted Chapter Chest: sealed, or open (lid lifting when `open`; already open when `still`). */
 const chapterChestArt = (open: boolean, still = false) => `<div class="cc-chest${open ? ' opened' : ''}${still ? ' still' : ''}" aria-hidden="true"><img class="cc-shut" src="${uiSprite('chest_chapter')}" alt="" draggable="false"><img class="cc-open" src="${uiSprite('chest_chapter_open')}" alt="" draggable="false"></div>`;
 
-export function questsView(s: GameState, ui: UiState): string {
+/** Where a quest's GO button sends the player (main.ts 'qgo'). */
+const STAT_GO: Record<string, string> = { scans: 'map', monstersKilled: 'hunts', dredges: 'gather', freighters: 'freighter', buildsCompleted: 'base', promotions: 'heroes', recruits: 'heroes',
+  troopsTrained: 'barracks', helpsRequested: 'queues', raidsWon: 'raids', rallies: 'hunts', cellsCaptured: 'map', crucibleWins: 'crucible', researchCompleted: 'research' };
+const goKey = (g: QuestGoal): string => g.kind === 'magmacore' ? 'b:magmacore' : g.kind === 'building' ? `b:${g.building}` : g.kind === 'stage' ? 'sublevel' : g.kind === 'heroStars' ? 'heroes' : g.kind === 'power' ? 'base' : STAT_GO[g.stat] ?? 'base';
+const goBtn = (key: string) => `<button class="btn sm ghost cr-btn" data-act="qgo" data-v="${key}">GO</button>`;
+const claimBtn = (act: string, v: string, tut = '') => `<button class="btn sm glow cr-btn${tut}" data-act="${act}" data-v="${v}">CLAIM</button>`;
+
+/** One quest line: title, progress, reward rIcons, GO / CLAIM / ✓. The row's fill shows progress. */
+const questRow = (title: string, a: number, b: number, reward: string, state: 'claimed' | 'ready' | 'open', btn: string) =>
+  `<div class="crow ${state}" style="--p:${Math.min(100, (a / Math.max(1, b)) * 100).toFixed(1)}%"><b class="cr-t">${esc(title)}</b><span class="cr-n">${fmtNum(Math.min(a, b))}/${fmtNum(b)}</span>${reward}${state === 'claimed' ? '<span class="cr-done" aria-label="Claimed">✓</span>' : btn}</div>`;
+const rank = (st: string) => (st === 'ready' ? 0 : st === 'open' ? 1 : 2);
+
+export type QuestTab = 'chapter' | 'daily' | 'milestones';
+export function questTabDots(s: GameState): Record<QuestTab, boolean> {
+  const ch = P.currentChapter(s), dp = P.dailyPoints(s);
+  return {
+    chapter: !!ch && (ch.quests.some((q) => !s.quests.claimed.includes(q.id) && P.questProgress(s, q)[0] >= P.questProgress(s, q)[1]) || P.chapterChestReady(s)) || pendingMail(s).length > 0 || !!s.resupply,
+    daily: DAILY_QUESTS.some((q) => P.dailyProgress(s, q.id) >= q.count && !s.daily.claimed.includes(q.id)) || DAILY_MILESTONES.some((m, i) => dp >= m.points && !s.daily.milestonesClaimed.includes(i)) || P.loginClaimable(s) || P.supplyChestReady(s),
+    milestones: Cu.MILESTONES.some((m) => Cu.milestoneReady(s, m)),
+  };
+}
+
+function chapterTab(s: GameState, ui: UiState): { body: string; ready: number } {
   const ch = P.currentChapter(s);
-  const chapter = ch ? `<div class="card"><h3>Chapter ${ch.n}: ${esc(ch.title)}</h3>${ch.lore ? `<p class="lore">${esc(ch.lore)}</p>` : ''}
-    ${ch.quests.map((q) => { const [a, b] = P.questProgress(s, q); const claimed = s.quests.claimed.includes(q.id); const done = a >= b;
-      return `<div class="quest ${claimed ? 'claimed' : done ? 'ready' : ''}"><div class="grow"><b>${esc(q.text)}</b><div class="bar"><div style="width:${(a / b) * 100}%"></div></div>${chips(q.reward)}</div>
-        <span class="meta">${fmtNum(a)}/${fmtNum(b)}</span><button class="btn sm${tutClass(ui, s, `quest-${q.id}`)}" data-act="claimquest" data-v="${q.id}" ${done && !claimed ? '' : 'disabled'}>${claimed ? '✓' : 'Claim'}</button>${done && !claimed ? dot(1) : ''}</div>`; }).join('')}
-    <div class="quest chest ${P.chapterChestReady(s) ? 'ready' : ''}">${chapterChestArt(chapterAnim.opening)}<div class="grow"><b>Chapter Chest</b>${chips(ch.chest)}</div><button class="btn sm glow" data-act="chapterchest" ${P.chapterChestReady(s) ? '' : 'disabled'}>Open</button></div></div>`
-    : `<div class="card cc-done">${chapterChestArt(true, true)}<div><h3>All chapters complete</h3><p class="meta">More chapters arrive with new seasons.</p></div></div>`;
-  const dp = P.dailyPoints(s);
-  const daily = `<div class="card"><h3>Daily Trench Directives · resets in <span data-until="${(dayIndex(s.now) + 1) * 86400000}">${fmtTime(((dayIndex(s.now) + 1) * 86400000 - s.now) / 1000)}</span></h3>
-    <div class="milestones">${DAILY_MILESTONES.map((m, i) => { const ok = dp >= m.points, c = s.daily.milestonesClaimed.includes(i);
-      return `<button class="milestone ${ok && !c ? 'ready' : ''} ${c ? 'claimed' : ''}" data-act="dailymilestone" data-v="${i}" ${ok && !c ? '' : 'disabled'} title="${esc(m.reward.map(grantText).join(' + '))}"><img class="ms-chest" src="${uiSprite(c ? `chest_${m.points}_open` : `chest_${m.points}`)}" alt="" draggable="false">${c ? '<i class="ms-done" aria-label="Claimed">✓</i>' : ''}<b>${m.points}</b><span>${m.reward.map(grantLabel).join(' · ')}</span></button>`; }).join('')}</div>
-    <div class="dir-bar mt"><span>Directive Progress</span><b>${dp} / 100</b></div><div class="bar"><div style="width:${dp}%"></div></div>
-    ${DAILY_QUESTS.map((q) => { const p = P.dailyProgress(s, q.id), c = s.daily.claimed.includes(q.id);
-      return `<div class="quest ${c ? 'claimed' : p >= q.count ? 'ready' : ''}"><div class="grow"><b>${esc(q.text)}</b> <span class="meta">+${q.points} activity</span></div><span class="meta">${p}/${q.count}</span>
-        <button class="btn sm" data-act="claimdaily" data-v="${q.id}" ${p >= q.count && !c ? '' : 'disabled'}>${c ? '✓' : 'Claim'}</button></div>`; }).join('')}</div>`;
-  const nd = P.nextLoginDay(s);
-  const login = `<div class="card"><h3>Login Streak · Day ${P.loginClaimable(s) ? nd + 1 : s.login.streak} of 7</h3><p class="meta">Miss a day and the streak resets.</p>
-    <div class="login-row">${LOGIN_REWARDS.map((g, i) => { const claimedToday = !P.loginClaimable(s) && i < s.login.streak; const today = P.loginClaimable(s) && i === nd;
-      return `<div class="login-day ${today ? 'today' : ''} ${claimedToday || (P.loginClaimable(s) && i < nd) ? 'claimed' : ''} ${i === 6 ? 'big' : ''}"><b>Day ${i + 1}</b><span>${g.map(grantLabel).join(' + ')}</span></div>`; }).join('')}</div>
-    <button class="btn glow mt" data-act="claimlogin" ${P.loginClaimable(s) ? '' : 'disabled'}>${P.loginClaimable(s) ? `Claim Day ${nd + 1}` : 'Come back tomorrow'}</button></div>`;
-  const chest = `<div class="card"><h3>Free Supply Drop</h3><div class="row-flex"><span class="grow">${chips(P.supplyChestContents(s))}</span>
-    ${P.supplyChestReady(s) ? '<button class="btn glow" data-act="supply">Open free chest</button>' : `<span class="meta">Next in <b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b></span>`}</div></div>`;
-  const mail = pendingMail(s).map((m) => `<div class="quest ready"><div class="grow"><b>✉ ${esc(m.title)}</b><div class="meta">${linkCoords(m.body)}</div>${chips(m.grants)}</div><button class="btn sm glow" data-act="claimmail" data-v="${esc(m.id)}">Claim</button></div>`).join('');
-  return pane(ui, 'Quests & Rewards', 'Chapters, Daily Trench Directives, Milestones and streak rewards.', `${mail ? `<div class="card"><h3>Mailbox</h3>${mail}</div>` : ''}
-    ${resupplyCard(s)}<div class="two-col"><div>${chapter}${daily}</div><div>${milestonesCard(s)}${login}${chest}</div></div>`);
+  const mail = pendingMail(s).map((m) => `<div class="crow ready mail"><b class="cr-t">✉ ${esc(m.title)}</b>${rIcons(m.grants, 3)}${claimBtn('claimmail', esc(m.id))}</div>`).join('');
+  const crate = s.resupply ? `<div class="crow ready"><b class="cr-t"><img class="cr-ico" src="${uiSprite('crate_closed')}" alt="" draggable="false">Re-Supply Crate</b><button class="btn sm glow cr-btn" data-act="resupply">OPEN</button></div>` : '';
+  if (!ch) return { body: `${mail}${crate}<div class="ch-ban done">${chapterChestArt(true, true)}<b>ALL CHAPTERS COMPLETE</b></div>`, ready: 0 };
+  const chestReady = P.chapterChestReady(s);
+  const doneN = ch.quests.filter((q) => s.quests.claimed.includes(q.id)).length;
+  const rows = ch.quests.map((q) => {
+    const [a, b] = P.questProgress(s, q), claimed = s.quests.claimed.includes(q.id), st = claimed ? 'claimed' : a >= b ? 'ready' : 'open';
+    return { st, html: questRow(q.text, a, b, rIcons(q.reward, 2), st, st === 'ready' ? claimBtn('claimquest', q.id, tutClass(ui, s, `quest-${q.id}`)) : goBtn(goKey(q.goal))) };
+  }).sort((x, y) => rank(x.st) - rank(y.st));
+  const ban = `<div class="ch-ban"><div class="grow"><b>CH. ${ch.n}: ${esc(ch.title.toUpperCase())}</b><div class="bar"><div style="width:${(doneN / ch.quests.length) * 100}%"></div></div></div>
+    <button class="ch-chest${chestReady ? ' ready' : ''}" data-act="${chestReady ? 'chapterchest' : 'tip'}" data-v="${esc(`Chapter Chest: ${ch.chest.map(grantText).join(' + ')}`)}" aria-label="Chapter Chest">${chapterChestArt(chapterAnim.opening)}<small>${doneN}/${ch.quests.length}</small>${chestReady ? dot(1) : ''}</button>${ch.lore ? infoBtn('chapter') : ''}</div>`;
+  return { body: `${mail}${crate}${ban}<div class="crows">${rows.map((r) => r.html).join('')}</div>`, ready: rows.filter((r) => r.st === 'ready').length };
+}
+
+function dailyTab(s: GameState): { body: string; ready: number } {
+  const dp = P.dailyPoints(s), resetAt = (dayIndex(s.now) + 1) * 86400000;
+  const chests = DAILY_MILESTONES.map((m, i) => {
+    const ok = dp >= m.points, c = s.daily.milestonesClaimed.includes(i), tip = `${m.points} pts: ${m.reward.map(grantText).join(' + ')}`;
+    return `<button class="dchest${ok && !c ? ' ready' : ''}${c ? ' claimed' : ''}" style="left:${m.points}%" data-act="${ok && !c ? 'dailymilestone' : 'tip'}" data-v="${ok && !c ? i : esc(tip)}" title="${esc(tip)}"><img src="${uiSprite(c ? `chest_${m.points}_open` : `chest_${m.points}`)}" alt="" draggable="false"><b>${m.points}</b></button>`;
+  }).join('');
+  const track = `<div class="d-head"><span class="d-pts"><b>${dp}</b><small>/100</small></span><span class="d-reset">⏳ <b data-until="${resetAt}">${fmtTime((resetAt - s.now) / 1000)}</b></span>${infoBtn('daily')}</div>
+    <div class="dtrack"><div class="dbar"><div style="width:${Math.min(100, dp)}%"></div></div>${chests}</div>`;
+  const rows = DAILY_QUESTS.map((q) => {
+    const p = P.dailyProgress(s, q.id), c = s.daily.claimed.includes(q.id), st = c ? 'claimed' : p >= q.count ? 'ready' : 'open';
+    return { st, html: questRow(q.text, p, q.count, `<span class="t36 t-pts" data-act="tip" data-v="+${q.points} activity points"><b class="pts">+${q.points}</b></span>`, st, st === 'ready' ? claimBtn('claimdaily', q.id) : goBtn(STAT_GO[q.stat] ?? 'base')) };
+  }).sort((x, y) => rank(x.st) - rank(y.st));
+  const nd = P.nextLoginDay(s), canLogin = P.loginClaimable(s);
+  const login = `<div class="login-strip">${LOGIN_REWARDS.map((g, i) => { const got = canLogin ? i < nd : i < s.login.streak, today = canLogin && i === nd;
+      return `<span class="ld${got ? ' got' : ''}${today ? ' today' : ''}" data-act="tip" data-v="${esc(`Day ${i + 1}: ${g.map(grantText).join(' + ')}`)}"><small>D${i + 1}</small>${rIcons(g, 1)}</span>`; }).join('')}
+    <button class="btn sm${canLogin ? ' glow' : ''} cr-btn" data-act="claimlogin" ${canLogin ? '' : 'disabled'}>${canLogin ? 'CLAIM' : '✓'}</button></div>`;
+  const supply = `<div class="crow ${P.supplyChestReady(s) ? 'ready' : 'open'}"><b class="cr-t">🎁 Supply Drop</b>${rIcons(P.supplyChestContents(s), 3)}${P.supplyChestReady(s) ? '<button class="btn sm glow cr-btn" data-act="supply">OPEN</button>' : `<span class="cr-n"><b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b></span>`}</div>`;
+  return { body: `${track}<div class="crows">${rows.map((r) => r.html).join('')}</div>${login}${supply}`, ready: rows.filter((r) => r.st === 'ready').length };
+}
+
+const MS_BADGE: Record<Cu.MilestoneGroup, string> = { stratum: 'sublevel', dome: 'magmacore', covenant: 'covenant' };
+function milestonesTab(s: GameState): { body: string; ready: number } {
+  let ready = 0;
+  const groups = (['stratum', 'dome', 'covenant'] as const).map((g) => {
+    const list = Cu.MILESTONES.filter((m) => m.group === g), open = list.filter((m) => !Cu.milestoneClaimed(s, m.id));
+    const rows = open.slice(0, 3).map((m) => {
+      const [a, b] = Cu.milestoneProgress(s, m), r = Cu.milestoneReady(s, m);
+      if (r) ready++;
+      return questRow(m.name, a, b, rIcons(m.reward, 2), r ? 'ready' : 'open', r ? claimBtn('milestoneclaim', m.id) : '<span class="cr-lock" aria-label="Locked">🔒</span>');
+    }).join('');
+    return `<div class="ms-h"><img src="${uiSprite(`badge_${MS_BADGE[g]}`)}" alt="" draggable="false"><b>${Cu.MILESTONE_GROUP_NAME[g]}</b><small>${list.length - open.length}/${list.length}</small></div><div class="crows">${rows || '<div class="crow claimed"><b class="cr-t">✓</b></div>'}</div>`;
+  }).join('');
+  return { body: `${groups}`, ready };
+}
+
+export function questsView(s: GameState, ui: UiState): string {
+  const tab: QuestTab = ui.questTab ?? 'chapter', d = questTabDots(s);
+  const t = tab === 'daily' ? dailyTab(s) : tab === 'milestones' ? milestonesTab(s) : chapterTab(s, ui);
+  const all = tab === 'chapter' ? 'claimallquests' : tab === 'daily' ? 'claimalldaily' : 'claimallmilestones';
+  const footer = t.ready > 0 ? `<button class="btn glow claim-all" data-act="${all}">CLAIM ALL · ${t.ready}</button>` : '';
+  return tabPane('Quests', subTabs('qtab', tab, [['chapter', 'Chapter', d.chapter], ['daily', 'Daily', d.daily], ['milestones', 'Milestones', d.milestones]]), t.body, { footer });
 }
 
 // ---------------- Events ----------------
-export function eventsView(s: GameState, ui: UiState): string {
-  const evs = P.eventWindows(s).map((w) => {
-    const pts = Math.floor(s.events.points[w.key] ?? 0);
-    const claimed = s.events.claimed[w.key] ?? [];
-    return `<div class="tile-card event ${w.active ? 'live' : ''}"><h4>${esc(w.def.name)} ${w.active ? '<span class="tag live">LIVE</span>' : '<span class="tag">SOON</span>'}</h4>
-      <div class="meta">${esc(w.def.blurb)}</div><div class="meta">${esc(w.def.scoring)}</div>
-      <div class="meta">${w.active ? 'Ends' : 'Starts'} in <b data-until="${w.active ? w.endAt : w.startAt}">${fmtTime(((w.active ? w.endAt : w.startAt) - s.now) / 1000)}</b> · Your points: <b>${fmtNum(pts)}</b></div>
-      ${w.def.tiers.map((t, i) => `<div class="quest ${claimed.includes(i) ? 'claimed' : pts >= t.points ? 'ready' : ''}"><div class="grow"><b>${fmtNum(t.points)} pts</b>${chips(t.reward)}</div>
-        <button class="btn sm" data-act="eventclaim" data-v="${w.def.id}" data-i="${i}" ${w.active && pts >= t.points && !claimed.includes(i) ? '' : 'disabled'}>${claimed.includes(i) ? '✓' : 'Claim'}</button></div>`).join('')}</div>`;
+export type EventTab = 'storm' | 'thermal' | 'citadel' | EventId | 'bounties';
+const EV_SHORT: Record<EventId, string> = { trench_kill: 'Kill Event', mobilization: 'Brass Tide', throne_clash: 'Conquest' };
+const EV_ICON: Record<EventId, string> = { trench_kill: 'act_assault', mobilization: 'act_build', throne_clash: 'act_pin' };
+const img = (k: string) => `<img src="${uiSprite(k)}" alt="" draggable="false">`;
+
+/** Which pills carry a dot: a live storm, a surge, the Citadel battle, claimable event tiers, open bounties. */
+function eventDots(s: GameState): Record<string, boolean> {
+  const out: Record<string, boolean> = { storm: stormInfo(s).phase === 'active', thermal: !!E.surgeAt(s)?.active, citadel: citadelStatus(s).phase === 'battle' };
+  for (const w of P.eventWindows(s)) { const pts = s.events.points[w.key] ?? 0, cl = s.events.claimed[w.key] ?? []; out[w.def.id] = w.active && w.def.tiers.some((t, i) => pts >= t.points && !cl.includes(i)); }
+  out.bounties = A.activeBounties(s).some((b) => !s.bounties.done.includes(b.id));
+  return out;
+}
+
+function serverEvent(s: GameState, id: EventId): { body: string; ready: number } {
+  const w = P.eventWindows(s).find((x) => x.def.id === id);
+  if (!w) return { body: '', ready: 0 };
+  const pts = Math.floor(s.events.points[w.key] ?? 0), claimed = s.events.claimed[w.key] ?? [];
+  let ready = 0;
+  const rows = w.def.tiers.map((t, i) => {
+    const c = claimed.includes(i), ok = w.active && pts >= t.points && !c;
+    if (ok) ready++;
+    return tierRow(`${fmtNum(t.points)} pts`, (pts / t.points) * 100, t.reward, c ? 'claimed' : ok ? 'ready' : 'locked', 'eventclaim', `data-v="${w.def.id}" data-i="${i}"`);
   }).join('');
-  const storm = stormCard(s);
-  const bounties = A.activeBounties(s).map((b) => {
-    const done = s.bounties.done.includes(b.id);
-    const ep = armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
+  return { body: `${evHead({ title: w.def.name, live: w.active, until: w.active ? w.endAt : w.startAt, now: s.now, label: w.active ? 'Ends in' : 'Starts in', pts: fmtNum(pts), info: `ev:${id}`, icon: img(EV_ICON[id]) })}<div class="crows">${rows}</div>`, ready };
+}
+
+function stormView(s: GameState): string {
+  const i = stormInfo(s), st = stormOf(s), live = i.phase === 'active';
+  const score = live && st.scoreFor === i.id ? st.score : 0;
+  return `${evHead({ title: 'Abyssal Pressure Storm', live, tag: live ? 'LIVE' : i.phase === 'forecast' ? 'FORECAST' : 'RECOVERY', until: i.until, now: s.now, label: live ? 'Ends in' : i.phase === 'forecast' ? 'Starts in' : 'Next in', pts: live ? fmtNum(score) : undefined, info: 'storm', icon: img('cons_core_fuel_cell') })}
+    <div class="ev-stats"><span class="t36 t-rare" data-act="tip" data-v="Core Fuel Cells"><span class="t36-i">${img('cons_core_fuel_cell')}</span><b>${st.fuelCells}</b></span>
+      <span class="ev-stat${overdriveOn(s) ? ' on' : ''}"><small>Overdrive</small><b>${overdriveOn(s) ? 'ON' : 'OFF'}</b></span>
+      <button class="btn glow" data-act="storm">${live ? 'STORM STATUS' : 'PREPARE'}</button></div>`;
+}
+
+function thermalView(s: GameState): string {
+  const th = E.thermal(s), sg = E.surgeAt(s), live = !!sg?.active, next = sg ? (sg.active ? sg.endAt : sg.startAt) : E.nextSurgeStart(s);
+  const pct = th.demand ? Math.min(100, (th.heat / th.demand) * 100) : 100, short = th.heat < th.demand;
+  return `${evHead({ title: sg ? sg.name : 'Thermal Surge', live, until: next, now: s.now, label: live ? 'Ends in' : 'Starts in', info: 'thermal', icon: plumeIcon, tag: live ? 'LIVE' : sg ? 'INCOMING' : 'SOON' })}
+    <div class="heat${short ? ' short' : ''}"><div class="heat-row"><span class="heat-i">${plumeIcon}<b>${fmtNum(th.heat)}</b></span><span>/ <b>${fmtNum(th.demand)}</b></span>${sg ? `<span class="tag">×${sg.intensity.toFixed(2)}</span>` : ''}</div><div class="bar"><div style="width:${pct}%"></div></div></div>
+    <div class="ev-acts"><button class="btn${short ? ' glow' : ' ghost'}" data-act="selplotgo" data-v="p_exchanger">EXCHANGER</button><button class="btn ghost" data-act="selplotgo" data-v="p_magmacore">MAGMA CORE</button></div>`;
+}
+
+function citadelView(s: GameState): string {
+  const st = citadelStatus(s), w = st.window, r = st.reign, live = st.phase === 'battle';
+  return `${evHead({ title: BATTLE_NAME, live, tag: live ? 'LIVE' : st.phase === 'muster' ? 'MUSTER' : 'MONTHLY', until: live ? w.endAt : w.startAt, now: s.now, label: live ? 'Ends in' : 'Starts in', info: 'citadel', icon: crownIcon, bg: sprite('citadel_herald.jpg') })}
+    <div class="ev-lord">${crownIcon}<b>${r ? esc(r.lord) : '—'}</b>${r ? `<span class="meta">[${esc(r.tag)}]</span>` : ''}</div>
+    <div class="ev-acts"><button class="btn${live ? ' glow' : ' ghost'}" data-act="gocitadel">${live ? '⚔ CITADEL' : 'VIEW CITADEL'}</button></div>`;
+}
+
+function bountiesView(s: GameState): string {
+  const cards = A.activeBounties(s).map((b) => {
+    const done = s.bounties.done.includes(b.id), ep = armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
     const resetAt = (A.bountyWindow(s, b.window) + 1) * (b.window === '8h' ? 8 * 3600000 : 86400000);
-    return `<div class="tile-card ${done ? 'claimed' : ''}"><h4>${esc(b.name)} <span class="tag">${b.window}</span></h4><div class="meta">Enemy power ${fmtNum(ep)} · ⚡${b.stamina}</div>${chips(b.reward)}
-      <div class="meta">Rotates in <b data-until="${resetAt}">${fmtTime((resetAt - s.now) / 1000)}</b></div>
-      <button class="btn sm" data-act="bounty" data-v="${b.id}" ${done ? 'disabled' : ''}>${done ? '✓ Done' : 'Hunt'}</button></div>`;
+    return `<div class="bty${done ? ' done' : ''}"><div class="bty-h"><b>${esc(b.name)}</b><span class="tag">${b.window.toUpperCase()}</span></div>
+      <div class="bty-m"><span>⚔ <b>${fmtNum(ep)}</b></span><span>⚡${b.stamina}</span></div>${rIcons(b.reward, 3)}
+      <div class="bty-f"><small>⏳ <b data-until="${resetAt}">${fmtTime((resetAt - s.now) / 1000)}</b></small><button class="btn sm${done ? '' : ' glow'}" data-act="bounty" data-v="${b.id}" ${done ? 'disabled' : ''}>${done ? '✓' : 'HUNT'}</button></div></div>`;
   }).join('');
-  const th = E.thermal(s), sg = E.surgeAt(s);
-  return pane(ui, `Events`, `Timed events, bounties and the next surge.`, `
-    ${storm}
-    <div class="card"><h3>Thermal Forecast</h3><div class="meta">${sg ? `${esc(sg.name)} ${sg.active ? 'ACTIVE' : 'incoming'} — demand ×${sg.intensity.toFixed(2)}` : `Next surge in ${fmtTime((E.nextSurgeStart(s) - s.now) / 1000)}`}. Current heat ${th.heat} vs demand ${th.demand}. Surges come every 6h and grow stronger — keep your Magma Core, Thermal Exchangers and Thermal Weave research ahead of them.</div></div>
-    <h3 class="sect">Server Events</h3><div class="grid">${battleCard(s)}${evs}</div>
-    <h3 class="sect">Bounty Board · 8h & 24h rotations</h3><div class="grid">${bounties}</div>${reportCard(s)}`);
+  return `<div class="bty-head"><b>BOUNTIES</b>${infoBtn('bounties')}</div><div class="bty-grid">${cards}</div>`;
+}
+
+export function eventsView(s: GameState, ui: UiState): string {
+  const dots = eventDots(s), wins = P.eventWindows(s);
+  const tabs: [EventTab, string, string][] = [['storm', 'Storm', img('cons_core_fuel_cell')], ['thermal', 'Thermal', plumeIcon], ['citadel', 'Citadel', crownIcon],
+    ...wins.map((w) => [w.def.id, EV_SHORT[w.def.id], img(EV_ICON[w.def.id])] as [EventTab, string, string]), ['bounties', 'Bounties', img('act_hunt')]];
+  const pick = ui.eventTab && tabs.some(([k]) => k === ui.eventTab) ? ui.eventTab as EventTab
+    : (tabs.find(([k]) => k !== 'bounties' && k !== 'storm' && k !== 'thermal' && dots[k])?.[0] ?? wins.find((w) => w.active)?.def.id ?? 'storm');
+  const strip = `<nav class="ev-strip">${tabs.map(([k, l, ic]) => `<button class="${pick === k ? 'on' : ''}" data-act="evtab" data-v="${k}"><span class="es-i">${ic}</span><small>${l}</small>${dots[k] ? '<i class="pip"></i>' : ''}</button>`).join('')}</nav>`;
+  let body = '', footer = '';
+  if (pick === 'storm') body = stormView(s);
+  else if (pick === 'thermal') body = thermalView(s);
+  else if (pick === 'citadel') body = citadelView(s);
+  else if (pick === 'bounties') body = bountiesView(s);
+  else { const r = serverEvent(s, pick); body = r.body; if (r.ready > 0) footer = `<button class="btn glow claim-all" data-act="eventclaimall" data-v="${pick}">CLAIM ALL · ${r.ready}</button>`; }
+  return tabPane('Events', strip, body, { footer });
+}
+
+/** The rules sheet behind each [i] button: everything the cards no longer say. */
+export function infoModal(s: GameState, key: string): string {
+  const ch = P.currentChapter(s);
+  const p = (...l: string[]) => l.map((x) => `<p>${x}</p>`).join('');
+  let title = 'Rules', body = '';
+  if (key === 'chapter' && ch) { title = `Chapter ${ch.n}: ${esc(ch.title)}`; body = p(esc(ch.lore ?? ''), 'Finish every quest in the chapter, then open the Chapter Chest for the big reward.'); }
+  else if (key === 'daily') { title = 'Daily Trench Directives'; body = p('Every directive you finish earns activity points. Chests open at 25, 50, 75 and 100 points: tap a chest to see what is inside.', 'Points, directives and chests reset at 00:00 UTC.', 'Log in every day for the streak reward. Miss a day and the streak resets.', 'A free Supply Drop refills every few hours.'); }
+  else if (key === 'thermal') { title = 'Thermal Surges'; body = p('A surge hits every 6 hours and each one is stronger than the last.', 'If the dome\'s heat is below the surge\'s demand, dome integrity drops. Upgrade the Thermal Exchanger and the Magma Core, and research Thermal Weave, to stay ahead.'); }
+  else if (key === 'citadel') { title = BATTLE_NAME; body = p('A monthly, server-wide battle. Covenants rally, attack and defend the Citadel at the centre of the Trench Map.', 'The Covenant that holds it longest wins, and its leader is crowned Lord Abyss.'); }
+  else if (key === 'bounties') { title = 'Bounties'; body = p('Each bounty can be hunted once per rotation. 8h bounties rotate every 8 hours, 24h bounties once a day.', 'Hunting costs Searchlight Charge. Bounties score for the Kill Event.'); }
+  else if (key === 'crucible') { title = 'Abyssal Crucible'; body = p('Ranked 5v5 hero duels against other commanders\' defense squads.', 'Wins raise your rating and tier; a few challenges refresh every day.'); }
+  else if (key.startsWith('ev:')) { const d = SERVER_EVENTS.find((e) => `ev:${e.id}` === key); if (d) { title = d.name; body = p(esc(d.blurb), `<b>Scoring:</b> ${esc(d.scoring)}`, 'Claim each tier while the event is live.'); } }
+  return `<div class="info-sheet"><h2>${title}</h2>${body}<button class="btn" data-act="closemodal">OK</button></div>`;
 }
 
 // ---------------- Sub-Level Push ----------------
@@ -113,58 +234,79 @@ export function heroesView(s: GameState, ui: UiState): string {
 export const beaconModal = (s: GameState, ui: UiState) => relayModal(s, ui);
 
 // ---------------- Covenant & leaderboards ----------------
-/** Leaderboards and the Crucible: two cards, shown under the Covenant hub's Rankings and Crucible tabs. */
-function rankingsHtml(s: GameState, ui: UiState): { board: string; crucible: string } {
+export type CovNetTab = 'mine' | 'chat' | 'rankings' | 'crucible';
+
+/** Rankings: pinned board pills, then dense rows (#, name, tag, value); your rank stays visible. */
+function rankingsTab(s: GameState, ui: UiState): string {
   const you = { power: A.totalPower(s), magmacore: E.magmaCoreLevel(s), crucible: s.crucible.rating };
-  const lb = leaderboard(s, ui.board, you);
   const fmtV = (v: number) => (ui.board === 'magmacore' ? `Lv ${v}` : fmtNum(v));
-  const rows = lb.rows.slice(0, 10).concat(lb.yourRank > 10 ? [lb.rows[lb.yourRank - 1]] : []);
+  const pills = `<div class="rk-pills">${(['power', 'magmacore', 'crucible'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'on' : ''}">${b === 'power' ? 'Global Power' : b === 'magmacore' ? 'Magma Core' : 'Crucible'}</button>`).join('')}</div>`;
+  const row = (r: { rank: number; name: string; tag?: string; value: number; you?: boolean }) => `<div class="rk-row${r.you ? ' you' : ''}${r.rank <= 3 ? ` top${r.rank}` : ''}"><b class="rk-n">${r.rank}</b><span class="rk-name">${esc(r.name)}${r.tag ? ` <em>[${esc(r.tag)}]</em>` : ''}</span><span class="rk-v">${fmtV(r.value)}</span></div>`;
   const live = ui.net?.boards[ui.board];
-  const liveTable = live ? `<table class="board">${live.rows.slice(0, 10).concat(live.you && live.you.rank > 10 ? [live.you] : []).map((r) => `<tr class="${r.you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td></td><td>${fmtV(r.value)}</td></tr>`).join('') || '<tr><td class="meta">No ranked players yet</td></tr>'}</table>
-      <div class="meta mt">Live server ranking${live.you ? ` · your rank <b>#${live.you.rank}</b>` : ''}</div>` : '';
-  return { board: `<div class="card"><h3>Leaderboards</h3>
-      <div class="store-cats">${(['power', 'magmacore', 'crucible'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'active' : ''}">${b === 'power' ? 'Global Power' : b === 'magmacore' ? 'Magma Core Level' : 'Crucible Rating'}</button>`).join('')}</div>
-      ${liveTable || `<table class="board">${rows.map((r) => `<tr class="${(r as { you?: boolean }).you ? 'you' : ''}"><td>#${r.rank}</td><td>${esc(r.name)}</td><td>${r.covenant ? `[${r.covenant}]` : ''}</td><td>${fmtV(r.value)}</td></tr>`).join('')}</table>
-      <div class="meta mt">Your rank: <b>#${lb.yourRank}</b>${lb.nextGap ? ` · ${fmtV(lb.nextGap)} more to pass #${lb.yourRank - 1}` : ''}</div>`}</div>`,
-    crucible: `<div class="card"><h3>Abyssal Crucible · ${Ar.attemptsLeft(s)} challenge${Ar.attemptsLeft(s) === 1 ? '' : 's'} left</h3><p class="meta">${esc(Ar.TIERS[Ar.tierOf(s.crucible.rating)].name)} · rating ${fmtNum(s.crucible.rating)}. Ranked 5v5 hero duels against other commanders' defense squads, in Trench Ops.</p>
-      <button class="btn glow sm" data-act="gocrucible">Open the Crucible</button>
-      ${reportCard(s)}</div>` };
-}
-export function covenantView(s: GameState, ui: UiState): string {
-  const r = rankingsHtml(s, ui);
-  if (ui.net) return pane(ui, 'Covenant & Rankings', '', `${realCovenantPanel(s, ui)}<div class="two-col"><div>${r.board}</div><div>${r.crucible}</div></div>`);
-  return covenantScreen(s, ui, r.board, r.crucible);
-}
-
-/** Server mode: your real Covenant (or the list to join / found one) and chat. */
-function realCovenantPanel(s: GameState, ui: UiState): string {
-  const net = ui.net!, a = net.covenants;
-  let left: string;
-  if (!a) left = '<div class="card"><p class="meta">Loading Covenants…</p></div>';
-  else if (a.mine) {
-    const m = a.mine;
-    left = `<div class="card"><h3>[${esc(m.tag)}] ${esc(m.name)} · ${m.members}/${m.max}</h3>${m.description ? `<p class="meta">${esc(m.description)}</p>` : ''}
-      <table class="board">${m.roster.map((r) => `<tr class="${r.you ? 'you' : ''}"><td>${r.role === 'leader' ? crownIcon : r.role === 'officer' ? '★' : ''}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td>Lv ${r.magmacore}</td><td>${fmtNum(r.power)}</td></tr>`).join('')}</table>
-      <p class="meta mt">Covenant members can't raid each other. Help timers still come from your crew.</p>
-      <button class="btn sm glow mt" data-act="gosys" data-v="surge">Benthic Surge</button> <button class="btn sm ghost mt" data-act="netcovleave">Leave Covenant</button></div>`;
-  } else {
-    left = `<div class="card"><h3>Join a Covenant</h3>${a.open.map((g) => `<div class="quest"><div class="grow"><b>[${esc(g.tag)}] ${esc(g.name)}</b> <span class="meta">${g.members}/${g.max} members</span>${g.description ? `<div class="meta">${esc(g.description)}</div>` : ''}</div><button class="btn sm" data-act="netcovjoin" data-v="${g.id}">Join</button></div>`).join('') || '<p class="meta">No open Covenants yet: found the first one!</p>'}
-      <h3 class="mt">Found a Covenant · 500 <i class="cry" aria-hidden="true"></i></h3>
-      <div class="row-flex"><input class="txt grow" data-input="f-covname" maxlength="24" placeholder="Covenant name" value="${esc(ui.forms.covName)}"><input class="txt" style="width:80px" data-input="f-covtag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.covTag)}"></div>
-      <button class="btn mt" data-act="netcovcreate" ${s.crystals < 500 ? 'disabled' : ''}>Found Covenant</button></div>`;
+  if (live) {
+    const rows = live.rows.slice(0, 12).map((r) => row({ rank: r.rank, name: r.name, value: r.value, you: r.you })).join('') || '<p class="meta">—</p>';
+    return `${pills}<div class="rk-list">${rows}</div>${live.you ? `<div class="rk-you">${row({ rank: live.you.rank, name: live.you.name, value: live.you.value, you: true })}</div>` : ''}`;
   }
-  const c = net.chat;
-  const canCovenant = !!a?.mine;
-  // SYSTEM: game dispatches (raids, battle results, builds) rather than player chat.
-  const sysMsgs = s.log.slice(0, 40).map((l) => `<div class="chat-msg sys"><div class="chat-head"><b>SYSTEM</b> <span class="meta">${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div><div>${withItemIcons(linkCoords(l.text))}</div></div>`).join('');
-  const msgs = c.messages.map((m) => `<div class="chat-msg ${m.you ? 'you' : ''}"><div class="chat-head"><b>${esc(m.name)}</b>${m.tag ? ` <span class="meta">[${esc(m.tag)}]</span>` : ''} <span class="meta">${new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-      ${m.you ? '' : `<span class="grow"></span><button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block">🚫</button>`}</div><div class="chat-text">${withItemIcons(linkCoords(m.text))}</div></div>`).join('') || '<p class="meta">No messages yet. Say hello!</p>';
-  const chat = `<div class="card chat"><h3>Chat</h3><div class="store-cats"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'active' : ''}">WORLD</button><button data-act="chatchan" data-v="pact" class="${c.channel === 'pact' ? 'active' : ''}" ${canCovenant ? '' : 'disabled'}>COVENANT</button><button data-act="chatchan" data-v="system" class="${c.channel === 'system' ? 'active' : ''}">SYSTEM</button></div>
-    <div class="chat-log">${c.channel === 'system' ? sysMsgs : msgs}</div>
-    ${c.channel === 'system' ? '<p class="meta mt">System dispatches from your dome. Read only.</p>' : `<div class="row-flex mt"><input class="txt grow" data-input="f-chat" maxlength="200" placeholder="Message (be kind — reports are reviewed)" value="${esc(ui.forms.chat)}"><button class="btn sm" data-act="chatsend">Send</button></div>`}</div>`;
-  return `<p class="sub">Playing online as <b>${esc(s.commander)}</b>${s.pact ? ` · [${esc(s.pact.tag)}] ${esc(s.pact.name)}` : ''} · change your name in Settings.</p><div class="two-col">${left}${chat}</div>`;
+  const lb = leaderboard(s, ui.board, you);
+  const yr = lb.rows[lb.yourRank - 1];
+  return `${pills}<div class="rk-list">${lb.rows.slice(0, 12).map((r) => row({ rank: r.rank, name: r.name, tag: r.covenant, value: r.value, you: (r as { you?: boolean }).you })).join('')}</div>${yr ? `<div class="rk-you">${row({ rank: lb.yourRank, name: yr.name, tag: yr.covenant, value: yr.value, you: true })}</div>` : ''}`;
 }
 
+/** Crucible: tier, rating, challenges left and the way in, then the last battle report as one row. */
+function crucibleTab(s: GameState): string {
+  const left = Ar.attemptsLeft(s), r = s.reports?.[0];
+  const last = r ? `<div class="crow ${r.won ? 'ready' : 'lost'}"><span class="tag ${r.won ? 'live' : 'bad'}">${r.won ? 'VICTORY' : 'DEFEAT'}</span><b class="cr-t">${linkCoords(r.title)}</b><span class="cr-n">⚔ ${fmtNum(r.battle.attackerPower)} / ${fmtNum(r.battle.defenderPower)}</span><button class="btn sm ghost cr-btn" data-act="reportview" data-v="${r.id}">VIEW</button></div>` : '';
+  return `<div class="cru-card"><img class="cru-art" src="${uiSprite('act_crucible')}" alt="" draggable="false"><div class="grow"><div class="ev-t"><b>ABYSSAL CRUCIBLE</b><span class="tag">5v5</span></div>
+      <div class="cru-m"><span>${esc(Ar.TIERS[Ar.tierOf(s.crucible.rating)].name)}</span><span>★ <b>${fmtNum(s.crucible.rating)}</b></span><span>⚔ <b>${left}</b> left</span></div></div>${infoBtn('crucible')}</div>
+    <button class="btn glow big-cta" data-act="gocrucible">🏟 CHALLENGE</button>
+    ${last ? `<div class="sect-h">LAST BATTLE</div>${last}<button class="btn sm ghost" data-act="reports">ALL REPORTS</button>` : ''}`;
+}
+
+export function covenantView(s: GameState, ui: UiState): string {
+  if (!ui.net) {
+    // Offline: the Covenant hub keeps its own tabs; Rankings and Crucible use the compact versions.
+    if (C.inCovenant(s)) return covenantScreen(s, ui, `<div class="cp-inline">${rankingsTab(s, ui)}</div>`, `<div class="cp-inline">${crucibleTab(s)}</div>`);
+    const t = ui.covNetTab === 'rankings' || ui.covNetTab === 'crucible' ? ui.covNetTab : 'mine';
+    const body = t === 'rankings' ? rankingsTab(s, ui) : t === 'crucible' ? crucibleTab(s) : `<div class="cp-inline">${joinScreen(s, ui)}</div>`;
+    return tabPane('Covenant', subTabs('cvntab', t, [['mine', 'My Covenant'], ['rankings', 'Rankings'], ['crucible', 'Crucible', Ar.attemptsLeft(s) > 0]]), body, {});
+  }
+  const t: CovNetTab = ui.covNetTab ?? 'mine';
+  const net = ui.net, mine = net.covenants?.mine;
+  let body = '', footer = '';
+  if (t === 'chat') body = chatTab(s, ui);
+  else if (t === 'rankings') body = rankingsTab(s, ui);
+  else if (t === 'crucible') body = crucibleTab(s);
+  else { body = myCovenantTab(s, ui); if (mine) footer = `<button class="btn glow" data-act="gosys" data-v="surge">BENTHIC SURGE</button><button class="btn ghost" data-act="netcovleave">LEAVE</button>`; }
+  return tabPane('Covenant', subTabs('cvntab', t, [['mine', 'My Covenant'], ['chat', 'Chat'], ['rankings', 'Rankings'], ['crucible', 'Crucible', Ar.attemptsLeft(s) > 0]]), body, { footer, fill: t === 'chat', cls: footer ? 'two-btn' : '' });
+}
+
+/** Server mode: your Covenant's header and roster, or the open list to join and the found form. */
+function myCovenantTab(s: GameState, ui: UiState): string {
+  const a = ui.net!.covenants;
+  if (!a) return '<p class="meta">…</p>';
+  if (a.mine) {
+    const m = a.mine;
+    const roster = [...m.roster].sort((x, y) => (x.role === y.role ? y.power - x.power : x.role === 'leader' ? -1 : y.role === 'leader' ? 1 : x.role === 'officer' ? -1 : 1));
+    return `<div class="cv-ban"><span class="cv-tag">${esc(m.tag)}</span><b class="grow">${esc(m.name.toUpperCase())}</b><span class="cv-count">👥 ${m.members}/${m.max}</span></div>
+      <div class="mem-h"><span>RANK</span><span class="grow">NAME</span><span>CORE</span><span>POWER</span></div>
+      <div class="mem-list">${roster.map((r) => `<div class="mem${r.you ? ' you' : ''}"><span class="mem-r">${r.role === 'leader' ? crownIcon : r.role === 'officer' ? '★' : '•'}</span><b class="grow">${esc(r.name)}</b><span class="mem-c">${r.magmacore}</span><span class="mem-p">${fmtNum(r.power)}</span></div>`).join('')}</div>`;
+  }
+  return `<div class="sect-h">JOIN</div><div class="crows">${a.open.map((g) => `<div class="crow open"><span class="cv-tag sm">${esc(g.tag)}</span><b class="cr-t">${esc(g.name)}</b><span class="cr-n">👥 ${g.members}/${g.max}</span><button class="btn sm glow cr-btn" data-act="netcovjoin" data-v="${g.id}">JOIN</button></div>`).join('') || '<p class="meta">—</p>'}</div>
+    <div class="sect-h">FOUND · 500 <i class="cry" aria-hidden="true"></i></div>
+    <div class="row-flex"><input class="txt grow" data-input="f-covname" maxlength="24" placeholder="Name" value="${esc(ui.forms.covName)}"><input class="txt" style="width:72px" data-input="f-covtag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.covTag)}"><button class="btn sm" data-act="netcovcreate" ${s.crystals < 500 ? 'disabled' : ''}>FOUND</button></div>`;
+}
+
+/** Server mode: the chat feed fills the screen, with channel pills on top and the input pinned at the bottom. */
+function chatTab(s: GameState, ui: UiState): string {
+  const c = ui.net!.chat, canCovenant = !!ui.net!.covenants?.mine;
+  const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const sysMsgs = s.log.slice(0, 40).map((l) => `<div class="chat-msg sys"><div class="chat-head"><b>SYSTEM</b> <span class="meta">${time(l.at)}</span></div><div>${withItemIcons(linkCoords(l.text))}</div></div>`).join('');
+  const msgs = c.messages.map((m) => `<div class="chat-msg ${m.you ? 'you' : ''}"><div class="chat-head"><b>${esc(m.name)}</b>${m.tag ? ` <span class="meta">[${esc(m.tag)}]</span>` : ''} <span class="meta">${time(m.at)}</span>
+      ${m.you ? '' : `<span class="grow"></span><button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report" aria-label="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block" aria-label="Block">⊘</button>`}</div><div class="chat-text">${withItemIcons(linkCoords(m.text))}</div></div>`).join('') || '<p class="meta chat-empty">💬</p>';
+  return `<div class="rk-pills chat-pills"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'on' : ''}">WORLD</button><button data-act="chatchan" data-v="pact" class="${c.channel === 'pact' ? 'on' : ''}" ${canCovenant ? '' : 'disabled'}>COVENANT</button><button data-act="chatchan" data-v="system" class="${c.channel === 'system' ? 'on' : ''}">SYSTEM</button></div>
+    <div class="chat-log chat-fill">${c.channel === 'system' ? sysMsgs : msgs}</div>
+    ${c.channel === 'system' ? '' : `<div class="chat-in"><input class="txt grow" data-input="f-chat" maxlength="200" placeholder="Message..." value="${esc(ui.forms.chat)}"><button class="btn sm glow" data-act="chatsend">SEND</button></div>`}`;
+}
 
 // ---------------- Raids (PvP) ----------------
 export function raidsView(s: GameState, ui: UiState): string {

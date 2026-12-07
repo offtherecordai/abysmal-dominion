@@ -174,18 +174,6 @@ export function teleportCard(s: GameState, placing: boolean): string {
     <button class="btn sm ghost" data-act="gocitadel">View the Citadel</button></div>`;
 }
 
-/** The Battle Of The Abyss on the Events tab. */
-export function battleCard(s: GameState): string {
-  const st = citadelStatus(s), w = st.window, r = st.reign;
-  const lead = st.phase === 'battle' ? standings(s)[0] : undefined;
-  return `<div class="tile-card event ct-event${st.phase === 'battle' ? ' live' : ''}" style="background-image:linear-gradient(180deg, #07122be6, #07122bf7), url(${sprite('citadel_herald.jpg')})">
-    <h4>${BATTLE_NAME} <span class="tag${st.phase === 'battle' ? ' live' : ''}">${st.phase === 'battle' ? 'LIVE' : st.phase === 'muster' ? 'MUSTER' : 'MONTHLY'}</span></h4>
-    <div class="meta">Server-wide PvP. Covenants rally, attack and defend ${CITADEL_NAME} at (${GRID / 2}, ${GRID / 2}); the longest total occupation wins and its leader is crowned ${LORD_TITLE}.</div>
-    <div class="meta">${st.phase === 'battle' ? `Ends in ${until(s, w.endAt)}${lead && lead.held > 0 ? ` · leading: <b>[${esc(lead.c.tag)}]</b> ${fmtClock(lead.held / 1000)}` : ''}` : `Starts in ${until(s, w.startAt)}${st.phase === 'muster' ? ' · Covenants are staging on the Dead Zone' : ''}`}</div>
-    <div class="meta ct-ev-lord">${r ? `${crownIcon}<b>${LORD_TITLE}</b> ${esc(r.lord)} · [${esc(r.tag)}] ${esc(r.name)}` : `No ${LORD_TITLE} reigns yet`}</div>
-    <button class="btn sm${st.phase === 'peace' ? ' ghost' : ' glow'}" data-act="gocitadel">${st.phase === 'battle' ? '⚔ To the Citadel' : 'View the Citadel'}</button></div>`;
-}
-
 /** The commander's title line: Lord Abyss, or sworn to the reigning one. Empty when your Covenant does not reign. */
 export function lordTitleHtml(s: GameState): string {
   const r = s.citadel?.reign;

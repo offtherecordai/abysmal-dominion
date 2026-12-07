@@ -102,6 +102,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'veilshatter') body = veilShatterModal();
   else if (m.kind === 'truceconfirm') body = truceModal(m.tag);
   else if (m.kind === 'resupply') body = resupplyModal(s);
+  else if (m.kind === 'info') { const k = m.key; body = lazyHtml('screens', (M) => M.infoModal(s, k)); }
   else if (m.kind === 'breach') body = breachModal(s);
   else if (m.kind === 'breachnotice') body = breachNoticeModal(s);
   else if (m.kind === 'profile') body = profileModal(s, ui);

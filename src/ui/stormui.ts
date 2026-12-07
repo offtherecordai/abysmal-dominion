@@ -72,11 +72,3 @@ export function stormModal(s: GameState, store: StoreService, dev: boolean): str
     <h4>Surge Supply</h4>${packs(store)}
     ${dev ? `<div class="sm-dev"><small>Playtest: jump to</small>${(['forecast', 'active', 'cooldown'] as const).map((p) => `<button class="btn sm ghost" data-act="stormdebug" data-v="${p}">${p === 'cooldown' ? 'Recovery' : p === 'active' ? 'Active storm' : 'Forecast'}</button>`).join('')}<button class="btn sm ghost" data-act="stormdebug" data-v="cell">+1 Fuel Cell</button></div>` : ''}</div>`;
 }
-
-/** The card at the top of the Events tab. */
-export function stormCard(s: GameState): string {
-  const i = stormInfo(s), st = stormOf(s);
-  return `<div class="card storm-card ph-${i.phase}"><div class="row-flex">${icon}<div class="grow"><h3>Abyssal Pressure Storm ${i.phase === 'active' ? '<span class="tag live">LIVE</span>' : i.phase === 'forecast' ? '<span class="tag">FORECAST</span>' : '<span class="tag">RECOVERY</span>'}</h3>
-    <div class="meta">${i.phase === 'forecast' ? 'PRESSURE SURGE IN' : i.phase === 'active' ? 'Storm ends in' : 'Next forecast in'} ${clock(s, i.until)} · Core Fuel Cells: <b>${st.fuelCells}</b>${overdriveOn(s) ? ' · <b>Core Overdrive running</b>' : ''}${i.phase === 'active' ? ` · Surge targets cleared: <b>${st.scoreFor === i.id ? st.score : 0}</b>` : ''}</div></div>
-    <button class="btn sm" data-act="storm">${i.phase === 'active' ? 'Storm status' : 'Rules & rewards'}</button></div></div>`;
-}

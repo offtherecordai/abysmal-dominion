@@ -54,14 +54,12 @@ const docIcon = (d: { id: string; icon: string }) => {
     : `<span class="cv-dico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d.icon}"/></svg></span>`;
 };
 
-function joinScreen(s: GameState, ui: CovUi): string {
-  const cards = COVENANTS.map((c) => `<div class="cv-pick" style="--cc:${c.color}"><div class="cv-badge">${esc(c.tag)}</div><div class="grow"><b>${esc(c.name)}</b><small>${esc(c.motto)}</small><span class="meta">${c.members} members · ${c.powerMult >= 1.2 ? 'Elite' : c.powerMult >= 1 ? 'Active' : 'Casual'}</span></div>
-      <button class="btn sm" data-act="covjoin" data-v="${c.id}">Join</button></div>`).join('');
-  return `<div class="cv-join"><p class="sub">Covenant members assist each other's timers, level shared Doctrines together and rally on Trench Krakens.</p>
-    <div class="cv-list">${cards}</div>
-    <div class="cv-found"><h3>Found your own · ${CRY}${FOUND_COST_CRYSTALS}</h3>
-      <div class="row-flex"><input class="txt grow" data-input="f-covname" maxlength="24" placeholder="Covenant name" value="${esc(ui.forms.covName)}"><input class="txt cv-tag" data-input="f-covtag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.covTag)}">
-      <button class="btn" data-act="covfound" ${s.crystals >= FOUND_COST_CRYSTALS ? '' : 'disabled'}>Found</button></div></div></div>`;
+export function joinScreen(s: GameState, ui: CovUi): string {
+  // One line per Covenant: tag, name, members, JOIN. The motto is the row's tooltip.
+  const rows = COVENANTS.map((c) => `<div class="crow open" title="${esc(c.motto)}"><span class="cv-tag sm" style="background:${c.color}">${esc(c.tag)}</span><b class="cr-t">${esc(c.name)}</b><span class="cr-n">👥 ${c.members}</span><button class="btn sm glow cr-btn" data-act="covjoin" data-v="${c.id}">JOIN</button></div>`).join('');
+  return `<div class="sect-h">JOIN</div><div class="crows">${rows}</div>
+    <div class="sect-h">FOUND · ${CRY}${FOUND_COST_CRYSTALS}</div>
+    <div class="row-flex"><input class="txt grow" data-input="f-covname" maxlength="24" placeholder="Name" value="${esc(ui.forms.covName)}"><input class="txt" style="width:72px" data-input="f-covtag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.covTag)}"><button class="btn sm" data-act="covfound" ${s.crystals >= FOUND_COST_CRYSTALS ? '' : 'disabled'}>FOUND</button></div>`;
 }
 
 function assistTab(s: GameState): string {
