@@ -159,7 +159,7 @@ export function questPill(s: GameState, ui: UiState, bar = false): string {
   if (!text && !motd) return '';
   const bubble = motd && ui.motdOpen ? `<button class="qp-motd-bubble" data-act="motd" title="Close">${esc(motd)}</button>` : '';
   return `<div class="quest-pill${bar ? ' bar' : ''}">${bubble}<div class="qp-row">
-    ${motd ? `<button class="qp-motd${ui.motdOpen ? ' on' : ''}" data-act="motd" title="Message of the day" aria-label="Message of the day">📣</button>` : ''}
+    ${motd ? `<button class="qp-motd${ui.motdOpen ? ' on' : ''}" data-act="motd" title="Message of the day" aria-label="Message of the day"><img src="${uiSprite('icon_motd')}" alt="" draggable="false"></button>` : ''}
     ${text ? `<span class="qp-text" title="${esc(title)}"><b>${label}:</b> ${esc(text)}</span>${btn}` : ''}</div></div>`;
 }
 

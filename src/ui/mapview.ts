@@ -25,7 +25,7 @@ import * as G from '../core/veil';
 import { veilHomeCard, veilRivalRow } from './veil';
 import { breachHomeCard } from './breach';
 import * as I from '../core/intel';
-import { CRY, SLC, consIcon, esc, sprite } from './html';
+import { CRY, SLC, consIcon, esc, sprite, uiSprite } from './html';
 import * as Wd from '../core/warden';
 import { nameplateHtml, predatorIcon, wardenDomeCard } from './profile';
 import { chips } from './common';
@@ -186,7 +186,7 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
     <div class="map-float r">
       <button class="city-btn" data-act="mappanel" data-v="gather" title="Strata Pockets: dredge Ore, Thermal Gas, Alloy, Isotope and Kelp"><span aria-hidden="true">⛏</span><small>Dredge</small></button>
       <button class="city-btn" data-act="mappanel" data-v="hunts" title="Leviathans & Trench Kraken rallies"><span aria-hidden="true">🐙</span><small>Hunts</small></button>
-      <button class="city-btn" data-act="reports" title="Combat reports"><span aria-hidden="true">📜</span><small>Reports</small>${unread ? `<i class="dot">${unread > 9 ? '9+' : unread}</i>` : ''}</button>
+      <button class="city-btn" data-act="reports" title="Combat reports"><span aria-hidden="true"><img class="cb-ico" src="${uiSprite('icon_reports')}" alt="" draggable="false"></span><small>Reports</small>${unread ? `<i class="dot">${unread > 9 ? '9+' : unread}</i>` : ''}</button>
       <button class="city-btn" data-act="tab" data-v="raids" title="Raid other commanders"><span aria-hidden="true">🗡</span><small>Raids</small></button>
     </div>
     ${placeBar}${tileAtlas}${panels}

@@ -4547,3 +4547,7 @@ img.sprite-missing { visibility: hidden; }
 .ic-act { display: inline-block; width: max(15px, 1.2em); height: max(15px, 1.2em); object-fit: contain; vertical-align: -.24em; margin: 0 .22em 0 0; filter: drop-shadow(0 1px 2px #000b); }
 .ic-act:only-child, [aria-hidden="true"] > .ic-act:only-child { margin: 0; }
 .ic-act:last-child:not(:only-child) { margin: 0 0 0 .22em; }
+/* Batch 11 painted icons: Combat Reports button, message-of-the-day button, Depths map nodes. */
+.city-btn span .cb-ico { display: block; width: 22px; height: 22px; }
+.qp-motd img { display: block; width: 18px; height: 18px; margin: auto; }
+.dv-node span img { display: block; width: 26px; height: 26px; }

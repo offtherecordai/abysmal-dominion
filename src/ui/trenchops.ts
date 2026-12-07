@@ -27,7 +27,7 @@ import { fmtNum, fmtTime } from '../core/format';
 import { DAY, dayIndex, type GameState } from '../core/state';
 import { RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
 import { chips } from './common';
-import { CRY, esc, sprite } from './html';
+import { CRY, esc, sprite, uiSprite } from './html';
 import { squadStrip } from './sublevel';
 
 export type OpsMode = 'hub' | 'road' | 'crucible' | 'dive' | 'sonar' | 'trial' | 'freighter' | 'surge' | 'symbiont' | 'rig' | 'directive' | 'vault';
@@ -185,7 +185,8 @@ export function crucibleScreen(s: GameState, ou: OpsUi): string {
 
 // ---------------- Deep-Core Dive ----------------
 const RELIC_COLOR: Record<Dv.RelicRarity, string> = { blue: '#38bdf8', purple: '#a78bfa', gold: '#d8b76a' };
-const NODE_ICON: Record<Dv.NodeKind, string> = { skirmish: '⚔', elite: '✦', vent: '♨', blackbox: '▣', boss: '♛' };
+const nodeImg = (k: string) => `<img src="${uiSprite(k)}" alt="" draggable="false">`;
+const NODE_ICON: Record<Dv.NodeKind, string> = { skirmish: nodeImg('act_assault'), elite: nodeImg('node_elite'), vent: nodeImg('node_vent'), blackbox: nodeImg('node_blackbox'), boss: nodeImg('node_boss') };
 const NODE_NAME: Record<Dv.NodeKind, string> = { skirmish: 'Skirmish', elite: 'Elite', vent: 'Thermal Vent', blackbox: 'Sunken Blackbox', boss: 'Floor Guardian' };
 const relicChip = (id: string) => { const r = Dv.RELIC_BY_ID[id]; return r ? `<span class="dv-relic" style="--rc:${RELIC_COLOR[r.rarity]}" title="${esc(r.text)}"><b>${esc(r.name)}</b></span>` : ''; };
 function diveMap(run: NonNullable<ReturnType<typeof Dv.dive>>): string {
