@@ -4789,3 +4789,5 @@ img.sprite-missing { visibility: hidden; }
 .sd-res-g .st14 { width: 20px; height: 20px; fill: #7ff3ff; } .sd-res-g .sd-ico { width: 30px; height: 30px; }
 .sd-res-g b { font-size: 15px; font-variant-numeric: tabular-nums; } .sd-res-g small { font-size: 10px; color: #8fb0c8; text-transform: uppercase; }
 .cpane .cp-head .ph-wk { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; padding: 3px 7px; border-radius: 6px; border: 1px solid #1d5a8c; color: #9fd8ff; background: #061629; }
+/* Reward pop-up titles never run under the close button. */
+.modal.xreward h2 { padding: 0 34px; overflow-wrap: anywhere; }

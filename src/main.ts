@@ -1295,7 +1295,7 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'surgemilestone': { const k = v === 'c' ? 'c' : 'p', t0 = Number(el.dataset.i), g = Su.milestoneReward(k, t0); const r = await exec('surgemilestone', k, t0); if (r.ok) ui.modal = { kind: 'xreward', title: k === 'c' ? 'Covenant milestone' : 'Personal milestone', grants: g }; else toast(r.reason ?? 'Not yet', true); break; }
-    case 'surgeclaimall': { const probe = structuredClone(state); const g = Su.claimAll(probe); const r = await exec('surgeclaimall'); if (r.ok && g.ok) ui.modal = { kind: 'xreward', title: 'Storm milestones', grants: g.grants }; else toast(r.reason ?? 'Nothing to claim yet', true); break; }
+    case 'surgeclaimall': { const probe = structuredClone(state); const g = Su.claimAll(probe); const r = await exec('surgeclaimall'); if (r.ok && g.ok) ui.modal = { kind: 'xreward', title: 'Milestones', grants: g.grants }; else toast(r.reason ?? 'Nothing to claim yet', true); break; }
     case 'ofrrevenge': await openRevenge(v); return;
     case 'gocrucible': ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = 'crucible'; void exec('ocruciblepay'); void loadCrucibleTargets(); forgetPaneScroll(); break;
     case 'ocrucibletab': opsUi().crucibleTab = v as 'battle'; break;

@@ -162,9 +162,11 @@ function serverEvent(s: GameState, id: EventId): { body: string; ready: number }
 
 function citadelView(s: GameState): string {
   const st = citadelStatus(s), w = st.window, r = st.reign, live = st.phase === 'battle';
-  return `${evHead({ title: BATTLE_NAME, live, tag: live ? 'LIVE' : st.phase === 'muster' ? 'MUSTER' : 'MONTHLY', until: live ? w.endAt : w.startAt, now: s.now, label: live ? 'Ends in' : 'Starts in', info: 'citadel', icon: crownIcon, bg: sprite('ev/throne_clash') })}
+  // Later on battle day, once it is over: say so, rather than counting down to next month's.
+  const over = !live && slotAt(s.now)?.kind === 'citadel' && w.startAt > s.now + 2 * DAY;
+  return `${evHead({ title: BATTLE_NAME, live, tag: live ? 'LIVE' : over ? 'ENDED' : st.phase === 'muster' ? 'MUSTER' : 'MONTHLY', until: live ? w.endAt : w.startAt, now: s.now, label: live ? 'Ends in' : over ? 'Next in' : 'Starts in', info: 'citadel', icon: crownIcon, bg: sprite('ev/throne_clash') })}
     <div class="ev-lord">${crownIcon}<b>${r ? esc(r.lord) : '—'}</b>${r ? `<span class="meta">[${esc(r.tag)}]</span>` : ''}</div>
-    <div class="ev-acts"><button class="btn${live ? ' glow' : ' ghost'}" data-act="gocitadel">${live ? '⚔ CITADEL' : 'VIEW CITADEL'}</button></div>`;
+    <div class="ev-acts"><button class="btn${live ? ' glow' : ' ghost'}" data-act="gocitadel">${live ? 'ENTER CITADEL' : 'VIEW CITADEL'}</button></div>`;
 }
 
 /** Rest days: the next event and its countdown. */
