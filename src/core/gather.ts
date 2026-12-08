@@ -1,5 +1,5 @@
 /**
- * Strata Pockets on the Trench Map (saves and code call them nodes): Kelp Strata Pockets (Kelp Rations), Thermal Gas
+ * Strata Pockets on the Trench Map (saves and code call them nodes): Kelp Strata Pockets (Kelp Rations), Gas Strata
  * Pockets (Hydrothermal Gas), Ore Strata Pockets (Abyssal Ore, plus Abyssal Alloy from deep pockets) and Alloy Strata
  * Pockets (Abyssal Alloy). A submarine squad sails out, dredges until its cargo holds are full (Divers carry the
  * most), and sails home with the haul. A drained pocket refills.
@@ -29,7 +29,7 @@ export { newGather, type GatherState, type NodeKind, type ResourceNode } from '.
 import { newGather, type NodeKind, type ResourceNode } from './fresh';
 
 export const NODE_RES: Record<NodeKind, ResourceId> = { kelp: 'rations', gas: 'ventgas', ore: 'obsidian', alloy: 'orichalcum', isotope: 'isotope' };
-export const NODE_NAME: Record<NodeKind, string> = { kelp: 'Kelp Strata Pocket', gas: 'Thermal Gas Pocket', ore: 'Ore Strata Pocket', alloy: 'Alloy Strata Pocket', isotope: 'Isotope Strata Pocket' };
+export const NODE_NAME: Record<NodeKind, string> = { kelp: 'Kelp Strata Pocket', gas: 'Gas Strata Pocket', ore: 'Ore Strata Pocket', alloy: 'Alloy Strata Pocket', isotope: 'Isotope Strata Pocket' };
 export const NODE_RESPAWN_MS = 2 * HOUR;
 /** Units dredged per second at a pocket of this level, before bonuses. Alloy is dense and slow to lift; Isotope slower still. */
 export const gatherRate = (level: number, kind?: NodeKind) => (4 + 2 * level) * (kind === 'alloy' ? 0.25 : kind === 'isotope' ? 0.15 : 1);

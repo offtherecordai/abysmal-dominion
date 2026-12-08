@@ -59,7 +59,7 @@ Identifiers & Profiles → Identifiers, with **In-App Purchase** ticked), SKU `a
 
 **Play Console** → Create app: name *Abysmal Dominion*, game, free (the app is free; it sells in-app items).
 
-Then create the 31 in-app products from **`docs/store-products-checklist.md`** in both. The ids must match
+Then create the 34 in-app products from **`docs/store-products-checklist.md`** in both. The ids must match
 exactly. Google only lets you add products after the first build has been uploaded (step 5), so do Apple's now
 and Google's after step 5.
 

@@ -33,14 +33,14 @@ const squadOf = (n: number) => ({ ironclad: Math.round(n * 0.4), rifleman: Math.
 const contests = (s: GameState) => s.reports.filter((r) => r.kind === 'contest');
 
 describe('Strata Pockets', () => {
-  it('the layout has Ore, Thermal Gas, Alloy, Isotope and Kelp pockets, thirteen of each', () => {
+  it('the layout has Ore, Gas, Alloy, Isotope and Kelp pockets, thirteen of each', () => {
     const s = game();
     const by = (k: string) => s.gather.nodes.filter((n) => n.kind === k).length;
     expect(s.gather.nodes).toHaveLength(65);
     expect([by('ore'), by('gas'), by('alloy'), by('kelp'), by('isotope')]).toEqual([13, 13, 13, 13, 13]);
     expect(NODE_NAME.isotope).toBe('Isotope Strata Pocket');
     expect(NODE_NAME.ore).toBe('Ore Strata Pocket');
-    expect(NODE_NAME.gas).toBe('Thermal Gas Pocket');
+    expect(NODE_NAME.gas).toBe('Gas Strata Pocket');
     expect(NODE_NAME.alloy).toBe('Alloy Strata Pocket');
   });
 

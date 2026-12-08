@@ -180,11 +180,11 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
     <section class="bsheet map-sheet" aria-label="${esc(title)}"><header class="bs-head"><div class="bs-title"><h3>${title}</h3><span class="meta">${sub}</span></div><button class="bs-close" data-act="mappanel" data-v="" aria-label="Close">✕</button></header>
     <div class="bs-body" data-keep="sheet">${body}</div></section>`;
   const panels = ui.mapPanel === 'hunts' ? panel('Leviathans & Kraken Rallies', `Hunts cost Searchlight Charge · you have ${SLC}${Math.floor(s.charge)}`, `<div class="hunt-list">${monsters}</div>`)
-    : ui.mapPanel === 'gather' ? panel('Strata Pockets', 'Ore, Thermal Gas, Alloy, Isotope and Kelp pockets · one squad per pocket · no Charge', nodeList(s)) : '';
+    : ui.mapPanel === 'gather' ? panel('Strata Pockets', 'Ore, Gas, Alloy, Isotope and Kelp pockets · one squad per pocket · no Charge', nodeList(s)) : '';
   const unread = unreadReports(s), openContacts = A.activeBounties(s).some((b) => !s.bounties.done.includes(b.id));
   return `<div class="map-screen${storm ? ' storm' : ''}">${sea}${stormGauge(s)}
     <div class="map-float r">
-      <button class="city-btn" data-act="mappanel" data-v="gather" title="Strata Pockets: dredge Ore, Thermal Gas, Alloy, Isotope and Kelp"><span aria-hidden="true">⛏</span><small>Dredge</small></button>
+      <button class="city-btn" data-act="mappanel" data-v="gather" title="Strata Pockets: dredge Ore, Gas, Alloy, Isotope and Kelp"><span aria-hidden="true">⛏</span><small>Dredge</small></button>
       <button class="city-btn" data-act="mappanel" data-v="hunts" title="Leviathans & Trench Kraken rallies"><span aria-hidden="true">🐙</span><small>Hunts</small></button>
       <button class="city-btn" data-act="contacts" title="Sonar Contacts: 8h and 24h hunting contracts"><span aria-hidden="true"><img class="cb-ico" src="${uiSprite('act_hunt')}" alt="" draggable="false"></span><small>Contacts</small>${openContacts ? '<i class="dot"></i>' : ''}</button>
       <button class="city-btn" data-act="reports" title="Combat reports"><span aria-hidden="true"><img class="cb-ico" src="${uiSprite('icon_reports')}" alt="" draggable="false"></span><small>Reports</small>${unread ? `<i class="dot">${unread > 9 ? '9+' : unread}</i>` : ''}</button>
