@@ -1,6 +1,6 @@
 import { normalizeSystems } from './systems/state';
 import { isMaterial } from '../data/materials';
-import { modernizeSaveText } from './legacy';
+import { RETIRED_SKU, modernizeSaveText } from './legacy';
 import { normalizeSublevel } from './expstate';
 import { normalizeOps } from './ops/state';
 import { SAVE_VERSION, log, newGame, type GameState, type HeroState } from './state';
@@ -273,8 +273,23 @@ function migrateHeatBuilding(s: GameState): GameState {
   return { ...s, plots, queues: { ...s.queues, build } };
 }
 
+/** Packs that changed id (RETIRED_SKU in legacy.ts): purchase counts, purchase history and open offers follow the new id. */
+function migrateSkus(s: GameState): GameState {
+  const ren = (id: string) => RETIRED_SKU.get(id) ?? id;
+  const offerSku = (id: string) => (id.startsWith('sku:') ? id.slice(4) : '');
+  const counters = s.purchaseCounters ?? {}, purchases = s.purchases ?? [], offers = s.offers ?? [];
+  const stale = Object.keys(counters).some((k) => RETIRED_SKU.has(k)) || purchases.some((p) => RETIRED_SKU.has(p.sku)) || offers.some((o) => RETIRED_SKU.has(offerSku(o.id)));
+  if (!stale) return s;
+  return {
+    ...s,
+    purchaseCounters: Object.fromEntries(Object.entries(counters).map(([k, v]) => [ren(k), v])),
+    purchases: purchases.map((p) => ({ ...p, sku: ren(p.sku) })),
+    offers: offers.map((o) => (RETIRED_SKU.has(offerSku(o.id)) ? { ...o, id: `sku:${ren(offerSku(o.id))}` } : o)),
+  };
+}
+
 function migrate(old: GameState): GameState {
-  const s = migrateCitadel(migrateCharge(migrateWorldLook(migrateSeaMonsters(migrateHeatBuilding(old)))));
+  const s = migrateSkus(migrateCitadel(migrateCharge(migrateWorldLook(migrateSeaMonsters(migrateHeatBuilding(old))))));
   const base = newGame(s.createdAt);
   const fresh = !(s as Partial<GameState>).covenant;
   return migrateVeil(migrateFleet(migrateResearch(migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, veils: { ...base.veils, ...((s as Partial<GameState>).veils ?? {}) }, breach: { ...base.breach, ...((s as Partial<GameState>).breach ?? {}) }, plots: { ...base.plots, ...s.plots }, resources: { ...base.resources, ...s.resources }, research: { ...s.research }, stats: { ...base.stats, ...s.stats } })), fresh));

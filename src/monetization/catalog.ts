@@ -123,11 +123,11 @@ export const CATALOG: Sku[] = [
     price: { kind: 'crystals', amount: 600 }, grants: [{ type: 'goldKeys', amount: 1 }], limit: { count: 5, window: 'daily' } },
 
   // ---- Hydro-Accelerators ----
-  { sku: 'speed_m', name: 'Hydro-Accelerator Cache', category: 'accelerators', badge: 'POPULAR', description: '24 hours of Hydro-Accelerators + 500 Crystals.',
+  { sku: 'accelerator_cache', name: 'Hydro-Accelerator Cache', category: 'accelerators', badge: 'POPULAR', description: '24 hours of Hydro-Accelerators + 500 Crystals.',
     price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'acceleratorMinutes', amount: 1440 }, { type: 'crystals', amount: 500 }] },
-  { sku: 'speed_l', name: 'Hydro-Accelerator Vault', category: 'accelerators', description: '5 days of Hydro-Accelerators + 2,500 Crystals.',
+  { sku: 'accelerator_vault', name: 'Hydro-Accelerator Vault', category: 'accelerators', description: '5 days of Hydro-Accelerators + 2,500 Crystals.',
     price: { kind: 'real', usd: 49.99 }, grants: [{ type: 'acceleratorMinutes', amount: 7200 }, { type: 'crystals', amount: 2500 }] },
-  { sku: 'speed_crystals_60', name: '60-min Hydro-Accelerator', category: 'accelerators', description: 'One hour of universal Hydro-Accelerators.',
+  { sku: 'accelerator_60m', name: '60-min Hydro-Accelerator', category: 'accelerators', description: 'One hour of universal Hydro-Accelerators.',
     price: { kind: 'crystals', amount: 180 }, grants: [{ type: 'acceleratorMinutes', amount: 60 }] },
   { sku: 'stamina_crystals', name: 'Charge Flask', category: 'accelerators', description: '+60 Searchlight Charge.',
     price: { kind: 'crystals', amount: 100 }, grants: [{ type: 'stamina', amount: 60 }], limit: { count: 5, window: 'daily' } },

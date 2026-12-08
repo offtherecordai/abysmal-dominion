@@ -67,3 +67,12 @@ export function modernizeSaveText(text: string): string {
   for (const [rx, rep] of RULES) t = t.replace(rx, rep);
   return t;
 }
+
+/**
+ * Packs whose id changed before any app store carried them. A store product id is permanent once created, so every
+ * pack's id is now exactly the product id the stores sell it under. Saves and older game builds may still use the
+ * old id; save.ts and storeids.ts read it through this map.
+ */
+export const RETIRED_SKU: ReadonlyMap<string, string> = new Map([
+  ['speed_m', 'accelerator_cache'], ['speed_l', 'accelerator_vault'], ['speed_crystals_60', 'accelerator_60m'],
+]);

@@ -6,7 +6,8 @@ import { DELETE_CONFIRM, handlePactCreate, handlePactJoin, handlePacts, handleDe
 import { CATALOG } from '../src/monetization/catalog';
 import { PRICE_LADDER } from '../src/monetization/offers';
 import { STORE_PRODUCT_IDS, currentSkuRef, offerTierId, storeProductId } from '../src/monetization/storeids';
-import { rot13 } from '../src/core/legacy';
+import { BANNED, BANNED_WORDS } from './banned';
+import { deserialize, serialize } from '../src/core/save';
 import { newGame } from '../src/core/state';
 import { planPaid } from '../src/monetization/store';
 import { FakeNakama, ctxFor } from './fakeNakama';
@@ -87,23 +88,41 @@ describe('store product ids', () => {
     expect(storeProductId({ id: 'first_topup', usd: 0.99 })).toBe('first_topup');
   });
 
-  it('keep renamed packs on the product id the stores already carry, and accept their old refs', () => {
-    expect(storeProductId({ id: 'crystals_100', usd: 0.99 })).toBe(rot13('trzf_100'));
-    expect(storeProductId({ id: 'signatures_isolde', usd: 19.99 })).toBe(rot13('funeqf_vfbyqr'));
-    expect(currentSkuRef(rot13('trzf_1200'))).toBe('crystals_1200');
-    expect(currentSkuRef('crystals_1200')).toBe('crystals_1200');
+  it('sell every pack under its own id, and no product id carries a retired word', () => {
+    expect(storeProductId({ id: 'crystals_100', usd: 0.99 })).toBe('crystals_100');
+    expect(storeProductId({ id: 'signatures_isolde', usd: 19.99 })).toBe('signatures_isolde');
+    expect(storeProductId({ id: 'prestige_sovereign', usd: 99.99 })).toBe('prestige_sovereign');
+    for (const id of STORE_PRODUCT_IDS) {
+      for (const form of [id, id.replace(/_/g, ' '), id.replace(/_/g, '-'), id.replace(/_/g, '')]) {
+        for (const w of BANNED) expect(form, id).not.toContain(w);
+        for (const rx of BANNED_WORDS) expect(form, id).not.toMatch(rx);
+      }
+      expect(id).not.toMatch(/speed/);
+    }
+  });
+
+  it('accept a pack\'s old id from an older build or save', () => {
+    expect(currentSkuRef('speed_m')).toBe('accelerator_cache');
+    expect(currentSkuRef('accelerator_vault')).toBe('accelerator_vault');
     const s = newGame(Date.UTC(2026, 0, 5));
-    const plan = planPaid(s, `sku:${rot13('trzf_6500')}`);
-    expect('fail' in plan ? plan.fail : plan.id).toBe('crystals_6500');
+    const plan = planPaid(s, 'sku:speed_l');
+    expect('fail' in plan ? plan.fail : plan.id).toBe('accelerator_vault');
+    s.purchaseCounters = { speed_m: { count: 2, windowStart: 5 }, first_topup: { count: 1, windowStart: 1 } };
+    s.purchases = [{ sku: 'speed_l', at: 9, receiptId: 'r1', provider: 'apple', usd: 49.99 }];
+    s.offers = [{ id: 'sku:speed_m', trigger: 'long_timer', title: 'Cache', subtitle: '', usd: 9.99, grants: [], valuePct: 0, createdAt: 1, expiresAt: Date.UTC(2027, 0, 1), purchased: false }];
+    const back = deserialize(serialize(s))!;
+    expect(back.purchaseCounters).toEqual({ accelerator_cache: { count: 2, windowStart: 5 }, first_topup: { count: 1, windowStart: 1 } });
+    expect(back.purchases[0].sku).toBe('accelerator_vault');
+    expect(back.offers[0].id).toBe('sku:accelerator_cache');
   });
 
   it('match the checklist the store consoles are filled from', () => {
     const doc = readFileSync(new URL('../docs/store-products-checklist.md', import.meta.url), 'utf8');
-    const listed = [...doc.matchAll(/^\| `([a-z0-9_]+)`(?: ★)? \|/gm)].map((m) => m[1]);
+    const listed = [...doc.matchAll(/^\| `([a-z0-9_]+)` \|/gm)].map((m) => m[1]);
     const inGame = [...CATALOG.filter((s) => s.price.kind === 'real').map((s) => s.sku), ...PRICE_LADDER.map(offerTierId)];
     expect([...listed].sort()).toEqual([...inGame].sort());
     for (const s of CATALOG.filter((k) => k.price.kind === 'real')) {
-      expect(doc).toMatch(new RegExp(`\\| \`${s.sku}\`(?: ★)? \\| ${s.price.kind === 'real' ? s.price.usd.toFixed(2) : ''} \\|`));
+      expect(doc).toMatch(new RegExp(`\\| \`${s.sku}\` \\| ${s.price.kind === 'real' ? s.price.usd.toFixed(2) : ''} \\|`));
     }
   });
 });

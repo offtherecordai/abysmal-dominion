@@ -3,9 +3,8 @@
 Create these once in **App Store Connect** (In-App Purchases) and **Google Play Console** (Monetize → Products → In-app products).
 The **Product ID must match exactly**: the game server checks each receipt against these IDs.
 
-**Eight packs marked ★ keep the product ID they were first listed under** (stores never let a product ID be renamed
-or reused), so their store ID differs from the in-game name shown below. Run `npm run store:ids` to print the exact
-ID of every product the stores must carry, and use that output when you create or check them in the consoles.
+Every pack sells under its own in-game id, and none of the ids uses a retired word. `npm run store:ids` prints
+the full list of 34, one per line, ready to copy into the consoles.
 
 Create every product below as:
 
@@ -30,20 +29,20 @@ The game tracks its own purchase limits (one per lifetime, per week and so on), 
 | `relic_pass` | 19.99 | Season Relic Pass | 1 per season |
 | `gold_keys_5` | 9.99 | Gold Relic Key ×5 | — (random rewards) |
 | `gold_keys_30` | 49.99 | Gold Relic Key ×30 | — (random rewards) |
-| `signatures_isolde` ★ | 19.99 | Caspian Bio-Signature Chest | 2 per week |
-| `speed_m` | 9.99 | Hydro-Accelerator Cache | — |
-| `speed_l` | 49.99 | Hydro-Accelerator Vault | — |
+| `signatures_isolde` | 19.99 | Caspian Bio-Signature Chest | 2 per week |
+| `accelerator_cache` | 9.99 | Hydro-Accelerator Cache | — |
+| `accelerator_vault` | 49.99 | Hydro-Accelerator Vault | — |
 | `veil_7d` | 9.99 | Weekly Fortress Pack | 2 per week |
 | `veil_30d` | 29.99 | Monthly Sovereign Pack | 1 per week |
 | `battery_cells` | 1.99 | Abyssal Power Cells | — |
 | `battery_reactor` | 4.99 | Trench Reactor Core | — |
-| `crystals_100` ★ | 0.99 | Pouch of Crystals | — |
-| `crystals_1200` ★ | 9.99 | Chest of Crystals | — |
-| `crystals_6500` ★ | 49.99 | Hoard of Crystals | — |
-| `crystals_14000` ★ | 99.99 | Sovereign Treasury | — |
-| `prestige_daily_pack` ★ | 0.99 | Prestige Daily Pack | 1 per day |
-| `prestige_weekly_pack` ★ | 4.99 | Prestige Weekly Armory | 1 per week |
-| `prestige_sovereign` ★ | 99.99 | Sovereign Coffer | 1 per week (random rewards) |
+| `crystals_100` | 0.99 | Pouch of Crystals | — |
+| `crystals_1200` | 9.99 | Chest of Crystals | — |
+| `crystals_6500` | 49.99 | Hoard of Crystals | — |
+| `crystals_14000` | 99.99 | Sovereign Treasury | — |
+| `prestige_daily_pack` | 0.99 | Prestige Daily Pack | 1 per day |
+| `prestige_weekly_pack` | 4.99 | Prestige Weekly Armory | 1 per week |
+| `prestige_sovereign` | 99.99 | Sovereign Coffer | 1 per week (random rewards) |
 | `skin_leviathan` | 9.99 | Leviathan Bone Dome | 1 lifetime |
 | `skin_ember` | 14.99 | Abyssal Ember Dome | 1 lifetime |
 | `cosmetic_tidecaller` | 4.99 | Tidecaller Pack | 1 lifetime (looks only: dome skin and profile frame) |
