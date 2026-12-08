@@ -2028,6 +2028,9 @@ const IMG_FALLBACK = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http:
 document.addEventListener('error', (e) => {
   const img = e.target as HTMLImageElement;
   if (img?.tagName !== 'IMG' || img.dataset.fallback) return;
+  // Sprites walk their own chain (.webp, then a dropped-in .png, then hidden: installSpriteFallback in ui/html.ts,
+  // which runs first); swapping in the placeholder here would cut that chain short.
+  if (img.dataset.fbTried !== undefined) return;
   img.dataset.fallback = '1';
   // A missing sharp seabed tile just leaves the low-detail seabed under it showing.
   if (/\/terrain\//.test(img.src)) { img.style.visibility = 'hidden'; return; }

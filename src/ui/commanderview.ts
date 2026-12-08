@@ -1,6 +1,7 @@
 /**
- * The Commander screen (tap the Power badge): the exosuit with its six Pressure Rig pieces as equipment slots
- * left and right, Power and Covenant, and along the bottom Skins, Fleet, Leaderboards and Settings.
+ * The Commander screen (tap the Power badge): the Pressure Rig bay with the exosuit and its six pieces as slot
+ * cards left and right (a card opens that piece on the Pressure Rig screen; the suit opens the crest), Power and
+ * Covenant, and along the bottom Skins, Fleet, Leaderboards and Settings.
  */
 import * as A from '../core/actions';
 import * as C from '../core/covenant';
@@ -8,8 +9,6 @@ import { fmtNum } from '../core/format';
 import { tilePos, toCoord, placeName } from '../core/mapgeo';
 import { domeName, equippedBadge, equippedSkin } from '../core/profile';
 import type { GameState } from '../core/state';
-import * as Rg from '../core/systems/pressureRig';
-import { RIG_SLOTS, type RigSlot } from '../core/systems/state';
 import { homeTile } from '../core/world';
 import { TROOPS, TROOP_CLASSES, squadSize } from '../data/troops';
 import { TROOP_ART } from './art';
@@ -17,7 +16,7 @@ import { subTabs } from './compact';
 import { esc, sprite } from './html';
 import { settingsBody } from './modals';
 import { frameCards, nameFields, nameplateHtml, ownerButton, profileChips, skinCards } from './profile';
-import { MARK_COLOR, ROMAN, SUIT_SHELL } from './rig';
+import { rigBay } from './rig';
 import type { UiState } from './types';
 
 export type CmdTab = 'skins' | 'fleet' | 'boards' | 'settings';
@@ -33,16 +32,11 @@ function fleetTab(s: GameState): string {
 /** `boards` draws the Leaderboards (they live in the lazily loaded screens module, which also holds this one). */
 export function commanderView(s: GameState, ui: UiState, boards: () => string, canInstall = false): string {
   const tab: CmdTab = ui.cmdTab ?? 'skins';
-  const r = Rg.rig(s);
-  const slot = (k: RigSlot) => { const p = r.pieces[k], name = Rg.RIG[k].name;
-    return `<button class="cm-slot${p.mark ? '' : ' off'}" style="--mc:${MARK_COLOR[p.mark]}" data-act="cmdrig" data-v="${k}" aria-label="${esc(name)}"><b>${p.mark ? ROMAN[p.mark] : '+'}</b><small>${esc(name.split(' ').pop()!)}</small>${p.mark ? `<i>Lv ${p.lv}</i>` : ''}</button>`; };
   const mine = ui.net?.covenants?.mine;
   const cov = mine ? `[${mine.tag}] ${mine.name}` : !ui.net && C.inCovenant(s) ? `[${s.covenant.tag}] ${s.covenant.name}` : '—';
   const hp = tilePos(homeTile(s.world)), hc = toCoord(hp.x, hp.y), chips = profileChips(s);
-  const top = `<section class="cm-top"><div class="cm-col">${RIG_SLOTS.slice(0, 3).map(slot).join('')}</div>
-      <div class="cm-mid"><button class="cm-fig" data-act="profcrest" aria-label="Commander"><svg viewBox="0 0 240 300" aria-hidden="true">${SUIT_SHELL}</svg></button>
-        <b class="cm-name">${esc(s.commander)}</b>${nameplateHtml(s, 'pf-plate')}<small>(${hc.X}, ${hc.Y}) ${esc(placeName(hp.x, hp.y))}</small></div>
-      <div class="cm-col">${RIG_SLOTS.slice(3).map(slot).join('')}</div></section>
+  const top = `<section class="cm-top">${rigBay(s, { sel: null, act: 'cmdrig', fig: 'profcrest' })}
+      <div class="cm-mid"><b class="cm-name">${esc(s.commander)}</b>${nameplateHtml(s, 'pf-plate')}<small>(${hc.X}, ${hc.Y}) ${esc(placeName(hp.x, hp.y))}</small></div></section>
     <div class="cm-stats"><span><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span><button data-act="tab" data-v="covenant"><small>Covenant</small><b>${esc(cov)}</b></button></div>
     ${chips ? `<div class="pf-chips">${chips}</div>` : ''}${ownerButton(s)}`;
   const body = tab === 'fleet' ? fleetTab(s) : tab === 'boards' ? boards()
