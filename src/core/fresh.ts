@@ -50,7 +50,7 @@ export interface TerritoryState {
   pins: TacticalPin[];
   lure: { charge: number; hunt: AbyssalHunt | null; fed: { day: number; count: number } };
   contrib: { day: number; count: number };
-  /** Quartermaster Vault: Honor spent, and today's purchases by item. */ merit: { spent: number; day: number; bought: Record<string, number> };
+  /** Covenant Shop: Honor spent, and today's purchases by item. */ merit: { spent: number; day: number; bought: Record<string, number> };
   serial: number;
 }
 export const newTerritory = (covId: string | null = null, now = 0): TerritoryState => ({

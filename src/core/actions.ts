@@ -228,7 +228,7 @@ export function useAccelerator(s: GameState, qid: string, minutes: number): Acti
   const q = findQueue(s, qid);
   if (!q) return fail('Queue not found');
   const use = Math.min(minutes, s.acceleratorMinutes, Math.ceil((q.endAt - s.now) / 60000));
-  if (use <= 0) return fail('No Hydro-Accelerators — get more in the Store');
+  if (use <= 0) return fail('No Hydro-Accelerators — get more in the Shop');
   s.acceleratorMinutes -= use; q.endAt -= use * 60000;
   return OK;
 }

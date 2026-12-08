@@ -1,4 +1,5 @@
 /** Screens reached from the dock or the Dominion, loaded on first use (ui/lazy.ts): Quests, Events, Sub-Level Push, Heroes, Covenant and Raids. */
+import { QUICK_RATIO } from '../data/sublevel';
 import { linkCoords } from './coords';
 import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SERVER_EVENTS, type EventId, type QuestGoal } from '../data/content';
 import * as Cu from '../core/catchup';
@@ -24,7 +25,9 @@ import { DAY, dayIndex, type GameState } from '../core/state';
 import { crownIcon } from './icons';
 import { heroesScreen } from './heroui';
 import { marchComposer } from './command';
-import { covenantScreen, joinScreen } from './expcov';
+import { covFoundForm, covInvites, covRows, covenantHub, covenantRallies } from './expcov';
+import { covGifts, giftsReady } from '../core/covgifts';
+import { COVENANTS, FOUND_COST_CRYSTALS } from '../data/covenant';
 import { sublevelScreen } from './sublevel';
 import * as Ar from '../core/ops/crucible';
 import * as V from '../core/pvp';
@@ -256,6 +259,7 @@ export function infoModal(s: GameState, key: string): string {
   else if (key === 'citadel') { title = BATTLE_NAME; body = p('A monthly, server-wide battle. Covenants rally, attack and defend the Citadel at the centre of the Trench Map.', 'The Covenant that holds it longest wins, and its leader is crowned Lord Abyss.'); }
   else if (key === 'bounties') { title = 'Sonar Contacts'; body = p('Each contact can be hunted once per rotation. 8h contacts rotate every 8 hours, 24h contacts once a day.', 'Hunting costs Searchlight Charge. Contacts score for the Trench Kill Event.'); }
   else if (key === 'storm') { title = 'Abyssal Pressure Storm'; body = p('Week A Saturdays (UTC). Your whole Covenant defends together against 20 waves, one every 2 minutes.', 'The Commander or an officer can lock in the start time inside the storm window once; otherwise it starts at 20:00 UTC.', 'Waves 10 and 20 are Elite Boss Waves: they strike the three strongest Domes and storm the Abyssal Bastion.', 'After two breaches, later waves pass your Dome by. Keep reinforcing teammates with Sentinel or Rally Submarines: each wave they guard earns double points.', 'Heat counts: a Dome whose heat covers its demand fights at +10%, a cold one at 85%.', 'Personal and Covenant milestones pay Core Fuel Cells, Crystals and Hydro-Accelerators.'); }
+  else if (key === 'depths') { title = 'Depth Strata'; body = p('Each hero leads an escort of its own class from your Drydock. Hullguards beat Spearheads, Spearheads beat Divers, Divers beat Hullguards; Goliaths break guards and Leviathans.', 'A squad of three or more heroes fights at full strength.', 'Fights cost nothing and no subs are lost: retry as often as you like. A cleared stage can be replayed for free, without rewards.', `Quick Battle (⏭) opens once your squad has ${Math.round(QUICK_RATIO * 100)}% of the recommended power.`); }
   else if (key === 'crucible') { title = 'Abyssal Crucible'; body = p('Ranked 5v5 hero duels against other commanders\' defense squads.', 'Wins raise your rating and tier; a few challenges refresh every day.'); }
   else if (key.startsWith('ev:')) { const d = SERVER_EVENTS.find((e) => `ev:${e.id}` === key); if (d) { title = d.name; body = p(esc(d.blurb), `<b>Scoring:</b> ${esc(d.scoring)}`, 'Claim each tier while the event is live.'); } }
   return `<div class="info-sheet"><h2>${title}</h2>${body}<button class="btn" data-act="closemodal">OK</button></div>`;
@@ -264,6 +268,10 @@ export function infoModal(s: GameState, key: string): string {
 // ---------------- Sub-Level Push ----------------
 export function sublevelView(s: GameState, ui: UiState): string { return sublevelScreen(s, ui, 'base'); }
 export { squadModal, rewardModal } from './sublevel';
+export { backpackView, packModal } from './backpack';
+import { commanderView as commanderScreen } from './commanderview';
+/** The Commander screen, with the Leaderboards drawn by this module. */
+export const commanderView = (s: GameState, ui: UiState, canInstall: boolean) => commanderScreen(s, ui, () => rankingsTab(s, ui), canInstall);
 
 function reportCard(s: GameState) {
   const r = s.reports?.[0];
@@ -281,10 +289,11 @@ export function heroesView(s: GameState, ui: UiState): string {
 export const beaconModal = (s: GameState, ui: UiState) => relayModal(s, ui);
 
 // ---------------- Covenant & leaderboards ----------------
-export type CovNetTab = 'mine' | 'chat' | 'rankings' | 'crucible';
+export type CovTop = 'mine' | 'chat' | 'war' | 'gifts';
+export type CovSolo = 'create' | 'join' | 'invites';
 
 /** Rankings: pinned board pills, then dense rows (#, name, tag, value); your rank stays visible. */
-function rankingsTab(s: GameState, ui: UiState): string {
+export function rankingsTab(s: GameState, ui: UiState): string {
   const you = { power: A.totalPower(s), magmacore: E.magmaCoreLevel(s), crucible: s.crucible.rating };
   const fmtV = (v: number) => (ui.board === 'magmacore' ? `Lv ${v}` : fmtNum(v));
   const pills = `<div class="rk-pills">${(['power', 'magmacore', 'crucible'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'on' : ''}">${b === 'power' ? 'Global Power' : b === 'magmacore' ? 'Magma Core' : 'Crucible'}</button>`).join('')}</div>`;
@@ -309,26 +318,49 @@ function crucibleTab(s: GameState): string {
     ${last ? `<div class="sect-h">LAST BATTLE</div>${last}<button class="btn sm ghost" data-act="reports">ALL REPORTS</button>` : ''}`;
 }
 
-export function covenantView(s: GameState, ui: UiState): string {
-  if (!ui.net) {
-    // Offline: the Covenant hub keeps its own tabs; Rankings and Crucible use the compact versions.
-    if (C.inCovenant(s)) return covenantScreen(s, ui, `<div class="cp-inline">${rankingsTab(s, ui)}</div>`, `<div class="cp-inline">${crucibleTab(s)}</div>`);
-    const t = ui.covNetTab === 'rankings' || ui.covNetTab === 'crucible' ? ui.covNetTab : 'mine';
-    const body = t === 'rankings' ? rankingsTab(s, ui) : t === 'crucible' ? crucibleTab(s) : `<div class="cp-inline">${joinScreen(s, ui)}</div>`;
-    return tabPane('Covenant', subTabs('cvntab', t, [['mine', 'My Covenant'], ['rankings', 'Rankings'], ['crucible', 'Crucible', Ar.payoutReady(s)]]), body, {});
-  }
-  const t: CovNetTab = ui.covNetTab ?? 'mine';
-  const net = ui.net, mine = net.covenants?.mine;
-  let body = '', footer = '';
-  if (t === 'chat') body = chatTab(s, ui);
-  else if (t === 'rankings') body = rankingsTab(s, ui);
-  else if (t === 'crucible') body = crucibleTab(s);
-  else { body = myCovenantTab(s, ui); if (mine) footer = `<button class="btn glow" data-act="gosys" data-v="surge">BENTHIC SURGE</button><button class="btn ghost" data-act="netcovleave">LEAVE</button>`; }
-  return tabPane('Covenant', subTabs('cvntab', t, [['mine', 'My Covenant'], ['chat', 'Chat'], ['rankings', 'Rankings'], ['crucible', 'Crucible', Ar.payoutReady(s)]]), body, { footer, fill: t === 'chat', cls: footer ? 'two-btn' : '' });
+/** Today's three Covenant gifts: one row each with its progress, the reward icons and CLAIM. */
+function giftsTab(s: GameState): string {
+  const gs = covGifts(s);
+  if (!gs.length) return '<div class="shop-empty"><b>Gifts open once your Covenant is on the board</b></div>';
+  return `<div class="sect-h">TODAY · FREE FOR EVERY MEMBER</div><div class="crows">${gs.map((g) => tierRow(`${esc(g.name)} <small>${g.have}/${g.need}</small>`, (g.have / g.need) * 100, g.grants, g.claimed ? 'claimed' : g.ready ? 'ready' : 'locked', 'covgift', `data-v="${g.id}"`)).join('')}</div>`;
 }
 
-/** Server mode: your Covenant's header and roster, or the open list to join and the found form. */
-function myCovenantTab(s: GameState, ui: UiState): string {
+export function covenantView(s: GameState, ui: UiState): string {
+  const net = ui.net, a = net?.covenants ?? null, mine = a?.mine;
+  const pills = (act: string, cur: string, items: [string, string][]) => `<nav class="rk-pills">${items.map(([k, n]) => `<button data-act="${act}" data-v="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</nav>`;
+  if (net ? !mine : !C.inCovenant(s)) {
+    // Sailing alone: found one, join an open one, or answer an invitation.
+    const t: CovSolo = ui.covSolo ?? 'join';
+    const netRows = (cta: string) => (a?.open ?? []).map((g) => `<div class="crow open"><span class="cv-tag sm">${esc(g.tag)}</span><b class="cr-t">${esc(g.name)}</b>${stat(PPL, `${g.members}/${g.max}`, 'cr-n')}<button class="btn sm glow cr-btn" data-act="netcovjoin" data-v="${g.id}">${cta}</button></div>`).join('');
+    let body = '';
+    if (net && !a) body = '<p class="meta">…</p>';
+    else if (t === 'create') body = net ? covFoundForm(ui, 'netcovcreate', 500, s.crystals) : covFoundForm(ui, 'covfound', FOUND_COST_CRYSTALS, s.crystals);
+    else if (t === 'join') body = `<div class="crows">${(net ? netRows('JOIN') : covRows(COVENANTS)) || '<p class="meta">—</p>'}</div>`;
+    else {
+      const inv = ui.covInv ?? 'invite';
+      const invited = net ? '' : covRows(covInvites(), 'ACCEPT');
+      body = `${pills('covinv', inv, [['invite', 'Invite'], ['apply', 'Apply']])}${inv === 'invite'
+        ? (invited ? `<div class="crows">${invited}</div>` : '<div class="shop-empty"><b>No invitations yet</b><button class="btn glow" data-act="covsolo" data-v="join">JOIN A COVENANT</button></div>')
+        : '<div class="shop-empty"><b>No applications waiting</b><button class="btn glow" data-act="covsolo" data-v="join">JOIN A COVENANT</button></div>'}`;
+    }
+    return tabPane('Covenant', subTabs('covsolo', t, [['create', 'Create'], ['join', 'Join'], ['invites', 'Invites']]), body, {});
+  }
+  const t: CovTop = ui.covTop ?? 'mine';
+  let body = '', footer = '';
+  if (t === 'chat') body = net ? chatTab(s, ui) : '<div class="shop-empty"><b>Chat opens in online play</b></div>';
+  else if (t === 'gifts') body = giftsTab(s);
+  else if (t === 'war') {
+    const w = net ? 'crucible' : ui.covWar ?? 'rallies';
+    body = `${net ? '' : pills('covwar', w, [['rallies', 'Rallies'], ['crucible', 'Crucible']])}${w === 'rallies' ? `<div class="cp-inline">${covenantRallies(s, ui)}</div>` : crucibleTab(s)}`;
+    footer = `<button class="btn glow" data-act="gosys" data-v="surge">BENTHIC SURGE</button>`;
+  }
+  else if (net) { body = myCovenantTab(s, ui); footer = `<button class="btn ghost" data-act="netcovleave">LEAVE</button>`; }
+  else body = covenantHub(s, ui);
+  return tabPane('Covenant', subTabs('covtop', t, [['mine', 'My Covenant'], ['chat', 'Chat'], ['war', 'War / Crucible', Ar.payoutReady(s)], ['gifts', 'Gifts', giftsReady(s) > 0]]), body, { footer, fill: t === 'chat' && !!net, cls: 'covenant' });
+}
+
+/** Server mode: your Covenant's header and roster. */
+function myCovenantTab(_s: GameState, ui: UiState): string {
   const a = ui.net!.covenants;
   if (!a) return '<p class="meta">…</p>';
   if (a.mine) {
@@ -337,9 +369,7 @@ function myCovenantTab(s: GameState, ui: UiState): string {
     return `<div class="cv-ban"><span class="cv-tag">${esc(m.tag)}</span><b class="grow">${esc(m.name.toUpperCase())}</b>${stat(PPL, `${m.members}/${m.max}`, 'cv-count')}</div>
       <div class="mem-list">${roster.map((r) => `<div class="mem${r.you ? ' you' : ''}"><span class="mem-r">${r.role === 'leader' ? crownIcon : r.role === 'officer' ? '★' : '•'}</span><b class="grow">${esc(r.name)}</b>${stat(LVL, String(r.magmacore), 'mem-c')}${stat(POW, fmtNum(r.power), 'mem-p')}</div>`).join('')}</div>`;
   }
-  return `<div class="sect-h">JOIN</div><div class="crows">${a.open.map((g) => `<div class="crow open"><span class="cv-tag sm">${esc(g.tag)}</span><b class="cr-t">${esc(g.name)}</b>${stat(PPL, `${g.members}/${g.max}`, 'cr-n')}<button class="btn sm glow cr-btn" data-act="netcovjoin" data-v="${g.id}">JOIN</button></div>`).join('') || '<p class="meta">—</p>'}</div>
-    <div class="sect-h">FOUND · 500 <i class="cry" aria-hidden="true"></i></div>
-    <div class="row-flex"><input class="txt grow" data-input="f-covname" maxlength="24" placeholder="Name" value="${esc(ui.forms.covName)}"><input class="txt" style="width:72px" data-input="f-covtag" maxlength="4" placeholder="TAG" value="${esc(ui.forms.covTag)}"><button class="btn sm" data-act="netcovcreate" ${s.crystals < 500 ? 'disabled' : ''}>FOUND</button></div>`;
+  return '';
 }
 
 /** Server mode: the chat feed fills the screen, with channel pills on top and the input pinned at the bottom. */

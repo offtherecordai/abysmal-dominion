@@ -33,6 +33,7 @@ import * as I from './intel';
 import { convertBlanks, enhanceGear, equipGear, isRecruited, levelUp, masterGear, promote, recruitHero, relayScan, skillUp, unequipGear, type ScanResult } from './heroes';
 import * as C from './covenant';
 import { claimGift } from './covgifts';
+import { STOCK_SLOTS, buyStock, refreshStock } from './dailystock';
 import * as Te from './territory';
 import * as Sn from './sonar';
 import * as Dd from './drydock';
@@ -260,7 +261,7 @@ export const COMMANDS: Record<string, Handler> = {
   covjoin: (s, a) => { const r = C.joinCovenant(s, str(a, 0)); Te.syncTerritory(s); return res(r); },
   covfound: (s, a) => { const r = C.foundCovenant(s, str(a, 0), str(a, 1)); Te.syncTerritory(s); return res(r); },
   covleave: (s) => { const r = C.leaveCovenant(s); Te.syncTerritory(s); return res(r); },
-  // Covenant territory (core/territory.ts): structures, reserves, Accords, Tactical Pins, the Lure and its Hunt, the Quartermaster Vault.
+  // Covenant territory (core/territory.ts): structures, reserves, Accords, Tactical Pins, the Lure and its Hunt, the Covenant Shop.
   tbuild: (s, a) => res(Te.buildStructure(s, oneOf(a, 0, ['bastion', 'pylon', 'lure'] as const), int(a, 1, 0, 299), int(a, 2, 0, 299))),
   tdismantle: (s, a) => res(Te.dismantle(s, str(a, 0))),
   tcontrib: (s, a) => res(Te.contribute(s, oneOf(a, 0, ['alloy', 'isotope'] as const))),
@@ -282,10 +283,18 @@ export const COMMANDS: Record<string, Handler> = {
   assistall: (s) => { const r = C.assistAll(s, A.totalPower(s)); return r.ok ? ok(`${r.helped}:${Math.round((r.shavedMs ?? 0) / 1000)}`) : no(r.reason); },
   donate: (s, a) => res(C.donate(s, str(a, 0), str(a, 1))),
   covgift: (s, a) => res(claimGift(s, str(a, 0))),
+  stockbuy: (s, a) => res(buyStock(s, int(a, 0, 0, STOCK_SLOTS - 1))),
+  stockrefresh: (s) => res(refreshStock(s)),
   rallyjoin: (s, a) => res(C.joinRally(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
   rallycancel: (s, a) => res(C.cancelRally(s, str(a, 0))),
   searchlight: (s, a) => res(A.useSearchlight(s, oneOf(a, 0, ['scan', 'sweep'] as const))),
-  usebattery: (s, a) => res(A.useBattery(s, a[0] === undefined ? 'pack' : oneOf(a, 0, ['cell', 'pack'] as const))),
+  // Use one battery, or (from the Backpack) several of a kind in one go.
+  usebattery: (s, a) => {
+    const kind = a[0] === undefined ? 'pack' : oneOf(a, 0, ['cell', 'pack'] as const), n = a[1] === undefined ? 1 : int(a, 1, 1, 999);
+    let r = A.useBattery(s, kind);
+    for (let i = 1; i < n && r.ok; i++) { const more = A.useBattery(s, kind); if (!more.ok) break; r = more; }
+    return res(r);
+  },
   crystalrefill: (s) => res(A.crystalRefill(s)),
   inteldispatch: (s, a) => res(I.dispatchIntel(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
   intelclaim: (s, a) => res(I.claimIntel(s, str(a, 0))),

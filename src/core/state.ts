@@ -239,6 +239,8 @@ export interface GameState {
   storm?: StormState;
   /** The offline Covenant (server mode keeps the real one in `pact`). */
   covenant: CovenantState;
+  /** The Quartermaster's shelf for the day: redraws used and the slots already bought (core/dailystock.ts). */
+  stock?: { day: number; rolls: number; bought: number[] };
   /** Covenant territory on the Trench Map: Bastion, Sonar Pylons, Leviathan Lure, Accords and Tactical Pins (core/territory.ts). */
   territory: TerritoryState;
   /** Perimeter Sonar: Covenant Tether Support called against hostile locks (core/sonar.ts). */

@@ -30,7 +30,7 @@ import { activeMotd } from '../platform/liveops';
 import { RES_ART, esc, sprite, uiSprite, withItemIcons } from './html';
 import * as Wd from '../core/warden';
 import { refits } from '../core/drydock';
-import { DOCK_TABS, dot, queueBox } from './common';
+import { DOCK_ROW, dot, queueBox } from './common';
 import type { Tab, UiState } from './types';
 
 // ---------------- Chrome: locked mobile viewport ----------------
@@ -42,6 +42,7 @@ const DOCK_ICON: Record<string, string> = {
   quests: '<path d="M7 3h10v18H7z"/><path d="M10 8h4M10 12h4M10 16h2"/><path d="M4 6l1.5 1.5L8 5"/>',
   covenant: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
   events: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  store: '<path d="M4 9h16l-1.2 11H5.2z"/><path d="M8.5 9V7.5a3.5 3.5 0 0 1 7 0V9"/><path d="M9 13.5a3 3 0 0 0 6 0"/>',
 };
 /** One short word per dock button: the Trench Map and the Sub-Level Push have their own dock labels so nothing is cut off. */
 const dockLabel = (tab: Tab) => (tab === 'map' || tab === 'sublevel' ? t(`dock.${tab}`) : t(`tab.${tab}` as Parameters<typeof t>[0]).split(/\s(?:&|y|e|und)\s/)[0]);
@@ -55,13 +56,12 @@ export function hudTop(s: GameState, ui: UiState): string {
   const prot = G.veiled(s);
   const net = ui.net ? ` net-${ui.net.status}` : '';
   return `<header class="hud-top">
-    <button class="hp-power" data-act="profile" title="Commander Profile · Total power · Prestige ${prestigeLevel(s.prestigePoints)}${prot ? ' · Ghost Veil active' : ''}">
+    <button class="hp-power${net}" data-act="profile" title="Commander · Total power · Prestige ${prestigeLevel(s.prestigePoints)}${prot ? ' · Ghost Veil active' : ''}">
       <span class="hp-ava"><span class="hp-core" style="${artThumb('p_magmacore')}" aria-hidden="true"></span><i>P${prestigeLevel(s.prestigePoints)}</i>${prot ? `<em class="hp-veil" aria-label="Ghost Veil active">${veilIcon()}</em>` : ''}${youAreLordAbyss(s) ? `<u class="hp-crown" title="Lord Abyss">${crownIcon}</u>` : ''}</span>
       <span class="hp-num"><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span></button>
     <button class="hr cry-hr" data-act="tip" data-v="Crystals: ${fmtNum(s.crystals)} · the premium currency, earned from quests, chests and events" title="Crystals: ${fmtNum(s.crystals)}"><i class="cry-res"></i><b>${fmtCompact(s.crystals)}</b></button>
     ${res}
     <button class="hr charge-hr" data-act="batteryprompt" title="Searchlight Charge: +1 every 5 minutes. Tap to recharge."><i class="ch-ico" aria-hidden="true"></i><b data-charge>${Math.floor(s.charge)}</b><small>/${E.chargeCap(s)}</small></button>
-    <button class="hud-gear${net}" data-act="settings" title="Settings${ui.net ? ` · server ${ui.net.status}` : ''}" aria-label="Settings">⚙\uFE0E</button>
   </header>`;
 }
 
@@ -168,8 +168,16 @@ export function questPill(s: GameState, ui: UiState, bar = false): string {
 
 export function bottomDock(s: GameState, ui: UiState, b: Record<string, number>): string {
   const tut = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.tab : undefined;
-  return `<nav class="dock">${DOCK_TABS.map((tb) => `<button data-act="tab" data-v="${tb}" class="${ui.tab === tb ? 'active' : ''}${tut === tb && ui.tab !== tb ? ' tut-target' : ''}">
-    <svg viewBox="0 0 24 24" aria-hidden="true">${DOCK_ICON[tb]}</svg><span>${esc(dockLabel(tb))}</span>${dot(b[tb] ?? 0)}</button>`).join('')}</nav>`;
+  // The place button shows where a tap goes: the Trench from the Dominion, the Dominion from the Trench, and from any
+  // tab the place the commander was last in. The tutorial's next place always wins.
+  const here = ui.tab === 'base' || ui.tab === 'map' ? ui.tab : null;
+  const want = tut === 'base' || tut === 'map' ? tut : null;
+  const to: Tab = want && want !== ui.tab ? want : here ? (here === 'base' ? 'map' : 'base') : ui.place ?? 'base';
+  const placeDot = here ? b[to] ?? 0 : (b.base ?? 0) + (b.map ?? 0);
+  return `<nav class="dock">${DOCK_ROW.map((tb) => `<button data-act="tab" data-v="${tb}" class="${ui.tab === tb ? 'active' : ''}${tut === tb && ui.tab !== tb ? ' tut-target' : ''}">
+    <svg viewBox="0 0 24 24" aria-hidden="true">${DOCK_ICON[tb]}</svg><span>${esc(dockLabel(tb))}</span>${dot(b[tb] ?? 0)}</button>`).join('')}
+    <button data-act="tab" data-v="${to}" class="dock-place to-${to}${want === to ? ' tut-target' : ''}" aria-label="${esc(t(to === 'map' ? 'tab.map' : 'tab.base'))}">
+      <svg viewBox="0 0 24 24" aria-hidden="true">${DOCK_ICON[to]}</svg><span>${esc(dockLabel(to))}</span>${dot(placeDot)}</button></nav>`;
 }
 
 export function queueCounts(s: GameState) {

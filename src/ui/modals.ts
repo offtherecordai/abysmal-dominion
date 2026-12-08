@@ -21,7 +21,7 @@ import { musicOn } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
 import { esc } from './html';
 import * as Pf from '../core/profile';
-import { enforcerKeyModal, enforcerModal, metricsModal, profileModal } from './profile';
+import { enforcerKeyModal, enforcerModal, metricsModal } from './profile';
 import { legalLinks } from './common';
 import { batteryModal, radarModal } from './mapview';
 import { previewModal } from './baseview';
@@ -29,6 +29,21 @@ import { lazyHtml } from './lazy';
 import type { UiState } from './types';
 
 // ---------------- Modals ----------------
+/** Everything on the Settings page: audio and haptics, the commander's name, language, the account and the legal links. */
+/** `bare`: without the commander card and the name field, for the Commander screen, which shows both itself. */
+export function settingsBody(s: GameState, ui: UiState, canInstall: boolean, bare = false): string {
+  const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;
+  return `${bare ? '' : profileCard(s)}
+      <h3 class="set-h">Audio &amp; Haptics</h3>${tog('music', musicOn(), t('settings.music'), 'Slow, beatless theme for the Home Dome and the Trench Map; it ducks under battles and sonar alerts')}${tog('sfx', sfxOn(), 'Combat & Sonar SFX', 'Sonar pings when a hostile fleet locks on, and the dive boom as a fight opens')}${tog('haptics', hapticsOn(), 'Haptic Vibration', hapticsSupported() ? 'Short buzzes for a sonar lock and a fight opening' : 'This device or browser cannot vibrate: the setting is kept for when it can')}${isNativeApp() ? '' : tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
+      ${bare ? '' : `<label class="toggle"><span><b>Commander name</b><small>${Pf.NAME_RULE}</small></span><input class="txt" data-input="f-rename" maxlength="${Pf.NAME_MAX}" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>`}
+      ${((langs) => langs.length > 1 ? `<label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${langs.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>` : '')(ui.dev ? LANGS : LANGS.filter((l) => READY_LANGS.includes(l.id)))}
+      ${ui.net ? `<label class="toggle"><span><b>Account recovery</b><small>Save a code so you can get this account back on a new phone or browser</small></span><button class="btn sm" data-act="recovery">Open</button></label>` : ''}
+      ${isNativeApp() ? '' : `<div class="mt">${canInstall ? `<button class="btn glow" data-act="install">${t('settings.install')}</button>` : `<p class="meta">${t('settings.installed')}</p>`}</div>`}
+      ${ui.dev ? `<p class="meta mt">Region: ${esc(s.compliance.region)} · Pop-up cap ${s.compliance.popupDailyCap}/day · Save v${s.version}</p>` : ''}${ui.net?.userId ? `<p class="meta mt">Player ID ${esc(ui.net.userId)}</p>` : ''}
+      ${ui.net ? `<label class="toggle"><span><b>Delete account</b><small>Erase this account and everything in it for good</small></span><button class="btn sm danger" data-act="delacct">Delete</button></label>` : ''}
+      ${legalLinks()}`;
+}
+
 export function modalHtml(s: GameState, ui: UiState, store: StoreService): string {
   const m = ui.modal;
   if (!m) return '';
@@ -52,18 +67,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'xsquad') { const d = m.draft, p = m.pick, g = m.g, tg = m.target; body = lazyHtml('screens', (M) => M.squadModal(s, d, p, g, tg)); }
   else if (m.kind === 'xreward') { const t = m.title, gr = m.grants, n = m.note, tg = m.tag, ch = m.chest, pt = m.pts; body = lazyHtml('screens', (M) => M.rewardModal(t, gr, n, tg, ch, pt)); }
   else if (m.kind === 'intro') body = `<div class="intro"><span class="intro-core" style="${artThumb('p_magmacore')}" aria-hidden="true"></span><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big intro-cta" data-act="closemodal">${t('intro.begin')}</button>${legalLinks('By playing you agree to our')}</div>`;
-  else if (m.kind === 'settings') {
-    const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;
-    body = `<h2>${t('settings.title')}</h2>${profileCard(s)}
-      <h3 class="set-h">Audio &amp; Haptics</h3>${tog('music', musicOn(), t('settings.music'), 'Slow, beatless theme for the Home Dome and the Trench Map; it ducks under battles and sonar alerts')}${tog('sfx', sfxOn(), 'Combat & Sonar SFX', 'Sonar pings when a hostile fleet locks on, and the dive boom as a fight opens')}${tog('haptics', hapticsOn(), 'Haptic Vibration', hapticsSupported() ? 'Short buzzes for a sonar lock and a fight opening' : 'This device or browser cannot vibrate: the setting is kept for when it can')}${isNativeApp() ? '' : tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
-      <label class="toggle"><span><b>Commander name</b><small>${Pf.NAME_RULE}</small></span><input class="txt" data-input="f-rename" maxlength="${Pf.NAME_MAX}" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>
-      ${((langs) => langs.length > 1 ? `<label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${langs.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>` : '')(ui.dev ? LANGS : LANGS.filter((l) => READY_LANGS.includes(l.id)))}
-      ${ui.net ? `<label class="toggle"><span><b>Account recovery</b><small>Save a code so you can get this account back on a new phone or browser</small></span><button class="btn sm" data-act="recovery">Open</button></label>` : ''}
-      ${isNativeApp() ? '' : `<div class="mt">${m.canInstall ? `<button class="btn glow" data-act="install">${t('settings.install')}</button>` : `<p class="meta">${t('settings.installed')}</p>`}</div>`}
-      ${ui.dev ? `<p class="meta mt">Region: ${esc(s.compliance.region)} · Pop-up cap ${s.compliance.popupDailyCap}/day · Save v${s.version}</p>` : ''}${ui.net?.userId ? `<p class="meta mt">Player ID ${esc(ui.net.userId)}</p>` : ''}
-      ${ui.net ? `<label class="toggle"><span><b>Delete account</b><small>Erase this account and everything in it for good</small></span><button class="btn sm danger" data-act="delacct">Delete</button></label>` : ''}
-      ${legalLinks()}`;
-  }
+  else if (m.kind === 'settings') body = `<h2>${t('settings.title')}</h2>${settingsBody(s, ui, m.canInstall)}`;
   else if (m.kind === 'deleteacct') {
     body = `<h2>Delete account</h2>
       <p class="meta">This permanently erases your commander: your dome and everything in it, heroes, items, Crystals, unspent purchases, rankings and your place in your Covenant. If you lead a Covenant, leadership passes to its highest-ranked member. It cannot be undone, and a recovery code will no longer bring the account back.</p>
@@ -96,6 +100,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   }
   else if (m.kind === 'gear') { const heroId = m.heroId, slot = m.slot; body = lazyHtml('screens', (M) => M.gearModal(s, heroId, slot)); }
   else if (m.kind === 'battery') body = batteryModal(s);
+  else if (m.kind === 'packitem') { const id = m.id, n = m.n, q = m.q; body = lazyHtml('screens', (M) => M.packModal(s, id, n, q)); if (!body) return ''; }
   else if (m.kind === 'radar') body = radarModal(s);
   else if (m.kind === 'veil') body = veilModal(s, store);
   else if (m.kind === 'veilconfirm') body = veilOverwriteModal(s, m.tier);
@@ -106,7 +111,6 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'sheet') { const k = m.key; body = lazyHtml('screens', (M) => M.sheetModal(s, ui, k)); }
   else if (m.kind === 'breach') body = breachModal(s);
   else if (m.kind === 'breachnotice') body = breachNoticeModal(s);
-  else if (m.kind === 'profile') body = profileModal(s, ui);
   else if (m.kind === 'enforcer') body = enforcerModal(s, ui.net?.userId ?? null);
   else if (m.kind === 'metrics') body = metricsModal(m.report, m.error);
   else if (m.kind === 'enforcerkey') body = enforcerKeyModal(ui);

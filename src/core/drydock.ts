@@ -80,7 +80,7 @@ export function accelerateRefit(s: GameState, id: string, minutes?: number): { o
   if (!r) return { ok: false, reason: 'That refit is already done' };
   const need = Math.ceil((r.endAt - s.now) / 60_000);
   const use = Math.min(minutes ?? need, need, Math.floor(s.acceleratorMinutes));
-  if (use <= 0) return { ok: false, reason: 'No Hydro-Accelerators — get more in the Store' };
+  if (use <= 0) return { ok: false, reason: 'No Hydro-Accelerators — get more in the Shop' };
   s.acceleratorMinutes -= use;
   r.endAt = Math.max(s.now, r.endAt - use * 60_000);
   return { ok: true };
@@ -95,7 +95,7 @@ export function repairAllMinutes(s: GameState): number {
 export function repairAll(s: GameState): { ok: true; finished: number; used: number } | { ok: false; reason: string } {
   const need = repairAllMinutes(s);
   if (need <= 0) return { ok: false, reason: 'Nothing is in the Hull-Repair Bay' };
-  if (s.acceleratorMinutes < 1) return { ok: false, reason: 'No Hydro-Accelerators — get more in the Store' };
+  if (s.acceleratorMinutes < 1) return { ok: false, reason: 'No Hydro-Accelerators — get more in the Shop' };
   const items: { endAt: number; set: (t: number) => void }[] = refits(s).map((r) => ({ endAt: r.endAt, set: (t: number) => { r.endAt = t; } }));
   const q = s.queues.repair;
   if (q && q.endAt > s.now) items.push({ endAt: q.endAt, set: (t: number) => { q.endAt = t; } });

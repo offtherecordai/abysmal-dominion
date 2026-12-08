@@ -4,7 +4,6 @@ import type { TerrPlace } from './territory';
 import { type GearSlot } from '../data/heroes';
 import { type Squad } from '../data/troops';
 import { type Board } from '../core/social';
-import { type StoreCategory } from '../monetization/catalog';
 import type { EngUi } from './engineering';
 import type { FleetUi } from './fleet';
 import { type CovTab } from './expcov';
@@ -13,7 +12,10 @@ import * as G from '../core/veil';
 import type { Grant } from '../monetization/catalog';
 import type { ExpUi } from './sublevel';
 
-export type Tab = 'base' | 'quests' | 'events' | 'sublevel' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'covenant' | 'store';
+import type { PackTab } from '../core/backpack';
+export type ShopTab = 'stock' | 'exchange' | 'crucible' | 'covenant' | 'depths' | 'skins' | 'crystals';
+export type ExTab = 'packs' | 'cards' | 'pass' | 'prestige' | 'veil';
+export type Tab = 'base' | 'quests' | 'events' | 'sublevel' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'covenant' | 'store' | 'backpack' | 'commander';
 
 export type Modal =
   | { kind: 'offer'; id: string } | { kind: 'confirmbuy'; ref: string; offer?: boolean } | { kind: 'preview' } | { kind: 'report' } | { kind: 'findtags'; heroId: string } | { kind: 'recruit'; key: 'silver' | 'gold'; results: ScanResult[]; /** performance.now() when the reveal began; 0 once skipped. */ at?: number }
@@ -24,7 +26,7 @@ export type Modal =
   | { kind: 'info'; key: string }
   /** Sheets from the Events tab, the HUD status pill, the Trench map and the storm defense (screens.ts sheetModal). */
   | { kind: 'sheet'; key: 'calendar' | 'thermal' | 'contacts' | 'stormsched' | 'stormhelp' }
-  | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'profile' } | { kind: 'enforcer' } | { kind: 'enforcerkey' } | { kind: 'metrics'; report: MetricsView | null; error?: string }
+  | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'packitem'; id: string; n: number; q?: string } | { kind: 'enforcer' } | { kind: 'enforcerkey' } | { kind: 'metrics'; report: MetricsView | null; error?: string }
   /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
   | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }
   /** Account deletion: the player types DELETE to confirm. */
@@ -38,7 +40,11 @@ export interface UiState {
   relocating: boolean;
   /** An officer placing a Covenant structure or a Tactical Pin on the Trench Map (ui/territory.ts). */
   terrPlace: TerrPlace | null;
-  tab: Tab; selectedPlot: string; selectedTile: string | null; selectedHero: string; storeCat: StoreCategory | 'all';
+  tab: Tab; selectedPlot: string; selectedTile: string | null; selectedHero: string;
+  /** The Shop: which shop is open, and the Exchange's own section. */
+  shopTab?: ShopTab; exTab?: ExTab; packTab?: PackTab; cmdTab?: 'skins' | 'fleet' | 'boards' | 'settings';
+  /** The place (Dominion or Trench) the commander was in last: where the dock's place button returns to. */
+  place?: 'base' | 'map';
   march: Squad; marchHero: string;
   /** Up to three heroes picked for the next fleet, lead first. */
   marchHeroes: string[]; selectedTarget: string | null; trainCount: Record<string, number>; board: Board; modal: Modal; timeScale: number; dev: boolean;
@@ -57,7 +63,7 @@ export interface UiState {
   /** Covenant hub: sub-tab, selected Doctrine and the open rally being joined. */
   covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null;
   /** Sub-tabs of the Quests, Events and (server / solo) Covenant screens. */
-  questTab?: 'chapter' | 'daily' | 'milestones'; eventTab?: string; covNetTab?: 'mine' | 'chat' | 'rankings' | 'crucible';
+  questTab?: 'chapter' | 'daily' | 'milestones'; eventTab?: string; covTop?: 'mine' | 'chat' | 'war' | 'gifts'; covSolo?: 'create' | 'join' | 'invites'; covInv?: 'invite' | 'apply'; covWar?: 'rallies' | 'crucible';
   /** Sub-Level Push: open panel, chapter in view and the selected stage. */
   xp?: ExpUi;
 }

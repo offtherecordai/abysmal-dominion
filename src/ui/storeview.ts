@@ -1,20 +1,29 @@
 /** The Abyssal Exchange and its purchase pop-ups, loaded on first use (ui/lazy.ts). */
 import { DOME_SKINS } from '../data/dome';
 import * as A from '../core/actions';
-import { fmtNum, fmtTime } from '../core/format';
-import { type ActiveOffer, type GameState } from '../core/state';
+import { fmtCompact, fmtNum, fmtTime } from '../core/format';
+import { stockShelf } from '../core/dailystock';
+import { inCovenant } from '../core/covenant';
+import { CRUCIBLE_SHOP } from '../core/ops/crucible';
+import { DIVE_SHOP, diveCycle } from '../core/ops/rogueliteDive';
+import { ops } from '../core/ops/state';
+import { boughtToday, meritLeft } from '../core/territory';
+import { QM_ITEMS } from '../data/territory';
+import type { ResourceId } from '../data/resources';
+import { DAY, dayIndex, type ActiveOffer, type GameState } from '../core/state';
 import { SKU_BY_ID, type Grant, type Sku, type StoreCategory } from '../monetization/catalog';
 import * as E from '../core/economy';
 import { paidRandomAllowed } from '../monetization/compliance';
 import { activeOffers } from '../monetization/offers';
 import { PASS_LEVELS, PASS_TRACK, XP_PER_LEVEL, passLevel } from '../monetization/seasonPass';
 import { purchasesRemaining, skuGrants, type StoreService } from '../monetization/store';
-import { valuePct } from '../monetization/valuation';
+import { grantValue, valuePct } from '../monetization/valuation';
 import { PRESTIGE_TIERS, nextPrestigeTier, prestigeLevel, prestigePerks } from '../monetization/prestige';
 import { veilStore } from './veil';
-import { CRY, esc, priceHtml, sprite, uiSprite } from './html';
-import { chips, grantLabel, legalLinks, pane } from './common';
-import type { UiState } from './types';
+import { CRY, PRL, PRS, RLP, SUPC, SUPE, esc, priceHtml, resIcon, sprite, uiSprite } from './html';
+import { grantFace, rIcons } from './compact';
+import { chips, grantLabel, legalLinks } from './common';
+import type { ExTab, ShopTab, UiState } from './types';
 
 // ---------------- Store ----------------
 /** Batch 9 store art for a pack, chosen by what it holds (passes, cards and drones first). */
@@ -36,55 +45,134 @@ export function offerCard(s: GameState, o: ActiveOffer, store: StoreService) {
     <button class="btn" data-act="buyoffer" data-v="${o.id}">${esc(store.offerPrice(o.usd))}</button></div>`;
 }
 
-function skuCard(s: GameState, sku: Sku, store: StoreService) {
-  const rem = purchasesRemaining(s, sku);
-  const grants = skuGrants(s, sku);
-  const vp = sku.price.kind === 'real' ? valuePct(grants, sku.price.usd) : 0;
-  return `<div class="offer">${sku.badge || vp >= 300 ? `<span class="tag badge">${esc(sku.badge ?? `${vp}% VALUE`)}</span>` : ''}${sku.category === 'storm' ? `<img class="offer-art" src="${sprite(`storm/${sku.sku}.webp`)}" alt="" draggable="false">` : premImg(grants)}<h4>${esc(sku.name)}</h4><p>${esc(sku.description)}</p>${chips(grants)}
-    ${sku.random && s.compliance.showOdds ? '<button class="linkbtn" data-act="odds">View odds</button>' : ''}
-    ${sku.limit ? `<div class="meta">${rem ? `${rem} of ${sku.limit.count} left` : 'Sold out'} ${({ daily: 'today', weekly: 'this week', season: 'this season', lifetime: '· one-time purchase' } as Record<string, string>)[sku.limit.window] ?? ''}</div>` : ''}
-    <button class="btn ${sku.price.kind !== 'real' ? 'glow' : ''}" data-act="buy" data-v="${sku.sku}" ${rem > 0 ? '' : 'disabled'}>${priceHtml(store.displayPrice(sku))}</button></div>`;
+// ---------------- Shop ----------------
+const SHOP_TABS: [ShopTab, string][] = [['stock', 'Quartermaster'], ['exchange', 'Exchange'], ['crucible', 'Crucible Shop'], ['covenant', 'Covenant Shop'], ['depths', 'Depths Shop'], ['skins', 'Skins'], ['crystals', 'Crystal Packs']];
+const EX_TABS: [ExTab, string][] = [['packs', 'Packs'], ['cards', 'Supply Cards'], ['pass', 'Relic Pass'], ['prestige', 'Prestige'], ['veil', 'Ghost Veil']];
+
+type Face = { icon: string; amount: string; tier: string; name: string };
+interface Card { badge?: string; hot?: boolean; face: Face; name?: string; limit?: string; sold?: boolean; btn: string; act: string; v: string; attrs?: string; off?: boolean }
+/** One square shop card: corner badge, icon with its amount, the limit line and the price button. No description. */
+function card(c: Card): string {
+  return `<div class="sc${c.sold ? ' sold' : ''}">${c.badge ? `<i class="sc-badge${c.hot ? ' hot' : ''}">${esc(c.badge)}</i>` : ''}
+    <button class="sc-ico t-${c.face.tier}" data-act="tip" data-v="${esc(c.face.name)}" aria-label="${esc(c.face.name)}">${c.face.icon}${c.face.amount ? `<b>${esc(c.face.amount)}</b>` : ''}</button>
+    ${c.name ? `<small class="sc-name">${esc(c.name)}</small>` : ''}<small class="sc-lim">${c.sold ? 'Sold out' : c.limit ?? '&nbsp;'}</small>
+    <button class="btn sm sc-buy" data-act="${c.act}" data-v="${esc(c.v)}" ${c.attrs ?? ''} ${c.sold || c.off ? 'disabled' : ''}>${c.btn}</button></div>`;
+}
+const grid = (cards: string[]) => `<div class="shop-grid">${cards.join('')}</div>`;
+const honorIcon = '<span class="st-g" aria-hidden="true">✦</span>';
+const tokenIcon = () => `<img class="sc-cur" src="${uiSprite('act_crucible')}" alt="" draggable="false">`;
+/** A pack's picture: its store art if it has some, else its most valuable item. */
+function packFace(sku: { sku: string; category: StoreCategory; name: string }, grants: Grant[]): Face {
+  const art = sku.category === 'storm' ? sprite(`storm/${sku.sku}.webp`) : premArt(grants) ? uiSprite(`prem_${premArt(grants)}`) : null;
+  const top = [...grants].sort((x, y) => grantValue(y) - grantValue(x));
+  const f = grantFace(top);
+  return art ? { icon: `<img class="sc-art" src="${art}" alt="" draggable="false">`, amount: grants.length === 1 ? f.amount : '', tier: 'epic', name: f.name } : { ...f, amount: grants.length === 1 ? f.amount : `+${grants.length - 1}` };
+}
+const shortBadge = (b: string | undefined, vp: number) => { const m = b && /(\d+)% VALUE/.exec(b); return m ? `${m[1]}%` : b ?? (vp >= 300 ? `${vp}%` : undefined); };
+const WINDOW: Record<string, string> = { daily: '/day', weekly: '/week', season: '/season', lifetime: '' };
+
+function stockTab(s: GameState): string {
+  const sh = stockShelf(s);
+  return grid(sh.lots.map((l) => {
+    const pay = l.pay === 'crystals' ? `${CRY}${fmtNum(l.price)}` : `${resIcon(l.pay as ResourceId)}${fmtCompact(l.price)}`;
+    const short = (l.pay === 'crystals' ? s.crystals : s.resources[l.pay as ResourceId]) < l.price;
+    return card({ badge: l.off ? `-${l.off}%` : l.hot ? 'HOT' : undefined, hot: !l.off, face: grantFace(l.grants), limit: 'Limit: 1', sold: l.sold, btn: pay, act: 'stockbuy', v: String(l.slot), off: short });
+  }));
+}
+
+function exchangeTab(s: GameState, ui: UiState, store: StoreService): string {
+  const ex = ui.exTab ?? 'packs';
+  const lvl = prestigeLevel(s.prestigePoints), perks = prestigePerks(s), nxt = nextPrestigeTier(s.prestigePoints);
+  const all = store.listOffers(s);
+  const skuCardOf = (sku: Sku) => {
+    const rem = purchasesRemaining(s, sku), grants = skuGrants(s, sku);
+    const vp = sku.price.kind === 'real' ? valuePct(grants, sku.price.usd) : 0;
+    return card({ badge: shortBadge(sku.badge, vp), hot: true, face: packFace(sku, grants), name: sku.name, limit: sku.limit ? `Limit: ${rem}${WINDOW[sku.limit.window] ?? ''}` : undefined, sold: !!sku.limit && rem <= 0,
+      btn: sku.price.kind === 'free' ? 'CLAIM' : priceHtml(store.displayPrice(sku)), act: 'buy', v: sku.sku });
+  };
+  let body = '';
+  if (ex === 'packs') {
+    const order: StoreCategory[] = ['featured', 'offers', 'storm', 'builder', 'heroes', 'accelerators', 'batteries'];
+    const offers = activeOffers(s).map((o) => card({ badge: `${o.valuePct}%`, hot: true, face: packFace({ sku: o.id, category: 'offers', name: o.title }, o.grants), name: o.title,
+      limit: `⏳ <b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b>`, btn: esc(store.offerPrice(o.usd)), act: 'buyoffer', v: o.id }));
+    const skus = all.filter((x) => order.includes(x.category)).sort((x, y) => order.indexOf(x.category) - order.indexOf(y.category)).map(skuCardOf);
+    body = grid([...offers, ...skus]);
+  } else if (ex === 'cards') {
+    const live = (['basic', 'elite'] as const).map((t) => A.cardActive(s, t) ? `<div class="crow sc-row"><span class="sc-rowico">${t === 'elite' ? SUPE : SUPC}</span><b class="cr-t">${t === 'elite' ? 'Elite ' : ''}Supply Card · ${Math.ceil((s.monthlyCards[t].until - s.now) / 86400000)}d</b><span class="cr-n">${CRY}${fmtNum(A.cardCollected(s, t))}</span>
+      ${A.canClaimCard(s, t) ? `<button class="btn sm glow cr-btn" data-act="claimcard" data-v="${t}">CLAIM</button>` : '<span class="cr-done" aria-label="Claimed today">✓</span>'}</div>` : '').join('');
+    body = `${live ? `<div class="crows">${live}</div>` : ''}${grid(all.filter((x) => x.category === 'monthly').map(skuCardOf))}`;
+  } else if (ex === 'pass') {
+    const pl = passLevel(s.seasonPass.xp);
+    const waiting = s.seasonPass.premium ? 0 : PASS_TRACK.filter((p) => pl >= p.level && !s.seasonPass.claimedPremium.includes(p.level)).length;
+    body = `<div class="crow sc-row"><span class="sc-rowico">${RLP}</span><b class="cr-t">S${s.seasonPass.season} · Lv ${pl}/${PASS_LEVELS}</b><div class="bar grow"><div style="width:${pl >= PASS_LEVELS ? 100 : s.seasonPass.xp % XP_PER_LEVEL}%"></div></div><span class="cr-n" title="Season ends in"><b data-until="${s.seasonPass.startedAt + 30 * 86400000}">${fmtTime((s.seasonPass.startedAt + 30 * 86400000 - s.now) / 1000)}</b></span></div>
+      ${waiting ? `<p class="pass-wait"><b>${waiting}</b> Premium reward${waiting === 1 ? '' : 's'} already earned</p>` : ''}
+      ${s.seasonPass.premium ? '' : grid(all.filter((x) => x.category === 'pass').map(skuCardOf))}
+      <div class="pass-track">${PASS_TRACK.map((p) => { const r = pl >= p.level, cf = s.seasonPass.claimedFree.includes(p.level), cp = s.seasonPass.claimedPremium.includes(p.level);
+        return `<div class="pass-lv ${r ? 'reached' : ''} ${p.premium.some((g) => g.type === 'skin') ? 'skin' : ''}"><b>Lv ${p.level}</b>${rIcons(p.free, 2)}<button class="btn sm ghost" data-act="passclaim" data-v="${p.level}" data-track="free" ${r && !cf ? '' : 'disabled'}>${cf ? '✓' : 'FREE'}</button>
+          ${rIcons(p.premium, 2)}<button class="btn sm" data-act="passclaim" data-v="${p.level}" data-track="premium" ${r && !cp && s.seasonPass.premium ? '' : 'disabled'}>${cp ? '✓' : s.seasonPass.premium ? 'CLAIM' : '🔒'}</button></div>`; }).join('')}</div>`;
+  } else if (ex === 'prestige') {
+    const perk = [perks.buildSpeedPct ? `Build +${perks.buildSpeedPct}%` : '', perks.researchSpeedPct ? `Research +${perks.researchSpeedPct}%` : '', perks.trainSpeedPct ? `Training +${perks.trainSpeedPct}%` : '', perks.productionPct ? `Production +${perks.productionPct}%` : '', perks.troopAttackPct ? `ATK +${perks.troopAttackPct}%` : '', perks.freeFinishMinutes ? `Free finish ≤${perks.freeFinishMinutes}m` : '', perks.extraMarches ? `+${perks.extraMarches} fleet slot${perks.extraMarches > 1 ? 's' : ''}` : '', perks.staminaCapBonus ? `+${perks.staminaCapBonus} Charge cap` : '', perks.autoGatherPerHour ? `Auto-dredge ${fmtNum(perks.autoGatherPerHour)}/h` : '', perks.autoClaimIdle ? 'Auto-collect' : ''].filter(Boolean);
+    body = `<div class="crow sc-row"><span class="sc-rowico">${PRS}</span><b class="cr-t">Prestige ${lvl}${lvl < 12 ? ` → ${lvl + 1}` : ' · MAX'}</b><div class="bar grow"><div style="width:${nxt ? Math.min(100, ((s.prestigePoints - PRESTIGE_TIERS[lvl].pointsRequired) / (nxt.pointsRequired - PRESTIGE_TIERS[lvl].pointsRequired)) * 100) : 100}%"></div></div><span class="cr-n">${fmtNum(s.prestigePoints)}${nxt ? `/${fmtNum(nxt.pointsRequired)}` : ''}</span></div>
+      ${perk.length ? `<div class="chips sc-perks">${perk.map((x) => `<span>${x}</span>`).join('')}</div>` : ''}
+      ${grid(all.filter((x) => x.category === 'prestige').map(skuCardOf))}
+      <details class="sc-tiers"><summary>All 12 tiers</summary><table class="board">${PRESTIGE_TIERS.slice(1).map((t) => `<tr class="${t.level === lvl ? 'you' : ''}"><td>P${t.level}</td><td>${fmtNum(t.pointsRequired)}</td><td>+${t.buildSpeedPct}% build</td><td>+${t.extraMarches} fleet</td><td>${t.autoGatherPerHour ? fmtNum(t.autoGatherPerHour) + '/h' : '—'}</td></tr>`).join('')}</table></details>`;
+  } else body = veilStore(s, store);
+  return `<nav class="rk-pills shop-pills">${EX_TABS.map(([k, n]) => `<button data-act="extab" data-v="${k}" class="${ex === k ? 'on' : ''}">${n}</button>`).join('')}</nav>${body}
+    ${legalLinks(`${store.providerId === 'mock' ? 'Demo store: no real charges. ' : ''}Purchases are final once delivered, except where the law or your app store gives you a refund right. Crystals and items have no cash value.${paidRandomAllowed(s.compliance) ? '' : ' Randomized items are hidden in your region.'}`)}`;
+}
+
+function crucibleTab(s: GameState): string {
+  const o = ops(s).crucible, week = Math.floor((s.now + 3 * DAY) / (7 * DAY)), bought = o.shop.week === week ? o.shop.bought : {};
+  return grid(CRUCIBLE_SHOP.map((it) => { const n = bought[it.id] ?? 0;
+    return card({ face: grantFace(it.grants), limit: `Limit: ${it.limit - n}`, sold: n >= it.limit, btn: `${tokenIcon()}${fmtNum(it.cost)}`, act: 'ocrucibleshop', v: it.id, off: o.tokens < it.cost }); }));
+}
+function covenantTab(s: GameState): string {
+  if (!inCovenant(s)) return `<div class="shop-empty"><b>Covenant members only</b><button class="btn glow" data-act="tab" data-v="covenant">JOIN A COVENANT</button></div>`;
+  const merit = meritLeft(s);
+  return grid(QM_ITEMS.map((it) => { const n = boughtToday(s, it.id);
+    return card({ face: grantFace([it.grant]), limit: `Limit: ${it.perDay - n}`, sold: n >= it.perDay, btn: `${honorIcon}${fmtNum(it.honor)}`, act: 'qmbuy', v: it.id, off: merit < it.honor }); }));
+}
+function depthsTab(s: GameState): string {
+  const d = ops(s).dive, bought = d.shop.cycle === diveCycle(s.now) ? d.shop.bought : {};
+  return grid(DIVE_SHOP.map((it) => { const n = bought[it.id] ?? 0;
+    return card({ face: grantFace(it.grants), limit: `Limit: ${it.limit - n}`, sold: n >= it.limit, btn: `${PRL}${fmtNum(it.cost)}`, act: 'odiveshop', v: it.id, off: d.pearls < it.cost }); }));
+}
+function skinsTab(s: GameState, store: StoreService): string {
+  return grid(DOME_SKINS.filter((sk) => sk.source !== 'exclusive' || s.skins.owned.includes(sk.id)).map((sk) => {
+    const owned = s.skins.owned.includes(sk.id), eq = s.skins.equipped === sk.id;
+    const pal = { ...E.domeTier(s).palette, ...(sk.palette ?? {}) };
+    const face: Face = { icon: `<span class="swatch" style="--f:${pal.frame};--fh:${pal.frameHi};--g:${pal.glass};--l:${pal.light}"><span></span></span>`, amount: '', tier: owned ? 'epic' : 'common', name: sk.name };
+    const sku = sk.sku ? store.listOffers(s).find((x) => x.sku === sk.sku) : undefined;
+    return owned ? card({ badge: eq ? 'ON' : undefined, face, name: sk.name, btn: eq ? 'EQUIPPED' : 'EQUIP', act: 'equipskin', v: sk.id, off: eq })
+      : sk.source === 'crystals' && sk.crystals ? card({ face, name: sk.name, btn: `${CRY}${fmtNum(sk.crystals)}`, act: 'skinunlock', v: sk.id, off: s.crystals < sk.crystals })
+      : sku ? card({ face, name: sk.name, btn: priceHtml(store.displayPrice(sku)), act: 'buy', v: sku.sku })
+      : card({ face, name: sk.name, btn: 'RELIC PASS', act: 'gotostore', v: 'pass' });
+  }));
+}
+function crystalsTab(s: GameState, store: StoreService): string {
+  const packs = store.listOffers(s).filter((x) => x.category === 'crystals');
+  return `<div class="shop-packs">${packs.map((sku, i) => { const g = skuGrants(s, sku), n = g.reduce((a, x) => a + (x.type === 'crystals' ? x.amount : 0), 0);
+    return `<div class="sp t${Math.min(i, 3)}">${sku.badge ? `<i class="sc-badge hot">${esc(sku.badge)}</i>` : ''}<span class="sp-ico" data-act="tip" data-v="${esc(sku.name)}"><img src="${uiSprite('cur_crystal')}" alt="" draggable="false"><b>${fmtNum(n)}</b></span>${rIcons(g.filter((x) => x.type !== 'crystals'), 3)}
+      <button class="btn sc-buy" data-act="buy" data-v="${sku.sku}">${priceHtml(store.displayPrice(sku))}</button></div>`; }).join('')}</div>
+    ${legalLinks(`${store.providerId === 'mock' ? 'Demo store: no real charges. ' : ''}Purchases are final once delivered, except where the law or your app store gives you a refund right. Crystals and items have no cash value.`)}`;
 }
 
 export function storeView(s: GameState, ui: UiState, store: StoreService): string {
-  const lvl = prestigeLevel(s.prestigePoints), perks = prestigePerks(s), nxt = nextPrestigeTier(s.prestigePoints);
-  const cats: { id: StoreCategory | 'all'; n: string }[] = [
-    { id: 'featured', n: 'Featured' }, { id: 'offers', n: 'Limited' }, { id: 'storm', n: 'Surge Supply' }, { id: 'prestige', n: 'Prestige' }, { id: 'builder', n: 'Builder' }, { id: 'monthly', n: 'Supply Cards' },
-    { id: 'pass', n: 'Relic Pass' }, { id: 'skins', n: 'Dome Skins' }, { id: 'veils', n: 'Ghost Veil' }, { id: 'heroes', n: 'Heroes' }, { id: 'accelerators', n: 'Hydro-Accelerators' }, { id: 'batteries', n: 'Batteries' }, { id: 'crystals', n: 'Crystals' }, { id: 'all', n: 'All' },
-  ];
-  const show = (c: StoreCategory) => ui.storeCat === 'all' || ui.storeCat === c;
-  const offers = activeOffers(s);
-  const skus = store.listOffers(s).filter((x) => show(x.category) && x.category !== 'skins' && x.category !== 'veils');
-  const pl = passLevel(s.seasonPass.xp);
-  const prestigeCard = `<div class="card"><h3>Prestige ${lvl}${lvl < 12 ? ` → ${lvl + 1}` : ' · MAX'}</h3>
-    <div class="row-flex"><div class="bar grow"><div style="width:${nxt ? Math.min(100, ((s.prestigePoints - PRESTIGE_TIERS[lvl].pointsRequired) / (nxt.pointsRequired - PRESTIGE_TIERS[lvl].pointsRequired)) * 100) : 100}%"></div></div><span class="meta">${fmtNum(s.prestigePoints)}${nxt ? `/${fmtNum(nxt.pointsRequired)}` : ''}</span></div>
-    <div class="meta mt">${[perks.buildSpeedPct ? `Build +${perks.buildSpeedPct}%` : '', perks.researchSpeedPct ? `Research +${perks.researchSpeedPct}%` : '', perks.trainSpeedPct ? `Training +${perks.trainSpeedPct}%` : '', perks.productionPct ? `Production +${perks.productionPct}%` : '', perks.troopAttackPct ? `ATK +${perks.troopAttackPct}%` : '', perks.freeFinishMinutes ? `Free finish ≤${perks.freeFinishMinutes}m` : '', perks.extraMarches ? `+${perks.extraMarches} fleet slot${perks.extraMarches > 1 ? 's' : ''}` : '', perks.staminaCapBonus ? `+${perks.staminaCapBonus} Searchlight Charge cap` : '', perks.autoGatherPerHour ? `Auto-dredge ${fmtNum(perks.autoGatherPerHour)}/h` : '', perks.autoClaimIdle ? 'Auto-collect' : ''].filter(Boolean).join(' · ') || 'No perks yet: real-money purchases earn Prestige points.'}</div>
-    ${nxt ? `<div class="meta">Next: ${nxt.autoGatherPerHour && !perks.autoGatherPerHour ? '<b>Auto-dredge drones</b> · ' : ''}${nxt.extraMarches > perks.extraMarches ? '<b>+1 march queue</b> · ' : ''}build +${nxt.buildSpeedPct}%, free finish ≤${nxt.freeFinishMinutes}m</div>` : ''}
-    <details class="mt"><summary class="meta">All 12 Prestige tiers</summary><table class="board">${PRESTIGE_TIERS.slice(1).map((t) => `<tr class="${t.level === lvl ? 'you' : ''}"><td>Prestige ${t.level}</td><td>${fmtNum(t.pointsRequired)} pts</td><td>+${t.buildSpeedPct}% build</td><td>+${t.extraMarches} march</td><td>${t.autoGatherPerHour ? fmtNum(t.autoGatherPerHour) + '/h' : '—'}</td></tr>`).join('')}</table></details></div>`;
-  const cards = (['basic', 'elite'] as const).map((t) => A.cardActive(s, t) ? `<div class="card"><h3>${t === 'elite' ? 'Elite ' : ''}Supply Card</h3><div class="meta">${Math.ceil((s.monthlyCards[t].until - s.now) / 86400000)} days left</div><div class="card-sofar">${CRY}<b>${fmtNum(A.cardCollected(s, t))}</b> Crystals collected so far</div>${s.monthlyCards[t].until - s.now < 3 * 86400000 ? `<button class="btn sm ghost mt" data-act="buy" data-v="card_${t}">Renew for 30 more days</button>` : ''}${A.canClaimCard(s, t) ? `<button class="btn sm glow mt" data-act="claimcard" data-v="${t}">Claim today</button>` : '<div class="meta">Claimed today</div>'}</div>` : '').join('');
-  const pass = show('pass') ? `<div class="card mt"><h3>Season Relic Pass · S${s.seasonPass.season} ${s.seasonPass.premium ? '<span class="tag badge">PREMIUM</span>' : ''}</h3>
-    <div class="row-flex"><b>Lv ${pl}/${PASS_LEVELS}</b><div class="bar grow"><div style="width:${pl >= PASS_LEVELS ? 100 : s.seasonPass.xp % XP_PER_LEVEL}%"></div></div><span class="meta">ends in ${fmtTime((s.seasonPass.startedAt + 30 * 86400000 - s.now) / 1000)}</span></div>
-    ${(() => { const n = s.seasonPass.premium ? 0 : PASS_TRACK.filter((p) => pl >= p.level && !s.seasonPass.claimedPremium.includes(p.level)).length;
-      return n ? `<p class="pass-wait">You have already earned <b>${n} Premium reward${n === 1 ? '' : 's'}</b>. Unlock the pass and claim them all at once.</p>` : ''; })()}
-    <div class="pass-track mt">${PASS_TRACK.map((p) => { const r = pl >= p.level, cf = s.seasonPass.claimedFree.includes(p.level), cp = s.seasonPass.claimedPremium.includes(p.level); const skin = p.premium.some((g) => g.type === 'skin');
-      return `<div class="pass-lv ${r ? 'reached' : ''} ${skin ? 'skin' : ''}"><b>Lv ${p.level}</b><span>${p.free.map(grantLabel).join(', ')}</span><button class="btn sm ghost" data-act="passclaim" data-v="${p.level}" data-track="free" ${r && !cf ? '' : 'disabled'}>${cf ? '✓' : 'Free'}</button>
-        <span class="prem">${p.premium.map(grantLabel).join(', ')}</span><button class="btn sm" data-act="passclaim" data-v="${p.level}" data-track="premium" ${r && !cp && s.seasonPass.premium ? '' : 'disabled'}>${cp ? '✓' : s.seasonPass.premium ? 'Claim' : 'Locked'}</button></div>`; }).join('')}</div></div>` : '';
-  const skins = show('skins') ? `<h3 class="sect">Dome Skins · visible in base & on the world map</h3><div class="grid">${DOME_SKINS.filter((sk) => sk.source !== 'exclusive' || s.skins.owned.includes(sk.id)).map((sk) => {
-    const owned = s.skins.owned.includes(sk.id), eq = s.skins.equipped === sk.id;
-    const pal = { ...E.domeTier(s).palette, ...(sk.palette ?? {}) };
-    const sw = `<div class="swatch" style="--f:${pal.frame};--fh:${pal.frameHi};--g:${pal.glass};--l:${pal.light}"><span></span></div>`;
-    const cta = owned ? `<button class="btn sm ${eq ? 'ghost' : 'glow'}" data-act="equipskin" data-v="${sk.id}" ${eq ? 'disabled' : ''}>${eq ? 'Equipped' : 'Equip'}</button>`
-      : sk.source === 'pass' ? '<span class="meta">Season Relic Pass reward</span>' : sk.source === 'crystals' && sk.crystals ? `<button class="btn sm" data-act="skinunlock" data-v="${sk.id}" ${s.crystals < sk.crystals ? 'disabled' : ''}>${CRY}${fmtNum(sk.crystals)}</button>` : sk.sku ? `<button class="btn sm" data-act="buy" data-v="${sk.sku}">${store.displayPrice(store.listOffers(s).find((x) => x.sku === sk.sku) ?? ({ price: { kind: 'free' } } as Sku))}</button>` : '';
-    return `<div class="tile-card skin">${sw}<h4>${esc(sk.name)}</h4><div class="meta">${esc(sk.description)}</div>${sk.bonus ? `<div class="meta">${esc(sk.bonus)}</div>` : ''}${cta}</div>`;
-  }).join('')}</div>` : '';
-  return pane(ui, `Abyssal Exchange`, `${store.providerId === 'mock' ? 'Demo store: no real charges.' : 'Supplies for your dominion.'}${paidRandomAllowed(s.compliance) ? '' : ' Randomized items are hidden in your region.'}`, `
-    <div class="store-cats" data-keep="storecats">${cats.map((c) => `<button data-act="storecat" data-v="${c.id}" class="${ui.storeCat === c.id ? 'active' : ''}">${c.n}</button>`).join('')}</div>
-    ${show('offers') && offers.length ? `<h3 class="sect">⏳ Limited-time offers</h3><div class="grid">${offers.map((o) => offerCard(s, o, store)).join('')}</div>` : ''}
-    ${show('prestige') || show('monthly') ? `<div class="two-col">${show('prestige') ? prestigeCard : ''}<div>${show('monthly') ? cards : ''}</div></div>` : ''}
-    ${show('veils') ? veilStore(s, store) : ''}
-    <div class="grid mt">${skus.map((x) => skuCard(s, x, store)).join('') || ''}</div>
-    ${pass}${skins}
-    ${legalLinks('Purchases are final once delivered, except where the law or your app store gives you a refund right. Crystals and items have no cash value.')}`);
+  const tab = ui.shopTab ?? 'stock', sh = stockShelf(s);
+  const title = SHOP_TABS.find(([k]) => k === tab)![1];
+  const body = tab === 'stock' ? stockTab(s) : tab === 'exchange' ? exchangeTab(s, ui, store) : tab === 'crucible' ? crucibleTab(s) : tab === 'covenant' ? covenantTab(s) : tab === 'depths' ? depthsTab(s) : tab === 'skins' ? skinsTab(s, store) : crystalsTab(s, store);
+  const cur = (icon: string, n: number, tip: string) => `<button class="shop-c" data-act="tip" data-v="${esc(tip)}">${icon}<b>${fmtCompact(n)}</b></button>`;
+  const counters = [cur(CRY, s.crystals, `${fmtNum(s.crystals)} Crystals`),
+    tab === 'crucible' ? cur(tokenIcon(), ops(s).crucible.tokens, `${fmtNum(ops(s).crucible.tokens)} Crucible Tokens`) : '',
+    tab === 'covenant' ? cur(honorIcon, meritLeft(s), `${fmtNum(meritLeft(s))} Honor to spend`) : '',
+    tab === 'depths' ? cur(PRL, ops(s).dive.pearls, `${fmtNum(ops(s).dive.pearls)} Abyssal Pearls`) : ''].join('');
+  const nextDay = (dayIndex(s.now) + 1) * DAY;
+  const refresh = tab === 'stock' ? `<button class="btn sm ${sh.freeRefresh ? 'glow' : 'ghost'} shop-refresh" data-act="stockrefresh" ${sh.canRefresh && s.crystals >= sh.refreshCost ? '' : 'disabled'}>${sh.freeRefresh ? 'FREE REFRESH' : `↻ ${CRY}${sh.refreshCost}`}</button>` : '';
+  return `<div class="pane cpane shop"><header class="shop-head" style="--art:url('${uiSprite('shop_yard')}')"><img class="shop-keeper" src="${sprite('heroes/tobin.webp')}" alt="" draggable="false">
+      <div class="shop-id"><h2>${esc(title)}</h2>${tab === 'stock' ? `<small>Restocks in <b data-until="${nextDay}">${fmtTime((nextDay - s.now) / 1000)}</b></small>` : ''}</div>
+      <div class="shop-cur">${counters}</div>${refresh}</header>
+    <div class="pane-body cp-body shop-body" data-keep="pane">${body}</div>
+    <nav class="shop-tabs" data-keep="shoptabs" aria-label="Shops">${SHOP_TABS.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="shoptab" data-v="${k}">${n}</button>`).join('')}</nav></div>`;
 }
 
 /** Body of the limited-offer pop-up; empty if the offer has gone. */

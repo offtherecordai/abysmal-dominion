@@ -1,13 +1,13 @@
 /**
  * Covenant territory, on the Covenant screen and on the Trench Map: the Territory tab (Dome Cluster, reserves,
- * structures, the Leviathan Lure and its Abyssal Hunt, Tactical Pins and the comms feed), Diplomacy & Accords, the
- * Quartermaster Vault, the cards for a structure / a pin / a picked spot of seabed, and the map layer itself (the lit
+ * structures, the Leviathan Lure and its Abyssal Hunt, Tactical Pins and the comms feed), Diplomacy & Accords,
+ * the cards for a structure / a pin / a picked spot of seabed, and the map layer itself (the lit
  * grid, acoustic tethers, the 3/4 isometric Bastion, Pylons and Lure, the Trench Behemoth, pins and Accord badges).
  * Rules live in core/territory.ts and core/accord.ts.
  */
 import {
   ACCORDS, ACCORD_BLURB, ACCORD_COLOR, ACCORD_NAME, BEHEMOTH_NAME, CLUSTER, CONTRIBUTIONS_PER_DAY, LURE, PIN_BLURB, PIN_COLOR, PIN_KINDS, PIN_MAX, PIN_NAME,
-  PYLON_MAX, QM_ITEMS, RESERVE_CAP, RESERVE_PACKETS, STRUCTURE_BLURB, STRUCTURE_COST, STRUCTURE_NAME, type Accord, type PinKind, type StructureKind,
+  PYLON_MAX, RESERVE_CAP, RESERVE_PACKETS, STRUCTURE_BLURB, STRUCTURE_COST, STRUCTURE_NAME, type Accord, type PinKind, type StructureKind,
 } from '../data/territory';
 import { MATERIALS } from '../data/materials';
 import { SEA_MONSTERS } from '../data/content';
@@ -257,17 +257,6 @@ export function accordsTab(s: GameState): string {
   }).join('');
   return `<div class="ac-wrap"><p class="sub">${officer ? 'Tag every Covenant on the server. Your Accords colour their nameplates and borders on the Trench Map for every member.' : 'Your Covenant\'s Accords, set by its officers (R4 and R5).'}</p>
     <div class="ac-list">${rows}</div><div class="ac-legend">${legend}</div></div>`;
-}
-
-// ---------------- Covenant screen: Quartermaster Vault ----------------
-export function vaultTab(s: GameState): string {
-  const merit = Te.meritLeft(s);
-  const items = QM_ITEMS.map((it) => {
-    const n = Te.boughtToday(s, it.id), sold = n >= it.perDay;
-    return `<div class="qm-item${sold ? ' sold' : ''}"><b>${esc(it.name)}</b><small>${n}/${it.perDay} today</small><button class="btn sm" data-act="qmbuy" data-v="${it.id}" ${!sold && merit >= it.honor ? '' : 'disabled'}>${num(it.honor)} Honor</button></div>`;
-  }).join('');
-  return `<div class="qm-wrap"><div class="card qm-head"><b>Quartermaster Vault</b><span class="grow"></span><span class="qm-bal">${num(merit)} Honor to spend</span></div>
-    <p class="meta">Your personal merit shop. Earn Honor by assisting, donating to the Hullworks, contributing to the reserves and feeding the Leviathan Lure.</p><div class="qm-grid">${items}</div></div>`;
 }
 
 /** Truce / NAP: the warning before your fleet sails on a Covenant you hold a non-aggression pact with. */

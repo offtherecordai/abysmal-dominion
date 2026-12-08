@@ -71,7 +71,7 @@ import { loadLiveOps, pendingMail } from './platform/liveops';
 import { browserStore, load, loadFailed, save } from './core/save';
 import { dayIndex, newGame, type GameState } from './core/state';
 import { advance } from './core/tick';
-import { FREE_DAILY_SKU, SKU_BY_ID, type Grant, type StoreCategory } from './monetization/catalog';
+import { FREE_DAILY_SKU, SKU_BY_ID, type Grant } from './monetization/catalog';
 import { prestigeLevel } from './monetization/prestige';
 import type { Tap } from './core/expsim';
 import { StoreService } from './monetization/store';
@@ -111,6 +111,11 @@ import {
   DOCK_TABS, alertBar, alertRail, bottomDock, hudTop, queuesDrawer, questPill, baseView, clampSquad, lazyHtml, loadLazy, mapView, modalHtml, onLazyReady,
   type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
 } from './ui/views';
+import { shopRoute } from './ui/common';
+import type { ExTab, ShopTab } from './ui/types';
+import { stockShelf } from './core/dailystock';
+import { packItem, type PackTab } from './core/backpack';
+import { QM_ITEMS } from './data/territory';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
@@ -136,7 +141,7 @@ function startTab(raw: string | null): Tab {
   return (['base', 'quests', 'events', 'sublevel', 'heroes', 'barracks', 'research', 'map', 'raids', 'covenant', 'store'] as Tab[]).find((x) => x === t) ?? 'base';
 }
 const ui: UiState = {
-  tab: startTab(params.get('tab')), selectedPlot: 'p_magmacore', selectedTile: null, selectedHero: 'rory', storeCat: 'featured',
+  tab: startTab(params.get('tab')), selectedPlot: 'p_magmacore', selectedTile: null, selectedHero: 'rory',
   march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 20, rifleman: 20, sapper: 20, rally: 1 }, board: 'power',
   covTab: 'territory', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
@@ -547,6 +552,8 @@ function render() {
     case 'covenant': main = lazyHtml('screens', (M) => M.covenantView(state, ui)); break;
     case 'raids': main = lazyHtml('screens', (M) => M.raidsView(state, ui)); break;
     case 'store': main = lazyHtml('store', (M) => M.storeView(state, ui, shop)); break;
+    case 'backpack': main = lazyHtml('screens', (M) => M.backpackView(state, ui)); break;
+    case 'commander': main = lazyHtml('screens', (M) => M.commanderView(state, ui, !!installPrompt)); break;
   }
   // Keep keyboard focus (and the caret) in text fields across re-renders, e.g. while chat refreshes.
   const focused = document.activeElement as HTMLInputElement | null;
@@ -556,7 +563,7 @@ function render() {
   const html = `${hudTop(state, ui)}${alertBar(state, ui)}
     <div class="screen-wrap tab-${ui.tab}"><main class="screen screen-${ui.tab}">${main}</main>
       ${alertRail(state, ui)}${withQueues && !(ui.tab === 'base' && (ui.sheet || ui.eng || ui.fleet)) ? questPill(state, ui) : ''}${withQueues && !ui.fleet ? queuesDrawer(state, ui) : ''}${ui.tab === 'base' ? engineeringOverlay(state, ui.eng) : ''}${ui.tab === 'base' && ui.fleet ? (ui.fleet.view === 'drydock' ? drydockOverlay(state, ui.fleet, ui.trainCount) : medbayOverlay(state, ui.repairN)) : ''}</div>
-    ${withQueues || ui.tab === 'quests' ? '' : questPill(state, ui, true)}${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
+    ${withQueues || ui.tab === 'quests' || ui.tab === 'store' || ui.tab === 'backpack' || ui.tab === 'commander' ? '' : questPill(state, ui, true)}${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
   // Soft map render: the selection is carried across to the live world. If the trees do not line up, the soft
   // HTML has no map contents to fall back on, so render again in full.
   // The Events pill strip scrolls sideways: keep where the player left it across re-renders, else bring the open pill into view.
@@ -587,6 +594,11 @@ function render() {
     if (stripX != null) strip.scrollLeft = stripX;
     const sel = strip.querySelector<HTMLElement>('.sel');
     if (sel && (sel.offsetLeft < strip.scrollLeft || sel.offsetLeft + sel.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollTo({ left: sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2, behavior: 'smooth' });
+  }
+  // Strips that scroll sideways (Depths stages, the Shop's row of shops) keep the picked button in view.
+  for (const row of app.querySelectorAll<HTMLElement>('.xs-strip, .shop-tabs')) {
+    const on = row.querySelector<HTMLElement>('.on');
+    if (on && (on.offsetLeft < row.scrollLeft || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = on.offsetLeft - row.clientWidth / 2 + on.offsetWidth / 2;
   }
   if (focusKey) {
     const el = app.querySelector<HTMLInputElement>(`[data-input="${focusKey}"]`);
@@ -1171,7 +1183,7 @@ async function handleClick(ev: MouseEvent) {
   const act = el.dataset.act!;
   if (ui.tab === 'map' && SOFT_MAP_ACTS.has(act)) softMap = true;
   switch (act) {
-    case 'tab': if (v !== 'map') { ui.relocating = false; ui.terrPlace = null; } if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'covenant') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
+    case 'tab': if (v !== 'map') { ui.relocating = false; ui.terrPlace = null; } if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; if (v === 'base' || v === 'map') ui.place = v; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'covenant') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
     case 'skip': if (DEV_TOOLS && ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
     case 'lockedplot': if (!cityDragged) toast(`Unlocks at Dome Tier ${v}: upgrade the Magma Core`); return;
@@ -1425,7 +1437,7 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'odiveabandon': if (confirm('Abandon this dive? Relics and progress are lost; a new dive can start at once.')) result(await exec('odiveabandon'), 'Dive abandoned'); break;
-    case 'odiveshop': { const it = Dv.DIVE_SHOP.find((x) => x.id === v); const r = await exec('odiveshop', v); if (r.ok && it) celebrate({ title: 'Dive Armory', grants: it.grants }); else result(r); break; }
+    case 'odiveshop': { const it = Dv.DIVE_SHOP.find((x) => x.id === v); const r = await exec('odiveshop', v); if (r.ok && it) celebrate({ title: 'Depths Shop', grants: it.grants }); else result(r); break; }
     case 'osonar': {
       const i = Number(v), r = await exec('osonar', i);
       if (!r.ok) { toast(r.reason ?? 'Not possible', true); break; }
@@ -1472,7 +1484,7 @@ async function handleClick(ev: MouseEvent) {
     case 'huntstart': result(await exec('huntstart'), '🐋 ABYSSAL HUNT: the Trench Behemoth has surfaced'); break;
     case 'behemoth': { const r = await exec('behemoth', ...fleetArgs()); result(r, '📯 Behemoth rally mustering'); if (r.ok) ui.marchHeroes = []; break; }
     case 'rallyhostile': { const r = await exec('rallyhostile', v, ...fleetArgs()); result(r, '📯 Rally mustering: members have 5 minutes to join'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
-    case 'qmbuy': result(await exec('qmbuy', v), 'Quartermaster Vault: bought'); break;
+    case 'qmbuy': { const it = QM_ITEMS.find((x) => x.id === v); const r = await exec('qmbuy', v); if (r.ok && it) celebrate({ title: 'Covenant Shop', grants: [it.grant] }); else result(r); break; }
     case 'rallypick': ui.rallyJoin = v || null; break;
     case 'rallyjoin': { const r = await exec('rallyjoin', v, ...fleetArgs()); result(r, '📯 Joined the rally'); if (r.ok) { ui.rallyJoin = null; ui.marchHeroes = []; } break; }
     case 'rallycancel': result(await exec('rallycancel', v), 'Rally called off'); break;
@@ -1482,7 +1494,10 @@ async function handleClick(ev: MouseEvent) {
     case 'mappanel': ui.mapPanel = v === 'hunts' || v === 'gather' ? v : null; if (v) ui.selectedTile = null; break;
     case 'qtab': ui.questTab = v as 'chapter' | 'daily' | 'milestones'; forgetPaneScroll(); break;
     case 'evtab': ui.eventTab = v; forgetPaneScroll(); if (v === 'storm') void loadSurge(); break;
-    case 'cvntab': ui.covNetTab = v as 'mine' | 'chat' | 'rankings' | 'crucible'; forgetPaneScroll(); if (v === 'chat') void loadChat(); if (v === 'rankings') void refreshBoard(); break;
+    case 'covtop': ui.covTop = v as NonNullable<UiState['covTop']>; ui.rallyJoin = null; forgetPaneScroll(); if (v === 'chat') void loadChat(); break;
+    case 'covsolo': ui.covSolo = v as NonNullable<UiState['covSolo']>; forgetPaneScroll(); break;
+    case 'covinv': ui.covInv = v as 'invite' | 'apply'; break;
+    case 'covwar': ui.covWar = v as 'rallies' | 'crucible'; ui.rallyJoin = null; forgetPaneScroll(); break;
     case 'tip': if (v) toast(v, false, true); break;
     case 'info': ui.modal = { kind: 'info', key: v }; break;
     case 'qgo': {
@@ -1529,7 +1544,8 @@ async function handleClick(ev: MouseEvent) {
     case 'build': result(await exec('build', v)); break;
     case 'buildnew': result(await exec('buildnew', v, el.dataset.b)); break;
     case 'preview': ui.modal = { kind: 'preview' }; break;
-    case 'settings': if (ui.net && gameServer) ui.net.userId = gameServer.userId; ui.modal = { kind: 'settings', canInstall: !!installPrompt }; break;
+    // Settings live on the Commander screen; the pop-up remains for the steps that return to it (account deletion).
+    case 'settings': if (ui.net && gameServer) ui.net.userId = gameServer.userId; ui.modal = null; ui.tab = 'commander'; ui.cmdTab = 'settings'; forgetPaneScroll(); break;
     case 'install': if (installPrompt) { void installPrompt.prompt(); installPrompt = null; ui.modal = null; } break;
     case 'closemodal': if (ui.modal?.kind === 'xreward') pulseFor(ui.modal.grants); if (ui.modal?.kind === 'intro' && sync) void exec('intro'); if (ui.modal?.kind === 'breachnotice') await exec('breachack'); ui.modal = null; break;
     case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_magmacore'; ui.sheet = true; centerCityOn = 'p_magmacore'; break;
@@ -1547,7 +1563,37 @@ async function handleClick(ev: MouseEvent) {
     case 'crystalfinish': result(await exec('crystalfinish', v)); break;
     case 'freefinish': result(await exec('freefinish', v)); break;
     case 'help': result(await exec('help', v), 'Covenant help requested'); break;
-    case 'gotostore': ui.modal = null; ui.tab = 'store'; ui.storeCat = v as StoreCategory; break;
+    case 'gotostore': { const r = shopRoute(v); ui.modal = null; ui.tab = 'store'; ui.shopTab = r.tab; if (r.ex) ui.exTab = r.ex; forgetPaneScroll(); break; }
+    case 'shoptab': ui.shopTab = v as ShopTab; forgetPaneScroll(); break;
+    case 'packtab': ui.packTab = v as PackTab; forgetPaneScroll(); break;
+    case 'packitem': ui.modal = { kind: 'packitem', id: v, n: 1 }; break;
+    case 'packq': if (ui.modal?.kind === 'packitem') { ui.modal.q = v; ui.modal.n = 1; } break;
+    case 'packgo': {
+      ui.modal = null; forgetPaneScroll();
+      if (v === 'shop') { ui.tab = 'store'; ui.shopTab = 'stock'; }
+      else if (v === 'relay') ui.modal = { kind: 'beacon' };
+      else if (v === 'forge') { ui.tab = 'sublevel'; xpUi().mode = 'road'; xpUi().panel = 'skills'; }
+      else if (v === 'map') { ui.tab = 'map'; ui.place = 'map'; }
+      else if (v === 'heroes') { ui.tab = 'heroes'; ui.heroDetail = false; }
+      else if (v === 'events') ui.tab = 'events';
+      break;
+    }
+    case 'packuse': {
+      const m = ui.modal; if (m?.kind !== 'packitem') break;
+      const it = packItem(state, m.id); if (!it?.use) break;
+      if (it.use === 'veil') {
+        const tier = it.id.slice(5); if (!G.isVeilTier(tier)) break;
+        if (G.veiled(state) && !G.veilCooldown(state)) { ui.modal = { kind: 'veilconfirm', tier }; break; }
+        ui.modal = null; result(await exec('veiluse', tier), `${G.VEILS[tier].name} raised`); break;
+      }
+      if (it.use === 'battery') { const kind = it.id as 'cell' | 'pack', n = Math.max(1, Math.min(m.n, it.count)); const r = await exec('usebattery', kind, n); result(r, `+${n * (kind === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE)} Searchlight Charge`); }
+      else { const q = m.q ?? [...state.queues.build, state.queues.research, state.queues.train, state.queues.repair].find((x) => x && x.endAt > state.now)?.id; if (!q) break; const n = Math.max(1, m.n); result(await exec('accelerator', q, n * it.minutes!), 'Timer shortened'); }
+      if (!packItem(state, m.id)) ui.modal = null; else m.n = 1;
+      break;
+    }
+    case 'extab': ui.exTab = v as ExTab; forgetPaneScroll(); break;
+    case 'stockbuy': { const lot = stockShelf(state).lots[Number(v)]; const r = await exec('stockbuy', Number(v)); if (r.ok && lot) celebrate({ title: 'Quartermaster', grants: lot.grants }); else result(r); break; }
+    case 'stockrefresh': result(await exec('stockrefresh'), 'New stock on the shelf'); break;
     case 'batteryprompt': ui.modal = { kind: 'battery' }; break;
     // Sonar Radar: opening it marks the contacts as seen (the NEW labels show on this first view).
     case 'radar': ui.modal = { kind: 'radar' }; render(); void exec('intelseen'); return;
@@ -1561,7 +1607,6 @@ async function handleClick(ev: MouseEvent) {
     case 'intelrefresh': result(await exec('intelrefresh'), '📡 Fresh Sonar Contacts on the scope'); break;
     case 'usebattery': { const r = await exec('usebattery', v || 'pack'); result(r, `+${v === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE} Searchlight Charge`); break; }
     case 'crystalrefill': result(await exec('crystalrefill'), `⚡ +${E.REFILL_CHARGE} Searchlight Charge`); break;
-    case 'storecat': ui.storeCat = v as StoreCategory | 'all'; break;
     // Every paid pack asks first: the confirmation lists exactly what is bought and for how much. Free claims go straight through.
     case 'buy': if (SKU_BY_ID[v.startsWith('sku:') ? v.slice(4) : v]?.price.kind === 'free') purchased(await buy(v)); else ui.modal = { kind: 'confirmbuy', ref: v }; break;
     case 'buyoffer': if (performance.now() - offerPoppedAt < OFFER_TAP_GUARD_MS) break; ui.modal = { kind: 'confirmbuy', ref: v, offer: true }; break;
@@ -1702,7 +1747,9 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'chatblock': if (confirm('Block this player? You will no longer see their messages.')) { await exec('block', v); toast('Player blocked'); void loadChat(); } break;
     // ---- Commander Profile, cosmetics, owner tools, Guard Fleets ----
-    case 'profile': ui.forms.rename = ''; ui.forms.domeName = ''; ui.modal = { kind: 'profile' }; break;
+    case 'profile': ui.forms.rename = ''; ui.forms.domeName = ''; if (ui.net && gameServer) ui.net.userId = gameServer.userId; ui.modal = null; ui.sheet = false; ui.eng = null; ui.fleet = null; ui.tab = 'commander'; forgetPaneScroll(); break;
+    case 'cmdtab': ui.cmdTab = v as NonNullable<UiState['cmdTab']>; forgetPaneScroll(); if (v === 'boards') void refreshBoard(); break;
+    case 'cmdrig': ui.tab = 'sublevel'; xpUi().mode = 'rig'; (xpUi().ops.rig ??= newRigUi()).sel = v as RigSlot; forgetPaneScroll(); break;
     case 'domename': { const r = await exec('domename', ui.forms.domeName || state.domeName); result(r, `Dome renamed: ${state.domeName}`); if (r.ok) ui.forms.domeName = ''; break; }
     case 'badgeequip': result(await exec('badgeequip', v), 'Nameplate frame equipped'); break;
     case 'badgeunlock': result(await exec('badgeunlock', v), 'Nameplate frame unlocked'); break;
@@ -1712,12 +1759,12 @@ async function handleClick(ev: MouseEvent) {
     case 'enforcerkey': {
       const good = await checkDevKey(ui.forms.devKey);
       ui.forms.devKey = '';
-      if (!good) { toast('That key does not match', true); ui.modal = { kind: 'profile' }; break; }
+      if (!good) { toast('That key does not match', true); ui.modal = null; break; }
       unlockOwner(state); openEnforcer();
       break;
     }
     case 'enforceropen': if (enforcerAvailable(state)) { if (IS_DEV_BUILD) unlockOwner(state); openEnforcer(); } break;
-    case 'enforcerlock': lockOwner(state); ui.modal = { kind: 'profile' }; toast('Owner tools locked'); break;
+    case 'enforcerlock': lockOwner(state); ui.modal = null; toast('Owner tools locked'); break;
     case 'enforcer': { const r = await exec('enforcer', v); result(r, r.name ?? 'Done'); break; }
     case 'metricsopen': {
       if (!sync) { ui.modal = { kind: 'metrics', report: null, error: 'These numbers come from the game server: this build is running offline.' }; break; }
@@ -1839,6 +1886,7 @@ app.addEventListener('input', (ev) => {
   if (kind === 'train') ui.trainCount[el.dataset.v!] = Number(el.value);
   if (kind === 'march') { ui.march[el.dataset.v as TroopClass] = Number(el.value); if (ui.tab === 'map') softMap = true; }
   if (kind === 'repair') ui.repairN = Number(el.value);
+  if (kind === 'packn' && ui.modal?.kind === 'packitem') ui.modal.n = Number(el.value);
   if (kind === 'music') setMusic((el as HTMLInputElement).checked);
   if (kind === 'sfx') setSfx((el as HTMLInputElement).checked);
   if (kind === 'haptics') { setHaptics((el as HTMLInputElement).checked); vibrate(HAPTIC.tap); }

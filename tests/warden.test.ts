@@ -16,7 +16,7 @@ import { DOME_SKINS } from '../src/data/dome';
 import { ENFORCER_ACTIONS, ENFORCER_CRYSTAL_CAP, ENFORCER_RESOURCE_CAP, ENFORCER_VEILS, enforcerGrant } from '../src/core/enforcer';
 import { SECRET_TAPS, checkDevKey, enforcerAvailable, lockOwner, secretTapCounter, secretTriggerEnabled, sha256Hex, unlockOwner } from '../src/utils/devEnforcer';
 import { seaMapHtml } from '../src/ui/seamap';
-import { enforcerModal, nameplateHtml, profileModal, wardenDomeCard } from '../src/ui/profile';
+import { enforcerModal, frameCards, nameFields, nameplateHtml, ownerButton, profileChips, wardenDomeCard } from '../src/ui/profile';
 import { veilModal } from '../src/ui/veil';
 
 const T0 = Date.UTC(2026, 0, 1);
@@ -50,7 +50,7 @@ describe('Commander & Dome customization', () => {
     run(s, 'domename', 'Nautilus Reach'); run(s, 'badgeequip', 'cobalt');
     const map = seaMapHtml(s, mapOpts);
     expect(map).toContain('Nautilus Reach'); expect(map).toContain('np-cobalt'); expect(map).not.toMatch(/sea-tag[^>]*>(<b>[^<]*<\/b>)?Home Dome/);
-    for (const html of [nameplateHtml(s), profileModal(s, forms), veilModal(s, { displayPrice: () => '', listOffers: () => [] } as never)]) {
+    for (const html of [nameplateHtml(s), frameCards(s) + nameFields(s, forms), veilModal(s, { displayPrice: () => '', listOffers: () => [] } as never)]) {
       expect(html).toContain('Nautilus Reach'); expect(html).toContain('np-cobalt'); expect(html).not.toContain('undefined');
     }
     const back = deserialize(serialize(s))!;
@@ -66,7 +66,7 @@ describe('Commander & Dome customization', () => {
     s.crystals = 1200; expect(run(s, 'badgeunlock', 'violet').ok).toBe(true); expect(s.crystals).toBe(0);
     expect(run(s, 'badgeequip', 'violet').ok).toBe(true); expect(Pf.equippedBadge(s).id).toBe('violet');
     // the exclusive frame is not even listed until it is owned
-    expect(profileModal(s, forms)).not.toContain('Warden Crest');
+    expect(frameCards(s)).not.toContain('Warden Crest');
   });
 
   it('sells the new dome skins for Crystals and draws the equipped one on the map', () => {
@@ -94,7 +94,7 @@ describe('Owner / Enforcer tools', () => {
     expect(snap()).toBe(before);
     expect(run(s, 'enforcer', 'nonsense').ok).toBe(false);
     expect(enforcerAvailable(s, false)).toBe(false);
-    expect(profileModal(s, forms).includes('Enforcer tools')).toBe(enforcerAvailable(s));
+    expect(ownerButton(s).includes('Enforcer tools')).toBe(enforcerAvailable(s));
   });
 
   it('grants cosmetics, capped resources, Ghost Veils and a maxed dome to the owner', () => {
@@ -168,7 +168,7 @@ describe('Anti-bully rules and Guard Fleets', () => {
     expect(Wd.isPredator(s)).toBe(false);
     Wd.recordStrike(s);
     expect(Wd.isPredator(s)).toBe(true);
-    expect(seaMapHtml(s, mapOpts)).toContain('sea-pred'); expect(profileModal(s, forms)).toContain(Wd.PREDATOR_TITLE);
+    expect(seaMapHtml(s, mapOpts)).toContain('sea-pred'); expect(profileChips(s)).toContain(Wd.PREDATOR_TITLE);
     s.now += Wd.PREDATOR_WINDOW + MIN;
     expect(Wd.isPredator(s)).toBe(false);
     Wd.noteRogue(s, 'Karn'); expect(Wd.isRogue(s, 'Karn')).toBe(false); Wd.noteRogue(s, 'Karn'); expect(Wd.isRogue(s, 'Karn')).toBe(true);

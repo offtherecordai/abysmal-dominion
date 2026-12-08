@@ -73,9 +73,9 @@ export function baseView(s: GameState, ui: UiState, badges: Record<string, numbe
   const upgradable = new Set(A.unlockedPlots(s).filter((p) => s.plots[p.id].building && A.buildCheck(s, p.id).ok).map((p) => p.id));
   const tut = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.target : undefined;
   const scene = domeScene(s, { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable });
-  // A slim row on the empty dome glass, top-left: only the shortcuts with no building of their own in the city
-  // (Barracks and Archive open from their buildings), clear of the structures along the right edge.
-  const side = ([['store', '🛒', 'Store'], ['sublevel', '🧭', 'Depths'], ['raids', '🗡', 'Raids']] as const)
+  // A slim row on the empty dome glass, top-left: the two screens with neither a building in the city nor a place
+  // on the dock (the Shop and the Depths are dock tabs; the Drydock and Archive open from their buildings).
+  const side = ([['backpack', '🎒', 'Backpack'], ['raids', '🗡', 'Raids']] as const)
     .map(([tab, ico, label]) => `<button class="city-btn${!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.tab === tab ? ' tut-target' : ''}" data-act="tab" data-v="${tab}" title="${label}${badges[tab] ? ` · ${badges[tab]} new` : ''}"><span aria-hidden="true">${ico}</span><small>${label}</small>${badges[tab] ? '<i class="pip" aria-hidden="true"></i>' : ''}</button>`).join('');
   const dropReady = P.supplyChestReady(s);
   const drop = s.tutorial.done ? `<button class="city-drop${dropReady ? ' ready' : ''}" data-act="supply" title="Free supply drop" aria-label="Free supply drop${dropReady ? ': ready' : ''}"><img src="${sprite('ui/crate_closed')}" alt="" draggable="false">${dropReady ? '<i class="dot">1</i>' : `<b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b>`}</button>` : '';

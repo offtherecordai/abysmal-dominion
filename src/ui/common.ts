@@ -13,7 +13,7 @@ import { type GameState, type QueueItem } from '../core/state';
 import { type Grant } from '../monetization/catalog';
 import * as G from '../core/veil';
 import { BCD, BCN, BPR, GCH, PRS, DRN, RLP, DSP, SUPC, SUPE, FUEL, SRM, TPR, TPX, resAmt, BTG, CBM, CELL, CRY, GVL, HYD, PACK, PFL, PRL, SKM, SLC, esc, haTime, itemIcon, matIcon } from './html';
-import type { Tab, UiState } from './types';
+import type { ExTab, ShopTab, Tab, UiState } from './types';
 
 export const grantLabel = (g: Grant): string => {
   switch (g.type) {
@@ -85,8 +85,16 @@ export const chips = (gs: Grant[]) => `<div class="chips">${gs.map((g) => `<span
 export const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
 export const tutClass = (ui: UiState, s: GameState, key: string) => (!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.target === key && ui.tab === P.TUTORIAL[s.tutorial.step]?.tab ? ' tut-target' : '');
 
-/** The seven tabs on the fixed bottom dock. Barracks, Archive, Raids and the Store open from the Dominion screen. */
-export const DOCK_TABS: Tab[] = ['base', 'heroes', 'map', 'sublevel', 'quests', 'covenant', 'events'];
+/** Where a store category lives in the Shop (links from other screens name categories). */
+export function shopRoute(cat: string): { tab: ShopTab; ex?: ExTab } {
+  return cat === 'skins' ? { tab: 'skins' } : cat === 'crystals' ? { tab: 'crystals' } : cat === 'stock' ? { tab: 'stock' } : cat === 'monthly' ? { tab: 'exchange', ex: 'cards' } : cat === 'pass' ? { tab: 'exchange', ex: 'pass' }
+    : cat === 'prestige' ? { tab: 'exchange', ex: 'prestige' } : cat === 'veils' ? { tab: 'exchange', ex: 'veil' } : { tab: 'exchange', ex: 'packs' };
+}
+
+/** The top-level screens: the two places (Dominion, Trench) and the six tabs on the bottom dock. Every other screen has a Back button. */
+export const DOCK_TABS: Tab[] = ['base', 'map', 'heroes', 'sublevel', 'quests', 'covenant', 'events', 'store'];
+/** The six tab icons on the dock, left to right. The seventh button swaps between the Dominion and the Trench. */
+export const DOCK_ROW: Tab[] = ['heroes', 'sublevel', 'quests', 'covenant', 'events', 'store'];
 
 export function queueBox(s: GameState, q: QueueItem, label: string) {
   const total = q.endAt - q.startAt, left = Math.max(0, q.endAt - s.now);

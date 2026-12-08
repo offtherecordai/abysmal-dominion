@@ -72,6 +72,16 @@ export function rewardIcons(gs: Grant[], pts = 0): string {
   return `<div class="cel-grid n${Math.min(out.length, 9)}">${out.map((o, i) => `<span class="t36 t64 t-${o.tier}" style="--d:${Math.min(i, 8) * 40}ms" title="${esc(o.name)}" role="img" aria-label="${esc(o.name)}">${o.icon ? `<span class="t36-i">${o.icon}</span>` : ''}${o.amount ? `<b${o.tier === 'pts' ? ' class="pts"' : ''}>${esc(o.amount)}</b>` : ''}</span>`).join('')}</div>`;
 }
 
+/** The face of a reward on a shop card: the icon and amount of its first (or only) item, and what to call it. */
+export function grantFace(gs: Grant[]): { icon: string; amount: string; tier: string; name: string } {
+  const g = gs[0], name = gs.map(grantText).join(' + ');
+  if (!g) return { icon: '', amount: '', tier: 'common', name };
+  if (g.type === 'resources') { const r = RESOURCE_IDS.find((x) => g.bag[x]); return r ? { icon: resIcon(r), amount: fmtCompact(g.bag[r]!), tier: 'common', name } : { icon: '', amount: '', tier: 'common', name }; }
+  if (g.type === 'heroUnlock') return { icon: heroPortrait(g.heroId, 't64-hero'), amount: '', tier: 'legendary', name };
+  if (g.type === 'material') return { icon: iconOf(g), amount: fmtCompact(g.amount), tier: grantTier(g), name };
+  return { icon: iconOf(g), amount: qty(g), tier: grantTier(g), name };
+}
+
 /** The small round [i] button: opens the rules sheet for `key` (screens.ts infoModal). */
 export const infoBtn = (key: string) => `<button class="i-btn" data-act="info" data-v="${esc(key)}" aria-label="Rules" title="Rules">?</button>`;
 

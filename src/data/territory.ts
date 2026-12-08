@@ -1,6 +1,6 @@
 /**
  * Covenant territory on the Trench Map: the Abyssal Bastion, Sonar Pylons, the Leviathan Lure, Diplomacy & Accords,
- * Tactical Pins and the Quartermaster Vault. Distances are in map coordinates (0..299; one coordinate = 10 world units).
+ * Tactical Pins and the Covenant Shop. Distances are in map coordinates (0..299; one coordinate = 10 world units).
  */
 import type { Grant } from '../monetization/catalog';
 
@@ -93,7 +93,7 @@ export const BEHEMOTH_FELLED: Grant[] = [
   { type: 'tagDraw', rarity: 'epic', amount: 3 }, { type: 'material', id: 'rigPlating', amount: 8 }, { type: 'pearls', amount: 15 },
 ];
 
-// ---------------- Quartermaster Vault (personal merit shop) ----------------
+// ---------------- Covenant Shop (personal merit shop) ----------------
 export interface QmItem { id: string; name: string; honor: number; perDay: number; grant: Grant }
 export const QM_ITEMS: QmItem[] = [
   { id: 'exact_tp', name: 'Exact Teleport', honor: 900, perDay: 1, grant: { type: 'teleport', kind: 'exact', amount: 1 } },

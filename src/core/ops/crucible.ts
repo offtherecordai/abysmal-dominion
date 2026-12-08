@@ -158,7 +158,7 @@ export const CRUCIBLE_SHOP: { id: string; name: string; cost: number; limit: num
 ];
 export function buyCrucibleShop(s: GameState, id: string): { ok: true; grants: Grant[] } | { ok: false; reason: string } {
   const o = ops(s).crucible, item = CRUCIBLE_SHOP.find((x) => x.id === id);
-  if (!item) return { ok: false, reason: 'Not on the Exchange' };
+  if (!item) return { ok: false, reason: 'Not in the Crucible Shop' };
   const week = weekOf(s.now);
   if (o.shop.week !== week) o.shop = { week, bought: {} };
   if ((o.shop.bought[id] ?? 0) >= item.limit) return { ok: false, reason: 'Sold out until Monday' };

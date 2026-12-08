@@ -186,7 +186,7 @@ export function crucibleScreen(s: GameState, ou: OpsUi): string {
   const body = ou.crucibleTab === 'shop' ? crucibleShopTab(s) : ou.crucibleTab === 'ranks' ? crucibleRanksTab(s) : crucibleBattleTab(s, ou);
   return `<section class="ex-screen to-screen">${head('Abyssal Crucible', `${esc(tier.name)} · ${fmtNum(s.crucible.rating)} rating · ${fmtNum(ops(s).crucible.tokens)} Crucible Tokens`)}
     <div class="ar-rank"><b>${esc(tier.name)}</b><span class="ar-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${nextT ? `${fmtNum(nextT.from - s.crucible.rating)} to ${esc(nextT.name)}` : 'The highest tier'}</small></div>
-    ${tabs('ocrucibletab', ou.crucibleTab, [['battle', 'Battle'], ['shop', 'Exchange'], ['ranks', 'Ranks']])}
+    ${tabs('ocrucibletab', ou.crucibleTab, [['battle', 'Battle'], ['shop', 'Shop'], ['ranks', 'Ranks']])}
     <div class="ex-body">${body}</div></section>`;
 }
 

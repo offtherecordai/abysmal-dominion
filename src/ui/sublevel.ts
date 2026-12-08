@@ -9,8 +9,8 @@ import { newVaultUi, vaultScreen } from './vault';
 import { biomeSvg } from './biomes';
 import { freighterScreen, newFreighterUi } from './freighter';
 import {
-  BEATS, COUNTER_PCT, EXP_SKILL_COST, EXP_SKILL_MAX, FORGE_BLUEPRINTS, NODES_PER_CHAPTER, PASSIVE_TEXT, QUICK_RATIO, SALVAGE_CAP_HOURS, ULT_TEXT,
-  chapterName, chapterOf, depthMeters, depthText, gateName, pressureAtm, stratumLabel, expSkillOf, forgeLevel, milestonesThrough, nodeOf, passivePct, salvagePerMinute, stageDef, ultPct, type StageDef,
+  BEATS, COUNTER_PCT, EXP_SKILL_COST, EXP_SKILL_MAX, FORGE_BLUEPRINTS, NODES_PER_CHAPTER, PASSIVE_TEXT, SALVAGE_CAP_HOURS, ULT_TEXT,
+  chapterName, chapterOf, depthMeters, depthText, pressureAtm, stratumLabel, expSkillOf, forgeLevel, milestonesThrough, nodeOf, passivePct, salvagePerMinute, stageDef, ultPct, type StageDef,
   stratumOf,
 } from '../data/sublevel';
 import { GEAR_DEFS, GEAR_SLOTS, HEROES, HERO_BY_ID } from '../data/heroes';
@@ -24,7 +24,7 @@ import type { GameState } from '../core/state';
 import type { Grant } from '../monetization/catalog';
 import { CLASS_COLOR, RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
 import { chips, tutClass } from './common';
-import { rewardIcons } from './compact';
+import { infoBtn, rIcons, rewardIcons } from './compact';
 import { BPR, CRY, SRM, esc, resIcon, sprite, uiSprite } from './html';
 import type { UiState } from './types';
 import { crucibleScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScreen, type OpsMode, type OpsUi } from './trenchops';
@@ -123,29 +123,18 @@ export function squadStrip(s: GameState, slots = X.formation(s), act = 'xsquad')
   return `<div class="xs-row"><div class="xs-line"><small>Frontline</small><div>${one(0)}${one(1)}</div></div><div class="xs-line"><small>Backline</small><div>${one(2)}${one(3)}${one(4)}</div></div></div>`;
 }
 
-function stageCard(s: GameState, ui: UiState, g: number): string {
-  const e = X.exp(s), st = stageDef(g), rec = X.recommended(s, g), mine = X.squadPower(s), few = X.squadUnits(s).length < 3, odds = X.winChance(s, g);
+function stageCard(s: GameState, g: number): string {
+  const e = X.exp(s), st = stageDef(g), rec = X.recommended(s, g), mine = X.squadPower(s), odds = X.winChance(s, g);
   const ratio = mine / Math.max(1, rec), cleared = g <= e.stage;
-  const quick = X.canQuick(s, g);
   const tag = st.kind === 'boss' ? '<span class="tag boss">LEVIATHAN GATE</span>' : st.kind === 'guard' ? '<span class="tag">PRESSURE BULKHEAD</span>' : '';
   return `<section class="ex-card xc-stage k-${st.kind}">
-    <div class="row xc-top"><h3>${st.label} · ${esc(st.name)}</h3>
-      <button class="btn sm glow xc-fight${tutClass(ui, s, 'exp-fight')}" data-act="xfight" data-v="${g}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${cleared ? 'REPLAY' : 'FIGHT'}</button></div>
-    <p class="meta xc-depth">${tag}<b>${depthText(g)}</b> · ${esc(stratumLabel(st.chapter))}${st.kind !== 'normal' ? ` · breach the ${gateName(g)} to go deeper` : ''}</p>
-    ${enemyStrip(st)}
-    <p class="meta xc-counter">${counterNote(st)}</p>
+    <div class="row xc-top"><h3>${st.label} · ${esc(st.name)}</h3>${tag}
+      ${X.canQuick(s, g) ? `<button class="btn sm ghost xc-quick" data-act="xquick" data-v="${g}" title="Quick Battle" aria-label="Quick Battle">⏭</button>` : ''}${infoBtn('depths')}</div>
+    <div class="xc-mid"><span class="xc-foes" data-act="tip" data-v="${counterNote(st)}">${enemyStrip(st)}</span><span class="xc-depth"><b>${depthText(g)}</b><small>${esc(stratumLabel(st.chapter))}</small></span></div>
     <div class="ex-vs"><span><small>Your squad</small><b style="color:${ratio >= 1 ? 'var(--ok)' : ratio >= 0.8 ? 'var(--glow)' : 'var(--danger)'}">${fmtNum(mine)}</b></span><i>vs</i><span><small>Recommended</small><b>${fmtNum(rec)}</b></span></div>
-    ${few ? `<p class="meta xc-few">Squads of three or more win at ${fmtNum(X.stagePower(g))}. Add a hero to your squad and the recommendation drops.</p>` : ''}
-    <div class="ex-odds"><i style="width:${Math.round(odds * 100)}%"></i></div>
-    <p class="meta xc-chance"><b class="${odds >= 0.75 ? 'ok' : odds >= 0.35 ? 'close' : 'hard'}">${odds >= 0.75 ? 'Likely win' : odds >= 0.35 ? 'Close fight' : odds > 0 ? 'Unlikely' : 'Out of reach for now'}</b> · about ${Math.round(odds * 100)}% from test runs of this matchup</p>
-    ${cleared ? '<p class="meta">Cleared. Replays are free: no rewards, no cost.</p>' : `<div class="meta">First clear</div>${chips(st.firstClear)}`}
-    <div class="xc-acts">
-      <button class="btn ghost" data-act="xsquad">Squad</button>
-      <button class="btn glow xc-go" data-act="xfight" data-v="${g}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${cleared ? 'Replay' : 'Dive / Breach'}</button>
-      <button class="btn xc-quick" data-act="xquick" data-v="${g}" ${quick ? '' : 'disabled'} title="Opens at ${Math.round(QUICK_RATIO * 100)}% of the recommended power">⏭ Quick Battle</button>
-    </div>
-    ${quick ? '' : `<small class="meta">Quick Battle opens at ${fmtNum(Math.ceil(rec * QUICK_RATIO))} power.</small>`}
-    <small class="meta">No stamina, no cost: retry as often as you like. Simulated, so no subs are lost.</small>
+    <div class="ex-odds" title="About ${Math.round(odds * 100)}% from test runs of this matchup"><i style="width:${Math.round(odds * 100)}%"></i></div>
+    <div class="xc-first"><b class="xc-chance ${odds >= 0.75 ? 'ok' : odds >= 0.35 ? 'close' : 'hard'}">${odds >= 0.75 ? 'Likely win' : odds >= 0.35 ? 'Close fight' : odds > 0 ? 'Unlikely' : 'Out of reach'} · ${Math.round(odds * 100)}%</b>
+      ${cleared ? '<span class="tag ok">CLEARED</span>' : rIcons(st.firstClear, 5)}</div>
   </section>`;
 }
 
@@ -175,11 +164,16 @@ function salvagePod(s: GameState): string {
     <small class="meta">Fast Salvage: 2 hours of salvage at once. One free a day${fast.used ? `, ${Math.max(0, 5 - Math.max(0, fast.used - 1))} more with Crystals today` : ''}.</small></section>`;
 }
 
-function roadPanel(s: GameState, ui: UiState, xu: ExpUi): string {
-  const e = X.exp(s), next = e.stage + 1;
+/** The chapter on show and the stage picked in it (the next uncleared one unless another was tapped). */
+function roadSel(s: GameState, xu: ExpUi): { chapter: number; first: number; sel: number } {
+  const next = X.exp(s).stage + 1;
   const chapter = Math.max(1, Math.min(chapterOf(next), xu.chapter ?? chapterOf(next)));
   const first = (chapter - 1) * NODES_PER_CHAPTER + 1, last = first + NODES_PER_CHAPTER - 1;
-  const sel = xu.sel && xu.sel >= first && xu.sel <= last && xu.sel <= next ? xu.sel : Math.min(next, last);
+  return { chapter, first, sel: xu.sel && xu.sel >= first && xu.sel <= last && xu.sel <= next ? xu.sel : Math.min(next, last) };
+}
+
+function roadPanel(s: GameState, xu: ExpUi): string {
+  const next = X.exp(s).stage + 1, { chapter, first, sel } = roadSel(s, xu), last = first + NODES_PER_CHAPTER - 1;
   return `<section class="ex-card xr-card">
       <div class="row xr-head"><button class="btn sm ghost" data-act="xchapter" data-v="${chapter - 1}" ${chapter > 1 ? '' : 'disabled'} aria-label="Previous chapter">‹</button>
         <div class="grow"><b>${stratumLabel(chapter)} · ${esc(chapterName(chapter))}</b><small class="meta">${fmtNum(depthMeters(first))}–${fmtNum(depthMeters(last))} m · ${fmtNum(pressureAtm(depthMeters(first)))}–${fmtNum(pressureAtm(depthMeters(last)))} ATM</small></div>
@@ -187,10 +181,17 @@ function roadPanel(s: GameState, ui: UiState, xu: ExpUi): string {
       ${roadSvg(s, chapter, sel)}
     </section>
     ${upgradeHint(s)}
-    ${stageCard(s, ui, sel)}
-    <section class="ex-card xc-squad"><div class="row"><h3>Squad</h3><span class="meta">Power <b>${fmtNum(X.squadPower(s))}</b></span></div>${squadStrip(s)}
-      <p class="meta">Each hero leads an escort of its own troop class from your Drydock. Hullguards beat Spearheads, Spearheads beat Divers, Divers beat Hullguards; Goliaths break guards and Leviathans.</p></section>
+    ${stageCard(s, sel)}
+    <section class="ex-card xc-squad"><div class="row"><h3>Squad</h3><span class="meta">Power <b>${fmtNum(X.squadPower(s))}</b></span><button class="btn sm ghost" data-act="xsquad">EDIT</button></div>${squadStrip(s)}</section>
     ${salvagePod(s)}`;
+}
+/** Pinned under the Depth Strata: the chapter's stage numbers, and the one button that fights the picked stage. */
+function fightFoot(s: GameState, ui: UiState, xu: ExpUi): string {
+  const e = X.exp(s), next = e.stage + 1, { first, sel } = roadSel(s, xu);
+  // One button per stage of the chapter: cleared, the next one, and the ones still sealed.
+  const strip = Array.from({ length: NODES_PER_CHAPTER }, (_, i) => { const g = first + i, st = stageDef(g);
+    return `<button class="${g === sel ? 'on ' : ''}${g <= e.stage ? 'done' : g === next ? 'next' : 'sealed'}${st.kind !== 'normal' ? ` k-${st.kind}` : ''}" data-act="xsel" data-v="${g}" ${g > next ? 'disabled' : ''}>${st.label}</button>`; }).join('');
+  return `<div class="xp-foot"><nav class="xs-strip" data-keep="xstrip" aria-label="Stages">${strip}</nav><button class="btn glow big-cta xc-go${tutClass(ui, s, 'exp-fight')}" data-act="xfight" data-v="${sel}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${sel <= X.exp(s).stage ? 'REPLAY' : 'FIGHT'} ${stageDef(sel).label}</button></div>`;
 }
 
 function milesPanel(s: GameState): string {
@@ -247,12 +248,13 @@ export function sublevelScreen(s: GameState, ui: UiState, back: string): string 
   const miles = X.unclaimedMilestones(s);
   const tabs = ([['road', 'Depth Strata'], ['miles', 'Milestones'], ['skills', 'Skills & Forge']] as const)
     .map(([k, n]) => `<button class="xt${xu.panel === k ? ' on' : ''}" data-act="xpanel" data-v="${k}">${n}${k === 'miles' && miles ? `<i class="dot">${miles}</i>` : ''}</button>`).join('');
-  const body = xu.panel === 'miles' ? milesPanel(s) : xu.panel === 'skills' ? skillsPanel(s) : roadPanel(s, ui, xu);
+  const road = xu.panel !== 'miles' && xu.panel !== 'skills';
+  const body = xu.panel === 'miles' ? milesPanel(s) : xu.panel === 'skills' ? skillsPanel(s) : roadPanel(s, xu);
   return `<section class="ex-screen xp-screen">
     <header class="ex-head"><button class="hs2-back" data-act="xmode" data-v="hub" aria-label="Back">«</button>
       <div class="grow"><h2>Sub-Level Push</h2><p class="sub">Next: ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))} · ${depthText(next)}</p></div></header>
     <nav class="xt-row">${tabs}</nav>
-    <div class="ex-body xp-body">${body}</div></section>`;
+    <div class="ex-body xp-body">${body}</div>${road ? fightFoot(s, ui, xu) : ''}</section>`;
 }
 
 // ---------------- Squad editor ----------------

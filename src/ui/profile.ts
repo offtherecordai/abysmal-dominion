@@ -4,24 +4,21 @@
  *
  *  - `nameplateHtml`: the `[TAG] Dome Name` plate in the commander's Badge Frame. The Trench Map pin, the profile
  *    herald, the Ghost Veil menu and combat reports all draw the same plate.
- *  - `profileModal`: the Commander Profile (tap the Power badge, or Customize on your dome's card).
+ *  - `frameCards` / `skinCards` / `nameFields`: the cosmetics and names on the Commander screen (ui/commanderview.ts).
  *  - `enforcerModal` / `enforcerKeyModal`: owner tools. Drawn only when utils/devEnforcer.ts says so.
  */
 import type { MetricsSummary } from '../core/metrics';
 import type { MetricsView } from './types';
 import * as A from '../core/actions';
 import { fmtNum, fmtTime } from '../core/format';
-import { tilePos, toCoord, placeName } from '../core/mapgeo';
 import { NAME_MAX, NAME_MIN, NAME_RULE, badgeOwned, badgeRequirement, domeName, equippedBadge, equippedSkin, playerTag } from '../core/profile';
 import { youAreLordAbyss } from '../core/reign';
 import type { GameState } from '../core/state';
 import * as Wd from '../core/warden';
-import { homeTile } from '../core/world';
 import { BADGE_FRAMES, type BadgeFrame } from '../data/cosmetics';
 import { DOME_SKINS, type DomeSkin } from '../data/dome';
 import { ENFORCER_CRYSTAL_CAP, ENFORCER_RESOURCE_CAP, ENFORCER_VEILS, IS_DEV_BUILD, enforcerAvailable, isOwner, secretTriggerEnabled } from '../utils/devEnforcer';
 import { marchComposer, type ComposerUi } from './command';
-import { artThumb } from './dome';
 import { CRY, esc, sprite } from './html';
 import { crownIcon } from './icons';
 
@@ -68,50 +65,46 @@ export function skinPreview(sk: DomeSkin): string {
 // ---------------- Commander Profile ----------------
 export interface ProfileUi { forms: { rename: string; domeName: string; devKey: string } }
 
-export function profileModal(s: GameState, ui: ProfileUi): string {
-  const hp = tilePos(homeTile(s.world)), hc = toCoord(hp.x, hp.y);
-  const worn = equippedBadge(s), skin = equippedSkin(s);
+/** The commander's standing chips: Lord Abyss, Abyssal Predator, Warden Honor, Enforcer Overdrive. */
+export function profileChips(s: GameState): string {
   const pred = Wd.isPredator(s), honor = s.warden?.honor ?? 0;
-  const chips = [
+  return [
     youAreLordAbyss(s) ? `<span class="pf-chip lord">${crownIcon}Lord Abyss</span>` : '',
     pred ? `<span class="pf-chip pred" title="Three raids on far weaker domes in 72 hours">${predatorIcon}${Wd.PREDATOR_TITLE} · <b data-until="${Wd.predatorUntil(s)}">${fmtTime((Wd.predatorUntil(s) - s.now) / 1000)}</b></span>` : '',
     honor ? `<span class="pf-chip honor" title="Predators you drove off while guarding smaller domes">${guardIcon}Warden Honor ${honor}</span>` : '',
     A.overdriveOn(s) ? `<span class="pf-chip od">${wardenIcon}Enforcer Overdrive</span>` : '',
   ].join('');
-  const frames = BADGE_FRAMES.filter((b) => b.unlock.kind !== 'exclusive' || badgeOwned(s, b.id)).map((b) => {
+}
+/** Nameplate frames: each a sample plate with Equip, its Crystal price, or how it is earned. */
+export function frameCards(s: GameState): string {
+  const worn = equippedBadge(s);
+  return BADGE_FRAMES.filter((b) => b.unlock.kind !== 'exclusive' || badgeOwned(s, b.id)).map((b) => {
     const owned = badgeOwned(s, b.id), on = worn.id === b.id;
     const cta = owned ? `<button class="btn sm ${on ? 'ghost' : 'glow'}" data-act="badgeequip" data-v="${b.id}" ${on ? 'disabled' : ''}>${on ? 'Equipped' : 'Equip'}</button>`
       : b.unlock.kind === 'crystals' ? `<button class="btn sm" data-act="badgeunlock" data-v="${b.id}" ${s.crystals < b.unlock.cost ? 'disabled' : ''}>${CRY}${fmtNum(b.unlock.cost)}</button>`
       : b.unlock.kind === 'store' ? `<button class="btn sm ghost" data-act="gotostore" data-v="skins">${esc(badgeRequirement(b))}</button>`
       : `<span class="pf-lock">${esc(badgeRequirement(b))}</span>`;
-    return `<div class="pf-card${on ? ' on' : ''}${owned ? '' : ' locked'}">${plateHtml(b, playerTag(s), domeName(s), 'pf-sample')}<h4>${esc(b.name)}</h4><small>${esc(b.description)}</small>${cta}</div>`;
+    return `<div class="pf-card${on ? ' on' : ''}${owned ? '' : ' locked'}">${plateHtml(b, playerTag(s), domeName(s), 'pf-sample')}<h4>${esc(b.name)}</h4>${cta}</div>`;
   }).join('');
-  const skins = DOME_SKINS.filter((k) => k.source !== 'exclusive' || s.skins.owned.includes(k.id)).map((k) => {
+}
+/** Dome skins: each a tinted dome with Equip, its Crystal price, or the way to the Shop. */
+export function skinCards(s: GameState): string {
+  const skin = equippedSkin(s);
+  return DOME_SKINS.filter((k) => k.source !== 'exclusive' || s.skins.owned.includes(k.id)).map((k) => {
     const owned = s.skins.owned.includes(k.id), on = skin.id === k.id;
     const cta = owned ? `<button class="btn sm ${on ? 'ghost' : 'glow'}" data-act="equipskin" data-v="${k.id}" ${on ? 'disabled' : ''}>${on ? 'Equipped' : 'Equip'}</button>`
       : k.source === 'crystals' && k.crystals ? `<button class="btn sm" data-act="skinunlock" data-v="${k.id}" ${s.crystals < k.crystals ? 'disabled' : ''}>${CRY}${fmtNum(k.crystals)}</button>`
-      : `<button class="btn sm ghost" data-act="gotostore" data-v="skins">${k.source === 'pass' ? 'Relic Pass' : 'Exchange'}</button>`;
-    return `<div class="pf-card skin${on ? ' on' : ''}${owned ? '' : ' locked'}">${skinPreview(k)}<h4>${esc(k.name)}</h4><small>${esc(k.description)}</small>${cta}</div>`;
+      : `<button class="btn sm ghost" data-act="gotostore" data-v="${k.source === 'pass' ? 'pass' : 'skins'}">${k.source === 'pass' ? 'Relic Pass' : 'Shop'}</button>`;
+    return `<div class="pf-card skin${on ? ' on' : ''}${owned ? '' : ' locked'}">${skinPreview(k)}<h4>${esc(k.name)}</h4>${cta}</div>`;
   }).join('');
-  const field = (label: string, key: 'rename' | 'domeName', value: string, act: string) => `<label class="pf-field"><span>${label}</span><input class="txt" type="text" data-input="f-${key}" minlength="${NAME_MIN}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(value)}"><button class="btn sm" data-act="${act}">Save</button></label>`;
-  const owner = enforcerAvailable(s) ? `<button class="pf-enf" data-act="enforceropen">${wardenIcon}<span><b>Enforcer tools</b><small>${isOwner(s) ? 'Owner account' : 'Developer build'}</small></span></button>` : '';
-  return `<div class="pf">
-    <header class="pf-head">
-      <button class="pf-crest" data-act="profcrest" aria-label="Commander crest"><span style="${artThumb('p_magmacore')}"></span></button>
-      <div class="pf-id"><b class="pf-name">${esc(s.commander)}</b>${nameplateHtml(s, 'pf-plate')}
-        <small>Power ${fmtNum(A.totalPower(s))} · (${hc.X}, ${hc.Y}) ${esc(placeName(hp.x, hp.y))}</small></div>
-    </header>
-    ${chips ? `<div class="pf-chips">${chips}</div>` : ''}
-    ${owner}
-    <div class="pf-sys"><button class="btn glow" data-act="gosys" data-v="rig">Pressure Rig</button><button class="btn" data-act="gosys" data-v="vault">Observation Vault</button></div>
-    <h3 class="sect">Names</h3>
-    <div class="pf-fields">${field('Commander', 'rename', ui.forms.rename || s.commander, 'rename')}${field('Dome', 'domeName', ui.forms.domeName || domeName(s), 'domename')}</div>
-    <p class="meta">${NAME_RULE}. Change them any time.</p>
-    <h3 class="sect">Nameplate frames</h3><div class="pf-grid">${frames}</div>
-    <h3 class="sect">Dome skins</h3><div class="pf-grid">${skins}</div>
-    <p class="meta">Skins change the dome inside your Dominion and on the Trench Map. Wearing: <b>${esc(skin.name)}</b> with the <b>${esc(worn.name)}</b> frame.</p>
-  </div>`;
 }
+/** The two name fields: the commander and the dome. */
+export function nameFields(s: GameState, ui: ProfileUi): string {
+  const field = (label: string, key: 'rename' | 'domeName', value: string, act: string) => `<label class="pf-field"><span>${label}</span><input class="txt" type="text" data-input="f-${key}" minlength="${NAME_MIN}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(value)}"><button class="btn sm" data-act="${act}">Save</button></label>`;
+  return `<div class="pf-fields">${field('Commander', 'rename', ui.forms.rename || s.commander, 'rename')}${field('Dome', 'domeName', ui.forms.domeName || domeName(s), 'domename')}</div><p class="meta">${NAME_RULE}. Change them any time.</p>`;
+}
+/** The way into the owner tools. Drawn only where utils/devEnforcer.ts allows it. */
+export const ownerButton = (s: GameState) => (enforcerAvailable(s) ? `<button class="pf-enf" data-act="enforceropen">${wardenIcon}<span><b>Enforcer tools</b><small>${isOwner(s) ? 'Owner account' : 'Developer build'}</small></span></button>` : '');
 
 // ---------------- Owner / Enforcer panel ----------------
 /** The key prompt behind the seven-tap trigger. */

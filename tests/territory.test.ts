@@ -215,7 +215,7 @@ describe('Leviathan Lure and the Abyssal Hunt', () => {
   });
 });
 
-describe('Quartermaster Vault and reserves', () => {
+describe('Covenant Shop and reserves', () => {
   it('contributions add to the reserves for Honor; the Vault spends Honor', () => {
     const s = founded();
     s.resources.isotope = 1000;

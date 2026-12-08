@@ -11,7 +11,7 @@
  *   Plating and Abyssal Pearls.
  * - **Diplomacy & Accords**: officers tag other Covenants Allied, Truce / NAP, Neutral or Hostile.
  * - **Tactical Pins**: up to five officer pins (Cluster Anchor, Primary Target, Defend / Garrison) on every member's map.
- * - **Quartermaster Vault**: the personal merit shop, paid in Honor.
+ * - **Covenant Shop**: the personal merit shop, paid in Honor (shown in the Shop tab).
  *
  * Fellow members are simulated, deterministically from the Covenant and the clock, like the rest of core/covenant.ts:
  * in a Covenant you joined, its leadership has already raised a Bastion and two Pylons and pinned a Cluster Anchor.
@@ -329,7 +329,7 @@ export function alliedBlock(s: GameState, tag: string | undefined | null): strin
   return tag && standing(s, tag) === 'allied' ? ALLIED_BLOCK(tag) : null;
 }
 
-// ---------------- Quartermaster Vault ----------------
+// ---------------- Covenant Shop (Honor) ----------------
 export const meritLeft = (s: GameState) => Math.max(0, (s.covenant?.honor ?? 0) - (terr(s)?.merit.spent ?? 0));
 export const boughtToday = (s: GameState, id: string) => { const t = terr(s); return t && t.merit.day === day(s) ? t.merit.bought[id] ?? 0 : 0; };
 export function qmBuy(s: GameState, itemId: string): ActionResult {
@@ -342,7 +342,7 @@ export function qmBuy(s: GameState, itemId: string): ActionResult {
   if (t.merit.day !== day(s)) t.merit = { ...t.merit, day: day(s), bought: {} };
   t.merit.spent += it.honor; t.merit.bought[it.id] = (t.merit.bought[it.id] ?? 0) + 1;
   applyGrants(s, [it.grant]);
-  log(s, `Quartermaster Vault: ${it.name} for ${it.honor} Honor.`);
+  log(s, `Covenant Shop: ${it.name} for ${it.honor} Honor.`);
   return OK;
 }
 

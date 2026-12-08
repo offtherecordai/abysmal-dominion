@@ -15,9 +15,16 @@ export interface RigUi { sel: RigSlot; iso: number | null }
 export const newRigUi = (): RigUi => ({ sel: 'mantle', iso: null });
 /** Mark colours: steel, blue, violet, teal, then bright cyan for the Abyssal Sovereign. */
 export const MARK_COLOR = ['#3b5674', '#7c93ad', '#4f8dff', '#9b6bff', '#2dd4bf', '#7ff3ff'];
-const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V'];
+export const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V'];
 /** Node positions on the 240×300 exosuit. */
 const NODE: Record<RigSlot, [number, number]> = { rebreather: [96, 44], optics: [144, 44], mantle: [120, 104], manifold: [120, 154], gauntlets: [52, 160], thrusters: [120, 246] };
+
+/** The exosuit's outline, visor and seams (the Commander screen draws the same figure without its nodes). */
+export const SUIT_SHELL = `<defs><radialGradient id="rgv" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#1b4f86"/><stop offset="1" stop-color="#040f22"/></radialGradient>
+      <linearGradient id="rgr" x1="0" x2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs>
+    <path class="rg-shell" d="M120 14c26 0 40 16 40 40 0 14-6 24-14 30h22c16 0 28 10 32 26l12 52c3 12-4 20-14 20h-10l-8-46v54l8 92h-34l-10-74h-8l-10 74H72l8-92v-54l-8 46H62c-10 0-17-8-14-20l12-52c4-16 16-26 32-26h22c-8-6-14-16-14-30 0-24 14-40 40-40z"/>
+    <path class="rg-visor" d="M98 46c6-8 38-8 44 0 3 6 2 14-4 18-10 4-26 4-36 0-6-4-7-12-4-18z"/>
+    <path class="rg-seam" d="M120 84v120M92 120h56M96 176h48M66 120l-8 46M174 120l8 46"/>`;
 
 function suit(s: GameState, ru: RigUi): string {
   const r = Rg.rig(s), res = Rg.resonance(s);
@@ -27,12 +34,7 @@ function suit(s: GameState, ru: RigUi): string {
     return `<g class="rg-node${ru.sel === k ? ' sel' : ''}${p.mark ? '' : ' off'}" data-act="rigsel" data-v="${k}" style="--mc:${c}" transform="translate(${x} ${y})">
       <circle class="rg-halo" r="20"/><circle class="rg-ring" r="15"/><text class="rg-mk" y="5">${p.mark ? ROMAN[p.mark] : '+'}</text></g>`;
   }).join('');
-  return `<svg class="rg-suit ${glow}" viewBox="0 0 240 300" role="img" aria-label="Pressure Rig exosuit">
-    <defs><radialGradient id="rgv" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#1b4f86"/><stop offset="1" stop-color="#040f22"/></radialGradient>
-      <linearGradient id="rgr" x1="0" x2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs>
-    <path class="rg-shell" d="M120 14c26 0 40 16 40 40 0 14-6 24-14 30h22c16 0 28 10 32 26l12 52c3 12-4 20-14 20h-10l-8-46v54l8 92h-34l-10-74h-8l-10 74H72l8-92v-54l-8 46H62c-10 0-17-8-14-20l12-52c4-16 16-26 32-26h22c-8-6-14-16-14-30 0-24 14-40 40-40z"/>
-    <path class="rg-visor" d="M98 46c6-8 38-8 44 0 3 6 2 14-4 18-10 4-26 4-36 0-6-4-7-12-4-18z"/>
-    <path class="rg-seam" d="M120 84v120M92 120h56M96 176h48M66 120l-8 46M174 120l8 46"/>
+  return `<svg class="rg-suit ${glow}" viewBox="0 0 240 300" role="img" aria-label="Pressure Rig exosuit">${SUIT_SHELL}
     ${nodes}</svg>`;
 }
 
