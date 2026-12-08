@@ -24,12 +24,12 @@ export const USER = '<svg class="st14" viewBox="0 0 16 16" aria-hidden="true"><c
 /** The header of a Command Program screen (Depths). */
 export const sysHead = (title: string, sub: string) => `<header class="ex-head"><button class="hs2-back" data-act="xmode" data-v="hub" aria-label="Back">«</button>
   <div class="grow"><h2>${title}</h2><p class="sub">${sub}</p></div></header>`;
-/** Storm defense: a dome under a pressure front. */
-export const STORM_ICON = '<svg class="sd-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 26h24" stroke-width="2"/><path d="M7 26a9 9 0 0 1 18 0" fill="#0b2f52" stroke-width="2"/><path d="M11 26a5 5 0 0 1 10 0" stroke-width="1.5" opacity=".7"/><path d="M3 9c3-2.5 5-2.5 8 0s5 2.5 8 0 5-2.5 8 0" stroke-width="2"/><path d="M6 14c2.5-2 4-2 6.5 0s4 2 6.5 0 4-2 6.5 0" stroke-width="1.6" opacity=".7"/></svg>';
-/** Elite Boss Wave: a horned leviathan skull. */
-export const ELITE_ICON = '<svg class="sd-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 6c1 5 3 7 6 8M26 6c-1 5-3 7-6 8" stroke-width="2"/><path d="M9 15c0-4 3-6 7-6s7 2 7 6c0 3-1.5 5-3 6v4h-8v-4c-1.5-1-3-3-3-6z" fill="#2e1065" stroke-width="2"/><circle cx="13" cy="16" r="1.6" fill="currentColor"/><circle cx="19" cy="16" r="1.6" fill="currentColor"/><path d="M14 25v-2M18 25v-2" stroke-width="1.5"/></svg>';
-/** Abyssal Bastion: the Covenant stronghold, a towered keep on the seabed. */
-export const BASTION_ICON = '<svg class="sd-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 28h24" stroke-width="2"/><path d="M7 28V13h4v3h3v-6h4v6h3v-3h4v15" fill="#0b2f52" stroke-width="2"/><path d="M14 28v-5a2 2 0 0 1 4 0v5" stroke-width="1.6"/><path d="M16 10V4l4 1.5L16 7" stroke-width="1.5"/></svg>';
+/** Storm defense: a Dome under a pressure front (art batch 13). */
+export const STORM_ICON = `<img class="sd-ico" src="${uiSprite('sd_storm')}" alt="" title="Abyssal Pressure Storm" draggable="false">`;
+/** Elite Boss Wave: the horned leviathan skull. */
+export const ELITE_ICON = `<img class="sd-ico" src="${uiSprite('sd_elite')}" alt="" title="Elite Boss Wave" draggable="false">`;
+/** Abyssal Bastion: the Covenant stronghold. */
+export const BASTION_ICON = `<img class="sd-ico" src="${uiSprite('sd_bastion')}" alt="" title="Abyssal Bastion" draggable="false">`;
 const COLD = '❄', WARM = '♨';
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
 

@@ -4778,14 +4778,14 @@ img.sprite-missing { visibility: hidden; }
 .th-pop .ev-acts { display: grid; grid-template-columns: 1fr 1fr auto; } .th-pop .ev-acts .btn { width: auto; min-width: 0; margin: 0; }
 .ct-sheet .bty-f small { white-space: nowrap; }
 .cal-d .grow b { white-space: normal; line-height: 1.15; }
-.sd-ico { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; color: #7ff3ff; }
-.ev-ico .sd-ico { width: 30px; height: 30px; } .cal-i .sd-ico { width: 24px; height: 24px; }
-.sd-wn.elite { background: #2e1065; border: 1px solid #a78bfa; } .sd-wn.elite .sd-ico { width: 22px; height: 22px; color: #ddd6fe; }
-.sd-bas { display: inline-flex; align-items: center; gap: 4px; } .sd-bas .sd-ico { width: 16px; height: 16px; }
+.sd-ico { width: 24px; height: 24px; object-fit: contain; flex: none; }
+.ev-ico .sd-ico { width: 36px; height: 36px; } .cal-i .sd-ico { width: 24px; height: 24px; }
+.sd-wn.elite { background: #2e1065; border: 1px solid #a78bfa; } .sd-wn.elite .sd-ico { width: 28px; height: 28px; }
+.sd-bas { display: inline-flex; align-items: center; gap: 4px; } .sd-bas .sd-ico { width: 18px; height: 18px; }
 .sd-res { margin: 8px 0; padding: 10px; border-radius: 12px; border: 1px solid #2c6aa0; background: linear-gradient(180deg, #0b2f52, #061a33); }
 .sd-res-t { display: block; font-family: var(--font-display); letter-spacing: .05em; text-transform: uppercase; font-size: 14px; margin-bottom: 8px; }
 .sd-res-g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .sd-res-g span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 10px; background: #04122a; }
-.sd-res-g .st14, .sd-res-g .sd-ico { width: 20px; height: 20px; fill: #7ff3ff; } .sd-res-g .sd-ico { fill: none; }
+.sd-res-g .st14 { width: 20px; height: 20px; fill: #7ff3ff; } .sd-res-g .sd-ico { width: 30px; height: 30px; }
 .sd-res-g b { font-size: 15px; font-variant-numeric: tabular-nums; } .sd-res-g small { font-size: 10px; color: #8fb0c8; text-transform: uppercase; }
 .cpane .cp-head .ph-wk { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; padding: 3px 7px; border-radius: 6px; border: 1px solid #1d5a8c; color: #9fd8ff; background: #061629; }
