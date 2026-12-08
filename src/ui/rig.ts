@@ -2,14 +2,15 @@
  * The Commander Pressure Rig on screen. A dim pressure bay with the exosuit in the middle and its six pieces as
  * slot cards down both sides, each tied to its zone on the suit by a thin cyan leader line (tap a card or the
  * zone to select it); the material chips and the Harmonic Resonance herald over the top of the bay; the selected
- * piece pinned above the chapter bar with its three triangular Lattice sockets and the Fabricate / Upgrade
+ * piece pinned above the chapter bar with its three round Lattice sockets and the Fabricate / Upgrade
  * button; and the Trench Isotope locker below the bay. The Commander screen draws the same bay.
  *
  * Art hooks in public/sprites (drop a PNG with the same name, then run `python3 tools/sprites-webp.py`):
- *   pressure_rig_suit.webp  the exosuit on a transparent frame, 515 × 848 (BAY.suit), boots near the bottom edge
- *   pressure_rig_bay.webp   the chamber, 1159 × 1280, opaque, with no suit or cards in it: its top edge sits
+ *   pressure_rig_suit.webp  the exosuit on a transparent frame, 1030 × 1696 (BAY.suit), boots near the bottom edge
+ *   pressure_rig_bay.webp   the chamber, 1920 × 2120, opaque, with no suit or cards in it: its top edge sits
  *                           BAY.bg.top above the bay (behind the counters), its bottom edge on the bay's bottom
- *   rig/<slot>.webp         each piece's blueprint icon, square, for the slot cards
+ *   rig/<slot>.webp         each piece's blueprint icon, square, on its slot card until the piece is fabricated
+ *   rig/<slot>_on.webp      the same piece painted in full colour, same framing, once it is fabricated
  * All three are pinned to the bay's width, so the suit always lands in the same spot of the chamber. The leader
  * lines land on RIG_ANCHOR, fractions of the suit frame. Rules in core/systems/pressureRig.ts.
  */
@@ -30,18 +31,22 @@ export const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V'];
 export const SLOT_TITLE: Record<RigSlot, string> = { rebreather: 'Rebreather', optics: 'Optics', mantle: 'Mantle', manifold: 'Thermal Manifold', thrusters: 'Thrusters', gauntlets: 'Gauntlets' };
 
 /**
- * Bay geometry, in hundredths of the bay's width (the stylesheet uses the same numbers as `cqw`), taken from the
- * concept art: the bay is 100 × 75.9, the suit frame stands in the middle, three cards a side, and the chamber
- * picture runs from 34.5 above the bay (behind the counters and the Resonance line) to its bottom edge.
+ * Bay geometry, in hundredths of the bay's width (the stylesheet uses the same numbers as `cqw`): the bay is
+ * 100 × 75.9 with three cards a side, and the chamber picture runs from 34.5 above the bay (behind the counters and
+ * the Resonance line) to its bottom edge. The suit frame is placed so the diver's boots stand in the middle of the
+ * chamber's glowing floor ring (63.2 down, at the bay's centre line) with the helmet just under the top of the bay.
  */
 export const BAY = {
-  h: 75.9, suit: { x: 28.47, y: 0, w: 44.43, h: 73.17 }, bg: { top: -34.51, h: 110.44 },
+  h: 75.9, suit: { x: 29.5, y: -2.79, w: 42.23, h: 69.54 }, bg: { top: -34.51, h: 110.44 },
   card: { w: 22.78, h: 16.39, tops: [1.73, 24.5, 47.28], left: 2.85, right: 74.37 },
 };
-/** Where each leader line lands, as fractions of the suit frame (x from the left, y from the top). */
+/**
+ * Where each leader line lands, as fractions of the suit frame (x from the left, y from the top): the breathing hose
+ * on the helmet, the visor, the chest plate, the tank's valve and gauge, the tank's outlet nozzle and the right glove.
+ */
 export const RIG_ANCHOR: Record<RigSlot, [number, number]> = {
-  rebreather: [0.304, 0.193], optics: [0.383, 0.234], mantle: [0.325, 0.553],
-  manifold: [0.801, 0.242], thrusters: [0.938, 0.446], gauntlets: [0.867, 0.576],
+  rebreather: [0.330, 0.156], optics: [0.442, 0.144], mantle: [0.388, 0.377],
+  manifold: [0.703, 0.104], thrusters: [0.845, 0.289], gauntlets: [0.715, 0.548],
 };
 /** How far each line runs level out of its card before turning to the suit. */
 const ELBOW: Record<RigSlot, number> = { rebreather: 4.57, optics: 2.85, mantle: 4.57, manifold: 2.76, thrusters: 0, gauntlets: 2.76 };
@@ -81,7 +86,7 @@ function bubbles(now: number): string {
   }).join('');
 }
 
-/** One slot card: its name, the circular socket (+ until fabricated, then the Mark badge) and the piece's icon. */
+/** One slot card: its name, the circular socket (+ until fabricated, then the Mark badge) and the piece's icon (blueprint, then painted). */
 function slotCard(k: RigSlot, p: RigPiece, i: number, sel: boolean, act: string): string {
   const title = SLOT_TITLE[k], c = BAY.card, left = i < 3;
   const fit = title.length > 10 ? ` textLength="100" lengthAdjust="spacingAndGlyphs"` : '';
@@ -91,7 +96,7 @@ function slotCard(k: RigSlot, p: RigPiece, i: number, sel: boolean, act: string)
   return `<button class="rg-slot ${left ? 'l' : 'r'}${sel ? ' sel' : ''}${p.mark ? ' on' : ''}" style="top:${c.tops[i % 3]}cqw;--mc:${MARK_COLOR[p.mark]}" data-act="${act}" data-v="${k}" aria-label="${esc(title)}: ${esc(status)}"${act === 'rigsel' ? ` aria-pressed="${sel}"` : ''}>
       <svg class="rg-sn" viewBox="0 0 100 15" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="0" y="12.5"${fit}>${esc(title.toUpperCase())}</text></svg>
       <span class="rg-so">${socket}</span>
-      <span class="rg-si"><img src="${sprite(`rig/${k}`)}" alt="" draggable="false"><svg viewBox="0 0 40 40" aria-hidden="true"><g>${ICON[k]}</g></svg></span></button>`;
+      <span class="rg-si"><img src="${sprite(`rig/${k}${p.mark ? '_on' : ''}`)}" alt="" draggable="false"><svg viewBox="0 0 40 40" aria-hidden="true"><g>${ICON[k]}</g></svg></span></button>`;
 }
 
 /**

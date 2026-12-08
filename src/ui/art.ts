@@ -82,7 +82,7 @@ export function heroSvg(h: HeroDef, cls = ''): string {
 // ---------------- Drop-in painted art ----------------
 const SUB_FILE: Record<TroopClass, string> = { sapper: 'scout', rifleman: 'striker', ironclad: 'dreadnought', rally: 'rally' };
 /** Alloy and Isotope Strata Pockets reuse the ore formation, recoloured in the stylesheet (.k-alloy steel, .k-isotope violet glow). */
-const NODE_FILE: Record<NodeKind, string> = { kelp: 'kelp_grove', gas: 'gas_vent', ore: 'ore_vein', alloy: 'ore_vein', isotope: 'ore_vein' };
+const NODE_FILE: Record<NodeKind, string> = { kelp: 'kelp_grove', gas: 'gas_vent', ore: 'ore_vein', alloy: 'alloy_vein', isotope: 'isotope_vein' };
 const GEAR_FILES: GearSlot[] = ['helm', 'harpoon', 'exosuit', 'rebreather'];
 export const KRAKEN_ART = 'map/kraken.png';
 export const BEACON_ART = 'map/distress_beacon.png';

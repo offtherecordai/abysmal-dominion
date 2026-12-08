@@ -102,7 +102,7 @@ describe('Pressure Rig screen', () => {
     }
   });
 
-  it('art hooks: the bay, the exosuit and the six blueprint icons come from public/sprites', () => {
+  it('art hooks: the bay, the exosuit and the six blueprint and painted icons come from public/sprites', () => {
     const html = rigScreen(game(), newRigUi());
     expect(html).toContain('sprites/pressure_rig_bay.webp');
     expect(html).toContain('sprites/pressure_rig_suit.webp');
@@ -117,9 +117,23 @@ describe('Pressure Rig screen', () => {
     expect(BAY.bg.top + BAY.bg.h).toBeCloseTo(BAY.h, 0);
     for (const k of RIG_SLOTS) {
       expect(html).toContain(`sprites/rig/${k}.webp`);
-      const icon = webpSize(readFileSync(`public/sprites/rig/${k}.webp`));
-      expect(icon.w).toBe(icon.h);
+      for (const f of [k, `${k}_on`]) {
+        const icon = webpSize(readFileSync(`public/sprites/rig/${f}.webp`));
+        expect(icon.w, f).toBe(icon.h);
+        expect(icon.alpha, f).toBe(true);
+      }
     }
+  });
+
+  it('a fabricated piece swaps its blueprint icon for the painted one', () => {
+    const s = game();
+    expect(rigScreen(s, newRigUi())).not.toContain('sprites/rig/mantle_on.webp');
+    s.materials.rigPlating = 400; s.materials.schematics = 10;
+    expect(runCommand(s, { t: 'rigup', a: ['mantle'] }).ok).toBe(true);
+    const html = rigScreen(s, newRigUi());
+    expect(html).toContain('sprites/rig/mantle_on.webp');
+    expect(html).toContain('sprites/rig/optics.webp');
+    expect(html).not.toContain('sprites/rig/optics_on.webp');
   });
 });
 
