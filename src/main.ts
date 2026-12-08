@@ -1,4 +1,5 @@
 import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
+import { ART, PANO } from './ui/dome';
 import { stormClock } from './ui/stormui';
 import { listenForMoves } from './net/socket';
 import { IS_DEV_BUILD, checkDevKey, enforcerAvailable, lockOwner, secretTapCounter, secretTriggerEnabled, unlockOwner } from './utils/devEnforcer';
@@ -600,21 +601,25 @@ function render() {
   mountKillCam(state);
 }
 
-// ---- Dominion city zoom: pinch or wheel. The painting's size follows --cz (styles.css); 1 fills the screen's height. ----
-// The dome sits in an apron of open seabed (ui/dome.ts cityGround), so the view may zoom well past the painting's
-// edges: at the far end the whole dome and the rim round it are on screen at once.
-const CITY_ZOOM_MIN = 0.4, CITY_ZOOM_MAX = 1.6, CITY_ZOOM_DEFAULT = 0.74, CITY_ZOOM_KEY = 'ad.city.zoom2';
-let cityZoom = (() => { try { const v = Number(localStorage.getItem(CITY_ZOOM_KEY)); return v >= CITY_ZOOM_MIN && v <= CITY_ZOOM_MAX ? v : CITY_ZOOM_DEFAULT; } catch { return CITY_ZOOM_DEFAULT; } })();
-/** The furthest the city may zoom out. The seabed apron covers the view at any zoom, so this is the same on every screen. */
-const cityZoomFloor = (_city: HTMLElement) => CITY_ZOOM_MIN;
+// ---- Dominion city zoom: pinch or wheel. The panorama's size follows --cz (styles.css). ----
+// The city pans over one painted panorama (ui/dome.ts PANO). The scroll box stops at its edges, and the zoom floor
+// is the scale at which the panorama still covers the whole view, so no pan or zoom ever shows empty space.
+const CITY_ZOOM_MAX = 1.6, CITY_ZOOM_DEFAULT = 0.6, CITY_ZOOM_KEY = 'ad.city.zoom3';
+let cityZoom = (() => { try { const v = Number(localStorage.getItem(CITY_ZOOM_KEY)); return v > 0 && v <= CITY_ZOOM_MAX ? v : CITY_ZOOM_DEFAULT; } catch { return CITY_ZOOM_DEFAULT; } })();
+/** The furthest the city may zoom out on this screen: the panorama exactly covering the view (styles.css sizes it from the same numbers). */
+function cityZoomFloor(city: HTMLElement): number {
+  const cw = city.clientWidth, ch = city.clientHeight, base = Math.max(1.12 * ch, 0.546 * cw);
+  return Math.max(ch / (base * PANO.h / ART.h), cw / (base * PANO.w / ART.h)) + 0.002;
+}
 function applyCityZoom(city: HTMLElement) {
   // A draw while the page has no size (app in the background, mid-rotation) must not touch the zoom: 0 / 0 here
   // would leave it NaN for the rest of the visit, and the painting, sized from it, would collapse to nothing.
   if (!Number.isFinite(cityZoom)) cityZoom = CITY_ZOOM_DEFAULT;
   if (city.clientWidth > 0 && city.clientHeight > 0) cityZoom = Math.min(CITY_ZOOM_MAX, Math.max(cityZoomFloor(city), cityZoom));
   city.style.setProperty('--cz', cityZoom.toFixed(4));
-  // Far out, the level plates shrink so they do not pile onto one another.
-  city.classList.toggle('far', cityZoom < 0.62);
+  // Far out, the level plates shrink so they do not pile onto one another; at the widest view only live ones stay.
+  city.classList.toggle('far', cityZoom < 0.5);
+  city.classList.toggle('vfar', cityZoom < 0.36);
 }
 /** Zoom the city so the point of the painting under (px, py) (view coordinates) stays under it. */
 function zoomCity(city: HTMLElement, z: number, px: number, py: number) {

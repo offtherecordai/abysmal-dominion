@@ -4883,38 +4883,35 @@ button.hr { font: inherit; color: inherit; cursor: pointer; }
 @keyframes hrPulse { 0% { box-shadow: 0 0 0 0 #5eead4cc; border-color: #5eead4; } 35% { transform: scale(1.09); background: #0f4a48cc; } 100% { box-shadow: 0 0 0 12px #5eead400; } }
 @media (prefers-reduced-motion: reduce) { .cel, .cel-burst, .cel-rays, .cel-chest img, .t36.t64, .hr.hr-pulse { animation: none !important; } }
 
-/* ---------------- Dominion: the dome set in an apron of open seabed (ui/dome.ts cityGround) ----------------
-   The painting scales with --cz; the ground is the painting plus a margin of seabed on every side (--ax, --at, --ab,
-   fractions of the painting), never smaller than the screen. So the view zooms far out and pans past every edge
-   with terrain under it, and the outer pads stand on the rim, well clear of the Magma Core. */
+/* ---------------- Dominion: one painted panorama (ui/dome.ts cityGround) ----------------
+   The ground is the whole panorama; the chamber painting and its hotspots lie over the middle of it (--px, --py,
+   --pw, --ph: the painting's box as fractions of the panorama; --pr: the panorama's width over its height). It
+   scales with --cz and the scroll box stops at its edges, so there is painted scene under every pan and zoom. */
 .city-blur { display: none; }
-.city-ground { position: relative;
-  --H: calc(max(112cqh, 54.6cqw) * var(--cz, 1)); --W: calc(var(--H) * 2816 / 1536);
-  --mx: max(calc(var(--W) * var(--ax, .24)), calc((100cqw - var(--W)) / 2));
-  --mt: max(calc(var(--H) * var(--at, .22)), calc((100cqh - var(--H)) / 2));
-  --mb: max(calc(var(--H) * var(--ab, .4) + var(--sheet-h, 0px)), calc((100cqh - var(--H)) / 2));
-  width: calc(var(--W) + 2 * var(--mx)); height: calc(var(--H) + var(--mt) + var(--mb));
-  background-color: #030a16;
-  background-image:
-    repeating-radial-gradient(ellipse 64% 52% at 50% 46%, transparent 0 6.4%, #7fd8ff0b 6.4% 6.7%, transparent 6.7% 13%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' preserveAspectRatio='none'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.02' numOctaves='4' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0.2  0 0 0 0 0.5  0 0 0 0 0.78  0.5 0.28 0 0 -0.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' preserveAspectRatio='none'%3E%3Cfilter id='r' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.06' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.75  0 0 0 0 1  0.34 0 0 0 -0.19'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23r)'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse 58% 50% at 50% 46%, #164a73 0%, #0d2f50 30%, #071a31 58%, #030a16 100%);
-  background-size: 100% 100%; background-repeat: no-repeat; }
-.city .city-ground > .stage.art { position: absolute; left: var(--mx); top: var(--mt); width: var(--W); height: var(--H); margin: 0; overflow: visible; background: none; box-shadow: none; }
-.city .city-ground > .stage.art::before, .city .city-ground > .stage.art::after { display: none; }
-/* The painting's edges melt into the seabed, inside the faint outline of the dome's hull. */
-.city .city-ground .layer.dome-bg { --fx: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%); --fy: linear-gradient(180deg, transparent 0, #000 9%, #000 92%, transparent 100%);
+.city-ground { position: relative; background: #06182b center / 100% 100% no-repeat;
+  --H: calc(max(112cqh, 54.6cqw) * var(--cz, 1));
+  height: calc(var(--H) / var(--ph)); width: calc(var(--H) / var(--ph) * var(--pr)); }
+/* Room to lift the south wing clear of an open building drawer: it lies behind the drawer, never in view. */
+.city-ground::after { content: ''; position: absolute; left: 0; top: 100%; width: 100%; height: var(--sheet-h, 0px); background: linear-gradient(#081a2e, #040c18); }
+.city-ground > .stage.art { position: absolute; left: calc(var(--px) * 100%); top: calc(var(--py) * 100%); width: calc(var(--pw) * 100%); height: calc(var(--ph) * 100%); min-height: 0; aspect-ratio: auto; margin: 0; overflow: visible; background: none; box-shadow: none; border: 0; border-radius: 0; }
+.city-ground > .stage.art::before, .city-ground > .stage.art::after { display: none; }
+/* The sharp chamber painting fades out over the same scene in the panorama beneath it, so its edge never shows. */
+.city-ground .layer.dome-bg { --fx: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%); --fy: linear-gradient(180deg, transparent 0, #000 7%, #000 93%, transparent 100%);
   -webkit-mask-image: var(--fx), var(--fy); mask-image: var(--fx), var(--fy); -webkit-mask-composite: source-in; mask-composite: intersect; }
-.rim { position: absolute; left: var(--mx); top: var(--mt); width: var(--W); height: var(--H); pointer-events: none; }
-.rim-glass { position: absolute; inset: -5% -3.2%; border-radius: 11% / 19%; border: 2px solid #5ee7ff26; box-shadow: 0 0 70px #22d3ee1c, inset 0 0 60px #0a2a4455; }
-.rim-decor { position: absolute; height: auto; transform: translate(-50%, -50%); opacity: .88; filter: brightness(.78) saturate(.9) drop-shadow(0 12px 14px #000b); }
+/* A structure still locked is dimmed in a soft pool, not a hard box, so the wide view stays one picture. */
+.city-ground .bpin.art.locked::before, .city-ground .bpin.art.ghost::before { -webkit-mask-image: radial-gradient(ellipse 60% 58% at 50% 52%, #000 52%, transparent 100%); mask-image: radial-gradient(ellipse 60% 58% at 50% 52%, #000 52%, transparent 100%); }
+.city-ground .bpin.art.locked::before { backdrop-filter: grayscale(.7) brightness(.55); background: #020a1438; }
 /* Far out, plates shrink and locked ones step back so the wide view stays clean. */
 .city.far .stage.art[class*='tier-'] .bpin .lv { font-size: 9.5px; padding: 0 5px; border-width: 1px; }
 .city.far .bpin .lv.lock { opacity: .7; }
+.city.vfar .stage.art[class*='tier-'] .bpin .lv { font-size: 8px; padding: 0 4px; }
+.city.vfar .bpin .lv.lock { display: none; }
 .bpin.pad { width: 6.2%; margin: -1.94% 0 0 -3.1%; }
-/* Tier preview: the rim pads show round the small painting. */
-.preview-grid .stage.art { overflow: visible; width: 62%; margin: 10% auto 30%; }
+/* Tier preview: a still of the panorama from the chamber roof down, with the new plots marked. */
+.pv-crop { position: relative; overflow: hidden; aspect-ratio: 5272 / 3560; border-radius: 10px; border: 1px solid #1d4468; }
+.city-ground.mini { width: 100%; height: auto; aspect-ratio: var(--pr); margin-top: -27.3%; }
+.preview-grid .city-ground.mini .stage.art .lv { font-size: 8px; padding: 0 4px; border-width: 1px; }
+.preview-grid .city-ground.mini .tier-badge { display: none; }
 
 /* The free supply drop waits on the Dominion (the only thing the Dominion's dock badge counts). */
 .city-drop { position: absolute; z-index: 20; right: 8px; bottom: 62px; width: 52px; height: 52px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid #2f86c4; background: #061a33d9; color: #cfeaff; cursor: pointer; }
