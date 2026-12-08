@@ -18,7 +18,7 @@ import { covMembers, inCovenant } from '../covenant';
 import { applyGrants } from '../grants';
 import { thermal } from '../economy';
 import { currentOrNext, type CalSlot } from '../calendar';
-import type { GameState } from '../state';
+import { log, type GameState } from '../state';
 import { systems, type SurgeEvent, type SurgeState, type SurgeSub } from './state';
 
 export const WAVES = 20;
@@ -167,6 +167,7 @@ export function beginEvent(s: GameState, ev: SurgeEvent, top?: boolean) {
     su.event.size = ev.size;
     if (s.now < su.event.startAt && (su.event.auto || !ev.auto) && (ev.startAt !== su.event.startAt || !!ev.auto !== !!su.event.auto)) {
       su.event.startAt = ev.startAt; su.event.by = ev.by; su.event.auto = !!ev.auto || undefined;
+      if (!ev.auto && ev.by && ev.by !== s.commander) { const d = new Date(ev.startAt); log(s, `${ev.by} scheduled the storm defense for ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC.`); }
     }
     if (top !== undefined && su.settled < 10) su.top = top;
     return;

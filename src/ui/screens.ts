@@ -4,9 +4,9 @@ import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SERVER_EVENTS, type Even
 import * as Cu from '../core/catchup';
 import * as C from '../core/covenant';
 import { stormInfo } from '../core/storm';
-import { fortnight, nextSlot, slotAt, type CalKind, type CalSlot } from '../core/calendar';
+import { fortnight, nextSlot, slotAt, weekIdxOf, weekLetter, type CalKind, type CalSlot } from '../core/calendar';
 import * as Su from '../core/systems/covenantSurge';
-import { stormDefenseView, stormHelpModal, stormSchedModal } from './surgeui';
+import { STORM_ICON, stormDefenseView, stormHelpModal, stormSchedModal } from './surgeui';
 import { BATTLE_NAME, citadelStatus } from '../core/citadel';
 import { plumeIcon } from './thermal';
 import { LVL, POW, PPL, evHead, infoBtn, stat, subTabs, tabPane, tierRow, rIcons } from './compact';
@@ -131,7 +131,7 @@ const CAL_NAME: Record<CalKind, string> = { mobilization: 'Brass Tide', trench_k
 const CAL_SHORT: Record<CalKind, string> = { mobilization: 'Brass Tide', trench_kill: 'Kill Event', throne_clash: 'Conquest', storm: 'Storm', citadel: 'Battle' };
 const EV_ICON: Record<EventId, string> = { trench_kill: 'act_assault', mobilization: 'act_build', throne_clash: 'act_pin' };
 const img = (k: string) => `<img src="${uiSprite(k)}" alt="" draggable="false">`;
-const calIcon = (k: CalKind) => (k === 'storm' ? img('skill_guard') : k === 'citadel' ? crownIcon : img(EV_ICON[k]));
+const calIcon = (k: CalKind) => (k === 'storm' ? STORM_ICON : k === 'citadel' ? crownIcon : img(EV_ICON[k]));
 const isPointsEvent = (k: CalKind): k is EventId => k === 'mobilization' || k === 'trench_kill' || k === 'throne_clash';
 export const CAL_BTN = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2"/></svg>';
 
@@ -186,7 +186,8 @@ export function eventsView(s: GameState, ui: UiState): string {
   else if (pick === 'citadel') body = citadelView(s);
   else if (isPointsEvent(pick)) { const r = serverEvent(s, pick); body = r.body; if (r.ready > 0) footer = `<button class="btn glow claim-all" data-act="eventclaimall" data-v="${pick}">CLAIM ALL · ${r.ready}</button>`; }
   if (!shown.some((x) => x.active)) body = restCard(s) + body;
-  const right = `<button class="ph-cal" data-act="calendar" aria-label="Event calendar" title="Event calendar">${CAL_BTN}</button>`;
+  const wk = weekLetter(weekIdxOf(s.now));
+  const right = `<span class="ph-wk" title="Weeks A and B alternate">WEEK ${wk}</span><button class="ph-cal" data-act="calendar" aria-label="Event calendar" title="Event calendar">${CAL_BTN}</button>`;
   return tabPane('Events', strip, body, { footer, right });
 }
 

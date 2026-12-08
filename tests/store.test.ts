@@ -78,6 +78,7 @@ describe('context-triggered offers', () => {
   });
   it('a resource shortfall pops a $0.99 offer for non-payers, valued at 600%+', () => {
     const s = newGame(T0);
+    s.tutorial.done = true; s.createdAt = T0 - HOUR;
     for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 0;
     startBuild(s, 'p_magmacore');
     const o = s.offers.find((x) => x.trigger === 'resource_shortfall')!;
@@ -92,10 +93,25 @@ describe('context-triggered offers', () => {
   });
   it('pop-ups respect the cooldown and daily cap', () => {
     const s = newGame(T0);
+    s.tutorial.done = true; s.createdAt = T0 - HOUR;
     expect(maybeTrigger(s, 'battle_lost', {})).not.toBeNull();
     expect(maybeTrigger(s, 'stamina_empty', {})).toBeNull();
     for (let i = 0; i < 10; i++) { s.now += 3 * HOUR; maybeTrigger(s, (['battle_lost', 'stamina_empty', 'long_timer'] as const)[i % 3], { seconds: 4 * HOUR / 1000 }); }
     expect(s.popups.count).toBeLessThanOrEqual(s.compliance.popupDailyCap);
+  });
+  it('a new commander’s first 20 minutes never pop a sale: the offer waits on the Offer chip', () => {
+    const s = newGame(T0);
+    s.tutorial.done = true;
+    for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 0;
+    startBuild(s, 'p_magmacore');
+    const o = s.offers.find((x) => x.trigger === 'resource_shortfall')!;
+    expect(o).toBeTruthy();
+    expect(s.popups.queue).not.toContain(o.id);
+    expect(s.popups.count).toBe(0);
+    s.now = T0 + 21 * 60_000;
+    s.offerLog = {};
+    maybeTrigger(s, 'battle_lost', {});
+    expect(s.popups.queue.length).toBe(1);
   });
   it('value% is computed from contents, not marketing copy', () => {
     expect(valuePct([{ type: 'crystals', amount: 100 }], 0.99)).toBeLessThan(200);

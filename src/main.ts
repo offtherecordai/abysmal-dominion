@@ -349,13 +349,23 @@ function badgeCounts() {
   const nextStage = X.exp(state).stage + 1;
   const sublevelReady = X.squadPower(state) >= X.stagePower(nextStage) || X.salvage(state).minutes >= 120 || X.unclaimedMilestones(state) > 0;
   const bountiesOpen = A.activeBounties(state).filter((b) => !state.bounties.done.includes(b.id)).length;
-  const pb = P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, sublevelReady, crucibleLeft: A.crucibleAttemptsLeft(state), bountiesOpen });
+  // Sonar Contacts live on the Trench map now; the Events dot counts claimable tiers, storm milestones and a live storm.
+  const pb = P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, sublevelReady, crucibleLeft: A.crucibleAttemptsLeft(state), bountiesOpen: 0 });
   pb.quests += Cu.milestonesReady(state) + (state.resupply ? 1 : 0);
   const b = { ...pb, raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
   b.quests += pendingMail(state).length;
-  b.map += unreadReports(state);
+  b.events += Su.claimableCount(state) + (Su.phase(state) === 'live' ? 1 : 0);
+  b.map += unreadReports(state) + (bountiesOpen ? 1 : 0);
+  // A dot means "something to do here", not a tally: only the Quests dot counts claimable rewards.
+  const keys = state.silverKeys + state.goldKeys, freeBeacon = pb.heroes - heroActions - keys > 0;
+  b.heroes = heroActions + (keys > 0 || freeBeacon ? 1 : 0);
+  b.covenant = Math.min(1, b.covenant);
+  b.store = Math.min(1, b.store);
   // During the tutorial the highlighted next step is the only prompt: no red dots competing with it.
   if (!state.tutorial.done) for (const k of Object.keys(b) as (keyof typeof b)[]) b[k] = 0;
+  // A new commander (chapter 1, first 45 minutes) sees dots only where the chapter sends them: the Dominion,
+  // Quests, recruitable or promotable heroes and the Depths. The rest turn on once they have settled in.
+  else if (P.newCommander(state)) { b.heroes = heroActions; b.map = unreadReports(state) ? 1 : 0; b.covenant = 0; b.events = 0; b.store = 0; }
   return b;
 }
 
@@ -373,6 +383,18 @@ let offerPoppedAt = 0;
 /** Offers already popped this session: one never pops twice, whatever a sync hands back. */
 const shownOffers = new Set<string>();
 const OFFER_TAP_GUARD_MS = 800;
+/** The storm defense as last rendered: when an officer locks in a new start, say so once. */
+let stormSeen: { id: string; auto: boolean; startAt: number } | null = null;
+function noteStormSchedule() {
+  const ev = Su.surge(state).event;
+  if (!ev) { stormSeen = null; return; }
+  const was = stormSeen;
+  stormSeen = { id: ev.id, auto: !!ev.auto, startAt: ev.startAt };
+  if (was && was.id === ev.id && was.auto && !ev.auto && ev.by && ev.by !== state.commander) {
+    const d = new Date(ev.startAt);
+    toast(`${ev.by} scheduled the storm defense: ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`);
+  }
+}
 function popQueuedOffer() {
   // No sales pop-ups over the tutorial: queued offers wait (they stay on the alert rail's Offer chip).
   if (ui.modal || !state.tutorial.done) return;
@@ -420,6 +442,7 @@ function render() {
   if (state.tutorial.done && !tutDoneSeen) { tutDoneSeen = true; toast('Tutorial complete! Stipend: 100 Crystals · 200 ALLOY · 15m Hydro-Accelerators'); }
   popBreachNotice();
   popQueuedOffer();
+  noteStormSchedule();
   sea.mod?.setScanBonus(sysScanPct(state));
   const badges = badgeCounts();
   if (ui.tab === 'research') openEngineering();

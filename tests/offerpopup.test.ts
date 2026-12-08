@@ -15,7 +15,7 @@ describe('Offer pop-ups', () => {
     handleLoad(ctxFor(A), nk, now);
     const k = `${A}/${COLLECTION}/${KEY}`, o = nk.storage.get(k)!;
     const s = deserialize(JSON.stringify(o.value))!;
-    s.tutorial.done = true;
+    s.tutorial.done = true; s.createdAt = T0 - 3_600_000;
     const offer = maybeTrigger(s, 'tutorial_done', {})!;
     expect(offer.id).toBe('sku:first_topup');
     expect(s.popups.queue).toEqual([offer.id]);

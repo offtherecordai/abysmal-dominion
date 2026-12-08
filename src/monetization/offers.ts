@@ -83,6 +83,10 @@ function compose(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx, usd: numb
   void usd;
 }
 
+/** A new commander's first minutes are sale-free: offers made then wait on the Offer chip instead of popping up. */
+export const OFFER_GRACE_MS = 20 * 60_000;
+export const inOfferGrace = (s: GameState) => !s.tutorial.done || s.now - s.createdAt < OFFER_GRACE_MS;
+
 function canPopup(s: GameState, trigger: OfferTrigger): boolean {
   const c = s.compliance;
   if (s.popups.day !== dayIndex(s.now)) s.popups = { day: dayIndex(s.now), count: 0, lastAt: s.popups.lastAt, queue: s.popups.queue };
@@ -105,7 +109,7 @@ export function maybeTrigger(s: GameState, trigger: OfferTrigger, ctx: TriggerCt
       createdAt: s.now, expiresAt: s.now + OFFER_TTL_H[trigger] * 3_600_000, purchased: false };
   } else {
     const existing = s.offers.find((o) => o.trigger === trigger && !o.purchased && o.expiresAt > s.now);
-    if (existing) { s.popups.queue.push(existing.id); s.offerLog[trigger] = s.now; return existing; }
+    if (existing) { if (!inOfferGrace(s)) s.popups.queue.push(existing.id); s.offerLog[trigger] = s.now; return existing; }
     const idx = ladderIndex(s, trigger, ctx);
     const usd = PRICE_LADDER[idx];
     const { title, subtitle, grants } = compose(s, trigger, ctx, usd, usd * 100 * VALUE_TARGET[idx]);
@@ -114,7 +118,8 @@ export function maybeTrigger(s: GameState, trigger: OfferTrigger, ctx: TriggerCt
   }
   s.offers = s.offers.filter((o) => o.expiresAt > s.now - 86_400_000).concat(offer);
   s.offerLog[trigger] = s.now;
-  s.popups.count++; s.popups.lastAt = s.now; s.popups.queue.push(offer.id);
+  // In the grace period the offer is made (it waits on the Offer chip) but does not pop up or use up the day's pop-ups.
+  if (!inOfferGrace(s)) { s.popups.count++; s.popups.lastAt = s.now; s.popups.queue.push(offer.id); }
   return offer;
 }
 

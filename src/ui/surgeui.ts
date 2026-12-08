@@ -24,6 +24,12 @@ export const USER = '<svg class="st14" viewBox="0 0 16 16" aria-hidden="true"><c
 /** The header of a Command Program screen (Depths). */
 export const sysHead = (title: string, sub: string) => `<header class="ex-head"><button class="hs2-back" data-act="xmode" data-v="hub" aria-label="Back">«</button>
   <div class="grow"><h2>${title}</h2><p class="sub">${sub}</p></div></header>`;
+/** Storm defense: a dome under a pressure front. */
+export const STORM_ICON = '<svg class="sd-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 26h24" stroke-width="2"/><path d="M7 26a9 9 0 0 1 18 0" fill="#0b2f52" stroke-width="2"/><path d="M11 26a5 5 0 0 1 10 0" stroke-width="1.5" opacity=".7"/><path d="M3 9c3-2.5 5-2.5 8 0s5 2.5 8 0 5-2.5 8 0" stroke-width="2"/><path d="M6 14c2.5-2 4-2 6.5 0s4 2 6.5 0 4-2 6.5 0" stroke-width="1.6" opacity=".7"/></svg>';
+/** Elite Boss Wave: a horned leviathan skull. */
+export const ELITE_ICON = '<svg class="sd-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 6c1 5 3 7 6 8M26 6c-1 5-3 7-6 8" stroke-width="2"/><path d="M9 15c0-4 3-6 7-6s7 2 7 6c0 3-1.5 5-3 6v4h-8v-4c-1.5-1-3-3-3-6z" fill="#2e1065" stroke-width="2"/><circle cx="13" cy="16" r="1.6" fill="currentColor"/><circle cx="19" cy="16" r="1.6" fill="currentColor"/><path d="M14 25v-2M18 25v-2" stroke-width="1.5"/></svg>';
+/** Abyssal Bastion: the Covenant stronghold, a towered keep on the seabed. */
+export const BASTION_ICON = '<svg class="sd-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 28h24" stroke-width="2"/><path d="M7 28V13h4v3h3v-6h4v6h3v-3h4v15" fill="#0b2f52" stroke-width="2"/><path d="M14 28v-5a2 2 0 0 1 4 0v5" stroke-width="1.6"/><path d="M16 10V4l4 1.5L16 7" stroke-width="1.5"/></svg>';
 const COLD = '❄', WARM = '♨';
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
 
@@ -50,12 +56,12 @@ function startRow(s: GameState, view: SurgeView | null, online: boolean): string
 function waveCard(s: GameState): string {
   const su = Su.surge(s), ph = Su.phase(s), w = Su.nextWave(s), warm = Su.heatMult(s) >= 1;
   const heat = `<button class="sd-heat${warm ? ' warm' : ''}" data-act="thermal" title="${warm ? 'Heat covers demand: +10% defense' : 'Heat below demand: 85% defense'}">${warm ? WARM : COLD}<b>${warm ? '+10%' : '-15%'}</b></button>`;
-  if (ph === 'ended' || !w) return `<div class="sd-wave"><span class="grow"><b>${su.held}</b> held · <b>${su.breached}</b> breached · Bastion ${su.citadelHeld}/${Su.ELITE_WAVES.length}</span>${heat}</div>`;
+  if (ph === 'ended' || !w) return '';
   const d = Su.waveDef(su.event!, w), hitsDome = !d.leviathan || su.top;
   const def = Math.round(Su.domeDefense(s, w)), atk = Su.wavePower(s, w), ok = def >= atk;
-  const vs = su.bypass ? '<small>Bypassed: reinforce teammates</small>' : !hitsDome ? '<small>Strikes the top Domes and the Abyssal Bastion</small>'
+  const vs = su.bypass ? '<small>Bypassed: reinforce teammates</small>' : !hitsDome ? `<small class="sd-bas">${BASTION_ICON}Strikes the top Domes and the Abyssal Bastion</small>`
     : `<span class="sd-vs${ok ? ' ok' : ' risk'}">${SHIELD}<b>${fmtNum(def)}</b><i>vs</i><b>${fmtNum(atk)}</b></span>`;
-  return `<div class="sd-wave${d.apex ? ' elite' : ''}"><span class="sd-wn">${d.apex ? '☠' : ''}${w}</span><span class="grow"><b>${esc(d.name)}</b>${d.mutation ? `<small>${esc(d.mutation.name)}</small>` : ''}${vs}</span>
+  return `<div class="sd-wave${d.apex ? ' elite' : ''}"><span class="sd-wn${d.apex ? ' elite' : ''}">${d.apex ? ELITE_ICON : w}</span><span class="grow"><b>${esc(d.name)}</b>${d.mutation ? `<small>${esc(d.mutation.name)}</small>` : ''}${vs}</span>
     <b class="sd-eta" data-until="${d.at}">${fmtTime((d.at - s.now) / 1000)}</b>${heat}</div>`;
 }
 
@@ -76,6 +82,19 @@ function milestones(s: GameState, view: SurgeView | null, online: boolean): stri
   return group('p', USER, 'Personal', Su.surge(s).merits) + group('c', TROPHY, 'Covenant', covPts(s, view, online));
 }
 
+/** After the last wave: how your Dome and the Bastion fared, and where you placed in the Covenant. */
+function results(s: GameState, view: SurgeView | null, online: boolean): string {
+  const su = Su.surge(s);
+  const list = mates(s, view, online), rank = list.findIndex((m) => m.you) + 1;
+  return `<div class="sd-res"><b class="sd-res-t">Storm defense over</b>
+    <div class="sd-res-g">
+      <span>${SHIELD}<b>${su.held}</b><small>Held</small></span>
+      <span>${ELITE_ICON}<b>${su.breached}</b><small>Breached</small></span>
+      <span>${BASTION_ICON}<b>${su.citadelHeld}/${Su.ELITE_WAVES.length}</b><small>Bastion</small></span>
+      <span>${TROPHY}<b>${rank ? `#${rank}` : '—'}</b><small>of ${list.length}</small></span>
+    </div></div>`;
+}
+
 /** The Events-tab view of the storm defense, and its sticky CLAIM ALL footer. */
 export function stormDefenseView(s: GameState, view: SurgeView | null, online: boolean, until: number): { body: string; footer: string } {
   const su = Su.surge(s), ph = Su.phase(s), ev = su.event;
@@ -83,7 +102,7 @@ export function stormDefenseView(s: GameState, view: SurgeView | null, online: b
   const wave = `Wave ${Math.max(1, w || Su.WAVES)}/${Su.WAVES}`;
   const head = evHead({ title: 'ABYSSAL PRESSURE STORM', live, tag: live ? 'LIVE' : ph === 'ended' ? 'ENDED' : 'SOON',
     until: ev ? (live ? Su.eventEnd(ev) : ph === 'scheduled' ? ev.startAt : until) : until, now: s.now, label: live ? `<b class="sd-wv">${wave}</b> · Ends in` : ph === 'scheduled' ? 'Starts in' : 'Window ends', info: 'storm',
-    icon: `<img src="${uiSprite('skill_guard')}" alt="" draggable="false">`, bg: sprite('ev/storm') });
+    icon: STORM_ICON, bg: sprite('ev/storm') });
   if (!inCovenant(s) && !s.pact) return { body: `${head}<div class="sd-join"><p>${SHIELD} Covenant defense: 20 waves, every member's Dome.</p><button class="btn glow" data-act="tab" data-v="covenant">FIND A COVENANT</button></div>`, footer: '' };
   if (!ev) return { body: `${head}<p class="meta sd-wait">The defense appears a day before the storm.</p>`, footer: '' };
   const left = Su.dispatchesLeft(s), canSend = (ph === 'live' || ph === 'scheduled') && left > 0;
@@ -91,7 +110,8 @@ export function stormDefenseView(s: GameState, view: SurgeView | null, online: b
     <button class="btn ghost sd-cells" data-act="storm" title="Storm front and Core Overdrive"><img src="${uiSprite('cons_core_fuel_cell')}" alt="" draggable="false">${stormOf(s).fuelCells}</button></div>`;
   const n = Su.claimableCount(s);
   const footer = n ? `<button class="btn glow claim-all" data-act="surgeclaimall">CLAIM ALL · ${n}</button>` : '';
-  return { body: `${head}${statusBar(s, view, online)}${startRow(s, view, online)}${ph !== 'scheduled' ? track(s) : ''}${waveCard(s)}${acts}${milestones(s, view, online)}`, footer };
+  const over = ph === 'ended' || (ph === 'live' && !w);
+  return { body: `${head}${over ? results(s, view, online) : statusBar(s, view, online)}${startRow(s, view, online)}${ph === 'live' && w ? track(s) : ''}${waveCard(s)}${over ? '' : acts}${milestones(s, view, online)}`, footer };
 }
 
 /** The time picker: whole hours inside the storm window (and "Now"), for the Commander or an officer. */

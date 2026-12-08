@@ -179,5 +179,8 @@ export function badges(s: GameState, extra: { canBuildSomething: boolean; idleBu
     map: 0,
   };
 }
+/** Chapter 1 and the first 45 minutes: the dock only points where the chapter does. */
+export const NEW_COMMANDER_MS = 45 * 60_000;
+export const newCommander = (s: GameState) => (currentChapter(s)?.n ?? 99) <= 1 && s.now - s.createdAt < NEW_COMMANDER_MS;
 export const HEROES_COUNT = HEROES.length;
 export { DAY };
