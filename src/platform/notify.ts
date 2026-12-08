@@ -5,7 +5,9 @@
  */
 import { BUILDINGS } from '../data/buildings';
 import { CHARGE_REGEN_SEC, chargeCap, nextSurgeStart } from '../core/economy';
-import type { GameState } from '../core/state';
+import { dayIndex, type GameState } from '../core/state';
+import { salvage } from '../core/sublevel';
+import { exp } from '../core/expstate';
 import { inCovenant } from '../core/covenant';
 import { slotsBetween, type CalKind } from '../core/calendar';
 import * as Su from '../core/systems/covenantSurge';
@@ -35,6 +37,13 @@ let timers: number[] = [];
 
 export interface Reminder { at: number; title: string; body: string; tag: string }
 
+/** The next few things worth coming back for, soonest first, without alarms (raids, surges): the Quests tab's "Coming up" list. */
+export function comingUp(s: GameState, n = 3): Reminder[] {
+  const skip = new Set(['raid', 'surge', 'stamina']);
+  const seen = new Set<string>();
+  return upcoming(s).filter((r) => r.at > s.now && !skip.has(r.tag) && !r.tag.startsWith('sd-15') && !seen.has(r.title) && !!seen.add(r.title)).slice(0, n)
+    .map((r) => ({ ...r, title: r.title.replace(' has started', ' starts').replace('The storm waves are here', 'Storm defense') }));
+}
 /** The reminders a player cares about, soonest first. */
 export function upcoming(s: GameState): Reminder[] {
   const out: Reminder[] = [];
@@ -45,6 +54,9 @@ export function upcoming(s: GameState): Reminder[] {
   const missing = chargeCap(s) - s.charge;
   if (missing > 0) out.push({ at: s.now + missing * CHARGE_REGEN_SEC * 1000, title: 'Searchlight charged', body: 'Your Searchlight is full. Leviathans await.', tag: 'stamina' });
   out.push({ at: nextSurgeStart(s) - 20 * 60_000, title: 'Abyssal Surge incoming', body: 'A cold current hits in 20 minutes. Check your heat.', tag: 'surge' });
+  const pod = salvage(s);
+  if (exp(s).stage > 0 && !pod.full && pod.fullAt > s.now) out.push({ at: pod.fullAt, title: 'Salvage Pod full', body: 'Your Idle Salvage Pod is full. Collect it before it stops filling.', tag: 'pod' });
+  if (s.login.lastClaimDay === dayIndex(s.now)) out.push({ at: (dayIndex(s.now) + 1) * 86_400_000, title: 'New day in the trench', body: 'Login reward, Directives and daily counters have reset.', tag: 'day' });
   if (s.chests.supplyReadyAt > s.now) out.push({ at: s.chests.supplyReadyAt, title: 'Free supply drop', body: 'A free chest is waiting.', tag: 'supply' });
   out.push(...eventReminders(s));
   if (s.pvp.incoming) out.push({ at: s.now, title: 'Incoming raid!', body: `${s.pvp.incoming.attacker} is marching on your dome.`, tag: 'raid' });

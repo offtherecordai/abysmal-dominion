@@ -3,6 +3,7 @@ import { CHAPTERS, DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SERVER_EVENTS,
 import type { BuildingId } from '../data/buildings';
 import { HEROES } from '../data/heroes';
 import type { Grant } from '../monetization/catalog';
+import { maybeTrigger } from '../monetization/offers';
 import { vipPerks } from '../monetization/vip';
 import { level, magmaCoreLevel } from './economy';
 import { applyGrants } from './grants';
@@ -73,6 +74,7 @@ export function claimChapterChest(s: GameState): boolean {
   if (!ch || !chapterChestReady(s)) return false;
   applyGrants(s, ch.chest); log(s, `Chapter ${ch.n} "${ch.title}" complete!`);
   s.quests.chapter++; passXp(s, 50);
+  if (ch.n >= 2) maybeTrigger(s, 'chapter_done', {});
   return true;
 }
 
@@ -104,11 +106,18 @@ export function claimDailyMilestone(s: GameState, idx: number): boolean {
 
 // ---------------- Login streak ----------------
 export const loginClaimable = (s: GameState) => s.login.lastClaimDay !== dayIndex(s.now);
-/** Next streak day index (0-6). Missing a day resets the streak. */
-export const nextLoginDay = (s: GameState) => (s.login.lastClaimDay === dayIndex(s.now) - 1 ? s.login.streak % 7 : 0);
+/** One missed day is forgiven, once every 7 days: losing a long streak to a single busy day makes people quit. */
+export const STREAK_GRACE_EVERY_DAYS = 7;
+export const loginGraceUsed = (s: GameState) => {
+  const today = dayIndex(s.now), g = s.login.graceDay;
+  return s.login.streak > 0 && s.login.lastClaimDay === today - 2 && (g == null || today - g >= STREAK_GRACE_EVERY_DAYS);
+};
+/** Next streak day index (0-6). Missing two days (or a second day inside a week) resets the streak. */
+export const nextLoginDay = (s: GameState) => (s.login.lastClaimDay === dayIndex(s.now) - 1 || loginGraceUsed(s) ? s.login.streak % 7 : 0);
 export function claimLogin(s: GameState): Grant[] | null {
   if (!loginClaimable(s)) return null;
   const idx = nextLoginDay(s);
+  if (loginGraceUsed(s)) { s.login.graceDay = dayIndex(s.now); log(s, 'You missed a day: your login streak was kept.'); }
   s.login.streak = idx + 1; s.login.lastClaimDay = dayIndex(s.now);
   const g = LOGIN_REWARDS[idx];
   applyGrants(s, g); s.vipPoints += 25;

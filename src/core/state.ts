@@ -89,7 +89,10 @@ export interface ActiveOffer {
   id: string; trigger: OfferTrigger; title: string; subtitle: string; usd: number; grants: Grant[];
   valuePct: number; createdAt: number; expiresAt: number; purchased: boolean;
 }
-export type OfferTrigger = 'resource_shortfall' | 'long_timer' | 'battle_lost' | 'magmacore_tier' | 'tutorial_done' | 'builder_busy' | 'stamina_empty';
+/** Crystals a Supply Card pays at purchase and on each daily claim: the store shows the running total. */
+export const CARD_UPFRONT = { basic: 300, elite: 980 } as const;
+export const CARD_DAILY = { basic: 100, elite: 300 } as const;
+export type OfferTrigger = 'resource_shortfall' | 'long_timer' | 'battle_lost' | 'magmacore_tier' | 'tutorial_done' | 'builder_busy' | 'stamina_empty' | 'chapter_done' | 'leviathan_down';
 
 export interface PvpState {
   /**
@@ -192,7 +195,7 @@ export interface GameState {
   /** Snapshot of stats at the start of the current day (daily quest progress = stats - dailyBase). */
   daily: { day: number; base: Record<StatKey, number>; claimed: string[]; milestonesClaimed: number[] };
   quests: { chapter: number; claimed: string[] };
-  login: { streak: number; lastClaimDay: number };
+  login: { streak: number; lastClaimDay: number; /** Day a missed day was last forgiven (once every 7 days). */ graceDay?: number };
   chests: { supplyReadyAt: number; beaconDay: number };
   bounties: { done: string[] };
   events: { points: Record<string, number>; claimed: Record<string, number[]> };
@@ -209,11 +212,13 @@ export interface GameState {
   mailClaimed: string[];
   /** Personal mail from the game server (leaderboard payouts), claimed like live-ops mail. */
   inbox?: { id: string; title: string; body: string; grants: Grant[]; until: string }[];
-  monthlyCards: Record<'basic' | 'elite', { until: number; lastClaimDay: number }>;
+  monthlyCards: Record<'basic' | 'elite', { until: number; lastClaimDay: number; /** Crystals this card has paid out so far (the store's running total). */ collected?: number }>;
   seasonPass: { season: number; startedAt: number; xp: number; premium: boolean; claimedFree: number[]; claimedPremium: number[] };
   skins: { owned: string[]; equipped: string };
   offers: ActiveOffer[];
   offerLog: Partial<Record<OfferTrigger, number>>;
+  /** Days played, as offsets from the sign-up day (core/metrics.ts): the source of the retention numbers. */
+  activeDays?: number[];
   popups: { day: number; count: number; lastAt: number; queue: string[] };
   seenTier: number;
   purchases: PurchaseRecord[];

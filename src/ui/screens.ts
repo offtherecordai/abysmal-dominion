@@ -17,6 +17,7 @@ import * as A from '../core/actions';
 import { armyPower } from '../core/combat';
 import * as E from '../core/economy';
 import { fmtNum, fmtTime } from '../core/format';
+import { comingUp } from '../platform/notify';
 import * as P from '../core/progress';
 import { leaderboard, type Board } from '../core/social';
 import { DAY, dayIndex, type GameState } from '../core/state';
@@ -78,7 +79,9 @@ function chapterTab(s: GameState, ui: UiState): { body: string; ready: number } 
   }).sort((x, y) => rank(x.st) - rank(y.st));
   const ban = `<div class="ch-ban"><div class="grow"><b>CH. ${ch.n}: ${esc(ch.title.toUpperCase())}</b><div class="bar"><div style="width:${(doneN / ch.quests.length) * 100}%"></div></div></div>
     <button class="ch-chest${chestReady ? ' ready' : ''}" data-act="${chestReady ? 'chapterchest' : 'tip'}" data-v="${esc(`Chapter Chest: ${ch.chest.map(grantText).join(' + ')}`)}" aria-label="Chapter Chest">${chapterChestArt(chapterAnim.opening)}<small>${doneN}/${ch.quests.length}</small>${chestReady ? dot(1) : ''}</button>${ch.lore ? infoBtn('chapter') : ''}</div>`;
-  return { body: `${mail}${crate}${ban}<div class="crows">${rows.map((r) => r.html).join('')}</div>`, ready: rows.filter((r) => r.st === 'ready').length + pendingMail(s).length };
+  const next = comingUp(s);
+  const coming = next.length ? `<div class="cu"><h4>Coming up</h4>${next.map((r) => `<div class="cu-row"><b>${esc(r.title)}</b><span data-until="${r.at}">${fmtTime((r.at - s.now) / 1000)}</span></div>`).join('')}</div>` : '';
+  return { body: `${mail}${crate}${ban}<div class="crows">${rows.map((r) => r.html).join('')}</div>${coming}`, ready: rows.filter((r) => r.st === 'ready').length + pendingMail(s).length };
 }
 
 function dailyTab(s: GameState): { body: string; ready: number } {
@@ -96,7 +99,7 @@ function dailyTab(s: GameState): { body: string; ready: number } {
   const nd = P.nextLoginDay(s), canLogin = P.loginClaimable(s);
   const login = `<div class="login-strip">${LOGIN_REWARDS.map((g, i) => { const got = canLogin ? i < nd : i < s.login.streak, today = canLogin && i === nd;
       return `<span class="ld${got ? ' got' : ''}${today ? ' today' : ''}"><small>Day ${i + 1}</small>${rIcons(g, 1)}${got ? '<i class="ld-ok" aria-label="Claimed">✓</i>' : ''}</span>`; }).join('')}
-    <button class="btn sm${canLogin ? ' glow' : ''} cr-btn" data-act="claimlogin" ${canLogin ? '' : 'disabled'}>${canLogin ? 'CLAIM' : '✓'}</button></div>`;
+    <button class="btn sm${canLogin ? ' glow' : ''} cr-btn" data-act="claimlogin" ${canLogin ? '' : 'disabled'}>${canLogin ? 'CLAIM' : '✓'}</button></div><p class="meta login-note">${P.loginGraceUsed(s) ? 'You missed a day: your streak is kept.' : 'Miss a day and your streak is kept, once a week.'}</p>`;
   const supply = `<div class="crow supply ${P.supplyChestReady(s) ? 'ready' : 'open'}">${rIcons(P.supplyChestContents(s), 5)}<span class="grow"></span>${P.supplyChestReady(s) ? '<button class="btn sm glow cr-btn" data-act="supply">CLAIM</button>' : `<span class="cr-n sup-t">⏳ <b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b></span>`}</div>`;
   return { body: `${track}<div class="crows">${rows.map((r) => r.html).join('')}</div>${login}${supply}`, ready: rows.filter((r) => r.st === 'ready').length };
 }

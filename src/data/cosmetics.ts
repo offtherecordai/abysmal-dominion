@@ -8,6 +8,8 @@ export type BadgeUnlock =
   | { kind: 'core'; level: number }
   /** Bought once with Crystals. */
   | { kind: 'crystals'; cost: number }
+  /** Comes with a cosmetic pack in the Exchange. */
+  | { kind: 'store'; sku: string }
   /** Never sold: granted to the game's owner / enforcers. */
   | { kind: 'exclusive' };
 
@@ -28,6 +30,8 @@ export const BADGE_FRAMES: BadgeFrame[] = [
     edge: '#22d3ee', fill: ['#0b4a5e', '#062a3a'], ink: '#ecfeff', tag: '#67e8f9', glow: '#22d3eeaa' },
   { id: 'violet', name: 'Abyssal Sovereign Violet', description: 'Violet plate over black water, for those who rule the deep.', unlock: { kind: 'crystals', cost: 1200 },
     edge: '#a78bfa', fill: ['#3b1a7a', '#1a0b3d'], ink: '#f5f3ff', tag: '#c4b5fd', glow: '#8b5cf6aa' },
+  { id: 'tidecaller', name: 'Tidecaller', description: 'Glacier-blue plate with a pale tide line. Part of the Tidecaller Pack.', unlock: { kind: 'store', sku: 'cosmetic_tidecaller' },
+    edge: '#bae6fd', fill: ['#0c4a6e', '#082f49'], ink: '#f0f9ff', tag: '#7dd3fc', glow: '#7dd3fcaa' },
   { id: 'warden', name: 'Warden Crest', description: 'Enforcer exclusive. The crest of those who guard small domes.', unlock: { kind: 'exclusive' },
     edge: '#e0f2fe', fill: ['#12306b', '#2a1466'], ink: '#ffffff', tag: '#a5f3fc', glow: '#67e8f9cc', crest: true },
   { id: 'directive', name: 'Directive Vanguard', description: 'Top-10 finish in a 5-Day Trench Directive. Green-lit hull plating.', unlock: { kind: 'exclusive' },

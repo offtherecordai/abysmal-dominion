@@ -95,6 +95,7 @@ export function badgeRequirement(b: BadgeFrame): string {
     case 'starter': return 'Starter';
     case 'core': return `Magma Core Lv ${b.unlock.level}`;
     case 'crystals': return `${b.unlock.cost.toLocaleString('en-US')} Crystals`;
+    case 'store': return 'Tidecaller Pack';
     case 'exclusive': return 'Enforcer exclusive';
   }
 }

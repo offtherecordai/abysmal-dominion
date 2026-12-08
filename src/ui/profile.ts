@@ -7,6 +7,8 @@
  *  - `profileModal`: the Commander Profile (tap the Power badge, or Customize on your dome's card).
  *  - `enforcerModal` / `enforcerKeyModal`: owner tools. Drawn only when utils/devEnforcer.ts says so.
  */
+import type { MetricsSummary } from '../core/metrics';
+import type { MetricsView } from './types';
 import * as A from '../core/actions';
 import { fmtNum, fmtTime } from '../core/format';
 import { tilePos, toCoord, placeName } from '../core/mapgeo';
@@ -80,6 +82,7 @@ export function profileModal(s: GameState, ui: ProfileUi): string {
     const owned = badgeOwned(s, b.id), on = worn.id === b.id;
     const cta = owned ? `<button class="btn sm ${on ? 'ghost' : 'glow'}" data-act="badgeequip" data-v="${b.id}" ${on ? 'disabled' : ''}>${on ? 'Equipped' : 'Equip'}</button>`
       : b.unlock.kind === 'crystals' ? `<button class="btn sm" data-act="badgeunlock" data-v="${b.id}" ${s.crystals < b.unlock.cost ? 'disabled' : ''}>${CRY}${fmtNum(b.unlock.cost)}</button>`
+      : b.unlock.kind === 'store' ? `<button class="btn sm ghost" data-act="gotostore" data-v="skins">${esc(badgeRequirement(b))}</button>`
       : `<span class="pf-lock">${esc(badgeRequirement(b))}</span>`;
     return `<div class="pf-card${on ? ' on' : ''}${owned ? '' : ' locked'}">${plateHtml(b, playerTag(s), domeName(s), 'pf-sample')}<h4>${esc(b.name)}</h4><small>${esc(b.description)}</small>${cta}</div>`;
   }).join('');
@@ -127,6 +130,8 @@ export function enforcerModal(s: GameState, account: string | null): string {
   return `<div class="enf"><h2 class="enf-title">${wardenIcon}Enforcer tools</h2>
     <p class="meta">Owner only. Nothing here is shown to players.${account ? ` Account id: <code>${esc(account)}</code>` : ''}</p>
     ${isOwner(s) ? '' : '<p class="enf-warn">This account is not marked as the owner yet: grants will be refused until it is.</p>'}
+    <h3 class="sect">Business</h3>
+    <button class="enf-row" data-act="metricsopen"><span><b>Retention and spend</b><small>Day-1 and day-7 return rate, share who pay, spend per payer</small></span><i aria-hidden="true">›</i></button>
     <h3 class="sect">Grants</h3>
     ${row('cosmetics', 'Unlock all badges and dome skins', 'Every frame and skin, Enforcer exclusives included')}
     ${row('resources', 'Grant max resources', `Each resource to ${fmtNum(ENFORCER_RESOURCE_CAP)}, Crystals to ${fmtNum(ENFORCER_CRYSTAL_CAP)}`)}
@@ -139,6 +144,23 @@ export function enforcerModal(s: GameState, account: string | null): string {
     ${row('small', 'Spawn test small dome', 'A low-power allied dome near yours: post a Guard Fleet on it')}
     ${tests.length ? row('clear', `Remove test domes (${tests.length})`, tests.map((d) => `${d.name} (${d.X}, ${d.Y})`).join(' · ')) : ''}
     <button class="btn ghost enf-lock" data-act="enforcerlock">Lock owner tools on this device</button></div>`;
+}
+
+/** The owner's numbers: how many come back, how many pay, how much. Counts only, no player data. */
+export function metricsModal(report: MetricsView | null, error?: string): string {
+  if (error) return `<div class="enf"><h2 class="enf-title">Retention and spend</h2><p class="enf-warn">${esc(error)}</p><button class="btn ghost" data-act="enforceropen">Back</button></div>`;
+  if (!report) return '<div class="enf"><h2 class="enf-title">Retention and spend</h2><p class="meta">Loading…</p></div>';
+  const p = (v: number | null) => (v == null ? '<small>not enough days yet</small>' : `${v}%`), usd = (v: number | null) => (v == null ? '—' : `$${v.toFixed(2)}`);
+  const block = (title: string, m: MetricsSummary) => `<h3 class="sect">${title}</h3><div class="mx-grid">
+    <div><small>New players</small><b>${fmtNum(m.players)}</b></div><div><small>Back next day</small><b>${p(m.d1)}</b></div><div><small>Back after 7 days</small><b>${p(m.d7)}</b></div>
+    <div><small>Back after 30 days</small><b>${p(m.d30)}</b></div><div><small>Ever paid</small><b>${p(m.conversion)}</b></div><div><small>Spend per payer</small><b>${usd(m.arppu)}</b></div>
+    <div><small>Spend per player</small><b>${usd(m.arpu)}</b></div><div><small>Revenue</small><b>${usd(m.revenue)}</b></div></div>`;
+  const rows = report.cohorts.slice(0, 14).map(({ day, c }) => `<tr><td>${day}</td><td>${c.size}</td><td>${c.size ? Math.round((c.d1 / c.size) * 100) : 0}%</td><td>${c.size ? Math.round((c.d7 / c.size) * 100) : 0}%</td><td>${c.payers}</td><td>$${c.revenue.toFixed(2)}</td></tr>`).join('');
+  return `<div class="enf"><h2 class="enf-title">Retention and spend</h2>
+    <p class="meta">Change one thing at a time, then compare the next two weeks with these numbers. Counts only: no player data is stored.</p>
+    ${block('Last 30 days of sign-ups', report.last30)}${block('Last 90 days of sign-ups', report.summary)}
+    <h3 class="sect">By sign-up day</h3><table class="board mx-table"><tr><th>Day</th><th>New</th><th>D1</th><th>D7</th><th>Payers</th><th>Revenue</th></tr>${rows || '<tr><td colspan="6">No sign-ups recorded yet.</td></tr>'}</table>
+    <button class="btn ghost" data-act="enforceropen">Back</button></div>`;
 }
 
 // ---------------- Trench Map: a guarded dome or a predator ----------------

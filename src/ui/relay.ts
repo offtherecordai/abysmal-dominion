@@ -41,6 +41,8 @@ export function relayModal(s: GameState, ui: UiState): string {
         <button class="btn big${key === 'gold' ? ' glow' : ''}" data-act="recruit" data-v="${key}" data-n="10" ${have >= 10 ? '' : 'disabled'}>Scan ×10</button>
         ${key === 'silver' && P.beaconFreeReady(s) ? '<button class="btn glow big" data-act="beaconfree">Free daily Beacon</button>' : ''}
         ${key === 'gold' ? '<button class="btn ghost big" data-act="gotostore" data-v="heroes">Get Beacons</button>' : ''}</div>
+      ${key === 'gold' ? `<div class="relay-free"><b>Free route to an Apex hero</b><p>Scan ${cap} is a guaranteed Apex recruit: <b>${Math.max(0, cap - p)}</b> to go. Free Deep-Pulse Beacons come from the last Directive chest each day, login Day 7, Chapter Chests and events: about three weeks of play.</p>
+        <button class="btn sm ghost" data-act="relayfree">Today's Directives ➜</button></div>` : ''}
       <details class="relay-details"><summary>Published odds</summary>${oddsTable(key)}</details></div>`;
   };
   return `<div class="beacon relay"><h2>📡 Sonar Relay</h2><p class="sub">Ping the trench with Relay Beacons to pick up BioTags. Collect a hero's BioTags to recruit them in the Roster.</p>
@@ -48,7 +50,19 @@ export function relayModal(s: GameState, ui: UiState): string {
 }
 
 /** The scan results pop-up: one tile per scan. */
-export function scanResultsModal(s: GameState, key: KeyType, results: ScanResult[]): string {
+/** How long the full reveal runs (ms): the sweep, then one card every 120 ms; a big pull holds a moment longer. */
+export const REVEAL_SWEEP_MS = 1100;
+export const revealLength = (results: ScanResult[]) => REVEAL_SWEEP_MS + results.length * 120 + (bigPull(results) ? 900 : 300);
+const RANK: Record<string, number> = { rare: 1, epic: 2, mythic: 3 };
+/** The best thing in a scan, for the blip's colour and the size of the moment: a direct recruit, then Apex, Veteran, Standard. */
+export function bestOf(results: ScanResult[]): 'recruit' | 'mythic' | 'epic' | 'rare' {
+  if (results.some((r) => r.kind === 'hero' && !r.converted)) return 'recruit';
+  const top = Math.max(0, ...results.filter((r) => r.heroId || r.kind === 'blank').map((r) => RANK[r.rarity ?? 'rare'] ?? 1));
+  return top >= 3 ? 'mythic' : top === 2 ? 'epic' : 'rare';
+}
+export const bigPull = (results: ScanResult[]) => { const b = bestOf(results); return b === 'recruit' || b === 'mythic'; };
+
+export function scanResultsModal(s: GameState, key: KeyType, results: ScanResult[], at = 0): string {
   const tile = (r: ScanResult) => {
     const col = r.rarity ? RARITY_COLOR[r.rarity] : '#4f8dff';
     if ((r.kind === 'tags' || r.kind === 'hero') && r.heroId) {
@@ -62,8 +76,14 @@ export function scanResultsModal(s: GameState, key: KeyType, results: ScanResult
     return `<div class="rr item${r.rarity ? ` rar-${r.rarity}` : ''}" style="--rc:${col}"><span class="rr-ico">${ico}</span><span class="meta">${text}</span></div>`;
   };
   const left = key === 'silver' ? s.silverKeys : s.goldKeys;
-  return `<h2>Relay contacts</h2><div class="recruit-results">${results.map(tile).join('')}</div>
-    <div class="row-flex mt">${left ? `<button class="btn" data-act="recruit" data-v="${key}" data-n="1">Scan again · ${left} left</button>` : ''}<button class="btn ghost" data-act="tab" data-v="heroes">Open the Roster</button></div>`;
+  // The reveal plays once: a re-render after it (or after a skip) shows the results at rest.
+  const playing = at > 0 && performance.now() - at < revealLength(results);
+  const best = bestOf(results);
+  const cards = results.map((r, i) => tile(r).replace('style="--rc:', `style="--d:${i};--rc:`)).join('');
+  return `<div class="rv rv-${best}${playing ? ' playing' : ''}"${playing ? ' data-act="rvskip" role="button" aria-label="Tap to skip"' : ''}>
+    ${playing ? `<div class="rv-sonar" aria-hidden="true"><i></i><i></i><i></i><b class="rv-blip"></b></div><small class="rv-skip">Tap to skip</small>` : ''}
+    <h2>${best === 'recruit' ? 'New hero!' : 'Relay contacts'}</h2><div class="recruit-results">${cards}</div>
+    <div class="row-flex mt rv-acts">${left ? `<button class="btn" data-act="recruit" data-v="${key}" data-n="1">Scan again · ${left} left</button>` : ''}<button class="btn ghost" data-act="tab" data-v="heroes">Open the Roster</button></div></div>`;
 }
 
 /** Where a hero's BioTags come from, with a button to each. */

@@ -21,7 +21,7 @@ import { musicOn } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
 import { esc } from './html';
 import * as Pf from '../core/profile';
-import { enforcerKeyModal, enforcerModal, profileModal } from './profile';
+import { enforcerKeyModal, enforcerModal, metricsModal, profileModal } from './profile';
 import { legalLinks } from './common';
 import { batteryModal, radarModal } from './mapview';
 import { previewModal } from './baseview';
@@ -43,7 +43,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
     if (!body) return '';
   } else if (m.kind === 'preview') body = previewModal(s);
   else if (m.kind === 'beacon') body = lazyHtml('screens', (M) => M.beaconModal(s, ui));
-  else if (m.kind === 'recruit') body = scanResultsModal(s, m.key, m.results);
+  else if (m.kind === 'recruit') body = scanResultsModal(s, m.key, m.results, m.at ?? 0);
   else if (m.kind === 'findtags') body = findTagsModal(s, m.heroId);
   else if (m.kind === 'report' && s.reports?.[0]) body = reportView(s, s.reports[0]);
   else if (m.kind === 'reports') body = reportsList(s);
@@ -108,6 +108,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'breachnotice') body = breachNoticeModal(s);
   else if (m.kind === 'profile') body = profileModal(s, ui);
   else if (m.kind === 'enforcer') body = enforcerModal(s, ui.net?.userId ?? null);
+  else if (m.kind === 'metrics') body = metricsModal(m.report, m.error);
   else if (m.kind === 'enforcerkey') body = enforcerKeyModal(ui);
   else if (m.kind === 'storm') body = stormModal(s, store, !!ui.dev);
   else if (m.kind === 'odds') body = `<h2>Published Odds · Sonar Relay</h2><h3>Standard Relay Beacon</h3>${oddsTable('silver')}<h3>Deep-Pulse Relay Beacon</h3>${oddsTable('gold')}`;

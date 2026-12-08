@@ -534,9 +534,13 @@ export function healWounded(s: GameState): ActionResult {
 // ---------------- Recurring claims ----------------
 export const cardActive = (s: GameState, t: 'basic' | 'elite') => s.monthlyCards[t].until > s.now;
 export const canClaimCard = (s: GameState, t: 'basic' | 'elite') => cardActive(s, t) && s.monthlyCards[t].lastClaimDay !== dayIndex(s.now);
+export { CARD_DAILY, CARD_UPFRONT } from './state';
+import { CARD_DAILY, CARD_UPFRONT } from './state';
+export const cardCollected = (s: GameState, t: 'basic' | 'elite') => s.monthlyCards[t].collected ?? (cardActive(s, t) ? CARD_UPFRONT[t] : 0);
 export function claimCard(s: GameState, t: 'basic' | 'elite'): ActionResult {
   if (!canClaimCard(s, t)) return fail('Nothing to claim');
   s.monthlyCards[t].lastClaimDay = dayIndex(s.now);
+  s.monthlyCards[t].collected = (s.monthlyCards[t].collected ?? CARD_UPFRONT[t]) + CARD_DAILY[t];
   applyGrants(s, t === 'basic'
     ? [{ type: 'crystals', amount: 100 }, { type: 'stamina', amount: 30 }, { type: 'acceleratorMinutes', amount: 15 }]
     : [{ type: 'crystals', amount: 300 }, { type: 'stamina', amount: 60 }, { type: 'acceleratorMinutes', amount: 60 }, { type: 'resources', bag: { orichalcum: 400 } }]);

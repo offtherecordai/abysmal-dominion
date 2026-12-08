@@ -34,7 +34,7 @@ describe('tutorial & first-session dopamine', () => {
 });
 
 describe('daily habit loops', () => {
-  it('login streak advances daily and resets after a missed day', () => {
+  it('login streak advances daily, forgives one missed day and resets after two', () => {
     const s = newGame(T0);
     expect(P.claimLogin(s)).toEqual(LOGIN_REWARDS[0]);
     expect(P.claimLogin(s)).toBeNull();
@@ -42,6 +42,9 @@ describe('daily habit loops', () => {
     P.claimLogin(s);
     expect(s.login.streak).toBe(2);
     advance(s, s.now + 2 * DAY);
+    P.claimLogin(s);
+    expect(s.login.streak).toBe(3); // one missed day is forgiven
+    advance(s, s.now + 3 * DAY);
     P.claimLogin(s);
     expect(s.login.streak).toBe(1);
   });

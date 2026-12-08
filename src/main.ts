@@ -48,12 +48,13 @@ import * as So from './core/ops/sonarSalvage';
 import * as Tr from './core/ops/leviathanTrial';
 import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { RESOURCES, type ResourceId } from './data/resources';
-import { canRecruit, isRecruited, promoteCost } from './core/heroes';
+import { canRecruit, isRecruited, promoteCost, type ScanResult } from './core/heroes';
 import { BUILDINGS } from './data/buildings';
 import * as P from './core/progress';
 import * as G from './core/veil';
 import { musicDebug, preloadMusic, setMusic, unlockAudio } from './platform/audio';
-import { setSfx } from './platform/sfx';
+import { playSonarPing, setSfx } from './platform/sfx';
+import { REVEAL_SWEEP_MS, bigPull, revealLength } from './ui/relay';
 import { setHaptics, vibrate, HAPTIC } from './platform/haptics';
 import { SonarAlertOverlay } from './ui/sonar';
 import * as Sn from './core/sonar';
@@ -410,6 +411,18 @@ function noteBuilds() {
     const name = b ? BUILDINGS[b as keyof typeof BUILDINGS]?.name ?? 'Building' : 'Building';
     toast(`⬆ ${name} upgraded to Lv ${now[id]}`);
   }
+}
+/** The Relay reveal: a ping as the sweep starts, a bigger cue for an Apex or a direct recruit, and a re-render when it ends. */
+let revealTimer = 0;
+function startReveal(key: 'silver' | 'gold', results: ScanResult[]) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  ui.modal = { kind: 'recruit', key, results, at: reduced ? 0 : performance.now() };
+  if (reduced) return;
+  playSonarPing();
+  const big = bigPull(results);
+  clearTimeout(revealTimer);
+  if (big) setTimeout(() => { if (ui.modal?.kind === 'recruit' && ui.modal.at) { playSonarPing(true); vibrate(HAPTIC.sonar); } }, REVEAL_SWEEP_MS + 300);
+  revealTimer = window.setTimeout(() => { if (ui.modal?.kind === 'recruit' && ui.modal.at) { ui.modal.at = 0; render(); } }, revealLength(results));
 }
 function noteStormSchedule() {
   const ev = Su.surge(state).event;
@@ -1497,9 +1510,11 @@ async function handleClick(ev: MouseEvent) {
       const key = v === 'gold' ? 'gold' : 'silver';
       const r = await exec('recruit', key, Number(el.dataset.n ?? 1));
       const results = r.scans ?? [];
-      if (results.length) { ui.modal = { kind: 'recruit', key, results }; } else result(r);
+      if (results.length) { startReveal(key, results); } else result(r);
       break;
     }
+    case 'relayfree': ui.modal = null; ui.heroDetail = false; ui.tab = 'quests'; ui.questTab = 'daily'; forgetPaneScroll(); break;
+    case 'rvskip': if (ui.modal?.kind === 'recruit') { ui.modal.at = 0; clearTimeout(revealTimer); } break;
     case 'beaconfree': if ((await exec('beaconfree')).ok) toast('Free Standard Relay Beacon claimed'); break;
     case 'herostar': result(await exec('herostar', v)); break;
     case 'herorecruit': { const r = await exec('herorecruit', v); if (r.ok) { ui.modal = null; toast(`${HERO_BY_ID[v]?.name ?? 'Hero'} joins your command!`); } else toast(r.reason ?? 'Not yet', true); break; }
@@ -1534,7 +1549,7 @@ async function handleClick(ev: MouseEvent) {
     case 'claimmail': if ((await exec('claimmail', v)).ok) toast('Mail claimed'); break;
     case 'claimdaily': result(await exec('claimdaily', v), 'Directive reward claimed'); break;
     case 'dailymilestone': if ((await exec('dailymilestone', Number(v))).ok) toast('Activity chest opened'); break;
-    case 'claimlogin': if ((await exec('claimlogin')).ok) toast(`Login reward claimed — Day ${state.login.streak}`); break;
+    case 'claimlogin': { const kept = P.loginGraceUsed(state); if ((await exec('claimlogin')).ok) toast(kept ? `You missed a day, and your streak was kept: Day ${state.login.streak}` : `Login reward claimed: Day ${state.login.streak}`); break; }
     case 'supply': if ((await exec('supply')).ok) toast('Supply drop opened'); break;
     case 'eventclaim': if ((await exec('eventclaim', v, Number(el.dataset.i))).ok) toast('Event reward claimed'); break;
     case 'bounty': battle(await exec('bounty', v)); break;
@@ -1642,6 +1657,13 @@ async function handleClick(ev: MouseEvent) {
     case 'enforceropen': if (enforcerAvailable(state)) { if (IS_DEV_BUILD) unlockOwner(state); openEnforcer(); } break;
     case 'enforcerlock': lockOwner(state); ui.modal = { kind: 'profile' }; toast('Owner tools locked'); break;
     case 'enforcer': { const r = await exec('enforcer', v); result(r, r.name ?? 'Done'); break; }
+    case 'metricsopen': {
+      if (!sync) { ui.modal = { kind: 'metrics', report: null, error: 'These numbers come from the game server: this build is running offline.' }; break; }
+      ui.modal = { kind: 'metrics', report: null }; render();
+      try { const report = await sync.call<import('./ui/types').MetricsView>('ad_metrics'); if (ui.modal?.kind === 'metrics') ui.modal = { kind: 'metrics', report }; }
+      catch (e) { if (ui.modal?.kind === 'metrics') ui.modal = { kind: 'metrics', report: null, error: e instanceof Error ? e.message : 'Could not load the report' }; }
+      break;
+    }
     case 'guard': case 'strike': {
       const [q, hs] = fleetArgs();
       const r = await exec(act, v, q, hs);

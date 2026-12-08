@@ -14,7 +14,7 @@ Create every product below as:
 
 The game tracks its own purchase limits (one per lifetime, per week and so on), so none of them need to be subscriptions or non-consumables.
 
-## Fixed packs (28)
+## Fixed packs (29)
 
 | Product ID | Price (USD) | Name | Limit in game |
 |---|---|---|---|
@@ -46,6 +46,7 @@ The game tracks its own purchase limits (one per lifetime, per week and so on), 
 | `vip_sovereign` | 99.99 | Sovereign Coffer | 1 per week (random rewards) |
 | `skin_leviathan` | 9.99 | Leviathan Bone Dome | 1 lifetime |
 | `skin_ember` | 14.99 | Abyssal Ember Dome | 1 lifetime |
+| `cosmetic_tidecaller` | 4.99 | Tidecaller Pack | 1 lifetime (looks only: dome skin and profile frame) |
 
 ## Personalised offers (5)
 

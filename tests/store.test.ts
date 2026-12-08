@@ -4,7 +4,7 @@ import { StoreService } from '../src/monetization/store';
 import { MockPaymentProvider } from '../src/monetization/payments';
 import { builderSlots, claimCard, startBuild } from '../src/core/actions';
 import { VIP_TIERS, vipLevel, vipPerks } from '../src/monetization/vip';
-import { PRICE_LADDER, maybeTrigger, ladderIndex } from '../src/monetization/offers';
+import { PRICE_LADDER, QUIET_TRIGGERS, maybeTrigger, ladderIndex } from '../src/monetization/offers';
 import { valuePct } from '../src/monetization/valuation';
 import { SKU_BY_ID } from '../src/monetization/catalog';
 import { PASS_TRACK } from '../src/monetization/seasonPass';
@@ -76,7 +76,7 @@ describe('context-triggered offers', () => {
   it('price ladder is $0.99 → $4.99 → $19.99 → $49.99 → $99.99', () => {
     expect([...PRICE_LADDER]).toEqual([0.99, 4.99, 19.99, 49.99, 99.99]);
   });
-  it('a resource shortfall pops a $0.99 offer for non-payers, valued at 600%+', () => {
+  it('a resource shortfall makes a $0.99 offer for non-payers, valued at 600%+, that waits on the Offer chip', () => {
     const s = newGame(T0);
     s.tutorial.done = true; s.createdAt = T0 - HOUR;
     for (const r of ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const) s.resources[r] = 0;
@@ -84,7 +84,21 @@ describe('context-triggered offers', () => {
     const o = s.offers.find((x) => x.trigger === 'resource_shortfall')!;
     expect(o.usd).toBe(0.99);
     expect(o.valuePct).toBeGreaterThanOrEqual(600);
-    expect(s.popups.queue).toContain(o.id);
+    expect(s.popups.queue).not.toContain(o.id);
+  });
+  it('only happy moments pop a sale: a closed chapter and a fallen Leviathan do, setbacks never', () => {
+    for (const trig of QUIET_TRIGGERS) {
+      const s = newGame(T0); s.tutorial.done = true; s.createdAt = T0 - HOUR;
+      maybeTrigger(s, trig, { seconds: 4 * HOUR / 1000, short: { orichalcum: 100 } });
+      expect(s.popups.queue.length, trig).toBe(0);
+    }
+    for (const trig of ['chapter_done', 'leviathan_down'] as const) {
+      const s = newGame(T0); s.tutorial.done = true; s.createdAt = T0 - HOUR;
+      const o = maybeTrigger(s, trig, {})!;
+      expect(o.usd).toBe(0.99);
+      expect(o.valuePct).toBeGreaterThanOrEqual(600);
+      expect(s.popups.queue).toContain(o.id);
+    }
   });
   it('spenders are offered the next rung up', async () => {
     const s = newGame(T0), shop = new StoreService();
@@ -94,9 +108,9 @@ describe('context-triggered offers', () => {
   it('pop-ups respect the cooldown and daily cap', () => {
     const s = newGame(T0);
     s.tutorial.done = true; s.createdAt = T0 - HOUR;
-    expect(maybeTrigger(s, 'long_timer', { seconds: 4 * HOUR / 1000 })).not.toBeNull();
-    expect(maybeTrigger(s, 'stamina_empty', {})).toBeNull();
-    for (let i = 0; i < 10; i++) { s.now += 3 * HOUR; maybeTrigger(s, (['battle_lost', 'stamina_empty', 'long_timer'] as const)[i % 3], { seconds: 4 * HOUR / 1000 }); }
+    expect(maybeTrigger(s, 'leviathan_down', {})).not.toBeNull();
+    expect(maybeTrigger(s, 'chapter_done', {})).toBeNull();
+    for (let i = 0; i < 10; i++) { s.now += 3 * HOUR; maybeTrigger(s, (['leviathan_down', 'chapter_done', 'long_timer'] as const)[i % 3], { seconds: 4 * HOUR / 1000 }); }
     expect(s.popups.count).toBeLessThanOrEqual(s.compliance.popupDailyCap);
   });
   it('a new commander’s first 20 minutes never pop a sale: the offer waits on the Offer chip', () => {
@@ -110,7 +124,7 @@ describe('context-triggered offers', () => {
     expect(s.popups.count).toBe(0);
     s.now = T0 + 21 * 60_000;
     s.offerLog = {};
-    maybeTrigger(s, 'long_timer', { seconds: 4 * HOUR / 1000 });
+    maybeTrigger(s, 'leviathan_down', {});
     expect(s.popups.queue.length).toBe(1);
   });
   it('a lost battle never pops a sale: the offer only stocks the Offer chip', () => {

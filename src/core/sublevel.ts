@@ -157,6 +157,7 @@ export function fightStage(s: GameState, g: number, opts: { manual?: boolean; ta
     passXp(s, st.kind === 'boss' ? 40 : st.kind === 'guard' ? 25 : 12);
     e.lost = { g: 0, n: 0 };
     log(s, `Sub-Level Push ${st.label} cleared${st.kind === 'boss' ? `: ${st.name} defeated!` : '.'}`);
+    if (st.kind === 'boss') maybeTrigger(s, 'leviathan_down', {});
   } else if (!r.won && g === e.stage + 1) {
     e.lost = e.lost.g === g ? { g, n: e.lost.n + 1 } : { g, n: 1 };
     if (st.kind === 'boss') maybeTrigger(s, 'battle_lost', {});

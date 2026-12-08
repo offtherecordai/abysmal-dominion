@@ -23,10 +23,10 @@ export function setValueTargets(v: number[] | null) {
 }
 export const valueTargets = () => [...VALUE_TARGET];
 const TRIGGER_COOLDOWN_H: Record<OfferTrigger, number> = {
-  resource_shortfall: 3, long_timer: 4, battle_lost: 2, magmacore_tier: 0, tutorial_done: 0, builder_busy: 12, stamina_empty: 4,
+  resource_shortfall: 3, long_timer: 4, battle_lost: 2, magmacore_tier: 0, tutorial_done: 0, builder_busy: 12, stamina_empty: 4, chapter_done: 0, leviathan_down: 6,
 };
 const OFFER_TTL_H: Record<OfferTrigger, number> = {
-  resource_shortfall: 2, long_timer: 2, battle_lost: 1, magmacore_tier: 6, tutorial_done: 24, builder_busy: 24, stamina_empty: 2,
+  resource_shortfall: 2, long_timer: 2, battle_lost: 1, magmacore_tier: 6, tutorial_done: 24, builder_busy: 24, stamina_empty: 2, chapter_done: 6, leviathan_down: 6,
 };
 
 export interface TriggerCtx { short?: ResourceBag; seconds?: number; enemyPower?: number; tier?: number }
@@ -77,6 +77,10 @@ function compose(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx, usd: numb
       else g.push({ type: 'relicEssence', amount: round(budget * 0.15 / CRYSTAL_VALUE.relicEssence) });
       return { title: `${t.name} Celebration Pack`, subtitle: `Your dome has grown into the ${t.name}. Fill your new plots fast.`, grants: g };
     }
+    case 'chapter_done': return { title: 'Chapter Victory Pack', subtitle: 'A chapter closed. Carry the momentum into the next one.',
+      grants: [keysOrSignatures(budget * 0.3), { type: 'combatManuals', amount: round(budget * 0.25 / CRYSTAL_VALUE.combatManual) }, speed(budget * 0.25), crystals(budget * 0.2)] };
+    case 'leviathan_down': return { title: 'Leviathan Spoils', subtitle: 'The gate is open. Gear up for the deeper stratum.',
+      grants: [{ type: 'combatManuals', amount: round(budget * 0.3 / CRYSTAL_VALUE.combatManual) }, { type: 'skillManuals', amount: round(budget * 0.25 / CRYSTAL_VALUE.skillManual) }, { type: 'relicEssence', amount: round(budget * 0.2 / CRYSTAL_VALUE.relicEssence) }, crystals(budget * 0.25)] };
     case 'stamina_empty': return { title: 'Searchlight Surge', subtitle: 'Out of Charge? Keep hunting.', grants: [{ type: 'stamina', amount: round(budget * 0.6 / CRYSTAL_VALUE.stamina) }, crystals(budget * 0.4)] };
     default: return { title: 'Special Offer', subtitle: '', grants: [crystals(budget)] };
   }
@@ -98,10 +102,11 @@ function canPopup(s: GameState, trigger: OfferTrigger): boolean {
 }
 
 /**
- * Offers that never pop up by themselves: they wait on the Offer chip. A sale thrown over a defeat reads as the game
- * beating the player to sell them the fix, so a lost battle only ever stocks the chip.
+ * Offers pop up only at happy moments (tutorial done, a new Dome tier, a chapter closed, a Leviathan down). Ones made
+ * at a frustrating moment (a defeat, a shortfall, an empty Searchlight, a long wait, a busy builder) never pop up:
+ * they wait on the Offer chip. A sale thrown at a setback reads as the game blocking the player to sell the fix.
  */
-const QUIET_TRIGGERS: readonly OfferTrigger[] = ['battle_lost'];
+export const QUIET_TRIGGERS: readonly OfferTrigger[] = ['battle_lost', 'resource_shortfall', 'stamina_empty', 'long_timer', 'builder_busy'];
 const quiet = (s: GameState, trigger: OfferTrigger) => inOfferGrace(s) || QUIET_TRIGGERS.includes(trigger);
 
 export function maybeTrigger(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx): ActiveOffer | null {

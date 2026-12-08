@@ -173,6 +173,8 @@ export const CATALOG: Sku[] = [
     limit: { count: 1, window: 'weekly' }, random: true, grants: [{ type: 'goldKeys', amount: 8 }, { type: 'relicEssence', amount: 200 }, { type: 'acceleratorMinutes', amount: 4320 }, { type: 'crystals', amount: 5000 }] },
 
   // ---- Dome skins ----
+  { sku: 'cosmetic_tidecaller', name: 'Tidecaller Pack', category: 'skins', badge: 'LOOKS ONLY', description: 'The Glacier Tide dome and the Tidecaller nameplate. Visible in your base, on the Trench Map and on your profile. No stats: looks only.',
+    price: { kind: 'real', usd: 4.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'skin', skinId: 'glacier_tide' }, { type: 'frame', id: 'tidecaller' }] },
   { sku: 'skin_leviathan', name: 'Leviathan Bone Dome', category: 'skins', description: 'Ivory leviathan ribs and teal glass. Visible in your base and on the world map. +2% troop HP.',
     price: { kind: 'real', usd: 9.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'skin', skinId: 'leviathan_bone' }] },
   { sku: 'skin_ember', name: 'Abyssal Ember Dome', category: 'skins', description: 'Blackened iron veined with molten vent light. +3% heat output.',

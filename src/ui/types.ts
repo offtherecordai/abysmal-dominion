@@ -1,3 +1,4 @@
+import type { Cohort, MetricsSummary } from '../core/metrics';
 import type { ScanResult } from '../core/heroes';
 import type { TerrPlace } from './territory';
 import { type GearSlot } from '../data/heroes';
@@ -15,7 +16,7 @@ import type { ExpUi } from './sublevel';
 export type Tab = 'base' | 'quests' | 'events' | 'sublevel' | 'heroes' | 'barracks' | 'research' | 'map' | 'raids' | 'covenant' | 'store';
 
 export type Modal =
-  | { kind: 'offer'; id: string } | { kind: 'confirmbuy'; ref: string; offer?: boolean } | { kind: 'preview' } | { kind: 'report' } | { kind: 'findtags'; heroId: string } | { kind: 'recruit'; key: 'silver' | 'gold'; results: ScanResult[] }
+  | { kind: 'offer'; id: string } | { kind: 'confirmbuy'; ref: string; offer?: boolean } | { kind: 'preview' } | { kind: 'report' } | { kind: 'findtags'; heroId: string } | { kind: 'recruit'; key: 'silver' | 'gold'; results: ScanResult[]; /** performance.now() when the reveal began; 0 once skipped. */ at?: number }
   | { kind: 'odds' } | { kind: 'storm' } | { kind: 'beacon' } | { kind: 'intro' } | { kind: 'settings'; canInstall: boolean } | { kind: 'battery' } | { kind: 'radar' } | { kind: 'gear'; heroId: string; slot: GearSlot }
   | { kind: 'reports' } | { kind: 'reportview'; id: string } | { kind: 'playback'; id: string; round: number; speed: number }
   /** Ghost Veil: the inventory, the overwrite prompt for a tier, and the shatter warning holding the hostile action it interrupted. */
@@ -23,7 +24,7 @@ export type Modal =
   | { kind: 'info'; key: string }
   /** Sheets from the Events tab, the HUD status pill, the Trench map and the storm defense (screens.ts sheetModal). */
   | { kind: 'sheet'; key: 'calendar' | 'thermal' | 'contacts' | 'stormsched' | 'stormhelp' }
-  | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'profile' } | { kind: 'enforcer' } | { kind: 'enforcerkey' }
+  | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'profile' } | { kind: 'enforcer' } | { kind: 'enforcerkey' } | { kind: 'metrics'; report: MetricsView | null; error?: string }
   /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
   | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }
   /** Account deletion: the player types DELETE to confirm. */
@@ -73,3 +74,6 @@ export interface NetUi {
   covenants: { mine: (CovenantInfo & { roster: { id: string; name: string; power: number; magmacore: number; role: string; you: boolean }[] }) | null; open: CovenantInfo[] } | null;
   chat: { channel: 'world' | 'pact' | 'system'; messages: ChatMsg[] };
 }
+
+/** The owner's retention and spend report (server/src/metrics.ts). */
+export interface MetricsView { summary: MetricsSummary; last30: MetricsSummary; cohorts: { day: string; c: Cohort }[] }

@@ -7,6 +7,7 @@ import { handleDirectiveBoard } from './directive';
 import { handleSurgeHelp, handleSurgeStart, handleSurgeStatus } from './surge';
 import { carryOverBoards } from './retired';
 import { handleFreighterBackup, handleFreighterRaid, handleFreighterTargets, setupFreighterBoard } from './freighter';
+import { handleMetrics } from './metrics';
 import { handleCrucibleFight, handleCrucibleTargets, handleTrialBoard, setupOpsBoards } from './ops';
 import { GameError, ownerIds, handleAct, handleLeaderboard, handleLoad, handleReset, setupLeaderboards } from './game';
 import {
@@ -80,6 +81,9 @@ function rpcDev(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.
   return wrap(logger, () => handleDev(ctx, nk, payload, now, logger));
 }
 
+function rpcMetrics(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleMetrics(ctx, nk, now));
+}
 function rpcCrucibleTargets(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
   return wrap(logger, () => handleCrucibleTargets(ctx, nk, now));
 }
@@ -145,6 +149,7 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_chat_send', rpcChatSend);
   initializer.registerRpc('ad_chat_report', rpcChatReport);
   initializer.registerRpc('ad_dev', rpcDev);
+  initializer.registerRpc('ad_metrics', rpcMetrics);
   initializer.registerRpc('ad_delete_account', rpcDeleteAccount);
   initializer.registerRpc('ad_crucible_targets', rpcCrucibleTargets);
   initializer.registerRpc('ad_crucible_fight', rpcCrucibleFight);

@@ -4801,3 +4801,47 @@ img.sprite-missing { visibility: hidden; }
 .ab-chip.offer { white-space: nowrap; }
 .recruit-results .rr { min-height: 172px; justify-content: center; }
 button.hr { font: inherit; color: inherit; cursor: pointer; }
+/* ---- Relay reveal: sweep, rarity blip, cards surface one by one; a big pull holds and flashes ---- */
+.rv { position: relative; --bc: #4f8dff; }
+.rv.rv-epic { --bc: #a78bfa; } .rv.rv-mythic { --bc: #22d3ee; } .rv.rv-recruit { --bc: #7ff3ff; }
+.rv.playing { cursor: pointer; }
+.rv-sonar { position: absolute; inset: -12px; display: grid; place-items: center; pointer-events: none; z-index: 2; animation: rvSonarOut .35s 1.1s both; }
+.rv-sonar i { position: absolute; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #7ff3ffaa; animation: rvRing 1.1s ease-out both; }
+.rv-sonar i:nth-child(2) { animation-delay: .25s; } .rv-sonar i:nth-child(3) { animation-delay: .5s; }
+.rv-blip { width: 18px; height: 18px; border-radius: 50%; background: var(--bc); box-shadow: 0 0 18px 6px var(--bc); animation: rvBlip 1.1s ease-in both; }
+.rv-skip { position: absolute; bottom: -26px; left: 0; right: 0; text-align: center; color: #8fb0c8; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; animation: rvFade .3s .4s both; }
+.rv.playing h2, .rv.playing .recruit-results { animation: rvFade .3s 1.05s both; }
+.rv.playing .rr { animation: rvTile .5s cubic-bezier(.2, 1.4, .4, 1) calc(1.1s + var(--d, 0) * .12s) both; }
+.rv.playing .rr > * { animation: rvFade .25s calc(1.4s + var(--d, 0) * .12s) both; }
+.rv.playing.rv-mythic .rr.rar-mythic, .rv.playing.rv-recruit .rr.contact { animation: rvBig 1.1s ease-out calc(1.4s + var(--d, 0) * .12s) both; }
+.rv.playing.rv-mythic .rr.rar-mythic > *, .rv.playing.rv-recruit .rr.contact > * { animation-delay: calc(2s + var(--d, 0) * .12s); }
+.rv.playing.rv-mythic::after, .rv.playing.rv-recruit::after { content: ''; position: absolute; inset: -40px; border-radius: 24px; pointer-events: none; z-index: 3;
+  background: radial-gradient(circle, color-mix(in srgb, var(--bc) 70%, #fff) 0%, transparent 65%); animation: rvFlash .9s 1.4s both; }
+.rv.playing .rv-acts { animation: rvShow .3s 2.2s both; }
+.rv.rv-recruit .rr.contact, .rv.rv-mythic .rr.rar-mythic { box-shadow: 0 0 22px color-mix(in srgb, var(--rc) 55%, transparent); }
+@keyframes rvRing { from { transform: scale(.3); opacity: 1; } to { transform: scale(7); opacity: 0; } }
+@keyframes rvBlip { 0% { transform: scale(.2); opacity: 0; } 40% { opacity: .6; } 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.6); opacity: 1; } }
+@keyframes rvSonarOut { to { opacity: 0; } }
+@keyframes rvFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rvShow { from { visibility: hidden; opacity: 0; } to { visibility: visible; opacity: 1; } }
+@keyframes rvTile { 0% { transform: scale(.25); opacity: 0; box-shadow: 0 0 30px 10px var(--rc); } 60% { opacity: 1; transform: scale(1.06); } 100% { transform: scale(1); box-shadow: none; } }
+@keyframes rvBig { 0% { transform: scale(.2); opacity: 0; box-shadow: 0 0 0 0 var(--rc); } 45% { transform: scale(.9); opacity: 1; box-shadow: 0 0 40px 18px var(--rc); } 70% { transform: scale(1.12); } 100% { transform: scale(1); box-shadow: 0 0 22px color-mix(in srgb, var(--rc) 55%, transparent); } }
+@keyframes rvFlash { 0% { opacity: 0; } 30% { opacity: .9; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rv * , .rv::after { animation: none !important; } .rv-sonar, .rv-skip { display: none; } }
+.card-sofar { margin-top: 4px; font-size: 13px; color: #cfe6f5; } .card-sofar b { color: #7ff3ff; } .card-sofar small { color: var(--muted); }
+.pass-wait { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #a78bfa66; background: #a78bfa14; font-size: 13px; }
+.cu { margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid #38bdf833; background: #061a3388; }
+.cu h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #9fdcff; }
+.cu-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 13px; } .cu-row b { font-weight: 600; } .cu-row span { color: #7ff3ff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.login-note { margin: 4px 0 0; font-size: 11px; }
+.relay-free { margin-top: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid #22d3ee55; background: #22d3ee12; font-size: 12.5px; } .relay-free p { margin: 4px 0 6px; color: #cfe6f5; } .relay-free b { color: #7ff3ff; }
+.mx-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; } .mx-grid div { padding: 8px 10px; border-radius: 10px; background: #0008; border: 1px solid #ffffff17; } .mx-grid small { display: block; color: var(--muted); font-size: 11px; } .mx-grid b { font-size: 18px; color: #7ff3ff; } .mx-grid b small { font-size: 11px; font-weight: 400; }
+.mx-table { font-size: 12px; margin-bottom: 10px; }
+/* The reveal uses the roster's rarity colours (Apex is teal there), and a lone result gets the centre of the card. */
+.rv.rv-mythic { --bc: #5eead4; } .rv.rv-recruit { --bc: #5eead4; }
+.rv .rr.rar-mythic, .rv .rr.rar-epic, .rv .rr.rar-rare { color: var(--rc); border-color: var(--rc); }
+.rv .rr.rar-mythic { box-shadow: 0 0 18px color-mix(in srgb, var(--rc) 55%, transparent); }
+.rv h2 { text-align: center; padding: 0 34px; } .rv .rv-acts { justify-content: center; }
+.rv .recruit-results:has(> .rr:only-child) { grid-template-columns: minmax(0, 210px); justify-content: center; }
+.rv .recruit-results:has(> .rr:only-child) .rr img { width: 120px; height: 120px; }
+.rv .recruit-results:has(> .rr:only-child) .rr { padding: 14px 10px; font-size: 16px; }

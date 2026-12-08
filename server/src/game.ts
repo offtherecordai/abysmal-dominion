@@ -21,6 +21,8 @@ import { RETIRED_BOARDS } from './retired';
 import { publishFreighter } from './freighter';
 import { syncSurge } from './surge';
 import { publishDirective, settleDirective } from './directive';
+import { recordPurchase, recordVisit } from './metrics';
+import { noteActiveDay } from '../../src/core/metrics';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
@@ -184,7 +186,9 @@ export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: (
 export interface SyncResponse { state: GameState; serverNow: number; results?: CommandResult[]; purchase?: { ok: boolean; reason?: string; name?: string } }
 
 export function handleLoad(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): SyncResponse {
-  const { state } = transact(nk, ctx, now, () => null, logger);
+  // The first visit of a day counts toward the sign-up day's retention (aggregate only).
+  const { state, out } = transact(nk, ctx, now, (s) => noteActiveDay(s), logger);
+  if (out != null) recordVisit(nk, state.createdAt, out, logger);
   return { state, serverNow: state.now };
 }
 
@@ -237,16 +241,22 @@ export function handlePurchase(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
   if (typeof req.ref !== 'string' || typeof req.provider !== 'string' || typeof req.receipt !== 'string' || req.receipt.length > MAX_RECEIPT) throw new GameError('ref, provider and receipt are required');
   const verify = verifier(ctx, nk, req.provider, req.receipt);
   const provider = req.provider, ref = req.ref;
+  let paid: { usd: number; first: boolean } | null = null;
   const { state, out } = transact(nk, ctx, now, (s) => {
+    paid = null;
     const plan = planPaid(s, ref);
     if ('fail' in plan) return { ok: false, reason: plan.fail };
     if (minorSpendCapHit(s, plan.usd)) return { ok: false, reason: 'spend_cap' };
     const v = verify(plan);
     if (!v.ok) return { ok: false, reason: v.reason };
+    const first = s.totalSpendUsd === 0;
     const r = deliverPaid(s, plan, v.receiptId, provider);
     if (r.ok) logger?.info('purchase delivered user=%s product=%s usd=%v', ctx.userId, plan.id, plan.usd);
+    if (r.ok) paid = { usd: plan.usd, first };
     return r.ok ? { ok: true, name: r.name } : { ok: false, reason: r.reason };
   }, logger);
+  const done = paid as { usd: number; first: boolean } | null;
+  if (done) recordPurchase(nk, state.createdAt, done.usd, done.first, logger);
   return { state, serverNow: state.now, purchase: out };
 }
 

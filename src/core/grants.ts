@@ -5,7 +5,7 @@ import { TROOP_CLASSES } from '../data/troops';
 import type { Grant } from '../monetization/catalog';
 import { grantResources } from './economy';
 import { blankHero, drawTags, heroTagName } from './heroes';
-import { PERMANENT, log, type GameState } from './state';
+import { CARD_UPFRONT, PERMANENT, log, type GameState } from './state';
 import { addFuelCells } from './storm';
 import { exp, openGearChest } from './expstate';
 
@@ -62,6 +62,8 @@ export function applyGrant(state: GameState, g: Grant) {
       break;
     case 'monthlyCard': {
       const c = state.monthlyCards[g.tier];
+      // A fresh card starts its running total again; a renewal while active keeps counting.
+      c.collected = (c.until > state.now ? c.collected ?? CARD_UPFRONT[g.tier] : 0) + CARD_UPFRONT[g.tier];
       c.until = Math.max(c.until, state.now) + g.days * 86_400_000;
       break;
     }
