@@ -73,7 +73,7 @@ export function alertRail(s: GameState, ui: UiState): string {
   // A burning dome: the burn timer and hull reading, on the same two screens.
   const tb = ui.tab === 'base' || ui.tab === 'map' ? breachChip(s) : ''; if (tb) out.push(tb);
   const sg = E.surgeAt(s), th = E.thermal(s);
-  if (sg) out.push(`<button class="al-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_exchanger" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'} · heat ${th.heat} vs demand ${th.demand}${th.balance < 0 ? ' · integrity dropping: upgrade the Magma Core or Thermal Exchanger' : ''}">
+  if (sg) out.push(`<button class="al-chip ${sg.active ? 'danger' : 'warn'}" data-act="thermal" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'} · heat ${th.heat} vs demand ${th.demand}${th.balance < 0 ? ' · integrity dropping: upgrade the Magma Core or Thermal Exchanger' : ''}">
     <span class="al-ico" aria-hidden="true">❄</span><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b><small>${sg.active ? 'Surge' : 'Cold'}</small></button>`);
   else if (s.thermal.gasOut) out.push(`<button class="al-chip danger" data-act="selplotgo" data-v="o2" title="Hydrothermal Gas depleted: the Magma Core runs at 25% heat. Upgrade the Hydrothermal Gas Extractor."><span class="al-ico" aria-hidden="true">⚠</span><b>GAS</b><small>Empty</small></button>`);
   else if (th.balance < 0 || (s.thermal.integrity < 70 && !tb)) {
@@ -116,7 +116,7 @@ export function alertBar(s: GameState, ui: UiState): string {
   const tb = breachChip(s);
   if (tb) out.push(`<button class="ab-chip danger" data-act="breach" title="Thermal Breach"><img class="chip-ico" src="${uiSprite('icon_alert')}" alt="" aria-hidden="true" draggable="false"><small>Breach</small></button>`);
   const sg = E.surgeAt(s);
-  if (sg) out.push(`<button class="ab-chip ${sg.active ? 'danger' : 'warn'}" data-act="selplotgo" data-v="p_exchanger" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'}"><span aria-hidden="true">❄</span><small>${sg.active ? 'Surge' : 'Cold'}</small><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b></button>`);
+  if (sg) out.push(`<button class="ab-chip ${sg.active ? 'danger' : 'warn'}" data-act="thermal" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'}"><span aria-hidden="true">❄</span><small>${sg.active ? 'Surge' : 'Cold'}</small><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b></button>`);
   else if (s.thermal.gasOut) out.push(`<button class="ab-chip danger" data-act="selplotgo" data-v="o2" title="Hydrothermal Gas depleted"><span aria-hidden="true">⚠</span><small>Gas empty</small></button>`);
   if (s.tutorial.done) out.push(stormChip(s));
   for (const o of activeOffers(s).slice(-2)) out.push(`<button class="ab-chip offer" data-act="openoffer" data-v="${o.id}" title="${esc(o.title)}"><span>${o.valuePct}%</span><small>Offer</small><b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></button>`);

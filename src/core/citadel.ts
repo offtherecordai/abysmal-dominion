@@ -30,6 +30,7 @@ import { DECREES, TITLES, TITLE_IDS, newCitadel, yourCovenantReigns, youAreLordA
 import type { ArmyModifiers } from './combat';
 import { liveMonsters, monsterWidth, rehomeMonsters } from './spawns';
 import { DAY, HOUR, MIN, dayIndex, log, type GameState } from './state';
+import { currentOrNext, nextSlot, prevSlot } from './calendar';
 import { nextRandom } from './rng';
 import { footprintOverAbyss } from './seabed';
 import { CITADEL_NAME, homeTile, type Tile } from './world';
@@ -38,8 +39,7 @@ import { SEA_MONSTERS } from '../data/content';
 export { CITADEL_NAME } from './world';
 export const BATTLE_NAME = 'Battle Of The Abyss';
 export const LORD_TITLE = 'Lord Abyss';
-/** One battle every 14 days; the first opens a week after the trench does. */
-export const BATTLE_PERIOD = 14 * DAY;
+/** Once a month, on the fourth Saturday (core/calendar.ts). */
 /** Hold the Citadel this long with no rival on a Relay Tower and the battle is won outright. */
 export const UNCONTESTED_WIN = 3 * HOUR;
 export const RELAY_TOWERS = 4;
@@ -47,7 +47,6 @@ export const RELAY_NAMES = ['North Relay', 'East Relay', 'South Relay', 'West Re
 /** Each rival-held tower beams the Citadel's garrison: −5% every 30 seconds. */
 export const BEAM_PCT = 5, BEAM_EVERY = 30_000;
 export const BATTLE_DURATION = 6 * HOUR;
-export const FIRST_BATTLE_AFTER = 7 * DAY;
 /** The day before a battle: Covenants teleport in and stage on the Dead Zone. */
 export const MUSTER = DAY;
 /** Rival Covenants press an assault about every ten minutes of battle. */
@@ -59,15 +58,19 @@ export const citadelOf = (s: GameState): CitadelState => (s.citadel ??= newCitad
 // ---------------- Schedule ----------------
 export type BattlePhase = 'peace' | 'muster' | 'battle';
 export interface BattleWindow { cycle: number; startAt: number; endAt: number; active: boolean; phase: BattlePhase }
-const origin = (s: GameState) => s.createdAt - (s.createdAt % HOUR) + FIRST_BATTLE_AFTER;
+/** The battle opens at 12:00 UTC on its Saturday (the calendar's monthly slot, core/calendar.ts). */
+export const BATTLE_OFFSET = 12 * HOUR;
+/** When the first battle starting at or after t opens. */
+export function battleStartAfter(t: number): number {
+  const sl = currentOrNext(t, 'citadel'), at = sl.startAt + BATTLE_OFFSET;
+  return at >= t ? at : nextSlot(t, 'citadel').startAt + BATTLE_OFFSET;
+}
 /** The battle that is running now, or else the next one. */
 export function battleWindow(s: GameState): BattleWindow {
-  const o = origin(s);
-  let cycle = s.now < o ? 0 : Math.floor((s.now - o) / BATTLE_PERIOD);
-  let startAt = o + cycle * BATTLE_PERIOD;
-  if (s.now >= startAt + BATTLE_DURATION) { cycle++; startAt += BATTLE_PERIOD; }
-  const endAt = startAt + BATTLE_DURATION, active = s.now >= startAt && s.now < endAt;
-  return { cycle, startAt, endAt, active, phase: active ? 'battle' : s.now >= startAt - MUSTER ? 'muster' : 'peace' };
+  let sl = currentOrNext(s.now, 'citadel');
+  if (s.now >= sl.startAt + BATTLE_OFFSET + BATTLE_DURATION) sl = nextSlot(s.now, 'citadel');
+  const startAt = sl.startAt + BATTLE_OFFSET, endAt = startAt + BATTLE_DURATION, active = s.now >= startAt && s.now < endAt;
+  return { cycle: sl.weekIdx, startAt, endAt, active, phase: active ? 'battle' : s.now >= startAt - MUSTER ? 'muster' : 'peace' };
 }
 
 // ---------------- Covenants in the fight ----------------
@@ -215,14 +218,15 @@ function conclude(s: GameState, c: CitadelState, tile: Tile, cycle: number) {
 export function tickCitadel(s: GameState) {
   const tile = citadelTile(s);
   if (!tile) return;
-  const c = citadelOf(s), o = origin(s);
+  const c = citadelOf(s);
   for (let guard = 0; guard < 4; guard++) {
     if (!c.live) {
-      const started = s.now < o ? -1 : Math.floor((s.now - o) / BATTLE_PERIOD); // latest battle whose start has passed
-      if (started <= c.cycle) return;
-      // After a long absence only the latest two battles are played out.
-      const cycle = Math.max(c.cycle + 1, started - 1);
-      startBattle(s, c, tile, cycle, o + cycle * BATTLE_PERIOD);
+      // The latest battle whose start has passed; after a long absence only that one is played out.
+      const sl = prevSlot(s.now - BATTLE_OFFSET, 'citadel');
+      if (!sl || sl.weekIdx <= c.cycle) return;
+      const startAt = sl.startAt + BATTLE_OFFSET;
+      if (startAt + BATTLE_DURATION <= s.createdAt) { c.cycle = sl.weekIdx; return; } // fought before this commander arrived
+      startBattle(s, c, tile, sl.weekIdx, startAt);
     }
     const b = c.live!, cycle = c.cycle + 1;
     simulate(s, tile, b, cycle, Math.min(s.now, b.endAt));

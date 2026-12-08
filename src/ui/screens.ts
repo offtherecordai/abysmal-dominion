@@ -3,7 +3,10 @@ import { linkCoords } from './coords';
 import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SERVER_EVENTS, type EventId, type QuestGoal } from '../data/content';
 import * as Cu from '../core/catchup';
 import * as C from '../core/covenant';
-import { overdriveOn, stormInfo, stormOf } from '../core/storm';
+import { stormInfo } from '../core/storm';
+import { fortnight, nextSlot, slotAt, type CalKind, type CalSlot } from '../core/calendar';
+import * as Su from '../core/systems/covenantSurge';
+import { stormDefenseView, stormHelpModal, stormSchedModal } from './surgeui';
 import { BATTLE_NAME, citadelStatus } from '../core/citadel';
 import { plumeIcon } from './thermal';
 import { LVL, POW, PPL, evHead, infoBtn, stat, subTabs, tabPane, tierRow, rIcons } from './compact';
@@ -16,7 +19,7 @@ import * as E from '../core/economy';
 import { fmtNum, fmtTime } from '../core/format';
 import * as P from '../core/progress';
 import { leaderboard, type Board } from '../core/social';
-import { dayIndex, type GameState } from '../core/state';
+import { DAY, dayIndex, type GameState } from '../core/state';
 import { crownIcon } from './icons';
 import { heroesScreen } from './heroui';
 import { marchComposer } from './command';
@@ -122,16 +125,25 @@ export function questsView(s: GameState, ui: UiState): string {
 }
 
 // ---------------- Events ----------------
-export type EventTab = 'storm' | 'thermal' | 'citadel' | EventId | 'bounties';
-const EV_SHORT: Record<EventId, string> = { trench_kill: 'Kill Event', mobilization: 'Brass Tide', throne_clash: 'Conquest' };
+/** What the Events tab can show: one calendar slot (core/calendar.ts) at a time, plus the next if it starts within a day. */
+export type EventTab = CalKind;
+const CAL_NAME: Record<CalKind, string> = { mobilization: 'Brass Tide', trench_kill: 'Trench Kill Event', throne_clash: 'Trench Conquest', storm: 'Abyssal Pressure Storm', citadel: BATTLE_NAME };
+const CAL_SHORT: Record<CalKind, string> = { mobilization: 'Brass Tide', trench_kill: 'Kill Event', throne_clash: 'Conquest', storm: 'Storm', citadel: 'Battle' };
 const EV_ICON: Record<EventId, string> = { trench_kill: 'act_assault', mobilization: 'act_build', throne_clash: 'act_pin' };
 const img = (k: string) => `<img src="${uiSprite(k)}" alt="" draggable="false">`;
+const calIcon = (k: CalKind) => (k === 'storm' ? img('skill_guard') : k === 'citadel' ? crownIcon : img(EV_ICON[k]));
+const isPointsEvent = (k: CalKind): k is EventId => k === 'mobilization' || k === 'trench_kill' || k === 'throne_clash';
+export const CAL_BTN = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2"/></svg>';
 
-/** Which pills carry a dot: a live storm, a surge, the Citadel battle, claimable event tiers, open bounties. */
-function eventDots(s: GameState): Record<string, boolean> {
-  const out: Record<string, boolean> = { storm: stormInfo(s).phase === 'active', thermal: !!E.surgeAt(s)?.active, citadel: citadelStatus(s).phase === 'battle' };
+/** The slots on show: the one under way, and the next if it starts within 24 hours. */
+export function eventSlots(t: number): { slot: CalSlot; active: boolean }[] {
+  const cur = slotAt(t), nxt = nextSlot(t);
+  return [...(cur ? [{ slot: cur, active: true }] : []), ...(nxt.startAt - t <= DAY ? [{ slot: nxt, active: false }] : [])];
+}
+/** Which pills carry a dot: claimable points tiers, a live storm defense with milestones ready, the battle. */
+export function eventDots(s: GameState): Record<string, boolean> {
+  const out: Record<string, boolean> = { citadel: citadelStatus(s).phase === 'battle', storm: Su.phase(s) === 'live' || Su.claimableCount(s) > 0 };
   for (const w of P.eventWindows(s)) { const pts = s.events.points[w.key] ?? 0, cl = s.events.claimed[w.key] ?? []; out[w.def.id] = w.active && w.def.tiers.some((t, i) => pts >= t.points && !cl.includes(i)); }
-  out.bounties = A.activeBounties(s).some((b) => !s.bounties.done.includes(b.id));
   return out;
 }
 
@@ -148,31 +160,66 @@ function serverEvent(s: GameState, id: EventId): { body: string; ready: number }
   return { body: `${evHead({ title: w.def.name, live: w.active, until: w.active ? w.endAt : w.startAt, now: s.now, label: w.active ? 'Ends in' : 'Starts in', pts: fmtNum(pts), info: `ev:${id}`, icon: img(EV_ICON[id]), bg: sprite(`ev/${id}`) })}<div class="crows">${rows}</div>`, ready };
 }
 
-function stormView(s: GameState): string {
-  const i = stormInfo(s), st = stormOf(s), live = i.phase === 'active';
-  const score = live && st.scoreFor === i.id ? st.score : 0;
-  return `${evHead({ title: 'Abyssal Pressure Storm', live, tag: live ? 'LIVE' : i.phase === 'forecast' ? 'FORECAST' : 'RECOVERY', until: i.until, now: s.now, label: live ? 'Ends in' : i.phase === 'forecast' ? 'Starts in' : 'Next in', pts: live ? fmtNum(score) : undefined, info: 'storm', icon: img('cons_core_fuel_cell'), bg: sprite('ev/storm') })}
-    <div class="ev-stats"><span class="t36 t-rare" data-act="tip" data-v="Core Fuel Cells"><span class="t36-i">${img('cons_core_fuel_cell')}</span><b>${st.fuelCells}</b></span>
-      <span class="ev-stat${overdriveOn(s) ? ' on' : ''}"><small>Overdrive</small><b>${overdriveOn(s) ? 'ON' : 'OFF'}</b></span>
-      <button class="btn glow" data-act="storm">${live ? 'STORM STATUS' : 'PREPARE'}</button></div>`;
-}
-
-function thermalView(s: GameState): string {
-  const th = E.thermal(s), sg = E.surgeAt(s), live = !!sg?.active, next = sg ? (sg.active ? sg.endAt : sg.startAt) : E.nextSurgeStart(s);
-  const pct = th.demand ? Math.min(100, (th.heat / th.demand) * 100) : 100, short = th.heat < th.demand;
-  return `${evHead({ title: sg ? sg.name : 'Thermal Surge', live, until: next, now: s.now, label: live ? 'Ends in' : 'Starts in', info: 'thermal', icon: plumeIcon, tag: live ? 'LIVE' : sg ? 'INCOMING' : 'SOON', bg: sprite('ev/thermal') })}
-    <div class="heat${short ? ' short' : ''}"><div class="heat-row"><span class="heat-i">${plumeIcon}<b>${fmtNum(th.heat)}</b></span><span>/ <b>${fmtNum(th.demand)}</b></span>${sg ? `<span class="tag">×${sg.intensity.toFixed(2)}</span>` : ''}</div><div class="bar"><div style="width:${pct}%"></div></div></div>
-    <div class="ev-acts"><button class="btn${short ? ' glow' : ' ghost'}" data-act="selplotgo" data-v="p_exchanger">EXCHANGER</button><button class="btn ghost" data-act="selplotgo" data-v="p_magmacore">MAGMA CORE</button></div>`;
-}
-
 function citadelView(s: GameState): string {
   const st = citadelStatus(s), w = st.window, r = st.reign, live = st.phase === 'battle';
-  return `${evHead({ title: BATTLE_NAME, live, tag: live ? 'LIVE' : st.phase === 'muster' ? 'MUSTER' : 'MONTHLY', until: live ? w.endAt : w.startAt, now: s.now, label: live ? 'Ends in' : 'Starts in', info: 'citadel', icon: crownIcon, bg: sprite('citadel_herald.jpg') })}
+  return `${evHead({ title: BATTLE_NAME, live, tag: live ? 'LIVE' : st.phase === 'muster' ? 'MUSTER' : 'MONTHLY', until: live ? w.endAt : w.startAt, now: s.now, label: live ? 'Ends in' : 'Starts in', info: 'citadel', icon: crownIcon, bg: sprite('ev/throne_clash') })}
     <div class="ev-lord">${crownIcon}<b>${r ? esc(r.lord) : '—'}</b>${r ? `<span class="meta">[${esc(r.tag)}]</span>` : ''}</div>
     <div class="ev-acts"><button class="btn${live ? ' glow' : ' ghost'}" data-act="gocitadel">${live ? '⚔ CITADEL' : 'VIEW CITADEL'}</button></div>`;
 }
 
-function bountiesView(s: GameState): string {
+/** Rest days: the next event and its countdown. */
+function restCard(s: GameState): string {
+  const n = nextSlot(s.now);
+  return `<div class="ev-rest" style="--ban:url(${sprite(n.kind === 'citadel' ? 'ev/throne_clash' : `ev/${n.kind}`)})"><span class="ev-ico">${calIcon(n.kind)}</span><span class="grow"><small>NEXT EVENT</small><b>${esc(CAL_NAME[n.kind])}</b></span>
+    <span class="ev-rest-t"><small>Starts in</small><b data-until="${n.startAt}">${fmtTime((n.startAt - s.now) / 1000)}</b></span></div>`;
+}
+
+export function eventsView(s: GameState, ui: UiState): string {
+  const dots = eventDots(s), shown = eventSlots(s.now);
+  const keys = shown.map((x) => x.slot.kind);
+  const pick: CalKind | null = ui.eventTab && keys.includes(ui.eventTab as CalKind) ? ui.eventTab as CalKind : keys[0] ?? null;
+  const strip = keys.length > 1 ? `<nav class="ev-strip">${shown.map(({ slot, active }) => `<button class="${pick === slot.kind ? 'on' : ''}" data-act="evtab" data-v="${slot.kind}"><span class="es-i">${calIcon(slot.kind)}</span><small>${CAL_SHORT[slot.kind]}</small>${active ? '' : '<em class="es-soon">SOON</em>'}${dots[slot.kind] ? '<i class="pip"></i>' : ''}</button>`).join('')}</nav>` : '';
+  let body = '', footer = '';
+  const sl = shown.find((x) => x.slot.kind === pick)?.slot;
+  if (!pick || !sl) body = '';
+  else if (pick === 'storm') { const r = stormDefenseView(s, ui.xp?.ops.surge ?? null, !!(ui.net && s.pact?.id), sl.endAt); body = r.body; footer = r.footer; }
+  else if (pick === 'citadel') body = citadelView(s);
+  else if (isPointsEvent(pick)) { const r = serverEvent(s, pick); body = r.body; if (r.ready > 0) footer = `<button class="btn glow claim-all" data-act="eventclaimall" data-v="${pick}">CLAIM ALL · ${r.ready}</button>`; }
+  if (!shown.some((x) => x.active)) body = restCard(s) + body;
+  const right = `<button class="ph-cal" data-act="calendar" aria-label="Event calendar" title="Event calendar">${CAL_BTN}</button>`;
+  return tabPane('Events', strip, body, { footer, right });
+}
+
+/** The 14-day schedule: Week A and Week B, each day's event and its top reward. */
+export function calendarModal(s: GameState): string {
+  const days = fortnight(s.now);
+  const reward = (k: CalKind) => (isPointsEvent(k) ? SERVER_EVENTS.find((e) => e.id === k)?.tiers.at(-1)?.reward ?? [] : k === 'storm' ? Su.milestoneReward('p', 2) : []);
+  const rows = days.map((d, i) => {
+    const dt = new Date(d.at), wd = dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }), md = dt.getUTCDate();
+    const head = i % 7 === 0 ? `<div class="cal-wk"><b>Week ${d.week}</b></div>` : '';
+    const k = d.slot && d.slot.startAt <= d.at ? d.slot.kind : d.slot && d.slot.startAt < d.at + DAY ? d.slot.kind : null;
+    const cont = d.slot && d.slot.startAt < d.at;
+    return `${head}<div class="cal-d${d.today ? ' today' : ''}${k ? '' : ' rest'}"><span class="cal-dt"><small>${wd}</small><b>${md}</b></span>
+      ${k ? `<span class="cal-i">${calIcon(k)}</span><span class="grow"><b>${esc(CAL_NAME[k])}</b><small>${cont ? 'day 2' : k === 'citadel' ? 'replaces the Saturday event' : `${Math.round((d.slot!.endAt - d.slot!.startAt) / 3_600_000)}h`}</small></span>${cont ? '' : rIcons(reward(k), 3)}`
+        : '<span class="grow cal-rest">Rest</span>'}</div>`;
+  }).join('');
+  return `<div class="info-sheet cal-sheet"><h2>Event Calendar</h2><p class="meta">UTC · one event a day · Weeks A and B alternate</p><div class="cal-list">${rows}</div></div>`;
+}
+
+/** The Thermal Forecast popover (from the HUD status pill): heat against demand, the next surge, and the two buildings that fix it. */
+export function thermalModal(s: GameState): string {
+  const th = E.thermal(s), sg = E.surgeAt(s), live = !!sg?.active, next = sg ? (sg.active ? sg.endAt : sg.startAt) : E.nextSurgeStart(s);
+  const pct = th.demand ? Math.min(100, (th.heat / th.demand) * 100) : 100, short = th.heat < th.demand;
+  const st = stormInfo(s);
+  return `<div class="info-sheet th-pop"><div class="th-h">${plumeIcon}<b>${sg ? esc(sg.name) : 'Thermal Forecast'}</b>${infoBtn('thermal')}</div>
+    <div class="heat${short ? ' short' : ''}"><div class="heat-row"><span class="heat-i">${plumeIcon}<b>${fmtNum(th.heat)}</b></span><span>/ <b>${fmtNum(th.demand)}</b></span>${sg ? `<span class="tag">×${sg.intensity.toFixed(2)}</span>` : ''}</div><div class="bar"><div style="width:${pct}%"></div></div></div>
+    <div class="th-rows"><span>${live ? 'Surge ends in' : 'Next surge'} <b data-until="${next}">${fmtTime((next - s.now) / 1000)}</b></span>
+      <span>${st.phase === 'active' ? 'Storm ends in' : 'Storm in'} <b data-until="${st.until}">${fmtTime((st.until - s.now) / 1000)}</b></span></div>
+    <div class="ev-acts"><button class="btn${short ? ' glow' : ' ghost'}" data-act="selplotgo" data-v="p_exchanger">EXCHANGER</button><button class="btn ghost" data-act="selplotgo" data-v="p_magmacore">MAGMA CORE</button><button class="btn ghost" data-act="storm" title="Storm front and Core Overdrive"><img src="${uiSprite('cons_core_fuel_cell')}" alt="" draggable="false"></button></div></div>`;
+}
+
+/** Sonar Contacts (the Trench map's button): the 8h and 24h hunting contracts. */
+export function contactsBody(s: GameState): string {
   const cards = A.activeBounties(s).map((b) => {
     const done = s.bounties.done.includes(b.id), ep = armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
     const resetAt = (A.bountyWindow(s, b.window) + 1) * (b.window === '8h' ? 8 * 3600000 : 86400000);
@@ -180,23 +227,17 @@ function bountiesView(s: GameState): string {
       <div class="bty-m">${stat(POW, fmtNum(ep))}${stat(SLC, String(b.stamina))}</div>${rIcons(b.reward, 3)}
       <div class="bty-f"><small>⏳ <b data-until="${resetAt}">${fmtTime((resetAt - s.now) / 1000)}</b></small><button class="btn sm${done ? '' : ' glow'}" data-act="bounty" data-v="${b.id}" ${done ? 'disabled' : ''}>${done ? '✓' : 'HUNT'}</button></div></div>`;
   }).join('');
-  return `<div class="bty-head" style="--ban:url(${sprite('ev/bounties')})"><b>BOUNTIES</b>${infoBtn('bounties')}</div><div class="bty-grid">${cards}</div>`;
+  return `<div class="bty-head" style="--ban:url(${sprite('ev/bounties')})"><b>SONAR CONTACTS</b>${infoBtn('bounties')}</div><div class="bty-grid">${cards}</div>`;
 }
 
-export function eventsView(s: GameState, ui: UiState): string {
-  const dots = eventDots(s), wins = P.eventWindows(s);
-  const tabs: [EventTab, string, string][] = [['storm', 'Storm', img('cons_core_fuel_cell')], ['thermal', 'Thermal', plumeIcon], ['citadel', 'Citadel', crownIcon],
-    ...wins.map((w) => [w.def.id, EV_SHORT[w.def.id], img(EV_ICON[w.def.id])] as [EventTab, string, string]), ['bounties', 'Bounties', img('act_hunt')]];
-  const pick = ui.eventTab && tabs.some(([k]) => k === ui.eventTab) ? ui.eventTab as EventTab
-    : (tabs.find(([k]) => k !== 'bounties' && k !== 'storm' && k !== 'thermal' && dots[k])?.[0] ?? wins.find((w) => w.active)?.def.id ?? 'storm');
-  const strip = `<nav class="ev-strip">${tabs.map(([k, l, ic]) => `<button class="${pick === k ? 'on' : ''}" data-act="evtab" data-v="${k}"><span class="es-i">${ic}</span><small>${l}</small>${dots[k] ? '<i class="pip"></i>' : ''}</button>`).join('')}</nav>`;
-  let body = '', footer = '';
-  if (pick === 'storm') body = stormView(s);
-  else if (pick === 'thermal') body = thermalView(s);
-  else if (pick === 'citadel') body = citadelView(s);
-  else if (pick === 'bounties') body = bountiesView(s);
-  else { const r = serverEvent(s, pick); body = r.body; if (r.ready > 0) footer = `<button class="btn glow claim-all" data-act="eventclaimall" data-v="${pick}">CLAIM ALL · ${r.ready}</button>`; }
-  return tabPane('Events', strip, body, { footer });
+/** Sheets opened from the Events tab, the HUD and the storm defense. */
+export function sheetModal(s: GameState, ui: UiState, key: string): string {
+  if (key === 'calendar') return calendarModal(s);
+  if (key === 'thermal') return thermalModal(s);
+  if (key === 'contacts') return `<div class="info-sheet ct-sheet">${contactsBody(s)}</div>`;
+  if (key === 'stormsched') return stormSchedModal(s);
+  if (key === 'stormhelp') return stormHelpModal(s, ui.xp?.ops.surge ?? null, !!(ui.net && s.pact?.id));
+  return '';
 }
 
 /** The rules sheet behind each [i] button: everything the cards no longer say. */
@@ -208,7 +249,8 @@ export function infoModal(s: GameState, key: string): string {
   else if (key === 'daily') { title = 'Daily Trench Directives'; body = p('Every directive you finish earns activity points. Chests open at 25, 50, 75 and 100 points: tap a chest to see what is inside.', 'Points, directives and chests reset at 00:00 UTC.', 'Log in every day for the streak reward. Miss a day and the streak resets.', 'A free Supply Drop refills every few hours.'); }
   else if (key === 'thermal') { title = 'Thermal Surges'; body = p('A surge hits every 6 hours and each one is stronger than the last.', 'If the dome\'s heat is below the surge\'s demand, dome integrity drops. Upgrade the Thermal Exchanger and the Magma Core, and research Thermal Weave, to stay ahead.'); }
   else if (key === 'citadel') { title = BATTLE_NAME; body = p('A monthly, server-wide battle. Covenants rally, attack and defend the Citadel at the centre of the Trench Map.', 'The Covenant that holds it longest wins, and its leader is crowned Lord Abyss.'); }
-  else if (key === 'bounties') { title = 'Bounties'; body = p('Each bounty can be hunted once per rotation. 8h bounties rotate every 8 hours, 24h bounties once a day.', 'Hunting costs Searchlight Charge. Bounties score for the Kill Event.'); }
+  else if (key === 'bounties') { title = 'Sonar Contacts'; body = p('Each contact can be hunted once per rotation. 8h contacts rotate every 8 hours, 24h contacts once a day.', 'Hunting costs Searchlight Charge. Contacts score for the Trench Kill Event.'); }
+  else if (key === 'storm') { title = 'Abyssal Pressure Storm'; body = p('Week A Saturdays (UTC). Your whole Covenant defends together against 20 waves, one every 2 minutes.', 'The Commander or an officer can lock in the start time inside the storm window once; otherwise it starts at 20:00 UTC.', 'Waves 10 and 20 are Elite Boss Waves: they strike the three strongest Domes and storm the Abyssal Bastion.', 'After two breaches, later waves pass your Dome by. Keep reinforcing teammates with Sentinel or Rally Submarines: each wave they guard earns double points.', 'Heat counts: a Dome whose heat covers its demand fights at +10%, a cold one at 85%.', 'Personal and Covenant milestones pay Core Fuel Cells, Crystals and Hydro-Accelerators.'); }
   else if (key === 'crucible') { title = 'Abyssal Crucible'; body = p('Ranked 5v5 hero duels against other commanders\' defense squads.', 'Wins raise your rating and tier; a few challenges refresh every day.'); }
   else if (key.startsWith('ev:')) { const d = SERVER_EVENTS.find((e) => `ev:${e.id}` === key); if (d) { title = d.name; body = p(esc(d.blurb), `<b>Scoring:</b> ${esc(d.scoring)}`, 'Claim each tier while the event is live.'); } }
   return `<div class="info-sheet"><h2>${title}</h2>${body}<button class="btn" data-act="closemodal">OK</button></div>`;

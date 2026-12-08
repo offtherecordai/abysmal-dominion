@@ -1067,7 +1067,7 @@ async function handleClick(ev: MouseEvent) {
     case 'engnode': if (ui.eng) ui.eng = { branch: (el.dataset.b as BranchId | undefined) ?? (v ? RESEARCH_BY_ID[v]?.branch : undefined) ?? ui.eng.branch, node: v || null }; break;
     case 'engclose': ui.eng = null; break;
     case 'engarchive': ui.eng = null; ui.tab = 'base'; ui.selectedPlot = 'p_archive'; ui.sheet = true; centerCityOn = 'p_archive'; break;
-    case 'selplotgo': ui.eng = null; ui.tab = 'base'; if (PLOT_BY_ID[v]) { ui.selectedPlot = v; ui.sheet = true; } centerCityOn = PLOT_BY_ID[v] ? v : null; break;
+    case 'selplotgo': ui.eng = null; ui.modal = null; ui.tab = 'base'; if (PLOT_BY_ID[v]) { ui.selectedPlot = v; ui.sheet = true; } centerCityOn = PLOT_BY_ID[v] ? v : null; break;
     case 'closesheet': ui.sheet = false; break;
     case 'lazyretry': void loadLazy(v as 'store' | 'screens', true); break;
     case 'openfleet': openFleet(v === 'medbay' ? 'medbay' : 'drydock'); break;
@@ -1171,14 +1171,15 @@ async function handleClick(ev: MouseEvent) {
       if (v === 'crucible') { void exec('ocruciblepay'); void loadCrucibleTargets(); }
       if (v === 'trial') void loadTrialBoard();
       if (v === 'freighter') void loadFreighterTargets();
-      if (v === 'surge') void loadSurge();
       if (v === 'directive') void loadDirectiveBoard();
       if (v === 'vault' && vtUi().tab === 'visit') void loadVaultRoster();
       break;
     }
     case 'gosys': {
-      ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = v as OpsMode; forgetPaneScroll();
-      if (v === 'surge') void loadSurge();
+      ui.modal = null; forgetPaneScroll();
+      // The storm defense lives in the Events tab now.
+      if (v === 'surge') { ui.tab = 'events'; ui.eventTab = 'storm'; void loadSurge(); break; }
+      ui.tab = 'sublevel'; xpUi().mode = v as OpsMode;
       break;
     }
     // ---- Sunken Freighter Escort ----
@@ -1241,15 +1242,22 @@ async function handleClick(ev: MouseEvent) {
     case 'symlink': result(await exec('symlink', v, Pb.probes(state).link), 'Companion linked'); break;
     case 'symto': await exec('symlink', Pb.probes(state).linked ?? '', v); break;
     case 'sympulse': result(await exec('sympulse'), 'Tactical Field Pulse: +50% for 2 hours'); break;
-    // ---- Benthic Surge ----
+    // ---- Abyssal Pressure Storm defense ----
+    case 'stormsched': ui.modal = { kind: 'sheet', key: 'stormsched' }; break;
+    case 'stormhelp': ui.modal = { kind: 'sheet', key: 'stormhelp' }; void loadSurge(); break;
+    case 'calendar': ui.modal = { kind: 'sheet', key: 'calendar' }; break;
+    case 'thermal': ui.modal = { kind: 'sheet', key: 'thermal' }; break;
+    case 'contacts': ui.modal = { kind: 'sheet', key: 'contacts' }; break;
     case 'surgestart': {
+      const at = Number(v);
+      const done = (startAt: number) => { ui.modal = null; toast(startAt > state.now + 60_000 ? `Storm defense locked in: starts in ${fmtTime((startAt - state.now) / 1000)}` : 'The storm waves are coming!'); };
       if (gameServer && state.pact?.id) {
-        const res = await net<{ result: { ok: boolean; reason?: string } }>('ad_surge_start', { delay: Number(v) });
-        if (res?.result.ok) { toast(Number(v) ? 'Surge scheduled: your Covenant has been warned' : 'The fissures are opening!'); void loadSurge(); }
+        const res = await net<{ result: { ok: boolean; reason?: string } }>('ad_surge_start', { at });
+        if (res?.result.ok) { done(at); void loadSurge(); }
         break;
       }
-      const r = await exec('surgestart', Number(v));
-      if (r.ok) toast(Number(r.name) > state.now + 60_000 ? `Surge set for ${fmtTime((Number(r.name) - state.now) / 1000)} from now` : 'The fissures are opening!'); else toast(r.reason ?? 'Not possible', true);
+      const r = await exec('surgestart', at);
+      if (r.ok) done(Number(r.name)); else toast(r.reason ?? 'Not possible', true);
       break;
     }
     case 'surgehelp': {
@@ -1263,8 +1271,8 @@ async function handleClick(ev: MouseEvent) {
       if (r.ok) toast(`Your ${sub === 'rally' ? 'Rally' : 'Sentinel'} Submarine is guarding ${r.name}`); else toast(r.reason ?? 'Not possible', true);
       break;
     }
-    case 'surgecache': { const t0 = Number(v), g = Su.cacheReward(state, t0); const r = await exec('surgecache', t0); if (r.ok) ui.modal = { kind: 'xreward', title: 'Containment Cache', grants: g }; else toast(r.reason ?? 'Not yet', true); break; }
-    case 'surgechest': { const g = Su.chestReward(state); const r = await exec('surgechest'); if (r.ok) ui.modal = { kind: 'xreward', title: 'Covenant Sector Chest', grants: g }; else toast(r.reason ?? 'Not yet', true); break; }
+    case 'surgemilestone': { const k = v === 'c' ? 'c' : 'p', t0 = Number(el.dataset.i), g = Su.milestoneReward(k, t0); const r = await exec('surgemilestone', k, t0); if (r.ok) ui.modal = { kind: 'xreward', title: k === 'c' ? 'Covenant milestone' : 'Personal milestone', grants: g }; else toast(r.reason ?? 'Not yet', true); break; }
+    case 'surgeclaimall': { const probe = structuredClone(state); const g = Su.claimAll(probe); const r = await exec('surgeclaimall'); if (r.ok && g.ok) ui.modal = { kind: 'xreward', title: 'Storm milestones', grants: g.grants }; else toast(r.reason ?? 'Nothing to claim yet', true); break; }
     case 'ofrrevenge': await openRevenge(v); return;
     case 'gocrucible': ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = 'crucible'; void exec('ocruciblepay'); void loadCrucibleTargets(); forgetPaneScroll(); break;
     case 'ocrucibletab': opsUi().crucibleTab = v as 'battle'; break;
@@ -1352,10 +1360,10 @@ async function handleClick(ev: MouseEvent) {
     case 'motd': ui.motdOpen = !ui.motdOpen; break;
     case 'mappanel': ui.mapPanel = v === 'hunts' || v === 'gather' ? v : null; if (v) ui.selectedTile = null; break;
     case 'qtab': ui.questTab = v as 'chapter' | 'daily' | 'milestones'; forgetPaneScroll(); break;
-    case 'evtab': ui.eventTab = v; forgetPaneScroll(); break;
+    case 'evtab': ui.eventTab = v; forgetPaneScroll(); if (v === 'storm') void loadSurge(); break;
     case 'cvntab': ui.covNetTab = v as 'mine' | 'chat' | 'rankings' | 'crucible'; forgetPaneScroll(); if (v === 'chat') void loadChat(); if (v === 'rankings') void refreshBoard(); break;
     case 'tip': if (v) toast(v, false, true); break;
-    case 'info': ui.modal = v === 'storm' ? { kind: 'storm' } : { kind: 'info', key: v }; break;
+    case 'info': ui.modal = { kind: 'info', key: v }; break;
     case 'qgo': {
       // A quest's GO: open the building, screen or map panel where it is done.
       ui.eng = null; ui.fleet = null; ui.queuesOpen = false; forgetPaneScroll();

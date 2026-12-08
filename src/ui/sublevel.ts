@@ -2,7 +2,6 @@
  * Sub-Level Push screens: the depth strata (a winding trench of numbered nodes), the stage card, the 5-hero squad,
  * the Idle Salvage Pod, Depth Milestones, Sortie Skills and the Blueprint forge. The live battle is ui/expbattle.ts.
  */
-import { surgeScreen } from './surgeui';
 import { symbiontScreen } from './symbionts';
 import { newRigUi, rigScreen } from './rig';
 import { directiveScreen, newDirectiveUi } from './directive';
@@ -239,7 +238,6 @@ export function sublevelScreen(s: GameState, ui: UiState, back: string): string 
     case 'rig': return rigScreen(s, xu.ops.rig ??= newRigUi());
     case 'directive': return directiveScreen(s, xu.ops.directive ??= newDirectiveUi(), !!ui.net);
     case 'vault': return vaultScreen(s, xu.ops.vault ??= newVaultUi(), !!ui.net);
-    case 'surge': return surgeScreen(s, xu.ops.surge ?? null, !!ui.net && !!s.pact);
   }
   const e = X.exp(s), next = e.stage + 1;
   const miles = X.unclaimedMilestones(s);

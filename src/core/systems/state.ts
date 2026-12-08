@@ -1,14 +1,14 @@
 /**
- * Saved state for the long-term Command Programs (core/systems/): Benthic Surge, Symbionts & Recon Probes, the
+ * Saved state for the long-term Command Programs (core/systems/): Abyssal Pressure Storm defense, Symbionts & Recon Probes, the
  * Commander Pressure Rig, the 5-Day Trench Directive and the Dome Observation Vault. Free of game-logic imports so
  * the save code can use it without import cycles; every part is repaired on load by `normalizeSystems`.
  */
 import type { GameState } from '../state';
 
-// ---------------- Benthic Surge ----------------
+// ---------------- Abyssal Pressure Storm defense ----------------
 export type SurgeSub = 'sentinel' | 'rally';
-/** One scheduled Surge for a Covenant. The same id, start and roster size give every member the same waves. */
-export interface SurgeEvent { id: string; startAt: number; cov: string; size: number; by: string }
+/** One storm defense for a Covenant. The same id, start and roster size give every member the same waves. */
+export interface SurgeEvent { id: string; startAt: number; cov: string; size: number; by: string; /** The default start: no officer has locked a time in yet. */ auto?: boolean }
 /** Your submarine posted on a teammate's Dome for waves `from`..`to` (inclusive). */
 export interface SurgeReinforce { target: string; name: string; sub: SurgeSub; power: number; from: number; to: number }
 export interface SurgeIncoming { from: string; name: string; sub: SurgeSub; power: number; first: number; last: number }
@@ -17,18 +17,20 @@ export interface SurgeState {
   event: SurgeEvent | null;
   /** Your garrison power when the event began: the waves that hit your Dome scale from it. */
   base: number;
-  /** Waves already resolved, Defense Merits, breaches in a row, and whether waves now pass your Dome by. */
+  /** Waves already resolved, Personal Points, breaches, and whether waves now pass your Dome by. */
   settled: number; merits: number; streak: number; bypass: boolean;
   held: number; breached: number; citadelHeld: number; citadelFell: number;
   reinforce: SurgeReinforce[]; incoming: SurgeIncoming[];
-  /** Personal Containment Cache tiers claimed, and whether this event's Covenant Sector Chest was opened. */
+  /** Personal milestones claimed (`chest` is kept for old saves). */
   caches: number[]; chest: boolean;
+  /** Covenant milestones claimed, the Covenant's points (online: from the server), and whether the Elite Boss Waves strike your Dome. */
+  covClaimed: number[]; covPts: number; top: boolean;
   log: SurgeLogEntry[];
-  /** Day index of the last Surge your Covenant started (offline play: one per day). */
+  /** Kept for old saves. */
   lastDay: number;
   history: { id: string; merits: number; held: number; at: number }[];
 }
-export const newSurge = (): SurgeState => ({ event: null, base: 0, settled: 0, merits: 0, streak: 0, bypass: false, held: 0, breached: 0, citadelHeld: 0, citadelFell: 0, reinforce: [], incoming: [], caches: [], chest: false, log: [], lastDay: -1, history: [] });
+export const newSurge = (): SurgeState => ({ event: null, base: 0, settled: 0, merits: 0, streak: 0, bypass: false, held: 0, breached: 0, citadelHeld: 0, citadelFell: 0, reinforce: [], incoming: [], caches: [], chest: false, covClaimed: [], covPts: 0, top: false, log: [], lastDay: -1, history: [] });
 
 // ---------------- Symbionts & Recon Probes ----------------
 export type SymbiontId = 'eel' | 'nautilus' | 'mantis' | 'larva';
@@ -98,12 +100,13 @@ export function normalizeSystems(raw: Partial<SystemsState> | undefined): System
   const b = newSystems(), r = (raw ?? {}) as Partial<SystemsState>;
   const su = { ...b.surge, ...(r.surge ?? {}) } as SurgeState;
   const ev = su.event as SurgeEvent | null;
-  su.event = ev && typeof ev.id === 'string' && Number.isFinite(ev.startAt) ? { id: ev.id, startAt: ev.startAt, cov: String(ev.cov ?? ''), size: Math.max(1, Math.min(100, num(ev.size, 1))), by: String(ev.by ?? '') } : null;
-  for (const k of ['base', 'settled', 'merits', 'streak', 'held', 'breached', 'citadelHeld', 'citadelFell', 'lastDay'] as const) su[k] = num(su[k], b.surge[k]);
-  su.bypass = !!su.bypass; su.chest = !!su.chest;
+  su.event = ev && typeof ev.id === 'string' && Number.isFinite(ev.startAt) ? { id: ev.id, startAt: ev.startAt, cov: String(ev.cov ?? ''), size: Math.max(1, Math.min(100, num(ev.size, 1))), by: String(ev.by ?? ''), ...(ev.auto ? { auto: true } : {}) } : null;
+  for (const k of ['base', 'settled', 'merits', 'streak', 'held', 'breached', 'citadelHeld', 'citadelFell', 'lastDay', 'covPts'] as const) su[k] = num(su[k], b.surge[k]);
+  su.bypass = !!su.bypass; su.chest = !!su.chest; su.top = !!su.top;
   su.reinforce = arr<SurgeReinforce>(su.reinforce, (x) => typeof x.target === 'string', 6);
   su.incoming = arr<SurgeIncoming>(su.incoming, (x) => typeof x.from === 'string', 12);
   su.caches = arr<number>(su.caches, (x) => Number.isInteger(x), 8);
+  su.covClaimed = arr<number>(su.covClaimed, (x) => Number.isInteger(x), 8);
   su.log = Array.isArray(su.log) ? su.log.filter((x) => x && typeof x.text === 'string').slice(0, 30) : [];
   su.history = arr<SurgeState['history'][number]>(su.history, (x) => typeof x.id === 'string', 10);
   const pr = { ...b.probes, ...(r.probes ?? {}) } as ProbesState;

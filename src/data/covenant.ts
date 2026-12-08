@@ -3,7 +3,7 @@ import type { ResourceId } from './resources';
 /** Open Covenants you can join (offline play: their members are simulated commanders). */
 export interface CovenantDef { id: string; name: string; tag: string; motto: string; color: string; members: number; powerMult: number }
 export const COVENANTS: CovenantDef[] = [
-  { id: 'brt', name: 'Brass Tide', tag: 'BRT', motto: 'Active rallies daily · help everyone, always.', color: '#19d3ff', members: 24, powerMult: 1 },
+  { id: 'brt', name: 'Brine Tide', tag: 'BRT', motto: 'Active rallies daily · help everyone, always.', color: '#19d3ff', members: 24, powerMult: 1 },
   { id: 'abw', name: 'Abyssal Wardens', tag: 'ABW', motto: 'Doctrine first. Hull, torpedo, currents.', color: '#8b5cf6', members: 28, powerMult: 1.35 },
   { id: 'ltc', name: 'Lantern Choir', tag: 'LTC', motto: 'Casual crews welcome. Dredge, grow, glow.', color: '#34f5a4', members: 17, powerMult: 0.7 },
   { id: 'hdv', name: 'Hadal Vanguard', tag: 'HDV', motto: 'Kraken hunters. Goliaths required.', color: '#38bdf8', members: 22, powerMult: 1.15 },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY, newGame, type GameState } from '../src/core/state';
+import { newGame, type GameState } from '../src/core/state';
 import { advance } from '../src/core/tick';
 import { runCommand } from '../src/core/commands';
 import { deserialize, serialize } from '../src/core/save';
@@ -11,7 +11,11 @@ import { handleSurgeHelp, handleSurgeStart, handleSurgeStatus } from '../server/
 import { FakeNakama, ctxFor } from './fakeNakama';
 import { COVENANTS } from '../src/data/covenant';
 
-const T0 = Date.UTC(2026, 11, 6, 9);
+import { nextSlot } from '../src/core/calendar';
+
+/** One hour into a Week A Saturday storm window. */
+const SLOT = nextSlot(Date.UTC(2026, 11, 6, 9), 'storm');
+const T0 = SLOT.startAt + 3_600_000;
 const logger = { info() {}, debug() {}, warn() {}, error() {} } as unknown as nkruntime.Logger;
 const run = (s: GameState, t: string, ...a: unknown[]) => runCommand(s, { t, a });
 function member(troops = 3000): GameState {
@@ -20,40 +24,50 @@ function member(troops = 3000): GameState {
   joinCovenant(s, COVENANTS[0].id);
   return s;
 }
+function founder(troops = 3000): GameState {
+  const s = member(troops);
+  s.covenant.founded = true;
+  return s;
+}
 
-describe('Benthic Surge: the waves', () => {
-  it('20 waves, one every 2 minutes, Apex Mutators on 7, 14, 20 and Leviathan Breaches on 10 and 20', () => {
+describe('Abyssal Pressure Storm defense: the waves', () => {
+  it('appears at 20:00 UTC in the storm window; 20 waves, Elite Boss Waves on 10 and 20', () => {
     const s = member();
-    expect(run(s, 'surgestart', 0).ok).toBe(true);
+    advance(s, T0 + 1000);
     const ev = Su.surge(s).event!;
+    expect(ev.auto).toBe(true);
+    expect(ev.startAt).toBe(SLOT.startAt + Su.DEFAULT_START_MS);
     expect(Su.waveAt(ev, 1) - ev.startAt).toBe(2 * 60_000);
     expect(Su.waveAt(ev, 20) - ev.startAt).toBe(40 * 60_000);
-    expect(Su.eventEnd(ev) - ev.startAt).toBe(45 * 60_000);
-    expect([7, 14, 20].every((w) => Su.waveDef(ev, w).apex && Su.waveDef(ev, w).mutation)).toBe(true);
-    expect([10, 20].every((w) => Su.waveDef(ev, w).leviathan)).toBe(true);
-    expect(Su.waveDef(ev, 9).leviathan).toBe(false);
+    expect([10, 20].every((w) => Su.waveDef(ev, w).apex && Su.waveDef(ev, w).leviathan && Su.waveDef(ev, w).mutation)).toBe(true);
+    expect(Su.waveDef(ev, 7).apex).toBe(false);
   });
 
-  it('a member’s request is answered 15 minutes out; one Surge a day', () => {
-    const s = member();
-    expect(Su.canCommand(s)).toBe(false);
-    run(s, 'surgestart', 0);
-    expect(Su.surge(s).event!.startAt).toBe(s.now + 15 * 60_000);
-    expect(run(s, 'surgestart', 0).reason).toMatch(/already/);
-    advance(s, s.now + 2 * 60 * 60_000);
-    expect(run(s, 'surgestart', 0).reason).toMatch(/One Surge a day/);
-    advance(s, T0 + DAY);
-    expect(run(s, 'surgestart', 0).ok).toBe(true);
+  it('only the Commander locks a start time, once, and only inside the window', () => {
+    const m = member();
+    advance(m, T0 + 1000);
+    expect(run(m, 'surgestart', T0 + 2 * 3_600_000).reason).toMatch(/Commander or an officer/);
+    const s = founder();
+    advance(s, T0 + 1000);
+    expect(run(s, 'surgestart', SLOT.endAt).reason).toMatch(/inside the storm window/);
+    expect(run(s, 'surgestart', SLOT.endAt - 10 * 60_000).reason).toMatch(/inside the storm window/);
+    const at = T0 + 2 * 3_600_000;
+    expect(run(s, 'surgestart', at).ok).toBe(true);
+    expect(Su.surge(s).event).toMatchObject({ startAt: at, auto: undefined });
+    expect(run(s, 'surgestart', at + 3_600_000).reason).toMatch(/Already scheduled/);
+    // Ticking keeps the locked time rather than the default.
+    advance(s, T0 + 3_600_000);
+    expect(Su.surge(s).event!.startAt).toBe(at);
   });
 
-  it('holding earns merits; posted submarines earn double; two breaches in a row and waves pass the Dome by', () => {
-    const strong = member(20000);
-    run(strong, 'surgestart', 0);
+  it('holding earns points; reinforcing earns double; after two breaches the waves pass the Dome by', () => {
+    const strong = founder(20000);
+    advance(strong, T0 + 1000);
+    run(strong, 'surgestart', strong.now);
     const ev = Su.surge(strong).event!;
     advance(strong, ev.startAt + 15 * 60_000);
     expect(Su.surge(strong).held).toBeGreaterThan(0);
-    expect(Su.surge(strong).merits).toBeGreaterThan(0);
-    // Post a Sentinel: double merits on the next waves.
+    expect(Su.surge(strong).merits).toBeGreaterThanOrEqual(100);
     const mate = covMembers(strong, totalPower(strong))[0];
     const before = Su.surge(strong).merits, next = Su.nextWave(strong);
     expect(run(strong, 'surgehelp', mate.id, 'sentinel').ok).toBe(true);
@@ -62,34 +76,50 @@ describe('Benthic Surge: the waves', () => {
     expect(Su.surge(strong).merits - before).toBeGreaterThanOrEqual(Su.waveMerits(next) * 2);
 
     const weak = member(0);
-    Su.beginEvent(weak, ev);
-    Su.surge(weak).base = 50_000; // far beyond the garrison
+    weak.now = ev.startAt - 1000;
+    Su.beginEvent(weak, ev, false);
+    Su.surge(weak).base = 50_000;
     advance(weak, Su.eventEnd(ev));
     expect(Su.surge(weak).breached).toBe(Su.BYPASS_AFTER);
+    expect(Su.defensesLeft(weak)).toBe(0);
     expect(Su.surge(weak).bypass).toBe(true);
   });
 
-  it('caches open at their merit tiers, the Sector Chest after the last wave, both once', () => {
-    const s = member(40000);
-    run(s, 'surgestart', 0);
+  it('a warm Dome fights at +10%, a cold one at 85%', () => {
+    const s = founder(5000);
+    advance(s, T0 + 1000);
+    run(s, 'surgestart', s.now);
+    advance(s, s.now + 1000);
+    const m = Su.heatMult(s);
+    expect([Su.HEAT_WARM, Su.HEAT_COLD]).toContain(m);
+  });
+
+  it('Personal and Covenant milestones pay Fuel Cells, Crystals and Hydro-Accelerators, each once; CLAIM ALL takes the rest', () => {
+    const s = founder(40000);
+    advance(s, T0 + 1000);
+    run(s, 'surgestart', s.now);
     const ev = Su.surge(s).event!;
-    advance(s, ev.startAt + 10 * 60_000);
-    expect(run(s, 'surgechest').reason).toMatch(/last wave/);
+    expect(run(s, 'surgemilestone', 'p', 0).reason).toMatch(/Needs 500/);
     advance(s, Su.eventEnd(ev) + 1000);
     expect(Su.surge(s).settled).toBe(20);
-    const plating = s.materials.rigPlating ?? 0;
-    expect(run(s, 'surgecache', 0).ok).toBe(true);
-    expect(run(s, 'surgecache', 0).reason).toMatch(/Already/);
-    expect(s.materials.rigPlating).toBeGreaterThan(plating);
-    expect(run(s, 'surgechest').ok).toBe(true);
-    expect(run(s, 'surgechest').reason).toMatch(/Already/);
-    expect(s.materials.probeCatalysts).toBeGreaterThan(0);
-    expect(s.materials.helixSamples).toBeGreaterThan(0);
+    expect(Su.surge(s).merits).toBeGreaterThanOrEqual(500);
+    const cells = s.storm?.fuelCells ?? 0, crystals = s.crystals;
+    expect(run(s, 'surgemilestone', 'p', 0).ok).toBe(true);
+    expect(run(s, 'surgemilestone', 'p', 0).reason).toMatch(/Already/);
+    expect(s.storm!.fuelCells).toBe(cells + 1);
+    expect(s.crystals).toBe(crystals + 50);
+    expect(Su.covPoints(s)).toBeGreaterThanOrEqual(Su.COVENANT_TIERS[0]);
+    const n = Su.claimableCount(s);
+    expect(n).toBeGreaterThan(0);
+    expect(run(s, 'surgeclaimall').ok).toBe(true);
+    expect(Su.claimableCount(s)).toBe(0);
+    expect(run(s, 'surgeclaimall').ok).toBe(false);
   });
 
   it('the same event gives every machine the same waves, and survives a save', () => {
-    const a = member(), b = member();
-    run(a, 'surgestart', 0);
+    const a = founder(), b = member();
+    advance(a, T0 + 1000);
+    run(a, 'surgestart', a.now);
     Su.beginEvent(b, Su.surge(a).event!);
     for (let w = 1; w <= 20; w++) expect(Su.waveDef(Su.surge(b).event!, w)).toEqual(Su.waveDef(Su.surge(a).event!, w));
     advance(a, Su.surge(a).event!.startAt + 9 * 60_000);
@@ -98,7 +128,7 @@ describe('Benthic Surge: the waves', () => {
   });
 });
 
-describe('Benthic Surge on the game server', () => {
+describe('Abyssal Pressure Storm defense on the game server', () => {
   const A = 'aaaaaaaa-0000-4000-8000-0000000000a1', B = 'bbbbbbbb-0000-4000-8000-0000000000b2';
   const setup = () => {
     const nk = new FakeNakama(); setupLeaderboards(nk, logger);
@@ -116,21 +146,26 @@ describe('Benthic Surge on the game server', () => {
     return { nk, now, step: (ms: number) => { t += ms; } };
   };
 
-  it('only the leader or an officer calls it, every member adopts it, and offline commands are refused', () => {
+  it('every member sees the default; only the leader or an officer locks a time, once; offline commands are refused', () => {
     const { nk, now } = setup();
-    expect(() => handleSurgeStart(ctxFor(B), nk, JSON.stringify({ delay: 0 }), now, logger)).toThrow(/officer/);
-    expect(handleSurgeStart(ctxFor(A), nk, JSON.stringify({ delay: 15 }), now, logger).result.ok).toBe(true);
-    expect(() => handleSurgeStart(ctxFor(A), nk, JSON.stringify({ delay: 0 }), now, logger)).toThrow(/already/);
+    const b0 = handleLoad(ctxFor(B), nk, now).state;
+    expect(Su.surge(b0).event).toMatchObject({ startAt: SLOT.startAt + Su.DEFAULT_START_MS, auto: true });
+    const at = now() + 15 * 60_000;
+    expect(() => handleSurgeStart(ctxFor(B), nk, JSON.stringify({ at }), now, logger)).toThrow(/officer/);
+    expect(() => handleSurgeStart(ctxFor(A), nk, JSON.stringify({ at: SLOT.endAt }), now, logger)).toThrow(/storm window/);
+    expect(handleSurgeStart(ctxFor(A), nk, JSON.stringify({ at }), now, logger).result.ok).toBe(true);
+    expect(() => handleSurgeStart(ctxFor(A), nk, JSON.stringify({ at: at + 3_600_000 }), now, logger)).toThrow(/Already scheduled/);
     const b = handleLoad(ctxFor(B), nk, now).state;
-    expect(Su.surge(b).event?.startAt).toBe(now() + 15 * 60_000);
+    expect(Su.surge(b).event?.startAt).toBe(at);
+    expect(Su.surge(b).event?.auto).toBeUndefined();
     expect(Su.surge(b).event?.size).toBe(2);
-    const res = handleAct(ctxFor(B), nk, JSON.stringify({ cmds: [{ t: 'surgestart', a: [0] }] }), now, logger);
+    const res = handleAct(ctxFor(B), nk, JSON.stringify({ cmds: [{ t: 'surgestart', a: [at] }] }), now, logger);
     expect(res.results?.[0].ok).toBe(false);
   });
 
-  it('a Sentinel posted by one member guards the other’s save, and the standings show merits', () => {
+  it('a Sentinel from one member guards the other’s save; points add up to Covenant Points', () => {
     const { nk, now, step } = setup();
-    handleSurgeStart(ctxFor(A), nk, JSON.stringify({ delay: 0 }), now, logger);
+    handleSurgeStart(ctxFor(A), nk, JSON.stringify({ at: now() }), now, logger);
     handleLoad(ctxFor(B), nk, now);
     const r = handleSurgeHelp(ctxFor(A), nk, JSON.stringify({ target: B, sub: 'sentinel' }), now, logger);
     expect(r.result.ok).toBe(true);
@@ -142,5 +177,9 @@ describe('Benthic Surge on the game server', () => {
     expect(st.members).toHaveLength(2);
     expect(st.members.find((m) => m.id === A)!.merits).toBeGreaterThan(0);
     expect(st.members.find((m) => m.id === B)!.guarded).toBe(true);
+    expect(st.covPts).toBe(st.members.reduce((a, m) => a + m.merits, 0));
+    handleLoad(ctxFor(A), nk, now); handleLoad(ctxFor(B), nk, now);
+    const a2 = handleLoad(ctxFor(A), nk, now).state;
+    expect(Su.surge(a2).covPts).toBeGreaterThanOrEqual(Su.surge(a2).merits);
   });
 });

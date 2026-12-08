@@ -71,9 +71,9 @@ export function subTabs(act: string, cur: string, items: [string, string, boolea
 
 /** A pane whose title, sub-tab bar and (optional) footer stay put; only the body between them scrolls. `fill`: the body
  *  is a flex column that does not scroll itself (chat feeds manage their own scroll). */
-export function tabPane(title: string, tabs: string, body: string, opts: { footer?: string; fill?: boolean; back?: boolean; cls?: string } = {}): string {
+export function tabPane(title: string, tabs: string, body: string, opts: { footer?: string; fill?: boolean; back?: boolean; cls?: string; right?: string } = {}): string {
   const back = opts.back ? `<button class="ph-back" data-act="tab" data-v="base" title="Back to your Dominion" aria-label="Back">«</button>` : '';
-  return `<div class="pane cpane ${opts.cls ?? ''}"><header class="pane-head cp-head">${back}<div class="ph-t"><h2>${title}</h2></div></header>${tabs}
+  return `<div class="pane cpane ${opts.cls ?? ''}"><header class="pane-head cp-head">${back}<div class="ph-t"><h2>${title}</h2></div>${opts.right ?? ''}</header>${tabs}
     <div class="pane-body cp-body${opts.fill ? ' fill' : ''}" data-keep="pane">${body}</div>${opts.footer ? `<div class="cp-foot">${opts.footer}</div>` : ''}</div>`;
 }
 

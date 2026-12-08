@@ -11,7 +11,6 @@ import type { VaultUi } from './vault';
 import * as Vt from '../core/systems/pressureVault';
 import * as Dr from '../core/systems/trenchDirective';
 import * as Rg from '../core/systems/pressureRig';
-import * as Su from '../core/systems/covenantSurge';
 import * as Pb from '../core/systems/benthicProbes';
 import * as Fr from '../core/ops/freighterEscort';
 import { HERO_BY_ID } from '../data/heroes';
@@ -44,7 +43,7 @@ export interface OpsUi {
   ping: number | null;
   /** Sunken Freighter Escort (ui/freighter.ts). */
   freighter?: FreighterUi;
-  /** Benthic Surge standings from the server (ui/surgeui.ts). */
+  /** Storm defense standings from the server (ui/surgeui.ts). */
   surge?: SurgeView | null;
   /** Pressure Rig selection (ui/rig.ts). */
   rig?: RigUi;
@@ -92,10 +91,7 @@ function programCards(s: GameState): string {
   const prog = (mode: string, glyph: string, title: string, line: string, badge = '') =>
     `<button class="to-card to-prog k-${mode}" data-act="xmode" data-v="${mode}"><span class="to-glyph" aria-hidden="true">${glyph}</span>
       <span class="to-txt"><b>${title}</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}</button>`;
-  const su = Su.surge(s), ph = Su.phase(s);
-  const surgeLine = ph === 'live' ? `Wave ${Math.max(1, Su.nextWave(s))} of ${Su.WAVES} · ${fmtNum(su.merits)} Merits` : ph === 'scheduled' ? `Fissures open in ${fmtTime((su.event!.startAt - s.now) / 1000)}` : '20-wave Covenant defense';
   return [
-    prog('surge', '<svg viewBox="0 0 24 24"><path d="M2 16c3-3 5-3 8 0s5 3 8 0 3-2 4-1"/><path d="M2 11c3-3 5-3 8 0s5 3 8 0 3-2 4-1"/><path d="M12 2v5"/></svg>', 'Benthic Surge', surgeLine, ph === 'live' ? 'Live' : ph === 'scheduled' ? 'Soon' : ''),
     prog('symbiont', '<svg viewBox="0 0 24 24"><path d="M3 14c3-5 6 1 9-2s5-6 8-3c1.5 1.5 1 3-1 3"/><circle cx="19" cy="9" r=".8"/><path d="M7 13l1.5-2 1 1.5 1.5-2"/></svg>', 'Symbionts &amp; Probes', symLine(s), Pb.pulseOn(s) ? 'Pulse' : ''),
     prog('rig', '<svg viewBox="0 0 24 24"><path d="M12 2c3 0 4.5 2 4.5 4.5S15 10 12 10 7.5 9 7.5 6.5 9 2 12 2z"/><path d="M6 21l1-8 5-2 5 2 1 8"/><path d="M9.5 6h5"/></svg>', 'Pressure Rig', rigLine(s), Rg.resonance(s).three ? 'Resonance' : ''),
     prog('directive', '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><path d="M8 4l2-2 2 2"/></svg>', 'Trench Directive', dirLine(s), dirBadge(s)),

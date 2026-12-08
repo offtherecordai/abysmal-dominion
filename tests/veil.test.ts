@@ -6,7 +6,7 @@ import { deserialize, serialize } from '../src/core/save';
 import { applyGrant } from '../src/core/grants';
 import * as A from '../src/core/actions';
 import * as P from '../src/core/pvp';
-import { FIRST_BATTLE_AFTER, citadelTile } from '../src/core/citadel';
+import { battleStartAfter, citadelTile } from '../src/core/citadel';
 import { tilePos, toCoord } from '../src/core/mapgeo';
 import { canAttackTile, homeTile } from '../src/core/world';
 import { SEA_MONSTERS } from '../src/data/content';
@@ -192,7 +192,7 @@ describe('Ghost Veil: outgoing lock (PvE-only state)', () => {
   });
   it('marching on The Sunken Citadel shatters the veil', () => {
     const s = game();
-    advance(s, s.createdAt - (s.createdAt % HOUR) + FIRST_BATTLE_AFTER + MIN); // the Battle Of The Abyss is open
+    advance(s, battleStartAfter(s.createdAt) + MIN); // the Battle Of The Abyss is open
     runCommand(s, { t: 'covjoin', a: ['hdv'] });
     s.troops = { ironclad: 300, rifleman: 300, sapper: 300, rally: 2 }; s.charge = 120;
     grantVeil(s, '24h'); expect(useVeil(s, '24h', true).ok).toBe(true);

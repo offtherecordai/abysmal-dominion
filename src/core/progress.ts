@@ -1,3 +1,4 @@
+import { currentOrNext } from './calendar';
 import { CHAPTERS, DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SERVER_EVENTS, type EventId, type QuestDef, type ServerEventDef } from '../data/content';
 import type { BuildingId } from '../data/buildings';
 import { HEROES } from '../data/heroes';
@@ -12,14 +13,9 @@ export const passXp = (s: GameState, n: number) => { s.seasonPass.xp += n; };
 // ---------------- Server events ----------------
 export interface EventWindow { def: ServerEventDef; cycle: number; key: string; startAt: number; endAt: number; active: boolean }
 export function eventWindow(s: GameState, def: ServerEventDef): EventWindow {
-  const origin = s.createdAt - (s.createdAt % HOUR) + def.offsetHours * HOUR - (def.offsetHours ? 0 : HOUR); // first event already running
-  const period = def.periodHours * HOUR;
-  let cycle = Math.floor((s.now - origin) / period);
-  let startAt = origin + cycle * period;
-  if (s.now < origin) { cycle = -1; startAt = origin; }
-  const endAt = startAt + def.durationHours * HOUR;
-  const active = s.now >= startAt && s.now < endAt;
-  return { def, cycle, key: `${def.id}#${cycle}`, startAt: active || s.now < startAt ? startAt : startAt + period, endAt: active ? endAt : startAt + period + def.durationHours * HOUR, active };
+  const sl = currentOrNext(s.now, def.id);
+  const active = s.now >= sl.startAt && s.now < sl.endAt;
+  return { def, cycle: sl.weekIdx, key: `${def.id}#w${sl.weekIdx}`, startAt: sl.startAt, endAt: sl.endAt, active };
 }
 export const eventWindows = (s: GameState) => SERVER_EVENTS.map((d) => eventWindow(s, d));
 

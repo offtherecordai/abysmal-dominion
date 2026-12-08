@@ -72,6 +72,6 @@ export function symbiontScreen(s: GameState): string {
         <p class="meta">${p.link === 'squad' ? 'It fights beside your heroes in Sub-Level, Crucible, Trial and Freighter battles.' : 'Its bonus rides with the crews of every fleet you send.'}</p>
         ${pulse}</div>
       ${SYMBIONT_IDS.map((id) => card(s, id)).join('')}
-      <p class="meta fe-foot">Nutrient Slurry and Helix Samples come from Sea Monster hunts, Kraken rallies and the Benthic Surge.</p>
+      <p class="meta fe-foot">Nutrient Slurry and Helix Samples come from Sea Monster hunts and Kraken rallies.</p>
     </div></section>`;
 }

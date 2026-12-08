@@ -9,7 +9,7 @@ import * as Dv from '../src/core/ops/rogueliteDive';
 import * as So from '../src/core/ops/sonarSalvage';
 import * as Tr from '../src/core/ops/leviathanTrial';
 import { ops } from '../src/core/ops/state';
-import { BATTLE_PERIOD, FIRST_BATTLE_AFTER, UNCONTESTED_WIN, citadelOf, citadelTile, decreeToday } from '../src/core/citadel';
+import { UNCONTESTED_WIN, battleStartAfter, citadelOf, citadelTile, decreeToday } from '../src/core/citadel';
 import { DECREES, reignPct, yourTitle } from '../src/core/reign';
 import { pendingMail, claimMail } from '../src/platform/liveops';
 
@@ -229,9 +229,8 @@ describe('Leviathan Trial', () => {
 });
 
 describe('Sunken Citadel Conquest', () => {
-  const start = (s: GameState) => s.createdAt - (s.createdAt % HOUR) + FIRST_BATTLE_AFTER;
+  const start = (s: GameState) => battleStartAfter(s.createdAt);
   it('every 14 days, with four Relay Towers in play', () => {
-    expect(BATTLE_PERIOD).toBe(14 * DAY);
     const s = game(); advance(s, s.now);
     advance(s, start(s) + 2 * HOUR);
     const b = citadelOf(s).live!;

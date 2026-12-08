@@ -6,7 +6,7 @@
 import { nameplateHtml } from './profile';
 import * as A from '../core/actions';
 import {
-  BATTLE_DURATION, BATTLE_NAME, BATTLE_PERIOD, CITADEL_NAME, LORD_SHARE, LORD_TITLE, MUSTER, RANK_REWARDS, STAGING_COST_CRYSTALS, TRIBUTE,
+  BATTLE_DURATION, BATTLE_NAME, CITADEL_NAME, LORD_SHARE, LORD_TITLE, MUSTER, RANK_REWARDS, STAGING_COST_CRYSTALS, TRIBUTE,
   citadelGate, citadelStatus, citadelTile, contender, stagingSpot, standings, teleportCheck, tributeReady,
   RELAY_NAMES, SPOILS_CHEST, SPOILS_PER_REIGN, UNCONTESTED_WIN, BEAM_PCT, decreeToday, hostileTowers, towerGarrison,
   TELEPORT_ITEMS, fleetsOut, isStagingJump, landingCheck, teleportCount, type TeleportKind,
@@ -16,7 +16,7 @@ import { squadSize } from '../data/troops';
 import { fmtClock, fmtNum, fmtTime } from '../core/format';
 import { CENTER, GRID, R_CITADEL_CORE, ZONE_BLURB, ZONE_NAME, centerDist, fromCoord, inDeadZone, placeName, tilePos, toCoord, zoneAt } from '../core/mapgeo';
 import { COVENANT_PERKS, DECREES, REALM_PROD_PCT, TITLES, TITLE_IDS, youAreLordAbyss, yourCovenantReigns, yourTitle, type Decree } from '../core/reign';
-import { DAY, HOUR, type GameState } from '../core/state';
+import { HOUR, type GameState } from '../core/state';
 import { homeTile, travelSeconds } from '../core/world';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import type { Grant } from '../monetization/catalog';
@@ -130,7 +130,7 @@ export function citadelDrawer(s: GameState, ui: ComposerUi): string {
     ${stagingHtml(s)}
     <h4 class="ct-h">Reign buffs <span>until the next battle</span></h4><div class="ct-buffs">${buffRows(s)}${tribute}</div>
     ${commandPanel(s)}
-    <h4 class="ct-h">${BATTLE_NAME} <span>every ${Math.round(BATTLE_PERIOD / DAY)} days · ${Math.round(BATTLE_DURATION / HOUR)} hours</span></h4>
+    <h4 class="ct-h">${BATTLE_NAME} <span>4th Saturday monthly · ${Math.round(BATTLE_DURATION / HOUR)} hours</span></h4>
     <ol class="ct-rules"><li>Covenants rally on the Citadel. A winning rally occupies it and posts defenders.</li><li>While a Covenant occupies it, its occupation clock runs. Rivals storm the gates to take it back.</li>
       <li>Four Relay Towers beam whoever holds the Citadel without them. Hold it ${Math.round(UNCONTESTED_WIN / HOUR)} hours uncontested to win outright.</li><li>Otherwise, when the battle ends, the Covenant with the longest total occupation wins, and its leader is crowned <b>${LORD_TITLE}</b>.</li><li>Rewards by place: ${RANK_REWARDS.map((g, i) => `<b>#${i + 1}</b> ${grantText(g)}`).join(' · ')}.</li></ol>
     ${hall}</div>`;

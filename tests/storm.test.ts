@@ -1,9 +1,10 @@
+import { nextSlot, weekIdxOf, weekLetter } from '../src/core/calendar';
 import { describe, expect, it } from 'vitest';
 import { runCommand } from '../src/core/commands';
 import * as E from '../src/core/economy';
 import { HOUR, newGame } from '../src/core/state';
 import {
-  LOW_FUEL, OVERDRIVE, STORM_ACTIVE_MS, STORM_CYCLE_MS, STORM_FORECAST_MS, STORM_MARCH_SLOW_PCT, STORM_OFFSET_MS, conservationMult, isSurgeSpawn, lowHeat, overdriveOn, scoreSurge,
+  LOW_FUEL, OVERDRIVE, STORM_ACTIVE_MS, STORM_FORECAST_MS, STORM_MARCH_SLOW_PCT, conservationMult, isSurgeSpawn, lowHeat, overdriveOn, scoreSurge,
   stormDebugSet, stormInfo, stormOf,
 } from '../src/core/storm';
 import { advance } from '../src/core/tick';
@@ -14,17 +15,18 @@ import { CATALOG } from '../src/monetization/catalog';
 import { purchasesRemaining } from '../src/monetization/store';
 
 /** A game whose clock sits exactly at the start of a storm cycle. */
-const atStorm = (offset = 0) => { const t = Math.ceil(1_700_000_000_000 / STORM_CYCLE_MS) * STORM_CYCLE_MS + STORM_OFFSET_MS + offset; const s = newGame(t - 1000); advance(s, t); return s; };
+const atStorm = (offset = 0) => { const t = nextSlot(1_700_000_000_000, 'storm').startAt + offset; const s = newGame(t - 1000); advance(s, t); return s; };
 
 describe('Abyssal Pressure Storm', () => {
-  it('once a week (Saturday 18:00 UTC): forecast (24h) → active (2h) → recovery', () => {
+  it('the storm front covers Week A Saturdays (UTC): forecast (24h) → active (all day) → recovery', () => {
     const s = atStorm();
-    expect(STORM_CYCLE_MS).toBe(7 * 24 * HOUR);
-    expect([new Date(s.now).getUTCDay(), new Date(s.now).getUTCHours()]).toEqual([6, 18]);
+    expect([new Date(s.now).getUTCDay(), new Date(s.now).getUTCHours(), weekLetter(weekIdxOf(s.now))]).toEqual([6, 0, 'A']);
     expect(stormInfo(s)).toMatchObject({ phase: 'active', until: s.now + STORM_ACTIVE_MS });
     expect(stormInfo(s, s.now + STORM_ACTIVE_MS).phase).toBe('cooldown');
-    expect(stormInfo(s, s.now + STORM_CYCLE_MS - STORM_FORECAST_MS)).toMatchObject({ phase: 'forecast', until: s.now + STORM_CYCLE_MS });
-    expect(stormInfo(s, s.now + STORM_CYCLE_MS).phase).toBe('active');
+    const next = nextSlot(s.now, 'storm').startAt;
+    expect(next - s.now).toBeGreaterThanOrEqual(14 * 24 * HOUR);
+    expect(stormInfo(s, next - STORM_FORECAST_MS)).toMatchObject({ phase: 'forecast', until: next });
+    expect(stormInfo(s, next).phase).toBe('active');
   });
 
   it('the playtest switch lands on each phase', () => {
@@ -33,7 +35,7 @@ describe('Abyssal Pressure Storm', () => {
   });
 
   it('a forecast issues one free Core Fuel Cell; Overdrive needs a live storm and spends one', () => {
-    const s = atStorm(STORM_CYCLE_MS - STORM_FORECAST_MS);
+    const s = atStorm(-STORM_FORECAST_MS);
     expect(stormOf(s).fuelCells).toBe(1);
     expect(runCommand(s, { t: 'overdrive', a: [] }).ok).toBe(false); // only a forecast so far
     const calm = E.marchTravel(s, 1000);

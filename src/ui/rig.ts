@@ -83,5 +83,5 @@ export function rigScreen(s: GameState, ru: RigUi): string {
     <div class="ex-body sy-body"><div class="sy-mats">${mats}</div>${herald}
       <div class="rg-top">${suit(s, ru)}</div>
       ${piecePanel(s, ru)}${locker(s, ru)}
-      <p class="meta fe-foot">Rig Plating, Schematics and Isotope Slivers come from Sunken Freighters and the Benthic Surge.</p></div></section>`;
+      <p class="meta fe-foot">Rig Plating, Schematics and Isotope Slivers come from Sunken Freighters.</p></div></section>`;
 }

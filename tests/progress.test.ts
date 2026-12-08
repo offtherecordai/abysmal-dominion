@@ -1,3 +1,4 @@
+import { slotAt } from '../src/core/calendar';
 import { describe, expect, it } from 'vitest';
 import { newGame, HOUR, DAY } from '../src/core/state';
 import * as P from '../src/core/progress';
@@ -62,11 +63,16 @@ describe('daily habit loops', () => {
     const s = newGame(T0);
     expect(P.eventWindows(s).map((w) => w.def.id).sort()).toEqual(['mobilization', 'throne_clash', 'trench_kill']);
   });
-  it('server events take turns: exactly one is live at any hour', () => {
+  it('server events follow the calendar: Brass Tide Mon-Tue, Kill Thu-Fri, Conquest on Week B Saturdays, never two at once', () => {
     const s = newGame(T0), start = s.now;
-    for (let h = 0; h < 24 * 21; h++) {
-      s.now = start + h * HOUR + 1;
-      expect(P.eventWindows(s).filter((w) => w.active).length, `hour ${h}`).toBe(1);
+    for (let h = 0; h < 24 * 28; h++) {
+      s.now = start + h * HOUR;
+      const live = P.eventWindows(s).filter((w) => w.active).map((w) => w.def.id), day = new Date(s.now).getUTCDay();
+      expect(live.length, `hour ${h}`).toBeLessThanOrEqual(1);
+      if (day === 1 || day === 2) expect(live).toEqual(['mobilization']);
+      if (day === 4 || day === 5) expect(live).toEqual(['trench_kill']);
+      if (day === 0 || day === 3) expect(live).toEqual([]);
+      if (day === 6) expect(live.length ? live : ['none']).toEqual([slotAt(s.now)?.kind === 'throne_clash' ? 'throne_clash' : 'none']);
     }
   });
 });

@@ -219,7 +219,7 @@ export function migrateFleet(s: GameState, fresh: boolean): GameState {
     out.combatManuals = (s.combatManuals ?? 0) + 60;
     if (!s.covenant?.id) {
       const pa = s.world?.playerPact;
-      out.covenant = { ...out.covenant, id: 'brt', name: pa?.name ?? 'Brass Tide', tag: pa?.tag ?? 'BRT', color: pa?.color ?? '#19d3ff', joinedAt: s.now, lastTick: s.now };
+      out.covenant = { ...out.covenant, id: 'brt', name: pa?.name ?? 'Brine Tide', tag: pa?.tag ?? 'BRT', color: pa?.color ?? '#19d3ff', joinedAt: s.now, lastTick: s.now };
     }
     log(out, 'Fleet refit: your submarines now carry four troop types: Hullguards, Spearheads, Divers and Goliaths. The Trench Medbay patches up the wounded, and +60 Combat Manuals arrived for your heroes.');
   }

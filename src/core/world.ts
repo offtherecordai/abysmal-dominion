@@ -92,7 +92,7 @@ export function createWorld(seed: number): WorldState {
   }
   return {
     size, cells, pacts,
-    playerPact: { name: 'Brass Tide', tag: 'BRT', members: 24, color: '#19d3ff' },
+    playerPact: { name: 'Brine Tide', tag: 'BRT', members: 24, color: '#19d3ff' },
     lastContestAt: 0,
   };
 }
@@ -102,7 +102,7 @@ export const homeTile = (w: WorldState) => w.cells.find((t) => t.kind === 'home'
 export const ownedVents = (w: WorldState) => w.cells.filter((t) => t.owner === 'player' && (t.kind === 'vent' || t.kind === 'ruin'));
 
 export function canAttackTile(_w: WorldState, t: Tile): { ok: boolean; reason?: string } {
-  if (t.owner === 'player') return { ok: false, reason: 'Already held by Brass Tide' };
+  if (t.owner === 'player') return { ok: false, reason: 'Already held by your Covenant' };
   if (t.kind === 'trench' || t.kind === 'home') return { ok: false, reason: 'Nothing to claim here' };
   if (t.kind === 'rival') return { ok: false, reason: 'Rival strongholds open in Season 2' };
   // The Sunken Citadel only falls during the Battle Of The Abyss: core/citadel.ts adds that gate where the game state is known.

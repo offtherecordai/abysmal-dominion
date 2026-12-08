@@ -21,13 +21,13 @@ const icon = '<svg class="st-ico" viewBox="0 0 24 24" aria-hidden="true"><path d
 export function stormChip(s: GameState): string {
   const i = stormInfo(s);
   const text = i.phase === 'forecast' ? 'Pressure surge in' : i.phase === 'active' ? 'Storm' : 'Calm';
-  return `<button class="ab-chip storm ph-${i.phase}" data-act="storm" title="Abyssal Pressure Storm: ${LABEL[i.phase]} ${stormClock(i.until - s.now)}">${icon}<small>${text}</small>${i.phase === 'cooldown' ? '' : clock(s, i.until)}${overdriveOn(s) ? '<i class="st-od" title="Core Overdrive is running">OD</i>' : ''}</button>`;
+  return `<button class="ab-chip storm ph-${i.phase}" data-act="thermal" title="Abyssal Pressure Storm: ${LABEL[i.phase]} ${stormClock(i.until - s.now)}">${icon}<small>${text}</small>${i.phase === 'cooldown' ? '' : clock(s, i.until)}${overdriveOn(s) ? '<i class="st-od" title="Core Overdrive is running">OD</i>' : ''}</button>`;
 }
 
 /** The same pill for the Dominion and the Trench Map, where alerts ride the rail on the right edge. */
 export function stormRailChip(s: GameState): string {
   const i = stormInfo(s);
-  return `<button class="al-chip storm ph-${i.phase}" data-act="storm" title="Abyssal Pressure Storm: ${LABEL[i.phase]} ${stormClock(i.until - s.now)}"><span class="al-ico" aria-hidden="true">${icon}</span>${clock(s, i.until)}<small>${i.phase === 'forecast' ? 'Surge in' : i.phase === 'active' ? 'Storm' : 'Calm'}</small></button>`;
+  return `<button class="al-chip storm ph-${i.phase}" data-act="thermal" title="Abyssal Pressure Storm: ${LABEL[i.phase]} ${stormClock(i.until - s.now)}"><span class="al-ico" aria-hidden="true">${icon}</span>${clock(s, i.until)}<small>${i.phase === 'forecast' ? 'Surge in' : i.phase === 'active' ? 'Storm' : 'Calm'}</small></button>`;
 }
 
 /** Trench Map gauge: the forecast countdown, then the live storm. Hidden during recovery. */

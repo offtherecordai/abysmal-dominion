@@ -200,7 +200,7 @@ export interface GameState {
   sublevel: SublevelState;
   /** Trench Ops side-modes: Crucible, Deep-Core Dive, Sonar Salvage, Leviathan Trial (core/ops/). */
   ops: OpsState;
-  /** Command Programs: Benthic Surge, Symbionts, Pressure Rig, Trench Directive, Observation Vault (core/systems/). */
+  /** Command Programs: the storm defense, Symbionts, Pressure Rig, Trench Directive, Observation Vault (core/systems/). */
   systems: SystemsState;
   crucible: { rating: number; day: number; attempts: number };
   tutorial: { step: number; done: boolean };

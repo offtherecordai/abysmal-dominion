@@ -334,16 +334,16 @@ export const COMMANDS: Record<string, Handler> = {
   symmutate: (s, a) => named(Pb.mutate(s, oneOf(a, 0, SYMBIONT_IDS))),
   symlink: (s, a) => named(Pb.link(s, a[0] === '' ? '' : oneOf(a, 0, SYMBIONT_IDS), oneOf(a, 1, ['squad', 'march'] as const))),
   sympulse: (s) => named(Pb.pulse(s)),
-  // ---- Benthic Surge (offline; online the server schedules and carries reinforcements) ----
-  surgestart: (s, a) => { const r = Su.scheduleSurge(s, int(a, 0, 0, 720)); return r.ok ? { ok: true, name: String(r.startAt) } : no(r.reason); },
+  // ---- Abyssal Pressure Storm defense (offline; online the server schedules and carries reinforcements) ----
+  surgestart: (s, a) => { const r = Su.scheduleStorm(s, Number(a[0])); return r.ok ? { ok: true, name: String(r.startAt) } : no(r.reason); },
   surgehelp: (s, a) => {
     const m = C.covMembers(s, A.totalPower(s)).find((x) => x.id === str(a, 0));
     if (!m) return no('Pick a teammate');
     const r = Su.reinforce(s, m.id, m.name, oneOf(a, 1, ['sentinel', 'rally'] as const));
     return r.ok ? ok(m.name) : no(r.reason);
   },
-  surgecache: (s, a) => named(((r) => (r.ok ? { ok: true as const } : r))(Su.claimCache(s, int(a, 0, 0, 9)))),
-  surgechest: (s) => named(((r) => (r.ok ? { ok: true as const } : r))(Su.claimChest(s))),
+  surgemilestone: (s, a) => named(((r) => (r.ok ? { ok: true as const } : r))(Su.claimMilestone(s, a[0] === 'c' ? 'c' : 'p', int(a, 1, 0, 9)))),
+  surgeclaimall: (s) => named(((r) => (r.ok ? { ok: true as const } : r))(Su.claimAll(s))),
   skinunlock: (s, a) => named(Pf.unlockSkin(s, str(a, 0))),
   // Anti-bully: post a Guard Fleet on an allied or smaller dome, or strike an Abyssal Predator's dome.
   guard: (s, a) => res(Wd.sendGuard(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),

@@ -1,8 +1,9 @@
 /**
- * The Abyssal Pressure Storm: a recurring world event, once a week (Saturday 18:00 UTC).
+ * The Abyssal Pressure Storm front: the weather of the calendar's Week A Saturday (core/calendar.ts). On that day each
+ * Covenant also fights the storm's 20 waves (core/systems/covenantSurge.ts) at a time its officers lock in.
  *
  *   Forecast  the 24 hours before a storm: a countdown, the rules, and one free Core Fuel Cell to prepare with.
- *   Active    2 hours: trench pressure strains the Magma Core (it burns a little more Hydrothermal Gas), high winds
+ *   Active    the whole Saturday (UTC): trench pressure strains the Magma Core (it burns a little more Hydrothermal Gas), high winds
  *             and violent currents slow every march by 10%, five storm bosses surface (core/spawns.ts; they are
  *             gone when it ends), some Gas and Kelp nodes surge, and Core Overdrive can be lit.
  *   Recovery  the rest of the cycle: the storm's rewards are logged once and the cycle resets.
@@ -13,13 +14,12 @@
  * The schedule is the same for every player (it hangs off the clock, not the save); `shift` only exists so
  * playtesters can jump straight to a phase.
  */
+import { currentOrNext, nextSlot } from './calendar';
 import { hash01 } from './mapgeo';
 import { log, type GameState } from './state';
 
 const HOUR = 3_600_000;
-export const STORM_CYCLE_MS = 7 * 24 * HOUR, STORM_ACTIVE_MS = 2 * HOUR, STORM_FORECAST_MS = 24 * HOUR;
-/** Where in the week (counted from Thursday 00:00 UTC, the epoch) a storm starts: Saturday 18:00 UTC. */
-export const STORM_OFFSET_MS = (2 * 24 + 18) * HOUR;
+export const STORM_ACTIVE_MS = 24 * HOUR, STORM_FORECAST_MS = 24 * HOUR;
 /** High winds and violent currents: every march sails this much slower while the storm is overhead. */
 export const STORM_MARCH_SLOW_PCT = 10;
 export const OVERDRIVE_MS = 2 * HOUR;
@@ -67,12 +67,11 @@ export interface StormInfo {
   until: number;
 }
 export function stormInfo(s: GameState, t = s.now): StormInfo {
-  const shift = stormOf(s).shift - STORM_OFFSET_MS, T = t + shift, c = Math.floor(T / STORM_CYCLE_MS), pos = T - c * STORM_CYCLE_MS;
-  const start = (k: number) => k * STORM_CYCLE_MS - shift;
-  if (pos < STORM_ACTIVE_MS) return { phase: 'active', id: c, startAt: start(c), endAt: start(c) + STORM_ACTIVE_MS, until: start(c) + STORM_ACTIVE_MS };
-  const next = start(c + 1);
-  if (pos >= STORM_CYCLE_MS - STORM_FORECAST_MS) return { phase: 'forecast', id: c + 1, startAt: next, endAt: next + STORM_ACTIVE_MS, until: next };
-  return { phase: 'cooldown', id: c, startAt: next, endAt: next + STORM_ACTIVE_MS, until: next - STORM_FORECAST_MS };
+  const shift = stormOf(s).shift, T = t + shift, sl = currentOrNext(T, 'storm');
+  const startAt = sl.startAt - shift, endAt = sl.endAt - shift;
+  if (T >= sl.startAt) return { phase: 'active', id: sl.weekIdx, startAt, endAt, until: endAt };
+  if (T >= sl.startAt - STORM_FORECAST_MS) return { phase: 'forecast', id: sl.weekIdx, startAt, endAt, until: startAt };
+  return { phase: 'cooldown', id: sl.weekIdx - 1, startAt, endAt, until: startAt - STORM_FORECAST_MS };
 }
 export const stormActive = (s: GameState) => stormInfo(s).phase === 'active';
 export const overdriveOn = (s: GameState) => stormOf(s).overdriveUntil > s.now;
@@ -83,9 +82,12 @@ export const conservationMult = (s: GameState) => (lowHeat(s) ? 1 + LOW_HEAT_SLO
 
 /** Playtest: jump the schedule to the start of a phase. Never offered in normal play. */
 export function stormDebugSet(s: GameState, phase: StormPhase) {
-  const st = mut(s), T = s.now + st.shift - STORM_OFFSET_MS, pos = T - Math.floor(T / STORM_CYCLE_MS) * STORM_CYCLE_MS;
-  const want = phase === 'active' ? 0 : phase === 'cooldown' ? STORM_ACTIVE_MS : STORM_CYCLE_MS - STORM_FORECAST_MS;
-  st.shift += ((want - pos) % STORM_CYCLE_MS + STORM_CYCLE_MS) % STORM_CYCLE_MS;
+  const st = mut(s), T = s.now + st.shift, cur = stormInfo(s);
+  const next = nextSlot(T, 'storm');
+  const want = phase === 'active' ? (cur.phase === 'active' ? T : next.startAt)
+    : phase === 'forecast' ? (cur.phase === 'forecast' ? T : next.startAt - STORM_FORECAST_MS)
+    : (cur.phase === 'cooldown' ? T : (cur.phase === 'active' ? cur.endAt + st.shift : next.endAt) + HOUR);
+  st.shift += want - T;
   tickStorm(s);
 }
 
@@ -135,7 +137,7 @@ export function tickStorm(s: GameState): boolean {
   }
   if (i.phase === 'active' && cur.scoreFor !== i.id) {
     const st = mut(s); st.scoreFor = i.id; st.score = 0;
-    log(s, 'The Abyssal Pressure Storm is overhead for 2 hours. High winds and violent currents slow every march by 10%. Storm bosses have surfaced on the Trench Map; Core Overdrive can be lit.');
+    log(s, 'The Abyssal Pressure Storm is overhead until midnight UTC. High winds and violent currents slow every march by 10%. Storm bosses have surfaced on the Trench Map; Core Overdrive can be lit.');
     changed = true;
   }
   if (i.phase !== 'active' && cur.scoreFor >= 0 && cur.rewardedFor < cur.scoreFor) {

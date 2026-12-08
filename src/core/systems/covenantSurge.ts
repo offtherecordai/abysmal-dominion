@@ -1,40 +1,50 @@
 /**
- * Benthic Surge: a 20-wave Covenant cooperative defense on the Trench Map. A Commander or Officer schedules it; for
- * 40 minutes a wave of mutating deep-sea raiders erupts from the tectonic fissures every 2 minutes and hits every
- * member's Dome. Apex Mutator Waves (7, 14, 20) resist one submarine crew; Leviathan Breach Waves (10, 20) hammer the
- * Covenant Citadel instead. Holding your Dome earns Defense Merits; a Sentinel or Rally Submarine posted on a
- * teammate's Dome earns double. Two breaches in a row and the waves pass your Dome by, so a small Dome is never wiped
- * over and over, while its submarines can still reinforce stronger teammates.
+ * Abyssal Pressure Storm defense: a 20-wave Covenant cooperative defense inside the Saturday storm window (Week A,
+ * see core/calendar.ts). A Commander or Officer locks a start time inside the window (otherwise it starts at 20:00
+ * UTC); for 40 minutes a wave of pressure-born raiders hits every member's Dome every 2 minutes. Waves 10 and 20 are
+ * Elite Boss Waves: they strike the three strongest Domes and storm the Abyssal Bastion. Holding earns Personal
+ * Points; a Sentinel or Rally Submarine reinforcing a teammate's Dome earns double. After two breaches the later
+ * waves pass your Dome by, so a small Dome is never wiped over and over, while its submarines still reinforce others.
+ * A Dome whose heat covers its demand fights warmer (+10%); a cold one fights at 85%.
  *
  * Everything is deterministic from the event (id, start, roster size) plus your own state, so the client, the game
- * server and every teammate see the same waves. Online, the server schedules events per Covenant and carries
- * reinforcements between members' saves (server/src/surge.ts); offline, the simulated roster fills in.
+ * server and every teammate see the same waves. Online, the server keeps one event per Covenant and carries
+ * reinforcements and points between members' saves (server/src/surge.ts); offline, the simulated roster fills in.
  */
-import { HEROES } from '../../data/heroes';
 import { TROOP_CLASSES, type TroopClass } from '../../data/troops';
 import type { Grant } from '../../monetization/catalog';
 import { homePower, totalPower } from '../actions';
 import { covMembers, inCovenant } from '../covenant';
 import { applyGrants } from '../grants';
-import { dayIndex, type GameState } from '../state';
+import { thermal } from '../economy';
+import { currentOrNext, type CalSlot } from '../calendar';
+import type { GameState } from '../state';
 import { systems, type SurgeEvent, type SurgeState, type SurgeSub } from './state';
 
 export const WAVES = 20;
 export const WAVE_MS = 2 * 60_000;
 /** The event window: 20 waves over 40 minutes, then 5 minutes to post results and claim. */
 export const EVENT_MS = 45 * 60_000;
-export const APEX_WAVES = [7, 14, 20];
-export const LEVIATHAN_WAVES = [10, 20];
-/** Breaches in a row before waves bypass a Dome. */
+/** Elite Boss Waves: they carry a mutation, hit the strongest Domes and storm the Abyssal Bastion. */
+export const ELITE_WAVES = [10, 20];
+export const APEX_WAVES = ELITE_WAVES;
+export const LEVIATHAN_WAVES = ELITE_WAVES;
+/** Breaches before waves bypass a Dome ("Defenses Left"). */
 export const BYPASS_AFTER = 2;
+/** How many of the strongest Domes the Elite Boss Waves strike. */
+export const TOP_DOMES = 3;
+/** Default start inside the storm window when nobody locks one in. */
+export const DEFAULT_START_MS = 20 * 3_600_000;
+export const HEAT_WARM = 1.1, HEAT_COLD = 0.85;
 export const MAX_DISPATCHES = 3;
 /** A posted submarine guards its teammate for this many waves. */
 export const POST_WAVES = 5;
 /** Share of your garrison power a posted submarine carries. */
 export const SUB_SHARE: Record<SurgeSub, number> = { sentinel: 0.25, rally: 0.2 };
-/** Delays a Commander can schedule a Surge with (minutes). */
-export const SCHEDULE_DELAYS = [0, 15, 60, 180, 720] as const;
-export const CACHE_TIERS = [120, 360, 720, 1200];
+/** Personal and Covenant point milestones. */
+export const PERSONAL_TIERS = [500, 2000, 5000];
+export const COVENANT_TIERS = [5000, 20000, 50000];
+export const CACHE_TIERS = PERSONAL_TIERS;
 
 function hash(key: string): number {
   let h = 2166136261;
@@ -46,8 +56,10 @@ const h01 = (key: string) => (hash(key) % 100000) / 100000;
 export const surge = (s: GameState): SurgeState => systems(s).surge;
 export const waveAt = (ev: SurgeEvent, wave: number) => ev.startAt + wave * WAVE_MS;
 export const eventEnd = (ev: SurgeEvent) => ev.startAt + EVENT_MS;
-export const isApex = (w: number) => APEX_WAVES.includes(w);
-export const isLeviathan = (w: number) => LEVIATHAN_WAVES.includes(w);
+export const isElite = (w: number) => ELITE_WAVES.includes(w);
+export const isApex = isElite;
+export const isLeviathan = isElite;
+export const defensesLeft = (s: GameState) => Math.max(0, BYPASS_AFTER - surge(s).breached);
 export type SurgePhase = 'none' | 'scheduled' | 'live' | 'ended';
 export function phase(s: GameState): SurgePhase {
   const ev = surge(s).event;
@@ -77,10 +89,12 @@ export function waveDef(ev: SurgeEvent, wave: number): WaveDef {
   const apex = isApex(wave), leviathan = isLeviathan(wave);
   const mutation = apex || h01(`${ev.id}m${wave}`) < 0.3 ? MUTATIONS[hash(`${ev.id}k${wave}`) % MUTATIONS.length] : null;
   const mult = (0.32 + wave * 0.045) * (apex ? 1.45 : 1);
-  const name = leviathan && apex ? 'Apex Leviathan Breach' : leviathan ? 'Leviathan Breach' : apex ? 'Apex Mutator Wave' : `Wave ${wave}`;
+  const name = apex ? `Elite Boss Wave ${wave}` : `Wave ${wave}`;
   return { wave, at: waveAt(ev, wave), apex, leviathan, mutation, mult, name };
 }
-export const waveMerits = (wave: number) => Math.round((8 + wave * 2) * (isApex(wave) ? 2 : 1));
+export const waveMerits = (wave: number) => Math.round((80 + wave * 20) * (isElite(wave) ? 2 : 1));
+/** The heat check: a Dome whose heat covers its demand fights warmer. */
+export const heatMult = (s: GameState) => { const t = thermal(s); return t.heat >= t.demand ? HEAT_WARM : HEAT_COLD; };
 
 /** How much of your garrison sits in each crew: a mutation blunts the crew it resists. */
 function crewShare(s: GameState, cls: TroopClass): number {
@@ -94,46 +108,79 @@ export function domeDefense(s: GameState, wave: number): number {
   const help = su.incoming.filter((r) => wave >= r.first && wave <= r.last).reduce((a, r) => a + r.power, 0);
   const w = waveDef(ev, wave);
   const pen = w.mutation ? 1 - 0.3 * crewShare(s, w.mutation.resists) : 1;
-  return Math.max(0, (homePower(s) - away) * pen + help);
+  return Math.max(0, ((homePower(s) - away) * pen + help) * heatMult(s));
 }
 export const wavePower = (s: GameState, wave: number) => Math.round(Math.max(600, surge(s).base) * waveDef(surge(s).event!, wave).mult);
-/** The Citadel holds a Leviathan Breach when the Covenant's combined guard (by roster size) beats the roll. */
+/** The Abyssal Bastion holds an Elite Boss Wave when the Covenant's combined guard (by roster size) beats the roll. */
 export const citadelHolds = (ev: SurgeEvent, wave: number) => h01(`${ev.id}c${wave}`) < Math.min(0.9, 0.35 + ev.size * 0.025);
 
 // ---------------- Scheduling ----------------
 export const canCommand = (s: GameState) => !!s.covenant?.founded;
-/**
- * Offline: schedule a Surge for your Covenant (one a day). A founder schedules it; a member's request is answered
- * by an officer, who sets it 15 minutes out. Online, the server schedules (ad_surge_start) and this is refused.
- */
-export function scheduleSurge(s: GameState, delayMin: number): { ok: true; startAt: number } | { ok: false; reason: string } {
+/** The storm slot that holds (or will next hold) the defense. */
+export const stormSlot = (t: number): CalSlot => currentOrNext(t, 'storm');
+export const eventIdFor = (cov: string, sl: CalSlot) => `${cov}:storm:${sl.weekIdx}`;
+/** The start times an officer can lock in: from now (or the window's opening) to the last start that still ends inside it. */
+export function scheduleRange(t: number): { from: number; to: number; slot: CalSlot } {
+  const slot = stormSlot(t);
+  return { from: Math.max(t, slot.startAt), to: slot.endAt - EVENT_MS, slot };
+}
+/** Is a start time valid for the storm window that holds `t`? */
+export function validStart(t: number, at: number): boolean {
+  const r = scheduleRange(t);
+  return Number.isFinite(at) && at >= r.from - 60_000 && at <= r.to;
+}
+/** Does your save hold this window's event, and has an officer locked it in? */
+export const lockedIn = (s: GameState) => { const ev = surge(s).event; return !!ev && ev.id === eventIdFor(s.covenant.id ?? '', stormSlot(s.now)) && !ev.auto; };
+/** Offline: the founder locks the Covenant's start time inside the storm window (once per window). */
+export function scheduleStorm(s: GameState, at: number): { ok: true; startAt: number } | { ok: false; reason: string } {
   if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant first' };
-  if (!(SCHEDULE_DELAYS as readonly number[]).includes(delayMin)) return { ok: false, reason: 'Pick a start time' };
-  const su = surge(s), ph = phase(s);
-  if (ph === 'scheduled' || ph === 'live') return { ok: false, reason: 'A Surge is already on the way' };
-  if (su.lastDay === dayIndex(s.now)) return { ok: false, reason: 'One Surge a day: your Covenant has had today’s' };
-  const delay = canCommand(s) ? delayMin : Math.max(15, delayMin);
-  const startAt = s.now + delay * 60_000;
+  if (!canCommand(s)) return { ok: false, reason: 'Only the Commander or an officer can schedule' };
+  if (!validStart(s.now, at)) return { ok: false, reason: 'Pick a time inside the storm window' };
+  if (phase(s) === 'live') return { ok: false, reason: 'The storm defense is under way' };
+  if (lockedIn(s)) return { ok: false, reason: 'Already scheduled for this storm' };
+  const sl = stormSlot(s.now), startAt = Math.max(s.now, Math.round(at));
   const size = covMembers(s, totalPower(s)).length + 1;
-  beginEvent(s, { id: `${s.covenant.id!}:${dayIndex(s.now)}:${hash(`${s.rngSeed}:${s.now}`) % 10000}`, startAt, cov: s.covenant.id!, size, by: canCommand(s) ? s.commander : 'Officer' });
-  su.lastDay = dayIndex(s.now);
+  beginEvent(s, { id: eventIdFor(s.covenant.id!, sl), startAt, cov: s.covenant.id!, size, by: s.commander });
   return { ok: true, startAt };
 }
-/** Adopt an event (a new one resets the personal tally; the same one is a no-op). The server calls this too. */
-export function beginEvent(s: GameState, ev: SurgeEvent) {
+/** Offline: once the storm is a day away, the Covenant's defense appears at its default time. */
+export function ensureStormEvent(s: GameState) {
+  if (!inCovenant(s) || s.pact) return;
+  const sl = stormSlot(s.now);
+  if (s.now < sl.startAt - 24 * 3_600_000) return;
+  const id = eventIdFor(s.covenant.id!, sl);
+  if (surge(s).event?.id === id) return;
+  beginEvent(s, { id, startAt: sl.startAt + DEFAULT_START_MS, cov: s.covenant.id!, size: covMembers(s, totalPower(s)).length + 1, by: '', auto: true });
+}
+/** Offline: are you among the strongest Domes the Elite Boss Waves strike? */
+function offlineTop(s: GameState): boolean {
+  const me = totalPower(s);
+  return covMembers(s, me).filter((m) => m.power > me).length < TOP_DOMES;
+}
+/**
+ * Adopt an event (a new one resets the personal tally). The same one keeps the tally; until it starts, a locked-in
+ * time replaces the default. The server calls this too, with `top` from the real roster.
+ */
+export function beginEvent(s: GameState, ev: SurgeEvent, top?: boolean) {
   const su = surge(s);
-  if (su.event?.id === ev.id) { su.event.size = ev.size; return; }
+  if (su.event?.id === ev.id) {
+    su.event.size = ev.size;
+    if (s.now < su.event.startAt && (su.event.auto || !ev.auto) && (ev.startAt !== su.event.startAt || !!ev.auto !== !!su.event.auto)) {
+      su.event.startAt = ev.startAt; su.event.by = ev.by; su.event.auto = !!ev.auto || undefined;
+    }
+    if (top !== undefined && su.settled < 10) su.top = top;
+    return;
+  }
   if (su.event && su.merits > 0) su.history = [{ id: su.event.id, merits: su.merits, held: su.held, at: su.event.startAt }, ...su.history].slice(0, 10);
-  Object.assign(su, { event: { ...ev }, base: Math.round(homePower(s)), settled: 0, merits: 0, streak: 0, bypass: false, held: 0, breached: 0, citadelHeld: 0, citadelFell: 0, reinforce: [], incoming: [], caches: [], chest: false, log: [] });
-  if (ev.startAt <= s.now) su.base = Math.round(homePower(s));
+  Object.assign(su, { event: { ...ev, auto: ev.auto || undefined }, base: Math.round(homePower(s)), settled: 0, merits: 0, streak: 0, bypass: false, held: 0, breached: 0, citadelHeld: 0, citadelFell: 0, reinforce: [], incoming: [], caches: [], covClaimed: [], covPts: 0, chest: false, log: [], top: top ?? offlineTop(s) });
 }
 
 // ---------------- Reinforcement ----------------
 export const dispatchesLeft = (s: GameState) => MAX_DISPATCHES - surge(s).reinforce.length;
-/** Post a Sentinel or Rally Submarine on a teammate's Dome for the next five waves. Returns the posting. */
+/** Reinforce a teammate's Dome with a Sentinel or Rally Submarine for the next five waves. Returns the posting. */
 export function reinforce(s: GameState, target: string, name: string, sub: SurgeSub) {
   const su = surge(s), ph = phase(s);
-  if (ph !== 'live' && ph !== 'scheduled') return { ok: false as const, reason: 'No Surge under way' };
+  if (ph !== 'live' && ph !== 'scheduled') return { ok: false as const, reason: 'No storm defense under way' };
   if (sub !== 'sentinel' && sub !== 'rally') return { ok: false as const, reason: 'Send a Sentinel or a Rally Submarine' };
   if (dispatchesLeft(s) <= 0) return { ok: false as const, reason: 'All your submarines are posted' };
   const first = Math.max(1, nextWave(s) || (ph === 'scheduled' ? 1 : 0));
@@ -166,6 +213,7 @@ function simulatedHelp(s: GameState) {
 // ---------------- Settlement ----------------
 /** Resolve every wave that has landed. Runs on each tick (client and server alike). */
 export function settleSurge(s: GameState) {
+  ensureStormEvent(s);
   const su = surge(s), ev = su.event;
   if (!ev || su.settled >= WAVES || s.now < waveAt(ev, su.settled + 1)) return;
   if (!su.base) su.base = Math.round(homePower(s));
@@ -178,17 +226,18 @@ export function settleSurge(s: GameState) {
     if (w.leviathan) {
       const held = citadelHolds(ev, wave);
       if (held) { su.citadelHeld++; su.merits += waveMerits(wave); } else su.citadelFell++;
-      su.log.unshift({ wave, text: held ? `${w.name}: the Covenant Citadel held` : `${w.name}: the Citadel's outer ring fell`, good: held });
-      if (wave !== WAVES) continue;
+      su.log.unshift({ wave, text: held ? `${w.name}: the Abyssal Bastion held` : `${w.name}: the Abyssal Bastion's outer ring fell`, good: held });
+      // The boss strikes only the strongest Domes; everyone else is spared it.
+      if (!su.top) continue;
     }
     if (su.bypass) { su.log.unshift({ wave, text: `${w.name} swept past your Dome`, good: true }); continue; }
     const def = domeDefense(s, wave), atk = wavePower(s, wave);
     if (def >= atk) {
       su.held++; su.streak = 0; su.merits += waveMerits(wave);
-      su.log.unshift({ wave, text: `${w.name} held${w.mutation ? ` against the ${w.mutation.name}` : ''} (+${waveMerits(wave)} Merits)`, good: true });
+      su.log.unshift({ wave, text: `${w.name} held${w.mutation ? ` against the ${w.mutation.name}` : ''} (+${waveMerits(wave)} pts)`, good: true });
     } else {
       su.breached++; su.streak++;
-      if (su.streak >= BYPASS_AFTER) su.bypass = true;
+      if (su.breached >= BYPASS_AFTER) su.bypass = true;
       su.log.unshift({ wave, text: su.bypass ? `${w.name} breached your Dome: later waves will pass it by` : `${w.name} breached your Dome`, good: false });
     }
   }
@@ -196,59 +245,54 @@ export function settleSurge(s: GameState) {
 }
 
 // ---------------- Rewards ----------------
-const mythics = HEROES.filter((h) => h.rarity === 'mythic');
-const mythicOf = (key: string) => mythics[hash(key) % mythics.length]?.id ?? 'universal';
-export function cacheReward(s: GameState, tier: number): Grant[] {
-  const ev = surge(s).event;
-  const g: Grant[] = [
-    { type: 'material', id: 'rigPlating', amount: [20, 40, 70, 110][tier] },
-    { type: 'material', id: 'probeCatalysts', amount: [5, 10, 18, 30][tier] },
-    { type: 'material', id: 'helixSamples', amount: [2, 4, 7, 12][tier] },
-  ];
-  if (tier >= 2) g.push({ type: 'bioSignatures', heroId: mythicOf(`${ev?.id}:${tier}`), amount: tier === 3 ? 3 : 2 });
-  return g;
+/** Milestone rewards: Core Fuel Cells, Crystals and Hydro-Accelerators. */
+const P_REWARDS: [number, number, number][] = [[1, 50, 30], [2, 150, 60], [3, 300, 180]];
+const C_REWARDS: [number, number, number][] = [[1, 100, 60], [2, 250, 120], [3, 500, 240]];
+export type MilestoneKind = 'p' | 'c';
+export function milestoneReward(kind: MilestoneKind, tier: number): Grant[] {
+  const [cells, crystals, min] = (kind === 'p' ? P_REWARDS : C_REWARDS)[tier] ?? [0, 0, 0];
+  return [{ type: 'fuelCells', amount: cells }, { type: 'crystals', amount: crystals }, { type: 'acceleratorMinutes', amount: min }];
 }
-/** Claim a Personal Containment Cache once your merits reach its tier. */
-export function claimCache(s: GameState, tier: number) {
+/** Covenant Points: online, the server's sum of every member's points; offline, the simulated roster's. */
+export function covPoints(s: GameState): number {
   const su = surge(s);
-  if (!su.event) return { ok: false as const, reason: 'No Surge to claim from' };
-  if (!Number.isInteger(tier) || tier < 0 || tier >= CACHE_TIERS.length) return { ok: false as const, reason: 'Unknown cache' };
-  if (su.caches.includes(tier)) return { ok: false as const, reason: 'Already claimed' };
-  if (su.merits < CACHE_TIERS[tier]) return { ok: false as const, reason: `Needs ${CACHE_TIERS[tier]} Defense Merits` };
-  const grants = cacheReward(s, tier);
-  su.caches.push(tier);
+  if (!su.event) return 0;
+  return s.pact ? Math.max(su.covPts, su.merits) : rosterMerits(s).reduce((a, m) => a + m.merits, 0);
+}
+export const milestoneTiers = (kind: MilestoneKind) => (kind === 'p' ? PERSONAL_TIERS : COVENANT_TIERS);
+export const milestonePts = (s: GameState, kind: MilestoneKind) => (kind === 'p' ? surge(s).merits : covPoints(s));
+export const milestoneClaimed = (s: GameState, kind: MilestoneKind, tier: number) => (kind === 'p' ? surge(s).caches : surge(s).covClaimed).includes(tier);
+export const milestoneReady = (s: GameState, kind: MilestoneKind, tier: number) =>
+  !!surge(s).event && !milestoneClaimed(s, kind, tier) && milestonePts(s, kind) >= milestoneTiers(kind)[tier];
+export function claimMilestone(s: GameState, kind: MilestoneKind, tier: number) {
+  const su = surge(s);
+  if (!su.event) return { ok: false as const, reason: 'No storm defense to claim from' };
+  if (kind !== 'p' && kind !== 'c') return { ok: false as const, reason: 'Unknown milestone' };
+  const tiers = milestoneTiers(kind);
+  if (!Number.isInteger(tier) || tier < 0 || tier >= tiers.length) return { ok: false as const, reason: 'Unknown milestone' };
+  if (milestoneClaimed(s, kind, tier)) return { ok: false as const, reason: 'Already claimed' };
+  if (milestonePts(s, kind) < tiers[tier]) return { ok: false as const, reason: `Needs ${tiers[tier].toLocaleString('en-US')} pts` };
+  const grants = milestoneReward(kind, tier);
+  (kind === 'p' ? su.caches : su.covClaimed).push(tier);
   applyGrants(s, grants);
   return { ok: true as const, grants };
 }
-/** The Covenant Sector Chest: its tier comes from the Citadel's stands, the same for every member. */
-export function chestTier(s: GameState): number {
-  const su = surge(s);
-  return 1 + su.citadelHeld + (su.held >= 12 ? 1 : 0);
+/** Every milestone that is ready, in one go. */
+export function claimAll(s: GameState) {
+  const grants: Grant[] = [];
+  for (const kind of ['p', 'c'] as const) milestoneTiers(kind).forEach((_, i) => { if (milestoneReady(s, kind, i)) { const r = claimMilestone(s, kind, i); if (r.ok) grants.push(...r.grants); } });
+  if (!grants.length) return { ok: false as const, reason: 'Nothing to claim yet' };
+  const merged = new Map<string, Grant>();
+  for (const g of grants) { const k = g.type; const m = merged.get(k) as { amount: number } | undefined; if (m) m.amount += (g as { amount: number }).amount; else merged.set(k, { ...g }); }
+  return { ok: true as const, grants: [...merged.values()] };
 }
-export function chestReward(s: GameState): Grant[] {
-  const t = chestTier(s), ev = surge(s).event;
-  return [
-    { type: 'material', id: 'rigPlating', amount: 30 * t },
-    { type: 'material', id: 'probeCatalysts', amount: 8 * t },
-    { type: 'material', id: 'helixSamples', amount: 3 * t },
-    { type: 'bioSignatures', heroId: mythicOf(`${ev?.id}:chest`), amount: Math.min(3, t) },
-  ];
-}
-export function claimChest(s: GameState) {
-  const su = surge(s);
-  if (!su.event || phase(s) !== 'ended' || su.settled < WAVES) return { ok: false as const, reason: 'The chest opens when the last wave has landed' };
-  if (su.chest) return { ok: false as const, reason: 'Already opened' };
-  const grants = chestReward(s);
-  su.chest = true;
-  applyGrants(s, grants);
-  return { ok: true as const, grants };
-}
+export const claimableCount = (s: GameState) => (['p', 'c'] as const).reduce((a, k) => a + milestoneTiers(k).filter((_, i) => milestoneReady(s, k, i)).length, 0);
 
 /** Simulated teammates' merits, for the offline standings. */
 export function rosterMerits(s: GameState): { id: string; name: string; merits: number; you: boolean }[] {
   const su = surge(s), ev = su.event;
   if (!ev) return [];
   const done = su.settled / WAVES;
-  const mates = covMembers(s, totalPower(s)).map((m) => ({ id: m.id, name: m.name, merits: Math.round(done * (200 + h01(`${ev.id}${m.id}r`) * 900)), you: false }));
+  const mates = covMembers(s, totalPower(s)).map((m) => ({ id: m.id, name: m.name, merits: Math.round(done * (2000 + h01(`${ev.id}${m.id}r`) * 4000)), you: false }));
   return [...mates, { id: 'you', name: s.commander, merits: su.merits, you: true }].sort((a, b) => b.merits - a.merits);
 }

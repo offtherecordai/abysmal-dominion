@@ -1,3 +1,4 @@
+import { weekIdxOf } from '../src/core/calendar';
 import { describe, expect, it } from 'vitest';
 import { DAY, HOUR, MIN, newGame, type GameState } from '../src/core/state';
 import { advance } from '../src/core/tick';
@@ -8,7 +9,7 @@ import { homeTile } from '../src/core/world';
 import { liveMonsters } from '../src/core/spawns';
 import { SEA_MONSTERS } from '../src/data/content';
 import {
-  BATTLE_DURATION, BATTLE_PERIOD, FIRST_BATTLE_AFTER, LORD_TITLE, MUSTER, STAGING_COST_CRYSTALS, TELEPORT_COST_CRYSTALS, teleportCost, battleWindow, citadelGate, citadelTile, contenders, stagedDomes, stagingSpot, standings,
+  BATTLE_DURATION, LORD_TITLE, battleStartAfter, MUSTER, STAGING_COST_CRYSTALS, TELEPORT_COST_CRYSTALS, teleportCost, battleWindow, citadelGate, citadelTile, contenders, stagedDomes, stagingSpot, standings,
   teleportCheck, tributeReady,
 } from '../src/core/citadel';
 import { COVENANT_PERKS, REALM_PROD_PCT, reignPct, youAreLordAbyss, yourCovenantReigns } from '../src/core/reign';
@@ -17,7 +18,8 @@ import { productionPerHour } from '../src/core/economy';
 
 const T0 = Date.UTC(2026, 0, 1);
 const game = (seed = 0x5eabed) => { const s = newGame(T0, seed); advance(s, s.now); return s; };
-const battleStart = (s: GameState) => s.createdAt - (s.createdAt % HOUR) + FIRST_BATTLE_AFTER;
+const battleStart = (s: GameState) => battleStartAfter(s.createdAt);
+const nextBattle = (start: number) => battleStartAfter(start + BATTLE_DURATION);
 const DEF = (id: string) => SEA_MONSTERS.find((d) => d.id === id)!;
 
 describe('300 × 300 Trench World Map', () => {
@@ -68,11 +70,12 @@ describe('300 × 300 Trench World Map', () => {
 describe('Battle Of The Abyss', () => {
   it('opens a week in, runs six hours, and returns every 14 days, with a Muster day before', () => {
     const s = game(), start = battleStart(s);
-    expect(battleWindow(s)).toMatchObject({ cycle: 0, startAt: start, phase: 'peace', active: false });
+    expect(battleWindow(s)).toMatchObject({ startAt: start, phase: 'peace', active: false });
+    expect([new Date(start).getUTCDay(), new Date(start).getUTCHours(), new Date(start).getUTCDate() >= 22 && new Date(start).getUTCDate() <= 28]).toEqual([6, 12, true]);
     expect(citadelGate(s).ok).toBe(false);
     s.now = start - MUSTER + MIN; expect(battleWindow(s).phase).toBe('muster');
     s.now = start + HOUR; expect(battleWindow(s)).toMatchObject({ phase: 'battle', active: true, endAt: start + BATTLE_DURATION });
-    s.now = start + BATTLE_DURATION + MIN; expect(battleWindow(s)).toMatchObject({ cycle: 1, startAt: start + BATTLE_PERIOD, phase: 'peace' });
+    s.now = start + BATTLE_DURATION + MIN; expect(battleWindow(s)).toMatchObject({ startAt: nextBattle(start), phase: 'peace' });
   });
   it('the Citadel is sealed in peacetime and only Covenants may fight for it', () => {
     const s = game();
@@ -92,7 +95,7 @@ describe('Battle Of The Abyss', () => {
     advance(s, start + BATTLE_DURATION + MIN);
     const r = s.citadel!.reign!;
     expect(s.citadel!.live).toBeNull();
-    expect(r.cycle).toBe(0);
+    expect(r.cycle).toBe(weekIdxOf(start));
     expect(s.world.pacts.some((a) => a.id === r.covenant && a.tag === r.tag)).toBe(true);
     expect(r.lord).toMatch(/\w+ \w+/); expect(r.you).toBe(false);
     expect(citadelTile(s)!.owner).toBe(r.covenant);
@@ -139,10 +142,10 @@ describe('Battle Of The Abyss', () => {
     advance(s, s.now + DAY);
     expect(runCommand(s, { t: 'tribute' }).ok).toBe(true);
     // The reign lasts until the next battle is settled.
-    advance(s, start + BATTLE_PERIOD - HOUR);
-    expect(s.citadel!.reign!.cycle).toBe(0);
-    advance(s, start + BATTLE_PERIOD + BATTLE_DURATION + MIN);
-    expect(s.citadel!.reign!.cycle).toBe(1);
+    advance(s, nextBattle(start) - HOUR);
+    expect(s.citadel!.reign!.cycle).toBe(weekIdxOf(start));
+    advance(s, nextBattle(start) + BATTLE_DURATION + MIN);
+    expect(s.citadel!.reign!.cycle).toBe(weekIdxOf(nextBattle(start)));
   });
   it('a commander who joins a Covenant fights for its leader: the leader takes the title', () => {
     const s = game();
@@ -152,8 +155,10 @@ describe('Battle Of The Abyss', () => {
   });
   it('a long absence settles the missed battles without replaying every one', () => {
     const s = game();
-    advance(s, battleStart(s) + 5 * BATTLE_PERIOD + DAY);
-    expect(s.citadel!.reign!.cycle).toBe(5);
+    const fourth = battleStartAfter(battleStartAfter(battleStartAfter(battleStart(s) + DAY) + DAY) + DAY);
+    advance(s, fourth + BATTLE_DURATION + DAY);
+    expect(s.citadel!.reign!.cycle).toBe(weekIdxOf(fourth));
+    expect(s.citadel!.history.length).toBe(1);
     expect(s.citadel!.live).toBeNull();
   });
 });

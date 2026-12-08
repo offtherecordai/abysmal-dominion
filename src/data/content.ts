@@ -213,20 +213,20 @@ export const DAILY_MILESTONES: { points: number; reward: Grant[] }[] = [
 ];
 
 // ---------------- Timed server events ----------------
-// One weekly rotation, one event at a time: Kill Event (hours 0-60) → Brass Tide (60-120) → Conquest (120-167), counted from the save's start.
-// Kill starts an hour before the save does (so a new player lands in a live event); each event ends the hour the next begins.
+// When each runs comes from the shared UTC calendar (core/calendar.ts): Brass Tide Mon-Tue, Trench Kill Event Thu-Fri,
+// Trench Conquest on Week B Saturdays.
 export type EventId = 'trench_kill' | 'mobilization' | 'throne_clash';
-export interface ServerEventDef { id: EventId; name: string; blurb: string; periodHours: number; durationHours: number; offsetHours: number; scoring: string; tiers: { points: number; reward: Grant[] }[] }
+export interface ServerEventDef { id: EventId; name: string; blurb: string; scoring: string; tiers: { points: number; reward: Grant[] }[] }
 export const SERVER_EVENTS: ServerEventDef[] = [
-  { id: 'trench_kill', name: 'Kill Event', blurb: 'Slay Leviathans, Trench Krakens, bounties and rival fleets. Top killers earn Deep-Pulse Relay Beacons.', periodHours: 168, durationHours: 61, offsetHours: 0,
+  { id: 'trench_kill', name: 'Trench Kill Event', blurb: 'Slay Leviathans, Trench Krakens, bounties and rival fleets. Top killers earn Deep-Pulse Relay Beacons.',
     scoring: '10 pts per Leviathan/Kraken/bounty · 1 pt per enemy sub sunk',
     tiers: [{ points: 50, reward: [{ type: 'acceleratorMinutes', amount: 60 }] }, { points: 200, reward: [{ type: 'silverKeys', amount: 3 }] }, { points: 600, reward: [{ type: 'goldKeys', amount: 1 }] }, { points: 1500, reward: [{ type: 'goldKeys', amount: 2 }, { type: 'crystals', amount: 300 }] }] },
-  { id: 'mobilization', name: 'Brass Tide', blurb: 'Every build, research and training batch scores for Brass Tide.', periodHours: 168, durationHours: 60, offsetHours: 60,
+  { id: 'mobilization', name: 'Brass Tide', blurb: 'Every build, research and training batch scores for Brass Tide.',
     scoring: '20 pts per build · 25 per research · 1 per 5 subs commissioned',
-    tiers: [{ points: 60, reward: [{ type: 'resources', bag: { orichalcum: 800 } }] }, { points: 250, reward: [{ type: 'acceleratorMinutes', amount: 240 }] }, { points: 500, reward: [{ type: 'relicEssence', amount: 40 }] }, { points: 1100, reward: [{ type: 'goldKeys', amount: 2 }] }] },
-  { id: 'throne_clash', name: 'Conquest', blurb: 'War for the trench: capture vents and ruins and lead rallies, and muster for the Battle Of The Abyss.', periodHours: 168, durationHours: 47, offsetHours: 120,
+    tiers: [{ points: 60, reward: [{ type: 'resources', bag: { orichalcum: 800 } }] }, { points: 250, reward: [{ type: 'acceleratorMinutes', amount: 240 }] }, { points: 450, reward: [{ type: 'relicEssence', amount: 40 }] }, { points: 900, reward: [{ type: 'goldKeys', amount: 2 }] }] },
+  { id: 'throne_clash', name: 'Trench Conquest', blurb: 'War for the trench: capture vents and ruins and lead rallies, and muster for the Battle Of The Abyss.',
     scoring: '100 pts per territory captured · 60 per rally',
-    tiers: [{ points: 100, reward: [{ type: 'crystals', amount: 150 }] }, { points: 400, reward: [{ type: 'goldKeys', amount: 1 }] }, { points: 1000, reward: [{ type: 'goldKeys', amount: 3 }, { type: 'relicEssence', amount: 80 }] }] },
+    tiers: [{ points: 100, reward: [{ type: 'crystals', amount: 150 }] }, { points: 300, reward: [{ type: 'goldKeys', amount: 1 }] }, { points: 700, reward: [{ type: 'goldKeys', amount: 3 }, { type: 'relicEssence', amount: 80 }] }] },
 ];
 
 // ---------------- Thermal surges ----------------
