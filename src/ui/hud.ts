@@ -1,5 +1,6 @@
 /** The fixed chrome round every screen: top bar, alert slots, quest tracker, bottom dock and the queues drawer. */
 import { stormChip, stormRailChip } from './stormui';
+import { goKey } from './screens';
 import { linkCoords } from './coords';
 import { BUILDINGS } from '../data/buildings';
 import { SEA_MONSTERS } from '../data/content';
@@ -48,15 +49,16 @@ const dockLabel = (tab: Tab) => (tab === 'map' || tab === 'sublevel' ? t(`dock.$
 export function hudTop(s: GameState, ui: UiState): string {
   const prod = E.productionPerHour(s), cap = E.storageCap(s);
   const order = ['ventgas', 'obsidian', 'orichalcum', 'isotope', 'rations'] as const;
-  const res = order.map((r) => `<div class="hr r-${r}${s.resources[r] >= cap ? ' cap' : ''}${prod[r] < 0 ? ' neg' : ''}" title="${RESOURCES[r].name}: ${prod[r] >= 0 ? '+' : ''}${fmtNum(prod[r])}/h · cap ${fmtNum(cap)}">
-    <img class="hr-ic" src="${uiSprite(RES_ART[r])}" alt="" draggable="false"><b data-res="${r}" data-compact>${fmtCompact(s.resources[r])}</b><small>${RESOURCES[r].short}</small></div>`).join('');
+  const res = order.map((r) => { const tip = `${RESOURCES[r].name}: ${prod[r] >= 0 ? '+' : ''}${fmtNum(prod[r])}/h · storage ${fmtNum(cap)}`;
+    return `<button class="hr r-${r}${s.resources[r] >= cap ? ' cap' : ''}${prod[r] < 0 ? ' neg' : ''}" data-act="tip" data-v="${tip}" title="${tip}">
+    <img class="hr-ic" src="${uiSprite(RES_ART[r])}" alt="" draggable="false"><b data-res="${r}" data-compact>${fmtCompact(s.resources[r])}</b><small>${RESOURCES[r].short}</small></button>`; }).join('');
   const prot = G.veiled(s);
   const net = ui.net ? ` net-${ui.net.status}` : '';
   return `<header class="hud-top">
     <button class="hp-power" data-act="profile" title="Commander Profile · Total power · VIP ${vipLevel(s.vipPoints)}${prot ? ' · Ghost Veil active' : ''}">
       <span class="hp-ava"><span class="hp-core" style="${artThumb('p_magmacore')}" aria-hidden="true"></span><i>V${vipLevel(s.vipPoints)}</i>${prot ? `<em class="hp-veil" aria-label="Ghost Veil active">${veilIcon()}</em>` : ''}${youAreLordAbyss(s) ? `<u class="hp-crown" title="Lord Abyss">${crownIcon}</u>` : ''}</span>
       <span class="hp-num"><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span></button>
-    <div class="hr cry-hr" title="Crystals: ${fmtNum(s.crystals)}"><i class="cry-res"></i><b>${fmtCompact(s.crystals)}</b></div>
+    <button class="hr cry-hr" data-act="tip" data-v="Crystals: ${fmtNum(s.crystals)} · the premium currency, earned from quests, chests and events" title="Crystals: ${fmtNum(s.crystals)}"><i class="cry-res"></i><b>${fmtCompact(s.crystals)}</b></button>
     ${res}
     <button class="hr charge-hr" data-act="batteryprompt" title="Searchlight Charge: +1 every 5 minutes. Tap to recharge."><i class="ch-ico" aria-hidden="true"></i><b data-charge>${Math.floor(s.charge)}</b><small>/${E.chargeCap(s)}</small></button>
     <button class="hud-gear${net}" data-act="settings" title="Settings${ui.net ? ` · server ${ui.net.status}` : ''}" aria-label="Settings">⚙\uFE0E</button>
@@ -119,7 +121,7 @@ export function alertBar(s: GameState, ui: UiState): string {
   if (sg) out.push(`<button class="ab-chip ${sg.active ? 'danger' : 'warn'}" data-act="thermal" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'}"><span aria-hidden="true">❄</span><small>${sg.active ? 'Surge' : 'Cold'}</small><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b></button>`);
   else if (s.thermal.gasOut) out.push(`<button class="ab-chip danger" data-act="selplotgo" data-v="o2" title="Hydrothermal Gas depleted"><span aria-hidden="true">⚠</span><small>Gas empty</small></button>`);
   if (s.tutorial.done) out.push(stormChip(s));
-  for (const o of activeOffers(s).slice(-2)) out.push(`<button class="ab-chip offer" data-act="openoffer" data-v="${o.id}" title="${esc(o.title)}"><span>${o.valuePct}%</span><small>Offer</small><b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></button>`);
+  for (const o of activeOffers(s).slice(-2)) out.push(`<button class="ab-chip offer" data-act="openoffer" data-v="${o.id}" title="${esc(o.title)} · ${o.valuePct}% value"><small>Offer</small><b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b></button>`);
   return `<div class="alert-bar" role="status" aria-label="Alerts">${out.join('') || '<span class="ab-clear">No active alerts</span>'}</div>`;
 }
 
@@ -150,7 +152,7 @@ export function questPill(s: GameState, ui: UiState, bar = false): string {
     if (ch && q) {
       const [a, b] = P.questProgress(s, q), done = a >= b;
       label = `Ch ${ch.n}`; text = q.text; title = `${ch.title}: ${q.text} (${fmtNum(Math.min(a, b))}/${fmtNum(b)})`;
-      btn = done ? `<button class="qp-go claim" data-act="claimquest" data-v="${q.id}">CLAIM</button>` : `<button class="qp-go" data-act="tab" data-v="quests">${fmtNum(Math.min(a, b))}/${fmtNum(b)} <span aria-hidden="true">➜</span></button>`;
+      btn = done ? `<button class="qp-go claim" data-act="claimquest" data-v="${q.id}">CLAIM</button>` : `<button class="qp-go" data-act="qgo" data-v="${goKey(q.goal)}">${fmtNum(Math.min(a, b))}/${fmtNum(b)} <span aria-hidden="true">➜</span></button>`;
     } else if (ch && P.chapterChestReady(s)) {
       label = `Ch ${ch.n}`; text = 'Chapter Chest ready'; title = text;
       btn = `<button class="qp-go claim" data-act="chapterchest">OPEN</button>`;

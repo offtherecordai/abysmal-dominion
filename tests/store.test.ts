@@ -94,7 +94,7 @@ describe('context-triggered offers', () => {
   it('pop-ups respect the cooldown and daily cap', () => {
     const s = newGame(T0);
     s.tutorial.done = true; s.createdAt = T0 - HOUR;
-    expect(maybeTrigger(s, 'battle_lost', {})).not.toBeNull();
+    expect(maybeTrigger(s, 'long_timer', { seconds: 4 * HOUR / 1000 })).not.toBeNull();
     expect(maybeTrigger(s, 'stamina_empty', {})).toBeNull();
     for (let i = 0; i < 10; i++) { s.now += 3 * HOUR; maybeTrigger(s, (['battle_lost', 'stamina_empty', 'long_timer'] as const)[i % 3], { seconds: 4 * HOUR / 1000 }); }
     expect(s.popups.count).toBeLessThanOrEqual(s.compliance.popupDailyCap);
@@ -110,8 +110,16 @@ describe('context-triggered offers', () => {
     expect(s.popups.count).toBe(0);
     s.now = T0 + 21 * 60_000;
     s.offerLog = {};
-    maybeTrigger(s, 'battle_lost', {});
+    maybeTrigger(s, 'long_timer', { seconds: 4 * HOUR / 1000 });
     expect(s.popups.queue.length).toBe(1);
+  });
+  it('a lost battle never pops a sale: the offer only stocks the Offer chip', () => {
+    const s = newGame(T0);
+    s.tutorial.done = true; s.createdAt = T0 - HOUR;
+    const o = maybeTrigger(s, 'battle_lost', {});
+    expect(o).not.toBeNull();
+    expect(s.popups.queue).not.toContain(o!.id);
+    expect(s.popups.count).toBe(0);
   });
   it('value% is computed from contents, not marketing copy', () => {
     expect(valuePct([{ type: 'crystals', amount: 100 }], 0.99)).toBeLessThan(200);

@@ -87,7 +87,7 @@ function convoyTab(s: GameState, online: boolean): string {
   return `<div class="fe-row">${permits('Dispatch Permits', left, Fr.DISPATCH_PERMITS)}<span class="fe-permit">🎫 <b>${vouchers}</b> Transit Voucher${vouchers === 1 ? '' : 's'}</span></div>
     <div class="fe-card fe-manifest" style="--fc:${Fr.CARGO_TIERS[f.manifest].color}">
       <div class="fe-mhead">${freighterArt(f.manifest)}<div class="grow"><small>Cargo Manifest</small>${tierTag(f.manifest)}<p class="meta">${Fr.CARGO_TIERS[f.manifest].blurb}</p></div></div>
-      ${f.manifest === 2 ? '<p class="meta">A Hadal Vault carries BioTags for one Mythic hero, chosen at launch.</p>' : ''}
+      ${f.manifest === 2 ? '<p class="meta">A Hadal Vault carries BioTags for one Apex hero, chosen at launch.</p>' : ''}
       ${cargoChips(preview)}
       <div class="fe-acts">${maxed ? '<span class="meta">Top manifest: launch it before midnight UTC or keep it for tomorrow.</span>' : `
         <button class="btn sm" data-act="ofrupgrade" data-v="voucher" ${vouchers ? '' : 'disabled'}>Upgrade · 🎫 1</button>

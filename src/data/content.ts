@@ -117,7 +117,7 @@ export interface ChapterDef { n: number; title: string; lore?: string; quests: Q
 
 const q = (id: string, text: string, goal: QuestGoal, reward: Grant[]): QuestDef => ({ id, text, goal, reward });
 export const CHAPTERS: ChapterDef[] = [
-  { n: 1, lore: 'The Magma Core wakes. Without its heat the dome will freeze before the next current.', title: 'Ignition', chest: [{ type: 'crystals', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
+  { n: 1, lore: 'The Magma Core wakes. Without its heat the dome will freeze before the next current.', title: 'Ignition', chest: [{ type: 'heroUnlock', heroId: 'orin' }, { type: 'crystals', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
     q('c1a', 'Magma Core Lv. 2', { kind: 'magmacore', level: 2 }, [{ type: 'acceleratorMinutes', amount: 15 }]),
     q('c1b', 'Thermal Exchanger Lv. 2', { kind: 'building', building: 'exchanger', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
     q('c1c', 'Train Troops', { kind: 'stat', stat: 'troopsTrained', count: 20 }, [{ type: 'resources', bag: { rations: 1500 } }]),

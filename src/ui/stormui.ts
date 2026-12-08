@@ -8,10 +8,11 @@ import { monsterArt, surgeAura } from './art';
 import { chips } from './common';
 import { esc, itemIcon, priceHtml, sprite } from './html';
 
-/** HH:MM (or MM:SS inside the last hour), the format the storm herald counts down in. */
+/** "2d 6h", "5h 04m", or MM:SS inside the last hour: a bare "54:51" read as minutes when it meant hours. */
 export function stormClock(ms: number): string {
   const sec = Math.max(0, Math.floor(ms / 1000)), p = (n: number) => String(n).padStart(2, '0');
-  return sec >= 3600 ? `${p(Math.floor(sec / 3600))}:${p(Math.floor((sec % 3600) / 60))}` : `${p(Math.floor(sec / 60))}:${p(sec % 60)}`;
+  if (sec >= 86400) return `${Math.floor(sec / 86400)}d ${Math.floor((sec % 86400) / 3600)}h`;
+  return sec >= 3600 ? `${Math.floor(sec / 3600)}h ${p(Math.floor((sec % 3600) / 60))}m` : `${p(Math.floor(sec / 60))}:${p(sec % 60)}`;
 }
 const clock = (s: GameState, until: number) => `<b data-until="${until}" data-fmt="hm">${stormClock(until - s.now)}</b>`;
 const LABEL = { forecast: 'Pressure surge in', active: 'Pressure storm', cooldown: 'Storm passed · next forecast in' } as const;

@@ -123,21 +123,24 @@ export function squadStrip(s: GameState, slots = X.formation(s), act = 'xsquad')
 }
 
 function stageCard(s: GameState, ui: UiState, g: number): string {
-  const e = X.exp(s), st = stageDef(g), rec = X.stagePower(g), mine = X.squadPower(s);
+  const e = X.exp(s), st = stageDef(g), rec = X.recommended(s, g), mine = X.squadPower(s), few = X.squadUnits(s).length < 3, odds = X.winChance(s, g);
   const ratio = mine / Math.max(1, rec), cleared = g <= e.stage;
   const quick = X.canQuick(s, g);
   const tag = st.kind === 'boss' ? '<span class="tag boss">LEVIATHAN GATE</span>' : st.kind === 'guard' ? '<span class="tag">PRESSURE BULKHEAD</span>' : '';
   return `<section class="ex-card xc-stage k-${st.kind}">
-    <div class="row"><h3>${st.label} · ${esc(st.name)}</h3>${tag}</div>
-    <p class="meta xc-depth"><b>${depthText(g)}</b> · ${esc(stratumLabel(st.chapter))}${st.kind !== 'normal' ? ` · breach the ${gateName(g)} to go deeper` : ''}</p>
+    <div class="row xc-top"><h3>${st.label} · ${esc(st.name)}</h3>
+      <button class="btn sm glow xc-fight${tutClass(ui, s, 'exp-fight')}" data-act="xfight" data-v="${g}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${cleared ? 'REPLAY' : 'FIGHT'}</button></div>
+    <p class="meta xc-depth">${tag}<b>${depthText(g)}</b> · ${esc(stratumLabel(st.chapter))}${st.kind !== 'normal' ? ` · breach the ${gateName(g)} to go deeper` : ''}</p>
     ${enemyStrip(st)}
     <p class="meta xc-counter">${counterNote(st)}</p>
     <div class="ex-vs"><span><small>Your squad</small><b style="color:${ratio >= 1 ? 'var(--ok)' : ratio >= 0.8 ? 'var(--glow)' : 'var(--danger)'}">${fmtNum(mine)}</b></span><i>vs</i><span><small>Recommended</small><b>${fmtNum(rec)}</b></span></div>
-    <div class="ex-odds"><i style="width:${Math.min(100, ratio * 70).toFixed(0)}%"></i><em style="left:70%" title="Recommended"></em></div>
+    ${few ? `<p class="meta xc-few">Squads of three or more win at ${fmtNum(X.stagePower(g))}. Add a hero to your squad and the recommendation drops.</p>` : ''}
+    <div class="ex-odds"><i style="width:${Math.round(odds * 100)}%"></i></div>
+    <p class="meta xc-chance"><b class="${odds >= 0.75 ? 'ok' : odds >= 0.35 ? 'close' : 'hard'}">${odds >= 0.75 ? 'Likely win' : odds >= 0.35 ? 'Close fight' : odds > 0 ? 'Unlikely' : 'Out of reach for now'}</b> · about ${Math.round(odds * 100)}% from test runs of this matchup</p>
     ${cleared ? '<p class="meta">Cleared. Replays are free: no rewards, no cost.</p>' : `<div class="meta">First clear</div>${chips(st.firstClear)}`}
     <div class="xc-acts">
       <button class="btn ghost" data-act="xsquad">Squad</button>
-      <button class="btn glow xc-go${tutClass(ui, s, 'exp-fight')}" data-act="xfight" data-v="${g}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${cleared ? 'Replay' : 'Dive / Breach'}</button>
+      <button class="btn glow xc-go" data-act="xfight" data-v="${g}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${cleared ? 'Replay' : 'Dive / Breach'}</button>
       <button class="btn xc-quick" data-act="xquick" data-v="${g}" ${quick ? '' : 'disabled'} title="Opens at ${Math.round(QUICK_RATIO * 100)}% of the recommended power">⏭ Quick Battle</button>
     </div>
     ${quick ? '' : `<small class="meta">Quick Battle opens at ${fmtNum(Math.ceil(rec * QUICK_RATIO))} power.</small>`}
@@ -149,7 +152,7 @@ function upgradeHint(s: GameState): string {
   if (!X.showUpgradeHint(s)) return '';
   return `<section class="ex-card xc-hint"><div class="row"><h3>Upgrade your squad</h3></div>
     <p class="meta">This Leviathan has held twice. A stronger squad gets through: every stage stays open, and retries are free.</p>
-    <div class="xc-acts"><button class="btn sm" data-act="tab" data-v="heroes">Level heroes</button><button class="btn sm" data-act="tab" data-v="heroes">Enhance gear</button><button class="btn sm ghost" data-act="xpanel" data-v="skills">Sortie Skills</button><button class="btn sm ghost" data-act="xstrike">Trench Strike Bundle</button></div></section>`;
+    <div class="xc-acts"><button class="btn sm" data-act="tab" data-v="heroes">Level heroes</button><button class="btn sm" data-act="tab" data-v="heroes">Enhance gear</button><button class="btn sm ghost" data-act="xpanel" data-v="skills">Sortie Skills</button></div></section>`;
 }
 
 function salvagePod(s: GameState): string {
@@ -289,7 +292,7 @@ export function squadModal(s: GameState, draft: string[], pick: number | null, g
   return `<div class="xq"><h2>${title}</h2>
     <p class="sub">${sub}</p>
     <div class="xq-lines"><div class="xq-line"><small>Frontline</small><div>${slot(0)}${slot(1)}</div></div><div class="xq-line"><small>Backline</small><div>${slot(2)}${slot(3)}${slot(4)}</div></div></div>
-    <div class="row xq-pow"><span>Squad power <b>${fmtNum(power)}</b></span>${target === 'exp' ? `<span class="meta">${st.label} recommends ${fmtNum(X.stagePower(g))}</span>` : ''}</div>
+    <div class="row xq-pow"><span>Squad power <b>${fmtNum(power)}</b></span>${target === 'exp' ? `<span class="meta">${st.label} recommends ${fmtNum(X.recommended(s, g, draft))}</span>` : ''}</div>
     <div class="xq-roster">${list || '<p class="meta">Recruit heroes with BioTags first.</p>'}</div>
     <div class="xc-acts"><button class="btn ghost" data-act="xqauto">Auto-fill</button><button class="btn ghost" data-act="xqclear">Clear</button><button class="btn glow" data-act="xqsave">Save squad</button></div></div>`;
 }

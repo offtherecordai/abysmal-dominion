@@ -91,6 +91,8 @@ export interface ExpBattleOpts {
   score?: boolean;
   /** Skip is offered once the squad has 125% of the recommended power (and always in a score attack). */
   canSkip: boolean;
+  /** Why Skip is off, when it can open later: the button stays in place, greyed, so Auto never slides under the thumb. */
+  skipLocked?: string;
   /** The player chose Manual last time. */
   manual: boolean;
   /** Label of the button that closes the result panel. */
@@ -141,7 +143,7 @@ export function openExpBattle(o: ExpBattleOpts) {
   root.innerHTML = `<canvas class="xb-bg" aria-hidden="true"></canvas><canvas class="xb-cv" aria-hidden="true"></canvas>
     <div class="xb-top"><div class="xb-title"><b>${esc(st.label)}</b><span>${esc(st.name)}${st.depth ? ` · ${esc(st.depth)}` : ''}</span></div>${o.score ? '<b class="xb-score">0</b>' : ''}<b class="xb-timer">1:30</b>
       <div class="xb-ctrl"><button data-xb="speed" aria-label="Battle speed">${speed}x</button><button data-xb="auto" class="${auto ? 'on' : ''}">${auto ? 'Auto' : 'Manual'}</button>
-        ${o.canSkip ? '<button data-xb="skip">Skip ⏭</button>' : ''}<button data-xb="exit" aria-label="Retreat">✕</button></div></div>
+        ${o.canSkip ? '<button data-xb="skip">Skip ⏭</button>' : o.skipLocked ? `<button class="off" data-xb="skipinfo" title="${esc(o.skipLocked)}">Skip ⏭</button>` : ''}<button data-xb="exit" aria-label="Retreat">✕</button></div></div>
     <div class="xb-herald" aria-live="polite"></div>
     <div class="xb-heroes">${allies.map((u) => {
       const h = HERO_BY_ID[u.id];
@@ -482,7 +484,7 @@ export function openExpBattle(o: ExpBattleOpts) {
       ${!o.score && won !== localWon ? '<p class="meta">The server\'s replay decided this result.</p>' : ''}
       ${r.grants?.length ? `<div class="meta">${esc(r.grantsLabel ?? 'Rewards')}</div>${rewardCells(r.grants)}` : ''}
       ${r.hint ? `<div class="xb-hint"><b>Upgrade your squad</b><p class="meta">This one has held twice. Grow stronger: nothing is ever locked.</p>
-        <div class="xb-acts"><button class="btn sm" data-xb="go" data-act="tab" data-v="heroes">Level heroes &amp; gear</button><button class="btn sm ghost" data-xb="go" data-act="xpanel" data-v="skills">Sortie Skills</button><button class="btn sm ghost" data-xb="go" data-act="xstrike" data-v="">Trench Strike Bundle</button></div></div>` : ''}
+        <div class="xb-acts"><button class="btn sm" data-xb="go" data-act="tab" data-v="heroes">Level heroes &amp; gear</button><button class="btn sm ghost" data-xb="go" data-act="xpanel" data-v="skills">Sortie Skills</button></div></div>` : ''}
       <div class="xb-acts"><button class="btn ghost" data-xb="close">${back}</button>${retry}${r.next ? `<button class="btn${tut ? ' ghost' : ' glow'}" data-xb="next">${esc(r.next)}</button>` : ''}</div>${tut ? `<button class="btn glow tut-target xb-tut" data-xb="go" data-act="questgo" data-v="">${esc(tut)} ➜</button>` : ''}</div>`;
   }
 
@@ -505,6 +507,7 @@ export function openExpBattle(o: ExpBattleOpts) {
     if (k === 'speed') { speed = speed === 1 ? 2 : 1; localStorage.setItem(SPEED_KEY, String(speed)); t.textContent = `${speed}x`; }
     else if (k === 'auto') { auto = !auto; o.setManual(!auto); t.textContent = auto ? 'Auto' : 'Manual'; t.classList.toggle('on', auto); hud(); }
     else if (k === 'skip') skip();
+    else if (k === 'skipinfo') herald(esc(o.skipLocked ?? ''), 'foe');
     else if (k === 'exit') { if (ended || confirm('Retreat? This fight will not count.')) close(); }
     else if (k === 'ult') { const i = Number(t.dataset.v); if (!auto && b.ready(i)) { b.tap(i); t.classList.add('tapped'); setTimeout(() => t.classList.remove('tapped'), 300); } }
     else if (k === 'close') close();

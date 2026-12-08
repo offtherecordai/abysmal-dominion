@@ -31,7 +31,7 @@ export function deserialize(json: string): GameState | null {
   try {
     const s = JSON.parse(modernizeSaveText(json)) as GameState;
     if (!s || typeof s !== 'object' || s.version !== SAVE_VERSION) return null;
-    return migrateHeroes(migrate(s));
+    return grantChapterOneHero(migrateHeroes(migrate(s)));
   } catch { return null; }
 }
 
@@ -50,6 +50,19 @@ function mergeHero(a: HeroState, b: HeroState, id: string): HeroState {
  * Saves from before the diving-gear rework: Cuirass/Sigil become Exosuit/Rebreather, and the old
  * grade (0-4) + level (0-10) become an enhancement level (+1..+100). Mastery stars start at 0.
  */
+/**
+ * The Chapter 1 chest now brings a third hero (Orin): saves that opened it before then get Orin once, placed in a
+ * free squad slot. Written out here rather than through grants.ts so loading a save pulls in no game modules.
+ */
+function grantChapterOneHero(s: GameState): GameState {
+  if (s.quests.chapter < 2 || (s.heroes.orin?.stars ?? 0) > 0) return s;
+  const h = s.heroes.orin;
+  s.heroes.orin = { id: 'orin', stars: 1, step: 0, level: h?.level ?? 1, xp: h?.xp ?? 0, signatures: h?.signatures ?? 0, skills: h?.skills ?? [1, 1, 1], gear: h?.gear ?? {} };
+  const slots = s.sublevel?.heroes;
+  if (slots?.some(Boolean)) { const at = [2, 3, 4, 0, 1].find((k) => !slots[k]); if (at != null) slots[at] = 'orin'; }
+  log(s, `${HERO_BY_ID.orin.name} joins your command!`);
+  return s;
+}
 function migrateGear(gear: Record<string, unknown> | undefined): HeroState['gear'] {
   const out: HeroState['gear'] = {};
   for (const [k, raw] of Object.entries(gear ?? {})) {

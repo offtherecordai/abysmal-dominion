@@ -67,7 +67,7 @@ function compose(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx, usd: numb
         grants: [res(r, budget * 0.55), speed(budget * 0.25), crystals(budget * 0.2)] };
     }
     case 'long_timer': return { title: 'Time Warp Cache', subtitle: 'Skip the wait — finish that upgrade now.', grants: [speed(budget * 0.7), crystals(budget * 0.3)] };
-    case 'battle_lost': return { title: 'War Chest: Revenge Bundle', subtitle: 'Your army fell short. Come back stronger.',
+    case 'battle_lost': return { title: 'War Chest: Revenge Bundle', subtitle: 'Extra supplies for the next push.',
       grants: [{ type: 'troops', squad: { ironclad: round(budget * 0.35 / CRYSTAL_VALUE.troop * 0.45), rifleman: round(budget * 0.35 / CRYSTAL_VALUE.troop * 0.35), sapper: round(budget * 0.35 / CRYSTAL_VALUE.troop * 0.2) } },
         { type: 'bioSignatures', heroId: 'universal', amount: round(budget * 0.25 / CRYSTAL_VALUE.signature) }, { type: 'relicEssence', amount: round(budget * 0.2 / CRYSTAL_VALUE.relicEssence) }, speed(budget * 0.2)] };
     case 'magmacore_tier': {
@@ -97,6 +97,13 @@ function canPopup(s: GameState, trigger: OfferTrigger): boolean {
   return true;
 }
 
+/**
+ * Offers that never pop up by themselves: they wait on the Offer chip. A sale thrown over a defeat reads as the game
+ * beating the player to sell them the fix, so a lost battle only ever stocks the chip.
+ */
+const QUIET_TRIGGERS: readonly OfferTrigger[] = ['battle_lost'];
+const quiet = (s: GameState, trigger: OfferTrigger) => inOfferGrace(s) || QUIET_TRIGGERS.includes(trigger);
+
 export function maybeTrigger(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx): ActiveOffer | null {
   if (!canPopup(s, trigger)) return null;
   let offer: ActiveOffer | null = null;
@@ -109,7 +116,7 @@ export function maybeTrigger(s: GameState, trigger: OfferTrigger, ctx: TriggerCt
       createdAt: s.now, expiresAt: s.now + OFFER_TTL_H[trigger] * 3_600_000, purchased: false };
   } else {
     const existing = s.offers.find((o) => o.trigger === trigger && !o.purchased && o.expiresAt > s.now);
-    if (existing) { if (!inOfferGrace(s)) s.popups.queue.push(existing.id); s.offerLog[trigger] = s.now; return existing; }
+    if (existing) { if (!quiet(s, trigger)) s.popups.queue.push(existing.id); s.offerLog[trigger] = s.now; return existing; }
     const idx = ladderIndex(s, trigger, ctx);
     const usd = PRICE_LADDER[idx];
     const { title, subtitle, grants } = compose(s, trigger, ctx, usd, usd * 100 * VALUE_TARGET[idx]);
@@ -119,7 +126,7 @@ export function maybeTrigger(s: GameState, trigger: OfferTrigger, ctx: TriggerCt
   s.offers = s.offers.filter((o) => o.expiresAt > s.now - 86_400_000).concat(offer);
   s.offerLog[trigger] = s.now;
   // In the grace period the offer is made (it waits on the Offer chip) but does not pop up or use up the day's pop-ups.
-  if (!inOfferGrace(s)) { s.popups.count++; s.popups.lastAt = s.now; s.popups.queue.push(offer.id); }
+  if (!quiet(s, trigger)) { s.popups.count++; s.popups.lastAt = s.now; s.popups.queue.push(offer.id); }
   return offer;
 }
 

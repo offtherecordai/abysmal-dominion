@@ -46,7 +46,7 @@ const chapterChestArt = (open: boolean, still = false) => `<div class="cc-chest$
 /** Where a quest's GO button sends the player (main.ts 'qgo'). */
 const STAT_GO: Record<string, string> = { scans: 'map', monstersKilled: 'hunts', dredges: 'gather', freighters: 'freighter', buildsCompleted: 'base', promotions: 'heroes', recruits: 'heroes',
   troopsTrained: 'barracks', helpsRequested: 'queues', raidsWon: 'raids', rallies: 'hunts', cellsCaptured: 'map', crucibleWins: 'crucible', researchCompleted: 'research' };
-const goKey = (g: QuestGoal): string => g.kind === 'magmacore' ? 'b:magmacore' : g.kind === 'building' ? `b:${g.building}` : g.kind === 'stage' ? 'sublevel' : g.kind === 'heroStars' ? 'heroes' : g.kind === 'power' ? 'base' : STAT_GO[g.stat] ?? 'base';
+export const goKey = (g: QuestGoal): string => g.kind === 'magmacore' ? 'b:magmacore' : g.kind === 'building' ? `b:${g.building}` : g.kind === 'stage' ? 'sublevel' : g.kind === 'heroStars' ? 'heroes' : g.kind === 'power' ? 'base' : STAT_GO[g.stat] ?? 'base';
 const goBtn = (key: string) => `<button class="btn sm ghost cr-btn" data-act="qgo" data-v="${key}">GO</button>`;
 const claimBtn = (act: string, v: string, tut = '') => `<button class="btn sm glow cr-btn${tut}" data-act="${act}" data-v="${v}">CLAIM</button>`;
 
@@ -69,7 +69,7 @@ function chapterTab(s: GameState, ui: UiState): { body: string; ready: number } 
   const ch = P.currentChapter(s);
   const mail = pendingMail(s).map((m) => `<div class="crow ready mail"><b class="cr-t">✉ ${esc(m.title)}</b>${rIcons(m.grants, 3)}${claimBtn('claimmail', esc(m.id))}</div>`).join('');
   const crate = s.resupply ? `<div class="crow ready"><b class="cr-t"><img class="cr-ico" src="${uiSprite('crate_closed')}" alt="" draggable="false">Re-Supply Crate</b><button class="btn sm glow cr-btn" data-act="resupply">OPEN</button></div>` : '';
-  if (!ch) return { body: `${mail}${crate}<div class="ch-ban done">${chapterChestArt(true, true)}<b>ALL CHAPTERS COMPLETE</b></div>`, ready: 0 };
+  if (!ch) return { body: `${mail}${crate}<div class="ch-ban done">${chapterChestArt(true, true)}<b>ALL CHAPTERS COMPLETE</b></div>`, ready: pendingMail(s).length };
   const chestReady = P.chapterChestReady(s);
   const doneN = ch.quests.filter((q) => s.quests.claimed.includes(q.id)).length;
   const rows = ch.quests.map((q) => {
@@ -78,7 +78,7 @@ function chapterTab(s: GameState, ui: UiState): { body: string; ready: number } 
   }).sort((x, y) => rank(x.st) - rank(y.st));
   const ban = `<div class="ch-ban"><div class="grow"><b>CH. ${ch.n}: ${esc(ch.title.toUpperCase())}</b><div class="bar"><div style="width:${(doneN / ch.quests.length) * 100}%"></div></div></div>
     <button class="ch-chest${chestReady ? ' ready' : ''}" data-act="${chestReady ? 'chapterchest' : 'tip'}" data-v="${esc(`Chapter Chest: ${ch.chest.map(grantText).join(' + ')}`)}" aria-label="Chapter Chest">${chapterChestArt(chapterAnim.opening)}<small>${doneN}/${ch.quests.length}</small>${chestReady ? dot(1) : ''}</button>${ch.lore ? infoBtn('chapter') : ''}</div>`;
-  return { body: `${mail}${crate}${ban}<div class="crows">${rows.map((r) => r.html).join('')}</div>`, ready: rows.filter((r) => r.st === 'ready').length };
+  return { body: `${mail}${crate}${ban}<div class="crows">${rows.map((r) => r.html).join('')}</div>`, ready: rows.filter((r) => r.st === 'ready').length + pendingMail(s).length };
 }
 
 function dailyTab(s: GameState): { body: string; ready: number } {

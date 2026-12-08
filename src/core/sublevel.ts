@@ -101,7 +101,35 @@ export const squadPower = (s: GameState, slots = formation(s)) => sidePower(squa
  */
 export const RECOMMENDED_SHARE = 0.6;
 export const stagePower = (g: number) => Math.round(sidePower(enemyUnits(stageDef(g))) * RECOMMENDED_SHARE);
-export const canQuick = (s: GameState, g: number) => g <= exp(s).stage + 1 && squadPower(s) >= stagePower(g) * QUICK_RATIO;
+/**
+ * The recommendation is set for a squad of three or more. Fewer heroes bring fewer Ultimates and face four or more
+ * monsters, so the same power wins far less often (a pair at 100% of the raw figure almost never wins): scale it up.
+ */
+export const SMALL_SQUAD = [1.8, 1.8, 1.35] as const;
+export const squadScale = (heroes: number) => (heroes >= 3 ? 1 : SMALL_SQUAD[Math.max(0, heroes)]);
+/** The power this squad (or draft) should have for stage `g`: what the stage card and Quick Battle use. */
+export const recommended = (s: GameState, g: number, slots = formation(s)) => Math.round(stagePower(g) * squadScale(squadUnits(s, slots).length));
+/**
+ * The squad's real odds at stage `g`: the same battle the game runs, played out on a dozen other seeds. Power alone
+ * misses counters, Leviathan traits and squad size, so this is what the stage card shows as the chance to win.
+ */
+export const ODDS_RUNS = 12;
+const oddsCache = new Map<string, number>();
+export function winChance(s: GameState, g: number, slots = formation(s)): number {
+  const units = squadUnits(s, slots);
+  if (!units.length) return 0;
+  const key = `${g}|${JSON.stringify(units)}`;
+  const hit = oddsCache.get(key);
+  if (hit != null) return hit;
+  const foes = enemyUnits(stageDef(g));
+  let won = 0;
+  for (let k = 0; k < ODDS_RUNS; k++) if (new ExpBattle([...units, ...foes], 0x5eed + k * 7919 + g * 31, {}).finish().won) won++;
+  const p = won / ODDS_RUNS;
+  if (oddsCache.size > 200) oddsCache.clear();
+  oddsCache.set(key, p);
+  return p;
+}
+export const canQuick = (s: GameState, g: number) => g <= exp(s).stage + 1 && squadPower(s) >= recommended(s, g) * QUICK_RATIO;
 
 /** Everything the battle needs, built the same way in the browser and on the server. */
 export function battleFor(s: GameState, g: number, opts: { manual?: boolean; taps?: Tap[] } = {}): ExpBattle {

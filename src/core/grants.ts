@@ -31,6 +31,14 @@ export function applyGrant(state: GameState, g: Grant) {
       if (h && h.stars > 0) h.signatures += UNLOCK_TAGS[HERO_BY_ID[g.heroId].rarity];
       else state.heroes[g.heroId] = { ...blankHero(g.heroId), stars: 1, step: 0, signatures: h?.signatures ?? 0, gear: h?.gear ?? {} };
       log(state, `${HERO_BY_ID[g.heroId].name} joins your command!`);
+      // A saved squad with a free place takes the newcomer at once (an unsaved one picks the best squad by itself).
+      { const slots = exp(state).heroes;
+        if (slots.some(Boolean) && !slots.includes(g.heroId)) {
+          const front = ['ironclad', 'rally'].includes(HERO_BY_ID[g.heroId].specialty);
+          const order = front ? [0, 1, 2, 3, 4] : [2, 3, 4, 0, 1];
+          const at = order.find((i) => !slots[i]);
+          if (at != null) slots[at] = g.heroId;
+        } }
       break;
     }
     case 'gear': {

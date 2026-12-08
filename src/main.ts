@@ -49,6 +49,7 @@ import * as Tr from './core/ops/leviathanTrial';
 import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { RESOURCES, type ResourceId } from './data/resources';
 import { canRecruit, isRecruited, promoteCost } from './core/heroes';
+import { BUILDINGS } from './data/buildings';
 import * as P from './core/progress';
 import * as G from './core/veil';
 import { musicDebug, preloadMusic, setMusic, unlockAudio } from './platform/audio';
@@ -129,7 +130,7 @@ function startTab(raw: string | null): Tab {
 }
 const ui: UiState = {
   tab: startTab(params.get('tab')), selectedPlot: 'p_magmacore', selectedTile: null, selectedHero: 'rory', storeCat: 'featured',
-  march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 10, rifleman: 10, sapper: 10, rally: 1 }, board: 'power',
+  march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 20, rifleman: 20, sapper: 20, rally: 1 }, board: 'power',
   covTab: 'territory', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
   net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, covenants: null, chat: { channel: 'world', messages: [] } } : null,
@@ -341,13 +342,23 @@ async function refreshBoard() {
   try { const b = await sync.leaderboard(ui.board); ui.net.boards[ui.board] = { rows: b.rows, you: b.you }; render(); } catch { /* keep simulated board */ }
 }
 
+/** One concrete, free next step after a lost stage: fill the squad first, then power, then counters. */
+function lossTip(g: number): string {
+  const inSquad = X.squadUnits(state).length, owned = Object.values(state.heroes).filter((h) => isRecruited(h)).length;
+  if (inSquad < 3 && owned > inSquad) return `Only ${inSquad} hero${inSquad === 1 ? '' : 'es'} went in. Tap Squad and add another: squads of three or more fight far better.`;
+  if (state.combatManuals >= 1 && X.squadPower(state) < X.recommended(state, g)) return `You have ${fmtNum(state.combatManuals)} Combat Manual${state.combatManuals === 1 ? '' : 's'}: level up your heroes on the Heroes tab (tap a hero, then MAX).`;
+  if (inSquad < 3) return `${inSquad === 1 ? 'One hero' : 'Two heroes'} against a full pack is hard. Collect BioTags for a third hero (Heroes tab, Find BioTags), then put them in your squad.`;
+  if (X.squadPower(state) < X.recommended(state, g)) return `Your squad is below the recommended ${fmtNum(X.recommended(state, g))}. Level up your heroes on the Heroes tab.`;
+  return 'Bring heroes of the class the stage card says counters the leaders, or level up your heroes.';
+}
+
 function badgeCounts() {
   const idleBuilder = state.queues.build.length < A.builderSlots(state);
   const canBuildSomething = A.unlockedPlots(state).some((p) => (state.plots[p.id].building ?? p.fixed) && A.buildCheck(state, p.id).ok);
   const heroActions = Object.entries(state.heroes).filter(([id, h]) => (isRecruited(h) ? promoteCost(h!) != null && h!.signatures >= promoteCost(h!)! : canRecruit(state, id))).length;
   const storeClaims = (A.canClaimCard(state, 'basic') ? 1 : 0) + (A.canClaimCard(state, 'elite') ? 1 : 0) + (state.purchases.some((p) => p.sku === 'vip_daily_free' && Math.floor(p.at / 86400000) === Math.floor(state.now / 86400000)) ? 0 : 1);
   const nextStage = X.exp(state).stage + 1;
-  const sublevelReady = X.squadPower(state) >= X.stagePower(nextStage) || X.salvage(state).minutes >= 120 || X.unclaimedMilestones(state) > 0;
+  const sublevelReady = X.winChance(state, nextStage) >= 0.75 || X.salvage(state).minutes >= 120 || X.unclaimedMilestones(state) > 0;
   const bountiesOpen = A.activeBounties(state).filter((b) => !state.bounties.done.includes(b.id)).length;
   // Sonar Contacts live on the Trench map now; the Events dot counts claimable tiers, storm milestones and a live storm.
   const pb = P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, sublevelReady, crucibleLeft: A.crucibleAttemptsLeft(state), bountiesOpen: 0 });
@@ -385,6 +396,21 @@ const shownOffers = new Set<string>();
 const OFFER_TAP_GUARD_MS = 800;
 /** The storm defense as last rendered: when an officer locks in a new start, say so once. */
 let stormSeen: { id: string; auto: boolean; startAt: number } | null = null;
+/** Building levels as last rendered: a finished upgrade gets its own toast instead of passing silently. */
+let plotLevels: Record<string, number> | null = null;
+function noteBuilds() {
+  const now: Record<string, number> = {};
+  for (const [id, p] of Object.entries(state.plots)) now[id] = p.level;
+  const was = plotLevels; plotLevels = now;
+  if (!was) return;
+  const up = Object.keys(now).filter((id) => now[id] > (was[id] ?? 0));
+  if (!up.length || up.length > 3) return; // a catch-up after a long absence goes to the log, not a toast storm
+  for (const id of up) {
+    const b = state.plots[id].building ?? PLOTS.find((x) => x.id === id)?.fixed;
+    const name = b ? BUILDINGS[b as keyof typeof BUILDINGS]?.name ?? 'Building' : 'Building';
+    toast(`⬆ ${name} upgraded to Lv ${now[id]}`);
+  }
+}
 function noteStormSchedule() {
   const ev = Su.surge(state).event;
   if (!ev) { stormSeen = null; return; }
@@ -443,6 +469,7 @@ function render() {
   popBreachNotice();
   popQueuedOffer();
   noteStormSchedule();
+  noteBuilds();
   sea.mod?.setScanBonus(sysScanPct(state));
   const badges = badgeCounts();
   if (ui.tab === 'research') openEngineering();
@@ -751,14 +778,14 @@ async function openExp(g: number) {
   const st = stageDef(g);
   M.openExpBattle({
     battle: X.battleFor(state, g, { manual: true }), head: { label: st.label, name: st.name, hue: 190 + (st.chapter * 23) % 80, seed: st.chapter * 13 + 5, depth: depthText(g) }, winHerald: st.kind === 'normal' ? 'DEPTH SECURED' : 'STRATUM BREACHED',
-    canSkip: X.canQuick(state, g), manual: localStorage.getItem(EXP_MANUAL_KEY) === '1', backLabel: 'Back to the strata', nextStep: () => (state.tutorial.done ? null : P.TUTORIAL[state.tutorial.step]?.short ?? null),
+    canSkip: X.canQuick(state, g), skipLocked: 'Skip opens when your squad is well above the recommended power', manual: localStorage.getItem(EXP_MANUAL_KEY) === '1', backLabel: 'Back to the strata', nextStep: () => (state.tutorial.done ? null : P.TUTORIAL[state.tutorial.step]?.short ?? null),
     submit: async (taps) => {
       const r = await exec('xfight', g, 'manual', taps); render();
       if (!r.ok) return { ok: false, reason: r.reason };
       const first = r.name === 'first';
       return {
         ok: true, won: r.won, title: r.won ? (st.kind === 'normal' ? 'Depth Secured' : 'Stratum Breached') : 'Pushed Back', grants: first ? st.firstClear : [], grantsLabel: 'First clear',
-        lines: r.won ? (first ? undefined : ['Already cleared: replays give no rewards.']) : [`${r.won ? '' : 'The squad was pushed back.'} Retries are free.`],
+        lines: r.won ? (first ? undefined : ['Already cleared: replays give no rewards.']) : ['The squad was pushed back. Retries are free.', lossTip(g)],
         hint: !r.won && X.showUpgradeHint(state), next: r.won && first ? 'Descend ▸' : undefined,
       };
     },
@@ -1187,7 +1214,6 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'xskill': result(await exec('xskill', v), 'Sortie Skill trained'); break;
     case 'xforge': { const lvl = forgeLevel(X.exp(state).stage); result(await exec('xforge', v), `Forged a +${lvl} piece into the Armory`); break; }
-    case 'xstrike': ui.storeCat = 'featured'; pressAct('tab', 'store'); break;
     // ---- Trench Ops ----
     case 'xmode': {
       xpUi().mode = v as OpsMode; forgetPaneScroll();
@@ -1396,6 +1422,7 @@ async function handleClick(ev: MouseEvent) {
       } else if (v === 'hunts' || v === 'gather' || v === 'map') { ui.tab = 'map'; ui.mapPanel = v === 'map' ? null : v; ui.selectedTile = null; }
       else if (v === 'barracks') openFleet('drydock');
       else if (v === 'research') openEngineering();
+      else if (v === 'sublevel') { ui.tab = 'sublevel'; xpUi().mode = 'road'; }
       else if (v === 'freighter') { ui.tab = 'sublevel'; xpUi().mode = 'freighter'; }
       else if (v === 'crucible') { ui.tab = 'sublevel'; xpUi().mode = 'crucible'; void loadCrucibleTargets(); }
       else if (v === 'queues') { ui.tab = 'base'; ui.queuesOpen = true; }
@@ -1404,7 +1431,7 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'claimallquests': case 'claimalldaily': case 'claimallmilestones': {
       let n = 0;
-      if (act === 'claimallquests') { const ch = P.currentChapter(state); for (const q of ch?.quests ?? []) { const [a, b] = P.questProgress(state, q); if (a >= b && !state.quests.claimed.includes(q.id) && (await exec('claimquest', q.id)).ok) n++; } }
+      if (act === 'claimallquests') { for (const m of pendingMail(state)) if ((await exec('claimmail', m.id)).ok) n++; const ch = P.currentChapter(state); for (const q of ch?.quests ?? []) { const [a, b] = P.questProgress(state, q); if (a >= b && !state.quests.claimed.includes(q.id) && (await exec('claimquest', q.id)).ok) n++; } }
       else if (act === 'claimalldaily') { for (const q of DAILY_QUESTS) if (P.dailyProgress(state, q.id) >= q.count && !state.daily.claimed.includes(q.id) && (await exec('claimdaily', q.id)).ok) n++; }
       else for (const m of Cu.MILESTONES) if (Cu.milestoneReady(state, m) && (await exec('milestoneclaim', m.id)).ok) n++;
       if (n) toast(`${n} reward${n > 1 ? 's' : ''} claimed`);
@@ -1437,7 +1464,7 @@ async function handleClick(ev: MouseEvent) {
     case 'stormdebug': if (!ui.dev) break; if (sync) { toast('Storm playtest controls work on local saves only', true); break; } if (v === 'cell') addFuelCells(state, 1); else stormDebugSet(state, v as StormPhase); persist(); break;
     case 'beacon': ui.modal = { kind: 'beacon' }; break;
     case 'research': result(await exec('research', v)); break;
-    case 'train': result(await exec('train', v, Math.floor(ui.trainCount[v] ?? 10))); break;
+    case 'train': result(await exec('train', v, Math.floor(ui.trainCount[v] ?? 20))); break;
     case 'heal': result(await exec('heal')); break;
     case 'accelerator': result(await exec('accelerator', v, Math.floor(Number(el.dataset.min)))); break;
     case 'crystalfinish': result(await exec('crystalfinish', v)); break;
@@ -1498,8 +1525,10 @@ async function handleClick(ev: MouseEvent) {
         chapterAnim.opening = true; render();
         await new Promise((res) => setTimeout(res, matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 750));
       }
+      const done = P.currentChapter(state);
       const r = await exec('chapterchest'); chapterAnim.opening = false;
-      if (r.ok) toast('Chapter Chest opened!'); else render();
+      if (r.ok && done) { const nx = P.currentChapter(state); ui.modal = { kind: 'xreward', title: `Chapter ${done.n} complete`, grants: done.chest, note: nx ? `Chapter ${nx.n} is open: ${nx.title}.` : '' }; }
+      else render();
       break;
     }
     case 'claimmail': if ((await exec('claimmail', v)).ok) toast('Mail claimed'); break;

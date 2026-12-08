@@ -60,6 +60,9 @@ const head = (title: string, sub: string, back = 'xmode', backV = 'hub') => `<he
 const tabs = (act: string, cur: string, list: [string, string][]) => `<nav class="xt-row">${list.map(([k, n]) => `<button class="xt${cur === k ? ' on' : ''}" data-act="${act}" data-v="${k}">${n}</button>`).join('')}</nav>`;
 
 // ---------------- Hub ----------------
+/** The chapter each Depths mode opens in (the Sub-Level Push and the Freighter Escort, which a daily directive uses, are open from the start). */
+export const OPENS = { sonar: 2, crucible: 2, dive: 3, trial: 3, citadel: 4, programs: 4 };
+
 export function hubScreen(s: GameState, back: string): string {
   const e = X.exp(s), next = e.stage + 1, sal = X.salvage(s);
   const left = Ar.attemptsLeft(s), tier = Ar.TIERS[Ar.tierOf(s.crucible.rating)];
@@ -69,20 +72,27 @@ export function hubScreen(s: GameState, back: string): string {
   const card = (mode: string, cls: string, art: string, title: string, line: string, badge = '', act = 'xmode') =>
     `<button class="to-card ${cls}" data-act="${act}" data-v="${mode}"><span class="to-art" style="background-image:url('${sprite(art)}')"></span>
       <span class="to-txt"><b>${title}</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}</button>`;
+  // The Depths grow with the player: one new mode or two per chapter, so the first visit is not seven counters at once.
+  const ch = s.quests.chapter;
+  const locked = (cls: string, art: string, title: string, n: number) =>
+    `<button class="to-card ${cls} to-locked" data-act="tip" data-v="${title} opens in Chapter ${n}."><span class="to-art" style="background-image:url('${sprite(art)}')"></span>
+      <span class="to-txt"><b>${title}</b><small>Opens in Chapter ${n}</small></span><em class="to-lock" aria-hidden="true">🔒</em></button>`;
+  const at = (n: number, open: () => string, shut: () => string) => (ch >= n ? open() : shut());
   const cit = w.active && c.live ? `Battle under way · ${fmtTime((Math.min(w.endAt, c.live.endAt) - s.now) / 1000)} left` : `${w.phase === 'muster' ? 'Muster' : 'Next battle'} in ${fmtTime((w.startAt - s.now) / 1000)}`;
   return `<section class="ex-screen to-screen">
     ${head('Depths', '', 'tab', back)}
-    <div class="ex-body to-grid">
-      ${card('road', `k-road${!s.tutorial.done && TUTORIAL[s.tutorial.step]?.target === 'exp-fight' ? ' tut-target' : ''}`, 'boss_maw_cluster', 'Sub-Level Push', `Next ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))}`, sal.full ? 'Pod full' : sal.minutes >= 60 ? 'Salvage' : '')}
-      ${card('crucible', 'k-crucible', 'guardian_colossus', 'Abyssal Crucible', `${tier.name} · ${fmtNum(s.crucible.rating)} rating · ${left} challenge${left === 1 ? '' : 's'} left`, left ? `${left}` : '')}
-      ${card('dive', 'k-dive', 'beast_angler', 'Deep-Core Dive', run ? (run.done ? 'Dive complete · resets in ' : `Floor ${run.floor} of ${Dv.FLOORS} · resets in `) + fmtTime((cycleEnd - s.now) / 1000) : `Three floors, twelve nodes each · resets in ${fmtTime((cycleEnd - s.now) / 1000)}`, run && !run.done ? 'Live' : !run ? 'New' : '')}
-      ${card('sonar', 'k-sonar', 'boss_carrion_crab', 'Sonar Salvage', `Depth ${so.depth} · ${so.charges} charge${so.charges === 1 ? '' : 's'} · ${so.claws} Deep-Claw${so.claws === 1 ? '' : 's'}`, so.charges ? `${so.charges}` : '')}
-      ${card('trial', 'k-trial', boss.sprite, 'Leviathan Trial', `${esc(boss.name)} · best ${fmtNum(tr.best)}`, Tr.TRIAL_ATTEMPTS - tr.attempts ? `${Tr.TRIAL_ATTEMPTS - tr.attempts}` : '')}
-      ${freighterCard(s)}
-      ${card('', 'k-citadel', 'guardian_colossus', 'The Sunken Citadel', cit, w.active && c.live ? 'Live' : '', 'gocitadel')}
+    <div class="ex-body to-grid">${[
+      card('road', `k-road${!s.tutorial.done && TUTORIAL[s.tutorial.step]?.target === 'exp-fight' ? ' tut-target' : ''}`, 'boss_maw_cluster', 'Sub-Level Push', `Next ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))}`, sal.full ? 'Pod full' : sal.minutes >= 60 ? 'Salvage' : ''),
+      at(OPENS.crucible, () => card('crucible', 'k-crucible', 'guardian_colossus', 'Abyssal Crucible', `${tier.name} · ${fmtNum(s.crucible.rating)} rating · ${left} challenge${left === 1 ? '' : 's'} left`, left ? `${left}` : ''), () => locked('k-crucible', 'guardian_colossus', 'Abyssal Crucible', OPENS.crucible)),
+      at(OPENS.dive, () => card('dive', 'k-dive', 'beast_angler', 'Deep-Core Dive', run ? (run.done ? 'Dive complete · resets in ' : `Floor ${run.floor} of ${Dv.FLOORS} · resets in `) + fmtTime((cycleEnd - s.now) / 1000) : `Three floors, twelve nodes each · resets in ${fmtTime((cycleEnd - s.now) / 1000)}`, run && !run.done ? 'Live' : !run ? 'New' : ''), () => locked('k-dive', 'beast_angler', 'Deep-Core Dive', OPENS.dive)),
+      at(OPENS.sonar, () => card('sonar', 'k-sonar', 'boss_carrion_crab', 'Sonar Salvage', `Depth ${so.depth} · ${so.charges} charge${so.charges === 1 ? '' : 's'} · ${so.claws} Deep-Claw${so.claws === 1 ? '' : 's'}`, so.charges ? `${so.charges}` : ''), () => locked('k-sonar', 'boss_carrion_crab', 'Sonar Salvage', OPENS.sonar)),
+      at(OPENS.trial, () => card('trial', 'k-trial', boss.sprite, 'Leviathan Trial', `${esc(boss.name)} · best ${fmtNum(tr.best)}`, Tr.TRIAL_ATTEMPTS - tr.attempts ? `${Tr.TRIAL_ATTEMPTS - tr.attempts}` : ''), () => locked('k-trial', boss.sprite, 'Leviathan Trial', OPENS.trial)),
+      freighterCard(s),
+      at(OPENS.citadel, () => card('', 'k-citadel', 'guardian_colossus', 'The Sunken Citadel', cit, w.active && c.live ? 'Live' : '', 'gocitadel'), () => locked('k-citadel', 'guardian_colossus', 'The Sunken Citadel', OPENS.citadel)),
+    ].sort((a, b) => Number(a.includes('to-locked')) - Number(b.includes('to-locked'))).join('')}
     </div>
     <h3 class="to-sect">Command Programs</h3>
-    <div class="ex-body to-grid to-programs">${programCards(s)}</div>
+    ${ch >= OPENS.programs ? `<div class="ex-body to-grid to-programs">${programCards(s)}</div>` : `<p class="meta to-foot">Symbionts, the Pressure Rig, the Trench Directive and the Observation Vault open in Chapter ${OPENS.programs}.</p>`}
     <p class="meta to-foot">Daily counters reset at 00:00 UTC · ${untilUtcMidnight(s.now)}</p></section>`;
 }
 

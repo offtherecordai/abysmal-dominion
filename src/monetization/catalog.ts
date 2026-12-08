@@ -76,7 +76,7 @@ export const CATALOG: Sku[] = [
     price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'fuelCells', amount: 5 }, { type: 'batteryPacks', amount: 2 }, { type: 'batteryCells', amount: 3 }, { type: 'acceleratorMinutes', amount: 240 }] },
   // ---- Instant conversion ----
   { sku: 'first_topup', name: 'First Top-Up: Herald\'s Awakening', category: 'featured', badge: 'ONE-TIME',
-    description: 'Mythic hero Korrath "Trench-Eye" Vane + his Mythic Relic Harpoon, 300 Crystals and 2h of Hydro-Accelerators.',
+    description: 'Apex hero Korrath "Trench-Eye" Vane + his Abyssal Mythic Harpoon, 300 Crystals and 2h of Hydro-Accelerators.',
     price: { kind: 'real', usd: 0.99 }, limit: { count: 1, window: 'lifetime' }, requires: { tutorialDone: true },
     grants: [{ type: 'heroUnlock', heroId: 'korrath' }, { type: 'gear', heroId: 'korrath', slot: 'harpoon', level: 75, stars: 1 }, { type: 'crystals', amount: 300 }, { type: 'acceleratorMinutes', amount: 120 }] },
   { sku: 'builder_drone', name: 'Second Builder Drone · Permanent', category: 'builder', badge: 'ESSENTIAL',

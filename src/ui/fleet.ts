@@ -69,7 +69,7 @@ export function drydockOverlay(s: GameState, fl: FleetUi, trainCount: Record<str
   const lvl = E.level(s, 'barracks'), tier = E.troopTier(s), max = E.maxTrainBatch(s);
   const q = s.queues.train;
   const cls = fl.cls, t = TROOPS[cls], locked = lvl < t.unlock;
-  const n = Math.max(1, Math.min(max, Math.floor(trainCount[cls] ?? 10)));
+  const n = Math.max(1, Math.min(max, Math.floor(trainCount[cls] ?? 20)));
   const speed = E.researchBonus(s, 'trainSpeed'), vip = vipPerks(s).trainSpeedPct, doc = E.covenantBonus(s, 'drydock');
   const mult = tier.costMult;
   const tabs = TROOP_CLASSES.map((c) => {
