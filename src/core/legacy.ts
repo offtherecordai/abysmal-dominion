@@ -29,6 +29,7 @@ const WORDS: [string, string, string, string, string, string][] = [
   ['sbhaqel', 'smeltery', 'smeltery', 'Smeltery', 'SMELTERY', 'Smeltery'],
   ['gvyrf', 'cells', 'cells', 'Cells', 'CELLS', 'cells'],
   ['tngurevat', 'dredging', 'dredging', 'Dredging', 'DREDGING', 'Dredging'],
+  ['ivc', 'prestige', 'prestige', 'Prestige', 'Prestige', 'Prestige'],
   ['onaaref', 'crests', 'crests', 'Crests', 'CRESTS', 'Crests'],
   ['onaare', 'crest', 'crest', 'Crest', 'CREST', 'Crest'],
 ];

@@ -3,7 +3,7 @@
 Create these once in **App Store Connect** (In-App Purchases) and **Google Play Console** (Monetize → Products → In-app products).
 The **Product ID must match exactly**: the game server checks each receipt against these IDs.
 
-**Five packs marked ★ keep the product ID they were first listed under** (stores never let a product ID be renamed
+**Eight packs marked ★ keep the product ID they were first listed under** (stores never let a product ID be renamed
 or reused), so their store ID differs from the in-game name shown below. Run `npm run store:ids` to print the exact
 ID of every product the stores must carry, and use that output when you create or check them in the consoles.
 
@@ -41,9 +41,9 @@ The game tracks its own purchase limits (one per lifetime, per week and so on), 
 | `crystals_1200` ★ | 9.99 | Chest of Crystals | — |
 | `crystals_6500` ★ | 49.99 | Hoard of Crystals | — |
 | `crystals_14000` ★ | 99.99 | Sovereign Treasury | — |
-| `vip_daily_pack` | 0.99 | VIP Daily Pack | 1 per day |
-| `vip_weekly_pack` | 4.99 | VIP Weekly Armory | 1 per week |
-| `vip_sovereign` | 99.99 | Sovereign Coffer | 1 per week (random rewards) |
+| `prestige_daily_pack` ★ | 0.99 | Prestige Daily Pack | 1 per day |
+| `prestige_weekly_pack` ★ | 4.99 | Prestige Weekly Armory | 1 per week |
+| `prestige_sovereign` ★ | 99.99 | Sovereign Coffer | 1 per week (random rewards) |
 | `skin_leviathan` | 9.99 | Leviathan Bone Dome | 1 lifetime |
 | `skin_ember` | 14.99 | Abyssal Ember Dome | 1 lifetime |
 | `cosmetic_tidecaller` | 4.99 | Tidecaller Pack | 1 lifetime (looks only: dome skin and profile frame) |
@@ -62,6 +62,6 @@ The game builds special offers on the fly at five fixed prices. Each price needs
 
 ## Worth knowing
 
-- **Random rewards:** `gold_keys_5`, `gold_keys_30` and `vip_sovereign` give random rewards. Apple and Google require the odds to be shown to players, and some countries restrict paid random rewards. The game already blocks them where its compliance settings say so.
+- **Random rewards:** `gold_keys_5`, `gold_keys_30` and `prestige_sovereign` give random rewards. Apple and Google require the odds to be shown to players, and some countries restrict paid random rewards. The game already blocks them where its compliance settings say so.
 - **Testers:** add your own Apple ID as a **Sandbox tester** (App Store Connect → Users and Access → Sandbox) and your Google account as a **License tester** (Play Console → Settings → License testing). Purchases from those accounts are free, and that is the safe way to test real purchases, including the Covenant Supply Beacon. Buy `surge_overdrive_kit` while two accounts share a covenant, and the other member should get a Supply Crate and a line in covenant chat.
 - **Server:** for Apple receipts, the Nakama server also needs your App Store shared secret, and for Google receipts a Google service-account key. These go in the server's settings, not in the game: `docs/native-apps.md`, step 4.

@@ -27,7 +27,7 @@ export type Grant =
   /** Core Fuel Cells: each lights Core Overdrive once during an Abyssal Pressure Storm (core/storm.ts). */
   | { type: 'fuelCells'; amount: number }
   | { type: 'troops'; squad: Partial<Squad> }
-  | { type: 'vipPoints'; amount: number }
+  | { type: 'prestigePoints'; amount: number }
   | { type: 'builderDrone'; days: number | 'permanent' }
   | { type: 'monthlyCard'; tier: 'basic' | 'elite'; days: number }
   | { type: 'seasonPass' }
@@ -49,7 +49,9 @@ export type Grant =
   /** Legacy: hours of dome protection from before the Ghost Veil. Granted as the matching Ghost Veil item; new content uses `veil`. */
   | { type: 'shield'; hours: number };
 
-export type StoreCategory = 'featured' | 'offers' | 'vip' | 'builder' | 'monthly' | 'pass' | 'heroes' | 'accelerators' | 'batteries' | 'crystals' | 'skins' | 'veils' | 'storm';
+/** The free chest every commander of Prestige 1 or more can open once a day. */
+export const FREE_DAILY_SKU = 'prestige_daily_free';
+export type StoreCategory = 'featured' | 'offers' | 'prestige' | 'builder' | 'monthly' | 'pass' | 'heroes' | 'accelerators' | 'batteries' | 'crystals' | 'skins' | 'veils' | 'storm';
 
 export interface Sku {
   sku: string;
@@ -61,7 +63,7 @@ export interface Sku {
   limit?: { count: number; window: 'lifetime' | 'daily' | 'weekly' | 'season' };
   badge?: string;
   /** Requirements to see/buy. */
-  requires?: { vip?: number; tutorialDone?: boolean };
+  requires?: { prestige?: number; tutorialDone?: boolean };
   /** Contains randomized items (gacha keys) — hidden where paid random items are restricted. */
   random?: boolean;
 }
@@ -162,14 +164,14 @@ export const CATALOG: Sku[] = [
   { sku: 'crystals_6500', name: 'Hoard of Crystals', category: 'crystals', badge: '+30%', description: '6,500 Crystals.', price: { kind: 'real', usd: 49.99 }, grants: [{ type: 'crystals', amount: 6500 }] },
   { sku: 'crystals_14000', name: 'Sovereign Treasury', category: 'crystals', badge: '+40%', description: '14,000 Crystals.', price: { kind: 'real', usd: 99.99 }, grants: [{ type: 'crystals', amount: 14000 }] },
 
-  // ---- VIP exclusive ----
-  { sku: 'vip_daily_free', name: 'VIP Daily Chest', category: 'vip', description: 'Free every day. Contents scale with VIP level.', price: { kind: 'free' }, requires: { vip: 1 },
+  // ---- Prestige exclusive ----
+  { sku: 'prestige_daily_free', name: 'Prestige Daily Chest', category: 'prestige', description: 'Free every day. Contents scale with Prestige level.', price: { kind: 'free' }, requires: { prestige: 1 },
     limit: { count: 1, window: 'daily' }, grants: [] },
-  { sku: 'vip_daily_pack', name: 'VIP Daily Pack', category: 'vip', badge: '800% VALUE', description: 'VIP-only daily bundle: Crystals, Searchlight Charge, Hydro-Accelerators, Abyssal Alloy.', price: { kind: 'real', usd: 0.99 }, requires: { vip: 1 },
+  { sku: 'prestige_daily_pack', name: 'Prestige Daily Pack', category: 'prestige', badge: '800% VALUE', description: 'Prestige-only daily bundle: Crystals, Searchlight Charge, Hydro-Accelerators, Abyssal Alloy.', price: { kind: 'real', usd: 0.99 }, requires: { prestige: 1 },
     limit: { count: 1, window: 'daily' }, grants: [{ type: 'crystals', amount: 120 }, { type: 'stamina', amount: 40 }, { type: 'acceleratorMinutes', amount: 60 }, { type: 'resources', bag: { orichalcum: 600 } }] },
-  { sku: 'vip_weekly_pack', name: 'VIP Weekly Armory', category: 'vip', description: 'VIP 3+: Pulse Filaments, skill manuals and a Deep-Pulse Relay Beacon every week.', price: { kind: 'real', usd: 4.99 }, requires: { vip: 3 },
+  { sku: 'prestige_weekly_pack', name: 'Prestige Weekly Armory', category: 'prestige', description: 'Prestige 3+: Pulse Filaments, skill manuals and a Deep-Pulse Relay Beacon every week.', price: { kind: 'real', usd: 4.99 }, requires: { prestige: 3 },
     limit: { count: 1, window: 'weekly' }, grants: [{ type: 'relicEssence', amount: 40 }, { type: 'skillManuals', amount: 15 }, { type: 'goldKeys', amount: 1 }, { type: 'crystals', amount: 300 }] },
-  { sku: 'vip_sovereign', name: 'Sovereign Coffer', category: 'vip', badge: 'VIP 8+', description: 'Whale-tier weekly: 8 Deep-Pulse Relay Beacons, 200 Pulse Filaments, 3 days of Hydro-Accelerators, 5,000 Crystals.', price: { kind: 'real', usd: 99.99 }, requires: { vip: 8 },
+  { sku: 'prestige_sovereign', name: 'Sovereign Coffer', category: 'prestige', badge: 'Prestige 8+', description: 'Whale-tier weekly: 8 Deep-Pulse Relay Beacons, 200 Pulse Filaments, 3 days of Hydro-Accelerators, 5,000 Crystals.', price: { kind: 'real', usd: 99.99 }, requires: { prestige: 8 },
     limit: { count: 1, window: 'weekly' }, random: true, grants: [{ type: 'goldKeys', amount: 8 }, { type: 'relicEssence', amount: 200 }, { type: 'acceleratorMinutes', amount: 4320 }, { type: 'crystals', amount: 5000 }] },
 
   // ---- Dome skins ----

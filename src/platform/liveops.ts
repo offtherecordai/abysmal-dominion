@@ -26,7 +26,7 @@ export const liveOps = () => current;
 const GRANT_TYPES = new Set(['crystals', 'resources', 'acceleratorMinutes', 'silverKeys', 'goldKeys', 'stamina', 'skillManuals', 'relicEssence', 'veil', 'shield', 'batteryPacks', 'batteryCells']);
 const num = (v: unknown, lo: number, hi: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined);
 
-/** Reject anything malformed; mail can only grant low-risk currencies, never heroes, VIP, skins or passes. */
+/** Reject anything malformed; mail can only grant low-risk currencies, never heroes, Prestige, skins or passes. */
 export function validate(raw: unknown): LiveOpsConfig {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const out: LiveOpsConfig = { version: num(r.version, 0, 1e9) ?? 0 };

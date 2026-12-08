@@ -27,9 +27,10 @@ describe('tutorial & first-session dopamine', () => {
   });
   it('red dots light up for claimable quests and free chests', () => {
     const s = newGame(T0);
-    const b = P.badges(s, { canBuildSomething: true, idleBuilder: true, heroActions: 0, storeClaims: 0, sublevelReady: true, crucibleLeft: 0, bountiesOpen: 0 });
-    expect(b.quests).toBeGreaterThan(0); // login + supply chest available on day one
-    expect(b.base).toBe(1);
+    const b = P.badges(s, { heroActions: 0, depthsMilestones: 0, contactsReady: 0, covenantHelp: 0, covenantClaims: 0, shopClaims: 0, questExtras: 0, eventExtras: 0, eventNew: false });
+    expect(b.quests).toBeGreaterThan(0); // the login reward waits on day one
+    expect(b.base).toBe(1); // the free supply drop waits on the Dominion
+    expect([b.sublevel, b.heroes, b.map, b.covenant, b.store, b.events]).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
 

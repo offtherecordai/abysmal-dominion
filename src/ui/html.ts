@@ -72,7 +72,7 @@ export const PFL = consIcon('pulse_filament'), GVL = consIcon('ghost_veil'), SLC
 export const FUEL = consIcon('core_fuel_cell'), SRM = consIcon('sortie_manual'), BPR = consIcon('gear_blueprint'), TPX = consIcon('teleport_exact'), TPR = consIcon('teleport_random');
 /** Batch 9 store art (public/sprites/ui/prem_*). */
 export const premIcon = (key: string, cls = 'ic-mat') => `<img class="${cls}" src="${uiSprite(`prem_${key}`)}" alt="" draggable="false">`;
-export const GCH = premIcon('gear_chest'), VIP = premIcon('vip'), DRN = premIcon('builder_drone'), RLP = premIcon('relic_pass'), DSP = premIcon('deep_sea_pass');
+export const GCH = premIcon('gear_chest'), PRS = premIcon('prestige'), DRN = premIcon('builder_drone'), RLP = premIcon('relic_pass'), DSP = premIcon('deep_sea_pass');
 export const SUPC = premIcon('supply_card'), SUPE = premIcon('supply_card_elite');
 /** The painted base-resource icons (Batch 7): top bar, costs and reward lines. */
 export const RES_ART: Record<ResourceId, string> = { obsidian: 'res_ore', ventgas: 'res_gas', rations: 'res_kelp', orichalcum: 'res_alloy', isotope: 'res_isotope' };

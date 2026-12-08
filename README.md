@@ -51,11 +51,11 @@ The settlement lives inside a pressurised glass-and-brass dome. It grows and cha
 | **Darkness & detection** | `ui/seamap.ts` | Targets in the dark are fully hidden. They show inside the Scan beam, or for ~4s after a SWEEP pulse (560 units) reaches them, marked only by a subtle cyan target ring with a compact level/name badge under it (also shown on tap). There are no callouts. The HUD radar keeps the sonar log of contacts you have found. |
 | **Sonar Radar (Intel)** | `core/intel.ts`, `ui/views.ts`, `ui/seamap.ts` | Whiteout-style Lighthouse missions. Open it from the radar widget on the Trench Map or the SONAR RADAR button (cyan badge = new contacts or rewards waiting). 5 Sonar Contacts every 6 hours (6 from Radar Lv 5), with a live countdown; force a fresh batch with a Sonar Beacon or Crystals (100 → 400, 5 per UTC day). Leviathan Hunts (skill manuals, Orichalcum, Essence Stones), Distress Beacons (no battle: Bio-Signatures, crew recruits, Hydro-Accelerators), Abyssal Salvage (no battle: Crystals, Battery Cells, resources) and Mythic Trench Kraken Sightings (Covenant Rally with 4 allies). Locate pans the map to the contact and lights its cyan target ring; it costs no Searchlight Charge and no stamina. Rarity: Standard Ping, Deep Echo, Abyssal Anomaly, Trench Signature. Claimed dispatches raise the Radar Array from Lv 1 to Lv 20 (+1 Sonar Beacon per level), which brings more, rarer and richer contacts. |
 | **Relic Gear** | `data/heroes.ts`, `core/heroes.ts` | Helm (Lethality, Attack), Harpoon (Attack, Piercing), Exosuit (Health, Pressure Armor) and Rebreather (Defense, Sortie Capacity). Enhancement goes from +1 to +100 with Orichalcum; the frame tiers are Standard Alloy, Reinforced Cobalt (+25), Deep-Sea Orichalcum (+50) and Abyssal Mythic (+75), glowing brighter every 10 levels. Mastery runs from 1★ to 5★ with Essence Stones (dropped by Leviathans and Trench Krakens), each star adding +20% to the piece's stats. |
-| **Stamina** | `core/economy.ts` | 120 cap (+VIP), 1 per 3 minutes, so it fills in about 6h. That brings players back 3–4×/day. Spent on Leviathans, Trench Kraken rallies and bounties. |
+| **Stamina** | `core/economy.ts` | 120 cap (+Prestige), 1 per 3 minutes, so it fills in about 6h. That brings players back 3–4×/day. Spent on Leviathans, Trench Kraken rallies and bounties. |
 | **Red dots** | `core/progress.ts` `badges()` | Every tab shows a count for claimable quests, milestones, login, free chests, key pulls, ascensions, card claims and crucible attempts. |
 | **Quests** | `data/content.ts` | 10 story chapters, each with lore and a chapter chest. A narrated intro on first launch. 7 daily quests feeding a 5-step activity track, and a 7-day login streak that resets after a missed day. Free supply drop every 4h. |
 | **Events** | `data/content.ts` `SERVER_EVENTS` | Trench Kill Event, Covenant Mobilization and Trench Conquest rotate with tiered point rewards. The monthly Battle Of The Abyss has its own card (see below). 8h and 24h bounty boards rotate on their windows. |
-| **Sublevel** | `core/actions.ts` | Endless multi-stage Sub-Level Push with a boss every 5 stages and first-clear rewards. Idle loot accrues from the deepest stage (12h cap; VIP 4 auto-collects). |
+| **Sublevel** | `core/actions.ts` | Endless multi-stage Sub-Level Push with a boss every 5 stages and first-clear rewards. Idle loot accrues from the deepest stage (12h cap; Prestige 4 auto-collects). |
 | **World map** | `core/world.ts`, `core/tick.ts` | Leviathan hunts, Trench Kraken rallies (4 simulated allies join, loot is shared), vent/ruin capture, and The Sunken Citadel at (150, 150) on the 300 × 300 grid (see below). |
 | **Heroes** | `data/heroes.ts`, `core/heroes.ts` | 9 heroes (3 Rare, 3 Epic, 3 Mythic). Silver and Gold Relic Keys with published odds and pity (Epic every 10 silver pulls, Mythic by 30 gold pulls). 5★ signature ascension, two skills each (manuals), 4 Relic Gear slots (see Relic Gear). |
 | **PvP raids** | `core/pvp.ts` | Scout rival commanders (10 nearest by Magma Core level), raid for 50% of their lootable stock, limited by carry capacity. Targets refill over 6h. Incoming raids give a 15-minute warning and fight your home defense fleet, with the Habitat adding a wall bonus. Losing costs 25% of resources above the Vault-protected amount and raises a 30-minute Emergency Ghost Veil. A defense lost with no Ghost Veil up also lights a Thermal Breach (see Thermal Breach below). New players start under a 3-day Newcomer Ghost Veil. Ghost Veils in six durations take a dome out of PvP (see Ghost Veil below). Random or targeted relocation. Casualties beyond the infirmary cap die. |
@@ -118,13 +118,13 @@ Without a server configured, the game stays single-player and saves on the devic
 
 ## Monetization architecture (`src/monetization/`)
 
-- **`catalog.ts`** has typed SKUs, each with a price (real money, Crystals or free), `Grant`s, limits and optional requirements (VIP level, tutorial done). Headline SKUs:
+- **`catalog.ts`** has typed SKUs, each with a price (real money, Crystals or free), `Grant`s, limits and optional requirements (Prestige level, tutorial done). Headline SKUs:
   - **$0.99 First Top-Up:** Mythic hero Korrath "Trench-Eye" Vane + Mythic Relic Harpoon. Unlocks once the tutorial is done and pops automatically at that moment.
   - **Permanent Builder Drone (second build queue):** $4.99 ($2.99 intro offer when the builder is busy), or a Crystal rental.
   - **Supply Cards:** $4.99 Basic and $9.99 Elite. Daily Crystals, stamina and Hydro-Accelerators, claimed each day.
   - **$19.99 Season Relic Pass:** 30 levels, free and premium tracks, two exclusive dome skins.
   - **Also:** key packs, Bio-Signature chests, Hydro-Accelerators, stamina, Crystal packs from $0.99 to $99.99, and the skins.
-- **`vip.ts`**: VIP 1–12. Permanent build/research/train/production/attack buffs, free-finish window, extra march queues, stamina cap, auto-gather from VIP 5, idle auto-collect from VIP 4. VIP packs: free daily, $0.99 daily, $4.99 weekly (VIP 3), $99.99 Sovereign (VIP 8). 100 VIP points per USD.
+- **`prestige.ts`**: Prestige 1–12. Permanent build/research/train/production/attack buffs, free-finish window, extra march queues, stamina cap, auto-gather from Prestige 5, idle auto-collect from Prestige 4. Prestige packs: free daily, $0.99 daily, $4.99 weekly (Prestige 3), $99.99 Sovereign (Prestige 8). 100 Prestige points per USD.
 - **`offers.ts`**: context-triggered pop-ups. They fire on a resource shortfall, a busy builder, a timer of 2h or more, a lost battle, empty stamina, tutorial completion or a new Magma Core tier.
   - **Price ladder:** $0.99 → $4.99 → $19.99 → $49.99 → $99.99. Non-payers start at $0.99, and payers are offered the rung above their largest purchase.
   - **Contents:** each offer is built to a value target and labelled with its computed value ("600% VALUE!"). The badge is capped at 1000%.
@@ -134,7 +134,7 @@ Without a server configured, the game stays single-player and saves on the devic
   - paid random items hidden for BE/NL
   - pop-ups capped at 6/day with a 10-minute global cooldown
   - optional spend cap for minors
-- **`payments.ts` / `store.ts`**: `PaymentProvider` and `ReceiptValidator` boundary with a mock provider. `StoreService` covers limits, receipts, grants, VIP points and analytics events.
+- **`payments.ts` / `store.ts`**: `PaymentProvider` and `ReceiptValidator` boundary with a mock provider. `StoreService` covers limits, receipts, grants, Prestige points and analytics events.
 
 ![Monetization surfaces](docs/readme/monetization.png)
 
@@ -315,7 +315,7 @@ lawyer to review.
 
 - `src/data/`: static game definitions (buildings, dome tiers/plots/skins, heroes, content, research). Balance lives here.
 - `src/core/`: simulation (state, economy, actions, progress, social, PvP, grants, tick, combat, heroes, world, save).
-- `src/monetization/`: catalog, offers, valuation, compliance, payments boundary, store service, VIP, season pass.
+- `src/monetization/`: catalog, offers, valuation, compliance, payments boundary, store service, Prestige, season pass.
 - `src/platform/`: audio, notifications, PWA, live-ops config, i18n.
 - `src/net/`: game-server client (device sign-in, RPC) and the sync engine (optimistic actions, offline queue).
 - `server/`: Nakama module (`server/src`), Docker Compose, Caddy HTTPS, setup/backup scripts, smoke test.

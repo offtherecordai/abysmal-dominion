@@ -1,6 +1,6 @@
 import type { GameState } from '../core/state';
 
-export interface VipTier {
+export interface PrestigeTier {
   level: number; pointsRequired: number;
   buildSpeedPct: number; researchSpeedPct: number; trainSpeedPct: number; productionPct: number; troopAttackPct: number;
   freeFinishMinutes: number; extraMarches: number; staminaCapBonus: number;
@@ -11,8 +11,8 @@ export interface VipTier {
   dailyChestCrystals: number;
 }
 
-/** VIP 0–12. Points: 100 per USD spent + daily login points. Permanent, never expires. */
-export const VIP_TIERS: VipTier[] = [
+/** Prestige 0–12. Points: 100 per USD spent + daily login points. Permanent, never expires. */
+export const PRESTIGE_TIERS: PrestigeTier[] = [
   { level: 0, pointsRequired: 0, buildSpeedPct: 0, researchSpeedPct: 0, trainSpeedPct: 0, productionPct: 0, troopAttackPct: 0, freeFinishMinutes: 5, extraMarches: 0, staminaCapBonus: 0, autoGatherPerHour: 0, autoClaimIdle: false, dailyChestCrystals: 0 },
   { level: 1, pointsRequired: 99, buildSpeedPct: 3, researchSpeedPct: 0, trainSpeedPct: 0, productionPct: 3, troopAttackPct: 0, freeFinishMinutes: 6, extraMarches: 0, staminaCapBonus: 10, autoGatherPerHour: 0, autoClaimIdle: false, dailyChestCrystals: 20 },
   { level: 2, pointsRequired: 400, buildSpeedPct: 5, researchSpeedPct: 3, trainSpeedPct: 3, productionPct: 5, troopAttackPct: 1, freeFinishMinutes: 7, extraMarches: 0, staminaCapBonus: 15, autoGatherPerHour: 0, autoClaimIdle: false, dailyChestCrystals: 30 },
@@ -28,13 +28,13 @@ export const VIP_TIERS: VipTier[] = [
   { level: 12, pointsRequired: 2000000, buildSpeedPct: 30, researchSpeedPct: 27, trainSpeedPct: 27, productionPct: 30, troopAttackPct: 16, freeFinishMinutes: 30, extraMarches: 4, staminaCapBonus: 100, autoGatherPerHour: 35000, autoClaimIdle: true, dailyChestCrystals: 400 },
 ];
 
-export const VIP_POINTS_PER_USD = 100;
-export const VIP_DAILY_LOGIN_POINTS = 25;
+export const PRESTIGE_POINTS_PER_USD = 100;
+export const PRESTIGE_DAILY_LOGIN_POINTS = 25;
 
-export function vipLevel(points: number): number {
+export function prestigeLevel(points: number): number {
   let lvl = 0;
-  for (const t of VIP_TIERS) if (points >= t.pointsRequired) lvl = t.level;
+  for (const t of PRESTIGE_TIERS) if (points >= t.pointsRequired) lvl = t.level;
   return lvl;
 }
-export const vipPerks = (s: Pick<GameState, 'vipPoints'>): VipTier => VIP_TIERS[vipLevel(s.vipPoints)];
-export const nextVipTier = (points: number): VipTier | null => VIP_TIERS[vipLevel(points) + 1] ?? null;
+export const prestigePerks = (s: Pick<GameState, 'prestigePoints'>): PrestigeTier => PRESTIGE_TIERS[prestigeLevel(s.prestigePoints)];
+export const nextPrestigeTier = (points: number): PrestigeTier | null => PRESTIGE_TIERS[prestigeLevel(points) + 1] ?? null;

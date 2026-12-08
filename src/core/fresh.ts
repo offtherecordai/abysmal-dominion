@@ -24,6 +24,8 @@ export interface CovenantState {
   lastTick: number;
   /** Simulated rallies you have joined (one join each). */
   joined: string[];
+  /** Covenant Gifts opened today (core/covgifts.ts). */
+  gifts?: { day: number; claimed: string[] };
 }
 const freshDoctrines = () => Object.fromEntries(DOCTRINES.map((d) => [d.id, { level: 0, xp: 0 }]));
 export const newCovenant = (): CovenantState => ({

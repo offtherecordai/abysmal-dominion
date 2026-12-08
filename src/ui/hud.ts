@@ -16,7 +16,7 @@ import { NODE_NAME, nodeById } from '../core/gather';
 import { type GameState } from '../core/state';
 import { tileById } from '../core/world';
 import { activeOffers } from '../monetization/offers';
-import { vipLevel } from '../monetization/vip';
+import { prestigeLevel } from '../monetization/prestige';
 import { artThumb } from './dome';
 import { youAreLordAbyss } from '../core/reign';
 import { crownIcon } from './icons';
@@ -55,8 +55,8 @@ export function hudTop(s: GameState, ui: UiState): string {
   const prot = G.veiled(s);
   const net = ui.net ? ` net-${ui.net.status}` : '';
   return `<header class="hud-top">
-    <button class="hp-power" data-act="profile" title="Commander Profile · Total power · VIP ${vipLevel(s.vipPoints)}${prot ? ' · Ghost Veil active' : ''}">
-      <span class="hp-ava"><span class="hp-core" style="${artThumb('p_magmacore')}" aria-hidden="true"></span><i>V${vipLevel(s.vipPoints)}</i>${prot ? `<em class="hp-veil" aria-label="Ghost Veil active">${veilIcon()}</em>` : ''}${youAreLordAbyss(s) ? `<u class="hp-crown" title="Lord Abyss">${crownIcon}</u>` : ''}</span>
+    <button class="hp-power" data-act="profile" title="Commander Profile · Total power · Prestige ${prestigeLevel(s.prestigePoints)}${prot ? ' · Ghost Veil active' : ''}">
+      <span class="hp-ava"><span class="hp-core" style="${artThumb('p_magmacore')}" aria-hidden="true"></span><i>P${prestigeLevel(s.prestigePoints)}</i>${prot ? `<em class="hp-veil" aria-label="Ghost Veil active">${veilIcon()}</em>` : ''}${youAreLordAbyss(s) ? `<u class="hp-crown" title="Lord Abyss">${crownIcon}</u>` : ''}</span>
       <span class="hp-num"><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span></button>
     <button class="hr cry-hr" data-act="tip" data-v="Crystals: ${fmtNum(s.crystals)} · the premium currency, earned from quests, chests and events" title="Crystals: ${fmtNum(s.crystals)}"><i class="cry-res"></i><b>${fmtCompact(s.crystals)}</b></button>
     ${res}

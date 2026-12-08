@@ -24,11 +24,12 @@ import { pvpTargets } from './core/pvp';
 import { tileById } from './core/world';
 import { nodeById, occupantAt } from './core/gather';
 import * as E from './core/economy';
-import { DAILY_QUESTS, SEA_MONSTERS } from './data/content';
+import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SEA_MONSTERS } from './data/content';
+import { PASS_TRACK } from './monetization/seasonPass';
 import * as X from './core/sublevel';
 import { depthText, forgeLevel, milestone, stageDef } from './data/sublevel';
 import { newExpUi, type ExpPanel, type SquadTarget } from './ui/sublevel';
-import { crucibleList, type OpsMode, type TrialBoardView } from './ui/trenchops';
+import { OPENS, crucibleList, type OpsMode, type TrialBoardView } from './ui/trenchops';
 import * as Ar from './core/ops/crucible';
 import * as Fr from './core/ops/freighterEscort';
 import * as Su from './core/systems/covenantSurge';
@@ -39,7 +40,9 @@ import * as Dr from './core/systems/trenchDirective';
 import { newDirectiveUi, type DirectiveBoard, type DirectiveUi } from './ui/directive';
 import * as Vt from './core/systems/pressureVault';
 import { newVaultUi, type VaultUi, type VaultVisit } from './ui/vault';
-import { covMembers } from './core/covenant';
+import { allyRequests, assistsLeft, covMembers, inCovenant } from './core/covenant';
+import { covGifts, giftsReady } from './core/covgifts';
+import { slotAt } from './core/calendar';
 import { scanPct as sysScanPct } from './core/systems/bonuses';
 import type { SurgeView } from './ui/surgeui';
 import { laneList, newFreighterUi, probeFreighterArt, type FreighterTab } from './ui/freighter';
@@ -52,6 +55,7 @@ import { canRecruit, isRecruited, promoteCost, type ScanResult } from './core/he
 import { BUILDINGS } from './data/buildings';
 import * as P from './core/progress';
 import * as G from './core/veil';
+import { mergeGrants } from './core/grants';
 import { musicDebug, preloadMusic, setMusic, unlockAudio } from './platform/audio';
 import { playSonarPing, setSfx } from './platform/sfx';
 import { REVEAL_SWEEP_MS, bigPull, revealLength } from './ui/relay';
@@ -66,7 +70,8 @@ import { loadLiveOps, pendingMail } from './platform/liveops';
 import { browserStore, load, loadFailed, save } from './core/save';
 import { dayIndex, newGame, type GameState } from './core/state';
 import { advance } from './core/tick';
-import { SKU_BY_ID, type Grant, type StoreCategory } from './monetization/catalog';
+import { FREE_DAILY_SKU, SKU_BY_ID, type Grant, type StoreCategory } from './monetization/catalog';
+import { prestigeLevel } from './monetization/prestige';
 import type { Tap } from './core/expsim';
 import { StoreService } from './monetization/store';
 import type { Board } from './core/social';
@@ -90,7 +95,7 @@ import { battleOpen, closeBattle, watchable } from './ui/battlestate';
 import { installVeilArt } from './ui/veilfx';
 import { hullPct } from './core/breach';
 import { refreshBreach } from './ui/breach';
-import { unreadReports, type CombatReport } from './core/reports';
+import { type CombatReport } from './core/reports';
 import { drydockOverlay, medbayOverlay, repairCount } from './ui/fleet';
 import { resupplyAnim } from './ui/catchup';
 import { chapterAnim } from './ui/screens';
@@ -353,31 +358,69 @@ function lossTip(g: number): string {
   return 'Bring heroes of the class the stage card says counters the leaders, or level up your heroes.';
 }
 
+/**
+ * Open the reward pop-up (ui/sublevel.ts rewardModal): the claim has already landed, so the card only shows what
+ * came in. Several claims made in one go arrive folded into a single card.
+ */
+function celebrate(o: { title: string; grants: Grant[]; tag?: string; chest?: string; pts?: number; note?: string }) {
+  ui.modal = { kind: 'xreward', title: o.title, grants: mergeGrants(o.grants), tag: o.tag, chest: o.chest, pts: o.pts, note: o.note };
+}
+/** HUD counters to pulse on the next draw: the currencies the dismissed reward card paid into. */
+let hudPulse: string[] = [];
+function pulseFor(grants: Grant[]) {
+  const sel = new Set<string>();
+  for (const g of grants) {
+    if (g.type === 'crystals') sel.add('.cry-hr');
+    else if (g.type === 'stamina' || g.type === 'batteryCells' || g.type === 'batteryPacks') sel.add('.charge-hr');
+    else if (g.type === 'resources') for (const r of Object.keys(g.bag)) if ((g.bag as Record<string, number>)[r]) sel.add(`.hr.r-${r}`);
+  }
+  hudPulse = [...sel];
+}
+/** What a Supply Card pays on a daily claim (core/actions.ts claimCard), read off a scratch copy so it never drifts. */
+function cardDaily(before: GameState, t: 'basic' | 'elite'): Grant[] {
+  const probe = structuredClone(before), c0 = probe.crystals, ch0 = probe.charge, a0 = probe.acceleratorMinutes, al0 = probe.resources.orichalcum;
+  if (!A.claimCard(probe, t).ok) return [];
+  const out: Grant[] = [{ type: 'crystals', amount: probe.crystals - c0 }];
+  if (probe.charge > ch0) out.push({ type: 'stamina', amount: Math.round(probe.charge - ch0) });
+  if (probe.acceleratorMinutes > a0) out.push({ type: 'acceleratorMinutes', amount: probe.acceleratorMinutes - a0 });
+  if (probe.resources.orichalcum > al0) out.push({ type: 'resources', bag: { orichalcum: Math.round(probe.resources.orichalcum - al0) } });
+  return out;
+}
+const lidMs = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 120 : 300);
+
+/** The live event the Events tab was last opened on: a newly rotated event shows one badge until it is opened. */
+const EVENT_SEEN_KEY = 'ad.events.seen';
+let eventSeen = (() => { try { return localStorage.getItem(EVENT_SEEN_KEY) ?? ''; } catch { return ''; } })();
+const liveEventKey = () => { const sl = slotAt(state.now); return sl ? `${sl.kind}:${sl.startAt}` : ''; };
+function noteEventSeen() {
+  const k = liveEventKey();
+  if (ui.tab !== 'events' || !k || k === eventSeen) return;
+  eventSeen = k;
+  try { localStorage.setItem(EVENT_SEEN_KEY, k); } catch { /* private mode: kept for this visit */ }
+}
+
+/** Dock badges: only finished rewards waiting to be claimed (core/progress.ts badges). */
 function badgeCounts() {
-  const idleBuilder = state.queues.build.length < A.builderSlots(state);
-  const canBuildSomething = A.unlockedPlots(state).some((p) => (state.plots[p.id].building ?? p.fixed) && A.buildCheck(state, p.id).ok);
   const heroActions = Object.entries(state.heroes).filter(([id, h]) => (isRecruited(h) ? promoteCost(h!) != null && h!.signatures >= promoteCost(h!)! : canRecruit(state, id))).length;
-  const storeClaims = (A.canClaimCard(state, 'basic') ? 1 : 0) + (A.canClaimCard(state, 'elite') ? 1 : 0) + (state.purchases.some((p) => p.sku === 'vip_daily_free' && Math.floor(p.at / 86400000) === Math.floor(state.now / 86400000)) ? 0 : 1);
-  const nextStage = X.exp(state).stage + 1;
-  const sublevelReady = X.winChance(state, nextStage) >= 0.75 || X.salvage(state).minutes >= 120 || X.unclaimedMilestones(state) > 0;
-  const bountiesOpen = A.activeBounties(state).filter((b) => !state.bounties.done.includes(b.id)).length;
-  // Sonar Contacts live on the Trench map now; the Events dot counts claimable tiers, storm milestones and a live storm.
-  const pb = P.badges(state, { canBuildSomething, idleBuilder, heroActions, storeClaims, sublevelReady, crucibleLeft: A.crucibleAttemptsLeft(state), bountiesOpen: 0 });
-  pb.quests += Cu.milestonesReady(state) + (state.resupply ? 1 : 0);
-  const b = { ...pb, raids: state.pvp.incoming && !G.veiled(state) ? 1 : 0 };
-  b.quests += pendingMail(state).length;
-  b.events += Su.claimableCount(state) + (Su.phase(state) === 'live' ? 1 : 0);
-  b.map += unreadReports(state) + (bountiesOpen ? 1 : 0);
-  // A dot means "something to do here", not a tally: only the Quests dot counts claimable rewards.
-  const keys = state.silverKeys + state.goldKeys, freeBeacon = pb.heroes - heroActions - keys > 0;
-  b.heroes = heroActions + (keys > 0 || freeBeacon ? 1 : 0);
-  b.covenant = Math.min(1, b.covenant);
-  b.store = Math.min(1, b.store);
+  const freeDaily = prestigeLevel(state.prestigePoints) >= 1 && !state.purchases.some((p) => p.sku === FREE_DAILY_SKU && dayIndex(p.at) === dayIndex(state.now)) ? 1 : 0;
+  const shopClaims = (A.canClaimCard(state, 'basic') ? 1 : 0) + (A.canClaimCard(state, 'elite') ? 1 : 0) + freeDaily;
+  const inCov = inCovenant(state);
+  const covenantHelp = inCov && assistsLeft(state) > 0 ? Math.min(assistsLeft(state), allyRequests(state, A.totalPower(state)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length) : 0;
+  const crucibleOpen = (P.currentChapter(state)?.n ?? 99) >= OPENS.crucible;
+  const covenantClaims = giftsReady(state) + (crucibleOpen && Ar.payoutReady(state) ? 1 : 0);
+  const k = liveEventKey();
+  const b = P.badges(state, {
+    heroActions, shopClaims, covenantHelp, covenantClaims,
+    depthsMilestones: X.unclaimedMilestones(state),
+    contactsReady: state.intel.contacts.filter((c) => c.status === 'ready').length,
+    questExtras: Cu.milestonesReady(state) + pendingMail(state).length + (state.resupply ? 1 : 0),
+    eventExtras: Su.claimableCount(state),
+    eventNew: !!k && k !== eventSeen && ui.tab !== 'events',
+  });
   // During the tutorial the highlighted next step is the only prompt: no red dots competing with it.
-  if (!state.tutorial.done) for (const k of Object.keys(b) as (keyof typeof b)[]) b[k] = 0;
-  // A new commander (chapter 1, first 45 minutes) sees dots only where the chapter sends them: the Dominion,
-  // Quests, recruitable or promotable heroes and the Depths. The rest turn on once they have settled in.
-  else if (P.newCommander(state)) { b.heroes = heroActions; b.map = unreadReports(state) ? 1 : 0; b.covenant = 0; b.events = 0; b.store = 0; }
+  if (!state.tutorial.done) for (const key of Object.keys(b) as (keyof typeof b)[]) b[key] = 0;
+  // A new commander (chapter 1, first 45 minutes) sees dots only where the chapter sends them.
+  else if (P.newCommander(state)) { b.covenant = 0; b.events = 0; b.store = 0; }
   return b;
 }
 
@@ -484,6 +527,7 @@ function render() {
   noteStormSchedule();
   noteBuilds();
   sea.mod?.setScanBonus(sysScanPct(state));
+  noteEventSeen();
   const badges = badgeCounts();
   if (ui.tab === 'research') openEngineering();
   if (ui.tab === 'barracks') openFleet('drydock');
@@ -549,27 +593,28 @@ function render() {
   }
   const log = app.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
   if (scrollAfter) { app.querySelector(scrollAfter)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); scrollAfter = null; }
+  if (hudPulse.length && !ui.modal) { for (const el of app.querySelectorAll<HTMLElement>(hudPulse.join(','))) el.classList.add('hr-pulse'); hudPulse = []; }
   installVeilArt();
   updateSonar();
   if (ui.tab === 'map' && !sea.mod) void loadSea(); else sea.mod?.mountSeaMap(state, !!liveWorld);
   mountKillCam(state);
 }
 
-// ---- Dominion city zoom: pinch or wheel. The painting's size follows --cz (styles.css); 1 is the standard view. ----
-const CITY_ZOOM_MIN = 0.45, CITY_ZOOM_MAX = 1.6, CITY_ZOOM_KEY = 'ad.city.zoom';
-const CITY_ART_RATIO = 2816 / 1536;
-let cityZoom = (() => { try { const v = Number(localStorage.getItem(CITY_ZOOM_KEY)); return v >= CITY_ZOOM_MIN && v <= CITY_ZOOM_MAX ? v : 1; } catch { return 1; } })();
-/** The furthest the city may zoom out on this screen: the painting always covers the view, in both directions. */
-function cityZoomFloor(city: HTMLElement): number {
-  const base = Math.max(1.12 * city.clientHeight, 0.546 * city.clientWidth);
-  return Math.min(1, Math.max(CITY_ZOOM_MIN, city.clientWidth / (base * CITY_ART_RATIO), city.clientHeight / base));
-}
+// ---- Dominion city zoom: pinch or wheel. The painting's size follows --cz (styles.css); 1 fills the screen's height. ----
+// The dome sits in an apron of open seabed (ui/dome.ts cityGround), so the view may zoom well past the painting's
+// edges: at the far end the whole dome and the rim round it are on screen at once.
+const CITY_ZOOM_MIN = 0.4, CITY_ZOOM_MAX = 1.6, CITY_ZOOM_DEFAULT = 0.74, CITY_ZOOM_KEY = 'ad.city.zoom2';
+let cityZoom = (() => { try { const v = Number(localStorage.getItem(CITY_ZOOM_KEY)); return v >= CITY_ZOOM_MIN && v <= CITY_ZOOM_MAX ? v : CITY_ZOOM_DEFAULT; } catch { return CITY_ZOOM_DEFAULT; } })();
+/** The furthest the city may zoom out. The seabed apron covers the view at any zoom, so this is the same on every screen. */
+const cityZoomFloor = (_city: HTMLElement) => CITY_ZOOM_MIN;
 function applyCityZoom(city: HTMLElement) {
   // A draw while the page has no size (app in the background, mid-rotation) must not touch the zoom: 0 / 0 here
   // would leave it NaN for the rest of the visit, and the painting, sized from it, would collapse to nothing.
-  if (!Number.isFinite(cityZoom)) cityZoom = 1;
+  if (!Number.isFinite(cityZoom)) cityZoom = CITY_ZOOM_DEFAULT;
   if (city.clientWidth > 0 && city.clientHeight > 0) cityZoom = Math.min(CITY_ZOOM_MAX, Math.max(cityZoomFloor(city), cityZoom));
   city.style.setProperty('--cz', cityZoom.toFixed(4));
+  // Far out, the level plates shrink so they do not pile onto one another.
+  city.classList.toggle('far', cityZoom < 0.62);
 }
 /** Zoom the city so the point of the painting under (px, py) (view coordinates) stays under it. */
 function zoomCity(city: HTMLElement, z: number, px: number, py: number) {
@@ -603,6 +648,15 @@ app.addEventListener('touchmove', (ev) => {
   cityPinch = now; cityDragged = true;
 }, { passive: false });
 app.addEventListener('touchend', (ev) => { if (ev.touches.length < 2) cityPinch = null; }, { passive: true });
+
+// The building drawer: a short swipe down on its header puts it away (as do its close button and a tap on the city).
+let sheetSwipeY: number | null = null;
+app.addEventListener('touchstart', (ev) => { sheetSwipeY = (ev.target as HTMLElement).closest('.bsheet .bs-head, .bsheet .bs-grip') ? ev.touches[0].clientY : null; }, { passive: true });
+app.addEventListener('touchend', (ev) => {
+  if (sheetSwipeY == null) return;
+  const dy = ev.changedTouches[0].clientY - sheetSwipeY; sheetSwipeY = null;
+  if (dy > 36 && ui.sheet) { ui.sheet = false; render(); }
+}, { passive: true });
 
 // Mouse drag pans the city view (touch already pans it natively); a drag never counts as a tap on a building.
 let cityPan: { x: number; y: number; l: number; t: number; el: HTMLElement } | null = null;
@@ -1143,10 +1197,10 @@ async function handleClick(ev: MouseEvent) {
       // Lift the lid first so the player sees the crate open, then land the claim.
       if (!resupplyAnim.opening && document.querySelector('.rs-crate')) {
         resupplyAnim.opening = true; render();
-        await new Promise((res) => setTimeout(res, matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 750));
+        await new Promise((res) => setTimeout(res, lidMs()));
       }
       const r = await exec('resupplyclaim', v === 'veil'); resupplyAnim.opening = false; result(r, v === 'veil' ? 'Crate opened · Ghost Veil raised for 8 hours' : 'Crate opened · the 8-hour Ghost Veil is in your inventory'); if (r.ok) ui.modal = null; break; }
-    case 'milestoneclaim': result(await exec('milestoneclaim', v), '🏅 Milestone claimed'); break;
+    case 'milestoneclaim': { const m = Cu.MILESTONES.find((x) => x.id === v); const r = await exec('milestoneclaim', v); if (r.ok && m) celebrate({ tag: 'COMPLETE', title: m.name, grants: m.reward }); else result(r); break; }
     case 'hullaccel': result(await exec('hullaccel', v), '⏩ Refit sped up'); break;
     case 'repairall': { const before = Dd.repairAllMinutes(state); const r = await exec('repairall'); result(r, Dd.repairAllMinutes(state) ? `⏩ ${before - Dd.repairAllMinutes(state)} min of Hydro-Accelerators spent: more time remains` : '🛠 Everything in the Hull-Repair Bay is back in service'); break; }
     case 'fleetcls': if (ui.fleet) ui.fleet = { ...ui.fleet, cls: v as TroopClass }; break;
@@ -1203,26 +1257,26 @@ async function handleClick(ev: MouseEvent) {
       const g = Number(v), st = stageDef(g);
       const r = await exec('xfight', g, 'quick');
       if (!r.ok) { toast(r.reason ?? 'Not possible', true); break; }
-      if (r.won) { ui.modal = { kind: 'xreward', title: st.kind === 'normal' ? `${st.label} · Depth Secured` : 'Stratum Breached', grants: r.name === 'first' ? st.firstClear : [], note: r.name === 'first' ? '' : 'Already cleared: replays give no rewards.' }; if (r.name === 'first') xpUi().sel = null; }
+      if (r.won) { celebrate({ tag: 'COMPLETE', title: st.kind === 'normal' ? `${st.label} Secured` : 'Stratum Breached', grants: r.name === 'first' ? st.firstClear : [], note: r.name === 'first' ? '' : 'Already cleared: replays give no rewards.' }); if (r.name === 'first') xpUi().sel = null; }
       else toast(`Quick Battle lost at ${st.label}. Retries are free.`, true);
       break;
     }
     case 'xclaim': {
       const grants = X.salvageGrants(X.salvage(state).loot);
       const r = await exec('xclaim');
-      if (r.ok) ui.modal = { kind: 'xreward', title: 'Salvage claimed', grants };
+      if (r.ok) celebrate({ title: 'Salvage', grants, chest: 'crate_open' });
       break;
     }
     case 'xfast': {
       const grants = X.fastSalvageGrants(state);
       const r = await exec('xfast');
-      if (r.ok) ui.modal = { kind: 'xreward', title: 'Fast Salvage', grants, note: 'Two hours of salvage, recovered at once.' }; else toast(r.reason ?? 'Not possible', true);
+      if (r.ok) celebrate({ title: 'Fast Salvage', grants, chest: 'crate_open' }); else toast(r.reason ?? 'Not possible', true);
       break;
     }
     case 'xmile': {
       const g = Number(v), track = el.dataset.track === 'pass' ? 'pass' : 'free';
       const r = await exec('xmile', g, track);
-      if (r.ok) ui.modal = { kind: 'xreward', title: `Depth Milestone ${stageDef(g).label}`, grants: track === 'pass' ? milestone(g).pass : milestone(g).free }; else toast(r.reason ?? 'Not possible', true);
+      if (r.ok) celebrate({ tag: 'COMPLETE', title: `Depth ${stageDef(g).label}`, grants: track === 'pass' ? milestone(g).pass : milestone(g).free }); else toast(r.reason ?? 'Not possible', true);
       break;
     }
     case 'xskill': result(await exec('xskill', v), 'Sortie Skill trained'); break;
@@ -1270,7 +1324,7 @@ async function handleClick(ev: MouseEvent) {
     case 'ofrraid': await openAmbush(Number(v)); return;
     // ---- 5-Day Trench Directive ----
     case 'dirtab': drUi().tab = v as DirectiveUi['tab']; forgetPaneScroll(); if (v !== 'today') void loadDirectiveBoard(); break;
-    case 'dirpod': { const ph = Dr.phaseOf(Math.floor(state.now / 86_400_000)), g = Dr.podReward(ph, Number(v)); const r = await exec('dirpod', Number(v)); if (r.ok) ui.modal = { kind: 'xreward', title: 'Directive Supply Pod', grants: g }; else toast(r.reason ?? 'Not yet', true); break; }
+    case 'dirpod': { const ph = Dr.phaseOf(Math.floor(state.now / 86_400_000)), g = Dr.podReward(ph, Number(v)); const r = await exec('dirpod', Number(v)); if (r.ok) celebrate({ title: 'Directive Supply Pod', grants: g, chest: 'crate_open' }); else toast(r.reason ?? 'Not yet', true); break; }
     // ---- Dome Observation Vault ----
     case 'vaulttab': { const vu = vtUi(); vu.tab = v as VaultUi['tab']; vu.view = null; vu.pad = null; forgetPaneScroll(); if (v === 'visit') void loadVaultRoster(); break; }
     case 'vaultpad': { const vu = vtUi(), i = Number(v); vu.pad = vu.pad === i ? null : i; break; }
@@ -1333,8 +1387,8 @@ async function handleClick(ev: MouseEvent) {
       if (r.ok) toast(`Your ${sub === 'rally' ? 'Rally' : 'Sentinel'} Submarine is guarding ${r.name}`); else toast(r.reason ?? 'Not possible', true);
       break;
     }
-    case 'surgemilestone': { const k = v === 'c' ? 'c' : 'p', t0 = Number(el.dataset.i), g = Su.milestoneReward(k, t0); const r = await exec('surgemilestone', k, t0); if (r.ok) ui.modal = { kind: 'xreward', title: k === 'c' ? 'Covenant milestone' : 'Personal milestone', grants: g }; else toast(r.reason ?? 'Not yet', true); break; }
-    case 'surgeclaimall': { const probe = structuredClone(state); const g = Su.claimAll(probe); const r = await exec('surgeclaimall'); if (r.ok && g.ok) ui.modal = { kind: 'xreward', title: 'Milestones', grants: g.grants }; else toast(r.reason ?? 'Nothing to claim yet', true); break; }
+    case 'surgemilestone': { const k = v === 'c' ? 'c' : 'p', t0 = Number(el.dataset.i), g = Su.milestoneReward(k, t0); const r = await exec('surgemilestone', k, t0); if (r.ok) celebrate({ tag: 'COMPLETE', title: k === 'c' ? 'Covenant Milestone' : 'Storm Milestone', grants: g }); else toast(r.reason ?? 'Not yet', true); break; }
+    case 'surgeclaimall': { const probe = structuredClone(state); const g = Su.claimAll(probe); const r = await exec('surgeclaimall'); if (r.ok && g.ok) celebrate({ tag: 'COMPLETE', title: 'Storm Milestones', grants: g.grants }); else toast(r.reason ?? 'Nothing to claim yet', true); break; }
     case 'ofrrevenge': await openRevenge(v); return;
     case 'gocrucible': ui.modal = null; ui.tab = 'sublevel'; xpUi().mode = 'crucible'; void exec('ocruciblepay'); void loadCrucibleTargets(); forgetPaneScroll(); break;
     case 'ocrucibletab': opsUi().crucibleTab = v as 'battle'; break;
@@ -1348,7 +1402,7 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'ocruciblerefresh': { const r = await exec('ocruciblerefresh'); if (!r.ok) toast(r.reason ?? 'Recharging', true); else void loadCrucibleTargets(); break; }
     case 'ocruciblepass': result(await exec('ocruciblepass'), 'Crucible Sonar Pass: +1 challenge today'); break;
-    case 'ocrucibleshop': { const it = Ar.CRUCIBLE_SHOP.find((x) => x.id === v); const r = await exec('ocrucibleshop', v); if (r.ok && it) ui.modal = { kind: 'xreward', title: 'Crucible Exchange', grants: it.grants }; else result(r); break; }
+    case 'ocrucibleshop': { const it = Ar.CRUCIBLE_SHOP.find((x) => x.id === v); const r = await exec('ocrucibleshop', v); if (r.ok && it) celebrate({ title: 'Crucible Shop', grants: it.grants }); else result(r); break; }
     case 'ocruciblefight': await openCrucible(Number(v)); return;
     case 'odivestart': result(await exec('odive'), 'The dive begins'); break;
     case 'odivego': {
@@ -1366,18 +1420,18 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'odiveabandon': if (confirm('Abandon this dive? Relics and progress are lost; a new dive can start at once.')) result(await exec('odiveabandon'), 'Dive abandoned'); break;
-    case 'odiveshop': { const it = Dv.DIVE_SHOP.find((x) => x.id === v); const r = await exec('odiveshop', v); if (r.ok && it) ui.modal = { kind: 'xreward', title: 'Dive Armory', grants: it.grants }; else result(r); break; }
+    case 'odiveshop': { const it = Dv.DIVE_SHOP.find((x) => x.id === v); const r = await exec('odiveshop', v); if (r.ok && it) celebrate({ title: 'Dive Armory', grants: it.grants }); else result(r); break; }
     case 'osonar': {
       const i = Number(v), r = await exec('osonar', i);
       if (!r.ok) { toast(r.reason ?? 'Not possible', true); break; }
       opsUi().ping = i;
       const [cell] = (r.name ?? '').split(':');
       if (cell === 'mine') { shake(); toast('A mine! The blast cost an extra Sonar Charge', true); }
-      else if (cell === 'beacon') ui.modal = { kind: 'xreward', title: 'Master Beacon found', grants: So.BEACON_LOOT(So.sonar(state).depth), note: 'The next Sonar Depth is open.' };
+      else if (cell === 'beacon') celebrate({ tag: 'COMPLETE', title: 'Master Beacon Found', grants: So.BEACON_LOOT(So.sonar(state).depth) });
       else if (cell === 'cache') toast('A buried cache! Lift it with a Deep-Claw');
       break;
     }
-    case 'oclaw': { const i = Number(v), grants = So.cacheLoot(So.sonar(state).depth, i); const r = await exec('oclaw', i); if (r.ok) ui.modal = { kind: 'xreward', title: So.CACHE_NAMES[i % 4], grants }; else result(r); break; }
+    case 'oclaw': { const i = Number(v), grants = So.cacheLoot(So.sonar(state).depth, i); const r = await exec('oclaw', i); if (r.ok) celebrate({ title: So.CACHE_NAMES[i % 4], grants, chest: 'crate_open' }); else result(r); break; }
     case 'odescend': result(await exec('odescend'), `Descending to Sonar Depth ${So.sonar(state).depth + 1}`); break;
     case 'otrialfight': await openTrial(); return;
     case 'oblitz': { const r = await exec('oblitz'); if (r.ok) { toast(`Quick Blitz: ${fmtNum(Number(r.name))} damage filed`); void loadTrialBoard(); } else result(r); break; }
@@ -1443,18 +1497,23 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'claimallquests': case 'claimalldaily': case 'claimallmilestones': {
-      let n = 0;
-      if (act === 'claimallquests') { for (const m of pendingMail(state)) if ((await exec('claimmail', m.id)).ok) n++; const ch = P.currentChapter(state); for (const q of ch?.quests ?? []) { const [a, b] = P.questProgress(state, q); if (a >= b && !state.quests.claimed.includes(q.id) && (await exec('claimquest', q.id)).ok) n++; } }
-      else if (act === 'claimalldaily') { for (const q of DAILY_QUESTS) if (P.dailyProgress(state, q.id) >= q.count && !state.daily.claimed.includes(q.id) && (await exec('claimdaily', q.id)).ok) n++; }
-      else for (const m of Cu.MILESTONES) if (Cu.milestoneReady(state, m) && (await exec('milestoneclaim', m.id)).ok) n++;
-      if (n) toast(`${n} reward${n > 1 ? 's' : ''} claimed`);
+      // Every claim lands first; one card then shows the lot.
+      let n = 0, pts = 0; const got: Grant[] = [];
+      if (act === 'claimallquests') {
+        for (const m of pendingMail(state)) if ((await exec('claimmail', m.id)).ok) { n++; got.push(...m.grants); }
+        const ch = P.currentChapter(state);
+        for (const q of ch?.quests ?? []) { const [a, b] = P.questProgress(state, q); if (a >= b && !state.quests.claimed.includes(q.id) && (await exec('claimquest', q.id)).ok) { n++; got.push(...q.reward); } }
+      }
+      else if (act === 'claimalldaily') { for (const q of DAILY_QUESTS) if (P.dailyProgress(state, q.id) >= q.count && !state.daily.claimed.includes(q.id) && (await exec('claimdaily', q.id)).ok) { n++; pts += q.points; } }
+      else for (const m of Cu.MILESTONES) if (Cu.milestoneReady(state, m) && (await exec('milestoneclaim', m.id)).ok) { n++; got.push(...m.reward); }
+      if (n) celebrate({ tag: 'COMPLETE', title: `${n} Reward${n > 1 ? 's' : ''}`, grants: got, pts });
       break;
     }
     case 'eventclaimall': {
       const w = P.eventWindows(state).find((x) => x.def.id === v);
-      let n = 0;
-      if (w) for (let i = 0; i < w.def.tiers.length; i++) { const pts = state.events.points[w.key] ?? 0; if (w.active && pts >= w.def.tiers[i].points && !(state.events.claimed[w.key] ?? []).includes(i) && (await exec('eventclaim', v, i)).ok) n++; }
-      if (n) toast(`${n} event reward${n > 1 ? 's' : ''} claimed`);
+      let n = 0; const got: Grant[] = [];
+      if (w) for (let i = 0; i < w.def.tiers.length; i++) { const pts = state.events.points[w.key] ?? 0; if (w.active && pts >= w.def.tiers[i].points && !(state.events.claimed[w.key] ?? []).includes(i) && (await exec('eventclaim', v, i)).ok) { n++; got.push(...w.def.tiers[i].reward); } }
+      if (n && w) celebrate({ tag: 'EVENT COMPLETE', title: w.def.name, grants: got });
       break;
     }
     case 'questgo': {
@@ -1467,7 +1526,7 @@ async function handleClick(ev: MouseEvent) {
     case 'preview': ui.modal = { kind: 'preview' }; break;
     case 'settings': if (ui.net && gameServer) ui.net.userId = gameServer.userId; ui.modal = { kind: 'settings', canInstall: !!installPrompt }; break;
     case 'install': if (installPrompt) { void installPrompt.prompt(); installPrompt = null; ui.modal = null; } break;
-    case 'closemodal': if (ui.modal?.kind === 'intro' && sync) void exec('intro'); if (ui.modal?.kind === 'breachnotice') await exec('breachack'); ui.modal = null; break;
+    case 'closemodal': if (ui.modal?.kind === 'xreward') pulseFor(ui.modal.grants); if (ui.modal?.kind === 'intro' && sync) void exec('intro'); if (ui.modal?.kind === 'breachnotice') await exec('breachack'); ui.modal = null; break;
     case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_magmacore'; ui.sheet = true; centerCityOn = 'p_magmacore'; break;
     case 'openoffer': ui.modal = { kind: 'offer', id: v }; break;
     case 'odds': ui.modal = { kind: 'odds' }; break;
@@ -1490,8 +1549,8 @@ async function handleClick(ev: MouseEvent) {
     case 'intellocate': ui.modal = null; ui.tab = 'map'; ui.selectedTile = `intel:${v}`; withSea((M) => M.locateIntel(state, v)); break;
     case 'inteldispatch': { const r = await exec('inteldispatch', v, ...fleetArgs()); result(r, 'Dispatched: the fleet is on its way'); if (r.ok) ui.marchHeroes = []; break; }
     case 'intelclaim': {
-      const before = state.intel.level, r = await exec('intelclaim', v);
-      result(r, state.intel.level > before ? `📡 Sonar Contact reward claimed · Radar Array Lv. ${state.intel.level}! +1 Sonar Beacon` : '📡 Sonar Contact reward claimed');
+      const before = state.intel.level, grants = state.intel.contacts.find((c) => c.id === v)?.reward ?? [], r = await exec('intelclaim', v);
+      if (r.ok) { celebrate({ tag: 'COMPLETE', title: 'Sonar Contact', grants }); if (state.intel.level > before) toast(`Radar Array Lv. ${state.intel.level}! +1 Sonar Beacon`); } else result(r);
       break;
     }
     case 'intelrefresh': result(await exec('intelrefresh'), '📡 Fresh Sonar Contacts on the scope'); break;
@@ -1502,8 +1561,8 @@ async function handleClick(ev: MouseEvent) {
     case 'buy': if (SKU_BY_ID[v.startsWith('sku:') ? v.slice(4) : v]?.price.kind === 'free') purchased(await buy(v)); else ui.modal = { kind: 'confirmbuy', ref: v }; break;
     case 'buyoffer': if (performance.now() - offerPoppedAt < OFFER_TAP_GUARD_MS) break; ui.modal = { kind: 'confirmbuy', ref: v, offer: true }; break;
     case 'confirmbuy': { const c = ui.modal; if (c?.kind !== 'confirmbuy') break; const r = await buy(c.ref); if (purchased(r) && ui.modal === c) ui.modal = null; break; }
-    case 'claimcard': result(await exec('claimcard', v), 'Supply card claimed'); break;
-    case 'passclaim': result(await exec('passclaim', Number(v), el.dataset.track), 'Reward claimed'); break;
+    case 'claimcard': { const before = structuredClone(state); const r = await exec('claimcard', v); if (r.ok) celebrate({ title: 'Supply Card', grants: cardDaily(before, v === 'elite' ? 'elite' : 'basic'), chest: 'crate_open' }); else result(r); break; }
+    case 'passclaim': { const lv = PASS_TRACK[Number(v) - 1], track = el.dataset.track === 'premium' ? 'premium' : 'free'; const r = await exec('passclaim', Number(v), track); if (r.ok && lv) celebrate({ tag: 'COMPLETE', title: `Pass Level ${v}`, grants: lv[track] }); else result(r); break; }
     case 'equipskin': result(await exec('equipskin', v), 'Dome skin equipped'); break;
     case 'selhero': ui.selectedHero = v; ui.heroDetail = true; break;
     case 'recruit': {
@@ -1533,25 +1592,23 @@ async function handleClick(ev: MouseEvent) {
     case 'gearopen': ui.modal = { kind: 'gear', heroId: v, slot: el.dataset.slot as GearSlot }; break;
     case 'gear': { const r = await exec('gear', v, el.dataset.slot, Number(el.dataset.n || 1)); toast(r.ok ? `Enhanced ${r.name ?? ''}`.trim() : r.reason ?? 'Not enough Ore, Gas or Alloy', !r.ok); break; }
     case 'gearstar': { const r = await exec('gearstar', v, el.dataset.slot); toast(r.ok ? '★ Mastery star reforged' : r.reason ?? 'Not enough Pulse Filaments', !r.ok); break; }
-    case 'claimquest': if ((await exec('claimquest', v)).ok) toast('Quest reward claimed'); break;
+    case 'claimquest': { const q = P.currentChapter(state)?.quests.find((x) => x.id === v); if ((await exec('claimquest', v)).ok && q) celebrate({ tag: 'COMPLETE', title: 'Chapter Quest', grants: q.reward }); break; }
     case 'chapterchest': {
       // Lift the lid first so the player sees the chest open, then land the claim (which moves to the next chapter).
-      if (!chapterAnim.opening && document.querySelector('.cc-chest')) {
-        chapterAnim.opening = true; render();
-        await new Promise((res) => setTimeout(res, matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 750));
-      }
+      if (!chapterAnim.opening && document.querySelector('.cc-chest')) { chapterAnim.opening = true; render(); await new Promise((res) => setTimeout(res, lidMs())); }
       const done = P.currentChapter(state);
       const r = await exec('chapterchest'); chapterAnim.opening = false;
-      if (r.ok && done) { const nx = P.currentChapter(state); ui.modal = { kind: 'xreward', title: `Chapter ${done.n} complete`, grants: done.chest, note: nx ? `Chapter ${nx.n} is open: ${nx.title}.` : '' }; }
+      if (r.ok && done) celebrate({ tag: 'CHAPTER CLEAR', title: `Chapter ${done.n} Clear`, grants: done.chest, chest: 'chest_chapter_open' });
       else render();
       break;
     }
-    case 'claimmail': if ((await exec('claimmail', v)).ok) toast('Mail claimed'); break;
-    case 'claimdaily': result(await exec('claimdaily', v), 'Directive reward claimed'); break;
-    case 'dailymilestone': if ((await exec('dailymilestone', Number(v))).ok) toast('Activity chest opened'); break;
-    case 'claimlogin': { const kept = P.loginGraceUsed(state); if ((await exec('claimlogin')).ok) toast(kept ? `You missed a day, and your streak was kept: Day ${state.login.streak}` : `Login reward claimed: Day ${state.login.streak}`); break; }
-    case 'supply': if ((await exec('supply')).ok) toast('Supply drop opened'); break;
-    case 'eventclaim': if ((await exec('eventclaim', v, Number(el.dataset.i))).ok) toast('Event reward claimed'); break;
+    case 'claimmail': { const m = pendingMail(state).find((x) => x.id === v); if ((await exec('claimmail', v)).ok && m) celebrate({ title: 'Mail', grants: m.grants, chest: 'crate_open' }); break; }
+    case 'claimdaily': { const q = DAILY_QUESTS.find((x) => x.id === v); const r = await exec('claimdaily', v); if (r.ok && q) celebrate({ tag: 'COMPLETE', title: 'Daily Directive', grants: [], pts: q.points }); else result(r); break; }
+    case 'dailymilestone': { const m = DAILY_MILESTONES[Number(v)]; if ((await exec('dailymilestone', Number(v))).ok && m) celebrate({ title: 'Activity Chest', grants: m.reward, chest: `chest_${m.points}_open` }); break; }
+    case 'claimlogin': { const kept = P.loginGraceUsed(state), g = LOGIN_REWARDS[P.nextLoginDay(state)]; if ((await exec('claimlogin')).ok) { celebrate({ tag: `DAY ${state.login.streak}`, title: 'Login Streak', grants: g ?? [] }); if (kept) toast(`You missed a day, and your streak was kept: Day ${state.login.streak}`); } break; }
+    case 'supply': { const g = P.supplyChestContents(state); const r = await exec('supply'); if (r.ok) celebrate({ title: 'Supply Drop', grants: g, chest: 'crate_open' }); else toast('The next supply drop is still on its way', true); break; }
+    case 'covgift': { const g = covGifts(state).find((x) => x.id === v); const r = await exec('covgift', v); if (r.ok && g) celebrate({ title: g.name, grants: g.grants, chest: 'chest_50_open' }); else result(r); break; }
+    case 'eventclaim': { const w = P.eventWindows(state).find((x) => x.def.id === v), tier = w?.def.tiers[Number(el.dataset.i)]; if ((await exec('eventclaim', v, Number(el.dataset.i))).ok && w && tier) celebrate({ tag: 'EVENT COMPLETE', title: w.def.name, grants: tier.reward }); break; }
     case 'bounty': battle(await exec('bounty', v)); break;
     case 'expfight': await openExp(X.exp(state).stage + 1); return;
     case 'watchbattle': { const r = state.reports.find((x) => x.id === v); if (r) showBattle(r); return; }
@@ -1561,7 +1618,7 @@ async function handleClick(ev: MouseEvent) {
     case 'kcstep': kcStep(Number(v)); return;
     case 'kcauto': kcAuto(); return;
     case 'kcfold': kcFold(v); break;
-    case 'claimidle': if ((await exec('xclaim')).ok) toast('Salvage claimed'); break;
+    case 'claimidle': { const grants = X.salvageGrants(X.salvage(state).loot); if ((await exec('xclaim')).ok) celebrate({ title: 'Salvage', grants, chest: 'crate_open' }); break; }
     case 'crucible': battle(await exec('crucible', Number(v))); break;
     case 'board': ui.board = v as Board; void refreshBoard(); break;
     case 'seltile': ui.selectedTile = v || null; if (v) ui.mapPanel = null; break;

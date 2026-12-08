@@ -15,7 +15,7 @@ const UI = ['sq_scout', 'sq_striker', 'sq_sentinel', 'sq_rally', 'crate_closed',
   'cons_core_fuel_cell', 'cons_sortie_manual', 'cons_gear_blueprint', 'cons_teleport_exact', 'cons_teleport_random',
   'act_hunt', 'act_rally', 'act_assault', 'act_scout', 'act_raid', 'act_dredge', 'act_defend', 'act_help', 'act_repair', 'act_build',
   'act_research', 'icon_lock', 'icon_wait', 'icon_alert', 'icon_mail', 'act_store', 'act_depths', 'act_crucible', 'act_rescue', 'act_bastion', 'act_lure', 'act_pin', 'act_behemoth', 'icon_reports', 'icon_motd', 'icon_milestone', 'node_elite', 'node_vent', 'node_blackbox', 'node_boss',
-  'prem_gear_chest', 'prem_relic_pass', 'prem_deep_sea_pass', 'prem_supply_card', 'prem_supply_card_elite', 'prem_builder_drone', 'prem_vip'];
+  'prem_gear_chest', 'prem_relic_pass', 'prem_deep_sea_pass', 'prem_supply_card', 'prem_supply_card_elite', 'prem_builder_drone', 'prem_prestige'];
 const MAP = ['map_sub_hostile', 'map_sub_hostile_rally', 'map_sub_tether'];
 /** A webp with an alpha channel: RIFF/WEBP header, and either a VP8L (lossless) stream or a VP8X header with its alpha flag set. */
 const webpHasAlpha = (b: Buffer) => b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP'

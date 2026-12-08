@@ -15,7 +15,8 @@ export const offerTierId = (usd: number) => `ad_offer_${usd.toFixed(2).replace('
  * the retired words are never spelled out in source; `npm run store:ids` prints the exact ids the stores carry.
  */
 const LISTED_AS: Readonly<Record<string, string>> = Object.fromEntries(
-  ([['crystals_100', 'trzf_100'], ['crystals_1200', 'trzf_1200'], ['crystals_6500', 'trzf_6500'], ['crystals_14000', 'trzf_14000'], ['signatures_isolde', 'funeqf_vfbyqr']] as const)
+  ([['crystals_100', 'trzf_100'], ['crystals_1200', 'trzf_1200'], ['crystals_6500', 'trzf_6500'], ['crystals_14000', 'trzf_14000'], ['signatures_isolde', 'funeqf_vfbyqr'],
+    ['prestige_daily_pack', 'ivc_qnvyl_cnpx'], ['prestige_weekly_pack', 'ivc_jrrxyl_cnpx'], ['prestige_sovereign', 'ivc_fbirervta']] as const)
     .map(([sku, listed]) => [sku, rot13(listed)]),
 );
 const SKU_FOR_LISTED: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(LISTED_AS).map(([sku, id]) => [id, sku]));

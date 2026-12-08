@@ -3,7 +3,7 @@ import { newGame, PERMANENT, HOUR } from '../src/core/state';
 import { StoreService } from '../src/monetization/store';
 import { MockPaymentProvider } from '../src/monetization/payments';
 import { builderSlots, claimCard, startBuild } from '../src/core/actions';
-import { VIP_TIERS, vipLevel, vipPerks } from '../src/monetization/vip';
+import { PRESTIGE_TIERS, prestigeLevel, prestigePerks } from '../src/monetization/prestige';
 import { PRICE_LADDER, QUIET_TRIGGERS, maybeTrigger, ladderIndex } from '../src/monetization/offers';
 import { valuePct } from '../src/monetization/valuation';
 import { SKU_BY_ID } from '../src/monetization/catalog';
@@ -12,34 +12,34 @@ import { advance } from '../src/core/tick';
 
 const T0 = 1_700_000_000_000;
 
-describe('builder drone & VIP', () => {
-  it('permanent Builder Drone adds a slot, grants VIP points and is one-time', async () => {
+describe('builder drone & Prestige', () => {
+  it('permanent Builder Drone adds a slot, grants Prestige points and is one-time', async () => {
     const s = newGame(T0), shop = new StoreService();
     expect(SKU_BY_ID.builder_drone.price).toMatchObject({ usd: 4.99 });
     expect((await shop.purchase(s, 'builder_drone')).ok).toBe(true);
     expect(s.builderDroneUntil).toBe(PERMANENT);
     expect(builderSlots(s)).toBe(2);
-    expect(s.vipPoints).toBeGreaterThanOrEqual(499);
+    expect(s.prestigePoints).toBeGreaterThanOrEqual(499);
     expect(await shop.purchase(s, 'builder_drone')).toMatchObject({ ok: false, reason: 'limit_reached' });
   });
-  it('VIP has 12 tiers with monotonic perks, extra marches and auto-gather', () => {
-    expect(VIP_TIERS.at(-1)!.level).toBe(12);
-    for (let i = 1; i < VIP_TIERS.length; i++) {
-      expect(VIP_TIERS[i].pointsRequired).toBeGreaterThan(VIP_TIERS[i - 1].pointsRequired);
-      expect(VIP_TIERS[i].buildSpeedPct).toBeGreaterThanOrEqual(VIP_TIERS[i - 1].buildSpeedPct);
+  it('Prestige has 12 tiers with monotonic perks, extra marches and auto-gather', () => {
+    expect(PRESTIGE_TIERS.at(-1)!.level).toBe(12);
+    for (let i = 1; i < PRESTIGE_TIERS.length; i++) {
+      expect(PRESTIGE_TIERS[i].pointsRequired).toBeGreaterThan(PRESTIGE_TIERS[i - 1].pointsRequired);
+      expect(PRESTIGE_TIERS[i].buildSpeedPct).toBeGreaterThanOrEqual(PRESTIGE_TIERS[i - 1].buildSpeedPct);
     }
-    expect(VIP_TIERS[12].extraMarches).toBeGreaterThan(0);
-    expect(VIP_TIERS[5].autoGatherPerHour).toBeGreaterThan(0);
-    const s = newGame(T0); s.vipPoints = VIP_TIERS[5].pointsRequired;
-    expect(vipLevel(s.vipPoints)).toBe(5);
-    expect(vipPerks(s).autoGatherPerHour).toBeGreaterThan(0);
+    expect(PRESTIGE_TIERS[12].extraMarches).toBeGreaterThan(0);
+    expect(PRESTIGE_TIERS[5].autoGatherPerHour).toBeGreaterThan(0);
+    const s = newGame(T0); s.prestigePoints = PRESTIGE_TIERS[5].pointsRequired;
+    expect(prestigeLevel(s.prestigePoints)).toBe(5);
+    expect(prestigePerks(s).autoGatherPerHour).toBeGreaterThan(0);
   });
   it('declined payments grant nothing', async () => {
     const s = newGame(T0), shop = new StoreService(new MockPaymentProvider('decline'));
     const crystals = s.crystals;
     expect((await shop.purchase(s, 'crystals_small')).ok).toBe(false);
     expect(s.crystals).toBe(crystals);
-    expect(s.vipPoints).toBe(0);
+    expect(s.prestigePoints).toBe(0);
   });
 });
 

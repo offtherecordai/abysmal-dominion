@@ -9,7 +9,7 @@ import { TROOPS, TROOP_TIERS, squadSize, squadSpeed, type Squad, type TroopClass
 import { DOCTRINE_BY_ID, type DoctrineId } from '../data/covenant';
 import { reignPct } from './reign';
 import { heroBonus } from './heroes';
-import { vipPerks } from '../monetization/vip';
+import { prestigePerks } from '../monetization/prestige';
 import type { GameState } from './state';
 
 // ---------------- Pacing ----------------
@@ -91,14 +91,14 @@ export function buildingCost(id: BuildingId, toLevel: number) { return scaled(BU
 
 export function buildingTime(state: GameState, id: BuildingId, toLevel: number): number {
   const raw = magmaCoreSeconds(toLevel) * BUILDINGS[id].timeScale;
-  const speed = researchBonus(state, 'buildSpeed') + vipPerks(state).buildSpeedPct + reignPct(state, 'build');
+  const speed = researchBonus(state, 'buildSpeed') + prestigePerks(state).buildSpeedPct + reignPct(state, 'build');
   return Math.max(3, Math.round((raw / (1 + speed / 100)) * conservationMult(state)));
 }
 
 export function researchCost(id: string, toLevel: number) { return scaled(RESEARCH_BY_ID[id].baseCost, toLevel + 2); }
 export function researchTime(state: GameState, id: string, toLevel: number): number {
   const raw = RESEARCH_BY_ID[id].baseTime * Math.pow(1.7, toLevel - 1);
-  const speed = researchBonus(state, 'researchSpeed') + vipPerks(state).researchSpeedPct + (state.skins.equipped === 'magmacore_eclipse' ? 2 : 0) + reignPct(state, 'research');
+  const speed = researchBonus(state, 'researchSpeed') + prestigePerks(state).researchSpeedPct + (state.skins.equipped === 'magmacore_eclipse' ? 2 : 0) + reignPct(state, 'research');
   return Math.max(3, Math.round(raw / (1 + speed / 100)));
 }
 
@@ -130,7 +130,7 @@ export function healCost(s: GameState, n: number): FullResourceBag {
 }
 /** Resources below this per-type amount can never be raided. */
 export const vaultProtected = (s: GameState) => 4000 + level(s, 'vault') * 5000;
-/** Add casualties to the infirmary, respecting its capacity. Returns how many died. */
+/** Add casualties to the Medbay, respecting its capacity. Returns how many died. */
 export function addWounded(s: GameState, cls: TroopClass, n: number): number {
   const inBay = squadSize(s.wounded) + (s.queues.repair?.squad ? squadSize(s.queues.repair.squad) : 0);
   const room = Math.max(0, hospitalCap(s) - inBay);
@@ -195,7 +195,7 @@ export const integrityMult = (integrity: number) => (integrity >= 70 ? 1 : 0.35 
 // ---------------- Production ----------------
 export function productionPerHour(state: GameState): FullResourceBag {
   const out = emptyBag();
-  const mult = (1 + (researchBonus(state, 'production') + vipPerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state)) / 100) * integrityMult(state.thermal.integrity);
+  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state)) / 100) * integrityMult(state.thermal.integrity);
   const templeBonus = 1 + level(state, 'temple') * 0.03;
   const resMult = Object.fromEntries(RESOURCE_IDS.map((r) => [r, 1 + researchBonus(state, 'resProduction', r) / 100])) as Record<ResourceId, number>;
   for (const p of Object.values(state.plots)) {
@@ -206,7 +206,7 @@ export function productionPerHour(state: GameState): FullResourceBag {
   }
   const gatherMult = 1 + researchBonus(state, 'tileYield') / 100;
   for (const t of state.world.cells) if (t.owner === 'player') for (const r of RESOURCE_IDS) out[r] += (t.income[r] ?? 0) * gatherMult;
-  const gather = vipPerks(state).autoGatherPerHour;
+  const gather = prestigePerks(state).autoGatherPerHour;
   if (gather) { out.obsidian += gather * 0.35; out.ventgas += gather * 0.3; out.rations += gather * 0.3; out.orichalcum += gather * 0.05; }
   for (const cls of Object.keys(TROOPS) as TroopClass[]) out.rations -= TROOPS[cls].upkeep * (state.troops[cls] ?? 0);
   out.ventgas -= thermal(state).gasBurn;
@@ -266,8 +266,8 @@ export const HEAVY_CHARGE = 100; // Heavy Battery Pack
 export const REFILL_CHARGE = 100; // Instant Crystal Refill
 /** Crystal price of each Instant Refill in one UTC day: it climbs with every refill, and resets at midnight UTC. */
 export const REFILL_COSTS = [60, 90, 120, 180, 240, 300, 400, 500, 650, 800] as const;
-/** 120, plus any VIP stamina-cap perk. */
-export const chargeCap = (s: GameState) => CHARGE_BASE_CAP + vipPerks(s).staminaCapBonus;
+/** 120, plus any Prestige stamina-cap perk. */
+export const chargeCap = (s: GameState) => CHARGE_BASE_CAP + prestigePerks(s).staminaCapBonus;
 export const utcDay = (ms: number) => Math.floor(ms / 86_400_000);
 /** Refills used today, and what the next one costs (null when today's refills are used up). */
 export function refillInfo(s: GameState): { used: number; cost: number | null } {
@@ -282,7 +282,7 @@ export function chargeTimers(s: GameState, charge = s.charge): { next: number; f
   return { next: Math.ceil((1 - frac) * CHARGE_REGEN_SEC), full: Math.ceil((cap - charge) * CHARGE_REGEN_SEC) };
 }
 
-export const staminaCap = (s: GameState) => 120 + vipPerks(s).staminaCapBonus;
+export const staminaCap = (s: GameState) => 120 + prestigePerks(s).staminaCapBonus;
 
 // ---------------- Troops ----------------
 export function troopTier(state: GameState) {
@@ -299,7 +299,7 @@ export function trainCost(state: GameState, cls: TroopClass, count: number): Ful
   return out;
 }
 export function trainTime(state: GameState, cls: TroopClass, count: number): number {
-  const speed = researchBonus(state, 'trainSpeed') + vipPerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train');
+  const speed = researchBonus(state, 'trainSpeed') + prestigePerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train');
   return Math.max(2, Math.round(((TROOPS[cls].trainTime * troopTier(state).costMult * count) / (1 + speed / 100)) * conservationMult(state)));
 }
 export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;

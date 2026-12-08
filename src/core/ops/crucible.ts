@@ -145,6 +145,9 @@ export function payouts(s: GameState): Grant[] {
   return out;
 }
 
+/** A rank payout is waiting for the next visit to the Crucible. */
+export const payoutReady = (s: GameState) => { const o = ops(s).crucible; return (o.paidDay >= 0 && o.paidDay < dayIndex(s.now)) || (o.paidWeek >= 0 && o.paidWeek < weekOf(s.now)); };
+
 // ---------------- Exchange Shop ----------------
 const MYTHICS = HEROES.filter((h) => h.rarity === 'mythic').map((h) => h.id);
 export const CRUCIBLE_SHOP: { id: string; name: string; cost: number; limit: number; grants: Grant[] }[] = [

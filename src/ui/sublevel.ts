@@ -23,8 +23,9 @@ import { heroPower, isRecruited } from '../core/heroes';
 import type { GameState } from '../core/state';
 import type { Grant } from '../monetization/catalog';
 import { CLASS_COLOR, RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
-import { chips, rewardCells, tutClass } from './common';
-import { BPR, CRY, SRM, esc, resIcon, sprite } from './html';
+import { chips, tutClass } from './common';
+import { rewardIcons } from './compact';
+import { BPR, CRY, SRM, esc, resIcon, sprite, uiSprite } from './html';
 import type { UiState } from './types';
 import { crucibleScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScreen, type OpsMode, type OpsUi } from './trenchops';
 
@@ -218,7 +219,7 @@ function skillsPanel(s: GameState): string {
       <p><em>Ultimate · ${esc(sk.ult.name)}</em> ${esc(ULT_TEXT[sk.ult.kind](ultPct(sk.ult.kind, lvl, h.rarity)))}</p>
       <p><em>Trait · ${esc(sk.passive.name)}</em> ${esc(PASSIVE_TEXT[sk.passive.kind](passivePct(sk.passive.kind, lvl, h.rarity)))}</p></div>
       ${lvl >= EXP_SKILL_MAX ? '<span class="tag ok">MAX</span>' : `<button class="btn sm" data-act="xskill" data-v="${h.id}" ${e.manuals >= cost ? '' : 'disabled'}>Train · ${cost}</button>`}</div>`;
-  }).join('') || '<p class="meta">Recruit heroes with BioTags to train their Sortie Skills.</p>';
+  }).join('') || '<p class="meta">Unlock heroes with BioTags to train their Sortie Skills.</p>';
   const lvl = forgeLevel(e.stage);
   return `<section class="ex-card xk-card"><div class="row"><h3>Sortie Skills</h3><span class="meta"><b>${fmtNum(e.manuals)}</b> Sortie Manuals</span></div>
       <p class="meta">Separate from Trench Skills (world-map marches): these only work in the Sub-Level Push. The Ultimate fires when the energy bar fills, from dealing and taking damage (or when you tap it in Manual).</p>${rows}</section>
@@ -293,11 +294,19 @@ export function squadModal(s: GameState, draft: string[], pick: number | null, g
     <p class="sub">${sub}</p>
     <div class="xq-lines"><div class="xq-line"><small>Frontline</small><div>${slot(0)}${slot(1)}</div></div><div class="xq-line"><small>Backline</small><div>${slot(2)}${slot(3)}${slot(4)}</div></div></div>
     <div class="row xq-pow"><span>Squad power <b>${fmtNum(power)}</b></span>${target === 'exp' ? `<span class="meta">${st.label} recommends ${fmtNum(X.recommended(s, g, draft))}</span>` : ''}</div>
-    <div class="xq-roster">${list || '<p class="meta">Recruit heroes with BioTags first.</p>'}</div>
+    <div class="xq-roster">${list || '<p class="meta">Unlock heroes with BioTags first.</p>'}</div>
     <div class="xc-acts"><button class="btn ghost" data-act="xqauto">Auto-fill</button><button class="btn ghost" data-act="xqclear">Clear</button><button class="btn glow" data-act="xqsave">Save squad</button></div></div>`;
 }
 
-/** Reward pop-up after a claim, a Fast Salvage or a forge. */
-export function rewardModal(title: string, grants: Grant[], note = ''): string {
-  return `<div class="xw"><i class="xw-burst" aria-hidden="true"></i><h2>${esc(title)}</h2>${grants.length ? rewardCells(grants) : '<p class="meta">Nothing yet.</p>'}${note ? `<p class="meta">${esc(note)}</p>` : ''}<button class="btn big mt glow" data-act="closemodal">Collect</button></div>`;
+/**
+ * The reward pop-up. A chest opening shows the open chest on a glow burst and its rewards as large icons; a finished
+ * quest, directive, milestone or event tier shows a short tag and title over the same icons. No sentences: the one
+ * button (or a tap anywhere) dismisses it. `note` shows only when there is nothing to hand over.
+ */
+export function rewardModal(title: string, grants: Grant[], note = '', tag = '', chest = '', pts = 0): string {
+  const icons = grants.length || pts ? rewardIcons(grants, pts) : '';
+  const head = chest ? `<span class="cel-chest"><img src="${uiSprite(chest)}" alt="" draggable="false"></span>${tag ? `<span class="cel-tag">${esc(tag)}</span>` : ''}`
+    : `${tag ? `<span class="cel-tag">${esc(tag)}</span>` : ''}<h2>${esc(title)}</h2>`;
+  return `<div class="cel${chest ? ' is-chest' : ''}" data-act="closemodal" role="button" aria-label="${esc(title)}"><i class="cel-burst" aria-hidden="true"></i><i class="cel-rays" aria-hidden="true"></i>${head}
+    ${icons || `<p class="meta">${esc(note || 'Nothing yet.')}</p>`}<button class="btn big glow cel-claim" data-act="closemodal">${icons ? 'CLAIM' : 'OK'}</button></div>`;
 }

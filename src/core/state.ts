@@ -187,7 +187,7 @@ export interface GameState {
   materials: Partial<Record<MaterialId, number>>;
   /** Ghost Veil consumables in the inventory, by duration tier (core/veil.ts). */
   veils: Record<VeilTier, number>;
-  vipPoints: number;
+  prestigePoints: number;
   thermal: { integrity: number; gasOut: boolean };
   /** Thermal Breach: the burn after a lost defense, and the forced teleport when the hull reaches 0. */
   breach: BreachState;
@@ -281,7 +281,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
       rory: { id: 'rory', stars: 1, step: 0, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} },
     },
     silverKeys: 1, goldKeys: 0, universalSignatures: 0, blankTags: { rare: 0, epic: 0, mythic: 0 }, skillManuals: 0, relicEssence: 0, combatManuals: 20, armory: [], pity: { silverEpic: 0, goldMythic: 0 },
-    acceleratorMinutes: 30, materials: {}, veils: { '2h': 0, '8h': 1, '24h': 0, '3d': 0, '7d': 0, '30d': 0 }, vipPoints: 0,
+    acceleratorMinutes: 30, materials: {}, veils: { '2h': 0, '8h': 1, '24h': 0, '3d': 0, '7d': 0, '30d': 0 }, prestigePoints: 0,
     thermal: { integrity: 100, gasOut: false }, breach: newBreach(),
     stats: zeroStats(),
     daily: { day: dayIndex(now), base: zeroStats(), claimed: [], milestonesClaimed: [] },

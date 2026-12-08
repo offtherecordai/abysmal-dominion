@@ -32,16 +32,25 @@ const ART_BOX: Record<string, [number, number, number, number, number?]> = {
   p_mirror: [2290, 850, 2640, 1250],
 };
 /**
- * Floor pads for the open plots the painting has no structure for: one per clear floor tile between the walkways and
- * painted structures, spaced so each sprite has room around it. Ordered by unlock tier.
+ * Pads for the open plots the painting has no structure for. The first stands on the dome floor; the rest stand out
+ * on the open seabed round the dome (the apron the city view pans over: see APRON), well clear of the Magma Core and
+ * of one another, so the base spreads outward as it grows. Coordinates are image pixels and may lie outside the
+ * painting. Ordered by unlock tier.
  */
 const PAD_AT: Record<string, [number, number]> = {
-  o4: [1010, 945], // T1 · floor between the chimney block and the command platform
-  o5: [1930, 850], o6: [860, 1380], // T2 · east road beside the dome engine · floor south-west of the platform
-  o7: [2080, 1330], o8: [520, 1430], // T3 · south floor below the east works · south-west floor
-  o9: [2130, 1010], // T4 · among the east works
-  o10: [2650, 640], // T5 · east floor under the windows
+  o4: [1010, 945], // T1 · dome floor between the chimney block and the command platform
+  o5: [3060, 1010], o6: [-250, 1090], // T2 · east rim · west rim
+  o7: [2470, 1830], o8: [400, 1850], // T3 · south-east rim · south-west rim
+  o9: [1430, 1900], // T4 · south rim, below the vortex gate
+  o10: [3180, 470], // T5 · north-east rim
 };
+/** Open seabed round the painting, as fractions of its width (left, right) and height (top, bottom): room to pan and to build. */
+export const APRON = { x: 0.24, top: 0.22, bottom: 0.4 } as const;
+/** Seabed dressing on the apron: [sprite, x, y, width] in image pixels. Scenery only: nothing here can be tapped. */
+const RIM_DECOR: [string, number, number, number][] = [
+  ['map/ore_vein', -420, 420, 300], ['map/kelp_grove', -480, 1560, 340], ['map/gas_vent', 3250, 1500, 300],
+  ['map/kelp_grove', 2950, -150, 300], ['map/ore_vein', 1960, 1900, 280], ['map/gas_vent', 780, 1960, 260], ['map_ruin', -120, -170, 300],
+];
 
 /** Inline style that crops the painting to a plot's structure, for the building sheet's thumbnail. */
 export function artThumb(plotId: string): string | null {
@@ -128,6 +137,15 @@ export function domeScene(s: GameState, o: SceneOpts): string {
     ${html}
     ${o.preview ? `<div class="tier-badge">Tier ${o.tier.tier} · ${esc(o.tier.name)}</div>` : ''}
   </div>`;
+}
+
+/**
+ * The city view's ground: the dome painting set in a wide apron of open seabed, so the view can zoom far out and pan
+ * past every edge with terrain still under it. The apron's size follows the painting's (styles.css .city-ground).
+ */
+export function cityGround(scene: string): string {
+  const decor = RIM_DECOR.map(([k, x, y, w]) => `<img class="rim-decor" src="${sprite(k)}" alt="" draggable="false" loading="lazy" decoding="async" style="left:${pct(x, ART.w)};top:${pct(y, ART.h)};width:${pct(w, ART.w)}">`).join('');
+  return `<div class="city-ground" style="--ax:${APRON.x};--at:${APRON.top};--ab:${APRON.bottom}"><div class="rim" aria-hidden="true"><i class="rim-glass"></i>${decor}</div>${scene}</div>`;
 }
 
 export const ALL_TIERS = DOME_TIERS;

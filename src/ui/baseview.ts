@@ -7,7 +7,7 @@ import * as E from '../core/economy';
 import { fmtCompact, fmtNum, fmtTime } from '../core/format';
 import * as P from '../core/progress';
 import { type GameState } from '../core/state';
-import { artThumb, buildingArt, buildingIcon, domeScene } from './dome';
+import { artThumb, buildingArt, buildingIcon, cityGround, domeScene } from './dome';
 import { costHtml, esc, sprite } from './html';
 import { queueBox, tutClass } from './common';
 import type { UiState } from './types';
@@ -33,8 +33,8 @@ function buildingSheet(s: GameState, ui: UiState): string {
   if (!b) {
     const choices = A.openPlotChoices(s);
     head = `<div class="bs-ico pad">＋</div><div class="bs-title"><h3>Open plot</h3><span class="meta">Choose a structure for this plot</span></div>`;
-    body = `<div class="bs-choices">${choices.map((c) => { const chk = A.buildCheck(s, pl.id, c); return `<div class="bs-choice">${buildingArt(c) ? `<img class="bs-art" src="${buildingArt(c)}" alt="" draggable="false">` : ''}<b>${esc(BUILDINGS[c].name)}</b><small class="bs-why">${esc(BUILDINGS[c].description.split(/(?<=\.)\s/)[0])}</small><small class="bs-time">⏱ ${fmtTime(E.buildingTime(s, c, 1))}</small>${costHtml(s, E.buildingCost(c, 1))}
-      <button class="btn sm" data-act="buildnew" data-v="${pl.id}" data-b="${c}" ${chk.ok || chk.short ? '' : 'disabled'}>Build</button></div>`; }).join('')}</div>`;
+    body = `<div class="bs-choices">${choices.map((c) => { const chk = A.buildCheck(s, pl.id, c); return `<div class="bs-choice">${buildingArt(c) ? `<img class="bs-art" src="${buildingArt(c)}" alt="" draggable="false">` : ''}<span class="bs-cinfo"><b>${esc(BUILDINGS[c].name)}</b><small class="bs-time">⏱ ${fmtTime(E.buildingTime(s, c, 1))}</small>${costHtml(s, E.buildingCost(c, 1))}</span>
+      <button class="btn sm" data-act="buildnew" data-v="${pl.id}" data-b="${c}" title="${esc(BUILDINGS[c].description.split(/(?<=\.)\s/)[0])}" ${chk.ok || chk.short ? '' : 'disabled'}>Build</button></div>`; }).join('')}</div>`;
   } else {
     const d = BUILDINGS[b], next = st.level + 1, chk = A.buildCheck(s, pl.id);
     const stats: string[] = [];
@@ -52,8 +52,9 @@ function buildingSheet(s: GameState, ui: UiState): string {
     const pv = b === 'magmacore' ? A.tierPreview(s) : null;
     const art = buildingArt(b), thumb = artThumb(pl.id);
     head = `${art ? `<img class="bs-ico sprite" src="${art}" alt="" draggable="false">` : thumb ? `<span class="bs-ico art" style="${thumb}" aria-hidden="true"></span>` : ''}<div class="bs-title"><h3>${esc(d.name)}</h3><span class="meta">Level ${st.level} / ${d.maxLevel}${busy ? ` · upgrading <b data-until="${busy.endAt}">${fmtTime((busy.endAt - s.now) / 1000)}</b>` : ''}</span></div>`;
-    body = `<p class="bs-desc">${esc(d.description)}</p>
-      ${stats.length ? `<div class="bs-stats">${stats.join('')}</div>` : ''}
+    // A compact drawer: numbers and buttons only. The description sits behind the [?] in the header.
+    head += `<button class="i-btn bs-what" data-act="tip" data-v="${esc(d.description)}" aria-label="What it does" title="${esc(d.description)}">?</button>`;
+    body = `${stats.length ? `<div class="bs-stats">${stats.join('')}</div>` : ''}
       ${busy ? `<div class="bs-busy">${queueBox(s, busy, `🔨 ${st.level ? `Upgrading to Lv ${busy.amount}` : 'Under construction'}`)}</div>` : next <= d.maxLevel ? `<div class="bs-cost">${costHtml(s, E.buildingCost(b, next))}</div>` : ''}
       <div class="bs-acts">
         ${busy ? '' : canUp ? `<button class="btn upg${tutClass(ui, s, `build-${pl.id}`)}" data-act="build" data-v="${pl.id}" ${chk.ok || chk.short || chk.reason === 'All builders busy' ? '' : 'disabled'}>${st.level ? `▲ Upgrade · Lv ${next}` : 'Construct'}</button>` : '<span class="meta">Max level</span>'}
@@ -63,7 +64,7 @@ function buildingSheet(s: GameState, ui: UiState): string {
       ${next <= d.maxLevel && !chk.ok && !busy ? `<div class="reason">${esc(chk.reason)}</div>` : ''}`;
   }
   return `<div class="sheet-scrim" data-act="closesheet" aria-hidden="true"></div>
-    <section class="bsheet${enter}" aria-label="Building"><header class="bs-head">${head}${close}</header><div class="bs-body" data-keep="sheet">${body}</div></section>`;
+    <section class="bsheet${enter}" aria-label="Building"><i class="bs-grip" aria-hidden="true"></i><header class="bs-head">${head}${close}</header><div class="bs-body" data-keep="sheet">${body}</div></section>`;
 }
 
 export function baseView(s: GameState, ui: UiState, badges: Record<string, number> = {}): string {
@@ -76,10 +77,12 @@ export function baseView(s: GameState, ui: UiState, badges: Record<string, numbe
   // (Barracks and Archive open from their buildings), clear of the structures along the right edge.
   const side = ([['store', '🛒', 'Store'], ['sublevel', '🧭', 'Depths'], ['raids', '🗡', 'Raids']] as const)
     .map(([tab, ico, label]) => `<button class="city-btn${!s.tutorial.done && P.TUTORIAL[s.tutorial.step]?.tab === tab ? ' tut-target' : ''}" data-act="tab" data-v="${tab}" title="${label}${badges[tab] ? ` · ${badges[tab]} new` : ''}"><span aria-hidden="true">${ico}</span><small>${label}</small>${badges[tab] ? '<i class="pip" aria-hidden="true"></i>' : ''}</button>`).join('');
+  const dropReady = P.supplyChestReady(s);
+  const drop = s.tutorial.done ? `<button class="city-drop${dropReady ? ' ready' : ''}" data-act="supply" title="Free supply drop" aria-label="Free supply drop${dropReady ? ': ready' : ''}"><img src="${sprite('ui/crate_closed')}" alt="" draggable="false">${dropReady ? '<i class="dot">1</i>' : `<b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b>`}</button>` : '';
   return `<div class="city-screen">
     <div class="city-blur" style="background-image:url('${sprite('dome_interior.jpg')}')" aria-hidden="true"></div>
-    <div class="city" data-keep="city">${scene}</div>
-    <nav class="city-hud tl" aria-label="Shortcuts">${side}</nav>
+    <div class="city" data-keep="city">${cityGround(scene)}</div>
+    <nav class="city-hud tl" aria-label="Shortcuts">${side}</nav>${drop}
     ${buildingSheet(s, ui)}
   </div>`;
 }

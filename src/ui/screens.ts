@@ -61,7 +61,7 @@ export function questTabDots(s: GameState): Record<QuestTab, boolean> {
   const ch = P.currentChapter(s), dp = P.dailyPoints(s);
   return {
     chapter: !!ch && (ch.quests.some((q) => !s.quests.claimed.includes(q.id) && P.questProgress(s, q)[0] >= P.questProgress(s, q)[1]) || P.chapterChestReady(s)) || pendingMail(s).length > 0 || !!s.resupply,
-    daily: DAILY_QUESTS.some((q) => P.dailyProgress(s, q.id) >= q.count && !s.daily.claimed.includes(q.id)) || DAILY_MILESTONES.some((m, i) => dp >= m.points && !s.daily.milestonesClaimed.includes(i)) || P.loginClaimable(s) || P.supplyChestReady(s),
+    daily: DAILY_QUESTS.some((q) => P.dailyProgress(s, q.id) >= q.count && !s.daily.claimed.includes(q.id)) || DAILY_MILESTONES.some((m, i) => dp >= m.points && !s.daily.milestonesClaimed.includes(i)) || P.loginClaimable(s),
     milestones: Cu.MILESTONES.some((m) => Cu.milestoneReady(s, m)),
   };
 }
@@ -100,8 +100,7 @@ function dailyTab(s: GameState): { body: string; ready: number } {
   const login = `<div class="login-strip">${LOGIN_REWARDS.map((g, i) => { const got = canLogin ? i < nd : i < s.login.streak, today = canLogin && i === nd;
       return `<span class="ld${got ? ' got' : ''}${today ? ' today' : ''}"><small>Day ${i + 1}</small>${rIcons(g, 1)}${got ? '<i class="ld-ok" aria-label="Claimed">✓</i>' : ''}</span>`; }).join('')}
     <button class="btn sm${canLogin ? ' glow' : ''} cr-btn" data-act="claimlogin" ${canLogin ? '' : 'disabled'}>${canLogin ? 'CLAIM' : '✓'}</button></div><p class="meta login-note">${P.loginGraceUsed(s) ? 'You missed a day: your streak is kept.' : 'Miss a day and your streak is kept, once a week.'}</p>`;
-  const supply = `<div class="crow supply ${P.supplyChestReady(s) ? 'ready' : 'open'}">${rIcons(P.supplyChestContents(s), 5)}<span class="grow"></span>${P.supplyChestReady(s) ? '<button class="btn sm glow cr-btn" data-act="supply">CLAIM</button>' : `<span class="cr-n sup-t">⏳ <b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b></span>`}</div>`;
-  return { body: `${track}<div class="crows">${rows.map((r) => r.html).join('')}</div>${login}${supply}`, ready: rows.filter((r) => r.st === 'ready').length };
+  return { body: `${track}<div class="crows">${rows.map((r) => r.html).join('')}</div>${login}`, ready: rows.filter((r) => r.st === 'ready').length };
 }
 
 const MS_BADGE: Record<Cu.MilestoneGroup, string> = { stratum: 'sublevel', dome: 'magmacore', covenant: 'covenant' };
@@ -145,7 +144,7 @@ export function eventSlots(t: number): { slot: CalSlot; active: boolean }[] {
 }
 /** Which pills carry a dot: claimable points tiers, a live storm defense with milestones ready, the battle. */
 export function eventDots(s: GameState): Record<string, boolean> {
-  const out: Record<string, boolean> = { citadel: citadelStatus(s).phase === 'battle', storm: Su.phase(s) === 'live' || Su.claimableCount(s) > 0 };
+  const out: Record<string, boolean> = { citadel: false, storm: Su.claimableCount(s) > 0 };
   for (const w of P.eventWindows(s)) { const pts = s.events.points[w.key] ?? 0, cl = s.events.claimed[w.key] ?? []; out[w.def.id] = w.active && w.def.tiers.some((t, i) => pts >= t.points && !cl.includes(i)); }
   return out;
 }
@@ -316,7 +315,7 @@ export function covenantView(s: GameState, ui: UiState): string {
     if (C.inCovenant(s)) return covenantScreen(s, ui, `<div class="cp-inline">${rankingsTab(s, ui)}</div>`, `<div class="cp-inline">${crucibleTab(s)}</div>`);
     const t = ui.covNetTab === 'rankings' || ui.covNetTab === 'crucible' ? ui.covNetTab : 'mine';
     const body = t === 'rankings' ? rankingsTab(s, ui) : t === 'crucible' ? crucibleTab(s) : `<div class="cp-inline">${joinScreen(s, ui)}</div>`;
-    return tabPane('Covenant', subTabs('cvntab', t, [['mine', 'My Covenant'], ['rankings', 'Rankings'], ['crucible', 'Crucible', Ar.attemptsLeft(s) > 0]]), body, {});
+    return tabPane('Covenant', subTabs('cvntab', t, [['mine', 'My Covenant'], ['rankings', 'Rankings'], ['crucible', 'Crucible', Ar.payoutReady(s)]]), body, {});
   }
   const t: CovNetTab = ui.covNetTab ?? 'mine';
   const net = ui.net, mine = net.covenants?.mine;
@@ -325,7 +324,7 @@ export function covenantView(s: GameState, ui: UiState): string {
   else if (t === 'rankings') body = rankingsTab(s, ui);
   else if (t === 'crucible') body = crucibleTab(s);
   else { body = myCovenantTab(s, ui); if (mine) footer = `<button class="btn glow" data-act="gosys" data-v="surge">BENTHIC SURGE</button><button class="btn ghost" data-act="netcovleave">LEAVE</button>`; }
-  return tabPane('Covenant', subTabs('cvntab', t, [['mine', 'My Covenant'], ['chat', 'Chat'], ['rankings', 'Rankings'], ['crucible', 'Crucible', Ar.attemptsLeft(s) > 0]]), body, { footer, fill: t === 'chat', cls: footer ? 'two-btn' : '' });
+  return tabPane('Covenant', subTabs('cvntab', t, [['mine', 'My Covenant'], ['chat', 'Chat'], ['rankings', 'Rankings'], ['crucible', 'Crucible', Ar.payoutReady(s)]]), body, { footer, fill: t === 'chat', cls: footer ? 'two-btn' : '' });
 }
 
 /** Server mode: your Covenant's header and roster, or the open list to join and the found form. */
@@ -364,7 +363,7 @@ export function raidsView(s: GameState, ui: UiState): string {
     <dt>Home defense fleet</dt><dd>${fmtNum(squadSize(s.troops))} · ⚔ ${fmtNum(A.homePower(s))}</dd>
     <dt>Habitat wall bonus</dt><dd>+${(E.level(s, 'dome') * 1.5).toFixed(1)}% DEF</dd>
     <dt>Vault-protected</dt><dd>${fmtNum(E.vaultProtected(s))} of each resource</dd>
-    <dt>Infirmary</dt><dd>${squadSize(s.wounded)}/${E.hospitalCap(s)}</dd></dl>
+    <dt>Medbay</dt><dd>${squadSize(s.wounded)}/${E.hospitalCap(s)}</dd></dl>
     <p class="meta mt">${prot ? `Scouting or attacking another Commander shatters your ${newcomer ? 'Newcomer ' : ''}Ghost Veil and starts a ${G.VEIL_COOLDOWN_MIN}-minute cooldown. Monster hunts, Stranded Pods and Covenant Hunts do not.` : `Losing a defense raises a ${G.EMERGENCY_VEIL_MIN}-minute Emergency Ghost Veil. Raiders take 25% of unprotected resources.`}</p>
     <div class="row-flex mt"><button class="btn sm" data-act="veil">${veilIcon()} Ghost Veil · ${G.veilsOwned(s)} in inventory</button><button class="btn sm ghost" data-act="gotostore" data-v="veils">Packs</button></div></div>`;
   const list = targets.map((t) => {

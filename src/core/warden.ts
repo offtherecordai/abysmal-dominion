@@ -292,7 +292,7 @@ function bullyRaid(s: GameState, b: WardenDome, v: WardenDome, at: number) {
     r.won = held;
     hullAfterBattle(s, 'sentinel', held, start, casualties(start, rep.defenderEnd), `intercept at ${v.name}`);
     if (held) { wardenReward(s); log(s, `Your Guard Fleet intercepted ${b.name} [${b.tag}] at [${v.tag}] ${v.name} and drove it off. The dome is untouched.`); return; }
-    log(s, `Your Guard Fleet at [${v.tag}] ${v.name} was broken by ${b.name} [${b.tag}]. The survivors are coming home.`);
+    log(s, `Your Guard Fleet at [${v.tag}] ${v.name} was broken by ${b.name} [${b.tag}]. What is left of it is coming home.`);
     sendHome(s, g);
   }
   // The raid lands: a bully raid by the rules above, so it counts toward the predator flag and pays the bully little.

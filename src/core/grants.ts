@@ -55,7 +55,7 @@ export function applyGrant(state: GameState, g: Grant) {
     case 'relicEssence': state.relicEssence += g.amount; break;
     case 'fuelCells': addFuelCells(state, g.amount); break;
     case 'troops': for (const c of TROOP_CLASSES) state.troops[c] = (state.troops[c] ?? 0) + (g.squad[c] ?? 0); break;
-    case 'vipPoints': state.vipPoints += g.amount; break;
+    case 'prestigePoints': state.prestigePoints += g.amount; break;
     case 'builderDrone':
       if (g.days === 'permanent') state.builderDroneUntil = PERMANENT;
       else if (state.builderDroneUntil !== PERMANENT) state.builderDroneUntil = Math.max(state.builderDroneUntil, state.now) + g.days * 86_400_000;
@@ -84,3 +84,20 @@ export function applyGrant(state: GameState, g: Grant) {
 }
 
 export const applyGrants = (state: GameState, gs: Grant[]) => { for (const g of gs) applyGrant(state, g); };
+
+/** Types that are a plain count: two of them add up to one. */
+const COUNTED = new Set(['crystals', 'batteryPacks', 'batteryCells', 'acceleratorMinutes', 'silverKeys', 'goldKeys', 'stamina', 'skillManuals', 'combatManuals', 'fuelCells', 'relicEssence', 'prestigePoints', 'expManuals', 'blueprints', 'pearls']);
+/** Fold a list of grants (several claims at once) into one entry per item, for a single reward pop-up. */
+export function mergeGrants(list: Grant[]): Grant[] {
+  const out: Grant[] = [], at = new Map<string, number>();
+  for (const g of list) {
+    const key = g.type === 'resources' ? 'resources' : COUNTED.has(g.type) ? g.type
+      : g.type === 'bioSignatures' ? `sig:${g.heroId}` : g.type === 'blankTags' || g.type === 'tagDraw' ? `${g.type}:${g.rarity}` : g.type === 'material' ? `mat:${g.id}` : '';
+    const i = key ? at.get(key) : undefined;
+    if (i == null) { if (key) at.set(key, out.length); out.push(structuredClone(g)); continue; }
+    const have = out[i];
+    if (have.type === 'resources' && g.type === 'resources') { for (const [r, n] of Object.entries(g.bag)) (have.bag as Record<string, number>)[r] = ((have.bag as Record<string, number>)[r] ?? 0) + (n ?? 0); }
+    else if ('amount' in have && 'amount' in g) have.amount += g.amount;
+  }
+  return out;
+}

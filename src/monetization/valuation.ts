@@ -45,7 +45,7 @@ export function grantValue(g: Grant): number {
     case 'monthlyCard': return g.tier === 'elite' ? g.days * (300 + 120 + 60 + 48) : g.days * (100 + 60 + 15);
     case 'seasonPass': return CRYSTAL_VALUE.seasonPass;
     case 'skin': return CRYSTAL_VALUE.skin;
-    case 'vipPoints': return 0;
+    case 'prestigePoints': return 0;
     case 'veil': return (VEILS[g.tier]?.value ?? 0) * g.amount;
     case 'teleport': return (g.kind === 'exact' ? 1500 : 200) * g.amount;
     case 'shield': return VEILS[tierForHours(g.hours)].value;

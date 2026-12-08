@@ -336,7 +336,7 @@ function setBeam(on: boolean, at?: { x: number; y: number }) {
     ring.style.cssText = `left:${beam.x}px;top:${beam.y}px;width:${SCAN_RADIUS * 2}px;height:${SCAN_RADIUS * 2}px`;
     world.appendChild(ring); window.setTimeout(() => ring.remove(), 1400);
   }
-  lastKey = ''; updateExplored(); chargeShown = ''; updateCharge(vp);
+  lastKey = ''; updateCharted(); chargeShown = ''; updateCharge(vp);
 }
 const scanZoneHtml = () => `<div class="sea-scan-zone" style="left:${beam.x.toFixed(0)}px;top:${beam.y.toFixed(0)}px;width:${SCAN_RADIUS * 2}px;height:${SCAN_RADIUS * 2}px" aria-hidden="true"></div>`;
 
@@ -536,7 +536,7 @@ function discover(o: Obj) {
   if (!o.known && !o.intel) {
     o.known = true; o.el.classList.add('known');
     const f = fog; if (f && !f.bits[o.cell]) { f.bits[o.cell] = 1; charted(1); } // log the contact's coordinates
-    updateExplored();
+    updateCharted();
   }
 }
 
@@ -614,7 +614,7 @@ function drawRadar(vp: HTMLElement, t: number) {
 
 function charted(fresh: number) {
   if (!fresh || !fog) return;
-  fog.dirty = true; saveFogSoon(); updateExplored();
+  fog.dirty = true; saveFogSoon(); updateCharted();
 }
 
 /** A hostile fleet this close to its target (map units) drops its nameplate: the target's own plate reads there. */
@@ -671,8 +671,8 @@ function declutter(vp: HTMLElement) {
   }
 }
 
-function updateExplored() {
-  const vp = viewport(), el = vp?.querySelector('.sea-explored'); if (!el || !fog) return;
+function updateCharted() {
+  const vp = viewport(), el = vp?.querySelector('.sea-charted'); if (!el || !fog) return;
   const targets = objs.filter((o) => o.target && !o.intel), found = targets.filter((o) => o.known).length;
   el.innerHTML = `Sonar Log <b>${found}/${targets.length}</b>`;
   vp!.querySelector('.sea-hint')?.classList.toggle('gone', beam.used && found >= 3);
@@ -1682,7 +1682,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     <i class="sea-reticle" aria-hidden="true"></i>
     <div class="rl-slot">${radarHtml()}</div>
     <div class="sea-hud top">
-      <button class="sea-radar hud-panel" data-act="radar" title="Open the Sonar Radar: Sonar Contacts, refreshed every 6 hours"><canvas width="168" height="168" aria-hidden="true"></canvas><div class="sea-explored"></div>${o.intelAlerts ? `<span class="rd-badge">${o.intelAlerts}</span>` : ''}</button>
+      <button class="sea-radar hud-panel" data-act="radar" title="Open the Sonar Radar: Sonar Contacts, refreshed every 6 hours"><canvas width="168" height="168" aria-hidden="true"></canvas><div class="sea-charted"></div>${o.intelAlerts ? `<span class="rd-badge">${o.intelAlerts}</span>` : ''}</button>
       <div class="sea-meter hud-panel${beam.on ? ' on' : ''}" title="Searchlight Charge: +1 every 5 minutes. Scan ${SCAN_COST}, SWEEP ${SWEEP_COST}.">
         <span class="sl-top"><span>Searchlight</span><span class="sl-num"></span></span><span class="sl-bar"><i></i></span><small class="sl-sub"></small></div>
       <button class="sea-plus hud-panel" data-act="batteryprompt" title="Recharge the Searchlight: battery items, Crystal Refill or supply packs">
@@ -1728,7 +1728,7 @@ export function mountSeaMap(s: GameState, soft = false) {
   if (!soft) { buildBase(); lastKey = ''; syncRadar(vp); }
   refreshSeaMap(s);
   chargeShown = '';
-  updateExplored(); updateCharge(vp);
+  updateCharted(); updateCharge(vp);
   if (!frame) frame = requestAnimationFrame(animate);
 }
 

@@ -9,7 +9,7 @@ import { fmtNum, fmtTime } from '../core/format';
 import type { GameState, QueueItem } from '../core/state';
 import { inCovenant } from '../core/covenant';
 import { TUTORIAL } from '../core/progress';
-import { vipPerks } from '../monetization/vip';
+import { prestigePerks } from '../monetization/prestige';
 import { CLASS_COLOR, TROOP_ART, subSvg } from './art';
 import { CRY, HYD, costHtml, esc, sprite, uiSprite } from './html';
 import * as Dd from '../core/drydock';
@@ -70,7 +70,7 @@ export function drydockOverlay(s: GameState, fl: FleetUi, trainCount: Record<str
   const q = s.queues.train;
   const cls = fl.cls, t = TROOPS[cls], locked = lvl < t.unlock;
   const n = Math.max(1, Math.min(max, Math.floor(trainCount[cls] ?? 20)));
-  const speed = E.researchBonus(s, 'trainSpeed'), vip = vipPerks(s).trainSpeedPct, doc = E.covenantBonus(s, 'drydock');
+  const speed = E.researchBonus(s, 'trainSpeed'), prestige = prestigePerks(s).trainSpeedPct, doc = E.covenantBonus(s, 'drydock');
   const mult = tier.costMult;
   const tabs = TROOP_CLASSES.map((c) => {
     const d = TROOPS[c], lk = lvl < d.unlock;
@@ -78,7 +78,7 @@ export function drydockOverlay(s: GameState, fl: FleetUi, trainCount: Record<str
       <img class="fl-tab-art" src="${sprite(TROOP_ART[c])}" alt="" draggable="false"><b>${esc(d.name)}</b><small>${lk ? `🔒 Lv ${d.unlock}` : `${fmtNum(s.troops[c])} ready`}</small></button>`;
   }).join('');
   const qLabel = q ? `${q.amount}× ${TROOPS[q.target as TroopClass]?.name ?? 'troops'}` : '';
-  const notes = [speed ? `Trench Engineering −${Math.round((1 - 1 / (1 + speed / 100)) * 100)}%` : 'Trench Engineering: research Torpedo Lathes to cut this', vip ? `VIP +${vip}%` : '', doc ? `Rapid Drydock +${doc}%` : ''].filter(Boolean).join(' · ');
+  const notes = [speed ? `Trench Engineering −${Math.round((1 - 1 / (1 + speed / 100)) * 100)}%` : 'Trench Engineering: research Torpedo Lathes to cut this', prestige ? `Prestige +${prestige}%` : '', doc ? `Rapid Drydock +${doc}%` : ''].filter(Boolean).join(' · ');
   const strong = t.strongVs ? `Strong vs <b style="color:${CLASS_COLOR[t.strongVs]}">${esc(TROOPS[t.strongVs].short)}</b>` : `+${Math.round((t.siege ?? 0) * 100)}% damage vs <b>Leviathans, Krakens and fortified positions</b>`;
   const busy = !!q;
   return `<div class="fl fl-dock" role="dialog" aria-label="Submarine Drydock">

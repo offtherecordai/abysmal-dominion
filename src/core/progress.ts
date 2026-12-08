@@ -4,7 +4,7 @@ import type { BuildingId } from '../data/buildings';
 import { HEROES } from '../data/heroes';
 import type { Grant } from '../monetization/catalog';
 import { maybeTrigger } from '../monetization/offers';
-import { vipPerks } from '../monetization/vip';
+import { prestigePerks } from '../monetization/prestige';
 import { level, magmaCoreLevel } from './economy';
 import { applyGrants } from './grants';
 import { DAY, HOUR, STAT_KEYS, dayIndex, log, type GameState } from './state';
@@ -120,7 +120,7 @@ export function claimLogin(s: GameState): Grant[] | null {
   if (loginGraceUsed(s)) { s.login.graceDay = dayIndex(s.now); log(s, 'You missed a day: your login streak was kept.'); }
   s.login.streak = idx + 1; s.login.lastClaimDay = dayIndex(s.now);
   const g = LOGIN_REWARDS[idx];
-  applyGrants(s, g); s.vipPoints += 25;
+  applyGrants(s, g); s.prestigePoints += 25;
   return g;
 }
 
@@ -142,8 +142,8 @@ export function claimBeaconFree(s: GameState): boolean {
   s.chests.beaconDay = dayIndex(s.now); s.silverKeys += 1 + Math.floor(level(s, 'relicbeacon') / 5);
   return true;
 }
-export function vipChestGrants(s: GameState): Grant[] {
-  const v = vipPerks(s);
+export function prestigeChestGrants(s: GameState): Grant[] {
+  const v = prestigePerks(s);
   return [{ type: 'crystals', amount: v.dailyChestCrystals }, { type: 'stamina', amount: 10 + v.level * 5 }, { type: 'acceleratorMinutes', amount: 10 * v.level }];
 }
 
@@ -168,24 +168,48 @@ export function advanceTutorial(s: GameState): boolean {
 }
 
 // ---------------- Red-dot badges ----------------
-export function badges(s: GameState, extra: { canBuildSomething: boolean; idleBuilder: boolean; heroActions: number; storeClaims: number; sublevelReady: boolean; crucibleLeft: number; bountiesOpen: number }) {
+/**
+ * A dock badge means "a finished reward is waiting here to be claimed", never "there is something you could do"
+ * or "you have something unspent". The counts the core cannot see (other modules) come in through `x`.
+ */
+export interface BadgeInputs {
+  /** Heroes with enough BioTags to recruit or raise a star. */
+  heroActions: number;
+  /** Depth Milestones reached and not yet claimed. */
+  depthsMilestones: number;
+  /** Sonar Contacts whose fleet is home with a reward to collect. */
+  contactsReady: number;
+  /** Open help requests from Covenant members that you can still answer today. */
+  covenantHelp: number;
+  /** Covenant Gifts ready to open, plus a Crucible rank payout waiting. */
+  covenantClaims: number;
+  /** Free claims in the Shop: the daily Supply Card payouts and the free daily pack. */
+  shopClaims: number;
+  /** Other claimable Quests-screen rewards: catch-up Milestones, mail and the Re-Supply Crate. */
+  questExtras: number;
+  /** Event rewards outside the points tiers (storm milestones). */
+  eventExtras: number;
+  /** A newly rotated event is live and the Events tab has not been opened since. */
+  eventNew: boolean;
+}
+export function badges(s: GameState, x: BadgeInputs) {
   const ch = currentChapter(s);
   const quests = (ch?.quests.filter((q) => !s.quests.claimed.includes(q.id) && questDone(s, q)).length ?? 0)
     + (chapterChestReady(s) ? 1 : 0)
     + DAILY_QUESTS.filter((q) => !s.daily.claimed.includes(q.id) && dailyProgress(s, q.id) >= q.count).length
     + DAILY_MILESTONES.filter((m, i) => dailyPoints(s) >= m.points && !s.daily.milestonesClaimed.includes(i)).length
-    + (loginClaimable(s) ? 1 : 0) + (supplyChestReady(s) ? 1 : 0);
-  const events = eventWindows(s).reduce((a, w) => a + w.def.tiers.filter((t, i) => (s.events.points[w.key] ?? 0) >= t.points && !(s.events.claimed[w.key] ?? []).includes(i)).length, 0) + extra.bountiesOpen;
+    + (loginClaimable(s) ? 1 : 0) + x.questExtras;
+  const events = eventWindows(s).reduce((a, w) => a + (w.active ? w.def.tiers.filter((t, i) => (s.events.points[w.key] ?? 0) >= t.points && !(s.events.claimed[w.key] ?? []).includes(i)).length : 0), 0)
+    + x.eventExtras + (x.eventNew ? 1 : 0);
   return {
-    base: extra.idleBuilder && extra.canBuildSomething ? 1 : 0,
+    base: supplyChestReady(s) ? 1 : 0,
     quests, events,
-    sublevel: extra.sublevelReady ? 1 : 0,
-    heroes: extra.heroActions + s.silverKeys + s.goldKeys + (beaconFreeReady(s) ? 1 : 0),
-    covenant: extra.crucibleLeft,
-    store: extra.storeClaims,
-    barracks: !s.queues.train ? 1 : 0,
-    research: 0,
-    map: 0,
+    sublevel: x.depthsMilestones,
+    heroes: x.heroActions,
+    covenant: x.covenantHelp + x.covenantClaims,
+    store: x.shopClaims,
+    map: x.contactsReady,
+    barracks: 0, research: 0, raids: 0,
   };
 }
 /** Chapter 1 and the first 45 minutes: the dock only points where the chapter does. */

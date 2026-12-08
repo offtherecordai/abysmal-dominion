@@ -28,7 +28,7 @@ describe('i18n', () => {
 describe('live-ops config', () => {
   it('clamps tunables and strips dangerous mail grants', () => {
     const cfg = validate({ version: 2, offers: { valueTargets: [50, 0, 5], popupDailyCap: 99, popupCooldownMin: 1 },
-      mail: [{ id: 'm1', title: 'Gift', until: '2099-01-01T00:00:00Z', grants: [{ type: 'crystals', amount: 10 }, { type: 'heroUnlock', heroId: 'korrath' }, { type: 'vipPoints', amount: 9e9 }] }] });
+      mail: [{ id: 'm1', title: 'Gift', until: '2099-01-01T00:00:00Z', grants: [{ type: 'crystals', amount: 10 }, { type: 'heroUnlock', heroId: 'korrath' }, { type: 'prestigePoints', amount: 9e9 }] }] });
     expect(cfg.offers!.valueTargets).toEqual([12, 1, 5]);
     expect(cfg.offers!.popupDailyCap).toBe(6);
     expect(cfg.offers!.popupCooldownMin).toBe(10);

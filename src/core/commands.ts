@@ -32,6 +32,7 @@ import type { Tap } from './expsim';
 import * as I from './intel';
 import { convertBlanks, enhanceGear, equipGear, isRecruited, levelUp, masterGear, promote, recruitHero, relayScan, skillUp, unequipGear, type ScanResult } from './heroes';
 import * as C from './covenant';
+import { claimGift } from './covgifts';
 import * as Te from './territory';
 import * as Sn from './sonar';
 import * as Dd from './drydock';
@@ -280,6 +281,7 @@ export const COMMANDS: Record<string, Handler> = {
   qmbuy: (s, a) => res(Te.qmBuy(s, str(a, 0))),
   assistall: (s) => { const r = C.assistAll(s, A.totalPower(s)); return r.ok ? ok(`${r.helped}:${Math.round((r.shavedMs ?? 0) / 1000)}`) : no(r.reason); },
   donate: (s, a) => res(C.donate(s, str(a, 0), str(a, 1))),
+  covgift: (s, a) => res(claimGift(s, str(a, 0))),
   rallyjoin: (s, a) => res(C.joinRally(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
   rallycancel: (s, a) => res(C.cancelRally(s, str(a, 0))),
   searchlight: (s, a) => res(A.useSearchlight(s, oneOf(a, 0, ['scan', 'sweep'] as const))),

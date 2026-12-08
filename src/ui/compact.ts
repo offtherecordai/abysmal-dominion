@@ -6,7 +6,8 @@
 import { GEAR_DEFS } from '../data/heroes';
 import { MATERIALS } from '../data/materials';
 import { RESOURCE_IDS, RESOURCES } from '../data/resources';
-import { fmtNum, fmtTime } from '../core/format';
+import { fmtCompact, fmtNum, fmtTime } from '../core/format';
+import { heroPortrait } from './art';
 import type { Grant } from '../monetization/catalog';
 import { grantLabel, grantText, grantTier } from './common';
 import { esc, haTime, resIcon } from './html';
@@ -14,7 +15,7 @@ import { esc, haTime, resIcon } from './html';
 /** The amount printed in a tile's corner: "150", "1h", "x1", "+5", "7d". */
 function qty(g: Grant): string {
   switch (g.type) {
-    case 'crystals': case 'pearls': case 'expManuals': case 'blueprints': case 'vipPoints': return fmtNum(g.amount);
+    case 'crystals': case 'pearls': case 'expManuals': case 'blueprints': case 'prestigePoints': return fmtNum(g.amount);
     case 'material': return fmtNum(g.amount);
     case 'acceleratorMinutes': return haTime(g.amount).replace(' ', '');
     case 'troops': return fmtNum(Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0));
@@ -53,6 +54,22 @@ export function rIcons(gs: Grant[], max = 4): string {
   const shown = extra ? out.slice(0, max - 1) : out.slice(0, max);
   const names = gs.map(grantText).join(' + ');
   return `<span class="t36s">${shown.join('')}${extra ? `<span class="t36 t-more" data-act="tip" data-v="${esc(names)}" title="${esc(names)}"><b>+${extra}</b></span>` : ''}</span>`;
+}
+
+/**
+ * Large reward icons for the reward pop-up: the icon and a bold amount, nothing to read. A resource bag splits
+ * into one icon per resource; a hero shows the portrait. `pts` adds an activity-points square.
+ */
+export function rewardIcons(gs: Grant[], pts = 0): string {
+  const out: { icon: string; amount: string; tier: string; name: string }[] = [];
+  for (const g of gs) {
+    if (g.type === 'resources') { for (const r of RESOURCE_IDS) if (g.bag[r]) out.push({ icon: resIcon(r), amount: fmtCompact(g.bag[r]!), tier: 'common', name: `${fmtNum(g.bag[r]!)} ${RESOURCES[r].name}` }); }
+    else if (g.type === 'heroUnlock') out.push({ icon: heroPortrait(g.heroId, 't64-hero'), amount: '', tier: 'legendary', name: grantText(g) });
+    else if (g.type === 'material') out.push({ icon: iconOf(g), amount: fmtCompact(g.amount), tier: grantTier(g), name: `${fmtNum(g.amount)} ${MATERIALS[g.id].name}` });
+    else out.push({ icon: iconOf(g), amount: qty(g), tier: grantTier(g), name: grantText(g) });
+  }
+  if (pts > 0) out.unshift({ icon: '', amount: `+${pts}`, tier: 'pts', name: `+${pts} activity points` });
+  return `<div class="cel-grid n${Math.min(out.length, 9)}">${out.map((o, i) => `<span class="t36 t64 t-${o.tier}" style="--d:${Math.min(i, 8) * 40}ms" title="${esc(o.name)}" role="img" aria-label="${esc(o.name)}">${o.icon ? `<span class="t36-i">${o.icon}</span>` : ''}${o.amount ? `<b${o.tier === 'pts' ? ' class="pts"' : ''}>${esc(o.amount)}</b>` : ''}</span>`).join('')}</div>`;
 }
 
 /** The small round [i] button: opens the rules sheet for `key` (screens.ts infoModal). */

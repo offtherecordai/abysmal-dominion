@@ -7,7 +7,7 @@ import { RESEARCH_BY_ID } from '../data/research';
 import { TROOPS, TROOP_CLASSES, emptySquad, fullSquad, squadCargo, squadSize, type Squad, type TroopClass } from '../data/troops';
 import { HERO_BY_ID } from '../data/heroes';
 import { maybeTrigger } from '../monetization/offers';
-import { armyMods, processHelps, vipLogin } from './actions';
+import { armyMods, processHelps, prestigeLogin } from './actions';
 import { fileReport, type ReportKind } from './reports';
 import { challengersDuring, clearSlot, cutDredge, occupantAt, refreshGather, settleGather, NODE_NAME, nodeById, type PocketOccupant, type ResourceNode } from './gather';
 import { defeatSpawn, refreshMonsters } from './spawns';
@@ -70,7 +70,7 @@ export function advance(state: GameState, now: number): number {
   tickTerritory(state);
   const stormEvents = tickStorm(state) ? 1 : 0;
   rolloverDaily(state);
-  vipLogin(state);
+  prestigeLogin(state);
   surgeLog(state);
   rivalRaid(state);
   // A Ghost Veil that ran out is logged once (and counts as an event, so the HUD and the map redraw).
@@ -164,17 +164,17 @@ function completeRepair(state: GameState) {
 
 /** A hunting fleet this many times stronger than its Leviathan loses no hulls outright. */
 export const EASY_HUNT_RATIO = 2;
-/** Survivors of a fleet that fought alongside allies, plus who was damaged (to the Medbay) and who sank. */
+/** What is left of a fleet that fought alongside allies, plus who was damaged (to the Medbay) and who sank. */
 function casualtiesFor(state: GameState, m: March, ratio: number, woundShare: number): { damaged: Squad; lost: Squad } {
   const damaged = emptySquad(), lost = emptySquad();
   for (const c of TROOP_CLASSES) {
     const before = m.squad[c] ?? 0;
-    const survivors = Math.round(before * ratio);
-    const down = before - survivors;
+    const afloat = Math.round(before * ratio);
+    const down = before - afloat;
     const toBay = Math.floor(down * woundShare);
     const sunk = addWounded(state, c, toBay);
     damaged[c] = toBay - sunk; lost[c] = down - damaged[c];
-    m.squad[c] = survivors;
+    m.squad[c] = afloat;
   }
   return { damaged, lost };
 }
@@ -253,19 +253,19 @@ function resolveMarch(state: GameState, m: March) {
   const army = fullSquad(m.squad);
   if (rallied) for (const k of TROOP_CLASSES) army[k] += Math.round(m.squad[k] * 0.8 * m.allies!);
   const rep = simulateBattle(state, army, mods, tile.garrison, { tier: tile.garrisonTier, attackPct: citadel ? 20 : 0, defensePct: citadel ? 20 : 0, hpPct: 0, fortified: true });
-  // Your own share of the survivors (the rally's losses are spread evenly).
-  const survivors = { ...rep.attackerEnd };
-  if (rallied) for (const c of TROOP_CLASSES) survivors[c] = Math.min(m.squad[c], Math.round(m.squad[c] * (army[c] ? rep.attackerEnd[c] / army[c] : 0)));
+  // Your own share of the afloat (the rally's losses are spread evenly).
+  const afloat = { ...rep.attackerEnd };
+  if (rallied) for (const c of TROOP_CLASSES) afloat[c] = Math.min(m.squad[c], Math.round(m.squad[c] * (army[c] ? rep.attackerEnd[c] / army[c] : 0)));
   const damaged = emptySquad(), lost = emptySquad();
   for (const c of TROOP_CLASSES) {
-    const down = m.squad[c] - survivors[c], toBay = Math.floor(down * 0.5), sunk = addWounded(state, c, toBay);
+    const down = m.squad[c] - afloat[c], toBay = Math.floor(down * 0.5), sunk = addWounded(state, c, toBay);
     damaged[c] = toBay - sunk; lost[c] = down - damaged[c];
   }
   award(state, 'kill', squadSize(tile.garrison) - squadSize(rep.defenderEnd));
   if (rep.winner === 'attacker') {
     tile.owner = 'player';
     const garrison = emptySquad();
-    for (const c of TROOP_CLASSES) { garrison[c] = Math.floor(survivors[c] / 3); survivors[c] -= garrison[c]; }
+    for (const c of TROOP_CLASSES) { garrison[c] = Math.floor(afloat[c] / 3); afloat[c] -= garrison[c]; }
     tile.garrison = garrison; tile.garrisonTier = mods.tier;
     state.stats.cellsCaptured++; award(state, 'capture', 1); passXp(state, 30 * Math.max(1, tile.level));
     if (citadel) occupyCitadel(state, tile, m.squad, m.allies ?? 0);
@@ -279,7 +279,7 @@ function resolveMarch(state: GameState, m: March) {
   hullAfterBattle(state, rallied ? 'rally' : 'striker', rep.winner === 'attacker', m.squad, squadSize(damaged) + squadSize(lost), tile.name);
   fileReport(state, 'assault', `${citadel ? BATTLE_NAME : 'Assault'}: ${tile.name}`, rep, { damaged, lost, allies: rallied ? m.allies : undefined,
     scene: { mode: 'siege', name: tile.name, level: tile.level, tile: tile.kind, outpost: tile.kind !== 'rival' && tile.kind !== 'citadel' } });
-  m.squad = survivors;
+  m.squad = afloat;
 }
 
 /** A Sonar Radar dispatch arrived: rescue and salvage just succeed; hunts fight, and Kraken rallies fight with the members who answered. */
@@ -357,7 +357,7 @@ function resolveDredge(state: GameState, m: March, mods: ReturnType<typeof armyM
     return;
   }
   clearSlot(state, n, o.slot);
-  // The survivors take over the pocket: what they can carry, dredged in proportionally less time.
+  // The afloat take over the pocket: what they can carry, dredged in proportionally less time.
   const g = m.gather!, cap = Math.floor(squadCargo(m.squad));
   if (cap < g.amount && m.holdUntil) { const k = cap / Math.max(1, g.amount); m.holdUntil = m.arriveAt + Math.max(5000, Math.round((m.holdUntil - m.arriveAt) * k)); g.amount = cap; }
   log(state, `Contest won${lead}: ${who} retreats with their cargo and your squad takes over the ${NODE_NAME[n.kind]}.`);

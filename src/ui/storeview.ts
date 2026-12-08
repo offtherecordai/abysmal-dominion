@@ -10,7 +10,7 @@ import { activeOffers } from '../monetization/offers';
 import { PASS_LEVELS, PASS_TRACK, XP_PER_LEVEL, passLevel } from '../monetization/seasonPass';
 import { purchasesRemaining, skuGrants, type StoreService } from '../monetization/store';
 import { valuePct } from '../monetization/valuation';
-import { VIP_TIERS, nextVipTier, vipLevel, vipPerks } from '../monetization/vip';
+import { PRESTIGE_TIERS, nextPrestigeTier, prestigeLevel, prestigePerks } from '../monetization/prestige';
 import { veilStore } from './veil';
 import { CRY, esc, priceHtml, sprite, uiSprite } from './html';
 import { chips, grantLabel, legalLinks, pane } from './common';
@@ -25,7 +25,7 @@ function premArt(grants: Grant[]): string | null {
   const card = has('monthlyCard'); if (card && card.type === 'monthlyCard') return card.tier === 'elite' ? 'supply_card_elite' : 'supply_card';
   if (has('builderDrone')) return 'builder_drone';
   if (has('gearChest')) return 'gear_chest';
-  if (has('vipPoints') && grants.every((g) => g.type === 'vipPoints' || g.type === 'crystals')) return 'vip';
+  if (has('prestigePoints') && grants.every((g) => g.type === 'prestigePoints' || g.type === 'crystals')) return 'prestige';
   return null;
 }
 const premImg = (grants: Grant[]) => { const k = premArt(grants); return k ? `<img class="offer-art prem" src="${uiSprite(`prem_${k}`)}" alt="" draggable="false">` : ''; };
@@ -47,20 +47,20 @@ function skuCard(s: GameState, sku: Sku, store: StoreService) {
 }
 
 export function storeView(s: GameState, ui: UiState, store: StoreService): string {
-  const lvl = vipLevel(s.vipPoints), perks = vipPerks(s), nxt = nextVipTier(s.vipPoints);
+  const lvl = prestigeLevel(s.prestigePoints), perks = prestigePerks(s), nxt = nextPrestigeTier(s.prestigePoints);
   const cats: { id: StoreCategory | 'all'; n: string }[] = [
-    { id: 'featured', n: 'Featured' }, { id: 'offers', n: 'Limited' }, { id: 'storm', n: 'Surge Supply' }, { id: 'vip', n: 'VIP' }, { id: 'builder', n: 'Builder' }, { id: 'monthly', n: 'Supply Cards' },
+    { id: 'featured', n: 'Featured' }, { id: 'offers', n: 'Limited' }, { id: 'storm', n: 'Surge Supply' }, { id: 'prestige', n: 'Prestige' }, { id: 'builder', n: 'Builder' }, { id: 'monthly', n: 'Supply Cards' },
     { id: 'pass', n: 'Relic Pass' }, { id: 'skins', n: 'Dome Skins' }, { id: 'veils', n: 'Ghost Veil' }, { id: 'heroes', n: 'Heroes' }, { id: 'accelerators', n: 'Hydro-Accelerators' }, { id: 'batteries', n: 'Batteries' }, { id: 'crystals', n: 'Crystals' }, { id: 'all', n: 'All' },
   ];
   const show = (c: StoreCategory) => ui.storeCat === 'all' || ui.storeCat === c;
   const offers = activeOffers(s);
   const skus = store.listOffers(s).filter((x) => show(x.category) && x.category !== 'skins' && x.category !== 'veils');
   const pl = passLevel(s.seasonPass.xp);
-  const vipCard = `<div class="card"><h3>VIP ${lvl}${lvl < 12 ? ` → ${lvl + 1}` : ' · MAX'}</h3>
-    <div class="row-flex"><div class="bar grow"><div style="width:${nxt ? Math.min(100, ((s.vipPoints - VIP_TIERS[lvl].pointsRequired) / (nxt.pointsRequired - VIP_TIERS[lvl].pointsRequired)) * 100) : 100}%"></div></div><span class="meta">${fmtNum(s.vipPoints)}${nxt ? `/${fmtNum(nxt.pointsRequired)}` : ''}</span></div>
-    <div class="meta mt">${[perks.buildSpeedPct ? `Build +${perks.buildSpeedPct}%` : '', perks.researchSpeedPct ? `Research +${perks.researchSpeedPct}%` : '', perks.trainSpeedPct ? `Training +${perks.trainSpeedPct}%` : '', perks.productionPct ? `Production +${perks.productionPct}%` : '', perks.troopAttackPct ? `ATK +${perks.troopAttackPct}%` : '', perks.freeFinishMinutes ? `Free finish ≤${perks.freeFinishMinutes}m` : '', perks.extraMarches ? `+${perks.extraMarches} fleet slot${perks.extraMarches > 1 ? 's' : ''}` : '', perks.staminaCapBonus ? `+${perks.staminaCapBonus} Searchlight Charge cap` : '', perks.autoGatherPerHour ? `Auto-dredge ${fmtNum(perks.autoGatherPerHour)}/h` : '', perks.autoClaimIdle ? 'Auto-collect' : ''].filter(Boolean).join(' · ') || 'No perks yet: real-money purchases earn VIP points.'}</div>
+  const prestigeCard = `<div class="card"><h3>Prestige ${lvl}${lvl < 12 ? ` → ${lvl + 1}` : ' · MAX'}</h3>
+    <div class="row-flex"><div class="bar grow"><div style="width:${nxt ? Math.min(100, ((s.prestigePoints - PRESTIGE_TIERS[lvl].pointsRequired) / (nxt.pointsRequired - PRESTIGE_TIERS[lvl].pointsRequired)) * 100) : 100}%"></div></div><span class="meta">${fmtNum(s.prestigePoints)}${nxt ? `/${fmtNum(nxt.pointsRequired)}` : ''}</span></div>
+    <div class="meta mt">${[perks.buildSpeedPct ? `Build +${perks.buildSpeedPct}%` : '', perks.researchSpeedPct ? `Research +${perks.researchSpeedPct}%` : '', perks.trainSpeedPct ? `Training +${perks.trainSpeedPct}%` : '', perks.productionPct ? `Production +${perks.productionPct}%` : '', perks.troopAttackPct ? `ATK +${perks.troopAttackPct}%` : '', perks.freeFinishMinutes ? `Free finish ≤${perks.freeFinishMinutes}m` : '', perks.extraMarches ? `+${perks.extraMarches} fleet slot${perks.extraMarches > 1 ? 's' : ''}` : '', perks.staminaCapBonus ? `+${perks.staminaCapBonus} Searchlight Charge cap` : '', perks.autoGatherPerHour ? `Auto-dredge ${fmtNum(perks.autoGatherPerHour)}/h` : '', perks.autoClaimIdle ? 'Auto-collect' : ''].filter(Boolean).join(' · ') || 'No perks yet: real-money purchases earn Prestige points.'}</div>
     ${nxt ? `<div class="meta">Next: ${nxt.autoGatherPerHour && !perks.autoGatherPerHour ? '<b>Auto-dredge drones</b> · ' : ''}${nxt.extraMarches > perks.extraMarches ? '<b>+1 march queue</b> · ' : ''}build +${nxt.buildSpeedPct}%, free finish ≤${nxt.freeFinishMinutes}m</div>` : ''}
-    <details class="mt"><summary class="meta">All 12 VIP tiers</summary><table class="board">${VIP_TIERS.slice(1).map((t) => `<tr class="${t.level === lvl ? 'you' : ''}"><td>VIP ${t.level}</td><td>${fmtNum(t.pointsRequired)} pts</td><td>+${t.buildSpeedPct}% build</td><td>+${t.extraMarches} march</td><td>${t.autoGatherPerHour ? fmtNum(t.autoGatherPerHour) + '/h' : '—'}</td></tr>`).join('')}</table></details></div>`;
+    <details class="mt"><summary class="meta">All 12 Prestige tiers</summary><table class="board">${PRESTIGE_TIERS.slice(1).map((t) => `<tr class="${t.level === lvl ? 'you' : ''}"><td>Prestige ${t.level}</td><td>${fmtNum(t.pointsRequired)} pts</td><td>+${t.buildSpeedPct}% build</td><td>+${t.extraMarches} march</td><td>${t.autoGatherPerHour ? fmtNum(t.autoGatherPerHour) + '/h' : '—'}</td></tr>`).join('')}</table></details></div>`;
   const cards = (['basic', 'elite'] as const).map((t) => A.cardActive(s, t) ? `<div class="card"><h3>${t === 'elite' ? 'Elite ' : ''}Supply Card</h3><div class="meta">${Math.ceil((s.monthlyCards[t].until - s.now) / 86400000)} days left</div><div class="card-sofar">${CRY}<b>${fmtNum(A.cardCollected(s, t))}</b> Crystals collected so far</div>${s.monthlyCards[t].until - s.now < 3 * 86400000 ? `<button class="btn sm ghost mt" data-act="buy" data-v="card_${t}">Renew for 30 more days</button>` : ''}${A.canClaimCard(s, t) ? `<button class="btn sm glow mt" data-act="claimcard" data-v="${t}">Claim today</button>` : '<div class="meta">Claimed today</div>'}</div>` : '').join('');
   const pass = show('pass') ? `<div class="card mt"><h3>Season Relic Pass · S${s.seasonPass.season} ${s.seasonPass.premium ? '<span class="tag badge">PREMIUM</span>' : ''}</h3>
     <div class="row-flex"><b>Lv ${pl}/${PASS_LEVELS}</b><div class="bar grow"><div style="width:${pl >= PASS_LEVELS ? 100 : s.seasonPass.xp % XP_PER_LEVEL}%"></div></div><span class="meta">ends in ${fmtTime((s.seasonPass.startedAt + 30 * 86400000 - s.now) / 1000)}</span></div>
@@ -80,7 +80,7 @@ export function storeView(s: GameState, ui: UiState, store: StoreService): strin
   return pane(ui, `Abyssal Exchange`, `${store.providerId === 'mock' ? 'Demo store: no real charges.' : 'Supplies for your dominion.'}${paidRandomAllowed(s.compliance) ? '' : ' Randomized items are hidden in your region.'}`, `
     <div class="store-cats" data-keep="storecats">${cats.map((c) => `<button data-act="storecat" data-v="${c.id}" class="${ui.storeCat === c.id ? 'active' : ''}">${c.n}</button>`).join('')}</div>
     ${show('offers') && offers.length ? `<h3 class="sect">⏳ Limited-time offers</h3><div class="grid">${offers.map((o) => offerCard(s, o, store)).join('')}</div>` : ''}
-    ${show('vip') || show('monthly') ? `<div class="two-col">${show('vip') ? vipCard : ''}<div>${show('monthly') ? cards : ''}</div></div>` : ''}
+    ${show('prestige') || show('monthly') ? `<div class="two-col">${show('prestige') ? prestigeCard : ''}<div>${show('monthly') ? cards : ''}</div></div>` : ''}
     ${show('veils') ? veilStore(s, store) : ''}
     <div class="grid mt">${skus.map((x) => skuCard(s, x, store)).join('') || ''}</div>
     ${pass}${skins}

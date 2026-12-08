@@ -21,7 +21,6 @@ import { crownIcon } from './icons';
 import { chips } from './common';
 import { accordsTab, territoryTab, vaultTab } from './territory';
 import { covRank } from '../core/accord';
-import * as Te from '../core/territory';
 
 /** Fast-forward battle playback: round-by-round fleet strength for both sides, hero bursts, then the verdict. */
 export function playbackModal(_s: GameState, r: CombatReport, round: number, speed: number): string {
@@ -125,9 +124,8 @@ export function covenantScreen(s: GameState, ui: CovUi, rankings: string, crucib
   // Hullworks: the Covenant's shared passive research (its Doctrines). Quartermaster Vault: the personal merit shop.
   const tabs: [CovTab, string][] = [['territory', 'Territory'], ['accords', 'Accords'], ['rallies', 'Rallies'], ['assist', 'Assist'], ['doctrines', 'Hullworks'], ['vault', 'Vault'], ['members', 'Members'], ['rankings', 'Rankings'], ['crucible', 'Crucible']];
   const openReq = C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length && C.assistsLeft(s) > 0;
-  const rallyCount = C.openRallies(s, A.totalPower(s)).filter((r) => !r.joined).length;
-  const hunt = !!Te.huntLive(s) && !Te.behemothBound(s);
-  const badge = (t: CovTab) => (t === 'assist' && openReq ? '<i class="pip"></i>' : t === 'rallies' && rallyCount ? '<i class="pip"></i>' : t === 'territory' && hunt ? '<i class="pip"></i>' : '');
+  // A pip marks a claimable reward or a member asking for help, never an action that is merely available.
+  const badge = (t: CovTab) => (t === 'assist' && openReq ? '<i class="pip"></i>' : '');
   const body = ui.covTab === 'territory' ? territoryTab(s, ui) : ui.covTab === 'accords' ? accordsTab(s) : ui.covTab === 'vault' ? vaultTab(s) : ui.covTab === 'assist' ? assistTab(s) : ui.covTab === 'doctrines' ? doctrineTab(s, ui) : ui.covTab === 'rallies' ? ralliesTab(s, ui) : ui.covTab === 'members' ? membersTab(s) : ui.covTab === 'crucible' ? crucible : rankings;
   const members = (C.covMembers(s, 1).length || 0) + 1;
   return `<section class="cv-screen">

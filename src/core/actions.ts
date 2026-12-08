@@ -13,7 +13,7 @@ import { RESEARCH_BY_ID } from '../data/research';
 import type { ResourceBag } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, emptySquad, squadCargo, squadSize, type Squad, type TroopClass } from '../data/troops';
 import { PASS_TRACK, passLevel } from '../monetization/seasonPass';
-import { VIP_DAILY_LOGIN_POINTS, vipPerks } from '../monetization/vip';
+import { PRESTIGE_DAILY_LOGIN_POINTS, prestigePerks } from '../monetization/prestige';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
 import { fileReport } from './reports';
 import { NODE_NAME, NODE_RES, cutDredge, gatherRate, nodeById, nodeMarch, nodeTile, occupantAt } from './gather';
@@ -240,7 +240,7 @@ export function finishWithCrystals(s: GameState, qid: string): ActionResult {
   s.crystals -= cost; q.endAt = s.now;
   return OK;
 }
-export const canFreeFinish = (s: GameState, q: QueueItem) => q.endAt - s.now <= vipPerks(s).freeFinishMinutes * 60000;
+export const canFreeFinish = (s: GameState, q: QueueItem) => q.endAt - s.now <= prestigePerks(s).freeFinishMinutes * 60000;
 export function freeFinish(s: GameState, qid: string): ActionResult {
   const q = findQueue(s, qid);
   if (!q || !canFreeFinish(s, q)) return fail('Too much time left');
@@ -284,7 +284,7 @@ export function armyMods(s: GameState, heroIds: HeroArg): ArmyModifiers {
   const od = overdriveOn(s) ? OVERDRIVE_PCT : 0;
   return {
     tier: troopTier(s).tier,
-    attackPct: researchBonus(s, 'troopAttack') + vipPerks(s).troopAttackPct + covenantBonus(s, 'torpedo') + reignPct(s, 'attack') + od,
+    attackPct: researchBonus(s, 'troopAttack') + prestigePerks(s).troopAttackPct + covenantBonus(s, 'torpedo') + reignPct(s, 'attack') + od,
     defensePct: researchBonus(s, 'troopDefense') + od,
     hpPct: researchBonus(s, 'troopHp') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull') + reignPct(s, 'hp') + od,
     heroes: heroList(heroIds).map((id) => s.heroes[id]),
@@ -307,7 +307,7 @@ export function totalPower(s: GameState): number {
   for (const lv of Object.values(s.research)) p += lv * 250;
   return Math.round(p);
 }
-export const marchSlots = (s: GameState) => 1 + (level(s, 'subdock') > 0 ? 1 + Math.floor(level(s, 'subdock') / 6) : 0) + vipPerks(s).extraMarches;
+export const marchSlots = (s: GameState) => 1 + (level(s, 'subdock') > 0 ? 1 + Math.floor(level(s, 'subdock') / 6) : 0) + prestigePerks(s).extraMarches;
 /** Troops one fleet can carry: Drydock and Fleet Command Berth levels and Leviathan Strike Protocols. */
 export const marchCapacity = (s: GameState, _heroIds?: HeroArg, _squad?: Partial<Squad>) =>
   Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + researchBonus(s, 'marchCapacity') / 100));
@@ -546,10 +546,10 @@ export function claimCard(s: GameState, t: 'basic' | 'elite'): ActionResult {
     : [{ type: 'crystals', amount: 300 }, { type: 'stamina', amount: 60 }, { type: 'acceleratorMinutes', amount: 60 }, { type: 'resources', bag: { orichalcum: 400 } }]);
   return OK;
 }
-export function vipLogin(s: GameState) {
-  // VIP points for daily activity; auto-claim idle loot for VIP 4+.
-  if (vipPerks(s).autoClaimIdle && X.salvage(s).full) X.claimSalvage(s);
-  void VIP_DAILY_LOGIN_POINTS;
+export function prestigeLogin(s: GameState) {
+  // Prestige points for daily activity; auto-claim idle loot for Prestige 4+.
+  if (prestigePerks(s).autoClaimIdle && X.salvage(s).full) X.claimSalvage(s);
+  void PRESTIGE_DAILY_LOGIN_POINTS;
 }
 export function claimPassReward(s: GameState, lvl: number, track: 'free' | 'premium'): ActionResult {
   const p = PASS_TRACK[lvl - 1];

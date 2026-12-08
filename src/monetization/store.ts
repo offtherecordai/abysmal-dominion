@@ -1,11 +1,11 @@
 import { SURGE_PACKS } from '../core/storm';
 import { applyGrants } from '../core/grants';
-import { vipChestGrants } from '../core/progress';
+import { prestigeChestGrants } from '../core/progress';
 import { DAY, PERMANENT, dayIndex, log, type ActiveOffer, type GameState } from '../core/state';
-import { CATALOG, SKU_BY_ID, type Grant, type Sku } from './catalog';
+import { CATALOG, FREE_DAILY_SKU, SKU_BY_ID, type Grant, type Sku } from './catalog';
 import { paidRandomAllowed } from './compliance';
 import { AcceptAllValidator, MockPaymentProvider, type PaymentProvider, type ReceiptValidator } from './payments';
-import { VIP_POINTS_PER_USD, vipLevel } from './vip';
+import { PRESTIGE_POINTS_PER_USD, prestigeLevel } from './prestige';
 import { currentSkuRef, storeProductId } from './storeids';
 
 export type StoreEvent =
@@ -35,7 +35,7 @@ function bump(s: GameState, sku: Sku) {
 
 export function skuVisible(s: GameState, sku: Sku): boolean {
   if (sku.random && sku.price.kind === 'real' && !paidRandomAllowed(s.compliance)) return false;
-  if (sku.requires?.vip && vipLevel(s.vipPoints) < sku.requires.vip) return false;
+  if (sku.requires?.prestige && prestigeLevel(s.prestigePoints) < sku.requires.prestige) return false;
   if (sku.requires?.tutorialDone && !s.tutorial.done) return false;
   if (sku.category === 'builder' && sku.sku !== 'builder_drone_rent' && s.builderDroneUntil === PERMANENT) return false;
   if (sku.sku === 'builder_drone_intro' && !s.offers.some((o) => o.id === 'sku:builder_drone_intro' && o.expiresAt > s.now)) return false;
@@ -45,12 +45,12 @@ export function skuVisible(s: GameState, sku: Sku): boolean {
   return true;
 }
 
-export const skuGrants = (s: GameState, sku: Sku): Grant[] => (sku.sku === 'vip_daily_free' ? vipChestGrants(s) : sku.grants);
+export const skuGrants = (s: GameState, sku: Sku): Grant[] => (sku.sku === FREE_DAILY_SKU ? prestigeChestGrants(s) : sku.grants);
 
 /** Synchronous checks shared by client and server; null means the SKU may be bought now. */
 export function purchaseBlock(s: GameState, sku: Sku): FailReason | null {
   if (sku.random && sku.price.kind === 'real' && !paidRandomAllowed(s.compliance)) return 'region_restricted';
-  if ((sku.requires?.vip && vipLevel(s.vipPoints) < sku.requires.vip) || (sku.requires?.tutorialDone && !s.tutorial.done)) return 'locked';
+  if ((sku.requires?.prestige && prestigeLevel(s.prestigePoints) < sku.requires.prestige) || (sku.requires?.tutorialDone && !s.tutorial.done)) return 'locked';
   if (purchasesRemaining(s, sku) <= 0) return 'limit_reached';
   return null;
 }
@@ -101,7 +101,7 @@ export function minorSpendCapHit(s: GameState, usd: number) {
 export function deliverPaid(s: GameState, plan: PaidPlan, receiptId: string, provider: string): PurchaseOutcome {
   if (s.purchases.some((p) => p.receiptId === receiptId)) return { ok: false, reason: 'invalid_receipt' };
   applyGrants(s, plan.grants);
-  s.vipPoints += Math.round(plan.usd * VIP_POINTS_PER_USD);
+  s.prestigePoints += Math.round(plan.usd * PRESTIGE_POINTS_PER_USD);
   s.totalSpendUsd = Math.round((s.totalSpendUsd + plan.usd) * 100) / 100;
   s.purchases.push({ sku: plan.id, at: s.now, receiptId, provider, usd: plan.usd });
   plan.commit();
