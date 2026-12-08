@@ -59,10 +59,11 @@ describe('300 × 300 Trench World Map', () => {
       expect(shelf.filter((m) => m.role === 'solo').length / shelf.length).toBeGreaterThan(0.9);
       expect(shelf.filter((m) => m.role === 'solo').every((m) => DEF(m.def).level <= 4)).toBe(true);
       const lv = (z: string) => s.gather.nodes.filter((n) => { const p = nodePos(s.world, n)!; return zoneAt(p.x, p.y) === z; }).map((n) => n.level);
-      expect(lv('outer').length).toBeGreaterThanOrEqual(5);
-      expect(Math.max(...lv('outer'))).toBeLessThanOrEqual(2);
-      for (const l of lv('mid')) { expect(l).toBeGreaterThanOrEqual(3); expect(l).toBeLessThanOrEqual(4); }
-      for (const l of lv('core')) expect(l).toBe(5);
+      expect(lv('outer').length).toBeGreaterThanOrEqual(30);
+      for (const l of lv('outer')) expect(l).toBeLessThanOrEqual(3);
+      for (const l of lv('mid')) { expect(l).toBeGreaterThanOrEqual(2); expect(l).toBeLessThanOrEqual(5); }
+      for (const l of lv('core')) expect(l).toBeGreaterThanOrEqual(3);
+      expect(lv('core').filter((l) => l === 5).length).toBeGreaterThanOrEqual(5); // the richest pockets are in the Core
     });
   }
 });

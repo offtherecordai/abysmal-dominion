@@ -10,8 +10,8 @@
  * march reaches the Home Dome a little later and stiffens its defense while the threat stands.
  * Pure reads of the save except `callGarrison`, so the browser and the game server agree.
  */
-import { hash01, toCoord, tilePos } from './mapgeo';
-import { challengersDuring, nodeById, nodeTile, NODE_NAME } from './gather';
+import { hash01, nodePos, toCoord, tilePos } from './mapgeo';
+import { challengersDuring, nodeById, NODE_NAME } from './gather';
 import { raiderBand, RAID_CAP, successfulRaids } from './ops/freighterEscort';
 import { ops } from './ops/state';
 import { log, type GameState } from './state';
@@ -66,8 +66,8 @@ export function threats(s: GameState): Threat[] {
     seen.add(id);
     for (const o of challengersDuring(s, n, m, s.now, s.now + POCKET_WARN_MS)) {
       if (o.from <= s.now) continue;
-      const t = nodeTile(s, n);
-      out.push({ id: `pocket:${n.id}:${o.slot}`, kind: 'march', target: 'pocket', tag: o.tag, name: o.name, arriveAt: o.from, label: `Lv ${n.level} ${NODE_NAME[n.kind]}`, at: t ? coordOf(tilePos(t)) : null, ref: n.id });
+      const at = nodePos(s.world, n);
+      out.push({ id: `pocket:${n.id}:${o.slot}`, kind: 'march', target: 'pocket', tag: o.tag, name: o.name, arriveAt: o.from, label: `Lv ${n.level} ${NODE_NAME[n.kind]}`, at: at ? coordOf(at) : null, ref: n.id });
     }
   }
   const f = ops(s).freighter;

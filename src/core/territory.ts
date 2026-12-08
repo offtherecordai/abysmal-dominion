@@ -75,13 +75,15 @@ function seedTerritory(s: GameState, t: TerritoryState) {
   if (pacts[0]) t.accords[pacts[0].tag] = 'hostile';
   if (pacts[1]) t.accords[pacts[1].tag] = 'truce';
 }
-/** The nearest clear spot to a ring point round `from` (spiralling outward). */
+/**
+ * The nearest clear spot to a ring point round `from` (spiralling outward from the wanted bearing). Where the seabed
+ * is crowded (Strata Pockets, monsters, domes, the abyss drop-off) every bearing is tried on rings stepping in
+ * toward `from`.
+ */
 function findSpot(s: GameState, t: TerritoryState, kind: StructureKind, from: { X: number; Y: number }, ang: number, r: number): { X: number; Y: number } | null {
-  for (let k = 0; k < 48; k++) {
-    const a = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.22, rr = r - (k % 3) * 2;
-    const X = Math.round(from.X + Math.cos(a) * rr), Y = Math.round(from.Y + Math.sin(a) * rr);
-    if (spotCheck(s, kind, X, Y, t).ok) return { X, Y };
-  }
+  const at = (a: number, rr: number) => { const X = Math.round(from.X + Math.cos(a) * rr), Y = Math.round(from.Y + Math.sin(a) * rr); return spotCheck(s, kind, X, Y, t).ok ? { X, Y } : null; };
+  for (let k = 0; k < 48; k++) { const p = at(ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.22, r - (k % 3) * 2); if (p) return p; }
+  for (let rr = r; rr >= STRUCTURE_GAP; rr -= 1) for (let k = 0; k < 72; k++) { const p = at(ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 36), rr); if (p) return p; }
   return null;
 }
 
@@ -132,7 +134,7 @@ export function spotCheck(s: GameState, kind: StructureKind, X: number, Y: numbe
   if (kind === 'lure' && !t.structures.some((x) => STRUCTURE_RADIUS[x.kind] > 0 && dist(x, { X, Y }) <= STRUCTURE_RADIUS[x.kind] - 4)) return fail('The Leviathan Lure must stand inside your grid');
   const h = homeCoord(s);
   if (dist(h, { X, Y }) < 14) return fail('Your Home Dome stands there');
-  const land = landingCheck(s, X, Y, true);
+  const land = landingCheck(s, X, Y, kind);
   if (!land.ok && land.reason !== 'Your dome already stands here') return fail(land.reason!);
   return OK;
 }

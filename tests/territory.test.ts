@@ -17,6 +17,7 @@ const run = (s: GameState, t: string, ...a: unknown[]) => runCommand(s, { t, a }
 function game(): GameState {
   const s = newGame(T0); advance(s, T0);
   s.tutorial = { ...s.tutorial, done: true };
+  advance(s, T0); // the allied domes that join once the tutorial is over are on the map before any spot is picked
   for (const c of ['ironclad', 'rifleman', 'sapper', 'rally'] as const) s.troops[c] = 2000;
   return s;
 }
@@ -52,7 +53,7 @@ describe('Covenant territory: Abyssal Bastion and Sonar Pylons', () => {
     const s = founded(), h = homeCoord(s);
     const far = spotNear(s, 'bastion', h, 20);
     expect(run(s, 'tbuild', 'pylon', far.X, far.Y).reason).toBe('Raise the Abyssal Bastion first');
-    expect(run(s, 'tbuild', 'bastion', far.X, far.Y).ok).toBe(true);
+    { const r = run(s, 'tbuild', 'bastion', far.X, far.Y); expect(r.ok, r.reason).toBe(true); }
     const t = terr(s)!;
     expect(t.reserves.orichalcum).toBe(CHARTER_RESERVES.orichalcum - STRUCTURE_COST.bastion.orichalcum);
     expect(inTerritory(s, far.X, far.Y)).toBe(true);

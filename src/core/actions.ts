@@ -16,7 +16,7 @@ import { PASS_TRACK, passLevel } from '../monetization/seasonPass';
 import { PRESTIGE_DAILY_LOGIN_POINTS, prestigePerks } from '../monetization/prestige';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
 import { fileReport } from './reports';
-import { NODE_NAME, NODE_RES, cutDredge, gatherRate, nodeById, nodeMarch, nodeTile, occupantAt } from './gather';
+import { NODE_NAME, NODE_RES, cutDredge, gatherRate, nodeById, nodeMarch, nodeTravel, occupantAt } from './gather';
 import {
   addWounded, buildingCost, buildingTime, canAfford, covenantBonus, domeTier, gatherBonus, healCost, hospitalCap, level, marchTravel, maxTrainBatch, magmaCoreLevel, repairTime,
   researchBonus, researchCost, researchTime, shortfall, spend, staminaCap, trainCost, trainTime, troopTier,
@@ -389,11 +389,11 @@ export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: 
 // ---------------- Dredging Strata Pockets (saves call them nodes) ----------------
 /** Seconds a squad spends dredging a pocket, and how much it brings home. */
 export function gatherPlan(s: GameState, nodeId: string, squad: Partial<Squad>, heroIds: string[]): { amount: number; seconds: number; travel: number } | null {
-  const n = nodeById(s, nodeId), t = n && nodeTile(s, n);
-  if (!n || !t) return null;
+  const n = nodeById(s, nodeId);
+  if (!n) return null;
   const amount = Math.min(n.amount, Math.floor(squadCargo(squad)));
   const rate = gatherRate(n.level, n.kind) * (1 + gatherBonus(s, heroIds) / 100) * (isSurgeNode(s, n) ? 1 + SURGE_NODE.speedPct / 100 : 1);
-  return { amount, seconds: Math.max(5, Math.ceil(amount / rate)), travel: marchTravel(s, travelSeconds(s.world, t), squad, heroIds) };
+  return { amount, seconds: Math.max(5, Math.ceil(amount / rate)), travel: marchTravel(s, nodeTravel(s, n), squad, heroIds) };
 }
 /**
  * Send a squad to dredge a Strata Pocket. No Searchlight Charge; it sails home by itself when its holds are full.

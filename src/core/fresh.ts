@@ -5,10 +5,13 @@
 import { DOCTRINES, FOUNDED_COLOR } from '../data/covenant';
 
 export type NodeKind = 'kelp' | 'gas' | 'ore' | 'alloy' | 'isotope';
-/** A Strata Pocket on the Trench Map (saves call them nodes). `tileId`: the trench cell it sits beside. */
-export interface ResourceNode { id: string; kind: NodeKind; level: number; tileId: string; amount: number; max: number; respawnAt: number }
+/**
+ * A Strata Pocket on the Trench Map (saves call them nodes). `at`: where it sits on the seabed, in world units. Its
+ * cell id names the map cell nearest to it (layouts before version 5 had no `at` and sat beside that cell).
+ */
+export interface ResourceNode { id: string; kind: NodeKind; level: number; tileId: string; amount: number; max: number; respawnAt: number; at?: { x: number; y: number } }
 export interface GatherState {
-  nodes: ResourceNode[]; /** Layout version: pockets are re-seeded by depth ring when it changes. */ v?: number;
+  nodes: ResourceNode[]; /** Layout version: the pockets are laid out afresh when it changes. */ v?: number;
   /** Per pocket: the occupant window (slot number) that is over early: driven off by your fleet, or already contested. */
   cleared?: Record<string, number>;
 }

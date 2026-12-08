@@ -1100,12 +1100,38 @@ function patchRun(parent: Node, live: ChildNode[], fresh: ChildNode[], end: Chil
   }
   for (; i < live.length; i++) live[i].remove();
 }
+/**
+ * Before a soft redraw compares the map's nodes, give the fresh copy what the map keeps on the live labels: the
+ * de-clutter classes (ui/seamap.ts declutter) and the dredging line the animation loop keeps current. Labels that did
+ * not otherwise change then compare equal and stay where they are, instead of being replaced and shown again in full
+ * for a moment.
+ */
+function carryLabelMarks(live: HTMLElement, fresh: HTMLElement) {
+  const LABELS = '.sea-tag, .foe-tag, .ally-tag, .crew-plate';
+  const key = (el: Element) => {
+    const o = el.closest<HTMLElement>('[data-v], [data-foe], [data-ally]');
+    return o ? `${o.dataset.v ?? ''}|${o.dataset.foe ?? ''}|${o.dataset.ally ?? ''}|${el.classList[0]}` : '';
+  };
+  const had = new Map<string, Element>();
+  for (const el of live.querySelectorAll(LABELS)) { const k = key(el); if (k) had.set(k, el); }
+  for (const el of fresh.querySelectorAll(LABELS)) {
+    const old = had.get(key(el)); if (!old) continue;
+    for (const c of ['dc-compact', 'dc-hide']) el.classList.toggle(c, old.classList.contains(c));
+  }
+  const cargo = new Map<string, HTMLElement>();
+  for (const el of live.querySelectorAll<HTMLElement>('.sea-crew .crew-cargo')) cargo.set(`${el.closest<HTMLElement>('.sea-crew')!.dataset.v}|${el.dataset.a}|${el.dataset.r}|${el.dataset.t}`, el);
+  for (const el of fresh.querySelectorAll<HTMLElement>('.sea-crew .crew-cargo')) {
+    const old = cargo.get(`${el.closest<HTMLElement>('.sea-crew')!.dataset.v}|${el.dataset.a}|${el.dataset.r}|${el.dataset.t}`);
+    if (old) el.textContent = old.textContent;
+  }
+}
 function keepWorld(html: string, world: HTMLElement): boolean {
   const t = document.createElement('template');
   t.innerHTML = html;
   tintWarmEmoji(t.content); // as render() does to the live tree, so identical nodes compare equal
   const fresh = t.content.querySelector<HTMLElement>('.sea-world');
   if (!fresh) return false;
+  carryLabelMarks(world, fresh);
   const live: HTMLElement[] = [], next: HTMLElement[] = [];
   for (let n: HTMLElement | null = world; n && n !== app; n = n.parentElement) live.unshift(n);
   for (let n: HTMLElement | null = fresh; n; n = n.parentElement) next.unshift(n);

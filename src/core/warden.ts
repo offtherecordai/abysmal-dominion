@@ -135,8 +135,9 @@ function openSpot(s: GameState, near: { x: number; y: number }, minR: number, ma
     if (!landingCheck(s, X, Y).ok) return false;
     return !(s.warden?.domes ?? []).some((d) => { const q = domePos(d); return Math.hypot(q.x - p.x, q.y - p.y) < 220; });
   };
-  for (let i = 0; i < 160; i++) {
-    const ang = roll(s, `${key}:a${i}`) * Math.PI * 2, r = minR + roll(s, `${key}:r${i}`) * (maxR - minR) + i * 3;
+  // Open water near a dome in a corner of the map can be scarce (map edge, abyss, Strata Pockets, monsters): look widely.
+  for (let i = 0; i < 400; i++) {
+    const ang = roll(s, `${key}:a${i}`) * Math.PI * 2, r = minR + roll(s, `${key}:r${i}`) * (maxR - minR) + Math.min(i, 160) * 3;
     const c = toCoord(near.x + Math.cos(ang) * r, near.y + Math.sin(ang) * r);
     if (clear(c.X, c.Y)) return c;
   }

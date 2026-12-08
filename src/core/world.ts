@@ -110,7 +110,9 @@ export function canAttackTile(_w: WorldState, t: Tile): { ok: boolean; reason?: 
 }
 
 /** Sailing time from your dome to a location, by where both actually stand on the map. */
-export function travelSeconds(w: WorldState, t: Tile): number {
-  const h = tilePos(homeTile(w)), p = tilePos(t);
+export function travelSeconds(w: WorldState, t: Tile): number { return travelTo(w, tilePos(t)); }
+/** Sailing time, in seconds, from your Home Dome to a point on the seabed. */
+export function travelTo(w: WorldState, p: { x: number; y: number }): number {
+  const h = tilePos(homeTile(w));
   return 20 + 15 * (Math.hypot(p.x - h.x, p.y - h.y) / CELL);
 }

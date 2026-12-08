@@ -16,7 +16,7 @@
  * Placement is seeded from the save (rngSeed + spawn number), so the game server lands on the same spots.
  */
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
-import { PAD, R_CORE, R_DEAD, R_MID, TILE_WIDTH, centerDist, hash01, nodePos, tilePos, worldSize, zoneAt, CENTER, type Zone } from './mapgeo';
+import { PAD, R_CORE, R_DEAD, R_MID, TILE_WIDTH, centerDist, hash01, nodePos, seededStream, tilePos, worldSize, zoneAt, CENTER, type Zone } from './mapgeo';
 import type { GameState } from './state';
 import { stormInfo } from './storm';
 import { homeTile } from './world';
@@ -113,16 +113,7 @@ function pickDef(s: GameState, id: string, role: SpawnRole, zone: 'home' | 'map'
  * A fast, repeatable stream of numbers in [0, 1) for one placement, seeded from its key (FNV-1a, then mulberry32).
  * Placement draws hundreds of candidates; hashing a fresh string for every one was most of the game server's CPU.
  */
-function stream(key: string): () => number {
-  let a = 2166136261;
-  for (let i = 0; i < key.length; i++) a = Math.imul(a ^ key.charCodeAt(i), 16777619);
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const stream = seededStream;
 
 /**
  * Find a spot for a new monster: the first candidate in the open trench that keeps its spacing from every monster and

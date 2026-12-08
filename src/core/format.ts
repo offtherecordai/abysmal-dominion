@@ -5,6 +5,11 @@ export function fmtNum(n: number): string {
   if (a >= 1e4) return (n / 1e3).toFixed(1) + 'K';
   return Math.floor(n).toLocaleString('en-US');
 }
+/** A squad's live dredging line: lifted so far / hold, and the yield per hour (`perMs` units a millisecond since `from`). */
+export function dredgeLine(from: number, perMs: number, total: number, now: number): string {
+  const lifted = Math.max(0, Math.min(total, (now - from) * perMs));
+  return `Dredging ${fmtNum(Math.floor(lifted))} / ${fmtNum(total)} · ${fmtNum(Math.round(perMs * 3_600_000))}/hr`;
+}
 export function fmtTime(sec: number): string {
   sec = Math.max(0, Math.ceil(sec));
   const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;

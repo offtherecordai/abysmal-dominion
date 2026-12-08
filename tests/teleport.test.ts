@@ -198,7 +198,7 @@ describe('server: validation, registry and broadcast', () => {
     const sA = handleLoad(ctxFor('user-a'), nk, () => T0 + MIN).state, sB = handleLoad(ctxFor('user-b'), nk, () => T0 + MIN).state;
     let dest: { X: number; Y: number } | null = null;
     // A spot clear in both commanders' trenches (each world lays out its own vents and Strata Pockets).
-    for (let d = 20; d < 50 && !dest; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const X = a.X + dx, Y = a.Y + dy; if (landingCheck(sA, X, Y).ok && landingCheck(sB, X, Y).ok) { dest = { X, Y }; break; } }
+    for (let d = 20; d < 60 && !dest; d++) for (let k = 0; k < 16; k++) { const X = a.X + Math.round(Math.cos((k / 16) * Math.PI * 2) * d), Y = a.Y + Math.round(Math.sin((k / 16) * Math.PI * 2) * d); if (landingCheck(sA, X, Y).ok && landingCheck(sB, X, Y).ok) { dest = { X, Y }; break; } }
     let r = act(nk, 'user-b', 'teleport', dest!.X, dest!.Y);
     for (let i = 0; !r.results![0].ok && i < 20; i++) { dest = { X: dest!.X + 3, Y: dest!.Y + 2 }; r = act(nk, 'user-b', 'teleport', dest.X, dest.Y); }
     expect(r.results![0].ok, r.results![0].reason).toBe(true);

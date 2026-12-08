@@ -3,7 +3,11 @@ import { newGame, type GameState } from '../src/core/state';
 import { advance } from '../src/core/tick';
 import { runCommand } from '../src/core/commands';
 import { deserialize, serialize } from '../src/core/save';
-import { NODE_NAME, OCCUPY_SLOT, ensureNodes, nodeAnchor, occupantAt, occupantInSlot, type PocketOccupant, type ResourceNode } from '../src/core/gather';
+import { HOME_POCKETS, HOME_POCKET_REACH, NODE_GAP, NODE_NAME, OCCUPY_SLOT, RING_NODE_COUNT, ensureNodes, nodeAnchor, nodeTravel, occupantAt, occupantInSlot, type PocketOccupant, type ResourceNode } from '../src/core/gather';
+import { R_DEAD, centerDist, nodePos, tilePos, zoneAt } from '../src/core/mapgeo';
+import { homeTile, travelSeconds } from '../src/core/world';
+import { abyssAt } from '../src/core/seabed';
+import { toCoord } from '../src/core/mapgeo';
 import { COVENANTS } from '../src/data/covenant';
 import { marchCapacity } from '../src/core/actions';
 
@@ -29,14 +33,73 @@ const squadOf = (n: number) => ({ ironclad: Math.round(n * 0.4), rifleman: Math.
 const contests = (s: GameState) => s.reports.filter((r) => r.kind === 'contest');
 
 describe('Strata Pockets', () => {
-  it('the layout has Ore, Thermal Gas, Alloy, Isotope and Kelp pockets, three of each', () => {
+  it('the layout has Ore, Thermal Gas, Alloy, Isotope and Kelp pockets, thirteen of each', () => {
     const s = game();
     const by = (k: string) => s.gather.nodes.filter((n) => n.kind === k).length;
-    expect([by('ore'), by('gas'), by('alloy'), by('kelp'), by('isotope')]).toEqual([3, 3, 3, 3, 3]);
+    expect(s.gather.nodes).toHaveLength(65);
+    expect([by('ore'), by('gas'), by('alloy'), by('kelp'), by('isotope')]).toEqual([13, 13, 13, 13, 13]);
     expect(NODE_NAME.isotope).toBe('Isotope Strata Pocket');
     expect(NODE_NAME.ore).toBe('Ore Strata Pocket');
     expect(NODE_NAME.gas).toBe('Thermal Gas Pocket');
     expect(NODE_NAME.alloy).toBe('Alloy Strata Pocket');
+  });
+
+  for (const seed of [0x5eabed, 7, 4242, 99, 123456]) {
+    it(`seed ${seed}: pockets fill every sector of the map, closely spaced but never touching`, () => {
+      const s = newGame(T0, seed); advance(s, T0);
+      const ps = s.gather.nodes.map((n) => ({ n, ...nodePos(s.world, n)! }));
+      expect(ps).toHaveLength(65);
+      // Spacing: no two formations overlap, and no pocket is left far out on its own.
+      const nearest = ps.map((a) => Math.min(...ps.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+      expect(Math.min(...nearest)).toBeGreaterThanOrEqual(NODE_GAP);
+      expect(Math.max(...nearest)).toBeLessThan(600);
+      // Every outer sector of a 3 x 3 split holds pockets (the middle one is mostly the Dead Zone; the one with your dome
+      // leaves room round it for allied domes, raiders and the home monsters).
+      const sector = (p: { x: number; y: number }) => `${Math.min(2, Math.floor(p.x / 1000))}${Math.min(2, Math.floor(p.y / 1000))}`;
+      for (const k of ['00', '01', '02', '10', '12', '20', '21', '22']) expect(ps.filter((p) => sector(p) === k).length, k).toBeGreaterThanOrEqual(3);
+      expect(['00', '01', '02', '10', '12', '20', '21', '22'].filter((k) => ps.filter((p) => sector(p) === k).length >= 6).length).toBeGreaterThanOrEqual(6);
+      // Each ring holds its count, every level of its odds, and is richer the deeper in.
+      const ring = (z: string) => ps.filter((p) => zoneAt(p.x, p.y) === z);
+      expect([ring('outer').length, ring('mid').length, ring('core').length]).toEqual([RING_NODE_COUNT.outer, RING_NODE_COUNT.mid, RING_NODE_COUNT.core]);
+      const avg = (z: string) => ring(z).reduce((t, p) => t + p.n.level, 0) / ring(z).length;
+      expect(avg('outer')).toBeLessThan(avg('mid'));
+      expect(avg('mid')).toBeLessThan(avg('core'));
+      expect(new Set(ring('outer').map((p) => p.n.level))).toEqual(new Set([1, 2, 3]));
+      expect(new Set(ring('mid').map((p) => p.n.level))).toEqual(new Set([2, 3, 4, 5]));
+      expect(new Set(ring('core').map((p) => p.n.level))).toEqual(new Set([3, 4, 5]));
+      // Clear of the Dead Zone, the abyss drop-off, and every dome, vent and ruin.
+      for (const p of ps) {
+        expect(centerDist(p.x, p.y)).toBeGreaterThan(R_DEAD + 60);
+        const c = toCoord(p.x, p.y); expect(abyssAt(c.X, c.Y)).toBe(false);
+        for (const t of s.world.cells) if (t.kind !== 'trench') expect(Math.hypot(tilePos(t).x - p.x, tilePos(t).y - p.y), `${p.n.id} by ${t.kind}`).toBeGreaterThan(110);
+      }
+      // Starters: a Lv 1 pocket of every kind within easy reach of the Home Dome.
+      const h = tilePos(homeTile(s.world));
+      const starters = ps.filter((p) => Math.hypot(p.x - h.x, p.y - h.y) <= HOME_POCKET_REACH);
+      expect(starters.length).toBeGreaterThanOrEqual(HOME_POCKETS);
+      expect(new Set(starters.filter((p) => p.n.level === 1).map((p) => p.n.kind)).size).toBe(5);
+      // Stable: the same world always gets the same pockets.
+      const again = newGame(T0, seed); advance(again, T0);
+      expect(again.gather.nodes).toEqual(s.gather.nodes);
+    });
+  }
+
+  it('sailing time is measured to the pocket itself; an older layout is replaced once no squad is out', () => {
+    const s = game(), n = s.gather.nodes[0], p = nodePos(s.world, n)!, h = tilePos(homeTile(s.world));
+    expect(nodeTravel(s, n)).toBeCloseTo(20 + 15 * (Math.hypot(p.x - h.x, p.y - h.y) / 290), 6);
+    // A version 4 save: fifteen pockets, one beside each trench cell.
+    const old = s.world.cells.filter((t) => t.kind === 'trench').slice(0, 15).map((t, i) => ({ id: `node_${i}`, kind: 'kelp' as const, level: 1, tileId: t.id, amount: 100, max: 100, respawnAt: 0 }));
+    expect(nodeTravel(s, old[0])).toBeCloseTo(travelSeconds(s.world, s.world.cells.find((t) => t.id === old[0].tileId)!), -1);
+    s.gather = { nodes: old, v: 4 };
+    expect(run(s, 'gather', 'node_3', squadOf(60), []).ok).toBe(true);
+    ensureNodes(s);
+    expect(s.gather.nodes).toHaveLength(15); // a squad is on its way: the old layout stays until it is home
+    advance(s, s.now + 6 * 3600_000);
+    expect(s.marches.some((m) => m.gather)).toBe(false);
+    ensureNodes(s);
+    // Monsters, allied domes and sonar contacts are already on the map: the new pockets fit round them.
+    expect(s.gather.nodes.length).toBeGreaterThanOrEqual(60);
+    expect(s.gather.nodes.every((x) => x.at)).toBe(true);
   });
 
   it('one squad per pocket: a second march to a pocket you hold is refused', () => {

@@ -10,12 +10,11 @@ import { RESOURCES } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, squadCargo, squadSize, type Squad } from '../data/troops';
 import * as A from '../core/actions';
 import * as E from '../core/economy';
-import { fmtNum, fmtTime } from '../core/format';
+import { dredgeLine, fmtNum, fmtTime } from '../core/format';
 import { heroPower, isRecruited } from '../core/heroes';
-import { NODE_NAME, NODE_RES, gatherRate, nodeById, nodeMarch, nodeTile, occupantAt, type ResourceNode } from '../core/gather';
+import { NODE_NAME, NODE_RES, gatherRate, nodeById, nodeMarch, nodeTravel, occupantAt, type ResourceNode } from '../core/gather';
 import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
-import { travelSeconds } from '../core/world';
 import { CLASS_COLOR, RARITY_COLOR, heroPortrait, nodeSvg, subSvg, surgeNodeArt } from './art';
 import { esc } from './html';
 import { chips } from './common';
@@ -94,11 +93,11 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
 
 // ---------------- Strata Pockets (saves call them nodes) ----------------
 /** Live "Dredging lifted / hold · yield/hr" line, ticked by the map's animation loop (ui/seamap.ts cargoText). */
-const liveCargo = (from: number, perMs: number, total: number, now: number) => `<b class="crew-cargo" data-a="${from}" data-r="${perMs}" data-t="${total}">Dredging ${fmtNum(Math.floor(Math.max(0, Math.min(total, (now - from) * perMs))))} / ${fmtNum(total)} · ${fmtNum(Math.round(perMs * 3_600_000))}/hr</b>`;
+const liveCargo = (from: number, perMs: number, total: number, now: number) => `<b class="crew-cargo" data-a="${from}" data-r="${perMs}" data-t="${total}">${dredgeLine(from, perMs, total, now)}</b>`;
 
 export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
   const n = nodeById(s, id); if (!n) return '<div class="card"><p class="meta">That Strata Pocket has drifted out of range.</p></div>';
-  const t = nodeTile(s, n), res = NODE_RES[n.kind];
+  const res = NODE_RES[n.kind];
   // Your squad bound for, anchored on, or just leaving this pocket.
   const m = s.marches.find((x) => x.gather?.nodeId === n.id && x.returnAt > s.now) ?? s.marches.find((x) => x.target.type === 'node' && x.target.id === n.id && x.returnAt > s.now);
   const occ = m && s.now >= m.arriveAt ? null : occupantAt(s, n);
@@ -124,9 +123,9 @@ export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
     action = `<div class="nd-run s-rival"><div class="row"><span class="nd-owner"><i class="nd-dot"></i>${tag(occ.tag)}${esc(occ.name)} · Rival occupant</span><span>⚔ ${fmtNum(occ.power)}</span></div>
       <small>${liveCargo(occ.from, occ.rate / 1000, Math.min(n.amount, Math.floor(squadCargo(occ.squad))), s.now)}</small>
       <p class="meta">Contest the pocket: your squad fights theirs when it arrives. Win and they retreat with their cargo while you take over; lose and your squad sails home empty.</p></div>
-      ${n.amount > 0 ? marchComposer(s, ui, { act: 'gather', target: n.id, travel: t ? travelSeconds(s.world, t) : 0, label: 'Contest / Attack', node: n, enemyPower: occ.power }) : ''}`;
+      ${n.amount > 0 ? marchComposer(s, ui, { act: 'gather', target: n.id, travel: nodeTravel(s, n), label: 'Contest / Attack', node: n, enemyPower: occ.power }) : ''}`;
   } else if (n.amount > 0) {
-    action = marchComposer(s, ui, { act: 'gather', target: n.id, travel: t ? travelSeconds(s.world, t) : 0, label: 'Dredge', node: n });
+    action = marchComposer(s, ui, { act: 'gather', target: n.id, travel: nodeTravel(s, n), label: 'Dredge', node: n });
   }
   return `<div class="nd k-${n.kind}">
     <div class="nd-head"><span class="nd-art">${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}</span><div class="grow"><h3>${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)}${surge ? ` · +${SURGE_NODE.yieldPct}% yield` : ''} · ${fmtNum(Math.round(rate * 3600))}/hr</div></div></div>
@@ -137,7 +136,7 @@ export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
 
 /** The Strata Pockets panel: every pocket, nearest first, with who holds it. */
 export function nodeList(s: GameState): string {
-  const nodes = [...(s.gather?.nodes ?? [])].map((n) => ({ n, d: (() => { const t = nodeTile(s, n); return t ? travelSeconds(s.world, t) : 0; })() })).sort((a, b) => a.d - b.d);
+  const nodes = [...(s.gather?.nodes ?? [])].map((n) => ({ n, d: nodeTravel(s, n) })).sort((a, b) => a.d - b.d);
   return `<div class="nl">${nodes.map(({ n, d }) => {
     const m = nodeMarch(s, n), occ = m ? null : occupantAt(s, n);
     const tag = m ? '<span class="nl-tag s-you">Dredging</span>' : occ?.side === 'ally' ? '<span class="nl-tag s-ally">Covenant ally</span>' : occ ? `<span class="nl-tag s-rival">[${esc(occ.tag)}] Occupied</span>` : '';

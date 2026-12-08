@@ -71,12 +71,26 @@ export function intelPos(w: WorldState, c: IntelContact): { x: number; y: number
   return { x: p.x + Math.cos(a) * CELL * 0.36, y: p.y + Math.sin(a) * CELL * 0.3 };
 }
 
-/** Where a node with this id sits beside its trench tile (on the opposite side from intel contacts). */
+/** A stream of stable 0..1 numbers from a string key: placement that must come out the same on every device. */
+export function seededStream(key: string): () => number {
+  let a = 2166136261;
+  for (let i = 0; i < key.length; i++) a = Math.imul(a ^ key.charCodeAt(i), 16777619);
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Layouts before version 5: a Strata Pocket with this id sat beside its trench cell. */
 export function nodeSpot(t: Tile, id: string): { x: number; y: number } {
   const p = tilePos(t), a = hash01(id, 41) * Math.PI * 2;
   return { x: p.x + Math.cos(a) * CELL * 0.3, y: p.y + Math.sin(a) * CELL * 0.26 };
 }
+/** Where a Strata Pocket sits on the seabed. */
 export function nodePos(w: WorldState, n: ResourceNode): { x: number; y: number } | null {
+  if (n.at) return { x: n.at.x, y: n.at.y };
   const t = tileById(w, n.tileId);
   return t ? nodeSpot(t, n.id) : null;
 }
