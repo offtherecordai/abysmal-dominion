@@ -35,7 +35,10 @@ self.addEventListener('fetch', (e) => {
   // The precache list is rebuilt on every deploy: always fetched fresh.
   if (new URL(req.url).pathname === '/precache.json') return;
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then((r) => { if (r.ok && new URL(req.url).pathname === '/') { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); } return r; }).catch(() => caches.match('/')));
+    // Always ask the server whether the page has changed (a short "not modified" answer when it has not). Left to
+    // itself the browser may reuse its stored copy for hours when the server sets no time limit on the page, and a
+    // returning player would keep the old version after an update.
+    e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' }).then((r) => { if (r.ok && new URL(req.url).pathname === '/') { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); } return r; }).catch(() => caches.match('/')));
     return;
   }
   // The page asks for its script as a cross-origin-style request and the server varies on Origin: match by address alone.
