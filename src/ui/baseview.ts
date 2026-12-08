@@ -8,6 +8,7 @@ import { fmtCompact, fmtNum, fmtTime } from '../core/format';
 import * as P from '../core/progress';
 import { type GameState } from '../core/state';
 import { artThumb, buildingArt, buildingIcon, cityGround, domeScene } from './dome';
+import { swimLayerHtml } from './domeswim';
 import { costHtml, esc, sprite } from './html';
 import { queueBox, tutClass } from './common';
 import type { UiState } from './types';
@@ -72,7 +73,7 @@ export function baseView(s: GameState, ui: UiState, badges: Record<string, numbe
   const queueTargets = new Set(s.queues.build.map((q) => q.target));
   const upgradable = new Set(A.unlockedPlots(s).filter((p) => s.plots[p.id].building && A.buildCheck(s, p.id).ok).map((p) => p.id));
   const tut = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.target : undefined;
-  const scene = domeScene(s, { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable });
+  const scene = domeScene(s, { tier, life: swimLayerHtml(), skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable });
   // A slim row on the empty dome glass, top-left: the two screens with neither a building in the city nor a place
   // on the dock (the Shop and the Depths are dock tabs; the Drydock and Archive open from their buildings).
   const side = ([['backpack', '🎒', 'Backpack'], ['raids', '🗡', 'Raids']] as const)

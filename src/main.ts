@@ -106,6 +106,7 @@ import type { CovTab } from './ui/expcov';
 import type { DoctrineId } from './data/covenant';
 import { engineeringOverlay } from './ui/engineering';
 import { startCoreFx } from './ui/corefx';
+import { setSwimActive } from './ui/domeswim';
 import { RESEARCH_BY_ID, type BranchId } from './data/research';
 import {
   DOCK_TABS, alertBar, alertRail, bottomDock, hudTop, queuesDrawer, questPill, baseView, clampSquad, lazyHtml, loadLazy, mapView, modalHtml, onLazyReady,
@@ -586,6 +587,8 @@ function render() {
     }
     if (m) { el.scrollLeft = m.l; el.scrollTop = m.t; }
   });
+  // Sea life around the dome: its spawn timer runs only while the Dominion is the screen showing.
+  setSwimActive(ui.tab === 'base');
   // Pan the tapped structure into view above the sheet, once per selection.
   if (city && sheetEl) { if (sheetFitFor !== ui.selectedPlot) { sheetFitFor = ui.selectedPlot; centerCity(city, ui.selectedPlot, true); } }
   else sheetFitFor = null;

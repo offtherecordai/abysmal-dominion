@@ -97,6 +97,8 @@ export interface SceneOpts {
   queueTargets?: Set<string>;
   upgradable?: Set<string>;
   markNew?: boolean;
+  /** Markup laid over the painting and under everything else: the sea life outside the glass (domeswim.ts). */
+  life?: string;
 }
 
 export function domeScene(s: GameState, o: SceneOpts): string {
@@ -138,7 +140,7 @@ export function domeScene(s: GameState, o: SceneOpts): string {
   const plasma = `<canvas class="core-plasma" aria-hidden="true" style="left:${pct(gx0, ART.w)};top:${pct(gy0, ART.h)};width:${pct(gx1 - gx0, ART.w)};height:${pct(gy1 - gy0, ART.h)}"></canvas>`;
   return `<div class="stage art tier-${o.tier.tier}${o.preview ? ' preview' : ''}" style="--dome-art:url('${sprite('dome_interior.jpg')}')">
     <img class="layer dome-bg" src="${sprite('dome_interior.jpg')}" alt="Dome interior" draggable="false" />
-    ${plasma}
+    ${o.life ?? ''}${plasma}
     ${html}
     ${o.preview ? `<div class="tier-badge">Tier ${o.tier.tier} · ${esc(o.tier.name)}</div>` : ''}
   </div>`;

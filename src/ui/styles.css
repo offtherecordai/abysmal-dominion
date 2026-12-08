@@ -4895,6 +4895,24 @@ button.hr { font: inherit; color: inherit; cursor: pointer; }
 .city-ground::after { content: ''; position: absolute; left: 0; top: 100%; width: 100%; height: var(--sheet-h, 0px); background: linear-gradient(#081a2e, #040c18); }
 .city-ground > .stage.art { position: absolute; left: calc(var(--px) * 100%); top: calc(var(--py) * 100%); width: calc(var(--pw) * 100%); height: calc(var(--ph) * 100%); min-height: 0; aspect-ratio: auto; margin: 0; overflow: visible; background: none; box-shadow: none; border: 0; border-radius: 0; }
 .city-ground > .stage.art::before, .city-ground > .stage.art::after { display: none; }
+/* Sea life in the water outside the glass (ui/domeswim.ts): three to six small pictures. The layer sits in the scene,
+   over the painting and under the hotspots, and is stretched back out to the whole ground, so one set of lanes covers
+   every stretch of water. Everything that moves is a transform or an opacity, which the GPU animates by itself; the
+   glow is painted into the pictures, so there is no filter, no shadow and nothing laid out again while they swim. */
+.city-swim { display: none; }
+.city-ground:not(.mini) .city-swim { display: block; position: absolute; left: calc(var(--px) / var(--pw) * -100%); top: calc(var(--py) / var(--ph) * -100%);
+  width: calc(100% / var(--pw)); height: calc(100% / var(--ph)); pointer-events: none; contain: layout style; }
+.sw { position: absolute; height: 0; opacity: 0; will-change: transform, opacity; animation: sw-glide 40s linear both; }
+.sw.rtl { animation-name: sw-glide-back; }
+.sw-f { position: absolute; left: 0; top: 0; transform: translateY(-50%); }
+.sw.rtl .sw-f { left: 100%; transform: translateY(-50%) scaleX(-1); }
+.sw-b { position: absolute; inset: 0; background: center / 100% 100% no-repeat; will-change: transform; animation: sw-bob 3s ease-in-out infinite alternate; }
+.sw-b.slow { animation-name: sw-bob-slow; }
+@keyframes sw-glide { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 10%, 90% { opacity: 1; } 100% { transform: translate3d(100%, 0, 0); opacity: 0; } }
+@keyframes sw-glide-back { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 10%, 90% { opacity: 1; } 100% { transform: translate3d(-100%, 0, 0); opacity: 0; } }
+@keyframes sw-bob { from { transform: translate3d(0, -9%, 0) rotate(-1.2deg); } to { transform: translate3d(0, 9%, 0) rotate(1.2deg); } }
+@keyframes sw-bob-slow { from { transform: translate3d(0, -4%, 0) rotate(-.6deg); } to { transform: translate3d(0, 4%, 0) rotate(.6deg); } }
+@media (prefers-reduced-motion: reduce) { .city-ground:not(.mini) .city-swim { display: none; } }
 /* The sharp chamber painting fades out over the same scene in the panorama beneath it, so its edge never shows. */
 .city-ground .layer.dome-bg { --fx: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%); --fy: linear-gradient(180deg, transparent 0, #000 7%, #000 93%, transparent 100%);
   -webkit-mask-image: var(--fx), var(--fy); mask-image: var(--fx), var(--fy); -webkit-mask-composite: source-in; mask-composite: intersect; }
