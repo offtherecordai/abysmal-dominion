@@ -12,7 +12,7 @@ import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
 import { NODE_NAME, NODE_RES, nodeAnchor, occupantAt, type PocketOccupant, type ResourceNode } from '../core/gather';
 import { squadCargo } from '../data/troops';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
-import { grantLabel } from './common';
+import { grantText } from './common';
 import type { Grant } from '../monetization/catalog';
 import { drawSeabed, redrawSeabed, seabedHtml, setSeabedDark, setSeabedOverlay } from './terrain';
 import { CENTER, GRID, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, worldSize } from '../core/mapgeo';
@@ -244,7 +244,7 @@ const bearing = (x: number, y: number) => COMPASS[(Math.round(Math.atan2(y - hom
 /** What a contact pays out, in a few words: resources, BioTags, manuals, Rig Plating. */
 function rewardBits(key: string): string[] {
   const s = getState?.(); if (!s) return [];
-  const res = (gs: Grant[]) => gs.flatMap((g) => g.type === 'resources' ? RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`) : [grantLabel(g)]);
+  const res = (gs: Grant[]) => gs.flatMap((g) => g.type === 'resources' ? RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`) : [grantText(g)]);
   const [kind, a] = key.split(':');
   if (kind === 'monster') {
     const def = SEA_MONSTERS.find((d) => d.id === a); if (!def) return [];

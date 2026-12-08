@@ -2782,7 +2782,6 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 .bt-hero svg.bt-himg { display: block; }
 .bt-foe { width: clamp(130px, 40vw, 230px); }
 .bt-foe img { position: relative; filter: contrast(1.12) saturate(1.12) brightness(1.06) drop-shadow(0 0 1px #ddd6fe) drop-shadow(0 0 9px #a78bfa66); animation: btBob 3.6s ease-in-out var(--dl, 0s) infinite; }
-.bt-foe img[data-cool]:not([src]) { visibility: hidden; }
 .bt-dome img { animation: none; filter: contrast(1.1) saturate(1.15) brightness(1.16) drop-shadow(0 0 1px #ddd6fe) drop-shadow(0 0 10px #a78bfa77); }
 .bt-wave .bt-foe { width: clamp(80px, 24vw, 140px); } .bt-wave .bt-foe.big { width: clamp(170px, 50vw, 290px); }
 .bt-boss { width: clamp(190px, 56vw, 330px); }

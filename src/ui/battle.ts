@@ -27,7 +27,7 @@ import type { BattleMode, BattleScene, CombatReport } from '../core/reports';
 import type { SiegeLevel } from '../core/siege';
 import { fmtNum } from '../core/format';
 import { setBattleAudio } from '../platform/audio';
-import { CRUCIBLE_BG, LIGHT_POOLS, crucibleFx, crucibleImage, cruciblePainted, causticUrl, coolSprite, paintSeabed } from './crucible';
+import { CRUCIBLE_BG, LIGHT_POOLS, crucibleFx, crucibleImage, cruciblePainted, causticUrl, paintSeabed } from './crucible';
 import { KRAKEN_ART, hasArt, heroPortrait, heroShort, monsterArt, subSvg } from './art';
 import { esc, sprite } from './html';
 import { thermalBreach } from './thermal';
@@ -70,10 +70,8 @@ function foeArt(sc: BattleScene): string {
 }
 const siegeArt = (sc: BattleScene) => (sc.tile === 'vent' ? 'map_vent' : sc.tile === 'ruin' ? 'map_ruin' : sc.tile === 'citadel' ? 'map/citadel.webp' : 'map_dome_rival');
 
-/** Painted sprites that carry warm colours (rust hull, red lamps, molten glow, gold trim): cool-graded for the crucible. */
-const WARM_ART = new Set(['map_dome_rival', 'map_vent', 'guardian_sentinel']);
-/** A target's picture. Warm art arrives a moment later, recoloured (see coolSprite). */
-const pic = (key: string) => (WARM_ART.has(key) ? `<img data-cool="${sprite(key)}" alt="" draggable="false">` : `<img src="${sprite(key)}" alt="" draggable="false">`);
+/** A target's picture. */
+const pic = (key: string) => `<img src="${sprite(key)}" alt="" draggable="false">`;
 /** What a unit rests on: its shadow on the silt and, for targets, the pool of light it sits in. */
 const GROUND = '<i class="bt-pool"></i><i class="bt-shadow"></i>';
 
@@ -201,7 +199,6 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
   let relayout = 0;
   const onResize = () => { window.clearTimeout(relayout); relayout = window.setTimeout(() => { if (alive) layout(); }, 160); };
   window.addEventListener('resize', onResize);
-  root.querySelectorAll<HTMLImageElement>('img[data-cool]').forEach((im) => { void coolSprite(im.dataset.cool!).then((url) => { im.src = url; }); });
 
   // ---- Positions ----
   const pos = (el: Element) => { const a = el.getBoundingClientRect(), s = stage.getBoundingClientRect(); return { x: a.left - s.left + a.width / 2, y: a.top - s.top + a.height / 2, w: a.width, h: a.height }; };
