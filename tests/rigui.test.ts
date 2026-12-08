@@ -88,21 +88,21 @@ describe('Pressure Rig screen', () => {
   it('leader lines run from each card into the suit frame and never cross one another', () => {
     const sf = BAY.suit, lines = RIG_SLOTS.map((k) => leaderLine(k));
     RIG_SLOTS.forEach((k, i) => {
-      const [start, , end] = lines[i];
-      expect(start[0]).toBe(i < 3 ? BAY.card.left + BAY.card.w : BAY.card.right);
+      const start = lines[i][0], end = lines[i].at(-1)!;
+      expect(start[0]).toBeCloseTo(i < 3 ? BAY.card.left + BAY.card.w : BAY.card.right, 1);
       expect(end[0]).toBeGreaterThan(sf.x); expect(end[0]).toBeLessThan(sf.x + sf.w);
       expect(end[1]).toBeGreaterThan(sf.y); expect(end[1]).toBeLessThan(sf.y + sf.h);
       const [fx, fy] = RIG_ANCHOR[k];
       expect(fx > 0 && fx < 1 && fy > 0 && fy < 1).toBe(true);
     });
-    const segs = lines.flatMap((l) => [[l[0], l[1]], [l[1], l[2]]]);
+    const segs = lines.flatMap((l, i) => l.slice(1).map((p, j) => ({ i, seg: [l[j], p] })));
     for (let a = 0; a < segs.length; a++) for (let b = a + 1; b < segs.length; b++) {
-      if (Math.floor(a / 2) === Math.floor(b / 2)) continue;
-      expect(cross(segs[a], segs[b]), `${RIG_SLOTS[Math.floor(a / 2)]} × ${RIG_SLOTS[Math.floor(b / 2)]}`).toBe(false);
+      if (segs[a].i === segs[b].i) continue;
+      expect(cross(segs[a].seg, segs[b].seg), `${RIG_SLOTS[segs[a].i]} × ${RIG_SLOTS[segs[b].i]}`).toBe(false);
     }
   });
 
-  it('art hooks: the bay and the exosuit come from public/sprites, the suit on a transparent 5:8 frame', () => {
+  it('art hooks: the bay, the exosuit and the six blueprint icons come from public/sprites', () => {
     const html = rigScreen(game(), newRigUi());
     expect(html).toContain('sprites/pressure_rig_bay.webp');
     expect(html).toContain('sprites/pressure_rig_suit.webp');
@@ -111,7 +111,15 @@ describe('Pressure Rig screen', () => {
     expect(suit.w / suit.h).toBeCloseTo(BAY.suit.w / BAY.suit.h, 2);
     expect(existsSync('public/sprites/pressure_rig_bay.webp')).toBe(true);
     const bay = webpSize(readFileSync('public/sprites/pressure_rig_bay.webp'));
+    // The chamber is pinned to the bay's width: its height in bay units matches BAY.bg.
     expect(bay.w).toBeGreaterThanOrEqual(1000);
+    expect((bay.h / bay.w) * 100).toBeCloseTo(BAY.bg.h, 0);
+    expect(BAY.bg.top + BAY.bg.h).toBeCloseTo(BAY.h, 0);
+    for (const k of RIG_SLOTS) {
+      expect(html).toContain(`sprites/rig/${k}.webp`);
+      const icon = webpSize(readFileSync(`public/sprites/rig/${k}.webp`));
+      expect(icon.w).toBe(icon.h);
+    }
   });
 });
 

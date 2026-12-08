@@ -6,10 +6,12 @@
  * button; and the Trench Isotope locker below the bay. The Commander screen draws the same bay.
  *
  * Art hooks in public/sprites (drop a PNG with the same name, then run `python3 tools/sprites-webp.py`):
- *   pressure_rig_bay.webp   the chamber behind everything: cover, anchored to its bottom edge (floor ring)
- *   pressure_rig_suit.webp  the exosuit on a transparent 5:8 frame, boots on the bottom edge
- * The leader lines land on RIG_ANCHOR, fractions of the suit frame (tools/pressure-rig-art.mjs lists them).
- * Rules in core/systems/pressureRig.ts.
+ *   pressure_rig_suit.webp  the exosuit on a transparent frame, 515 × 848 (BAY.suit), boots near the bottom edge
+ *   pressure_rig_bay.webp   the chamber, 1159 × 1280, opaque, with no suit or cards in it: its top edge sits
+ *                           BAY.bg.top above the bay (behind the counters), its bottom edge on the bay's bottom
+ *   rig/<slot>.webp         each piece's blueprint icon, square, for the slot cards
+ * All three are pinned to the bay's width, so the suit always lands in the same spot of the chamber. The leader
+ * lines land on RIG_ANCHOR, fractions of the suit frame. Rules in core/systems/pressureRig.ts.
  */
 import * as Rg from '../core/systems/pressureRig';
 import { RIG_SLOTS, type IsotopeKind, type RigPiece, type RigSlot } from '../core/systems/state';
@@ -28,21 +30,28 @@ export const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V'];
 export const SLOT_TITLE: Record<RigSlot, string> = { rebreather: 'Rebreather', optics: 'Optics', mantle: 'Mantle', manifold: 'Thermal Manifold', thrusters: 'Thrusters', gauntlets: 'Gauntlets' };
 
 /**
- * Bay geometry, in hundredths of the bay's width (the stylesheet uses the same numbers as `cqw`): the bay is
- * 100 × 82, the suit frame 5:8 stands on the floor, three cards a side.
+ * Bay geometry, in hundredths of the bay's width (the stylesheet uses the same numbers as `cqw`), taken from the
+ * concept art: the bay is 100 × 75.9, the suit frame stands in the middle, three cards a side, and the chamber
+ * picture runs from 34.5 above the bay (behind the counters and the Resonance line) to its bottom edge.
  */
-export const BAY = { h: 82, suit: { x: 25.625, y: 1, w: 48.75, h: 78 }, card: { w: 24, h: 20, tops: [1, 30.5, 60], left: 1.5, right: 74.5 } };
+export const BAY = {
+  h: 75.9, suit: { x: 28.47, y: 0, w: 44.43, h: 73.17 }, bg: { top: -34.51, h: 110.44 },
+  card: { w: 22.78, h: 16.39, tops: [1.73, 24.5, 47.28], left: 2.85, right: 74.37 },
+};
 /** Where each leader line lands, as fractions of the suit frame (x from the left, y from the top). */
 export const RIG_ANCHOR: Record<RigSlot, [number, number]> = {
-  rebreather: [0.25, 0.17], optics: [0.44, 0.11], mantle: [0.40, 0.35],
-  manifold: [0.724, 0.198], thrusters: [0.744, 0.494], gauntlets: [0.864, 0.61],
+  rebreather: [0.304, 0.193], optics: [0.383, 0.234], mantle: [0.325, 0.553],
+  manifold: [0.801, 0.242], thrusters: [0.938, 0.446], gauntlets: [0.867, 0.576],
 };
+/** How far each line runs level out of its card before turning to the suit. */
+const ELBOW: Record<RigSlot, number> = { rebreather: 4.57, optics: 2.85, mantle: 4.57, manifold: 2.76, thrusters: 0, gauntlets: 2.76 };
 const r1 = (n: number) => Math.round(n * 10) / 10;
 /** A slot's leader line in bay units: out from the card's inner edge, a short level run, then to the suit. */
 export function leaderLine(k: RigSlot): [number, number][] {
   const i = RIG_SLOTS.indexOf(k), left = i < 3, c = BAY.card, sf = BAY.suit, [fx, fy] = RIG_ANCHOR[k];
-  const y = c.tops[i % 3] + c.h / 2, x0 = left ? c.left + c.w : c.right, x1 = left ? x0 + 3 : x0 - 3;
-  return [[x0, y], [x1, y], [r1(sf.x + fx * sf.w), r1(sf.y + fy * sf.h)]];
+  const y = r1(c.tops[i % 3] + c.h / 2), x0 = r1(left ? c.left + c.w : c.right), x1 = r1(left ? x0 + ELBOW[k] : x0 - ELBOW[k]);
+  const end: [number, number] = [r1(sf.x + fx * sf.w), r1(sf.y + fy * sf.h)];
+  return ELBOW[k] ? [[x0, y], [x1, y], end] : [[x0, y], end];
 }
 
 /** The old flat exosuit, kept as the stand-in when the suit picture cannot load. */
@@ -77,10 +86,12 @@ function slotCard(k: RigSlot, p: RigPiece, i: number, sel: boolean, act: string)
   const title = SLOT_TITLE[k], c = BAY.card, left = i < 3;
   const fit = title.length > 10 ? ` textLength="100" lengthAdjust="spacingAndGlyphs"` : '';
   const status = p.mark ? `${Rg.MARKS[p.mark - 1]}, level ${p.lv}` : 'not fabricated';
+  const socket = p.mark ? `<b>${ROMAN[p.mark]}</b><small>Lv ${p.lv}</small>`
+    : '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" stroke-dasharray="5.6 4.4"/><path d="M20 12.5v15M12.5 20h15"/></svg>';
   return `<button class="rg-slot ${left ? 'l' : 'r'}${sel ? ' sel' : ''}${p.mark ? ' on' : ''}" style="top:${c.tops[i % 3]}cqw;--mc:${MARK_COLOR[p.mark]}" data-act="${act}" data-v="${k}" aria-label="${esc(title)}: ${esc(status)}"${act === 'rigsel' ? ` aria-pressed="${sel}"` : ''}>
-      <svg class="rg-sn" viewBox="0 0 100 15" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="0" y="12"${fit}>${esc(title.toUpperCase())}</text></svg>
-      <span class="rg-sr"><span class="rg-so">${p.mark ? `<b>${ROMAN[p.mark]}</b><small>Lv ${p.lv}</small>` : '<i>+</i>'}</span>
-        <span class="rg-si"><svg viewBox="0 0 40 40" aria-hidden="true"><g>${ICON[k]}</g></svg></span></span></button>`;
+      <svg class="rg-sn" viewBox="0 0 100 15" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="0" y="12.5"${fit}>${esc(title.toUpperCase())}</text></svg>
+      <span class="rg-so">${socket}</span>
+      <span class="rg-si"><img src="${sprite(`rig/${k}`)}" alt="" draggable="false"><svg viewBox="0 0 40 40" aria-hidden="true"><g>${ICON[k]}</g></svg></span></button>`;
 }
 
 /**
@@ -91,14 +102,14 @@ export function rigBay(s: GameState, o: { sel: RigSlot | null; act: 'rigsel' | '
   const r = Rg.rig(s), res = Rg.resonance(s), sf = BAY.suit;
   const order = RIG_SLOTS.filter((k) => k !== o.sel).concat(o.sel ? [o.sel] : []);
   const lines = order.map((k) => `<polyline class="${k === o.sel ? 'sel' : ''}${r.pieces[k].mark ? ' on' : ''}" points="${leaderLine(k).map((p) => p.join(',')).join(' ')}"/>`).join('');
-  const hots = RIG_SLOTS.map((k) => { const [x, y] = leaderLine(k)[2];
+  const hots = RIG_SLOTS.map((k) => { const [x, y] = leaderLine(k).at(-1)!;
     return `<button class="rg-hot${k === o.sel ? ' sel' : ''}" style="left:${x}cqw;top:${y}cqw" data-act="${o.act}" data-v="${k}" tabindex="-1" aria-label="${esc(SLOT_TITLE[k])}"><i></i></button>`; }).join('');
   const suit = `<img class="rg-suit-img" src="${sprite('pressure_rig_suit')}" alt="" draggable="false"><svg class="rg-suit-vec" viewBox="0 0 240 300" aria-hidden="true">${SUIT_SHELL}</svg>`;
   const box = `left:${sf.x}cqw;top:${sf.y}cqw;width:${sf.w}cqw;height:${sf.h}cqw`;
   const fig = o.fig ? `<button class="rg-fig" style="${box}" data-act="${o.fig}" aria-label="Commander">${suit}</button>` : `<div class="rg-fig" style="${box}">${suit}</div>`;
-  return `<div class="rg-stage${res.six ? ' six' : res.three ? ' three' : ''}"><img class="rg-bg" src="${sprite('pressure_rig_bay')}" alt="" draggable="false">
-    <div class="rg-fx" aria-hidden="true">${bubbles(Date.now())}</div>${o.hud ?? ''}
-    <div class="rg-bay">${fig}<svg class="rg-leads" viewBox="0 0 100 ${BAY.h}" aria-hidden="true">${lines}</svg>${hots}
+  return `<div class="rg-stage${res.six ? ' six' : res.three ? ' three' : ''}">${o.hud ?? ''}
+    <div class="rg-bay"><img class="rg-bg" style="top:${BAY.bg.top}cqw;height:${BAY.bg.h}cqw" src="${sprite('pressure_rig_bay')}" alt="" draggable="false">
+      <div class="rg-fx" aria-hidden="true">${bubbles(Date.now())}</div>${fig}<svg class="rg-leads" viewBox="0 0 100 ${BAY.h}" aria-hidden="true">${lines}</svg>${hots}
       ${RIG_SLOTS.map((k, i) => slotCard(k, r.pieces[k], i, k === o.sel, o.act)).join('')}</div></div>`;
 }
 
@@ -118,8 +129,8 @@ function dock(s: GameState, ru: RigUi): string {
     const id = p.sockets[i], iso = id === null ? null : r.isotopes.find((x) => x.id === id), locked = i >= open;
     const col = iso ? Rg.ISOTOPES[iso.kind].color : '#2f6a96';
     const act = locked ? '' : ru.iso !== null ? `data-act="isosock" data-v="${ru.sel}|${i}|${ru.iso}"` : iso ? `data-act="isosock" data-v="${ru.sel}|${i}|"` : '';
-    return `<button class="rg-sock${locked ? ' locked' : ''}${iso ? ' full' : ''}" style="--ic:${col}" ${act} ${locked ? 'disabled' : ''} title="${locked ? `Opens at ${Rg.MARKS[i + 1]}` : iso ? `${Rg.ISOTOPES[iso.kind].name} Lv ${iso.lv} (tap to remove)` : ru.iso !== null ? 'Tap to slot the selected isotope' : 'Select an isotope below'}">
-      <svg viewBox="0 0 40 36" aria-hidden="true"><path d="M20 3l17 30H3z"/></svg>${iso ? `<b>${iso.lv}</b>` : ''}</button>`;
+    return `<button class="rg-lat${locked ? ' locked' : ''}${iso ? ' full' : ''}" style="--ic:${col}" ${act} ${locked ? 'disabled' : ''} title="${locked ? `Opens at ${Rg.MARKS[i + 1]}` : iso ? `${Rg.ISOTOPES[iso.kind].name} Lv ${iso.lv} (tap to remove)` : ru.iso !== null ? 'Tap to slot the selected isotope' : 'Select an isotope below'}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"${iso ? '' : ' stroke-dasharray="3.4 2.6"'}/></svg>${iso ? `<b>${iso.lv}</b>` : ''}</button>`;
   }).join('');
   const step = nextStep(p);
   let btn = '<button class="rg-act max" disabled><b>Max</b><small>Abyssal Sovereign</small></button>';
@@ -128,12 +139,12 @@ function dock(s: GameState, ru: RigUi): string {
     const part = (n: number, owned: number, name: string) => n ? `<span${owned < n ? ' class="no"' : ''}>${n} ${name}</span>` : '';
     const short = have.plating < step.need.plating || have.schematics < step.need.schematics;
     const cost = [part(step.need.plating, have.plating, 'Plating'), part(step.need.schematics, have.schematics, 'Schematics')].filter(Boolean).join(' · ');
-    btn = `<button class="rg-act${short ? ' short' : ''}" data-act="rigup" data-v="${ru.sel}"><b>${short ? LOCK : ''}${step.label}</b><small>${step.sub ? `${step.sub} · ` : ''}${cost}</small></button>`;
+    btn = `<button class="rg-act${short ? ' short' : ''}" data-act="rigup" data-v="${ru.sel}"><b>${step.label}</b><small>${short ? LOCK : ''}${step.sub ? `${step.sub} · ` : ''}${cost}</small></button>`;
   }
   const status = p.mark ? `<span class="rg-st" title="${esc(Rg.MARKS[p.mark - 1])}">Mark ${ROMAN[p.mark]} · Lv ${p.lv}</span>` : `<span class="rg-st off">${WARN}Not fabricated</span>`;
   return `<div class="rg-dock" style="--mc:${c}"><div class="rg-dh"><b class="rg-dn">${esc(d.name)}</b>${status}${p.mark ? `<i class="rg-prog" style="width:${(p.lv / Rg.MAX_LV) * 100}%"></i>` : ''}</div>
     <p class="rg-dl">${esc(d.text)} <b class="rg-val">+${Rg.pieceBonus(p).toFixed(1)}%</b>${p.mark ? '' : ' once fabricated'}</p>
-    <div class="rg-dr"><div class="rg-latt"><span>Abyssal Lattice · ${open}/3 open</span><div class="rg-socks">${sockets}</div></div>${btn}</div></div>`;
+    <div class="rg-dr"><div class="rg-latt"><span>Abyssal Lattice · ${open}/3 open</span><div class="rg-lats">${sockets}</div></div>${btn}</div></div>`;
 }
 
 function locker(s: GameState, ru: RigUi): string {
