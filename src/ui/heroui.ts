@@ -5,7 +5,7 @@
  */
 import { GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, GEAR_SLOTS, GEAR_STAT_KEYS, GEAR_STAT_LABEL, GEAR_TIERS, HEROES, HERO_BY_ID, MANUAL_XP, MASTERY_PCT_PER_STAR,
   MAX_SKILL_LEVEL, MAX_STEP, RANK_NAMES, RARITY_NAME, SKILL_KIND_TEXT, SKILL_MANUAL_COST, SKILL_SLOT_NAME, STEP_SORTIE_PCT, STEP_STAT_PCT, TIERS_PER_RANK, UNLOCK_TAGS,
-  gearTier, heroXpNeed, rankOf, type GearSlot, type GearStatKey } from '../data/heroes';
+  gearTier, heroXpNeed, rankOf, type GearSlot, type GearStatKey, type SkillKind } from '../data/heroes';
 import { TROOPS } from '../data/troops';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
 import { ARMORY_MAX, GEAR_FORGE_COST, blankName, canRecruit, gearEnhanceCost, gearStarCost, gearStats, heroLevelCap, heroPower, heroStats, heroTagName, isRecruited, manualsToCap, manualsToNext, promoteCost, promotesRank, rankLabel, skillPct, tierInRank } from '../core/heroes';
@@ -80,6 +80,9 @@ function gearBox(heroId: string, st: HeroSave, slot: GearSlot, canAct: boolean) 
     <span class="gbox-name">${d.label}</span>${g ? gearStarsHtml(g.stars) : '<span class="gbox-tier">Forge</span>'}${canAct ? '<i class="pip" aria-hidden="true"></i>' : ''}</button>`;
 }
 
+const SKILL_SLOT_SHORT = ['Active', 'Passive', 'Sortie'] as const;
+const SKILL_KIND_SHORT: Record<SkillKind, string> = { burst: 'Burst DMG', attack: 'ATK', defense: 'DEF', hp: 'Hull HP', sublevel: 'Sortie Power', salvage: 'Idle Loot', gather: 'Dredge Speed', march: 'March Speed' };
+
 function heroDetail(s: GameState, id: string): string {
   const h = HERO_BY_ID[id] ?? HEROES[0], st = s.heroes[h.id], rec = isRecruited(st);
   const nameParts = /^(.*?)\s*"([^"]+)"\s*(.*)$/.exec(h.name);
@@ -97,7 +100,7 @@ function heroDetail(s: GameState, id: string): string {
     const val = rec ? skillPct(st!, i as 0 | 1 | 2) : sk.pctPerLevel;
     const kind = i === 0 ? 'act' : i === 1 ? 'pas' : 'exp';
     return `<div class="hd-skill k-${kind}"><span class="hd-sk-ico" aria-hidden="true"><img src="${uiSprite(i === 0 ? 'skill_strike' : i === 1 ? 'skill_guard' : 'skill_passive')}" alt="" draggable="false"></span>
-      <div class="grow"><small>${SKILL_SLOT_NAME[i]}</small><b>${esc(sk.name)}</b><span>+${val}% ${esc(SKILL_KIND_TEXT[sk.kind])}${i === 1 && sk.kind !== 'burst' ? ` (${esc(TROOPS[h.specialty].short)})` : ''}</span></div>
+      <div class="grow" title="${esc(`${SKILL_SLOT_NAME[i]}: +${val}% ${SKILL_KIND_TEXT[sk.kind]}${i === 1 && sk.kind !== 'burst' ? ` (${TROOPS[h.specialty].short})` : ''}`)}"><small>${SKILL_SLOT_SHORT[i]}</small><b>${esc(sk.name)}</b><span>+${val}% ${SKILL_KIND_SHORT[sk.kind]}</span></div>
       <span class="hd-sk-lv">Lv ${lv}/${MAX_SKILL_LEVEL}</span>
       ${rec ? `<button class="btn sm" data-act="skillup" data-v="${h.id}" data-i="${i}" ${ok ? '' : 'disabled'} title="${max ? 'Max level' : capped ? `Needs Clearance Rank ${RANK_NAMES[lv - 1]} to raise further` : `${cost} Skill Manuals`}">${max ? 'MAX' : capped ? `R${RANK_NAMES[lv - 1]}` : `${SKM}${cost}`}</button>` : ''}</div>`;
   }).join('');
@@ -109,14 +112,14 @@ function heroDetail(s: GameState, id: string): string {
         <p class="hd-title">${esc(h.title)}</p>${tagBar(have, need, true)}
         <p class="meta">${RARITY_NAME[h.rarity]} heroes join at ${need} ${esc(heroTagName(h.id))}s.</p></div></div>
       <div class="hd-acts"><button class="btn hd-big${ready ? ' glow' : ''}" data-act="herorecruit" data-v="${h.id}" ${ready ? '' : 'disabled'}><span>RECRUIT</span><small>${fmtNum(have)} / ${need} BioTags</small></button>
-        <button class="btn hd-big sapphire" data-act="findtags" data-v="${h.id}"><span>Find BioTags</span><small>Milestones · hunts · Sonar Relay</small></button></div>
+        <button class="btn hd-big sapphire" data-act="findtags" data-v="${h.id}"><span>Find BioTags</span></button></div>
       ${blankRow(s, h.id, need - have)}
       <div class="hd-skills">${skills}</div></div></section>`;
   }
   const x = st!, hs = heroStats(x), cap = heroLevelCap(x), capped = x.level >= cap;
   const need = heroXpNeed(x.level), toNext = manualsToNext(x), toCap = manualsToCap(x);
   const gearCan = (slot: GearSlot) => { const g = x.gear[slot]; return !g ? canPay(s, GEAR_FORGE_COST) : g.level < GEAR_MAX_LEVEL && canPay(s, gearEnhanceCost(g.level)); };
-  const SHORT: Record<GearStatKey, string> = { attack: 'Sub ATK', armor: 'Hull', speed: 'Speed', sublevel: 'Sortie' };
+  const SHORT: Record<GearStatKey, string> = { attack: 'Strike', armor: 'Hull', speed: 'Speed', sublevel: 'Sortie' };
   const bonuses = GEAR_STAT_KEYS.map((k) => `<span title="${GEAR_STAT_LABEL[k]} (from gear, fleet-wide)"><small>${SHORT[k]}</small><b>${pct(hs.gear[k])}</b></span>`).join('');
   return `<section class="hd-screen">${head}<div class="hd-body" data-keep="herodetail">
     <div class="hd-top">${portrait}
@@ -147,7 +150,7 @@ function rankPanel(s: GameState, x: HeroSave): string {
   return `<div class="hd-rankp"><div class="row">${rankBadge(x, true)}<div class="grow"><b>Clearance ${rankLabel(x)}</b><small>Tier ${tierInRank(x)} of ${TIERS_PER_RANK} · ${x.step}/${MAX_STEP} promotions</small></div></div>
     ${cost != null ? tagBar(have, cost, true) : ''}${gain}
     <div class="hd-acts">${cost != null ? `<button class="btn hd-big${can ? ' glow' : ''}" data-act="heropromote" data-v="${x.id}" ${can ? '' : 'disabled'}><span>${milestone ? `Promote to Rank ${RANK_NAMES[rank]}` : 'Promote'}</span><small>${fmtNum(have)} / ${cost} ${esc(heroTagName(x.id))}s</small></button>` : ''}
-      <button class="btn hd-big ghost" data-act="findtags" data-v="${x.id}"><span>Find BioTags</span><small>Milestones · hunts · Sonar Relay</small></button></div>
+      <button class="btn hd-big ghost" data-act="findtags" data-v="${x.id}"><span>Find BioTags</span></button></div>
     ${cost != null ? blankRow(s, x.id, cost - have) : ''}</div>`;
 }
 

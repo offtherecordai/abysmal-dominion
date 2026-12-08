@@ -71,7 +71,7 @@ export function baseView(s: GameState, ui: UiState, badges: Record<string, numbe
   const queueTargets = new Set(s.queues.build.map((q) => q.target));
   const upgradable = new Set(A.unlockedPlots(s).filter((p) => s.plots[p.id].building && A.buildCheck(s, p.id).ok).map((p) => p.id));
   const tut = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.target : undefined;
-  const scene = domeScene(s, { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: tut, queueTargets, upgradable });
+  const scene = domeScene(s, { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable });
   // A slim row on the empty dome glass, top-left: only the shortcuts with no building of their own in the city
   // (Barracks and Archive open from their buildings), clear of the structures along the right edge.
   const side = ([['store', '🛒', 'Store'], ['sublevel', '🧭', 'Depths'], ['raids', '🗡', 'Raids']] as const)

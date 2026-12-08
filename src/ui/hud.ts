@@ -145,7 +145,8 @@ export function questPill(s: GameState, ui: UiState, bar = false): string {
     btn = `<button class="qp-go claim" data-act="selplotgo" data-v="p_exchanger">GO <span aria-hidden="true">➜</span></button>`;
   } else {
     const ch = P.currentChapter(s);
-    const q = ch?.quests.find((x) => !s.quests.claimed.includes(x.id));
+    const open = ch?.quests.filter((x) => !s.quests.claimed.includes(x.id)) ?? [];
+    const q = open.find((x) => { const [a, b] = P.questProgress(s, x); return a >= b; }) ?? open[0]; // a claimable quest first
     if (ch && q) {
       const [a, b] = P.questProgress(s, q), done = a >= b;
       label = `Ch ${ch.n}`; text = q.text; title = `${ch.title}: ${q.text} (${fmtNum(Math.min(a, b))}/${fmtNum(b)})`;

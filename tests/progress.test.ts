@@ -62,6 +62,13 @@ describe('daily habit loops', () => {
     const s = newGame(T0);
     expect(P.eventWindows(s).map((w) => w.def.id).sort()).toEqual(['mobilization', 'throne_clash', 'trench_kill']);
   });
+  it('server events take turns: exactly one is live at any hour', () => {
+    const s = newGame(T0), start = s.now;
+    for (let h = 0; h < 24 * 21; h++) {
+      s.now = start + h * HOUR + 1;
+      expect(P.eventWindows(s).filter((w) => w.active).length, `hour ${h}`).toBe(1);
+    }
+  });
 });
 
 describe('content depth', async () => {

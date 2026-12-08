@@ -95,6 +95,8 @@ export interface ExpBattleOpts {
   manual: boolean;
   /** Label of the button that closes the result panel. */
   backLabel?: string;
+  /** While the tutorial runs: a glowing button on a win that goes straight to the next step. */
+  nextStep?: () => string | null;
   /** Send the fight to the game (server or offline core) and get the decided result. */
   submit(taps: Tap[], dealt: number): Promise<BattleOutcome>;
   next(): void;
@@ -470,6 +472,7 @@ export function openExpBattle(o: ExpBattleOpts) {
       return;
     }
     const won = !!r.won;
+    const tut = won ? o.nextStep?.() ?? null : null;
     const alive = allies.filter((u) => u.alive).length;
     const lines = r.lines ?? (o.score ? [] : won ? [`${alive}/${allies.length} heroes standing · ${(b.tick / TICKS_PER_SECOND).toFixed(1)} s`] : [`${b.timeout ? 'Ninety seconds passed and the air ran out.' : 'The squad was pushed back.'}`]);
     const retry = r.retry === false ? '' : `<button class="btn${r.next ? ' ghost' : ' glow'}" data-xb="retry">${esc(r.retry ?? (won ? 'Replay' : 'Retry'))}</button>`;
@@ -480,7 +483,7 @@ export function openExpBattle(o: ExpBattleOpts) {
       ${r.grants?.length ? `<div class="meta">${esc(r.grantsLabel ?? 'Rewards')}</div>${rewardCells(r.grants)}` : ''}
       ${r.hint ? `<div class="xb-hint"><b>Upgrade your squad</b><p class="meta">This one has held twice. Grow stronger: nothing is ever locked.</p>
         <div class="xb-acts"><button class="btn sm" data-xb="go" data-act="tab" data-v="heroes">Level heroes &amp; gear</button><button class="btn sm ghost" data-xb="go" data-act="xpanel" data-v="skills">Sortie Skills</button><button class="btn sm ghost" data-xb="go" data-act="xstrike" data-v="">Trench Strike Bundle</button></div></div>` : ''}
-      <div class="xb-acts"><button class="btn ghost" data-xb="close">${back}</button>${retry}${r.next ? `<button class="btn glow" data-xb="next">${esc(r.next)}</button>` : ''}</div></div>`;
+      <div class="xb-acts"><button class="btn ghost" data-xb="close">${back}</button>${retry}${r.next ? `<button class="btn${tut ? ' ghost' : ' glow'}" data-xb="next">${esc(r.next)}</button>` : ''}</div>${tut ? `<button class="btn glow tut-target xb-tut" data-xb="go" data-act="questgo" data-v="">${esc(tut)} ➜</button>` : ''}</div>`;
   }
 
   function close() {

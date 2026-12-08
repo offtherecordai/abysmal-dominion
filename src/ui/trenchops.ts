@@ -24,6 +24,7 @@ import * as Tr from '../core/ops/leviathanTrial';
 import { ops } from '../core/ops/state';
 import { battleWindow, citadelOf } from '../core/citadel';
 import { fmtNum, fmtTime } from '../core/format';
+import { TUTORIAL } from '../core/progress';
 import { DAY, dayIndex, type GameState } from '../core/state';
 import { RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
 import { chips } from './common';
@@ -56,7 +57,7 @@ export const newOpsUi = (): OpsUi => ({ crucibleTab: 'battle', real: null, diveT
 
 const untilUtcMidnight = (now: number) => fmtTime(((dayIndex(now) + 1) * DAY - now) / 1000);
 const head = (title: string, sub: string, back = 'xmode', backV = 'hub') => `<header class="ex-head"><button class="hs2-back" data-act="${back}" data-v="${backV}" aria-label="Back">«</button>
-  <div class="grow"><h2>${title}</h2><p class="sub">${sub}</p></div></header>`;
+  <div class="grow"><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div></header>`;
 const tabs = (act: string, cur: string, list: [string, string][]) => `<nav class="xt-row">${list.map(([k, n]) => `<button class="xt${cur === k ? ' on' : ''}" data-act="${act}" data-v="${k}">${n}</button>`).join('')}</nav>`;
 
 // ---------------- Hub ----------------
@@ -71,9 +72,9 @@ export function hubScreen(s: GameState, back: string): string {
       <span class="to-txt"><b>${title}</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}</button>`;
   const cit = w.active && c.live ? `Battle under way · ${fmtTime((Math.min(w.endAt, c.live.endAt) - s.now) / 1000)} left` : `${w.phase === 'muster' ? 'Muster' : 'Next battle'} in ${fmtTime((w.startAt - s.now) / 1000)}`;
   return `<section class="ex-screen to-screen">
-    ${head('Trench Ops', 'Solo dives, ranked duels and the deep salvage grounds', 'tab', back)}
+    ${head('Depths', '', 'tab', back)}
     <div class="ex-body to-grid">
-      ${card('road', 'k-road', 'boss_maw_cluster', 'Sub-Level Push', `Next ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))}`, sal.full ? 'Pod full' : sal.minutes >= 60 ? 'Salvage' : '')}
+      ${card('road', `k-road${!s.tutorial.done && TUTORIAL[s.tutorial.step]?.target === 'exp-fight' ? ' tut-target' : ''}`, 'boss_maw_cluster', 'Sub-Level Push', `Next ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))}`, sal.full ? 'Pod full' : sal.minutes >= 60 ? 'Salvage' : '')}
       ${card('crucible', 'k-crucible', 'guardian_colossus', 'Abyssal Crucible', `${tier.name} · ${fmtNum(s.crucible.rating)} rating · ${left} challenge${left === 1 ? '' : 's'} left`, left ? `${left}` : '')}
       ${card('dive', 'k-dive', 'beast_angler', 'Deep-Core Dive', run ? (run.done ? 'Dive complete · resets in ' : `Floor ${run.floor} of ${Dv.FLOORS} · resets in `) + fmtTime((cycleEnd - s.now) / 1000) : `Three floors, twelve nodes each · resets in ${fmtTime((cycleEnd - s.now) / 1000)}`, run && !run.done ? 'Live' : !run ? 'New' : '')}
       ${card('sonar', 'k-sonar', 'boss_carrion_crab', 'Sonar Salvage', `Depth ${so.depth} · ${so.charges} charge${so.charges === 1 ? '' : 's'} · ${so.claws} Deep-Claw${so.claws === 1 ? '' : 's'}`, so.charges ? `${so.charges}` : '')}

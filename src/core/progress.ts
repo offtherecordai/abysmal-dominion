@@ -148,8 +148,8 @@ export interface TutorialStep { text: string; short: string; tab: string; target
 export const TUTORIAL: TutorialStep[] = [
   { text: 'The cold is creeping in. Tap the Magma Core and upgrade it — it only takes 10 seconds.', short: 'Upgrade the Magma Core', tab: 'base', target: 'build-p_magmacore', done: (s) => magmaCoreLevel(s) >= 2 },
   { text: 'Quest complete! Open Quests and claim your reward.', short: 'Claim your first quest reward', tab: 'quests', target: 'quest-c1a', done: (s) => s.quests.claimed.includes('c1a') },
-  { text: 'Train Hullguards, Spearheads or Divers in the Submarine Drydock to defend the dome.', short: 'Train troops', tab: 'barracks', target: 'train', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
-  { text: 'Launch your first Sub-Level Push battle.', short: 'Win your first Sub-Level battle', tab: 'sublevel', target: 'exp-fight', done: (s) => s.sublevel.stage >= 1 },
+  { text: 'Train Hullguards, Spearheads or Divers in the Submarine Drydock to defend the dome.', short: 'Train Troops', tab: 'barracks', target: 'train', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
+  { text: 'Launch your first Sub-Level Push battle.', short: 'Clear Sub-Level 1-1', tab: 'sublevel', target: 'exp-fight', done: (s) => s.sublevel.stage >= 1 },
   { text: 'Use your free Standard Relay Beacon to scan the Sonar Relay for BioTags.', short: 'Scan the Sonar Relay', tab: 'heroes', target: 'recruit-silver', done: (s) => s.stats.recruits >= 1 },
 ];
 /** Paid once when the last step is done: enough ALLOY to forge a first piece of hero gear, plus a little to spend. */

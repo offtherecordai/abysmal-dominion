@@ -728,7 +728,7 @@ async function openExp(g: number) {
   const st = stageDef(g);
   M.openExpBattle({
     battle: X.battleFor(state, g, { manual: true }), head: { label: st.label, name: st.name, hue: 190 + (st.chapter * 23) % 80, seed: st.chapter * 13 + 5, depth: depthText(g) }, winHerald: st.kind === 'normal' ? 'DEPTH SECURED' : 'STRATUM BREACHED',
-    canSkip: X.canQuick(state, g), manual: localStorage.getItem(EXP_MANUAL_KEY) === '1', backLabel: 'Back to the strata',
+    canSkip: X.canQuick(state, g), manual: localStorage.getItem(EXP_MANUAL_KEY) === '1', backLabel: 'Back to the strata', nextStep: () => (state.tutorial.done ? null : P.TUTORIAL[state.tutorial.step]?.short ?? null),
     submit: async (taps) => {
       const r = await exec('xfight', g, 'manual', taps); render();
       if (!r.ok) return { ok: false, reason: r.reason };
@@ -1388,7 +1388,7 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'questgo': {
       const st = P.TUTORIAL[state.tutorial.step];
-      if (st) { ui.eng = null; ui.tab = st.tab as Tab; ui.queuesOpen = false; ui.mapPanel = null; forgetPaneScroll(); if (st.target.startsWith('build-')) { ui.selectedPlot = st.target.slice(6); ui.sheet = true; centerCityOn = ui.selectedPlot; } else ui.sheet = false; }
+      if (st) { ui.eng = null; ui.tab = st.tab as Tab; ui.queuesOpen = false; ui.mapPanel = null; forgetPaneScroll(); if (st.target.startsWith('build-')) { ui.selectedPlot = st.target.slice(6); ui.sheet = true; centerCityOn = ui.selectedPlot; } else ui.sheet = false; if (st.target === 'exp-fight') xpUi().mode = 'road'; }
       break;
     }
     case 'build': result(await exec('build', v)); break;

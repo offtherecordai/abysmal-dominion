@@ -75,7 +75,7 @@ export function findTagsModal(s: GameState, heroId: string): string {
   return `<h2>Find ${esc(heroTagName(heroId))}s</h2>
     <p class="sub">${isRecruited(st) ? `Promote ${esc(h.name)} with more BioTags.` : `${fmtNum(st?.signatures ?? 0)} of ${need} to recruit this ${RARITY_NAME[h.rarity]} hero.`}</p>
     <div class="ft-list">
-      ${src('sublevel', 'Sub-Level Push milestones', 'Boss and guardian stages, Depth Milestones and Trench Ops chests drop 1-3 BioTags.')}
+      ${src('sublevel', 'Sub-Level Push milestones', 'Boss and guardian stages, Depth Milestones and Depths chests drop 1-3 BioTags.')}
       ${src('hunt', 'Sea Monster hunts', 'Every hunt and Kraken rally brings back BioTags of a random hero.')}
       ${src('relay', 'Sonar Relay', `Scan with Relay Beacons. ${s.silverKeys + s.goldKeys} Beacon${s.silverKeys + s.goldKeys === 1 ? '' : 's'} ready.`)}
     </div>
