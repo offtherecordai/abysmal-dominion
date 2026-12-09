@@ -16,7 +16,9 @@ about how the game works.
 | Leaderboards | Real global Power and Magma Core rankings across all players. |
 | Raids on real players | Scout and raid other players within ±5 Magma Core levels. Defenders get a warning 1.5–5 min ahead and can raise a Ghost Veil: a raid already on its way then bounces harmlessly. A veiled attacker must send `shatter: true` to scout or raid, which breaks their own veil. The battle settles on the server when either player next connects, and both saves update in one atomic write. A lost defense lights a Thermal Breach on the defender's dome (30-minute hull burn); if the hull reaches 0 the dome is force-teleported, and raids that sailed before the jump find empty water. Covenant members can't raid each other, and each player can be hit at most 6 times a day. |
 | Covenants | Found a Covenant (500 crystals, 2–4 letter tag) or join an open one, up to 30 members. When the leader leaves, leadership passes on. |
-| Chat | World and Covenant chat with a profanity filter, a rate limit (3 messages per 10 s), report and block buttons, and admin mutes. |
+| Covenant charter | The Warlord (the leader) sets member tiers with editable titles (Recruit, Officer, Commander, Admiral, Warlord by default), hands out the 8 Warlord Badges (one holder each, at most two per member), sets the 7 locks, picks Covenant Flags 1–15, renames the Covenant, removes members and can disband it. Badge bonuses count on the server. Badges are only sent to members of the same Covenant. |
+| Chat | Universe, Covenant and Private (direct messages between two commanders) chat, with a profanity filter, a rate limit (3 messages per 10 s), report and block buttons, and admin mutes. Blocked players can't send you private messages. Each commander keeps their last 40 private messages. |
+| Avatars | Commanders pick a built-in portrait or upload a photo (WebP or PNG, at most 48 KB after the in-game crop, one change per 10 minutes). The server checks the file and strips hidden data such as GPS location. Photos that pass are approved at once. Three reports from different players hide a photo until an owner reviews it (see **Avatars** below). |
 | Live events | `public/liveops.json` (event multipliers, mail, offer tuning) is applied on the server too. |
 | Offline fallback | If the server is unreachable the game keeps running and sends queued actions when it's back. |
 
@@ -156,16 +158,28 @@ Browser ──HTTPS──► Caddy ─┬─► /            the game files (dis
 |---|---|
 | `server/src/main.ts` | Nakama entry point; registers the RPCs. |
 | `server/src/game.ts` | Load/save (multi-player atomic writes), raid settlement, commands, purchases, leaderboards. |
-| `server/src/social.ts` | Real-player raids, Covenants, chat, moderation, testing helpers. |
+| `server/src/social.ts` | Real-player raids, Covenants and the Covenant charter, chat (including Private), moderation, testing helpers. |
+| `server/src/avatar.ts` | Avatar uploads, reports and the owners' review queue. |
 | `src/core/realpvp.ts`, `src/core/moderation.ts` | Shared raid rules and text filters. |
+| `src/core/covorder.ts`, `src/core/avatar.ts` | Shared charter rules (titles, badges, locks, flags) and avatar file checks. |
 | `src/core/commands.ts` | The shared action table with input validation (used by client *and* server). |
 | `src/net/server.ts`, `src/net/sync.ts` | Client side: sign-in, RPC calls, optimistic updates, offline queue. |
 | `server/docker-compose.yml`, `start.sh`, `local.yml`, `Caddyfile` | Running it. |
 | `server/setup-env.sh`, `backup.sh`, `scripts/smoke.mjs` | Setup, backups, end-to-end check. |
 
-**RPCs:** `ad_load`, `ad_act` (≤40 commands per call), `ad_purchase`, `ad_leaderboard`, `ad_targets`, `ad_scout`, `ad_raid`,
-`ad_pacts`, `ad_pact_create`, `ad_pact_join`, `ad_pact_leave`, `ad_chat_list`, `ad_chat_send`, `ad_chat_report`;
-testing only: `ad_reset`, `ad_dev`.
+**RPCs**
+
+| Area | RPCs |
+|---|---|
+| Saves and purchases | `ad_load`, `ad_act` (≤40 commands per call), `ad_purchase`, `ad_delete_account` |
+| Leaderboards and raids | `ad_leaderboard`, `ad_targets`, `ad_scout`, `ad_raid` |
+| Covenants | `ad_pacts`, `ad_pact_create`, `ad_pact_join`, `ad_pact_leave`, `ad_pact_order` (Warlord only: `titles`, `tier`, `badge`, `lock`, `flag`, `pick`, `remove`, `rename`, `disband`) |
+| Chat | `ad_chat_list`, `ad_chat_send` (channels `world` = Universe, `pact` = Covenant, `private` with a `to` user id), `ad_chat_report`, `ad_chat_peek` (the last 20 messages of each channel, for the mini-chat bar) |
+| Avatars | `ad_avatar_set` (`{portrait}` or `{image}`), `ad_avatar_report`; owners only: `ad_avatar_queue`, `ad_avatar_review` |
+| Events | `ad_crucible_targets`, `ad_crucible_fight`, `ad_trial_board`, `ad_freighter_targets`, `ad_freighter_raid`, `ad_freighter_backup`, `ad_surge_start`, `ad_surge_help`, `ad_surge_status`, `ad_directive_board`, `ad_vault_view`, `ad_vault_pulse` |
+| Owners and testing | `ad_metrics`; testing only: `ad_reset`, `ad_dev` |
+
+The Universe channel is stored under the id `world` and Covenants under `pact`/`pacts`, so existing saves and chat history keep working.
 
 ## Moderating chat
 
@@ -176,11 +190,31 @@ Open the admin console (see above), then go to **Storage**:
   https://currentmillis.com). Delete the object to unmute.
 - **To ban someone entirely**, use **Accounts → Ban** in the console.
 
+## Avatars
+
+Uploaded photos go live as soon as they pass the server's checks: the file must be a real WebP or PNG image (no
+animation), at most 48 KB, and every hidden metadata block (EXIF, GPS, XMP, colour profiles) is stripped before it is
+saved. Each commander can change their photo once every 10 minutes.
+
+- **Reports:** when three different players report a photo, it is hidden at once (everyone sees the commander's
+  portrait again) and it joins the review queue.
+- **Review queue:** in the game, owner accounts (see **Owner tools**) open **Profile → Enforcer tools → Avatar review**.
+  **Approve** puts the photo back; **Reject** deletes it and restores the commander's portrait. A reported photo nobody
+  reviews simply stays hidden.
+- **Automatic screening (optional):** set `AVATAR_MODERATION_URL` in `server/.env` to a service of your own that takes
+  a POST of `{"image": "data:image/...;base64,...", "kind": "avatar"}` and answers `{"verdict": "allow"}` or
+  `{"verdict": "block"}` within 5 seconds. A blocked photo is refused. If the service is down or gives no clear answer,
+  the photo is allowed. Restart Nakama after changing `.env`.
+
+The in-game check before upload (a skin-tone filter) is only a rough first pass, not real nudity detection; reports, and
+the screening service if you set one up, are what keep bad pictures out.
+
 **Not done yet** (next steps once players arrive): live Covenant help and rallies between real members (still simulated),
 push notifications from the server, and account linking (email/Apple/Google sign-in so players keep progress across devices).
 
 ## Owner tools
 
-Set `OWNER_USER_IDS` (Nakama user ids separated by semicolons) in the server environment (`start.sh` and
+Set `OWNER_USER_IDS` (Nakama user ids separated by commas or semicolons) in the server environment (`start.sh` and
 `docker-compose.yml` pass it through). The server marks those accounts `isDeveloperOwner` on every request and clears
-the flag for everyone else, so the `enforcer` grant command works only for them whatever a client sends.
+the flag for everyone else, so the `enforcer` grant command works only for them whatever a client sends. Owners also get
+the avatar review queue (`ad_avatar_queue`, `ad_avatar_review`) and the Avatar review row in Enforcer tools.

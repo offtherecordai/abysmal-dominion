@@ -26,4 +26,5 @@ exec /nakama/nakama --config /nakama/data/local.yml \
   --iap.apple.shared_password "${APPLE_SHARED_SECRET:-}" \
   --iap.google.client_email "$GOOGLE_EMAIL" \
   --iap.google.private_key "$GOOGLE_PEM" \
-  --runtime.env "OWNER_USER_IDS=${OWNER_USER_IDS:-}"
+  --runtime.env "OWNER_USER_IDS=${OWNER_USER_IDS:-}" \
+  --runtime.env "AVATAR_MODERATION_URL=${AVATAR_MODERATION_URL:-}"

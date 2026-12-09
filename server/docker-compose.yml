@@ -39,6 +39,8 @@ services:
       ALLOW_DEV_RESET: ${ALLOW_DEV_RESET:-false}
       # Account ids (comma separated) that may use the owner / Enforcer tools. Empty = nobody.
       OWNER_USER_IDS: ${OWNER_USER_IDS:-}
+      # Optional avatar screening service (see server/README.md, Avatars). Empty = photos that pass the checks go live.
+      AVATAR_MODERATION_URL: ${AVATAR_MODERATION_URL:-}
       # App Store "App-Specific Shared Secret" (App Store Connect > the app > App Information). Empty = Apple purchases off.
       APPLE_SHARED_SECRET: ${APPLE_SHARED_SECRET:-}
     volumes:

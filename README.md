@@ -102,7 +102,7 @@ Optional online mode backed by a [Nakama](https://heroiclabs.com/nakama/) server
 - **Validated input:** every action's arguments are type- and range-checked, so tampered requests are refused.
 - **Receipt-verified purchases:** real-money purchases are checked through Nakama's Apple/Google validation. Receipts are single-use.
 - **Real leaderboards:** global Power and Magma Core rankings across all players.
-- **Multiplayer:** scout and raid real players (the defender is warned ahead), found or join Covenants, and chat in world and Covenant channels. Chat has a profanity filter, rate limits, report and block buttons, and admin mutes.
+- **Multiplayer:** scout and raid real players (the defender is warned ahead), found or join Covenants (with a Warlord charter: tier titles, badges, locks and flags), set a portrait or photo avatar, and chat in Universe, Covenant and Private channels. Chat has a profanity filter, rate limits, report and block buttons, and admin mutes.
 - **Offline fallback:** actions apply instantly and queue while the server is unreachable. Recruits and battles wait for the server's result.
 
 ```bash
