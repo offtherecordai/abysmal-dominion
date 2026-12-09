@@ -87,10 +87,12 @@ No code does these. They are in the pages because the law or the stores expect t
   and correct section 4 if it differs.
 - **No second host.** `netlify.toml` exists, but play.abysmaldominion.com is served by Caddy on the game server, so
   the policy names Hetzner only. If a copy of the game is also published through Netlify, add Netlify to section 4.
-- **Company details.** Tunnelight Holdings LLC, 971 US Highway 202N, Suite N, Branchburg, NJ 08876. New Jersey law,
-  courts in Somerset County or the federal court for New Jersey, AAA Consumer Arbitration Rules, a 30-day opt-out, a
-  liability cap of six months of purchases or US $50, and a one-year limit for claims. These carry over from
-  version 1.0.
+- **Company details.** Tunnelight Holdings LLC, 971 US Highway 202N, Suite N, Branchburg, NJ 08876. The name and the
+  address match the company's operating agreement (checked December 2026). If that address is the registered agent's
+  office, post sent there reaches you through the agent's mail handling, so check what the plan forwards and how
+  quickly. New Jersey law, courts in Somerset County or the federal court for New Jersey, AAA Consumer Arbitration
+  Rules, a 30-day opt-out, a liability cap of six months of purchases or US $50, and a one-year limit for claims
+  carry over from version 1.0 and are for the lawyer to confirm.
 
 ## Open items
 
@@ -124,6 +126,12 @@ No code does these. They are in the pages because the law or the stores expect t
 
 ## Contracts you sign rather than publish
 
+- **The company's own papers.** The LLC's operating agreement, signed and dated by the owner, with the capital
+  contributions exhibit filled in. A bank and the stores' payment profiles may ask for it, and it is part of what
+  keeps the company separate from its owner.
+- **Owner to company.** Terms section 13 says Tunnelight owns everything in the game. Anything the owner made,
+  commissioned or registered personally (code, art, the name, the domains, the server and store accounts) needs a
+  signed one-page transfer to Tunnelight Holdings LLC, and the accounts moved into the company's name.
 - **Artists, composers and contractors.** Get a signed work-for-hire or copyright transfer agreement from everyone
   who made art, music or code for the game. Terms section 13 says Tunnelight owns everything in the game; these
   agreements are what make that true.
@@ -149,3 +157,6 @@ No code does these. They are in the pages because the law or the stores expect t
 8. **App-store age-check laws** in Utah, Texas and Louisiana, some of which are being challenged in court.
 9. **Moving data from the EU to the U.S.** (Privacy 5). Which safeguard applies when a U.S. company runs a server in
    Finland and works with the data from New Jersey.
+10. **Who takes over the company.** A basic one-owner operating agreement can end the company if its owner dies or
+    goes bankrupt. The game has paying players and Terms section 10 promises 30 days' notice before a shutdown, so
+    ask for a line naming who steps in.
