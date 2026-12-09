@@ -17,7 +17,7 @@ let crop: Crop | null = null;
 /** The picker: your current picture and its review status, the portraits, and the upload button. */
 export function avatarModal(s: GameState, online: boolean): string {
   const status = s.avatar === 'custom' ? s.avatarStatus : undefined;
-  const note = status === 'pending' ? '<p class="av-note">Your photo is waiting for review. Others see your portrait until it is approved.</p>'
+  const note = status === 'pending' ? '<p class="av-note">Your photo was reported and is hidden while it is reviewed. Others see your portrait for now.</p>'
     : status === 'rejected' ? '<p class="av-note bad">Your last photo could not be used.</p>' : '';
   const cur = ownAvatar(s);
   const grid = PORTRAITS.map((k) => `<button class="av-pick${cur === k ? ' on' : ''}" data-act="avatarset" data-v="${k}" aria-label="Portrait ${k.slice(2)}" style="background-image:url('${esc(avatarUrl(k, ''))}')"></button>`).join('');

@@ -1,5 +1,5 @@
 // Avatars: byte checks (magic numbers, metadata stripped, animation refused), the portrait command, and the
-// server's review flow (pending until approved; reports send a photo back to review).
+// server's flow (auto-approved on upload; three reports hide a photo and send it to the owners' review queue).
 import { describe, expect, it } from 'vitest';
 import { AVATAR_PNG_PREFIX, AVATAR_PREFIX, b64decode, b64encode, cleanAvatarUpload, cleanPng, cleanWebp, ownAvatar, publicAvatar } from '../src/core/avatar';
 import { runCommand } from '../src/core/commands';
@@ -80,32 +80,31 @@ describe('avatar review on the server', () => {
   };
   const rosterAvatar = (nk: FakeNakama, now: () => number) => handlePacts(ctxFor(B), nk, now).mine!.roster.find((r) => r.id === A)?.avatar;
 
-  it('an upload stays private until an owner approves it', () => {
+  it('an upload that passes the checks shows to everyone at once, stripped of metadata', () => {
     const { nk, now, owner } = setup();
     handleAvatarSet(ctxFor(A), nk, JSON.stringify({ portrait: 'p:05' }), now, logger);
     const up = handleAvatarSet(ctxFor(A), nk, JSON.stringify({ image: url(webp(VP8L, chunk('EXIF', ascii('GPS')))) }), now, logger);
     expect(up.result.ok).toBe(true);
     const a = handleLoad(ctxFor(A), nk, now).state;
-    expect(a.avatarStatus).toBe('pending');
+    expect(a.avatarStatus).toBe('ok');
     expect(String(a.avatarImg)).not.toContain(b64encode(new Uint8Array(ascii('GPS'))).slice(0, 3) + 'EXIF');
     expect(ownAvatar(a)).toBe(a.avatarImg);
-    expect(rosterAvatar(nk, now)).toBe('p:05'); // others still see the portrait
+    expect(rosterAvatar(nk, now)).toMatch(/^data:image\/webp;base64,/); // others see it straight away
     expect(() => handleAvatarQueue(ctxFor(B), nk, now)).toThrow(/Owners only/);
-    expect(handleAvatarQueue(owner, nk, now).list.map((x) => x.userId)).toEqual([A]);
-    handleAvatarReview(owner, nk, JSON.stringify({ userId: A, ok: true }), now, logger);
-    expect(rosterAvatar(nk, now)).toMatch(/^data:image\/webp;base64,/);
+    expect(handleAvatarQueue(owner, nk, now).list).toEqual([]); // nothing waits for review
     expect(handleAvatarSet(ctxFor(A), nk, JSON.stringify({ image: url(webp(VP8L)) }), now, logger).result).toMatchObject({ ok: false, reason: /few minutes/ });
+    expect(handleAvatarSet(ctxFor(C), nk, JSON.stringify({ image: 'data:image/webp;base64,AAAA' }), now, logger).result.ok).toBe(false);
   });
   it('three reports from different commanders send a photo back to review; a rejection restores the portrait', () => {
     const { nk, now, owner } = setup();
     handleAvatarSet(ctxFor(A), nk, JSON.stringify({ portrait: 'p:02' }), now, logger);
     handleAvatarSet(ctxFor(A), nk, JSON.stringify({ image: url(webp(VP8L)) }), now, logger);
-    handleAvatarReview(owner, nk, JSON.stringify({ userId: A, ok: true }), now, logger);
     for (const who of [B, B, C]) handleAvatarReport(ctxFor(who), nk, JSON.stringify({ userId: A }), now, logger);
     expect(handleLoad(ctxFor(A), nk, now).state.avatarStatus).toBe('ok'); // two different reporters so far
     handleAvatarReport(owner, nk, JSON.stringify({ userId: A }), now, logger);
     expect(handleLoad(ctxFor(A), nk, now).state.avatarStatus).toBe('pending');
     expect(rosterAvatar(nk, now)).toBe('p:02');
+    expect(handleAvatarQueue(owner, nk, now).list.map((x) => x.userId)).toEqual([A]);
     handleAvatarReview(owner, nk, JSON.stringify({ userId: A, ok: false }), now, logger);
     const a = handleLoad(ctxFor(A), nk, now).state;
     expect(a.avatarImg).toBeUndefined(); expect(a.avatar).toBe('p:02');

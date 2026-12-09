@@ -1,10 +1,10 @@
 // Commander avatars on the server: uploads, review and reports (rules and byte checks in src/core/avatar.ts).
 //
-// An upload is checked again here (WebP magic bytes, size, chunk list), every metadata chunk is stripped and the
-// picture is held as `pending`: other commanders keep seeing the commander's portrait until it is approved.
-// Approval comes from an optional moderation service (env AVATAR_MODERATION_URL, which answers
-// {"verdict":"allow"|"block"}) or from an owner (OWNER_USER_IDS) in the review queue. Three reports from different
-// commanders take an approved picture down at once and send it back to review.
+// An upload is checked again here (WebP/PNG magic bytes, size, chunk list) and every metadata chunk is stripped.
+// A picture that passes is approved at once and shows to everyone. An optional moderation service
+// (env AVATAR_MODERATION_URL, which answers {"verdict":"allow"|"block"}) can still refuse it. Three reports from
+// different commanders take a picture down at once (others see the portrait again) and send it to the owners'
+// review queue (OWNER_USER_IDS), where it can be restored or removed.
 import { AVATAR_COOLDOWN_MS, cleanAvatarUpload, isPortraitKey } from '../../src/core/avatar';
 import { GameError, boardName, loadState, ownerIds, transact } from './game';
 
@@ -38,7 +38,7 @@ function editQueue(nk: nkruntime.Nakama, fn: (q: Queue) => void) {
   throw new GameError('The server is busy, try again');
 }
 
-/** Ask the moderation service, when one is configured. null: no service, or no clear answer (a person reviews it). */
+/** Ask the moderation service, when one is configured. null: no service, or no clear answer (the picture is allowed). */
 function moderate(ctx: nkruntime.Context, nk: nkruntime.Nakama, url: string, logger?: nkruntime.Logger): 'allow' | 'block' | null {
   const endpoint = (ctx.env ?? {}).AVATAR_MODERATION_URL;
   if (!endpoint || !nk.httpRequest) return null;
@@ -67,14 +67,15 @@ export function handleAvatarSet(ctx: nkruntime.Context, nk: nkruntime.Nakama, pa
   if (before?.avatarAt && t - before.avatarAt < AVATAR_COOLDOWN_MS) return { result: { ok: false, reason: 'You can change your picture again in a few minutes' } };
   const verdict = moderate(ctx, nk, clean.url, logger);
   if (verdict === 'block') return { result: { ok: false, reason: 'That picture cannot be used' } };
-  const status = verdict === 'allow' ? 'ok' : 'pending';
+  // Auto-approve: a picture that passed the byte checks (and the service, if any) goes live; reports are the backstop.
+  const status = 'ok' as const;
   const { state } = transact(nk, ctx, now, (s) => {
     if (!isPortraitKey(s.avatarPortrait)) s.avatarPortrait = isPortraitKey(s.avatar) ? s.avatar : undefined;
     s.avatar = 'custom'; s.avatarImg = clean.url; s.avatarStatus = status; s.avatarAt = t;
   }, logger);
-  editQueue(nk, (q) => { if (status === 'pending') q.pending[me] = { name: boardName(state, me), at: t }; else delete q.pending[me]; delete q.reports[me]; });
+  editQueue(nk, (q) => { delete q.pending[me]; delete q.reports[me]; });
   logger?.info('avatar upload %s status=%s', me, status);
-  return { state, result: { ok: true, reason: status === 'pending' ? 'Your picture shows to others once it is approved' : undefined } };
+  return { state, result: { ok: true } };
 }
 
 /** Owners: the pictures waiting for review, with the picture itself. */

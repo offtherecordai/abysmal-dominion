@@ -1,5 +1,5 @@
-// Commander avatars: a built-in portrait (`p:01` … `p:16`) or an uploaded picture. An uploaded picture shows to its
-// owner at once; everyone else keeps seeing the built-in portrait until the server has approved it (server/src/avatar.ts).
+// Commander avatars: a built-in portrait (`p:01` … `p:16`) or an uploaded picture. An upload that passes the server's
+// checks shows to everyone at once; one hidden after reports falls back to the built-in portrait (server/src/avatar.ts).
 import { esc, sprite } from './html';
 import { PORTRAIT_KEYS, isAvatarImage, isPortraitKey } from '../core/avatar';
 
