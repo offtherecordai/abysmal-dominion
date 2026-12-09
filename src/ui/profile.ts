@@ -124,6 +124,7 @@ export function enforcerModal(s: GameState, account: string | null): string {
     <p class="meta">Owner only. Nothing here is shown to players.${account ? ` Account id: <code>${esc(account)}</code>` : ''}</p>
     ${isOwner(s) ? '' : '<p class="enf-warn">This account is not marked as the owner yet: grants will be refused until it is.</p>'}
     <h3 class="sect">Business</h3>
+    <button class="enf-row" data-act="avatarqueue"><span><b>Avatar review</b><small>Approve or reject uploaded photos</small></span><i aria-hidden="true">›</i></button>
     <button class="enf-row" data-act="metricsopen"><span><b>Retention and spend</b><small>Day-1 and day-7 return rate, share who pay, spend per payer</small></span><i aria-hidden="true">›</i></button>
     <h3 class="sect">Grants</h3>
     ${row('cosmetics', 'Unlock all badges and dome skins', 'Every frame and skin, Enforcer exclusives included')}

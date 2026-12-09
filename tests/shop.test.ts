@@ -182,9 +182,17 @@ describe('Covenant tabs and gifts', () => {
     const s = game();
     expect(covGifts(s)).toEqual([]);
     expect(run(s, 'covjoin', COVENANTS[0].id).ok).toBe(true);
+    // The Covenant screen opens on its chat: Universe, Covenant and Private channels (never "World").
     const mine = covenantView(s, ui({ tab: 'covenant' }));
     for (const t of ['My Covenant', 'Chat', 'War / Crucible', 'Gifts']) expect(mine).toContain(`>${t}`);
+    expect(mine).toContain('data-act="chatsend"');
+    for (const ch of ['UNIVERSE', 'COVENANT', 'PRIVATE']) expect(mine).toContain(`>${ch}</button>`);
+    expect(mine).not.toContain('WORLD');
     expect(mine).not.toContain('>Rankings<');
+    // My Covenant: the full name in the header, the members grouped by tier title, never by a rank number.
+    const hub = covenantView(s, ui({ covTop: 'mine', covTab: 'members' }));
+    expect(hub).toContain(COVENANTS[0].name.toUpperCase());
+    expect(hub).toContain('Warlord'); expect(hub).not.toMatch(/\bR[1-5]\b/);
     const gifts = covGifts(s);
     expect(gifts.map((g) => g.id)).toEqual(['muster', 'assist', 'donate']);
     expect(gifts[0].ready).toBe(true); expect(gifts[1].ready).toBe(false);

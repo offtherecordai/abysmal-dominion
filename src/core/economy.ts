@@ -1,3 +1,4 @@
+import { badgePct } from './covorder';
 import { gatherPct as sysGatherPct, marchPct as sysMarchPct, productionPct as sysProductionPct, repairPct as sysRepairPct } from './systems/bonuses';
 import { clusterPct } from './accord';
 import { OVERDRIVE, STORM_GAS_PCT, STORM_MARCH_SLOW_PCT, conservationMult, overdriveOn, stormActive } from './storm';
@@ -65,7 +66,7 @@ export function covenantBonus(state: GameState, id: DoctrineId): number {
  */
 export function marchTravel(state: GameState, seconds: number, squad?: Partial<Squad>, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'march') * (i === 0 ? 1 : 0.5), 0);
-  const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + sysMarchPct(state) + (overdriveOn(state) ? OVERDRIVE.marchPct : 0);
+  const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + sysMarchPct(state) + (overdriveOn(state) ? OVERDRIVE.marchPct : 0) + badgePct(state, 'march');
   const hull = squad && squadSize(squad) > 0 ? squadSpeed(squad) : 1;
   // High winds and violent currents: an Abyssal Pressure Storm slows every march.
   const storm = stormActive(state) ? 1 - STORM_MARCH_SLOW_PCT / 100 : 1;
@@ -195,7 +196,7 @@ export const integrityMult = (integrity: number) => (integrity >= 70 ? 1 : 0.35 
 // ---------------- Production ----------------
 export function productionPerHour(state: GameState): FullResourceBag {
   const out = emptyBag();
-  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state)) / 100) * integrityMult(state.thermal.integrity);
+  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state) + badgePct(state, 'yield')) / 100) * integrityMult(state.thermal.integrity);
   const templeBonus = 1 + level(state, 'temple') * 0.03;
   const resMult = Object.fromEntries(RESOURCE_IDS.map((r) => [r, 1 + researchBonus(state, 'resProduction', r) / 100])) as Record<ResourceId, number>;
   for (const p of Object.values(state.plots)) {
@@ -251,7 +252,7 @@ export function accrue(state: GameState, dtSec: number) {
   if (state.stamina < cap2) state.stamina = Math.min(cap2, state.stamina + dtSec / 180);
   // Searchlight Charge: +1 every 5 minutes, only while below the cap (items can push it past the cap).
   const cap3 = chargeCap(state);
-  if (state.charge < cap3) state.charge = Math.min(cap3, state.charge + (dtSec / CHARGE_REGEN_SEC) * (overdriveOn(state) ? OVERDRIVE.chargeMult : 1));
+  if (state.charge < cap3) state.charge = Math.min(cap3, state.charge + (dtSec / chargeRegenSec(state)) * (overdriveOn(state) ? OVERDRIVE.chargeMult : 1));
 }
 
 // ---------------- Searchlight Charge ----------------
@@ -267,6 +268,8 @@ export const REFILL_CHARGE = 100; // Instant Crystal Refill
 /** Crystal price of each Instant Refill in one UTC day: it climbs with every refill, and resets at midnight UTC. */
 export const REFILL_COSTS = [60, 90, 120, 180, 240, 300, 400, 500, 650, 800] as const;
 /** 120, plus any Prestige stamina-cap perk. */
+/** Seconds per point of Searchlight Charge: the Trench Runner badge recovers it faster. */
+export const chargeRegenSec = (s: GameState) => CHARGE_REGEN_SEC / (1 + badgePct(s, 'charge') / 100);
 export const chargeCap = (s: GameState) => CHARGE_BASE_CAP + prestigePerks(s).staminaCapBonus;
 export const utcDay = (ms: number) => Math.floor(ms / 86_400_000);
 /** Refills used today, and what the next one costs (null when today's refills are used up). */
@@ -279,7 +282,7 @@ export function chargeTimers(s: GameState, charge = s.charge): { next: number; f
   const cap = chargeCap(s);
   if (charge >= cap) return { next: 0, full: 0 };
   const frac = charge - Math.floor(charge);
-  return { next: Math.ceil((1 - frac) * CHARGE_REGEN_SEC), full: Math.ceil((cap - charge) * CHARGE_REGEN_SEC) };
+  return { next: Math.ceil((1 - frac) * chargeRegenSec(s)), full: Math.ceil((cap - charge) * chargeRegenSec(s)) };
 }
 
 export const staminaCap = (s: GameState) => 120 + prestigePerks(s).staminaCapBonus;
@@ -307,5 +310,5 @@ export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
 /** Dredging speed bonus (%): Deep Harvest doctrine, Abyssal Dredge Hydraulics, and the fleet's heroes' gather skills. */
 export function gatherBonus(state: GameState, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'gather') * (i === 0 ? 1 : 0.5), 0);
-  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + reignPct(state, 'gather') + heroPct + sysGatherPct(state) + clusterPct(state, 'dredgePct');
+  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + reignPct(state, 'gather') + heroPct + sysGatherPct(state) + clusterPct(state, 'dredgePct') + badgePct(state, 'dredge');
 }

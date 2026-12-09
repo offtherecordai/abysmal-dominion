@@ -42,6 +42,13 @@ import { newDirectiveUi, type DirectiveBoard, type DirectiveUi } from './ui/dire
 import * as Vt from './core/systems/pressureVault';
 import { newVaultUi, type VaultUi, type VaultVisit } from './ui/vault';
 import { allyRequests, assistsLeft, covMembers, inCovenant } from './core/covenant';
+import * as C from './core/covenant';
+import * as O from './core/covorder';
+import type { BadgeId } from './core/covorder';
+import { charterOf } from './ui/charter';
+import { cancelCrop, finishCrop, loadAvatarFile, mountCrop, setZoom } from './ui/avatarpick';
+import { isPortraitKey as O_isPortrait } from './core/avatar';
+import { CHANNELS, chatDrawer, feed, markSeen, miniChat, miniChatShown, newChatUi, privatePeer } from './ui/chat';
 import { covGifts, giftsReady } from './core/covgifts';
 import { slotAt } from './core/calendar';
 import { scanPct as sysScanPct } from './core/systems/bonuses';
@@ -101,7 +108,7 @@ import { drydockOverlay, medbayOverlay, repairCount } from './ui/fleet';
 import { resupplyAnim } from './ui/catchup';
 import { chapterAnim } from './ui/screens';
 import { probeArt } from './ui/art';
-import { fleetHeroes } from './ui/command';
+import { equalSquad, fleetHeroes } from './ui/command';
 import type { CovTab } from './ui/expcov';
 import type { DoctrineId } from './data/covenant';
 import { engineeringOverlay } from './ui/engineering';
@@ -110,7 +117,7 @@ import { setSwimActive } from './ui/domeswim';
 import { RESEARCH_BY_ID, type BranchId } from './data/research';
 import {
   DOCK_TABS, alertBar, alertRail, bottomDock, hudTop, queuesDrawer, questPill, baseView, clampSquad, lazyHtml, loadLazy, mapView, modalHtml, onLazyReady,
-  type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
+  type ChatChan, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
 } from './ui/views';
 import { shopRoute } from './ui/common';
 import type { ExTab, ShopTab } from './ui/types';
@@ -144,9 +151,10 @@ function startTab(raw: string | null): Tab {
 const ui: UiState = {
   tab: startTab(params.get('tab')), selectedPlot: 'p_magmacore', selectedTile: null, selectedHero: 'rory',
   march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 20, rifleman: 20, sapper: 20, rally: 1 }, board: 'power',
-  covTab: 'territory', covDoctrine: 'torpedo', rallyJoin: null,
+  covTab: 'members', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
-  net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, covenants: null, chat: { channel: 'world', messages: [] } } : null,
+  net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, covenants: null } : null,
+  chat: newChatUi(),
   forms: { rename: '', covName: '', covTag: '', chat: '', pinLabel: '', domeName: '', devKey: '', recover: '', delConfirm: '' },
   relocating: false, terrPlace: null,
 };
@@ -329,25 +337,56 @@ async function net<T>(id: string, payload: unknown = {}): Promise<T | null> {
 type Res = { result?: { ok: boolean; reason?: string } };
 type CovRes = Res & { mine: NonNullable<NetUi['covenants']>['mine']; open: NonNullable<NetUi['covenants']>['open'] };
 async function loadTargets() { const r = await net<{ targets: RealTarget[] }>('ad_targets'); if (r && ui.net) { ui.net.targets = r.targets; render(); } }
-async function loadCovenants() { const r = await net<CovRes>('ad_pacts'); if (r && ui.net) { ui.net.covenants = { mine: r.mine, open: r.open }; if (!r.mine && ui.net.chat.channel === 'pact') ui.net.chat.channel = 'world'; render(); } }
+/** When the newest line of a chat channel was posted (0 for an empty one). */
+const latestAt = (ch: ChatChan) => feed(state, ui, ch).at(-1)?.at ?? 0;
+async function loadCovenants() { const r = await net<CovRes>('ad_pacts'); if (r && ui.net) { ui.net.covenants = { mine: r.mine, open: r.open }; if (!r.mine && ui.chat.channel === 'pact') ui.chat.channel = 'world'; render(); } }
+const pactChatOpen = () => !!ui.net?.covenants?.mine || !!state.pact?.id;
+/** The channel the full chat shows, fresh from the server. */
 async function loadChat() {
-  if (!ui.net || ui.net.chat.channel === 'system' || (ui.net.chat.channel === 'pact' && !ui.net.covenants?.mine)) return;
-  const r = await net<{ messages: ChatMsg[] }>('ad_chat_list', { channel: ui.net.chat.channel });
-  if (r && ui.net) { ui.net.chat.messages = r.messages; render(); }
+  const ch = ui.chat.channel;
+  if (!ui.net || ch === 'system' || (ch === 'pact' && !pactChatOpen())) return;
+  const r = await net<{ messages: ChatMsg[] }>('ad_chat_list', { channel: ch });
+  if (r) { ui.chat.feeds[ch] = r.messages; render(); }
+}
+/** The mini-chat bar: the latest lines of all three channels in one quiet call (a failed poll just waits for the next). */
+async function peekChat() {
+  if (!sync || sync.status !== 'online') return;
+  try {
+    const r = await sync.call<Record<ChatChan, ChatMsg[]>>('ad_chat_peek', {});
+    for (const ch of CHANNELS) if (Array.isArray(r[ch])) ui.chat.feeds[ch] = r[ch];
+    renderOwed = true;
+  } catch { /* next poll */ }
 }
 async function covAction(id: string, payload: unknown, okMsg: string) {
   const r = await net<CovRes>(id, payload);
   if (!r || !ui.net) return;
   ui.net.covenants = { mine: r.mine, open: r.open };
   if (r.result?.ok) { toast(okMsg); ui.forms.covName = ''; ui.forms.covTag = ''; } else toast(r.result?.reason ?? 'Not possible', true);
-  if (!r.mine) ui.net.chat.channel = 'world';
+  if (!r.mine && ui.chat.channel === 'pact') ui.chat.channel = 'world';
   void loadChat();
 }
 async function sendChat() {
-  if (!ui.net || ui.net.chat.channel === 'system' || !ui.forms.chat.trim()) return;
-  const r = await net<{ messages: ChatMsg[] }>('ad_chat_send', { channel: ui.net.chat.channel, text: ui.forms.chat });
-  if (r && ui.net) { ui.net.chat.messages = r.messages; ui.forms.chat = ''; }
+  const ch = ui.chat.channel, text = ui.forms.chat.trim();
+  if (ch === 'system' || !text) return;
+  const to = ch === 'private' ? privatePeer(state, ui) : null;
+  if (ch === 'private' && !to) { toast('Pick a commander to message', true); return; }
+  if (!ui.net) {
+    // Offline the simulated channels have no server: keep what you typed for this session.
+    ui.chat.sent[ch] = [...ui.chat.sent[ch], { id: `me${Date.now()}`, senderId: 'you', name: state.commander, tag: C.membership(state)?.tag ?? '', text: text.slice(0, 200), at: state.now, you: true, peer: to ?? undefined }].slice(-30);
+    ui.forms.chat = ''; render(); return;
+  }
+  const r = await net<{ messages: ChatMsg[] }>('ad_chat_send', { channel: ch, text, to: to?.id });
+  if (r) { ui.chat.feeds[ch] = r.messages; ui.forms.chat = ''; }
   render();
+}
+/** A Warlord's charter change: the server's ad_pact_order online, the matching command offline. */
+async function charterOp(op: string, args: Record<string, unknown>, cmd: [string, ...unknown[]], okMsg: string) {
+  if (ui.net) { await covAction('ad_pact_order', { op, ...args }, okMsg); return; }
+  result(await exec(...cmd), okMsg);
+}
+function charterDraft(): NonNullable<UiState['covDraft']> {
+  if (!ui.covDraft) { const c = charterOf(state, ui); ui.covDraft = { titles: (c?.order.titles ?? O.DEFAULT_TITLES).map((t) => [t[0], t[1]] as [string, string]), name: c?.name ?? '', tag: c?.tag ?? '' }; }
+  return ui.covDraft;
 }
 
 async function refreshBoard() {
@@ -564,7 +603,7 @@ function render() {
   const html = `${hudTop(state, ui)}${alertBar(state, ui)}
     <div class="screen-wrap tab-${ui.tab}"><main class="screen screen-${ui.tab}">${main}</main>
       ${alertRail(state, ui)}${withQueues && !(ui.tab === 'base' && (ui.sheet || ui.eng || ui.fleet)) ? questPill(state, ui) : ''}${withQueues && !ui.fleet ? queuesDrawer(state, ui) : ''}${ui.tab === 'base' ? engineeringOverlay(state, ui.eng) : ''}${ui.tab === 'base' && ui.fleet ? (ui.fleet.view === 'drydock' ? drydockOverlay(state, ui.fleet, ui.trainCount) : medbayOverlay(state, ui.repairN)) : ''}</div>
-    ${withQueues || ui.tab === 'quests' || ui.tab === 'store' || ui.tab === 'backpack' || ui.tab === 'commander' ? '' : questPill(state, ui, true)}${bottomDock(state, ui, badges)}${modalHtml(state, ui, shop)}`;
+    ${withQueues || ui.tab === 'quests' || ui.tab === 'store' || ui.tab === 'backpack' || ui.tab === 'commander' ? '' : questPill(state, ui, true)}${miniChat(state, ui)}${bottomDock(state, ui, badges)}${chatDrawer(state, ui)}${modalHtml(state, ui, shop)}`;
   // Soft map render: the selection is carried across to the live world. If the trees do not line up, the soft
   // HTML has no map contents to fall back on, so render again in full.
   // The Events pill strip scrolls sideways: keep where the player left it across re-renders, else bring the open pill into view.
@@ -608,9 +647,12 @@ function render() {
     if (el) { el.focus(); if (caret) el.setSelectionRange(caret[0], caret[1]); }
   }
   const log = app.querySelector('.chat-log'); if (log) log.scrollTop = log.scrollHeight;
+  // The full chat on screen counts as reading its channel: its purple mention pulse clears.
+  if (log && ui.chat.channel !== 'system') markSeen(ui.chat, ui.chat.channel, latestAt(ui.chat.channel));
   if (scrollAfter) { app.querySelector(scrollAfter)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); scrollAfter = null; }
   if (hudPulse.length && !ui.modal) { for (const el of app.querySelectorAll<HTMLElement>(hudPulse.join(','))) el.classList.add('hr-pulse'); hudPulse = []; }
   installVeilArt();
+  mountCrop(app);
   updateSonar();
   if (ui.tab === 'map' && !sea.mod) void loadSea(); else sea.mod?.mountSeaMap(state, !!liveWorld);
   mountKillCam(state);
@@ -1078,7 +1120,7 @@ const PENDING_TIMEOUT_MS = REQUEST_TIMEOUT_MS + 1000;
 const STORE_SHEET_TIMEOUT_MS = 10 * 60_000;
 /** Set by a map tap that cannot change what is in the world (select, open a panel, edit a fleet): see render(). */
 let softMap = false;
-const SOFT_MAP_ACTS = new Set(['seltile', 'mappanel', 'closesheet', 'marchhero', 'marchauto', 'queues', 'motd']);
+const SOFT_MAP_ACTS = new Set(['seltile', 'mappanel', 'closesheet', 'marchhero', 'marchauto', 'marchclear', 'marchstep', 'marchequal', 'queues', 'motd']);
 /**
  * Swap in freshly rendered HTML but leave the live `.sea-world` where it is, still attached: detaching it would
  * make the browser lay the whole map out again, which is most of what a full render costs. So this walks down from
@@ -1188,6 +1230,20 @@ sonarHost.addEventListener('click', (ev) => {
   if (!/^sonar(drawer|focus|ack|garrison)$/.test(el.dataset.act ?? '')) sonar.closeDrawer();
   void handleClick(ev);
 });
+// Mini-chat bar: a sideways swipe steps through Universe, Covenant and Private (and does not also open the chat).
+let mcSwipe: { x: number; y: number } | null = null, swallowClick = false;
+app.addEventListener('pointerdown', (ev) => { mcSwipe = (ev.target as HTMLElement).closest('[data-swipe="mchat"]') ? { x: ev.clientX, y: ev.clientY } : null; }, true);
+app.addEventListener('pointerup', (ev) => {
+  if (!mcSwipe) return;
+  const dx = ev.clientX - mcSwipe.x, dy = ev.clientY - mcSwipe.y; mcSwipe = null;
+  if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  const i = CHANNELS.indexOf(ui.chat.bar);
+  ui.chat.bar = CHANNELS[(i + (dx < 0 ? 1 : CHANNELS.length - 1)) % CHANNELS.length];
+  markSeen(ui.chat, ui.chat.bar, latestAt(ui.chat.bar));
+  swallowClick = true; window.setTimeout(() => { swallowClick = false; }, 400);
+  render();
+}, true);
+app.addEventListener('click', (ev) => { if (swallowClick) { swallowClick = false; ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
 app.addEventListener('click', (ev) => {
   const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
   const label = el && !(el as HTMLButtonElement).disabled ? PENDING_LABEL[el.dataset.act!] : undefined;
@@ -1217,6 +1273,7 @@ async function handleClick(ev: MouseEvent) {
     case 'skip': if (DEV_TOOLS && ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
     case 'lockedplot': if (!cityDragged) toast(`Unlocks at Dome Tier ${v}: upgrade the Magma Core`); return;
     case 'selplot': {
+      ui.interior = false;
       if (cityDragged) break;
       // A built Research Archive opens Trench Engineering directly; its upgrade sheet is one tap away (▲ Archive).
       const st = state.plots[v], b = st?.building ?? PLOT_BY_ID[v]?.fixed;
@@ -1231,7 +1288,8 @@ async function handleClick(ev: MouseEvent) {
     case 'engclose': ui.eng = null; break;
     case 'engarchive': ui.eng = null; ui.tab = 'base'; ui.selectedPlot = 'p_archive'; ui.sheet = true; centerCityOn = 'p_archive'; break;
     case 'selplotgo': ui.eng = null; ui.modal = null; ui.tab = 'base'; if (PLOT_BY_ID[v]) { ui.selectedPlot = v; ui.sheet = true; } centerCityOn = PLOT_BY_ID[v] ? v : null; break;
-    case 'closesheet': ui.sheet = false; break;
+    case 'closesheet': ui.sheet = false; ui.interior = false; break;
+    case 'interior': ui.interior = !ui.interior; break;
     case 'lazyretry': void loadLazy(v as 'store' | 'screens', true); break;
     case 'openfleet': openFleet(v === 'medbay' ? 'medbay' : 'drydock'); break;
     case 'openmedbay': openFleet('medbay'); break;
@@ -1329,6 +1387,8 @@ async function handleClick(ev: MouseEvent) {
     case 'xforge': { const lvl = forgeLevel(X.exp(state).stage); result(await exec('xforge', v), `Forged a +${lvl} piece into the Armory`); break; }
     // ---- Trench Ops ----
     case 'xmode': {
+      // The Pressure Rig lives under the Commander (POWER badge) now.
+      if (v === 'rig') { ui.tab = 'commander'; ui.cmdTab = 'rig'; xpUi().mode = 'hub'; forgetPaneScroll(); break; }
       xpUi().mode = v as OpsMode; forgetPaneScroll();
       if (v === 'crucible') { void exec('ocruciblepay'); void loadCrucibleTargets(); }
       if (v === 'trial') void loadTrialBoard();
@@ -1488,7 +1548,7 @@ async function handleClick(ev: MouseEvent) {
     case 'covjoin': result(await exec('covjoin', v), `Welcome to the Covenant!`); break;
     case 'covfound': { const r = await exec('covfound', ui.forms.covName, ui.forms.covTag); result(r, 'Covenant founded!'); if (r.ok) { ui.forms.covName = ''; ui.forms.covTag = ''; } break; }
     case 'covleave': if (confirm('Leave your Covenant? Doctrine bonuses stop applying.')) result(await exec('covleave'), 'You left the Covenant'); break;
-    case 'covtab': ui.covTab = v as CovTab; ui.rallyJoin = null; forgetPaneScroll(); break;
+    case 'covtab': ui.covTab = v as CovTab; ui.rallyJoin = null; ui.covMember = null; ui.covDraft = null; forgetPaneScroll(); break;
     case 'covdoc': ui.covDoctrine = v as DoctrineId; break;
     case 'assistall': {
       const r = await exec('assistall');
@@ -1767,18 +1827,64 @@ async function handleClick(ev: MouseEvent) {
     case 'netcovcreate': await covAction('ad_pact_create', { name: ui.forms.covName, tag: ui.forms.covTag }, 'Covenant founded!'); break;
     case 'netcovjoin': await covAction('ad_pact_join', { id: v }, 'Welcome to the Covenant!'); break;
     case 'netcovleave': if (confirm('Leave your Covenant?')) await covAction('ad_pact_leave', {}, 'You left the Covenant'); break;
-    case 'chatchan': if (ui.net) { ui.net.chat.channel = v as 'world' | 'pact' | 'system'; ui.net.chat.messages = []; void loadChat(); } break;
-    case 'chatsend': await sendChat(); break;
-    case 'chatreport': {
-      const m = ui.net?.chat.messages.find((x) => x.id === v);
-      if (m && confirm(`Report this message from ${m.name}?`)) { const r = await net('ad_chat_report', { messageId: m.id, senderId: m.senderId, text: m.text, channel: ui.net!.chat.channel }); if (r) toast('Reported — thank you'); }
+    case 'chatchan': ui.chat.channel = v as UiState['chat']['channel']; if (v !== 'private') ui.chat.to = null; void loadChat(); break;
+    case 'chatbar': ui.chat.bar = v as ChatChan; markSeen(ui.chat, ui.chat.bar, latestAt(ui.chat.bar)); break;
+    case 'chatopen': ui.chat.open = true; ui.chat.channel = ui.chat.bar; void loadChat(); break;
+    case 'chatclose': ui.chat.open = false; break;
+    case 'chatdm': ui.chat.to = { id: v, name: el.dataset.p ?? '' }; ui.chat.channel = 'private'; void loadChat(); break;
+    case 'chatto': ui.chat.to = null; break;
+    // ---- Avatars ----
+    case 'avatarpick': cancelCrop(); ui.modal = { kind: 'avatar' }; break;
+    case 'avatarset': {
+      if (ui.net) { const r = await net<{ result?: { ok: boolean; reason?: string } }>('ad_avatar_set', { portrait: v }); if (r?.result?.ok) toast('Avatar set'); }
+      else result(await exec('avatar', v), 'Avatar set');
       break;
     }
+    case 'avatarcropok': {
+      const f = finishCrop();
+      if (!f.ok) { toast(f.reason, true); break; }
+      if (ui.net) {
+        const r = await net<{ result?: { ok: boolean; reason?: string } }>('ad_avatar_set', { image: f.url });
+        if (r?.result?.ok) { toast(r.result.reason ?? 'Photo set'); ui.modal = { kind: 'avatar' }; } else toast(r?.result?.reason ?? 'That photo cannot be used', true);
+      } else {
+        // Offline nobody else sees it: it is yours at once.
+        if (!O_isPortrait(state.avatarPortrait)) state.avatarPortrait = O_isPortrait(state.avatar) ? state.avatar : undefined;
+        state.avatar = 'custom'; state.avatarImg = f.url; state.avatarStatus = 'ok'; state.avatarAt = state.now; persist();
+        toast('Photo set'); ui.modal = { kind: 'avatar' };
+      }
+      break;
+    }
+    case 'avatarqueue': ui.modal = { kind: 'avatarqueue', list: null }; render(); { const r = await net<{ list: { userId: string; name: string; image: string; reports: number }[] }>('ad_avatar_queue'); if (ui.modal?.kind === 'avatarqueue') ui.modal = { kind: 'avatarqueue', list: r?.list ?? [] }; } break;
+    case 'avatarreview': { const r = await net<{ list: { userId: string; name: string; image: string; reports: number }[] }>('ad_avatar_review', { userId: v, ok: el.dataset.p === 'ok' }); if (r && ui.modal?.kind === 'avatarqueue') ui.modal = { kind: 'avatarqueue', list: r.list }; break; }
+    case 'avatarreport': if (confirm('Report this photo as inappropriate?')) { const r = await net('ad_avatar_report', { userId: v }); if (r) toast('Reported — thank you'); } break;
+    case 'chatsend': await sendChat(); break;
+    case 'chatreport': {
+      const ch = ui.chat.channel, m = ch === 'system' ? undefined : ui.chat.feeds[ch].find((x) => x.id === v);
+      if (m && confirm(`Report this message from ${m.name}?`)) { const r = await net('ad_chat_report', { messageId: m.id, senderId: m.senderId, text: m.text, channel: ch }); if (r) toast('Reported — thank you'); }
+      break;
+    }
+    // ---- The Covenant charter (members, Warlord Badges, flags, the Warlord's controls) ----
+    case 'covpage': ui.covPage = v as NonNullable<UiState['covPage']>; ui.covMember = null; ui.covDraft = null; forgetPaneScroll(); break;
+    case 'covmem': ui.covMember = ui.covMember === v ? null : v; break;
+    case 'covtier': await charterOp('tier', { member: v, tier: Number(el.dataset.p) }, ['covtier', v, Number(el.dataset.p)], 'Tier set'); break;
+    case 'covbadge': {
+      const has = !!charterOf(state, ui)?.roster.find((m) => m.id === v || (v === 'you' && m.you))?.badges.includes(el.dataset.p as BadgeId);
+      await charterOp('badge', { member: v, badge: el.dataset.p, on: !has }, ['covbadge', v, el.dataset.p, !has], has ? 'Badge taken back' : 'Badge awarded');
+      break;
+    }
+    case 'covremove': if (confirm('Remove this member from the Covenant?')) { await charterOp('remove', { member: v }, ['covremove', v], 'Member removed'); ui.covMember = null; } break;
+    case 'covflag': await charterOp('flag', { flag: Number(v) }, ['covflag', Number(v)], 'Flag raised'); break;
+    case 'covpick': if (confirm(`Unlock ${O.FLAG_BY_ID[Number(v)]?.name ?? 'this flag'} for good with your prestige pick?`)) await charterOp('pick', { flag: Number(v) }, ['covpick', Number(v)], 'Prestige flag unlocked'); break;
+    case 'covlock': { const on = (el as HTMLInputElement).checked; await charterOp('lock', { lock: v, on }, ['covlock', v, on], on ? 'Locked' : 'Unlocked'); break; }
+    case 'covtitles': { const d = charterDraft(); await charterOp('titles', { titles: d.titles }, ['covtitles', d.titles], 'Tier titles saved'); ui.covDraft = null; break; }
+    case 'covtitlesreset': charterDraft().titles = O.DEFAULT_TITLES.map((t) => [t[0], t[1]] as [string, string]); break;
+    case 'covrename': { const d = charterDraft(); await charterOp('rename', { name: d.name, tag: d.tag }, ['covrename', d.name, d.tag], 'Covenant renamed'); ui.covDraft = null; break; }
+    case 'covdisband': if (confirm('Disband the Covenant? Every member is released and its name is freed.') && confirm('This cannot be undone. Disband now?')) await charterOp('disband', {}, ['covdisband'], 'Covenant disbanded'); break;
     case 'chatblock': if (confirm('Block this player? You will no longer see their messages.')) { await exec('block', v); toast('Player blocked'); void loadChat(); } break;
     // ---- Commander Profile, cosmetics, owner tools, Guard Fleets ----
     case 'profile': ui.forms.rename = ''; ui.forms.domeName = ''; if (ui.net && gameServer) ui.net.userId = gameServer.userId; ui.modal = null; ui.sheet = false; ui.eng = null; ui.fleet = null; ui.tab = 'commander'; forgetPaneScroll(); break;
     case 'cmdtab': ui.cmdTab = v as NonNullable<UiState['cmdTab']>; forgetPaneScroll(); if (v === 'boards') void refreshBoard(); break;
-    case 'cmdrig': ui.tab = 'sublevel'; xpUi().mode = 'rig'; (xpUi().ops.rig ??= newRigUi()).sel = v as RigSlot; forgetPaneScroll(); break;
+    case 'cmdrig': ui.tab = 'commander'; ui.cmdTab = 'rig'; (xpUi().ops.rig ??= newRigUi()).sel = v as RigSlot; forgetPaneScroll(); break;
     case 'domename': { const r = await exec('domename', ui.forms.domeName || state.domeName); result(r, `Dome renamed: ${state.domeName}`); if (r.ok) ui.forms.domeName = ''; break; }
     case 'badgeequip': result(await exec('badgeequip', v), 'Nameplate frame equipped'); break;
     case 'badgeunlock': result(await exec('badgeunlock', v), 'Nameplate frame unlocked'); break;
@@ -1892,6 +1998,14 @@ async function handleClick(ev: MouseEvent) {
     case 'tribute': result(await exec('tribute'), 'Citadel Tribute collected'); break;
     case 'gocitadel': { ui.modal = null; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = citadelTile(state)?.id ?? null; withSea((M) => M.locateCoord(GRID / 2, GRID / 2)); break; }
     case 'jumphome': { ui.selectedTile = null; const h = tilePos(homeTile(state.world)), c = toCoord(h.x, h.y); withSea((M) => M.locateCoord(c.X, c.Y, false)); break; }
+    case 'marchclear': for (const c of TROOP_CLASSES) ui.march[c] = 0; break;
+    case 'marchstep': { const c = v as TroopClass; ui.march[c] = Math.max(0, Math.min(state.troops[c] ?? 0, (ui.march[c] ?? 0) + Number(el.dataset.p ?? 0))); break; }
+    case 'marchequal': {
+      if (!ui.marchHeroes.length) ui.marchHeroes = A.bestHeroes(state, 3);
+      const heroes = fleetHeroes(state, ui.marchHeroes), need = v === 'rally' ? 1 : 0;
+      Object.assign(ui.march, equalSquad(state, A.marchCapacity(state, heroes, { ironclad: 0, rifleman: 0, sapper: 0, rally: need }), need));
+      break;
+    }
     case 'marchauto': {
       ui.marchHeroes = A.bestHeroes(state, 3);
       const rallyNeed = v === 'rally' && state.troops.rally > 0 ? 1 : 0;
@@ -1929,10 +2043,23 @@ app.addEventListener('input', (ev) => {
   if (kind === 'f-covname') ui.forms.covName = el.value;
   if (kind === 'f-covtag') ui.forms.covTag = el.value.toUpperCase();
   if (kind === 'f-chat') ui.forms.chat = el.value;
+  if (kind === 'avatarzoom') { setZoom(Number(el.value), app); return; }
+  if (kind === 'f-ctitle') { const d = charterDraft(), i = Number(el.dataset.i), k = Number(el.dataset.k); if (d.titles[i]) d.titles[i][k] = el.value.slice(0, O.TITLE_MAX); }
+  if (kind === 'f-cname') charterDraft().name = el.value.slice(0, 24);
+  if (kind === 'f-ctag') charterDraft().tag = el.value.toUpperCase().slice(0, 4);
   if (kind === 'f-pinlabel') ui.forms.pinLabel = el.value.slice(0, 24);
   const b = el.parentElement?.querySelector('b'); if (b && (el as HTMLInputElement).type === 'range') b.textContent = el.value;
 });
-app.addEventListener('change', (ev) => { if ((ev.target as HTMLInputElement).type !== 'text') render(); });
+app.addEventListener('change', (ev) => {
+  const el = ev.target as HTMLInputElement;
+  if (el.dataset.input === 'avatarfile') {
+    const file = el.files?.[0]; el.value = '';
+    if (file) void loadAvatarFile(file).then((err) => { if (err) toast(err, true); else { ui.modal = { kind: 'avatarcrop' }; render(); } });
+    return;
+  }
+  if (el.dataset.input === 'avatarzoom') return;
+  if (el.type !== 'text') render();
+});
 app.addEventListener('keydown', (ev) => {
   const el = ev.target as HTMLInputElement;
   if (ev.key === 'Enter' && el.dataset.input === 'f-chat') { ev.preventDefault(); void sendChat(); }
@@ -1946,7 +2073,7 @@ document.addEventListener('keydown', (ev) => {
   if (ui.sheet || ui.eng || ui.fleet || ui.selectedTile || ui.mapPanel) { ui.sheet = false; ui.eng = null; ui.fleet = null; ui.selectedTile = null; ui.mapPanel = null; render(); }
 });
 
-let last = performance.now(), lastWall = Date.now(), lastSave = 0, lastRender = 0, lastChatPoll = 0, lastTargetsPoll = 0;
+let last = performance.now(), lastWall = Date.now(), lastSave = 0, lastRender = 0, lastChatPoll = 0, lastChatPeek = 0, lastTargetsPoll = 0;
 let renderOwed = false;
 function loop(now: number) {
   // A long gap means the tab was hidden or the device slept (frames stop while hidden): catch the game up by the
@@ -1962,7 +2089,10 @@ function loop(now: number) {
   // On the Trench Map other commanders' domes matter: sync every 15 s there (a socket push syncs at once).
   sync?.tick(Date.now(), ui.tab === 'map' ? 15_000 : 60_000);
   watchNewReports();
-  if (sync?.status === 'online' && ui.tab === 'covenant' && Date.now() - lastChatPoll > 5000) { lastChatPoll = Date.now(); void loadChat(); }
+  // Chat: the open full chat refreshes every 5 s; the mini-chat bar peeks at all three channels every 20 s.
+  const fullChat = ui.chat.open || (ui.tab === 'covenant' && (ui.covTop ?? 'chat') === 'chat');
+  if (sync?.status === 'online' && fullChat && Date.now() - lastChatPoll > 5000) { lastChatPoll = Date.now(); void loadChat(); }
+  if (sync?.status === 'online' && miniChatShown(state, ui) && Date.now() - lastChatPeek > 20000) { lastChatPeek = Date.now(); void peekChat(); }
   if (sync?.status === 'online' && ui.tab === 'raids' && Date.now() - lastTargetsPoll > 30000) { lastTargetsPoll = Date.now(); void loadTargets(); }
   const changed = prev !== state.marches.map((m) => m.id + m.resolved).join() + state.popups.queue.length + state.log.length;
   const interacting = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT';

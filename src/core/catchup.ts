@@ -36,8 +36,8 @@ export const MILESTONES: MilestoneDef[] = [
   { id: 'mc20', group: 'dome', name: 'Magma Core Lv. 20', need: 20, reward: [tags('epic', 3), plating(12), bag(4500, 80000, 55000)] },
   { id: 'mc25', group: 'dome', name: 'Magma Core Lv. 25', need: 25, reward: [tags('mythic', 1), plating(20), bag(8000, 140000, 90000)] },
   { id: 'cv_join', group: 'covenant', name: 'Join Covenant', need: 1, reward: [tags('rare', 2), bag(300, 5000, 3000)] },
-  { id: 'cv150', group: 'covenant', name: 'Honor Rank R3', need: 150, reward: [tags('epic', 1), plating(3)] },
-  { id: 'cv600', group: 'covenant', name: 'Honor Rank R4', need: 600, reward: [tags('epic', 2), plating(6), bag(1500, 25000, 15000)] },
+  { id: 'cv150', group: 'covenant', name: 'Honor 150', need: 150, reward: [tags('epic', 1), plating(3)] },
+  { id: 'cv600', group: 'covenant', name: 'Honor 600', need: 600, reward: [tags('epic', 2), plating(6), bag(1500, 25000, 15000)] },
   { id: 'cv2000', group: 'covenant', name: 'Covenant Honor', need: 2000, reward: [tags('epic', 3), plating(10), bag(3000, 50000, 30000)] },
 ];
 

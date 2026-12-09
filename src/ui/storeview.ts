@@ -3,7 +3,7 @@ import { DOME_SKINS } from '../data/dome';
 import * as A from '../core/actions';
 import { fmtCompact, fmtNum, fmtTime } from '../core/format';
 import { stockShelf } from '../core/dailystock';
-import { inCovenant } from '../core/covenant';
+import { isMember } from '../core/covenant';
 import { CRUCIBLE_SHOP } from '../core/ops/crucible';
 import { DIVE_SHOP, diveCycle } from '../core/ops/rogueliteDive';
 import { ops } from '../core/ops/state';
@@ -127,7 +127,7 @@ function crucibleTab(s: GameState): string {
     return card({ face: grantFace(it.grants), limit: `Limit: ${it.limit - n}`, sold: n >= it.limit, btn: `${tokenIcon()}${fmtNum(it.cost)}`, act: 'ocrucibleshop', v: it.id, off: o.tokens < it.cost }); }));
 }
 function covenantTab(s: GameState): string {
-  if (!inCovenant(s)) return `<div class="shop-empty"><b>Covenant members only</b><button class="btn glow" data-act="tab" data-v="covenant">JOIN A COVENANT</button></div>`;
+  if (!isMember(s)) return `<div class="shop-empty"><b>Covenant members only</b><button class="btn glow" data-act="tab" data-v="covenant">JOIN A COVENANT</button></div>`;
   const merit = meritLeft(s);
   return grid(QM_ITEMS.map((it) => { const n = boughtToday(s, it.id);
     return card({ face: grantFace([it.grant]), limit: `Limit: ${it.perDay - n}`, sold: n >= it.perDay, btn: `${honorIcon}${fmtNum(it.honor)}`, act: 'qmbuy', v: it.id, off: merit < it.honor }); }));

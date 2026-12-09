@@ -15,6 +15,9 @@ import { COVENANT_CRATE, SURGE_PACKS, receiveCrate } from '../../src/core/storm'
 import { SKU_BY_ID } from '../../src/monetization/catalog';
 import { magmaCoreLevel } from '../../src/core/economy';
 import { totalPower } from '../../src/core/actions';
+import * as O from '../../src/core/covorder';
+import { isPortraitKey, publicAvatar } from '../../src/core/avatar';
+import type { CovOrder, TeamKey } from '../../src/core/covorder';
 
 export const PACT_COST_CRYSTALS = 500;
 export const PACT_MAX_MEMBERS = 30;
@@ -108,35 +111,149 @@ export function handleRaid(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload
 
 // ---------------------------------------------------------------- Covenants
 
-export interface PactMember { id: string; name: string; power: number; magmacore: number; role: 'leader' | 'officer' | 'member'; you: boolean }
-export interface PactSummary { id: string; name: string; tag: string; description: string; members: number; max: number }
-export interface PactsResponse { mine: (PactSummary & { roster: PactMember[] }) | null; open: PactSummary[]; state?: GameState }
+/**
+ * A roster row. `tier` and `badges` only ever leave the server inside your own Covenant's roster (`mine`): a
+ * Covenant Badge is visible to fellow members only, never to rivals (anti-targeting rule).
+ */
+export interface PactMember { id: string; name: string; power: number; magmacore: number; role: 'leader' | 'officer' | 'member'; tier: O.TierLevel; badges: O.BadgeId[]; you: boolean; avatar?: string }
+/** What anyone may see of a Covenant: its name, tag, size and flag. */
+export interface PactSummary { id: string; name: string; tag: string; description: string; members: number; max: number; flag: number }
+export interface PactsResponse { mine: (PactSummary & { roster: PactMember[]; order: CovOrder; warlord: boolean }) | null; open: PactSummary[]; state?: GameState }
 
-const summary = (g: nkruntime.Group): PactSummary => ({ id: g.id, name: g.name, tag: String(g.metadata?.tag ?? ''), description: g.description ?? '', members: g.edgeCount, max: g.maxCount });
+// ---------------------------------------------------------------- The Covenant charter
+// Tier titles, Warlord Badges, lock switches and flags (src/core/covorder.ts), one server-owned storage object per
+// Covenant. Writes carry the version they read, so two Warlord taps at once cannot overwrite each other.
+const ORDER = 'covorder';
+function readOrder(nk: nkruntime.Nakama, groupId: string): { order: CovOrder; version: string | undefined } {
+  const [o] = nk.storageRead([{ collection: ORDER, key: groupId, userId: SYSTEM_USER }]);
+  return { order: O.normalizeOrder(o?.value), version: o?.version };
+}
+const readOrders = (nk: nkruntime.Nakama, ids: string[]): Record<string, CovOrder> => Object.fromEntries((ids.length ? nk.storageRead(ids.map((key) => ({ collection: ORDER, key, userId: SYSTEM_USER }))) : []).map((o) => [o.key, O.normalizeOrder(o.value)]));
+/** Change a charter with a retry on a concurrent write. `edit` returns null to write, or a reason to refuse. */
+function editOrder(nk: nkruntime.Nakama, groupId: string, edit: (o: CovOrder) => string | null): { order: CovOrder; reason: string | null } {
+  for (let attempt = 0; ; attempt++) {
+    const { order, version } = readOrder(nk, groupId);
+    const reason = edit(order);
+    if (reason) return { order, reason };
+    try { nk.storageWrite([{ collection: ORDER, key: groupId, userId: SYSTEM_USER, value: order as unknown as Record<string, unknown>, version: version ?? '*', permissionRead: 0, permissionWrite: 0 }]); return { order, reason: null }; }
+    catch (e) { if (attempt >= 3) throw e; }
+  }
+}
+const summary = (g: nkruntime.Group, order?: CovOrder): PactSummary => ({ id: g.id, name: g.name, tag: String(g.metadata?.tag ?? ''), description: g.description ?? '', members: g.edgeCount, max: g.maxCount, flag: order?.flag ?? 1 });
 
-export function roster(nk: nkruntime.Nakama, groupId: string, me: string, t: number): PactMember[] {
+export function roster(nk: nkruntime.Nakama, groupId: string, me: string, t: number, order: CovOrder | null = null): PactMember[] {
   const users = nk.groupUsersList(groupId, 100).groupUsers ?? [];
   return users.filter((u) => u.state <= 2).map((u) => {
     const s = peek(nk, u.user.userId, t);
     return {
       id: u.user.userId, name: s ? boardName(s, u.user.userId) : u.user.username, power: s ? Math.round(totalPower(s)) : 0, magmacore: s ? magmaCoreLevel(s) : 1,
       role: u.state === 0 ? 'leader' as const : u.state === 1 ? 'officer' as const : 'member' as const, you: u.user.userId === me,
+      tier: O.tierOfMember(order, u.user.userId, u.state === 0), badges: O.badgesOf(order, u.user.userId), ...(s && publicAvatar(s) ? { avatar: publicAvatar(s) } : {}),
     };
-  }).sort((a, b) => b.power - a.power);
+  }).sort((a, b) => b.tier - a.tier || b.power - a.power);
 }
 
-/** Keep the save's pact badge in step with the real group membership. */
-function syncBadge(s: GameState, g: { group: nkruntime.Group } | null) {
+/**
+ * Keep the save in step with the real group: the pact badge, the badges the Warlord gave this member, the lock
+ * switches and titles (so server-run commands can enforce the locks), and the member's new share of team scores
+ * and #1 finishes, which go onto the charter here. Returns the charter changes to write, if any.
+ */
+function syncBadge(s: GameState, g: { group: nkruntime.Group } | null, me: string, order: CovOrder | null): { team: Partial<Record<TeamKey, number>>; wins: string[] } | null {
   const want = g ? pactOf(g.group) : null;
-  if (JSON.stringify(s.pact ?? null) !== JSON.stringify(want)) s.pact = want;
+  const joined = JSON.stringify(s.pact ?? null) !== JSON.stringify(want);
+  if (joined) s.pact = want;
+  if (!g || !order) { s.covBadges = []; s.covOrder = null; s.cvcWins = []; return null; }
+  s.covBadges = O.badgesOf(order, me);
+  s.covOrder = { ...order, tiers: {}, badges: {}, wins: [], team: {} };
+  // Scores earned before joining stay with the old Covenant: a new member starts counting from here.
+  if (joined) { s.covTeamSent = { ...(s.covTeam ?? {}) }; s.cvcWins = []; return null; }
+  const team: Partial<Record<TeamKey, number>> = {};
+  for (const [k, v] of Object.entries(s.covTeam ?? {}) as [TeamKey, number][]) { const d = v - (s.covTeamSent?.[k] ?? 0); if (d > 0) team[k] = d; }
+  const wins = (s.cvcWins ?? []).filter((w) => !order.wins.includes(w));
+  s.covTeamSent = { ...(s.covTeam ?? {}) }; s.cvcWins = [];
+  return Object.keys(team).length || wins.length ? { team, wins } : null;
 }
 
 export function handlePacts(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): PactsResponse {
   const me = requireUser(ctx);
   const g = myGroup(nk, me);
-  const { state } = transact(nk, ctx, now, (s) => syncBadge(s, g), logger);
-  const open = (nk.groupsList(undefined, undefined, true, undefined, 25).groups ?? []).filter((x) => x.edgeCount < x.maxCount && x.id !== g?.group.id).map(summary);
-  return { mine: g ? { ...summary(g.group), roster: roster(nk, g.group.id, me, now()) } : null, open, state };
+  let order = g ? readOrder(nk, g.group.id).order : null;
+  let credit: ReturnType<typeof syncBadge> = null;
+  const { state } = transact(nk, ctx, now, (s) => { credit = syncBadge(s, g, me, order); }, logger);
+  if (g && credit) {
+    const c = credit as NonNullable<ReturnType<typeof syncBadge>>;
+    order = editOrder(nk, g.group.id, (o) => { for (const [k, n] of Object.entries(c.team) as [TeamKey, number][]) O.addTeam(o, k, n); for (const w of c.wins) O.creditWin(o, w); return null; }).order;
+  }
+  const groups = (nk.groupsList(undefined, undefined, true, undefined, 25).groups ?? []).filter((x) => x.edgeCount < x.maxCount && x.id !== g?.group.id);
+  const flags = readOrders(nk, groups.map((x) => x.id));
+  const open = groups.map((x) => summary(x, flags[x.id]));
+  return { mine: g && order ? { ...summary(g.group, order), roster: roster(nk, g.group.id, me, now(), order), order, warlord: g.state === 0 } : null, open, state };
+}
+
+/** The Warlord's controls. Every op is re-checked here: only the Covenant's leader (Nakama superadmin) may run them. */
+export function handlePactOrder(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): PactsResponse & { result: { ok: boolean; reason?: string } } {
+  const me = requireUser(ctx);
+  const req = parse<{ op?: unknown; member?: unknown; tier?: unknown; badge?: unknown; on?: unknown; lock?: unknown; flag?: unknown; titles?: unknown; name?: unknown; tag?: unknown }>(payload);
+  const done = (reason: string | null) => ({ ...handlePacts(ctx, nk, now, logger), result: reason ? { ok: false, reason } : { ok: true } });
+  const g = myGroup(nk, me);
+  if (!g) return done('Join a Covenant first');
+  if (g.state !== 0) return done('Only the Warlord can do that');
+  const gid = g.group.id;
+  const members = new Set((nk.groupUsersList(gid, 100).groupUsers ?? []).filter((u) => u.state <= 2).map((u) => u.user.userId));
+  const member = typeof req.member === 'string' && members.has(req.member) ? req.member : null;
+  const r2s = (r: O.Res) => (r.ok ? null : r.reason);
+  switch (req.op) {
+    case 'titles': return done(editOrder(nk, gid, (o) => r2s(O.setTitles(o, Array.isArray(req.titles) ? (req.titles as unknown[]).slice(0, 5).map((p) => (Array.isArray(p) ? [String(p[0] ?? '').slice(0, 40), String(p[1] ?? '').slice(0, 40)] : ['', ''])) as [string, string][] : []))).reason);
+    case 'lock': return done(editOrder(nk, gid, (o) => r2s(O.setLock(o, req.lock as O.LockId, req.on === true))).reason);
+    case 'flag': return done(editOrder(nk, gid, (o) => r2s(O.equipFlag(o, Number(req.flag)))).reason);
+    case 'pick': return done(editOrder(nk, gid, (o) => r2s(O.pickFlag(o, Number(req.flag)))).reason);
+    case 'tier': {
+      if (!member || member === me) return done('Pick a member');
+      return done(editOrder(nk, gid, (o) => r2s(O.setTier(o, member, Number(req.tier)))).reason);
+    }
+    case 'badge': {
+      if (!member) return done('Pick a member');
+      const before = readOrder(nk, gid).order.badges;
+      const out = editOrder(nk, gid, (o) => r2s(O.setBadge(o, member, req.badge as O.BadgeId, req.on === true)));
+      if (!out.reason) {
+        // Copy the change onto every member whose badges moved, so their boosts apply on the server at once.
+        for (const id of members) {
+          if (JSON.stringify(before[id] ?? []) === JSON.stringify(out.order.badges[id] ?? [])) continue;
+          try { transact(nk, { ...ctx, userId: id, username: '' }, now, (s) => { s.covBadges = O.badgesOf(out.order, id); }, logger); }
+          catch (e) { logger?.warn('badge copy skipped user=%s: %s', id, String(e)); }
+        }
+      }
+      return done(out.reason);
+    }
+    case 'remove': {
+      if (!member || member === me) return done('Pick a member');
+      const why = O.lockCheck(readOrder(nk, gid).order, 'members'); if (why) return done(why);
+      nk.groupUsersKick(gid, [member]);
+      editOrder(nk, gid, (o) => { O.forget(o, member); return null; });
+      try { transact(nk, { ...ctx, userId: member, username: '' }, now, (s) => { s.pact = null; s.covBadges = []; s.covOrder = null; }, logger); } catch (e) { logger?.warn('removed member save skipped %s: %s', member, String(e)); }
+      logger?.info('pact remove %s by %s', member, me);
+      return done(null);
+    }
+    case 'rename': {
+      const why = O.lockCheck(readOrder(nk, gid).order, 'rename'); if (why) return done(why);
+      const name = validName(req.name, 3, 24);
+      if (!name.ok) return done(`Name: ${name.reason}`);
+      const tag = validName(typeof req.tag === 'string' ? req.tag.toUpperCase() : req.tag, 2, 4, /^[A-Z0-9]+$/);
+      if (!tag.ok) return done('Tag: use 2–4 letters or numbers');
+      const taken = (nk.groupsList(name.value, undefined, undefined, undefined, 1).groups ?? []).find((x) => x.name === name.value && x.id !== gid);
+      if (taken) return done('That Covenant name is taken');
+      nk.groupUpdate(gid, me, name.value, null, null, null, null, null, { ...g.group.metadata, tag: tag.value }, null);
+      return done(null);
+    }
+    case 'disband': {
+      const why = O.lockCheck(readOrder(nk, gid).order, 'disband'); if (why) return done(why);
+      for (const id of members) if (id !== me) { try { transact(nk, { ...ctx, userId: id, username: '' }, now, (s) => { s.pact = null; s.covBadges = []; s.covOrder = null; }, logger); } catch { /* their next sync clears it */ } }
+      nk.groupDelete(gid);
+      logger?.info('pact disband %s by %s', gid, me);
+      return done(null);
+    }
+  }
+  return done('Unknown request');
 }
 
 export function handlePactCreate(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): PactsResponse & { result: { ok: boolean; reason?: string } } {
@@ -174,6 +291,8 @@ export function handlePactJoin(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
   const [g] = nk.groupsGetId([req.id]);
   if (!g) throw new GameError('Covenant not found', NOT_FOUND);
   if (!g.open) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: 'That Covenant is invite-only' } };
+  const closed = O.lockCheck(readOrder(nk, g.id).order, 'recruit');
+  if (closed) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: closed } };
   if (g.edgeCount >= g.maxCount) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: 'That Covenant is full' } };
   nk.groupUserJoin(g.id, me, ctx.username);
   logger?.info('pact join %s -> %s', me, g.id);
@@ -182,7 +301,14 @@ export function handlePactJoin(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
 
 export function handlePactLeave(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): PactsResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
+  const g = myGroup(nk, me);
+  // The last member out closes the Covenant: the Warlord's disband lock forbids that.
+  if (g && (nk.groupUsersList(g.group.id, 100).groupUsers ?? []).filter((u) => u.state <= 2).length <= 1) {
+    const why = O.lockCheck(readOrder(nk, g.group.id).order, 'disband');
+    if (why) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: why } };
+  }
   if (!leaveCovenant(nk, me, ctx.username)) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: 'You are not in a Covenant' } };
+  if (g) { try { editOrder(nk, g.group.id, (o) => { O.forget(o, me); return null; }); } catch { /* closed */ } }
   return { ...handlePacts(ctx, nk, now, logger), result: { ok: true } };
 }
 
@@ -233,7 +359,26 @@ export function handleDeleteAccount(ctx: nkruntime.Context, nk: nkruntime.Nakama
 
 // ---------------------------------------------------------------- Chat
 
-export interface ChatMessage { id: string; senderId: string; name: string; text: string; at: number; you: boolean; tag: string }
+/** `peer`: in Private chat, the other commander of the thread (their id and name). */
+export interface ChatMessage { id: string; senderId: string; name: string; text: string; at: number; you: boolean; tag: string; peer?: { id: string; name: string }; avatar?: string }
+
+// Private chat: each commander keeps their last 40 private messages (sent and received) in a server-only object.
+const DM_KEEP = 40;
+interface DmLog { list: ChatMessage[] }
+function readDms(nk: nkruntime.Nakama, userId: string): ChatMessage[] {
+  const [o] = nk.storageRead([{ collection: 'chat', key: 'dm', userId }]);
+  return ((o?.value as unknown as DmLog | undefined)?.list ?? []).filter((m) => m && typeof m.text === 'string');
+}
+function pushDm(nk: nkruntime.Nakama, userId: string, m: ChatMessage) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const [o] = nk.storageRead([{ collection: 'chat', key: 'dm', userId }]);
+    const list = [...(((o?.value as unknown as DmLog | undefined)?.list) ?? []), m].slice(-DM_KEEP);
+    try { nk.storageWrite([{ collection: 'chat', key: 'dm', userId, value: { list } as unknown as Record<string, unknown>, version: o?.version ?? '*', permissionRead: 0, permissionWrite: 0 }]); return; } catch { /* retry on a concurrent write */ }
+  }
+}
+function privateList(nk: nkruntime.Nakama, me: string, blocked: Set<string>): ChatMessage[] {
+  return readDms(nk, me).filter((m) => !blocked.has(m.senderId)).map((m) => ({ ...m, you: m.senderId === me }));
+}
 
 function channelFor(nk: nkruntime.Nakama, me: string, channel: unknown): string {
   // Nakama requires a valid sender id even for shared channels; it does not change the room/group channel id.
@@ -249,26 +394,37 @@ function channelFor(nk: nkruntime.Nakama, me: string, channel: unknown): string 
 export function handleChatList(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number): { messages: ChatMessage[] } {
   const me = requireUser(ctx);
   const req = parse<{ channel?: unknown }>(payload);
-  const id = channelFor(nk, me, req.channel);
   const blocked = new Set(peek(nk, me, now())?.blocked ?? []);
+  if (req.channel === 'private') return { messages: privateList(nk, me, blocked) };
+  const id = channelFor(nk, me, req.channel);
   const list = nk.channelMessagesList(id, 50, false).messages ?? [];
   const messages = list.filter((m) => m.senderId && !blocked.has(m.senderId)).map((m) => {
-    let c: { text?: string; name?: string; tag?: string } = {};
+    let c: { text?: string; name?: string; tag?: string; ava?: string } = {};
     try { c = JSON.parse(m.content ?? '{}'); } catch { /* ignore */ }
     const at = Number(m.createTime ?? 0);
-    return { id: m.messageId ?? '', senderId: m.senderId!, name: String(c.name ?? m.username ?? 'Commander'), tag: String(c.tag ?? ''), text: String(c.text ?? ''), at: at < 1e12 ? at * 1000 : at, you: m.senderId === me };
+    // Chat lines carry the sender's portrait key only (an approved photo shows on rosters and profiles).
+    return { id: m.messageId ?? '', senderId: m.senderId!, name: String(c.name ?? m.username ?? 'Commander'), tag: String(c.tag ?? ''), text: String(c.text ?? ''), at: at < 1e12 ? at * 1000 : at, you: m.senderId === me, ...(isPortraitKey(c.ava) ? { avatar: c.ava } : {}) };
   });
   return { messages: messages.reverse() };
 }
 
 interface ChatMeta { times: number[]; mutedUntil?: number }
 
+/** The bottom mini-chat bar: the latest lines of Universe, Covenant and Private chat in one call. */
+export function handleChatPeek(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number): { world: ChatMessage[]; pact: ChatMessage[]; private: ChatMessage[] } {
+  const me = requireUser(ctx);
+  const last = (ch: string) => handleChatList(ctx, nk, JSON.stringify({ channel: ch }), now).messages.slice(-20);
+  return { world: last('world'), pact: myGroup(nk, me) ? last('pact') : [], private: last('private') };
+}
+
 export function handleChatSend(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number): { messages: ChatMessage[] } {
   const me = requireUser(ctx), t = now();
-  const req = parse<{ channel?: unknown; text?: unknown }>(payload);
+  const req = parse<{ channel?: unknown; text?: unknown; to?: unknown }>(payload);
   const text = cleanChat(req.text);
   if (!text) throw new GameError('Type a message');
-  const id = channelFor(nk, me, req.channel);
+  const priv = req.channel === 'private';
+  if (priv && (!isUserId(req.to) || req.to === me)) throw new GameError('Pick a commander to message');
+  const id = priv ? '' : channelFor(nk, me, req.channel);
   // Rate limit (3 per 10 s, 15 per minute) and admin mutes, kept in a server-only storage object.
   const [metaObj] = nk.storageRead([{ collection: 'chat', key: 'meta', userId: me }]);
   const meta = (metaObj?.value ?? { times: [] }) as unknown as ChatMeta;
@@ -280,7 +436,17 @@ export function handleChatSend(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
   times.push(t);
   nk.storageWrite([{ collection: 'chat', key: 'meta', userId: me, value: { times } as unknown as Record<string, unknown>, permissionRead: 0, permissionWrite: 0 }]);
   const s = peek(nk, me, t);
-  nk.channelMessageSend(id, { text, name: s ? boardName(s, me) : ctx.username, tag: s?.pact?.tag ?? '' }, me, ctx.username, true);
+  if (priv) {
+    const to = req.to as string, them = peek(nk, to, t);
+    if (!them) throw new GameError('Commander not found', NOT_FOUND);
+    const msg: ChatMessage = { id: uid('dm'), senderId: me, name: s ? boardName(s, me) : ctx.username, tag: s?.pact?.tag ?? '', text, at: t, you: false, peer: { id: to, name: boardName(them, to) } };
+    pushDm(nk, me, msg);
+    // A commander who blocked you never receives your private messages.
+    if (!(them.blocked ?? []).includes(me)) pushDm(nk, to, { ...msg, peer: { id: me, name: msg.name } });
+    return handleChatList(ctx, nk, JSON.stringify({ channel: 'private' }), now);
+  }
+  const ava = s ? publicAvatar(s) : undefined;
+  nk.channelMessageSend(id, { text, name: s ? boardName(s, me) : ctx.username, tag: s?.pact?.tag ?? '', ...(isPortraitKey(ava) ? { ava } : {}) }, me, ctx.username, true);
   return handleChatList(ctx, nk, JSON.stringify({ channel: req.channel }), now);
 }
 

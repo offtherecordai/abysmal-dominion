@@ -9,9 +9,10 @@ import { carryOverBoards } from './retired';
 import { handleFreighterBackup, handleFreighterRaid, handleFreighterTargets, setupFreighterBoard } from './freighter';
 import { handleMetrics } from './metrics';
 import { handleCrucibleFight, handleCrucibleTargets, handleTrialBoard, setupOpsBoards } from './ops';
+import { handleAvatarQueue, handleAvatarReport, handleAvatarReview, handleAvatarSet } from './avatar';
 import { GameError, ownerIds, handleAct, handleLeaderboard, handleLoad, handleReset, setupLeaderboards } from './game';
 import {
-  handlePactCreate, handlePactJoin, handlePactLeave, handlePacts, handleChatList, handleChatReport, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
+  handlePactCreate, handlePactJoin, handlePactLeave, handlePactOrder, handlePacts, handleChatList, handleChatPeek, handleChatReport, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
   handlePurchaseWithBeacon, handleDeleteAccount,
 } from './social';
 
@@ -61,6 +62,9 @@ function rpcPactCreate(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
 function rpcPactJoin(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handlePactJoin(ctx, nk, payload, now, logger));
 }
+function rpcPactOrder(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handlePactOrder(ctx, nk, payload, now, logger));
+}
 function rpcPactLeave(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
   return wrap(logger, () => handlePactLeave(ctx, nk, now, logger));
 }
@@ -69,6 +73,21 @@ function rpcChatList(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrun
 }
 function rpcChatSend(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handleChatSend(ctx, nk, payload, now));
+}
+function rpcAvatarSet(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleAvatarSet(ctx, nk, payload, now, logger));
+}
+function rpcAvatarQueue(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleAvatarQueue(ctx, nk, now));
+}
+function rpcAvatarReview(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleAvatarReview(ctx, nk, payload, now, logger));
+}
+function rpcAvatarReport(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleAvatarReport(ctx, nk, payload, now, logger));
+}
+function rpcChatPeek(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleChatPeek(ctx, nk, now));
 }
 function rpcChatReport(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handleChatReport(ctx, nk, payload, now));
@@ -139,6 +158,7 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_pact_create', rpcPactCreate);
   initializer.registerRpc('ad_pact_join', rpcPactJoin);
   initializer.registerRpc('ad_pact_leave', rpcPactLeave);
+  initializer.registerRpc('ad_pact_order', rpcPactOrder);
   // The same Covenant calls under the names apps from before the rename still use. Nakama reads these ids as plain
   // string literals, so the retired word is written with an escaped first letter rather than spelled out.
   initializer.registerRpc('ad_\x61lliances', rpcPacts);
@@ -148,6 +168,11 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_chat_list', rpcChatList);
   initializer.registerRpc('ad_chat_send', rpcChatSend);
   initializer.registerRpc('ad_chat_report', rpcChatReport);
+  initializer.registerRpc('ad_chat_peek', rpcChatPeek);
+  initializer.registerRpc('ad_avatar_set', rpcAvatarSet);
+  initializer.registerRpc('ad_avatar_queue', rpcAvatarQueue);
+  initializer.registerRpc('ad_avatar_review', rpcAvatarReview);
+  initializer.registerRpc('ad_avatar_report', rpcAvatarReport);
   initializer.registerRpc('ad_dev', rpcDev);
   initializer.registerRpc('ad_metrics', rpcMetrics);
   initializer.registerRpc('ad_delete_account', rpcDeleteAccount);

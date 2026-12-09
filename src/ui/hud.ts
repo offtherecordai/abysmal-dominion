@@ -1,4 +1,6 @@
 /** The fixed chrome round every screen: top bar, alert slots, quest tracker, bottom dock and the queues drawer. */
+import { avatarUrl } from './avatar';
+import { ownAvatar } from '../core/avatar';
 import { stormChip, stormRailChip } from './stormui';
 import { goKey } from './screens';
 import { linkCoords } from './coords';
@@ -17,7 +19,6 @@ import { type GameState } from '../core/state';
 import { tileById } from '../core/world';
 import { activeOffers } from '../monetization/offers';
 import { prestigeLevel } from '../monetization/prestige';
-import { artThumb } from './dome';
 import { youAreLordAbyss } from '../core/reign';
 import { crownIcon } from './icons';
 import * as V from '../core/pvp';
@@ -57,7 +58,7 @@ export function hudTop(s: GameState, ui: UiState): string {
   const net = ui.net ? ` net-${ui.net.status}` : '';
   return `<header class="hud-top">
     <button class="hp-power${net}" data-act="profile" title="Commander · Total power · Prestige ${prestigeLevel(s.prestigePoints)}${prot ? ' · Ghost Veil active' : ''}">
-      <span class="hp-ava"><span class="hp-core" style="${artThumb('p_magmacore')}" aria-hidden="true"></span><i>P${prestigeLevel(s.prestigePoints)}</i>${prot ? `<em class="hp-veil" aria-label="Ghost Veil active">${veilIcon()}</em>` : ''}${youAreLordAbyss(s) ? `<u class="hp-crown" title="Lord Abyss">${crownIcon}</u>` : ''}</span>
+      <span class="hp-ava"><span class="hp-core hp-face" style="background-image:url('${esc(avatarUrl(ownAvatar(s), s.commander))}')" aria-hidden="true"></span><i>P${prestigeLevel(s.prestigePoints)}</i>${prot ? `<em class="hp-veil" aria-label="Ghost Veil active">${veilIcon()}</em>` : ''}${youAreLordAbyss(s) ? `<u class="hp-crown" title="Lord Abyss">${crownIcon}</u>` : ''}</span>
       <span class="hp-num"><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span></button>
     <button class="hr cry-hr" data-act="tip" data-v="Crystals: ${fmtNum(s.crystals)} · the premium currency, earned from quests, chests and events" title="Crystals: ${fmtNum(s.crystals)}"><i class="cry-res"></i><b>${fmtCompact(s.crystals)}</b></button>
     ${res}

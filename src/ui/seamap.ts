@@ -7,7 +7,7 @@ import { PIN_NAME } from '../data/territory';
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
 import type { GameState, March } from '../core/state';
 import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '../core/economy';
-import { dredgeLine, fmtClock, fmtEta, fmtNum } from '../core/format';
+import { dredgeLine, fmtClock, fmtNum } from '../core/format';
 import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
 import { NODE_NAME, NODE_RES, nodeAnchor, occupantAt, type PocketOccupant, type ResourceNode } from '../core/gather';
 import { squadCargo } from '../data/troops';
@@ -373,7 +373,7 @@ function updateCharge(vp: HTMLElement) {
   const s = getState?.(); if (!s) return;
   const cap = chargeCap(s), c = Math.floor(s.charge), t = chargeTimers(s);
   const left = beam.on ? Math.max(0, Math.ceil((beam.until - performance.now()) / 1000)) : 0;
-  const sub = beam.on ? `Scan active · ${radar.hits.length} radar contact${radar.hits.length === 1 ? '' : 's'} · ${left}s` : s.charge > cap ? `Over the cap · regen resumes below ${cap}` : s.charge >= cap ? 'Fully charged' : `+1 in ${fmtClock(t.next)} · Full in ${fmtEta(t.full)}`;
+  const sub = beam.on ? `Scan active · ${radar.hits.length} radar contact${radar.hits.length === 1 ? '' : 's'} · ${left}s` : s.charge > cap ? `Over the cap · regen resumes below ${cap}` : s.charge >= cap ? '' : `+1 in ${fmtClock(t.next)}`;
   const items = s.batteryCells + s.batteryPacks;
   const key = `${c}|${cap}|${sub}|${items}`;
   if (key === chargeShown && vp.dataset.batt === '1') return;
@@ -700,7 +700,7 @@ function declutter(vp: HTMLElement, force = false) {
 function updateCharted() {
   const vp = viewport(), el = vp?.querySelector('.sea-charted'); if (!el || !fog) return;
   const targets = objs.filter((o) => o.target && !o.intel), found = targets.filter((o) => o.known).length;
-  el.innerHTML = `Sonar Log <b>${found}/${targets.length}</b>`;
+  el.innerHTML = `<b>${found}</b>/${targets.length}`;
   vp!.querySelector('.sea-hint')?.classList.toggle('gone', beam.used && found >= 3);
 }
 
@@ -850,13 +850,19 @@ function jumpError(): string {
   const off = [inGrid(Number(x)) ? '' : `X ${x}`, inGrid(Number(y)) ? '' : `Y ${y}`].filter(Boolean);
   return off.length ? `${off.join(' and ')} ${off.length > 1 ? 'are' : 'is'} off the map. Use 0 to ${GRID - 1}.` : '';
 }
+/** One bookmark on the Trench Map (the ★ on the coordinate pill), kept per device. */
+const MARK_KEY = 'ad.sea.mark';
+function markAt(): { X: number; Y: number } | null {
+  try { const v = JSON.parse(globalThis.localStorage?.getItem(MARK_KEY) ?? 'null'); return v && Number.isInteger(v.X) && Number.isInteger(v.Y) ? v : null; } catch { return null; }
+}
+function setMark(c: { X: number; Y: number }) { try { globalThis.localStorage?.setItem(MARK_KEY, JSON.stringify({ X: c.X, Y: c.Y })); } catch { /* private mode */ } }
 function jumpHtml(home: { X: number; Y: number }): string {
   const field = (k: 'x' | 'y') => `<label><span>${k.toUpperCase()}</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="24" autocomplete="off" data-input="jump-${k}" data-jump="${k}" value="${esc(jump[k])}" placeholder="0-${GRID - 1}" aria-label="${k.toUpperCase()} coordinate (0 to ${GRID - 1})"></label>`;
-  return `<button class="sea-coord" data-sea="coord" aria-expanded="${jump.open}" title="Coordinates at the centre of the view. Tap to jump to a coordinate."><i class="sc-ret" aria-hidden="true"></i><b class="sc-xy">X - · Y -</b><span class="sc-zone"></span><i class="sc-find" aria-hidden="true"></i></button>
+  return `<button class="sea-coord" data-sea="coord" aria-expanded="${jump.open}" title="Coordinates at the centre of the view. Tap to jump to a coordinate."><i class="sc-ret" aria-hidden="true"></i><b class="sc-xy">X - · Y -</b><span class="sc-zone"></span><i class="sc-find" aria-hidden="true"></i></button><button class="sea-star${markAt() ? ' on' : ''}" data-sea="star" title="${markAt() ? 'Go to your bookmark (hold the jump panel to change it)' : 'Bookmark the centre of the view'}" aria-label="Bookmark">★</button>
     ${jump.open ? `<div class="sea-jump" role="dialog" aria-label="Jump to coordinates">
       <div class="sj-row">${field('x')}${field('y')}<button class="sj-go" data-sea="go">Go</button></div>
       ${jump.err ? `<p class="sj-err" role="alert">${esc(jump.err)}</p>` : jump.note ? `<p class="sj-note" role="status">${esc(jump.note)}</p>` : `<p class="sj-note">X and Y from 0 to ${GRID - 1}. You can paste both at once, like "45, 62".</p>`}
-      <div class="sj-quick"><button data-sea="jcopy" class="sj-copy"><b>Copy coordinates</b><em>to share in chat</em></button><button data-sea="jcit"><b>${CITADEL_NAME}</b><em>(${GRID / 2}, ${GRID / 2})</em></button><button data-sea="jhome"><b>Home Dome</b><em>(${home.X}, ${home.Y})</em></button></div>
+      <div class="sj-quick"><button data-sea="jcopy" class="sj-copy"><b>Copy coordinates</b><em>to share in chat</em></button><button data-sea="jcit"><b>${CITADEL_NAME}</b><em>(${GRID / 2}, ${GRID / 2})</em></button><button data-sea="jhome"><b>Home Dome</b><em>(${home.X}, ${home.Y})</em></button>${markAt() ? `<button data-sea="jmark"><b>★ Bookmark</b><em>(${markAt()!.X}, ${markAt()!.Y})</em></button><button data-sea="jmarkset"><b>★ Move bookmark here</b><em>centre of the view</em></button>` : ''}</div>
     </div>` : ''}`;
 }
 function syncJump(vp: HTMLElement) {
@@ -1724,23 +1730,23 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     <canvas class="sea-snow" aria-hidden="true"></canvas>
     ${popMarch ? subPopHtml(s, popMarch, s.now) : ''}
     ${hintHtml()}
-    <div class="sea-mode" aria-hidden="true"><b>Trench World Map</b><span>${GRID} × ${GRID} grid · tap a pin to zoom in</span></div>
+    <div class="sea-mode" aria-hidden="true"><b>Trench Universe Map</b><span>${GRID} × ${GRID} grid · tap a pin to zoom in</span></div>
     <div class="sj-slot">${jumpHtml(toCoord(homeAt.x, homeAt.y))}</div>
     <div class="rb-slot">${radarButton()}</div>
     <i class="sea-reticle" aria-hidden="true"></i>
     <div class="rl-slot">${radarHtml()}</div>
     <div class="sea-hud top">
-      <button class="sea-radar hud-panel" data-act="radar" title="Open the Sonar Radar: Sonar Contacts, refreshed every 6 hours"><canvas width="168" height="168" aria-hidden="true"></canvas><div class="sea-charted"></div>${o.intelAlerts ? `<span class="rd-badge">${o.intelAlerts}</span>` : ''}</button>
+      <button class="sea-radar hud-panel" data-act="radar" title="Open the Sonar Radar: Sonar Contacts, refreshed every 6 hours"><canvas width="168" height="168" aria-hidden="true"></canvas><div class="sea-charted" title="Sonar Log: targets charted"></div>${o.intelAlerts ? `<span class="rd-badge">${o.intelAlerts}</span>` : ''}</button>
       <div class="sea-meter hud-panel${beam.on ? ' on' : ''}" title="Searchlight Charge: +1 every 5 minutes. Scan ${SCAN_COST}, SWEEP ${SWEEP_COST}.">
         <span class="sl-top"><span>Searchlight</span><span class="sl-num"></span></span><span class="sl-bar"><i></i></span><small class="sl-sub"></small></div>
-      <button class="sea-plus hud-panel" data-act="batteryprompt" title="Recharge the Searchlight: battery items, Crystal Refill or supply packs">
+      <button class="sea-plus hud-panel" data-act="batteryprompt" aria-label="Recharge the Searchlight" title="Recharge the Searchlight: battery items, Crystal Refill or supply packs">
         <span class="plus" aria-hidden="true">＋</span><b>Recharge</b><em></em></button>
     </div>
     <div class="sea-hud bottom">
-      <button data-sea="scan" class="hud-btn${beam.on ? ' on' : ''}" title="Scan: ${SCAN_COST} Charge lights a wide circle round the view for ${SCAN_SECONDS} seconds and lists every target in it"><span class="hb-ico beam" aria-hidden="true"></span><span>Scan</span><em>${SCAN_COST}</em></button>
-      <button data-sea="sweep" class="hud-btn" title="SWEEP: ${SWEEP_COST} Charge sends a long-range 360° ping: targets flash up and join the Nearby Radar list"><span class="hb-ico sweep" aria-hidden="true"></span><span>Sweep</span><em>${SWEEP_COST}</em></button>
+      <button data-sea="scan" class="hud-btn${beam.on ? ' on' : ''}" title="Scan: ${SCAN_COST} Charge lights a wide circle round the view for ${SCAN_SECONDS} seconds and lists every target in it"><span class="hb-ico beam" aria-hidden="true"></span><span class="hb-l">Scan</span><em>${SCAN_COST}</em></button>
+      <button data-sea="sweep" class="hud-btn" title="SWEEP: ${SWEEP_COST} Charge sends a long-range 360° ping: targets flash up and join the Nearby Radar list"><span class="hb-ico sweep" aria-hidden="true"></span><span class="hb-l">Sweep</span><em>${SWEEP_COST}</em></button>
       <button data-sea="out" class="hud-btn sq" title="Zoom out">－</button>
-      <button data-sea="home" class="hud-btn home" title="Pan back to your Home Dome"><span class="hb-ico dome" aria-hidden="true"></span><span>Home Dome</span></button>
+      <button data-sea="home" class="hud-btn home" title="Pan back to your Home Dome"><span class="hb-ico dome" aria-hidden="true"></span><span class="hb-l">Home</span></button>
       <button data-sea="in" class="hud-btn sq" title="Zoom in">＋</button>
     </div>
   </div>`;
@@ -1947,6 +1953,13 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
         try { void navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch { done(false); }
         return;
       }
+      if (act === 'star' || act === 'jmark') {
+        const m = markAt();
+        if (m) { jump.open = false; locateCoord(m.X, m.Y); pingCoord(m.X, m.Y); }
+        else { setMark(viewCoord(vp)); jump.note = 'Bookmarked'; }
+        syncJump(vp); return;
+      }
+      if (act === 'jmarkset') { setMark(viewCoord(vp)); jump.note = 'Bookmark moved'; syncJump(vp); return; }
       if (act === 'jhome') { jump.open = false; const h = tilePos(homeTile(state().world)); camTo(h.x, h.y, Math.max(cam.z, TACT_Z)); syncJump(vp); return; }
       const c = probePos(vp);
       if (act === 'home') { const h = tilePos(homeTile(state().world)); camTo(h.x, h.y, Math.max(cam.z, STRAT_Z + 0.2)); }

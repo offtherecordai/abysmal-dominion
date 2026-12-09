@@ -5,7 +5,7 @@ import { runCommand } from '../src/core/commands';
 import { deserialize, serialize } from '../src/core/save';
 import { COVENANTS } from '../src/data/covenant';
 import { CHARTER_RESERVES, CLUSTER, LURE, PIN_MAX, STRUCTURE_COST, STRUCTURE_RADIUS } from '../src/data/territory';
-import { bastionOf, clusterPct, covRank, homeCoord, inCluster, inTerritory, isOfficer, lureOf, standing, terr } from '../src/core/accord';
+import { bastionOf, clusterPct, covTier, covTitle, homeCoord, inCluster, inTerritory, isOfficer, lureOf, standing, terr } from '../src/core/accord';
 import { spotCheck } from '../src/core/territory';
 import { gatherBonus } from '../src/core/economy';
 import { landingCheck } from '../src/core/citadel';
@@ -37,16 +37,19 @@ function spotNear(s: GameState, kind: 'bastion' | 'pylon' | 'lure', from: { X: n
 }
 
 describe('Covenant territory: Abyssal Bastion and Sonar Pylons', () => {
-  it('a founder is R5 with charter reserves; a member who joined starts at R2 and earns R4 with Honor', () => {
+  it('a founder is the Warlord with charter reserves; a member who joined starts as a Recruit and earns Admiral with Honor', () => {
     const s = founded();
-    expect(covRank(s)).toBe('R5');
+    expect(covTier(s)).toBe(5);
+    expect(covTitle(s)).toBe('Warlord');
     expect(terr(s)!.reserves).toEqual({ ...CHARTER_RESERVES });
     const j = game();
     run(j, 'covjoin', COVENANTS[0].id);
-    expect(covRank(j)).toBe('R2');
+    expect(covTier(j)).toBe(1);
+    expect(covTitle(j)).toBe('Recruit');
     expect(isOfficer(j)).toBe(false);
     j.covenant.honor = 600;
-    expect(covRank(j)).toBe('R4');
+    expect(covTier(j)).toBe(4);
+    expect(covTitle(j)).toBe('Admiral');
   });
 
   it('officers raise the Bastion from the reserves; Pylons must chain to the grid', () => {
@@ -68,13 +71,13 @@ describe('Covenant territory: Abyssal Bastion and Sonar Pylons', () => {
     expect(run(s, 'tbuild', 'bastion', lonely.X, lonely.Y).ok).toBe(false);
   });
 
-  it('a member below R4 cannot build, set Accords or drop pins', () => {
+  it('a member below Admiral cannot build, set Accords or drop pins', () => {
     const j = game();
     run(j, 'covjoin', COVENANTS[0].id);
     const h = homeCoord(j);
-    expect(run(j, 'tbuild', 'pylon', h.X + 30, h.Y).reason).toMatch(/officers/);
-    expect(run(j, 'accord', 'ASH', 'allied').reason).toMatch(/officers/);
-    expect(run(j, 'pindrop', 'anchor', 100, 100, '').reason).toMatch(/officers/);
+    expect(run(j, 'tbuild', 'pylon', h.X + 30, h.Y).reason).toMatch(/Admirals and the Warlord/);
+    expect(run(j, 'accord', 'ASH', 'allied').reason).toMatch(/Admirals and the Warlord/);
+    expect(run(j, 'pindrop', 'anchor', 100, 100, '').reason).toMatch(/Admirals and the Warlord/);
   });
 
   it('a Covenant you joined already has its Bastion, two Pylons, a Cluster Anchor and standing Accords', () => {

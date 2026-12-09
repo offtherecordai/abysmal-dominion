@@ -11,6 +11,7 @@
  * Every claimed dispatch adds Radar XP; the Radar Array levels itself from Lv 1 to Lv 20, which raises
  * contact count, rarity and rewards. Generation uses the save's seeded RNG so the game server agrees.
  */
+import { badgePct } from './covorder';
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
 import { HERO_BY_ID } from '../data/heroes';
 import type { Squad } from '../data/troops';
@@ -184,7 +185,8 @@ export function intelBaseTravel(s: GameState, c: IntelContact): number {
   return t ? travelSeconds(s.world, t) : 60;
 }
 export function intelTravel(s: GameState, c: IntelContact, squad?: Partial<Squad>, heroIds: string[] = []): number {
-  return marchTravel(s, intelBaseTravel(s, c), squad, heroIds);
+  // Sonar Contacts are scouting runs: the Silent Tide badge speeds them up.
+  return Math.max(5, Math.round(marchTravel(s, intelBaseTravel(s, c), squad, heroIds) / (1 + badgePct(s, 'scout') / 100)));
 }
 
 /** Send a fleet to a contact (up to three heroes). Costs no Searchlight Charge. A Kraken sighting is a Covenant Rally instead. */

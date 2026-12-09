@@ -18,6 +18,8 @@ import type { GameState } from '../core/state';
 import { CLASS_COLOR, RARITY_COLOR, heroPortrait, nodeSvg, subSvg, surgeNodeArt } from './art';
 import { esc } from './html';
 import { chips } from './common';
+import { badgeIcon } from './charter';
+import { BADGE_BY_ID, myBadges, type BadgeStat } from '../core/covorder';
 import { watchable } from './battlestate';
 import { hangarHtml, kcFolded, killCamHtml, timelineHtml } from './killcam';
 
@@ -58,36 +60,81 @@ export const clampSquad = (s: GameState, q: Partial<Squad>): Squad => {
 /** Picked heroes that are still recruited and in port. */
 export const fleetHeroes = (s: GameState, ids: string[]) => ids.filter((id) => isRecruited(s.heroes[id]) && !A.heroBusy(s, id)).slice(0, 3);
 
+/** −/+ step for a troop row: about a twentieth of what is docked, so a few taps cover the range. */
+export const troopStep = (avail: number) => Math.max(1, Math.ceil(avail / 20));
+/**
+ * Equalize: the same number of each class (as far as each class allows), up to the fleet capacity.
+ * Water-fills, so a class that runs out passes its share on to the others.
+ */
+export function equalSquad(s: GameState, cap: number, rallyNeed = 0): Squad {
+  const out = { ironclad: 0, rifleman: 0, sapper: 0, rally: 0 } as Squad;
+  let room = Math.max(0, cap);
+  if (rallyNeed && s.troops.rally > 0) { out.rally = Math.min(rallyNeed, room); room -= out.rally; }
+  let open = TROOP_CLASSES.filter((c) => s.troops[c] - out[c] > 0);
+  while (room > 0 && open.length) {
+    const share = Math.max(1, Math.floor(room / open.length));
+    for (const c of open) { const add = Math.min(share, s.troops[c] - out[c], room); out[c] += add; room -= add; if (room <= 0) break; }
+    open = open.filter((c) => s.troops[c] - out[c] > 0);
+  }
+  return out;
+}
+/** Badge stats that matter for a dispatch: dredging runs care about haul speed, everything else about the fight. */
+const dispatchStats = (o: ComposerOpts): BadgeStat[] => (o.node && o.enemyPower == null ? ['march', 'dredge'] : o.rally ? ['march', 'attack', 'rally'] : ['march', 'attack']);
+/** Your own active badges for this dispatch. Badges are Covenant business: you only ever see your own here. */
+function badgePill(s: GameState, o: ComposerOpts): string {
+  const stats = dispatchStats(o), mine = myBadges(s).filter((b) => stats.includes(BADGE_BY_ID[b].stat));
+  if (!mine.length) return '';
+  const tip = mine.map((b) => `${BADGE_BY_ID[b].name}: +${BADGE_BY_ID[b].pct}% ${BADGE_BY_ID[b].label}`).join(' · ');
+  return `<span class="mc-badges" title="${esc(tip)}" aria-label="${esc(tip)}">${mine.map((b) => `${badgeIcon(b)}<b>+${BADGE_BY_ID[b].pct}%</b>`).join('')}</span>`;
+}
+const shortName = (name: string) => name.replace(/ ".*"/, '').split(' ').filter((w) => !/^(Lord|Lady|Captain|Dr\.?|Sir|Admiral|Commander)$/.test(w))[0] ?? name;
+
 export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): string {
   const q = clampSquad(s, ui.march), heroes = fleetHeroes(s, ui.marchHeroes);
   const cap = A.marchCapacity(s, heroes, q), n = squadSize(q);
   const roster = HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => heroPower(s.heroes[b.id]!) - heroPower(s.heroes[a.id]!));
-  const heroChips = roster.map((h) => {
-    const i = heroes.indexOf(h.id), busy = A.heroBusy(s, h.id);
-    return `<button class="mc-hero${i >= 0 ? ' on' : ''}${busy ? ' busy' : ''}" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="marchhero" data-v="${h.id}" ${busy ? 'disabled' : ''} title="${esc(h.name)}${busy ? ' · at sea' : ''}">
-      ${heroPortrait(h.id, 'mc-img')}<small class="mc-hname">${esc(h.name.replace(/ ".*"/, '').split(' ').filter((w) => !/^(Lord|Lady|Captain|Dr\.?|Sir|Admiral|Commander)$/.test(w))[0] ?? h.name)}</small>${i >= 0 ? `<i class="mc-ord">${i === 0 ? 'Lead' : i + 1}</i>` : ''}${busy ? '<i class="mc-busy">At sea</i>' : ''}</button>`;
-  }).join('') || '<span class="meta">No heroes recruited yet</span>';
-  const sliders = TROOP_CLASSES.map((c) => `<div class="mc-row" style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'mc-sub')}<span class="mc-name">${esc(TROOPS[c].short)}</span>
-      <input type="range" min="0" max="${s.troops[c]}" value="${q[c]}" data-input="march" data-v="${c}" ${s.troops[c] ? '' : 'disabled'} aria-label="${esc(TROOPS[c].name)}"><b>${fmtNum(q[c])}</b></div>`).join('');
+  // Three big slots, Lead first. Tap a filled slot to send that hero back to the bench.
+  const slots = [0, 1, 2].map((i) => {
+    const id = heroes[i], h = id ? HEROES.find((x) => x.id === id) : undefined;
+    if (!h) return `<div class="mc-slot empty${i === 0 ? ' lead' : ''}"><span>+</span><small>${i === 0 ? 'Lead' : `Hero ${i + 1}`}</small></div>`;
+    return `<button class="mc-slot${i === 0 ? ' lead' : ''}" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="marchhero" data-v="${h.id}" title="${esc(h.name)}">
+      ${heroPortrait(h.id, 'mc-simg')}<i class="mc-ord">${i === 0 ? 'Lead' : i + 1}</i><small class="mc-sname">${esc(shortName(h.name))}</small><em class="mc-x" aria-hidden="true">×</em></button>`;
+  }).join('');
+  const bench = roster.filter((h) => !heroes.includes(h.id)).map((h) => {
+    const busy = A.heroBusy(s, h.id);
+    return `<button class="mc-hero${busy ? ' busy' : ''}" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="marchhero" data-v="${h.id}" ${busy || heroes.length >= 3 ? 'disabled' : ''} title="${esc(h.name)}${busy ? ' · at sea' : ''}">
+      ${heroPortrait(h.id, 'mc-img')}<small class="mc-hname">${esc(shortName(h.name))}</small>${busy ? '<i class="mc-busy">At sea</i>' : ''}</button>`;
+  }).join('');
+  const rows = TROOP_CLASSES.map((c) => {
+    const avail = s.troops[c], st = troopStep(avail), off = avail ? '' : ' disabled';
+    return `<div class="mc-row" style="--sc:${CLASS_COLOR[c]}">${subSvg(c, 'mc-sub')}
+      <div class="mc-rmid"><div class="mc-rtop"><span class="mc-name">${esc(TROOPS[c].short)}</span><span class="mc-cnt"><b>${fmtNum(q[c])}</b>/${fmtNum(avail)}</span></div>
+        <input type="range" min="0" max="${avail}" value="${q[c]}" data-input="march" data-v="${c}"${off} aria-label="${esc(TROOPS[c].name)}"></div>
+      <button class="mc-step" data-act="marchstep" data-v="${c}" data-p="-${st}" aria-label="Fewer ${esc(TROOPS[c].name)}"${q[c] > 0 ? '' : ' disabled'}>−</button>
+      <button class="mc-step" data-act="marchstep" data-v="${c}" data-p="${st}" aria-label="More ${esc(TROOPS[c].name)}"${q[c] < avail ? '' : ' disabled'}>+</button></div>`;
+  }).join('');
   const travel = o.travel != null ? E.marchTravel(s, o.travel, q, heroes) : null;
   const over = n > cap, noRally = o.rally && q.rally < 1;
   const chargeShort = (o.charge ?? 0) > s.charge;
-  const reason = o.reason ?? (n <= 0 ? 'Add some subs to the fleet' : over ? `Over capacity: ${n}/${cap}` : noRally ? 'A Kraken rally needs at least 1 Goliath' : chargeShort ? `Needs ${o.charge} Searchlight Charge` : '');
+  const reason = o.reason ?? (n <= 0 ? 'Add some subs' : over ? `Over capacity: ${n}/${cap}` : noRally ? 'Needs at least 1 Goliath' : chargeShort ? `Needs ⚡${o.charge} Searchlight` : '');
   let gather = '';
   if (o.node) {
     const plan = A.gatherPlan(s, o.node.id, q, heroes);
     if (plan) gather = `<span><small>Haul</small><b>${fmtNum(plan.amount)} ${RESOURCES[NODE_RES[o.node.kind]].short}</b></span><span><small>Dredging</small><b>${fmtTime(plan.seconds)}</b></span>`;
   }
-  const fc = o.enemyPower != null && n > 0 ? forecast(A.fleetPower(s, q, heroes), o.enemyPower) : null;
+  const power = A.fleetPower(s, q, heroes);
+  const fc = o.enemyPower != null && n > 0 ? forecast(power, o.enemyPower) : null;
+  const rally = o.rally ? 'rally' : '';
   return `<div class="mc">
-    <div class="mc-heroes"><span class="mc-lbl">Heroes <small>${heroes.length}/3 · the Lead gives full bonuses, the other two give half</small></span><div class="mc-hlist">${heroChips}</div></div>
-    <div class="mc-subs">${sliders}</div>
-    <div class="mc-sum"><span><small>Fleet</small><b class="${over ? 'bad' : ''}">${fmtNum(n)}/${fmtNum(cap)}</b></span><span><small>Power</small><b>${fmtNum(A.fleetPower(s, q, heroes))}</b></span>
-      ${o.node ? gather : `<span><small>Cargo</small><b>${fmtNum(squadCargo(q))}</b></span>`}${travel != null ? `<span><small>Travel</small><b>${fmtTime(travel)}</b></span>` : ''}
+    <div class="mc-slots">${slots}</div>
+    ${bench ? `<div class="mc-hlist">${bench}</div>` : roster.length ? '' : '<span class="meta">No heroes recruited yet</span>'}
+    <div class="mc-presets"><button class="btn sm ghost" data-act="marchclear">Clear</button><button class="btn sm ghost" data-act="marchauto" data-v="${rally}">Auto-Fill</button><button class="btn sm ghost" data-act="marchequal" data-v="${rally}">Equalize</button></div>
+    <div class="mc-subs">${rows}</div>
+    <div class="mc-sum"><span><small>Fleet</small><b class="${over ? 'bad' : ''}">${fmtNum(n)}/${fmtNum(cap)}</b></span><span><small>Power</small><b>${fmtNum(power)}</b></span>
+      ${o.node ? gather : `<span><small>Cargo</small><b>${fmtNum(squadCargo(q))}</b></span>`}
       ${o.charge ? `<span><small>Charge</small><b class="${chargeShort ? 'bad' : ''}">⚡${o.charge}</b></span>` : ''}</div>
-    <div class="mc-acts"><button class="btn sm ghost" data-act="marchauto" data-v="${o.rally ? 'rally' : ''}">Auto-fill</button>
-      <button class="btn mc-go" data-act="${o.act}" data-v="${esc(o.target)}" ${reason ? 'disabled' : ''}>${esc(o.label ?? 'Launch')}</button></div>
     ${fc ? `<div class="mc-fc ${fc.cls}"><small>Forecast</small><span>${fc.text}</span></div>` : ''}
+    <div class="mc-acts"><button class="btn mc-go" data-act="${o.act}" data-v="${esc(o.target)}" ${reason ? 'disabled' : ''}><b>${esc(o.label ?? 'Launch')}</b>${travel != null ? `<small>⏱ ${fmtTime(travel)}</small>` : ''}</button>${badgePill(s, o)}</div>
     ${reason ? `<div class="reason">${esc(reason)}</div>` : ''}</div>`;
 }
 
@@ -113,24 +160,24 @@ export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
     action = `<div class="nd-run s-you"><div class="row"><span class="nd-owner"><i class="nd-dot"></i>${tag(s.covenant?.id ? s.covenant.tag : '')}${esc(s.commander)} · ${phase}</span><span data-until="${until}">${fmtTime((until - s.now) / 1000)}</span></div>
       <div class="fl-bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div><small>${cargo} · ${fmtNum(squadSize(m.squad))} submarines</small>
       ${A.canRecall(s, m) ? `<button class="btn nd-recall" data-act="recall" data-v="${esc(m.id)}">Recall Sub</button>` : ''}
-      <p class="meta">One squad per Strata Pocket: this one is yours${anchored ? '' : ' while your squad holds the course'}.</p></div>`;
+</div>`;
   } else if (occ?.side === 'ally') {
     action = `<div class="nd-run s-ally"><div class="row"><span class="nd-owner"><i class="nd-dot"></i>${tag(occ.tag)}${esc(occ.name)}</span><span>⚔ ${fmtNum(occ.power)}</span></div>
       <small>${liveCargo(occ.from, occ.rate / 1000, Math.min(n.amount, Math.floor(squadCargo(occ.squad))), s.now)}</small>
       <button class="btn nd-blocked" disabled>Occupied by Covenant ally</button>
-      <p class="meta">A member of your Covenant is dredging here. It frees up when they lift anchor <b data-until="${occ.until}">${fmtTime((occ.until - s.now) / 1000)}</b>.</p></div>`;
+      <div class="nd-note">Frees up in <b data-until="${occ.until}">${fmtTime((occ.until - s.now) / 1000)}</b></div></div>`;
   } else if (occ) {
     action = `<div class="nd-run s-rival"><div class="row"><span class="nd-owner"><i class="nd-dot"></i>${tag(occ.tag)}${esc(occ.name)} · Rival occupant</span><span>⚔ ${fmtNum(occ.power)}</span></div>
       <small>${liveCargo(occ.from, occ.rate / 1000, Math.min(n.amount, Math.floor(squadCargo(occ.squad))), s.now)}</small>
-      <p class="meta">Contest the pocket: your squad fights theirs when it arrives. Win and they retreat with their cargo while you take over; lose and your squad sails home empty.</p></div>
+      <div class="nd-note">Win the fight on arrival to take the pocket.</div></div>
       ${n.amount > 0 ? marchComposer(s, ui, { act: 'gather', target: n.id, travel: nodeTravel(s, n), label: 'Contest / Attack', node: n, enemyPower: occ.power }) : ''}`;
   } else if (n.amount > 0) {
     action = marchComposer(s, ui, { act: 'gather', target: n.id, travel: nodeTravel(s, n), label: 'Dredge', node: n });
   }
   return `<div class="nd k-${n.kind}">
-    <div class="nd-head"><span class="nd-art">${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}</span><div class="grow"><h3>${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)}${surge ? ` · +${SURGE_NODE.yieldPct}% yield` : ''} · ${fmtNum(Math.round(rate * 3600))}/hr</div></div></div>
+    <div class="nd-head"><span class="nd-art">${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}</span><div class="grow"><h3>${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)}${surge ? ` · +${SURGE_NODE.yieldPct}% yield` : ''} · ${fmtNum(Math.round(rate * 3600))}/hr · Free</div></div></div>
     <div class="nd-fill"><div class="row"><span>${n.amount > 0 ? 'Reserves' : `Refills in <b data-until="${n.respawnAt}">${fmtTime((n.respawnAt - s.now) / 1000)}</b>`}</span><b>${fmtNum(n.amount)} / ${fmtNum(n.max)}</b></div><div class="fl-bar"><div style="width:${pct}%"></div></div></div>
-    <p class="meta">No Searchlight Charge. Divers carry the most cargo; Deep Harvest doctrine, Dredge Hydraulics and hero dredging skills speed it up.${n.kind === 'ore' && n.level >= 4 ? ' Lv 4+ Ore Strata Pockets also yield Abyssal Alloy.' : ''}</p>
+    ${n.kind === 'ore' && n.level >= 4 ? '<div class="nd-note">+ Abyssal Alloy</div>' : ''}
     ${action}</div>`;
 }
 

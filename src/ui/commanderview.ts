@@ -16,10 +16,14 @@ import { subTabs } from './compact';
 import { esc, sprite } from './html';
 import { settingsBody } from './modals';
 import { frameCards, nameFields, nameplateHtml, ownerButton, profileChips, skinCards } from './profile';
-import { rigBay } from './rig';
+import { newRigUi, rigBay, rigPanel } from './rig';
+import { avatarHtml } from './avatar';
+import { ownAvatar } from '../core/avatar';
+import { badgeRow } from './charter';
+import { myBadges } from '../core/covorder';
 import type { UiState } from './types';
 
-export type CmdTab = 'skins' | 'fleet' | 'boards' | 'settings';
+export type CmdTab = 'rig' | 'skins' | 'fleet' | 'boards' | 'settings';
 
 function fleetTab(s: GameState): string {
   const out = s.marches.filter((m) => m.returnAt > s.now).length;
@@ -35,15 +39,16 @@ export function commanderView(s: GameState, ui: UiState, boards: () => string, c
   const mine = ui.net?.covenants?.mine;
   const cov = mine ? `[${mine.tag}] ${mine.name}` : !ui.net && C.inCovenant(s) ? `[${s.covenant.tag}] ${s.covenant.name}` : '—';
   const hp = tilePos(homeTile(s.world)), hc = toCoord(hp.x, hp.y), chips = profileChips(s);
-  const top = `<section class="cm-top">${rigBay(s, { sel: null, act: 'cmdrig', fig: 'profcrest' })}
-      <div class="cm-mid"><b class="cm-name">${esc(s.commander)}</b>${nameplateHtml(s, 'pf-plate')}<small>(${hc.X}, ${hc.Y}) ${esc(placeName(hp.x, hp.y))}</small></div></section>
+  // The Rig tab shows the full Pressure Rig, so the bay is not drawn twice.
+  const top = `<section class="cm-top${tab === 'rig' ? ' no-bay' : ''}">${tab === 'rig' ? '' : rigBay(s, { sel: null, act: 'cmdrig', fig: 'profcrest' })}
+      <div class="cm-mid"><button class="cm-ava" data-act="avatarpick" aria-label="Change avatar">${avatarHtml(ownAvatar(s), s.commander, 'ava-l')}<em>✎</em></button><b class="cm-name">${esc(s.commander)}</b>${badgeRow(myBadges(s))}${nameplateHtml(s, 'pf-plate')}<small>(${hc.X}, ${hc.Y}) ${esc(placeName(hp.x, hp.y))}</small></div></section>
     <div class="cm-stats"><span><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span><button data-act="tab" data-v="covenant"><small>Covenant</small><b>${esc(cov)}</b></button></div>
     ${chips ? `<div class="pf-chips">${chips}</div>` : ''}${ownerButton(s)}`;
-  const body = tab === 'fleet' ? fleetTab(s) : tab === 'boards' ? boards()
+  const body = tab === 'rig' ? rigPanel(s, ui.xp?.ops.rig ?? newRigUi()) : tab === 'fleet' ? fleetTab(s) : tab === 'boards' ? boards()
     : tab === 'settings' ? `<h3 class="sect">Names</h3>${nameFields(s, ui)}${settingsBody(s, ui, canInstall, true)}`
     : `<h3 class="sect">Dome skins</h3><div class="pf-grid">${skinCards(s)}</div><h3 class="sect">Nameplate frames</h3><div class="pf-grid">${frameCards(s)}</div>
        <p class="meta">Wearing <b>${esc(equippedSkin(s).name)}</b> on <b>${esc(domeName(s))}</b> with the <b>${esc(equippedBadge(s).name)}</b> frame.</p>`;
   return `<div class="pane cpane commander"><header class="pane-head cp-head"><button class="ph-back" data-act="tab" data-v="base" title="Back to your Dominion" aria-label="Back">«</button><div class="ph-t"><h2>Commander</h2></div></header>
     <div class="pane-body cp-body" data-keep="pane">${top}<div class="cm-body">${body}</div></div>
-    ${subTabs('cmdtab', tab, [['skins', 'Skins'], ['fleet', 'Fleet'], ['boards', 'Leaderboards'], ['settings', 'Settings']])}</div>`;
+    ${subTabs('cmdtab', tab, [['rig', 'Rig'], ['skins', 'Skins'], ['fleet', 'Fleet'], ['boards', 'Leaderboards'], ['settings', 'Settings']])}</div>`;
 }

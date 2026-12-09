@@ -5,6 +5,7 @@
  * Individual and Covenant boards, pay out by mail: Apex BioTags, Abyssal Pearls and the Directive Vanguard
  * Portrait Frame. Online the boards are real (server/src/directive.ts); offline a field of rival commanders scores.
  */
+import { teamCredit } from '../covenant';
 import { HEROES } from '../../data/heroes';
 import type { Grant } from '../../monetization/catalog';
 import { DAY, dayIndex, type GameState } from '../state';
@@ -91,7 +92,7 @@ export function claimPod(s: GameState, tier: number): { ok: true; grants: Grant[
   if (!Number.isInteger(tier) || tier < 0 || tier > 2) return { ok: false, reason: 'Unknown pod' };
   if (d.pods.includes(tier)) return { ok: false, reason: 'Already claimed' };
   if (d.today < PODS[ph][tier]) return { ok: false, reason: `Needs ${PODS[ph][tier]} Directive Points today` };
-  d.pods.push(tier);
+  d.pods.push(tier); teamCredit(s, 'directive', 1);
   return { ok: true, grants: podReward(ph, tier) };
 }
 

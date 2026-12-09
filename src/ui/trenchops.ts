@@ -10,11 +10,10 @@ import type { DirectiveUi } from './directive';
 import type { VaultUi } from './vault';
 import * as Vt from '../core/systems/pressureVault';
 import * as Dr from '../core/systems/trenchDirective';
-import * as Rg from '../core/systems/pressureRig';
 import * as Pb from '../core/systems/benthicProbes';
 import * as Fr from '../core/ops/freighterEscort';
 import { HERO_BY_ID } from '../data/heroes';
-import { chapterName, chapterOf, stageDef } from '../data/sublevel';
+import { MILESTONE_EVERY, chapterName, chapterOf, depthMeters, pressureAtm, stageDef } from '../data/sublevel';
 import * as X from '../core/sublevel';
 import * as Ar from '../core/ops/crucible';
 import * as Dv from '../core/ops/rogueliteDive';
@@ -77,23 +76,36 @@ export function hubScreen(s: GameState, back: string): string {
   const locked = (cls: string, art: string, title: string, n: number) =>
     `<button class="to-card ${cls} to-locked" data-act="tip" data-v="${title} opens in Chapter ${n}."><span class="to-art" style="background-image:url('${sprite(art)}')"></span>
       <span class="to-txt"><b>${title}</b><small>Opens in Chapter ${n}</small></span><em class="to-lock" aria-hidden="true">🔒</em></button>`;
-  const at = (n: number, open: () => string, shut: () => string) => (ch >= n ? open() : shut());
   const cit = w.active && c.live ? `Battle under way · ${fmtTime((Math.min(w.endAt, c.live.endAt) - s.now) / 1000)} left` : `${w.phase === 'muster' ? 'Muster' : 'Next battle'} in ${fmtTime((w.startAt - s.now) / 1000)}`;
-  return `<section class="ex-screen to-screen">
+  // Depths is a descent: one layer per mode, each deeper and under more pressure than the last, opening as you go.
+  const layers: { m: number; name: string; hazard: string; open: number; html: () => string; shut: () => string }[] = [
+    { m: 200, name: 'Sunlit Shelf', hazard: 'Pirate raiders', open: 1, html: () => freighterCard(s), shut: () => '' },
+    { m: 800, name: 'Twilight Reach', hazard: 'Maw swarms', open: 1, html: () => card('road', `k-road${!s.tutorial.done && TUTORIAL[s.tutorial.step]?.target === 'exp-fight' ? ' tut-target' : ''}`, 'boss_maw_cluster', 'Sub-Level Push', `Next ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))}`, sal.full ? 'Pod full' : sal.minutes >= 60 ? 'Salvage' : ''), shut: () => '' },
+    { m: 1500, name: 'Sonar Trench', hazard: 'Crushing silt', open: OPENS.sonar, html: () => card('sonar', 'k-sonar', 'boss_carrion_crab', 'Sonar Salvage', `Depth ${so.depth} · ${so.charges} charge${so.charges === 1 ? '' : 's'} · ${so.claws} Deep-Claw${so.claws === 1 ? '' : 's'}`, so.charges ? `${so.charges}` : ''), shut: () => locked('k-sonar', 'boss_carrion_crab', 'Sonar Salvage', OPENS.sonar) },
+    { m: 2400, name: 'Crucible Rift', hazard: 'Rival champions', open: OPENS.crucible, html: () => card('crucible', 'k-crucible', 'guardian_colossus', 'Abyssal Crucible', `${tier.name} · ${fmtNum(s.crucible.rating)} rating · ${left} challenge${left === 1 ? '' : 's'} left`, left ? `${left}` : ''), shut: () => locked('k-crucible', 'guardian_colossus', 'Abyssal Crucible', OPENS.crucible) },
+    { m: 3800, name: 'Midnight Core', hazard: 'Collapsing floors', open: OPENS.dive, html: () => card('dive', 'k-dive', 'beast_angler', 'Deep-Core Dive', run ? (run.done ? 'Dive complete · resets in ' : `Floor ${run.floor} of ${Dv.FLOORS} · resets in `) + fmtTime((cycleEnd - s.now) / 1000) : `Three floors, twelve nodes each · resets in ${fmtTime((cycleEnd - s.now) / 1000)}`, run && !run.done ? 'Live' : !run ? 'New' : ''), shut: () => locked('k-dive', 'beast_angler', 'Deep-Core Dive', OPENS.dive) },
+    { m: 6000, name: 'Leviathan Deep', hazard: 'Leviathans', open: OPENS.trial, html: () => card('trial', 'k-trial', boss.sprite, 'Leviathan Trial', `${esc(boss.name)} · best ${fmtNum(tr.best)}`, Tr.TRIAL_ATTEMPTS - tr.attempts ? `${Tr.TRIAL_ATTEMPTS - tr.attempts}` : ''), shut: () => locked('k-trial', boss.sprite, 'Leviathan Trial', OPENS.trial) },
+    { m: 10900, name: 'Hadal Citadel', hazard: 'Covenant war', open: OPENS.citadel, html: () => card('', 'k-citadel', 'guardian_colossus', 'The Sunken Citadel', cit, w.active && c.live ? 'Live' : '', 'gocitadel'), shut: () => locked('k-citadel', 'guardian_colossus', 'The Sunken Citadel', OPENS.citadel) },
+  ];
+  const reached = layers.filter((l) => ch >= l.open).length;
+  const deepest = depthMeters(Math.max(1, e.stage));
+  const nextMs = (Math.floor(e.stage / MILESTONE_EVERY) + 1) * MILESTONE_EVERY;
+  const haz = '<svg class="dp-hz" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18v.5"/></svg>';
+  const descent = layers.map((l, i) => {
+    const open = ch >= l.open;
+    return `<li class="dp-layer${open ? ' open' : ' locked'}${deepest >= l.m ? ' passed' : ''}" style="--dl:${i / (layers.length - 1)}">
+      <div class="dp-mark"><b>${fmtNum(l.m)} m</b><small>${fmtNum(pressureAtm(l.m))} ATM</small></div>
+      <div class="dp-main"><div class="dp-lh"><b>${l.name}</b><span class="dp-haz">${haz}${l.hazard}</span></div>${open ? l.html() : l.shut()}</div></li>`;
+  }).join('');
+  const gauge = `<div class="dp-gauge"><div class="dp-g1"><small>DEEPEST DIVE</small><b>${fmtNum(deepest)} m</b><span>${fmtNum(pressureAtm(deepest))} ATM</span></div>
+    <div class="dp-g2"><small>LAYERS</small><b>${reached}/${layers.length}</b><span class="dp-bar"><i style="width:${(reached / layers.length) * 100}%"></i></span></div>
+    <div class="dp-g3"><small>NEXT MILESTONE</small><b>${stageDef(nextMs).label}</b><span>${fmtNum(depthMeters(nextMs))} m</span></div></div>`;
+  return `<section class="ex-screen to-screen dp-screen">
     ${head('Depths', '', 'tab', back)}
-    <div class="ex-body to-grid">${[
-      card('road', `k-road${!s.tutorial.done && TUTORIAL[s.tutorial.step]?.target === 'exp-fight' ? ' tut-target' : ''}`, 'boss_maw_cluster', 'Sub-Level Push', `Next ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))}`, sal.full ? 'Pod full' : sal.minutes >= 60 ? 'Salvage' : ''),
-      at(OPENS.crucible, () => card('crucible', 'k-crucible', 'guardian_colossus', 'Abyssal Crucible', `${tier.name} · ${fmtNum(s.crucible.rating)} rating · ${left} challenge${left === 1 ? '' : 's'} left`, left ? `${left}` : ''), () => locked('k-crucible', 'guardian_colossus', 'Abyssal Crucible', OPENS.crucible)),
-      at(OPENS.dive, () => card('dive', 'k-dive', 'beast_angler', 'Deep-Core Dive', run ? (run.done ? 'Dive complete · resets in ' : `Floor ${run.floor} of ${Dv.FLOORS} · resets in `) + fmtTime((cycleEnd - s.now) / 1000) : `Three floors, twelve nodes each · resets in ${fmtTime((cycleEnd - s.now) / 1000)}`, run && !run.done ? 'Live' : !run ? 'New' : ''), () => locked('k-dive', 'beast_angler', 'Deep-Core Dive', OPENS.dive)),
-      at(OPENS.sonar, () => card('sonar', 'k-sonar', 'boss_carrion_crab', 'Sonar Salvage', `Depth ${so.depth} · ${so.charges} charge${so.charges === 1 ? '' : 's'} · ${so.claws} Deep-Claw${so.claws === 1 ? '' : 's'}`, so.charges ? `${so.charges}` : ''), () => locked('k-sonar', 'boss_carrion_crab', 'Sonar Salvage', OPENS.sonar)),
-      at(OPENS.trial, () => card('trial', 'k-trial', boss.sprite, 'Leviathan Trial', `${esc(boss.name)} · best ${fmtNum(tr.best)}`, Tr.TRIAL_ATTEMPTS - tr.attempts ? `${Tr.TRIAL_ATTEMPTS - tr.attempts}` : ''), () => locked('k-trial', boss.sprite, 'Leviathan Trial', OPENS.trial)),
-      freighterCard(s),
-      at(OPENS.citadel, () => card('', 'k-citadel', 'guardian_colossus', 'The Sunken Citadel', cit, w.active && c.live ? 'Live' : '', 'gocitadel'), () => locked('k-citadel', 'guardian_colossus', 'The Sunken Citadel', OPENS.citadel)),
-    ].sort((a, b) => Number(a.includes('to-locked')) - Number(b.includes('to-locked'))).join('')}
-    </div>
+    <div class="ex-body dp-body">${gauge}<ol class="dp-descent">${descent}</ol>
     <h3 class="to-sect">Command Programs</h3>
-    ${ch >= OPENS.programs ? `<div class="ex-body to-grid to-programs">${programCards(s)}</div>` : `<p class="meta to-foot">Symbionts, the Pressure Rig, the Trench Directive and the Observation Vault open in Chapter ${OPENS.programs}.</p>`}
-    <p class="meta to-foot">Daily counters reset at 00:00 UTC · ${untilUtcMidnight(s.now)}</p></section>`;
+    ${ch >= OPENS.programs ? `<div class="to-grid to-programs">${programCards(s)}</div>` : `<p class="meta to-foot">Symbionts, the Trench Directive and the Observation Vault open in Chapter ${OPENS.programs}.</p>`}
+    <p class="meta to-foot">Daily counters reset at 00:00 UTC · ${untilUtcMidnight(s.now)}</p></div></section>`;
 }
 
 /** The long-term Command Programs (core/systems/): one card each. */
@@ -103,7 +115,6 @@ function programCards(s: GameState): string {
       <span class="to-txt"><b>${title}</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}</button>`;
   return [
     prog('symbiont', '<svg viewBox="0 0 24 24"><path d="M3 14c3-5 6 1 9-2s5-6 8-3c1.5 1.5 1 3-1 3"/><circle cx="19" cy="9" r=".8"/><path d="M7 13l1.5-2 1 1.5 1.5-2"/></svg>', 'Symbionts &amp; Probes', symLine(s), Pb.pulseOn(s) ? 'Pulse' : ''),
-    prog('rig', '<svg viewBox="0 0 24 24"><path d="M12 2c3 0 4.5 2 4.5 4.5S15 10 12 10 7.5 9 7.5 6.5 9 2 12 2z"/><path d="M6 21l1-8 5-2 5 2 1 8"/><path d="M9.5 6h5"/></svg>', 'Pressure Rig', rigLine(s), Rg.resonance(s).three ? 'Resonance' : ''),
     prog('directive', '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><path d="M8 4l2-2 2 2"/></svg>', 'Trench Directive', dirLine(s), dirBadge(s)),
     prog('vault', '<svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V11a7 7 0 0 1 14 0v9"/><path d="M9 20v-4h6v4"/><circle cx="12" cy="10" r="1.6"/></svg>', 'Observation Vault', vaultLine(s)),
   ].join('');
@@ -120,10 +131,6 @@ function dirBadge(s: GameState): string {
   const ph = Dr.phaseOf(dayIndex(s.now)), d = Dr.directive(s);
   const ready = Dr.PODS[ph].filter((n, t) => d.today >= n && !d.pods.includes(t)).length;
   return ready ? `${ready}` : '';
-}
-function rigLine(s: GameState): string {
-  const r = Rg.rig(s), made = Object.values(r.pieces).filter((p) => p.mark).length;
-  return made ? `${made}/6 pieces · best ${Rg.MARKS[Math.max(...Object.values(r.pieces).map((p) => p.mark)) - 1].split(' ').slice(0, 2).join(' ')}` : 'Six exosuit pieces for every crew';
 }
 function symLine(s: GameState): string {
   const p = Pb.probes(s), n = Object.keys(p.owned).length;

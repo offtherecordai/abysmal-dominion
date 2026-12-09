@@ -1,4 +1,5 @@
 /** Every pop-up: picks the body for the open modal and wraps it in the shared frame. */
+import { avatarModal, avatarQueueModal, cropModal } from './avatarpick';
 import { resupplyModal } from './catchup';
 import { sfxOn } from '../platform/sfx';
 import { hapticsOn, hapticsSupported } from '../platform/haptics';
@@ -111,6 +112,9 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'sheet') { const k = m.key; body = lazyHtml('screens', (M) => M.sheetModal(s, ui, k)); }
   else if (m.kind === 'breach') body = breachModal(s);
   else if (m.kind === 'breachnotice') body = breachNoticeModal(s);
+  else if (m.kind === 'avatar') body = avatarModal(s, !!ui.net);
+  else if (m.kind === 'avatarcrop') body = cropModal();
+  else if (m.kind === 'avatarqueue') body = avatarQueueModal(m.list);
   else if (m.kind === 'enforcer') body = enforcerModal(s, ui.net?.userId ?? null);
   else if (m.kind === 'metrics') body = metricsModal(m.report, m.error);
   else if (m.kind === 'enforcerkey') body = enforcerKeyModal(ui);

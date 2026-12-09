@@ -1,3 +1,4 @@
+import { badgePct } from './covorder';
 import { classMods } from './systems/bonuses';
 import { hullGate } from './drydock';
 import type { SubClass } from '../data/submarines';
@@ -280,12 +281,13 @@ const heroList = (h: HeroArg): string[] => (Array.isArray(h) ? h : [h]).filter((
 /** Enforcer Overdrive (owner tools): every sub and hero fights at this many percent over normal. */
 export const OVERDRIVE_PCT = 400;
 export const overdriveOn = (s: GameState) => !!s.isDeveloperOwner && !!s.enforcer?.overdrive;
-export function armyMods(s: GameState, heroIds: HeroArg): ArmyModifiers {
+/** `rally`: the fleet fights in a Covenant rally, where the Abyssal Vanguard badge adds its damage. */
+export function armyMods(s: GameState, heroIds: HeroArg, o: { rally?: boolean } = {}): ArmyModifiers {
   const od = overdriveOn(s) ? OVERDRIVE_PCT : 0;
   return {
     tier: troopTier(s).tier,
-    attackPct: researchBonus(s, 'troopAttack') + prestigePerks(s).troopAttackPct + covenantBonus(s, 'torpedo') + reignPct(s, 'attack') + od,
-    defensePct: researchBonus(s, 'troopDefense') + od,
+    attackPct: researchBonus(s, 'troopAttack') + prestigePerks(s).troopAttackPct + covenantBonus(s, 'torpedo') + reignPct(s, 'attack') + od + badgePct(s, 'attack') + (o.rally ? badgePct(s, 'rally') : 0),
+    defensePct: researchBonus(s, 'troopDefense') + od + badgePct(s, 'defense'),
     hpPct: researchBonus(s, 'troopHp') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull') + reignPct(s, 'hp') + od,
     heroes: heroList(heroIds).map((id) => s.heroes[id]),
     classPct: classMods(s),

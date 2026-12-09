@@ -1,7 +1,7 @@
 /**
  * Covenant territory on the Trench Map.
  *
- * - **Abyssal Bastion**: the Covenant's anchor, raised by an officer (R4/R5) from the Covenant Alloy & Isotope Reserves.
+ * - **Abyssal Bastion**: the Covenant's anchor, raised by an officer (tier 4 or the Warlord) from the Covenant Alloy & Isotope Reserves.
  *   It projects the first Territory Perimeter.
  * - **Sonar Pylons**: each one stands within reach of the Bastion or another Pylon and widens the lit grid. A member whose
  *   Home Dome stands inside the grid forms a **Dome Cluster**: +15% dredging speed, +20% Guard Fleet speed, +10% Home Dome
@@ -24,11 +24,11 @@ import {
   type Accord, type PinKind, type StructureKind,
 } from '../data/territory';
 import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops';
-import { ALLIED_BLOCK, OFFICERS_ONLY, bastionOf, homeCoord, isOfficer, knownCovenants, lureOf, ownerTag, standing, terr } from './accord';
+import { ALLIED_BLOCK, officersOnly, bastionOf, homeCoord, isOfficer, knownCovenants, lureOf, ownerTag, standing, terr } from './accord';
 import { checkFleet, fleetPower, marchCapacity, takeFleet, type ActionResult } from './actions';
 import { landingCheck } from './citadel';
 import { canAttackTile, tileById, travelSeconds } from './world';
-import { covMembers, inCovenant, rallyJoiners } from './covenant';
+import { covMembers, inCovenant, isMember, rallyJoiners, teamCredit } from './covenant';
 import { addWounded, marchTravel } from './economy';
 import { applyGrants } from './grants';
 import { CENTER, GRID, fromCoord, hash01, toCoord } from './mapgeo';
@@ -56,7 +56,7 @@ export function syncTerritory(s: GameState): TerritoryState | null {
 /** A Covenant you joined arrives with its leadership's work on the seabed; one you founded with its charter reserves. */
 function seedTerritory(s: GameState, t: TerritoryState) {
   if (s.covenant.founded) { t.reserves = { ...CHARTER_RESERVES }; return; }
-  const key = s.covenant.id!, leader = covMembers(s, 1000).find((m) => m.role === 'R5')?.name ?? 'Covenant leadership';
+  const key = s.covenant.id!, leader = covMembers(s, 1000).find((m) => m.tier === 5)?.name ?? 'Covenant leadership';
   t.reserves = { orichalcum: 4000, isotope: 1000 };
   // The Bastion: a short sail from your dome, toward the Citadel, on clear seabed.
   const h = homeCoord(s), c = toCoord(CENTER, CENTER);
@@ -142,7 +142,7 @@ export function spotCheck(s: GameState, kind: StructureKind, X: number, Y: numbe
 export function buildStructure(s: GameState, kind: StructureKind, X: number, Y: number): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(OFFICERS_ONLY);
+  if (!isOfficer(s)) return fail(officersOnly(s));
   const chk = spotCheck(s, kind, X, Y, t);
   if (!chk.ok) return chk;
   const c = STRUCTURE_COST[kind];
@@ -156,7 +156,7 @@ export function buildStructure(s: GameState, kind: StructureKind, X: number, Y: 
 export function dismantle(s: GameState, id: string): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(OFFICERS_ONLY);
+  if (!isOfficer(s)) return fail(officersOnly(s));
   const st = t.structures.find((x) => x.id === id);
   if (!st) return fail('That structure is gone');
   if (st.kind === 'bastion' && t.structures.length > 1) return fail('Dismantle the Pylons and the Lure first');
@@ -199,7 +199,7 @@ export function contribute(s: GameState, packetId: string): ActionResult {
   s.resources[p.res] -= p.amount; t.reserves[p.res] += p.amount;
   if (t.contrib.day !== day(s)) t.contrib = { day: day(s), count: 0 };
   t.contrib.count++;
-  s.covenant.honor += p.honor;
+  s.covenant.honor += p.honor; teamCredit(s, 'honor', p.honor);
   return OK;
 }
 
@@ -207,7 +207,7 @@ export function contribute(s: GameState, packetId: string): ActionResult {
 export function setAccord(s: GameState, tag: string, accord: Accord): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(OFFICERS_ONLY);
+  if (!isOfficer(s)) return fail(officersOnly(s));
   if (!ACCORDS.includes(accord)) return fail('Unknown accord');
   const c = knownCovenants(s).find((x) => x.tag === tag);
   if (!c) return fail('Unknown Covenant');
@@ -220,7 +220,7 @@ export function setAccord(s: GameState, tag: string, accord: Accord): ActionResu
 export function dropPin(s: GameState, kind: PinKind, X: number, Y: number, label: string): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(OFFICERS_ONLY);
+  if (!isOfficer(s)) return fail(officersOnly(s));
   if (!PIN_KINDS.includes(kind)) return fail('Unknown pin');
   if (!Number.isInteger(X) || !Number.isInteger(Y) || X < 0 || Y < 0 || X >= GRID || Y >= GRID) return fail(`Coordinates run from 0 to ${GRID - 1}`);
   if (t.pins.length >= PIN_MAX) return fail(`At most ${PIN_MAX} Tactical Pins: remove one first`);
@@ -232,7 +232,7 @@ export function dropPin(s: GameState, kind: PinKind, X: number, Y: number, label
 export function clearPin(s: GameState, id: string): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(OFFICERS_ONLY);
+  if (!isOfficer(s)) return fail(officersOnly(s));
   if (!t.pins.some((p) => p.id === id)) return fail('That pin is gone');
   t.pins = t.pins.filter((p) => p.id !== id);
   return OK;
@@ -254,14 +254,14 @@ export function feedLure(s: GameState, n: number): ActionResult {
   t.lure.charge = Math.min(100, t.lure.charge + want * LURE.perCore);
   if (t.lure.fed.day !== day(s)) t.lure.fed = { day: day(s), count: 0 };
   t.lure.fed.count += want;
-  s.covenant.honor += want;
+  s.covenant.honor += want; teamCredit(s, 'honor', want);
   return OK;
 }
 /** Leadership calls the Hunt at full charge: the Trench Behemoth surfaces at the Lure for 30 minutes. */
 export function startHunt(s: GameState): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(OFFICERS_ONLY);
+  if (!isOfficer(s)) return fail(officersOnly(s));
   if (!lureOf(s)) return fail('Your Covenant has no Leviathan Lure yet');
   if (t.lure.hunt && !t.lure.hunt.over) return fail('An Abyssal Hunt is already running');
   if (t.lure.charge < 100) return fail(`The Lure is at ${Math.floor(t.lure.charge)}%: it must be fully charged`);
@@ -332,17 +332,27 @@ export function alliedBlock(s: GameState, tag: string | undefined | null): strin
 }
 
 // ---------------- Covenant Shop (Honor) ----------------
-export const meritLeft = (s: GameState) => Math.max(0, (s.covenant?.honor ?? 0) - (terr(s)?.merit.spent ?? 0));
-export const boughtToday = (s: GameState, id: string) => { const t = terr(s); return t && t.merit.day === day(s) ? t.merit.bought[id] ?? 0 : 0; };
+/**
+ * The Covenant Shop ledger. It lives on your Covenant record (so server-mode members, who have no offline territory,
+ * have one too); a save from before the move carries its territory ledger over once.
+ */
+function meritOf(s: GameState) {
+  const c = s.covenant;
+  if (!c.merit) { const old = terr(s)?.merit; c.merit = old ? { spent: old.spent, day: old.day, bought: { ...old.bought } } : { spent: 0, day: -1, bought: {} }; }
+  return c.merit;
+}
+export const meritLeft = (s: GameState) => Math.max(0, (s.covenant?.honor ?? 0) - (s.covenant?.merit?.spent ?? terr(s)?.merit.spent ?? 0));
+export const boughtToday = (s: GameState, id: string) => { const m = s.covenant?.merit ?? terr(s)?.merit; return m && m.day === day(s) ? m.bought[id] ?? 0 : 0; };
 export function qmBuy(s: GameState, itemId: string): ActionResult {
-  const t = terr(s);
-  if (!t) return fail('Join a Covenant first');
+  // The same membership answer the Covenant screen uses: a real (server) Covenant counts as much as an offline one.
+  if (!isMember(s)) return fail('Join a Covenant first');
+  const t = meritOf(s);
   const it = QM_ITEMS.find((x) => x.id === itemId);
   if (!it) return fail('Unknown item');
   if (boughtToday(s, it.id) >= it.perDay) return fail('Sold out for today');
   if (meritLeft(s) < it.honor) return fail(`Needs ${it.honor} Honor`);
-  if (t.merit.day !== day(s)) t.merit = { ...t.merit, day: day(s), bought: {} };
-  t.merit.spent += it.honor; t.merit.bought[it.id] = (t.merit.bought[it.id] ?? 0) + 1;
+  if (t.day !== day(s)) { t.day = day(s); t.bought = {}; }
+  t.spent += it.honor; t.bought[it.id] = (t.bought[it.id] ?? 0) + 1;
   applyGrants(s, [it.grant]);
   log(s, `Covenant Shop: ${it.name} for ${it.honor} Honor.`);
   return OK;

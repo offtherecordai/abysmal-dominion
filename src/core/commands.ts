@@ -3,6 +3,8 @@
  * feedback; the game server runs the *same* functions authoritatively. Arguments arrive as untrusted JSON,
  * so every handler validates types and ranges before touching state.
  */
+import * as Av from './avatar';
+import { BADGES, LOCKS, type LockId } from './covorder';
 import * as Fr from './ops/freighterEscort';
 import * as Su from './systems/covenantSurge';
 import * as Pb from './systems/benthicProbes';
@@ -130,6 +132,15 @@ const bool = (b: boolean, reason: string): CommandResult => (b ? { ok: true } : 
 const finishTimers = (s: GameState, r: CommandResult) => { advance(s, s.now + 1); return r; };
 
 const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
+const BADGE_IDS = BADGES.map((b) => b.id);
+const LOCK_IDS = LOCKS.map((l) => l.id);
+/** Commands a Warlord's lock switch stops for every member until the Warlord turns it off. */
+const LOCKED_BY: Partial<Record<string, LockId>> = {
+  pindrop: 'notices', pinclear: 'notices', huntstart: 'notices', behemoth: 'notices', rallyhostile: 'notices', rallyjoin: 'notices',
+  covgift: 'war', crucible: 'war', ocrucible: 'war', surgestart: 'war', surgehelp: 'war', citrelay: 'war', citdecree: 'war', cittitle: 'war', citspoils: 'war',
+};
+/** Five [singular, plural] title pairs from the client. */
+const titlesArg = (a: unknown[]): [string, string][] => { const v = a[0]; if (!Array.isArray(v) || v.length !== 5) throw new BadArgs(); return v.map((p) => { if (!Array.isArray(p) || p.length !== 2) throw new BadArgs(); return [String(p[0] ?? '').slice(0, 40), String(p[1] ?? '').slice(0, 40)] as [string, string]; }); };
 const EVENT_IDS = SERVER_EVENTS.map((e) => e.id) as EventId[];
 
 // Chapter quests that measure power need the full power formula (registered here so client and server agree).
@@ -261,6 +272,17 @@ export const COMMANDS: Record<string, Handler> = {
   covjoin: (s, a) => { const r = C.joinCovenant(s, str(a, 0)); Te.syncTerritory(s); return res(r); },
   covfound: (s, a) => { const r = C.foundCovenant(s, str(a, 0), str(a, 1)); Te.syncTerritory(s); return res(r); },
   covleave: (s) => { const r = C.leaveCovenant(s); Te.syncTerritory(s); return res(r); },
+  // The Warlord's controls for the offline Covenant (server mode runs the same rules in server/src/social.ts).
+  avatar: (s, a) => res(Av.setPortrait(s, str(a, 0))),
+  covtitles: (s, a) => res(C.covSetTitles(s, titlesArg(a))),
+  covlock: (s, a) => res(C.covSetLock(s, oneOf(a, 0, LOCK_IDS), a[1] === true)),
+  covtier: (s, a) => res(C.covSetTier(s, str(a, 0), int(a, 1, 1, 4))),
+  covbadge: (s, a) => res(C.covSetBadge(s, str(a, 0), oneOf(a, 1, BADGE_IDS), a[2] === true)),
+  covremove: (s, a) => res(C.covRemove(s, str(a, 0))),
+  covflag: (s, a) => res(C.covEquipFlag(s, int(a, 0, 1, 15))),
+  covpick: (s, a) => res(C.covPickFlag(s, int(a, 0, 11, 15))),
+  covrename: (s, a) => res(C.covRename(s, str(a, 0), str(a, 1))),
+  covdisband: (s) => { const r = C.covDisband(s); Te.syncTerritory(s); return res(r); },
   // Covenant territory (core/territory.ts): structures, reserves, Accords, Tactical Pins, the Lure and its Hunt, the Covenant Shop.
   tbuild: (s, a) => res(Te.buildStructure(s, oneOf(a, 0, ['bastion', 'pylon', 'lure'] as const), int(a, 1, 0, 299), int(a, 2, 0, 299))),
   tdismantle: (s, a) => res(Te.dismantle(s, str(a, 0))),
@@ -381,6 +403,8 @@ export function runCommand(s: GameState, cmd: Command): CommandResult {
     // The Trench Directive scores what a command spends (BioTags, Manuals, Slurry, Hydro-Accelerators).
     Cu.noteActivity(s);
     const spent = Dr.spendSnap(s);
+    const lock = LOCKED_BY[cmd.t], why = lock ? C.covLockCheck(s, lock) : null;
+    if (why) return no(why);
     const r = COMMANDS[cmd.t](s, args);
     advance(s, s.now);
     if (r.ok) Dr.noteSpend(s, spent);

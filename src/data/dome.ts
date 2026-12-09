@@ -36,7 +36,7 @@ export const DOME_TIERS: DomeTierDef[] = [
     palette: { frame: '#389bcd', frameHi: '#b8e7ff', glass: '#a8f0ff', glassOpacity: 0.15, light: '#8ad8ff', floor: '#2b4e5f', accent: '#4dc4ff' } },
   { tier: 5, name: 'Sovereign Abyssal Metropolis', minMagmaCore: 21, maxMagmaCore: 30, radius: 520,
     description: 'A colossal steel-and-cobalt palace dome — the crown of the trench, visible across the world map.',
-    features: ['Palace dome & spires', 'Customizable Dome Skins', 'World-map landmark', '+1 plot'],
+    features: ['Palace dome & spires', 'Customizable Dome Skins', 'Universe Map landmark', '+1 plot'],
     palette: { frame: '#46afe4', frameHi: '#d0efff', glass: '#b8f6ff', glassOpacity: 0.14, light: '#b0e5ff', floor: '#35596b', accent: '#7ad3ff' } },
 ];
 

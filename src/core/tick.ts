@@ -11,7 +11,7 @@ import { armyMods, processHelps, prestigeLogin } from './actions';
 import { fileReport, type ReportKind } from './reports';
 import { challengersDuring, clearSlot, cutDredge, occupantAt, refreshGather, settleGather, NODE_NAME, nodeById, type PocketOccupant, type ResourceNode } from './gather';
 import { defeatSpawn, refreshMonsters } from './spawns';
-import { tickCovenant } from './covenant';
+import { teamCredit, tickCovenant } from './covenant';
 import { bioCoresFor, resolveBehemoth, tickTerritory } from './territory';
 import { simulateBattle, armyPower } from './combat';
 import { accrue, addWounded, surgeAt } from './economy';
@@ -189,7 +189,7 @@ function resolveMarch(state: GameState, m: March) {
   // A Covenant rally on the Trench Behemoth of an Abyssal Hunt (core/territory.ts).
   if (m.target.type === 'lure') { resolveBehemoth(state, m); return; }
   const heroIds = m.heroIds ?? (m.heroId ? [m.heroId] : []);
-  const mods = armyMods(state, heroIds);
+  const mods = armyMods(state, heroIds, { rally: !!m.rally });
   const lead = heroIds[0] && HERO_BY_ID[heroIds[0]] ? ` under ${HERO_BY_ID[heroIds[0]].name}` : '';
   if (m.target.type === 'player') { resolveRaid(state, m); return; }
   if (m.target.type === 'node') { resolveDredge(state, m, mods, lead); return; }
@@ -215,7 +215,7 @@ function resolveMarch(state: GameState, m: March) {
       state.stats.monstersKilled++;
       defeatSpawn(state, m.spawn);
       award(state, b.rally ? 'rally' : 'monster', 1); award(state, 'kill', squadSize(b.enemy));
-      if (b.rally) state.stats.rallies++;
+      if (b.rally) state.stats.rallies++; teamCredit(state, 'rallies', 1);
       passXp(state, b.rally ? 60 : 20);
       // Hunts feed the Symbionts: Nutrient Slurry from every kill, Helix Samples from the bigger ones.
       m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }, { type: 'material', id: 'nutrientSlurry', amount: b.rally ? 40 : 6 + b.level * 2 }, { type: 'material', id: 'bioCores', amount: bioCoresFor(b.id) }, ...(b.rally || b.level >= 4 ? [{ type: 'material' as const, id: 'helixSamples' as const, amount: b.rally ? 8 : Math.ceil(b.level / 4) }] : []),
@@ -297,7 +297,7 @@ function resolveIntel(state: GameState, m: March, mods: ReturnType<typeof armyMo
   if (won) {
     state.stats.monstersKilled++;
     award(state, c.kind === 'kraken' ? 'rally' : 'monster', 1); award(state, 'kill', squadSize(c.enemy));
-    if (c.kind === 'kraken') state.stats.rallies++;
+    if (c.kind === 'kraken') state.stats.rallies++; teamCredit(state, 'rallies', 1);
     passXp(state, c.kind === 'kraken' ? 60 : 20);
   }
   const kind: ReportKind = c.kind === 'kraken' ? 'rally' : 'intel';

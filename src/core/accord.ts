@@ -4,28 +4,34 @@
  * of the Sonar Pylon grid, and whether your Home Dome sits inside it (a Dome Cluster). Rules: core/territory.ts.
  */
 import { COVENANTS } from '../data/covenant';
-import { ACCORD_NAME, CLUSTER, RANK_HONOR, STRUCTURE_RADIUS, type Accord } from '../data/territory';
+import { ACCORD_NAME, CLUSTER, TIER_HONOR, STRUCTURE_RADIUS, type Accord } from '../data/territory';
+import { OFFICER_TIER, WARLORD, titleOf, type TierLevel } from './covorder';
 import { toCoord, tilePos } from './mapgeo';
 import type { GameState } from './state';
 import type { TerrStructure, TerritoryState } from './fresh';
 import { homeTile } from './world';
 
-/** Your Covenant's territory, or null outside a Covenant (or before the next tick has set it up). */
+/** Your Covenant's territory, or null outside a Covenant (or before the next tick has set it up). Offline play only. */
 export function terr(s: GameState): TerritoryState | null {
   const t = s.territory, id = s.covenant?.id;
   return id && t && t.covId === id ? t : null;
 }
 
-export type CovRank = 'R5' | 'R4' | 'R3' | 'R2';
-/** Founders lead (R5); in a Covenant you joined, lifetime Honor earns R3 and then an officer's R4. */
-export function covRank(s: GameState): CovRank | null {
+/**
+ * Your tier in the offline Covenant: founders are its Warlord; in one you joined, lifetime Honor lifts you a tier at
+ * a time up to Admiral, unless the Warlord has placed you higher. Shown by its title, never by number.
+ */
+export function covTier(s: GameState): TierLevel | null {
   const c = s.covenant;
   if (!c?.id) return null;
-  if (c.founded) return 'R5';
-  return c.honor >= RANK_HONOR.R4 ? 'R4' : c.honor >= RANK_HONOR.R3 ? 'R3' : 'R2';
+  if (c.founded) return WARLORD;
+  const set = c.order?.tiers.you;
+  const earned: TierLevel = c.honor >= TIER_HONOR[4] ? 4 : c.honor >= TIER_HONOR[3] ? 3 : c.honor >= TIER_HONOR[2] ? 2 : 1;
+  return set && set > earned ? set : earned;
 }
-export const isOfficer = (s: GameState) => { const r = covRank(s); return r === 'R4' || r === 'R5'; };
-export const OFFICERS_ONLY = 'Only Covenant officers (R4 and R5) can do that';
+export const covTitle = (s: GameState) => { const t = covTier(s); return t ? titleOf(s.covenant.order, t) : ''; };
+export const isOfficer = (s: GameState) => (covTier(s) ?? 0) >= OFFICER_TIER;
+export const officersOnly = (s: GameState) => `Only the ${titleOf(s.covenant?.order, OFFICER_TIER, true)} and the ${titleOf(s.covenant?.order, WARLORD)} can do that`;
 
 // ---------------- Accords ----------------
 export interface KnownCovenant { tag: string; name: string; color: string }

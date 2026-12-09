@@ -6,6 +6,7 @@ import { ASSISTS_PER_DAY } from '../data/covenant';
 import type { Grant } from '../monetization/catalog';
 import { magmaCoreLevel } from './economy';
 import { applyGrants } from './grants';
+import { teamCredit } from './covenant';
 import { DAY, log, type GameState } from './state';
 
 export type GiftId = 'muster' | 'assist' | 'donate';
@@ -38,5 +39,6 @@ export function claimGift(s: GameState, id: string): { ok: true; grants: Grant[]
   s.covenant.gifts = { day: today(s), claimed: [...claimedToday(s), g.id] };
   applyGrants(s, g.grants);
   log(s, `Covenant gift opened: ${g.name}.`);
+  teamCredit(s, 'gifts', 1);
   return { ok: true, grants: g.grants };
 }

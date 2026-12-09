@@ -18,6 +18,8 @@ declare namespace nkruntime {
   interface Nakama {
     storageRead(reqs: StorageReadRequest[]): StorageObject[];
     storageWrite(reqs: StorageWriteRequest[]): { version: string }[];
+    /** Outbound HTTP (used only for the optional avatar moderation service). */
+    httpRequest?(url: string, method: 'get' | 'post', headers?: Record<string, string>, body?: string, timeout?: number): { code: number; headers?: Record<string, string>; body?: string };
     leaderboardCreate(id: string, authoritative: boolean, sortOrder?: 'ascending' | 'descending', operator?: 'best' | 'set' | 'incr' | 'decr', resetSchedule?: string | null, metadata?: Record<string, unknown> | null, enableRanks?: boolean): void;
     leaderboardRecordWrite(id: string, ownerId: string, username?: string, score?: number, subscore?: number, metadata?: Record<string, unknown> | null): LeaderboardRecord;
     leaderboardRecordsList(id: string, ownerIds?: string[] | null, limit?: number, cursor?: string, overrideExpiry?: number): LeaderboardRecordList;
@@ -30,6 +32,8 @@ declare namespace nkruntime {
     groupUserLeave(groupId: string, userId: string, username: string): void;
     groupUsersList(groupId: string, limit?: number, state?: number, cursor?: string): { groupUsers?: GroupUser[]; cursor?: string };
     groupUsersPromote(groupId: string, userIds: string[], callerId?: string): void;
+    groupUsersKick(groupId: string, userIds: string[], callerId?: string): void;
+    groupUpdate(groupId: string, userId: string | null, name?: string | null, creatorId?: string | null, lang?: string | null, description?: string | null, avatarURL?: string | null, open?: boolean | null, metadata?: Record<string, unknown> | null, limit?: number | null): void;
     userGroupsList(userId: string, limit?: number, state?: number, cursor?: string): { userGroups?: { group: Group; state: number }[]; cursor?: string };
     channelIdBuild(sender: string, target: string, chanType: number): string;
     channelMessageSend(channelId: string, content?: Record<string, unknown>, senderId?: string, senderUsername?: string, persist?: boolean): { channelId: string; messageId: string };

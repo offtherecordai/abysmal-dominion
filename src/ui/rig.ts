@@ -168,6 +168,14 @@ function locker(s: GameState, ru: RigUi): string {
 }
 
 export function rigScreen(s: GameState, ru: RigUi): string {
+  return `<section class="ex-screen rg-screen">${sysHead('Pressure Rig', 'Account-wide exosuit: every crew, every fleet')}
+    <div class="ex-body sy-body rg-body" data-keep="rig">${rigInner(s, ru)}</div>${dock(s, ru)}</section>`;
+}
+/** The Pressure Rig inside the Commander screen (POWER badge > Rig): the bay, the chosen piece, then the isotopes. */
+export function rigPanel(s: GameState, ru: RigUi): string {
+  return `<div class="rg-panel">${rigInner(s, ru, dock(s, ru))}</div>`;
+}
+function rigInner(s: GameState, ru: RigUi, afterBay = ''): string {
   const res = Rg.resonance(s);
   const mats = (['rigPlating', 'schematics', 'isotopeSlivers'] as const).map((m) => `<span class="sy-mat">${matIcon(MATERIALS[m].art)}<b>${fmtNum(s.materials[m] ?? 0)}</b> <small>${esc(materialName(m, s.materials[m] ?? 0))}</small></span>`).join('');
   const mark = (n: number) => esc(Rg.MARKS[n - 1].split(' ').slice(0, 2).join(' '));
@@ -175,9 +183,7 @@ export function rigScreen(s: GameState, ru: RigUi): string {
       <small>3 × ${mark(res.three)}: +${Rg.resonanceHp(res.three)}% All Unit Hull HP</small>
       <small>${res.six ? `6 × ${mark(res.six)}: +${Rg.resonanceSpeed(res.six)}% Submarine Cruise Speed · +${Rg.resonanceAtk(res.six)}% attack` : 'Six pieces at one Mark add cruise speed and attack.'}</small></span></div>`
     : `<div class="rg-herald">${ATOM}<span>Three pieces at the same Mark wake the Harmonic Resonance.</span></div>`;
-  return `<section class="ex-screen rg-screen">${sysHead('Pressure Rig', 'Account-wide exosuit: every crew, every fleet')}
-    <div class="ex-body sy-body rg-body" data-keep="rig">${rigBay(s, { sel: ru.sel, act: 'rigsel', hud: `<div class="rg-hud"><div class="sy-mats">${mats}</div>${herald}</div>` })}
+  return `${rigBay(s, { sel: ru.sel, act: 'rigsel', hud: `<div class="rg-hud"><div class="sy-mats">${mats}</div>${herald}</div>` })}${afterBay}
       ${locker(s, ru)}
-      <p class="meta fe-foot">Rig Plating, Schematics and Isotope Slivers come from <button class="rg-link" data-act="xmode" data-v="freighter">Sunken Freighters</button>.</p></div>
-    ${dock(s, ru)}</section>`;
+      <p class="meta fe-foot">Rig Plating, Schematics and Isotope Slivers come from <button class="rg-link" data-act="xmode" data-v="freighter">Sunken Freighters</button>.</p>`;
 }

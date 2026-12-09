@@ -25,7 +25,7 @@ import * as G from '../core/veil';
 import { veilHomeCard, veilRivalRow } from './veil';
 import { breachHomeCard } from './breach';
 import * as I from '../core/intel';
-import { CRY, SLC, consIcon, esc, sprite, uiSprite } from './html';
+import { CRY, SLC, consIcon, esc, sprite } from './html';
 import * as Wd from '../core/warden';
 import { nameplateHtml, predatorIcon, wardenDomeCard } from './profile';
 import { chips } from './common';
@@ -125,6 +125,31 @@ function monsterDetail(s: GameState, ui: UiState, b: (typeof SEA_MONSTERS)[numbe
     <div class="card mt">${marchComposer(s, ui, { act: 'monster', target: spawnId ? `${b.id}:${spawnId}` : b.id, charge: b.stamina, travel, label: b.rally ? '📯 Start Rally' : '🎯 Hunt', rally: b.rally, enemyPower: b.rally ? undefined : monsterPower(b), reason: b.rally && !inCovenant(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>`;
 }
 
+const RAIL_ICON = {
+  dredge: '<path d="M4 20l7-7M14 4l6 6-4 4-6-6zM9 15l-3 3"/>',
+  hunts: '<path d="M12 3c4 0 7 3 7 7 0 3-2 5-4 6l1 5h-8l1-5c-2-1-4-3-4-6 0-4 3-7 7-7zM9 10h.01M15 10h.01"/>',
+  contacts: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  reports: '<path d="M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4"/>',
+  raids: '<path d="M5 19L19 5M14 5h5v5M5 14l5 5M3 21l3-3"/>',
+  repair: '<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10zM12 9v6M9 12h6"/>',
+};
+/** The right rail on the Trench: uniform icon buttons, each with its own counter. */
+function railButtons(s: GameState, unread: number, openContacts: boolean): string {
+  const dredging = s.marches.filter((m) => m.returnAt > s.now && m.target.type === 'node').length;
+  const hunts = A.activeBounties(s).filter((b) => !s.bounties.done.includes(b.id)).length;
+  const hurt = Object.values(s.wounded).reduce((n, v) => n + (v ?? 0), 0);
+  const btn = (act: string, v: string, ico: keyof typeof RAIL_ICON, label: string, n: number | string, title: string) =>
+    `<button class="rail-btn" data-act="${act}" data-v="${v}" title="${title}"><svg viewBox="0 0 24 24" aria-hidden="true">${RAIL_ICON[ico]}</svg><small>${label}</small>${n ? `<i class="dot">${typeof n === 'number' && n > 99 ? '99+' : n}</i>` : ''}</button>`;
+  return [
+    btn('mappanel', 'gather', 'dredge', 'Dredge', dredging, 'Strata Pockets: dredge Ore, Gas, Alloy, Isotope and Kelp'),
+    btn('mappanel', 'hunts', 'hunts', 'Hunts', 0, 'Leviathans & Trench Kraken rallies'),
+    btn('contacts', '', 'contacts', 'Contacts', openContacts ? hunts : 0, 'Sonar Contacts: 8h and 24h hunting contracts'),
+    btn('reports', '', 'reports', 'Reports', unread > 9 ? '9+' : unread, 'Combat reports'),
+    btn('tab', 'raids', 'raids', 'Raids', 0, 'Raid other commanders'),
+    btn('openfleet', 'medbay', 'repair', 'Repair', hurt, 'Trench Medbay: repair damaged submarines'),
+  ].join('');
+}
+
 /** `soft`: the caller keeps the mounted world layer, so the map's contents are not generated again (seamap's SeaMapOpts.soft). */
 export function mapView(s: GameState, ui: UiState, soft = false): string {
   const w = s.world, storm = stormActive(s);
@@ -183,13 +208,7 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
     : ui.mapPanel === 'gather' ? panel('Strata Pockets', 'Ore, Gas, Alloy, Isotope and Kelp pockets · one squad per pocket · no Charge', nodeList(s)) : '';
   const unread = unreadReports(s), openContacts = A.activeBounties(s).some((b) => !s.bounties.done.includes(b.id));
   return `<div class="map-screen${storm ? ' storm' : ''}">${sea}${stormGauge(s)}
-    <div class="map-float r">
-      <button class="city-btn" data-act="mappanel" data-v="gather" title="Strata Pockets: dredge Ore, Gas, Alloy, Isotope and Kelp"><span aria-hidden="true">⛏</span><small>Dredge</small></button>
-      <button class="city-btn" data-act="mappanel" data-v="hunts" title="Leviathans & Trench Kraken rallies"><span aria-hidden="true">🐙</span><small>Hunts</small></button>
-      <button class="city-btn" data-act="contacts" title="Sonar Contacts: 8h and 24h hunting contracts"><span aria-hidden="true"><img class="cb-ico" src="${uiSprite('act_hunt')}" alt="" draggable="false"></span><small>Contacts</small>${openContacts ? '<i class="dot"></i>' : ''}</button>
-      <button class="city-btn" data-act="reports" title="Combat reports"><span aria-hidden="true"><img class="cb-ico" src="${uiSprite('icon_reports')}" alt="" draggable="false"></span><small>Reports</small>${unread ? `<i class="dot">${unread > 9 ? '9+' : unread}</i>` : ''}</button>
-      <button class="city-btn" data-act="tab" data-v="raids" title="Raid other commanders"><span aria-hidden="true">🗡</span><small>Raids</small></button>
-    </div>
+    <div class="map-float r rail">${railButtons(s, unread, openContacts)}    </div>
     ${placeBar}${tileAtlas}${panels}
   </div>`;
 }

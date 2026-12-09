@@ -70,6 +70,12 @@ export class FakeNakama implements nkruntime.Nakama {
   }
   groupUsersList(id: string) { const g = this.groups.get(id); return { groupUsers: g ? [...g.members].map(([userId, state]) => ({ user: { userId, username: `u_${userId.slice(0, 4)}` }, state })) : [] }; }
   groupUsersPromote(id: string, userIds: string[]) { const g = this.groups.get(id)!; for (const u of userIds) g.members.set(u, Math.max(0, (g.members.get(u) ?? 2) - 1)); }
+  groupUsersKick(id: string, userIds: string[]) { const g = this.groups.get(id)!; for (const u of userIds) if (g.members.get(u) !== 0) g.members.delete(u); }
+  groupUpdate(id: string, _u: string | null, name?: string | null, _c?: string | null, _l?: string | null, description?: string | null, _a?: string | null, open?: boolean | null, metadata?: Record<string, unknown> | null) {
+    const g = this.groups.get(id)!;
+    if (name) { if ([...this.groups.values()].some((x) => x.name === name && x.id !== id)) throw new Error('Group name is in use.'); g.name = name; }
+    if (description != null) g.description = description; if (open != null) g.open = open; if (metadata) g.metadata = metadata;
+  }
   userGroupsList(userId: string) { return { userGroups: [...this.groups.values()].filter((g) => g.members.has(userId)).map((g) => ({ group: this.view(g), state: g.members.get(userId)! })) }; }
 
   // ---- channels

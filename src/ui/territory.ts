@@ -12,6 +12,9 @@ import {
 import { MATERIALS } from '../data/materials';
 import { SEA_MONSTERS } from '../data/content';
 import * as Ac from '../core/accord';
+import { OFFICER_TIER, WARLORD, titleOf } from '../core/covorder';
+/** "Admirals and Warlord", in this Covenant's own tier titles. */
+const leaders = (s: GameState) => `${titleOf(s.covenant?.order, OFFICER_TIER, true)} and ${titleOf(s.covenant?.order, WARLORD)}`;
 import * as Te from '../core/territory';
 import { fromCoord } from '../core/mapgeo';
 import { fmtNum, fmtTime } from '../core/format';
@@ -212,13 +215,13 @@ function huntPanel(s: GameState, ui: ComposerUi, onMap: boolean): string {
 export function territoryTab(s: GameState, ui: ComposerUi): string {
   const t = Ac.terr(s);
   if (!t) return '<p class="meta">Setting up the Covenant\'s territory…</p>';
-  const rank = Ac.covRank(s)!, officer = Ac.isOfficer(s), cluster = Ac.inCluster(s), b = Ac.bastionOf(s);
+  const title = Ac.covTitle(s), tier = Ac.covTier(s) ?? 1, officer = Ac.isOfficer(s), cluster = Ac.inCluster(s), b = Ac.bastionOf(s);
   const anchor = t.pins.find((p) => p.kind === 'anchor');
-  const statusCard = `<div class="card tr-status${cluster ? ' on' : ''}"><div class="row"><span class="cv-role r-${rank}">${rank}</span><b class="grow">${cluster ? 'Dome Cluster active' : 'Not in a Dome Cluster'}</b>${officer ? '<span class="tag">Officer</span>' : ''}</div>
+  const statusCard = `<div class="card tr-status${cluster ? ' on' : ''}"><div class="row"><span class="ch-title t${tier}">${esc(title)}</span><b class="grow">${cluster ? 'Dome Cluster active' : 'Not in a Dome Cluster'}</b>${officer ? '<span class="tag">Leadership</span>' : ''}</div>
     <p class="meta">${cluster ? `Your Home Dome stands inside the grid: <b>+${CLUSTER.dredgePct}% dredging speed</b>, <b>+${CLUSTER.garrisonPct}% reinforcement speed</b>, <b>+${CLUSTER.defensePct}% Home Dome defense</b>.`
-      : b ? `Relocate your Home Dome inside the Sonar Pylon grid for +${CLUSTER.dredgePct}% dredging speed, +${CLUSTER.garrisonPct}% reinforcement speed and +${CLUSTER.defensePct}% Home Dome defense.` : 'Your Covenant has no Abyssal Bastion yet: officers raise it from the reserves.'}</p>
+      : b ? `Relocate your Home Dome inside the Sonar Pylon grid for +${CLUSTER.dredgePct}% dredging speed, +${CLUSTER.garrisonPct}% reinforcement speed and +${CLUSTER.defensePct}% Home Dome defense.` : `Your Covenant has no Abyssal Bastion yet: its ${esc(leaders(s))} raise it from the reserves.`}</p>
     ${!cluster && (anchor || b) ? `<div class="row-flex"><button class="btn sm" data-act="gocoord" data-v="${(anchor ?? b)!.X},${(anchor ?? b)!.Y}">Show the ${anchor ? 'Cluster Anchor' : 'Bastion'}</button><button class="btn sm ghost" data-act="seltile" data-v="spot:${(anchor ?? b)!.X},${(anchor ?? b)!.Y}">Relocate there</button></div>` : ''}
-    ${officer ? '' : `<p class="meta">Building, Accords and pins are for officers (R4 and R5). Earn Honor to rise: R3 at 150, R4 at 600 (you have ${num(s.covenant.honor)}).</p>`}</div>`;
+    ${officer ? '' : `<p class="meta">Building, Accords and pins are for the ${esc(leaders(s))}. Earn Honor to rise: ${esc(titleOf(s.covenant.order, 3))} at 150, ${esc(titleOf(s.covenant.order, OFFICER_TIER))} at 600 (you have ${num(s.covenant.honor)}).</p>`}</div>`;
   const resBar = (k: 'orichalcum' | 'isotope', label: string) => `<div class="tr-res-row"><span class="grow"><b>${label}</b><small>${num(t.reserves[k])} / ${num(RESERVE_CAP[k])}</small></span></div><div class="tr-bar ${k}"><i style="width:${Math.min(100, (t.reserves[k] / RESERVE_CAP[k]) * 100).toFixed(0)}%"></i></div>`;
   const left = Te.contributionsLeft(s);
   const packs = RESERVE_PACKETS.map((p) => `<button class="btn sm cv-don" data-act="tcontrib" data-v="${p.id}" ${left > 0 && s.resources[p.res] >= p.amount ? '' : 'disabled'}><span>${num(p.amount)} ${p.res === 'isotope' ? 'ISO' : 'ALLOY'}</span><small>+${p.honor} Honor</small></button>`).join('');
@@ -242,7 +245,7 @@ function pinsCard(s: GameState): string {
   const msg = (p: TacticalPin) => `<div class="chat-msg tr-msg" style="--pc:${PIN_COLOR[p.kind]}"><div class="chat-head"><b>${esc(p.by)}</b><span class="meta">${p.at > s.now - 60_000 ? 'just now' : `${fmtTime((s.now - p.at) / 1000)} ago`}</span></div>
     <div class="tr-mline">${pinGlyph(p.kind)}<span class="grow"><b>${PIN_NAME[p.kind]}</b>${p.label ? ` · ${esc(p.label)}` : ''}</span><button class="btn sm" data-act="gocoord" data-v="${p.X},${p.Y}">${p.X}, ${p.Y}</button>${officer ? `<button class="btn sm ghost" data-act="pinclear" data-v="${esc(p.id)}" aria-label="Remove pin">✕</button>` : ''}</div></div>`;
   const drop = officer ? `<div class="row-flex tr-drop">${PIN_KINDS.map((k) => `<button class="btn sm ghost tr-pinbtn" style="--pc:${PIN_COLOR[k]}" data-act="terrplace" data-v="pin:${k}" ${t.pins.length >= PIN_MAX ? 'disabled' : ''}>${pinGlyph(k)}${PIN_NAME[k]}</button>`).join('')}</div>` : '';
-  return `<div class="card tr-comms"><h3>Tactical Pins <small>${t.pins.length}/${PIN_MAX}</small></h3><p class="meta">Covenant comms: officers' pins show on every member's Trench Map and Radar. Tap the coordinates to fly there.</p>
+  return `<div class="card tr-comms"><h3>Tactical Pins <small>${t.pins.length}/${PIN_MAX}</small></h3><p class="meta">Covenant comms: pins from your ${esc(leaders(s))} show on every member's Trench Map and Radar. Tap the coordinates to fly there.</p>
     <div class="chat tr-feed">${list.map(msg).join('') || '<p class="meta">No pins dropped.</p>'}</div>${drop}</div>`;
 }
 
@@ -255,7 +258,7 @@ export function accordsTab(s: GameState): string {
     const seg = officer ? `<div class="ac-seg">${ACCORDS.map((a) => `<button class="a-${a}${cur === a ? ' on' : ''}" data-act="accord" data-v="${esc(c.tag)}" data-p="${a}" aria-pressed="${cur === a}">${ACCORD_SHORT[a]}</button>`).join('')}</div>` : `<i class="acc-chip a-${cur}">${ACCORD_SHORT[cur]}</i>`;
     return `<div class="ac-row a-${cur}" style="--ac:${ACCORD_COLOR[cur]}"><span class="cv-badge sm" style="--cc:${c.color}">${esc(c.tag)}</span><span class="grow"><b>${esc(c.name)}</b><small>${ACCORD_NAME[cur]}</small></span>${seg}</div>`;
   }).join('');
-  return `<div class="ac-wrap"><p class="sub">${officer ? 'Tag every Covenant on the server. Your Accords colour their nameplates and borders on the Trench Map for every member.' : 'Your Covenant\'s Accords, set by its officers (R4 and R5).'}</p>
+  return `<div class="ac-wrap"><p class="sub">${officer ? 'Tag every Covenant on the server. Your Accords colour their nameplates and borders on the Trench Map for every member.' : `Your Covenant's Accords, set by its ${esc(leaders(s))}.`}</p>
     <div class="ac-list">${rows}</div><div class="ac-legend">${legend}</div></div>`;
 }
 

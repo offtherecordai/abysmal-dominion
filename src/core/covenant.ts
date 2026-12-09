@@ -19,7 +19,50 @@ import { DAY, HOUR, MIN, log, uid, type GameState, type March } from './state';
 
 export { newCovenant, type CovenantState } from './fresh';
 import { newCovenant } from './fresh';
+import * as O from './covorder';
+import type { BadgeId, CovOrder, LockId, TeamKey, TierLevel } from './covorder';
+/** The offline (simulated) Covenant. Server mode keeps the real one in `s.pact`: ask `membership` for either. */
 export const inCovenant = (s: GameState) => !!s.covenant?.id;
+
+export interface Membership { id: string; name: string; tag: string; server: boolean }
+/**
+ * The one answer to "is this commander in a Covenant, and which?". Server mode reads the real group the server
+ * mirrors onto the save (`s.pact`, refreshed on every Covenant call and adopted with the server's state); offline
+ * play reads the simulated Covenant. The Covenant screen, the Covenant Shop and every gate use this.
+ */
+export function membership(s: GameState): Membership | null {
+  if (s.pact?.id) return { id: s.pact.id, name: s.pact.name, tag: s.pact.tag, server: true };
+  if (s.covenant?.id) return { id: s.covenant.id, name: s.covenant.name, tag: s.covenant.tag, server: false };
+  return null;
+}
+export const isMember = (s: GameState) => !!membership(s);
+
+/** The offline charter (tier titles, badges, locks, flags), created on first use. */
+export function orderOf(s: GameState): CovOrder {
+  const c = s.covenant;
+  if (!c.order || !Array.isArray(c.order.titles)) c.order = O.normalizeOrder(c.order);
+  return c.order;
+}
+/** Offline: are you this Covenant's Warlord? (You found it.) */
+export const isWarlordOffline = (s: GameState) => !!s.covenant?.id && s.covenant.founded;
+
+/** Teammates simulated offline add their share to team scores: about one member in four pulls their weight. */
+const offlineTeamMult = (s: GameState) => 1 + Math.max(0, (COVENANT_BY_ID[s.covenant.id ?? '']?.members ?? 12) - 1) / 4;
+/**
+ * Credit your part of a team score (Covenant Gifts, rallies, Honor, Directive pods, Surge score) toward the tier-2
+ * Covenant Flags. Offline it lands on your charter at once; the server adds your new share to your real
+ * Covenant's charter the next time it syncs your membership (server/src/social.ts).
+ */
+export function teamCredit(s: GameState, key: TeamKey, n: number) {
+  if (!(n > 0) || !isMember(s)) return;
+  s.covTeam = { ...(s.covTeam ?? {}), [key]: Math.floor((s.covTeam?.[key] ?? 0) + n) };
+  if (!s.pact?.id && s.covenant.id) O.addTeam(orderOf(s), key, n * offlineTeamMult(s));
+}
+/** A #1 finish in the Battle Of The Abyss: offline it is a pick at once; server mode queues it for the real Covenant. */
+export function creditCvcWin(s: GameState, battleId: string) {
+  if (s.pact?.id) { s.cvcWins = [...new Set([...(s.cvcWins ?? []), battleId])].slice(-10); return; }
+  if (s.covenant?.id && O.creditWin(orderOf(s), battleId)) log(s, `Your Covenant finished first in the Battle Of The Abyss: choose one prestige Covenant Flag to unlock for good.`);
+}
 
 const FIRST = ['Mara', 'Oskel', 'Vesper', 'Jory', 'Talia', 'Brune', 'Cassor', 'Wren', 'Ilka', 'Dov', 'Sable', 'Rook', 'Nyra', 'Fenn', 'Halden', 'Quill', 'Zeph', 'Orla', 'Garrick', 'Lumen', 'Teodor', 'Isla', 'Corin', 'Maeve'];
 const LAST = ['Deepwell', 'Brinehart', 'Kettle', 'Ashgrove', 'Marrow', 'Coldhook', 'Rivet', 'Fathom', 'Silt', 'Tidewright', 'Gloam', 'Keelson'];
@@ -30,8 +73,8 @@ function hash(key: string): number {
 }
 const h01 = (key: string) => (hash(key) % 100000) / 100000;
 
-export interface CovMember { id: string; name: string; role: 'R5' | 'R4' | 'R3' | 'R2'; power: number; online: boolean }
-/** The simulated roster: one leader, three officers, the rest. Power is pegged to yours so the roster feels like peers. */
+export interface CovMember { id: string; name: string; tier: TierLevel; power: number; online: boolean }
+/** The simulated roster: the Warlord, then the tiers below. Power is pegged to yours so the roster feels like peers. */
 export function covMembers(s: GameState, yourPower: number): CovMember[] {
   const c = s.covenant; if (!c?.id) return [];
   const def = COVENANT_BY_ID[c.id];
@@ -46,10 +89,56 @@ export function covMembers(s: GameState, yourPower: number): CovMember[] {
     let name = `${FIRST[f]} ${LAST[l]}`;
     for (let j = 1; used.has(name) && j < FIRST.length * LAST.length; j++) name = `${FIRST[(f + Math.floor(j / LAST.length)) % FIRST.length]} ${LAST[(l + j) % LAST.length]}`;
     used.add(name);
-    const role: CovMember['role'] = c.founded ? (i < 2 ? 'R4' : i < 6 ? 'R3' : 'R2') : i === 0 ? 'R5' : i < 4 ? 'R4' : i < 12 ? 'R3' : 'R2';
-    return { id: k, name, role, power: Math.round(Math.max(800, yourPower) * mult * (0.35 + h01(`${k}p`) * 1.6)), online: h01(`${k}o${hourSlot}`) < 0.45 };
-  }).sort((a, b) => (a.role === b.role ? b.power - a.power : a.role < b.role ? 1 : -1));
+    const base: TierLevel = c.founded ? (i < 2 ? 4 : i < 5 ? 3 : i < 8 ? 2 : 1) : i === 0 ? 5 : i < 4 ? 4 : i < 8 ? 3 : i < 14 ? 2 : 1;
+    const tier: TierLevel = base === 5 ? 5 : c.order?.tiers[k] ?? base;
+    return { id: k, name, tier, power: Math.round(Math.max(800, yourPower) * mult * (0.35 + h01(`${k}p`) * 1.6)), online: h01(`${k}o${hourSlot}`) < 0.45 };
+  }).filter((m) => !c.kicked?.includes(m.id)).sort((a, b) => (a.tier === b.tier ? b.power - a.power : b.tier - a.tier));
 }
+
+// ---------------- The Warlord's controls (offline) ----------------
+const notWarlord = { ok: false as const, reason: 'Only the Warlord can do that' };
+const wrap = (r: O.Res): ActionResult => (r.ok ? { ok: true } : { ok: false, reason: r.reason });
+function warlordOnly(s: GameState): ActionResult | null { if (!s.covenant?.id) return { ok: false, reason: 'Join a Covenant first' }; return isWarlordOffline(s) ? null : notWarlord; }
+const memberIds = (s: GameState) => new Set(['you', ...covMembers(s, 1000).map((m) => m.id)]);
+export function covSetTitles(s: GameState, titles: [string, string][]): ActionResult { return warlordOnly(s) ?? wrap(O.setTitles(orderOf(s), titles)); }
+export function covSetLock(s: GameState, id: LockId, on: boolean): ActionResult { return warlordOnly(s) ?? wrap(O.setLock(orderOf(s), id, on)); }
+export function covSetTier(s: GameState, member: string, tier: number): ActionResult {
+  const no = warlordOnly(s); if (no) return no;
+  if (member === 'you' || !memberIds(s).has(member)) return { ok: false, reason: 'Pick a member' };
+  return wrap(O.setTier(orderOf(s), member, tier));
+}
+export function covSetBadge(s: GameState, member: string, badge: BadgeId, on: boolean): ActionResult {
+  const no = warlordOnly(s); if (no) return no;
+  if (!memberIds(s).has(member)) return { ok: false, reason: 'Pick a member' };
+  return wrap(O.setBadge(orderOf(s), member, badge, on));
+}
+export function covRemove(s: GameState, member: string): ActionResult {
+  const no = warlordOnly(s); if (no) return no;
+  const why = O.lockCheck(orderOf(s), 'members'); if (why) return { ok: false, reason: why };
+  if (member === 'you' || !memberIds(s).has(member)) return { ok: false, reason: 'Pick a member' };
+  s.covenant.kicked = [...(s.covenant.kicked ?? []), member]; O.forget(orderOf(s), member);
+  return { ok: true };
+}
+export function covEquipFlag(s: GameState, id: number): ActionResult { return warlordOnly(s) ?? wrap(O.equipFlag(orderOf(s), id)); }
+export function covPickFlag(s: GameState, id: number): ActionResult { return warlordOnly(s) ?? wrap(O.pickFlag(orderOf(s), id)); }
+export function covRename(s: GameState, name: string, tag: string): ActionResult {
+  const no = warlordOnly(s); if (no) return no;
+  const why = O.lockCheck(orderOf(s), 'rename'); if (why) return { ok: false, reason: why };
+  const v = validName(name, 3, 24), t = String(tag ?? '').trim().toUpperCase();
+  if (!v.ok) return { ok: false, reason: `Covenant name: ${v.reason}` };
+  if (!/^[A-Z0-9]{2,4}$/.test(t)) return { ok: false, reason: 'Tag: 2–4 letters or numbers' };
+  s.covenant.name = v.value; s.covenant.tag = t;
+  s.world.playerPact = { ...s.world.playerPact, name: v.value, tag: t };
+  return { ok: true };
+}
+/** Disband the Covenant you founded (the Warlord's lock can forbid it). */
+export function covDisband(s: GameState): ActionResult {
+  const no = warlordOnly(s); if (no) return no;
+  const why = O.lockCheck(orderOf(s), 'disband'); if (why) return { ok: false, reason: why };
+  return leaveCovenant(s);
+}
+/** Your own badges (offline: what your charter gives the id 'you'). */
+export const covLockCheck = (s: GameState, id: LockId): string | null => (s.pact?.id ? O.lockCheck(s.covOrder, id) : s.covenant?.id ? O.lockCheck(s.covenant.order, id) : null);
 
 // ---------------- Join / found / leave ----------------
 export function joinCovenant(s: GameState, id: string): ActionResult {
@@ -77,8 +166,10 @@ export function foundCovenant(s: GameState, name: string, tag: string): ActionRe
 export function leaveCovenant(s: GameState): ActionResult {
   if (!inCovenant(s)) return { ok: false, reason: 'You are not in a Covenant' };
   if (s.marches.some((m) => m.rally && m.departAt > s.now)) return { ok: false, reason: 'Finish or cancel your mustering rally first' };
+  // Leaving a Covenant you founded disbands it, which the Warlord's own lock forbids.
+  if (s.covenant.founded) { const why = O.lockCheck(s.covenant.order, 'disband'); if (why) return { ok: false, reason: why }; }
   log(s, `You left [${s.covenant.tag}] ${s.covenant.name}.`);
-  s.covenant = { ...newCovenant(), honor: s.covenant.honor };
+  s.covenant = { ...newCovenant(), honor: s.covenant.honor, merit: s.covenant.merit };
   return { ok: true };
 }
 
@@ -137,7 +228,7 @@ export function assistAll(s: GameState, yourPower = 1000): ActionResult & { help
   }
   if (!helped) return { ok: false, reason: `Daily assist limit reached (${ASSISTS_PER_DAY})` };
   c.assist.helped = c.assist.helped.slice(-120);
-  c.honor += helped * HONOR_PER_ASSIST;
+  c.honor += helped * HONOR_PER_ASSIST; teamCredit(s, 'honor', helped * HONOR_PER_ASSIST);
   log(s, `Assisted ${helped} Covenant member${helped === 1 ? '' : 's'}: +${helped * HONOR_PER_ASSIST} Honor.`);
   return { ok: true, helped, shavedMs };
 }
@@ -168,7 +259,7 @@ export function donate(s: GameState, doctrine: string, packet: string): ActionRe
   if (c.donations.day !== today(s)) c.donations = { day: today(s), count: 0 };
   c.donations.count++;
   const focus = focusDoctrine(s) === d.id ? 2 : 1;
-  c.honor += p.honor * focus;
+  c.honor += p.honor * focus; teamCredit(s, 'honor', p.honor * focus);
   addDoctrineXp(s, d.id, p.xp * focus);
   return { ok: true };
 }
@@ -224,6 +315,7 @@ const KRAKEN_TRAVEL = (s: GameState, level: number, squad: Squad, heroIds: strin
  */
 export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id: string }, squad: Squad, heroIds: string[], spawnId?: string): ActionResult {
   if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant to lead rallies' };
+  const locked = covLockCheck(s, 'notices'); if (locked) return { ok: false, reason: locked };
   if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'A Trench Kraken rally needs at least 1 Goliath' };
   const chk = checkFleet(s, squad, heroIds, 'rally');
   if (!chk.ok) return chk;

@@ -21,7 +21,7 @@
 import type { Grant } from '../monetization/catalog';
 import { emptySquad, squadSize, TROOP_CLASSES, type Squad } from '../data/troops';
 import { simulateBattle } from './combat';
-import { covMembers, inCovenant } from './covenant';
+import { covMembers, creditCvcWin, inCovenant } from './covenant';
 import { terr } from './accord';
 import { STRUCTURE_FOOT, STRUCTURE_NAME, type StructureKind } from '../data/territory';
 import { applyGrants } from './grants';
@@ -81,7 +81,7 @@ const nameFor = (key: string) => `${FIRST[Math.floor(hash01(key, 51) * FIRST.len
 /** Whoever leads your Covenant: you if you founded it, otherwise its simulated leader. */
 export function yourLeader(s: GameState): { name: string; you: boolean } {
   if (!inCovenant(s) || s.covenant.founded) return { name: s.commander, you: true };
-  const r5 = covMembers(s, 1000).find((m) => m.role === 'R5');
+  const r5 = covMembers(s, 1000).find((m) => m.tier === 5);
   return r5 ? { name: r5.name, you: false } : { name: s.commander, you: true };
 }
 export function contender(s: GameState, id: string): Contender {
@@ -207,6 +207,8 @@ function conclude(s: GameState, c: CitadelState, tile: Tile, cycle: number) {
   c.titles = { cycle, holders: {} }; c.spoils = { cycle, left: winner === 'player' && w.you ? SPOILS_PER_REIGN : 0, mine: 0 };
   if (winner !== 'player') rivalCabinet(s, c, cycle, ranked.findIndex(([id]) => id === 'player'));
   const yr = ranked.findIndex(([id]) => id === 'player');
+  // First place in the Battle Of The Abyss is the CvC win that earns a prestige Covenant Flag pick.
+  if (winner === 'player') creditCvcWin(s, `cit${cycle}`);
   if (yr >= 0) {
     c.last = { cycle, rank: yr + 1, held: ranked[yr][1], of: Math.max(ranked.length, s.world.pacts.length + 1) }; // out of every Covenant in the trench, yours included
     applyGrants(s, RANK_REWARDS[Math.min(yr, RANK_REWARDS.length - 1)]);

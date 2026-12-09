@@ -19,6 +19,7 @@ import { newCovenant, newGather, newTerritory } from './fresh';
 import type { BattleReport } from './combat';
 import type { IntelState } from './intel';
 import type { CovenantState, GatherState, TerritoryState } from './fresh';
+import type { BadgeId, CovOrder, TeamKey } from './covorder';
 import type { SonarState } from './sonar';
 import type { DrydockState } from './drydock';
 import type { ResupplyCrate } from './catchup';
@@ -138,6 +139,16 @@ export interface GameState {
   surgeLogKey?: string;
   /** Server mode: the real Covenant this commander belongs to (the field name is part of the save format). */
   pact?: { id: string; name: string; tag: string } | null;
+  /** Server mode: the badges the Warlord gave you, the lock switches and tier titles of your real Covenant (copied by the server). */
+  covBadges?: BadgeId[]; covOrder?: CovOrder | null;
+  /** Your lifetime share of the Covenant team scores, and (server mode) how much of it the server has credited. */
+  covTeam?: Partial<Record<TeamKey, number>>; covTeamSent?: Partial<Record<TeamKey, number>>;
+  /** Server mode: Battle Of The Abyss #1 finishes waiting to be credited to the real Covenant. */
+  cvcWins?: string[];
+  /** Your portrait: a built-in one (`p:<id>`) or `custom` (core/avatar.ts). */
+  avatar?: string;
+  /** An uploaded avatar (a small WebP data URL), its review status, the portrait shown meanwhile and the upload time. */
+  avatarImg?: string; avatarStatus?: 'pending' | 'ok' | 'rejected'; avatarPortrait?: string; avatarAt?: number;
   /** Server mode: user ids whose chat messages are hidden. */
   blocked?: string[];
   version: number; createdAt: number; now: number; rngSeed: number; commander: string;

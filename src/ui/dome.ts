@@ -117,7 +117,8 @@ export function domeScene(s: GameState, o: SceneOpts): string {
     const plate = locked
       ? (isNew ? '<span class="lv new">NEW</span>' : o.preview ? '' : `<span class="lv lock" aria-hidden="true">🔒 T${pl.tier}</span>`)
       : o.preview ? (isNew ? '<span class="lv new">NEW</span>' : '')
-      : b ? `<span class="lv${busy ? ' busy' : up ? ' up' : st.level ? '' : ' build'}">${st.level ? `Lv ${st.level}` : 'Build'}${busy ? ' 🔨' : up ? ' ▲' : ''}</span>` : '';
+      // Nameplate: one or two words and a level pill, high contrast over any part of the painting.
+      : b ? `<span class="lv np${busy ? ' busy' : up ? ' up' : st.level ? '' : ' build'}"><b>${esc(BUILDINGS[b].short)}</b><i>${st.level ? `Lv ${st.level}` : 'Build'}${busy ? ' ⏱' : up ? ' ▲' : ''}</i></span>` : '';
     const box = ART_BOX[pl.id];
     if (box) {
       const [x0, y0, x1, y1, lx = 0.5] = box;

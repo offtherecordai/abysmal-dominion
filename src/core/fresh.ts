@@ -2,6 +2,7 @@
  * Fresh-save shapes for the Trench Map nodes and the Covenant. Kept apart from gather.ts and covenant.ts
  * (which depend on state.ts) so state.ts can build a new game without an import cycle.
  */
+import type { CovOrder } from './covorder';
 import { DOCTRINES, FOUNDED_COLOR } from '../data/covenant';
 
 export type NodeKind = 'kelp' | 'gas' | 'ore' | 'alloy' | 'isotope';
@@ -19,6 +20,12 @@ export const newGather = (): GatherState => ({ nodes: [] });
 
 export interface CovenantState {
   id: string | null; name: string; tag: string; color: string; joinedAt: number; founded: boolean;
+  /** The charter: tier titles, Warlord Badges, locks and Covenant Flags (core/covorder.ts). */
+  order?: CovOrder;
+  /** Simulated members the Warlord removed. */
+  kicked?: string[];
+  /** Covenant Shop: Honor spent and today's purchases. Kept here (not on the territory) so server-mode members have it too. */
+  merit?: { spent: number; day: number; bought: Record<string, number> };
   /** Honor: your contribution score (assists and donations). */
   honor: number;
   doctrines: Record<string, { level: number; xp: number }>;

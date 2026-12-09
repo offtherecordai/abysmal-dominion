@@ -14,7 +14,7 @@
 import { TROOP_CLASSES, type TroopClass } from '../../data/troops';
 import type { Grant } from '../../monetization/catalog';
 import { homePower, totalPower } from '../actions';
-import { covMembers, inCovenant } from '../covenant';
+import { covMembers, inCovenant, teamCredit } from '../covenant';
 import { applyGrants } from '../grants';
 import { thermal } from '../economy';
 import { currentOrNext, type CalSlot } from '../calendar';
@@ -172,6 +172,7 @@ export function beginEvent(s: GameState, ev: SurgeEvent, top?: boolean) {
     if (top !== undefined && su.settled < 10) su.top = top;
     return;
   }
+  if (su.event && su.merits > 0) teamCredit(s, 'surge', su.merits);
   if (su.event && su.merits > 0) su.history = [{ id: su.event.id, merits: su.merits, held: su.held, at: su.event.startAt }, ...su.history].slice(0, 10);
   Object.assign(su, { event: { ...ev, auto: ev.auto || undefined }, base: Math.round(homePower(s)), settled: 0, merits: 0, streak: 0, bypass: false, held: 0, breached: 0, citadelHeld: 0, citadelFell: 0, reinforce: [], incoming: [], caches: [], covClaimed: [], covPts: 0, chest: false, log: [], top: top ?? offlineTop(s) });
 }

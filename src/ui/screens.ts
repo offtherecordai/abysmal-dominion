@@ -10,7 +10,7 @@ import * as Su from '../core/systems/covenantSurge';
 import { STORM_ICON, stormDefenseView, stormHelpModal, stormSchedModal } from './surgeui';
 import { BATTLE_NAME, citadelStatus } from '../core/citadel';
 import { plumeIcon } from './thermal';
-import { LVL, POW, PPL, evHead, infoBtn, stat, subTabs, tabPane, tierRow, rIcons } from './compact';
+import { POW, PPL, evHead, infoBtn, stat, subTabs, tabPane, tierRow, rIcons } from './compact';
 import { relayModal } from './relay';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, squadSize } from '../data/troops';
@@ -26,6 +26,8 @@ import { crownIcon } from './icons';
 import { heroesScreen } from './heroui';
 import { marchComposer } from './command';
 import { covFoundForm, covInvites, covRows, covenantHub, covenantRallies } from './expcov';
+import { charterHead, charterOf, charterScreen } from './charter';
+import { chatPanel, unreadMentions } from './chat';
 import { covGifts, giftsReady } from '../core/covgifts';
 import { COVENANTS, FOUND_COST_CRYSTALS } from '../data/covenant';
 import { sublevelScreen } from './sublevel';
@@ -35,7 +37,7 @@ import * as G from '../core/veil';
 import { veilRivalRow, veilStatus, veilTimer } from './veil';
 import { veilIcon } from './veilfx';
 import { pendingMail } from '../platform/liveops';
-import { SLC, costHtml, esc, sprite, uiSprite, withItemIcons } from './html';
+import { SLC, costHtml, esc, sprite, uiSprite } from './html';
 import * as Wd from '../core/warden';
 import { predatorIcon } from './profile';
 import { dot, grantText, pane, tutClass } from './common';
@@ -328,7 +330,9 @@ function giftsTab(s: GameState): string {
 export function covenantView(s: GameState, ui: UiState): string {
   const net = ui.net, a = net?.covenants ?? null, mine = a?.mine;
   const pills = (act: string, cur: string, items: [string, string][]) => `<nav class="rk-pills">${items.map(([k, n]) => `<button data-act="${act}" data-v="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</nav>`;
-  if (net ? !mine : !C.inCovenant(s)) {
+  // One answer for every gate: the server roster once it has loaded, else the membership the save carries.
+  const member = net ? (a ? !!mine : !!C.membership(s)) : C.inCovenant(s);
+  if (!member) {
     // Sailing alone: found one, join an open one, or answer an invitation.
     const t: CovSolo = ui.covSolo ?? 'join';
     const netRows = (cta: string) => (a?.open ?? []).map((g) => `<div class="crow open"><span class="cv-tag sm">${esc(g.tag)}</span><b class="cr-t">${esc(g.name)}</b>${stat(PPL, `${g.members}/${g.max}`, 'cr-n')}<button class="btn sm glow cr-btn" data-act="netcovjoin" data-v="${g.id}">${cta}</button></div>`).join('');
@@ -345,9 +349,10 @@ export function covenantView(s: GameState, ui: UiState): string {
     }
     return tabPane('Covenant', subTabs('covsolo', t, [['create', 'Create'], ['join', 'Join'], ['invites', 'Invites']]), body, {});
   }
-  const t: CovTop = ui.covTop ?? 'mine';
+  // The Covenant screen opens on its chat.
+  const t: CovTop = ui.covTop ?? 'chat';
   let body = '', footer = '';
-  if (t === 'chat') body = net ? chatTab(s, ui) : '<div class="shop-empty"><b>Chat opens in online play</b></div>';
+  if (t === 'chat') body = chatPanel(s, ui);
   else if (t === 'gifts') body = giftsTab(s);
   else if (t === 'war') {
     const w = net ? 'crucible' : ui.covWar ?? 'rallies';
@@ -356,32 +361,13 @@ export function covenantView(s: GameState, ui: UiState): string {
   }
   else if (net) { body = myCovenantTab(s, ui); footer = `<button class="btn ghost" data-act="netcovleave">LEAVE</button>`; }
   else body = covenantHub(s, ui);
-  return tabPane('Covenant', subTabs('covtop', t, [['mine', 'My Covenant'], ['chat', 'Chat'], ['war', 'War / Crucible', Ar.payoutReady(s)], ['gifts', 'Gifts', giftsReady(s) > 0]]), body, { footer, fill: t === 'chat' && !!net, cls: 'covenant' });
+  return tabPane('Covenant', subTabs('covtop', t, [['chat', 'Chat', unreadMentions(s, ui).size > 0], ['mine', 'My Covenant'], ['war', 'War / Crucible', Ar.payoutReady(s)], ['gifts', 'Gifts', giftsReady(s) > 0]]), body, { footer, fill: t === 'chat', cls: 'covenant' });
 }
 
-/** Server mode: your Covenant's header and roster. */
-function myCovenantTab(_s: GameState, ui: UiState): string {
-  const a = ui.net!.covenants;
-  if (!a) return '<p class="meta">…</p>';
-  if (a.mine) {
-    const m = a.mine;
-    const roster = [...m.roster].sort((x, y) => (x.role === y.role ? y.power - x.power : x.role === 'leader' ? -1 : y.role === 'leader' ? 1 : x.role === 'officer' ? -1 : 1));
-    return `<div class="cv-ban"><span class="cv-tag">${esc(m.tag)}</span><b class="grow">${esc(m.name.toUpperCase())}</b>${stat(PPL, `${m.members}/${m.max}`, 'cv-count')}</div>
-      <div class="mem-list">${roster.map((r) => `<div class="mem${r.you ? ' you' : ''}"><span class="mem-r">${r.role === 'leader' ? crownIcon : r.role === 'officer' ? '★' : '•'}</span><b class="grow">${esc(r.name)}</b>${stat(LVL, String(r.magmacore), 'mem-c')}${stat(POW, fmtNum(r.power), 'mem-p')}</div>`).join('')}</div>`;
-  }
-  return '';
-}
-
-/** Server mode: the chat feed fills the screen, with channel pills on top and the input pinned at the bottom. */
-function chatTab(s: GameState, ui: UiState): string {
-  const c = ui.net!.chat, canCovenant = !!ui.net!.covenants?.mine;
-  const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const sysMsgs = s.log.slice(0, 40).map((l) => `<div class="chat-msg sys"><div class="chat-head"><b>SYSTEM</b> <span class="meta">${time(l.at)}</span></div><div>${withItemIcons(linkCoords(l.text))}</div></div>`).join('');
-  const msgs = c.messages.map((m) => `<div class="chat-msg ${m.you ? 'you' : ''}"><div class="chat-head"><b>${esc(m.name)}</b>${m.tag ? ` <span class="meta">[${esc(m.tag)}]</span>` : ''} <span class="meta">${time(m.at)}</span>
-      ${m.you ? '' : `<span class="grow"></span><button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report" aria-label="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block" aria-label="Block">⊘</button>`}</div><div class="chat-text">${withItemIcons(linkCoords(m.text))}</div></div>`).join('') || '<p class="meta chat-empty">💬</p>';
-  return `<div class="rk-pills chat-pills"><button data-act="chatchan" data-v="world" class="${c.channel === 'world' ? 'on' : ''}">WORLD</button><button data-act="chatchan" data-v="pact" class="${c.channel === 'pact' ? 'on' : ''}" ${canCovenant ? '' : 'disabled'}>COVENANT</button><button data-act="chatchan" data-v="system" class="${c.channel === 'system' ? 'on' : ''}">SYSTEM</button></div>
-    <div class="chat-log chat-fill">${c.channel === 'system' ? sysMsgs : msgs}</div>
-    ${c.channel === 'system' ? '' : `<div class="chat-in"><input class="txt grow" data-input="f-chat" maxlength="200" placeholder="Message..." value="${esc(ui.forms.chat)}"><button class="btn sm glow" data-act="chatsend">SEND</button></div>`}`;
+/** Server mode: your Covenant's header, then its members, flags and the Warlord's controls. */
+function myCovenantTab(s: GameState, ui: UiState): string {
+  const c = charterOf(s, ui);
+  return c ? `${charterHead(c)}${charterScreen(c, ui)}` : '<p class="meta">…</p>';
 }
 
 // ---------------- Raids (PvP) ----------------

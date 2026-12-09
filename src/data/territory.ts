@@ -59,8 +59,8 @@ export const RESERVE_CAP = { orichalcum: 90000, isotope: 24000 } as const;
 export const CHARTER_RESERVES = { orichalcum: 15000, isotope: 3800 } as const;
 
 // ---------------- Ranks ----------------
-/** Lifetime Honor that earns a rank in a Covenant you joined (founders are R5). R4 and R5 are officers. */
-export const RANK_HONOR = { R3: 150, R4: 600 } as const;
+/** Lifetime Honor that lifts you a tier in a Covenant you joined (founders are its Warlord). Tier 4 and up are officers. */
+export const TIER_HONOR = { 2: 50, 3: 150, 4: 600 } as const;
 
 // ---------------- Tactical Pins ----------------
 export type PinKind = 'anchor' | 'target' | 'defend';
