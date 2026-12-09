@@ -117,7 +117,24 @@ other gets a Covenant Supply Crate and a line in Covenant chat.
 Both stores ask for the same set: screenshots (phone, and iPad for iOS), a description, the privacy policy URL
 `https://play.abysmaldominion.com/legal/privacy.html`, a support URL or email, the age rating questionnaire, and
 the privacy / data-safety form. For that form the game collects: a device-generated account id, gameplay data,
-purchase history, and chat messages; nothing is used for tracking or advertising.
+purchase history, chat messages (Universe, Covenant and Private chat) and, only if the player uploads one, a profile
+photo; nothing is used for tracking or advertising, and nothing is sold.
+
+On Google Play's **Data safety** form that means:
+
+| Google's category | Collected | Why | Shared with other companies |
+|---|---|---|---|
+| App activity → In-app messages | Yes (chat, including Private chat) | App functionality | No |
+| App activity → Other user-generated content | Yes (names, Covenant tier titles, Tactical Pin labels) | App functionality | No |
+| Photos and videos → Photos | Yes, optional (a profile photo the player uploads) | App functionality | No |
+| App activity → App interactions | Yes (the saved game, the days played in the last 60) | App functionality, analytics (combined daily counts only) | No |
+| Financial info → Purchase history | Yes | App functionality, fraud prevention | No (the store itself handles payment) |
+| Device or other IDs | Yes (the device-generated account id) | App functionality | No |
+
+Also answer: data is encrypted in transit (HTTPS), and players can ask for deletion (Settings → Delete account,
+or the email address in the privacy policy). Players can see other players' messages and Covenant members can see a
+profile photo, so on Apple's form mark user content as collected and linked to the player, and on both stores say
+the app has user-generated content with reporting and blocking.
 
 Things reviewers check in a game like this, already handled in the game:
 

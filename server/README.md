@@ -116,12 +116,17 @@ Backups land in `server/backups/` (14 kept). For safety, copy them off the machi
 (`scp root@YOUR_IP:abysmal-dominion/server/backups/* .`) or enable your provider's snapshot feature (~20% of the server price).
 
 ### 5. Updating the game later
+The live server keeps a second copy of the repository in `/opt/new` for updates, and the running game in
+`/opt/abysmal-dominion`. To update:
 ```bash
-cd ~/abysmal-dominion && git pull && npm ci
-npm run build:online && npm run server:build
-docker compose -f server/docker-compose.yml --profile prod up -d
-docker compose -f server/docker-compose.yml restart nakama
+cd /opt/new && git pull && sh server/update.sh
 ```
+`server/update.sh` builds the game and the server module with the live server key, copies them into
+`/opt/abysmal-dominion`, copies a changed `start.sh` or `docker-compose.yml` (keeping the old one as `.bak`), and
+restarts the game server only when its code or settings changed. It ends with **UPDATE COMPLETE**.
+
+The script expects two separate copies. If the running game lives somewhere other than `/opt/abysmal-dominion`,
+point `LIVE` at it, and run the script from a different copy: `LIVE=/path/to/running/copy sh server/update.sh`.
 
 ### Admin console in production
 The console is not exposed to the internet. Open a tunnel from your computer, then browse to http://localhost:7351:
