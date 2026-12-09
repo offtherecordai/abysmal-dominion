@@ -26,6 +26,9 @@ Every section heading has an id, so a link can point straight at it, for example
 - **Shop:** the refund and no-cash-value notice, with the four links.
 - `legalLinks()` in `src/ui/common.ts` draws the links. `public/sw.js` never caches `/legal/`, so the pages are always
   fresh.
+- The copies of the pages inside the app bundles (`android/app/src/main/assets/public`, `ios/App/App/public` and
+  `dist-app`) are build output and are not in git. They hold version 1.0 until the next app build copies `public/`
+  again, so build the apps after these pages are final.
 
 ## What version 2.0 fixed
 
@@ -42,6 +45,28 @@ Every section heading has an id, so a link can point straight at it, for example
 5. **All pages.** Version 2.0, effective December 9, 2026. American spelling throughout. No word from the banned
    list appears on any page, including the word that the list bans in every form: the pages say "U.S." and "USA".
 
+## The second check
+
+After the pages were written, every factual sentence was checked a second time, independently, against the game's
+code and against the source of Nakama 3.25.0. Forty sentences changed before anything went live. Three worries turned
+out to be unfounded: Nakama removes every ranking row when an account is deleted, it keeps purchase rows with the
+Player ID cleared, and it replaces the old recovery code when a new one is created.
+
+The pages now quote numbers that live in the code. Change the page when the code changes:
+
+| Page and section | Number | Where it lives |
+| --- | --- | --- |
+| Purchases 1 | Skin bonuses: +2% troop HP, +3% heat output, +2% research speed | `src/core/actions.ts`, `src/core/economy.ts` |
+| Purchases 2 | Value labels: 100 Crystals per US $1, rounded down to 50%, 1000% at most | `src/monetization/valuation.ts` |
+| Purchases 4 | Price points, pricing by Magma Core tier, US $4.99 after three unbought offers | `ladderIndex` in `src/monetization/offers.ts` |
+| Purchases 4 | Six pop-ups a day, none in the first 20 minutes | `src/monetization/compliance.ts`, `OFFER_GRACE_MS` |
+| Purchases 5 | Ghost Veil: 15 minutes before a new one | `VEIL_COOLDOWN_MIN` in `src/core/veil.ts` |
+| Purchases 6 | Cargo Manifest: 8% / 50% / 42%, 20% / 80%, tenth roll | `upgradeManifest` in `src/core/ops/freighterEscort.ts` |
+| Purchases 6 | Quartermaster: nine lots, markdowns, five refreshes a day | `src/core/dailystock.ts` |
+| Community Rules 4 | 200 characters per message | `server/src/social.ts` |
+| Community Rules 6 | Raids: five Magma Core levels, six a day; plunder cut from 2.5 times the power; three raids in 72 hours | `src/core/realpvp.ts`, `src/core/warden.ts` |
+| Privacy 1 and 6 | 60 play days, 50 chat messages shown, 14 backups | the save, `server/src/social.ts`, `server/backup.sh` |
+
 ## What the pages do not promise, because the game does not do it yet
 
 Each of these was a promise in version 1.0. Add the code first, then put the sentence back.
@@ -54,18 +79,80 @@ Each of these was a promise in version 1.0. Add the code first, then put the sen
 | Switching purchases off for one account on request | A per-account flag checked by the purchase handler. |
 | A support button inside the game | A Contact Support button in Settings that fills in the Player ID. |
 
-Gaps found while checking the code, which the stores or the law may ask about:
+## Gaps in the game that the checks found
 
-- **Odds at the point of sale.** The odds for Relay Beacons are published in the Sonar Relay, but the Shop does not
-  link to them from the Beacon packs. The odds pop-up exists (`ui.modal = { kind: 'odds' }`); no button opens it.
-- **Cargo Manifest rolls** (Sunken Freighter Escort) can be paid for with Crystals. The screen shows the guarantee
-  but not the chance of each grade.
-- **Season Relic Pass.** Nothing ends a season (`PASS_DAYS` is never read), so the pass can be bought once per
-  account and never again.
-- **Unblocking a player.** The `unblock` command exists, but no button calls it.
-- **Tailored offers.** A player in the EU or UK may object to them. There is no per-account switch to turn them off.
+The pages describe what the game does today, so each of these is something to fix in the game, not in the pages.
+None of them costs a player money yet, because the web version takes no payments. Fix the first group before the
+apps go on sale.
+
+**What a buyer is told and the game does not do**
+
+- **Cosmetics that only the buyer sees.** Dome skins, nameplates and the Dome name are never sent to other players.
+  The shared map list holds a position, the Commander name and the Covenant tag, and other Domes are drawn with the
+  standard picture. The Tidecaller Pack says "Visible in your base, on the Trench Map and on your profile" and the
+  Leviathan Bone Dome says "on the world map" (`src/monetization/catalog.ts`). Purchases section 2 now says that
+  other players do not see them. Send the equipped skin and nameplate with the Dome, or change the pack text.
+- **"800% VALUE" on the Prestige Daily Pack** is typed into the catalog. The game's own formula (`valuePct`) gives
+  300% for that pack. Purchases section 2 has a sentence that says the label is a fixed figure. Delete the label
+  from the catalog entry, then delete that sentence.
+- **"40% OFF" on the Builder Drone intro price** compares US $2.99 with the US $4.99 pack, which also holds 300
+  Crystals. Purchases section 2 says so. Add the Crystals to the intro pack, or change the label to "INTRO PRICE"
+  and shorten the sentence.
+- **Season Relic Pass.** Nothing ends a season (`PASS_DAYS` is never read). The pass is sold once per account and
+  never again, and the Shop's "Season ends in" countdown runs out with nothing happening. Purchases section 5 now
+  says a season can run longer than the countdown shows.
+- **Skin bonuses.** No skin card shows a bonus. Leviathan Bone and Abyssal Ember name theirs in the pack text.
+  Magma Core Eclipse gives +2% research speed and says so nowhere. Sovereign Pearl Crown lists +2% march speed in
+  `src/data/dome.ts`, and no code applies it. Purchases section 1 lists the three bonuses that work.
+- **Guard Fleets** can be posted only on the small computer-run Domes of the player's own map (`sendGuard` in
+  `src/core/warden.ts`), never on a real player's Dome. The Community Rules no longer list them as a protection.
+  The in-game message still says "Only allied or smaller domes can be guarded".
+
+**Odds**
+
+- **Cargo Manifest rolls.** The screen shows the guarantee but not the chance of each grade. Purchases section 6
+  now publishes the chances. The stores want odds shown before the purchase, so show them on the screen too.
+- **Relay Beacon packs in the Shop** do not link to the odds, which are published in the Sonar Relay. The odds
+  pop-up exists (`ui.modal = { kind: 'odds' }`); no button in the Shop opens it.
+- **Quartermaster and Sonar Radar refreshes** cost Crystals and redraw random contents. Purchases section 6
+  describes them in words. The game shows no chances for them.
+
+**Fair play and safety**
+
+- **World chat can be reached around the game's checks.** The proxy passes on all of Nakama's built-in client
+  interface (`server/Caddyfile`), and the server puts no guard on it (`server/src/main.ts` registers only the
+  game's own calls). Nakama lets any signed-in client join a room and post to it, so a modified client could post in
+  World chat without the word filter, the rate limit or a mute. Covenant chat is closed to outsiders, because Nakama
+  checks membership. This was read from the code and from Nakama's source; it was not tried against the live server.
+  The fix is a few before-hooks that refuse the built-in calls the game does not use.
+- **Paid rolls can be predicted by a modified client.** The save that the server sends to the device contains the
+  random seed, and the Cargo Manifest roll is worked out from the day, the roll count and a counter that the free
+  radar refresh changes. Keep the seed on the server, or draw paid rolls from a source only the server has.
+- **A recovery code that leaks.** A device restored with a code keeps its own sign-in after the code is replaced,
+  and the game has no button to remove a device. Terms section 3 tells the player to write in. Remove the device in
+  the Nakama console, in the account's device list.
+- **Unblocking a player.** The `unblock` command exists, but no button calls it. The Community Rules say so.
+- **Chat reports** keep the reporter's copy of the text. Look the message up by its id before acting on a report.
+- **The Player ID is not a secret.** Other players' devices receive it with names, chat messages and raid data. Do
+  not accept it alone as proof that someone owns an account.
+
+**Privacy**
+
 - **Deleting an account by email request.** There is no owner tool for it. Deleting the user in the Nakama console
-  leaves the Dome on the map list and the ranking rows behind; the in-game button cleans up all of it.
+  removes the save, the rankings and the chat messages, but it leaves the Dome on the shared map list, and if the
+  player is the only leader of a Covenant, Nakama deletes the whole Covenant with it. The in-game button hands
+  leadership on first and clears the map entry.
+- **After an in-game deletion** the game reloads and creates a new, empty account on that device at once. Privacy
+  section 8 says so. A closing screen that waits for a tap would avoid creating an account nobody asked for.
+- **Tailored offers.** A player in the EU or UK may object to them. There is no per-account switch to turn them off.
+- **Phone backups.** The Android app allows system backup (`android:allowBackup="true"`), so the device identifier
+  and the cached save can come back on a reinstall or on a new phone. That helps players keep their accounts, and
+  the pages now mention it. Shut the app's data out of backups if you would rather it did not happen.
+- **Server logs** are kept by Docker until the container is recreated, because `server/docker-compose.yml` sets no
+  size limit. The Privacy Policy says logs are cleared when they are no longer needed. Add `logging` options
+  (`max-size`, `max-file`) to make that automatic.
+- **Discord.** The Privacy Policy no longer mentions a bot. The build in `server/discord-bot` is old: it calls
+  `ad_public_stats`, which the server does not have, and nothing starts it.
 
 ## Promises you keep by hand
 
@@ -74,6 +161,10 @@ No code does these. They are in the pages because the law or the stores expect t
 - Answer privacy requests within 30 days (45 days under some U.S. laws). Delete an account within 30 days when a
   player who cannot open the game asks by email and you are sure the account is theirs.
 - Read chat reports (the `reports` collection in the Nakama console) and act on them.
+- Before deleting an account or sending out its data on an emailed request, check ownership with more than the
+  Player ID, for example a store order number or details of the Dome that only its owner would know.
+- Remove a device from an account when its owner reports a leaked recovery code.
+- Clear old server logs until Docker is set to do it.
 - Never ask a player for their recovery code.
 - Give 30 days' notice in the game before shutting it down or retiring a paid feature, where reasonably possible.
 - Keep purchase records for seven years, then delete them.
@@ -107,8 +198,8 @@ No code does these. They are in the pages because the law or the stores expect t
 - **Phone number.** Apple's minimum license terms ask for a phone number as well as an email address in the contact
   section. Add one to Terms section 23 if the company has a business line.
 - **Effective date.** The pages say December 9, 2026. If they go live later, change the date on all five pages.
-- **Discord.** The Privacy Policy mentions a community bot that shows public rankings. Remove that paragraph if no
-  bot is ever run.
+- **Discord.** Privacy Policy section 4 says only that a community on another service follows that service's own
+  policy. If a bot that shows rankings ever runs there, add a sentence about it.
 
 ## Where the links go outside the code
 
