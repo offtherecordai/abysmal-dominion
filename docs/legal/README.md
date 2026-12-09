@@ -1,72 +1,151 @@
-# Legal documents: what exists and where each one goes
+# Legal documents for Abysmal Dominion
 
-**These are drafts.** They were written to fit how Abysmal Dominion actually works (Crystals, packs, Supply Cards,
-the Season Relic Pass, published odds, the minors' spend cap, device accounts, Covenant chat), but they are not legal
-advice. Have a lawyer licensed where Tunnelight Holdings LLC is registered review them before the game goes on sale.
+Version 2.0, written on 2026-12-09. It replaces version 1.0 completely. Every page was written from scratch for
+Abysmal Dominion only, and each one says so in its opening lines. Nothing in them comes from, or applies to, any
+other Tunnelight game.
+
+**These are drafts, not legal advice.** Each sentence was checked against what the game's code does, but a lawyer
+licensed in New Jersey should review them before the game goes on sale.
 
 ## The documents
 
 | File (served from the game's own site) | What it is |
 | --- | --- |
-| `public/legal/terms.html` → `/legal/terms.html` | Terms of Service and End User Licence Agreement, including Apple's required EULA terms |
-| `public/legal/purchases.html` → `/legal/purchases.html` | Purchases, Virtual Items and Refund Policy (packs, odds, passes, refunds, minors) |
-| `public/legal/privacy.html` → `/legal/privacy.html` | Privacy Policy (GDPR/UK, US state notice, children) |
-| `public/legal/conduct.html` → `/legal/conduct.html` | Community Rules (fair play, names, chat, enforcement, appeals) |
-| `public/legal/index.html` → `/legal/index.html` | Hub page linking all four |
+| `public/legal/terms.html` → `/legal/terms.html` | Terms of Service and end user license agreement, with Apple's required terms in section 15 |
+| `public/legal/purchases.html` → `/legal/purchases.html` | Purchases and Refunds: packs, special offers, cards and passes, published odds, a new device, refunds, minors |
+| `public/legal/privacy.html` → `/legal/privacy.html` | Privacy Policy: what is collected, what players see, recipients, retention, rights, deleting an account |
+| `public/legal/conduct.html` → `/legal/conduct.html` | Community Rules: fair play, names, both chat channels, Report and Block, enforcement, appeals |
+| `public/legal/index.html` → `/legal/index.html` | Hub page linking all four, with the contact details |
 
-## Where they are already wired in
+Every section heading has an id, so a link can point straight at it, for example `/legal/privacy.html#delete`.
 
-- **Intro screen** (first launch): "By playing you agree to our Terms of Service · …" under the start button.
-- **Settings (⚙)**: all four links at the bottom, plus the Player ID a player quotes in a privacy or support request.
-- **Abyssal Exchange** (store): refund and no-cash-value notice with all four links under the catalogue.
-- `legalLinks()` in `src/ui/views.ts` renders the links; `public/sw.js` leaves `/legal/` alone so the pages are
-  always fresh.
+## Where they are wired in
 
-## Where you still need to put them (outside the code)
+- **Opening screen:** "By playing you agree to our" followed by the four links.
+- **Settings:** the four links at the bottom, with the Player ID a player quotes when writing in.
+- **Shop:** the refund and no-cash-value notice, with the four links.
+- `legalLinks()` in `src/ui/common.ts` draws the links. `public/sw.js` never caches `/legal/`, so the pages are always
+  fresh.
 
-- **App Store Connect → App Information → Privacy Policy URL:** `https://<your domain>/legal/privacy.html` (required).
-- **App Store Connect → App Information → License Agreement:** choose a custom EULA and paste the text of
-  `terms.html`, or keep Apple's standard EULA and put the Terms link in the app description. The Terms already carry
-  Apple's minimum custom-EULA terms (section 15).
-- **App Store Connect → App Privacy ("nutrition label"):** declare what section 1 of the Privacy Policy lists:
-  Identifiers (device/user ID), Purchases, Usage Data, Diagnostics, User Content (chat, names), Coarse Location
-  (region). All "linked to you", none used for tracking.
-- **App Review:** games with random paid items must disclose odds before purchase (guideline 3.1.1). The in-game Odds
-  modal does that; the Purchases policy section 5 states it.
-- **Google Play Console → Policy → App content:** Privacy Policy URL, Data safety form (same categories), and the
-  account deletion URL (point it at `/legal/privacy.html#7`, or a dedicated form once you have one).
-- **Support URL** on both stores: `/legal/index.html` works until you have a support page.
+## What version 2.0 fixed
 
-## Blanks
+1. **Terms.** Accounts are explained as they really work: a device identifier plus a recovery code (Settings → Account
+   recovery). World chat is covered next to Covenant chat. Deleting an account points at the in-game button
+   (Settings → Delete account).
+2. **Purchases.** The promises the game cannot keep are gone (see the next section). New sections cover special offers
+   chosen per player, what happens on a new device, and the Covenant chat line a Surge Supply pack posts.
+3. **Privacy.** It lists only what the game collects. Removed: device type, time zone, usage events, region and age
+   signals, none of which the game collects. Added: World chat, reports and blocks, the recovery code, combined
+   counts, tailored offers, and exactly what account deletion erases and keeps.
+4. **Community Rules.** The Report and Block buttons are described, with email as the backup. Both chat channels are
+   covered.
+5. **All pages.** Version 2.0, effective December 9, 2026. American spelling throughout. No word from the banned
+   list appears on any page, including the word that the list bans in every form: the pages say "U.S." and "USA".
 
-None left. Filled on 2026-12-05: effective date (December 5, 2026), postal address, the support address (used for
-support, legal and privacy requests), New Jersey law, Somerset County courts, AAA consumer arbitration, hosting
-providers (Hetzner, Netlify) and retention periods (24 months, 90 days, 7 years).
+## What the pages do not promise, because the game does not do it yet
 
-Open item: the contact address is tunnelightholdings@gmail.com for now. tunnelightholdings.com is registered but has no
-mailboxes; once email forwarding for support@tunnelightholdings.com is set up, switch the pages back to it.
+Each of these was a promise in version 1.0. Add the code first, then put the sentence back.
 
-Open item: the copyright agent is listed as "Copyright Agent, Tunnelight Holdings LLC". A registered agent for the LLC
-(for example Northwest) is not a DMCA agent. To get DMCA safe-harbour protection, register one by name with the US
-Copyright Office (dmca.copyright.gov, $6, renew every 3 years) and put that name on the Terms page, section 14.
+| Left out | What the game would need |
+| --- | --- |
+| Hiding paid random items in Belgium and the Netherlands | Something that sets `compliance.region`. Until then, leave those two countries out of the store listings. |
+| A US $50 monthly spending cap for minors | An age signal from Apple or Google that sets `compliance.isMinor`. |
+| Deleting chat after 90 days | A cleanup job on the server. Today messages stay until the sender's account is deleted. |
+| Switching purchases off for one account on request | A per-account flag checked by the purchase handler. |
+| A support button inside the game | A Contact Support button in Settings that fills in the Player ID. |
 
-## Things to settle with your lawyer
+Gaps found while checking the code, which the stores or the law may ask about:
 
-1. **Age rating and children.** The documents say 13+. If the store listing or art would attract under-13s, COPPA
-   (US) and the UK Children's Code add duties: a neutral age gate, parental consent, no behavioural profiling.
-2. **Arbitration and class waiver** (Terms 19): enforceable in most of the US, not against EU/UK consumers. The opt-out
-   and small-claims carve-outs are included to keep it fair.
-3. **Loot boxes.** Paid random items are hidden for Belgium and the Netherlands in code. Other markets (for example
-   China, South Korea, Japan's "kompu gacha" rule, Australia's M rating for paid loot boxes) have their own rules.
-4. **EU 14-day withdrawal waiver** (Purchases 6): the law wants the player's express consent at the moment of
-   purchase. The stores' purchase sheets usually cover it; confirm for any direct web payments.
-5. **Value badges** ("600% VALUE"): must stay computed from real in-game prices (they are, in `valuation.ts`) to
-   avoid misleading-pricing claims.
-6. **Account deletion.** Apple requires in-app account deletion for apps with account creation. Accounts here are
-   created automatically per device; an in-app "Delete my account" button is not built yet and should be added
-   before submission.
-7. **Privacy Policy accuracy.** It states there is no advertising and no third-party analytics SDK. Update it before
-   adding either.
-8. **Other contracts you will sign rather than publish:** the Apple Developer Program Licence and Paid Applications
-   Agreement (needed before any in-app purchase can go live), Google Play's Developer Distribution Agreement, and
-   written work-for-hire / IP assignment agreements with every artist, composer or contractor who made assets.
+- **Odds at the point of sale.** The odds for Relay Beacons are published in the Sonar Relay, but the Shop does not
+  link to them from the Beacon packs. The odds pop-up exists (`ui.modal = { kind: 'odds' }`); no button opens it.
+- **Cargo Manifest rolls** (Sunken Freighter Escort) can be paid for with Crystals. The screen shows the guarantee
+  but not the chance of each grade.
+- **Season Relic Pass.** Nothing ends a season (`PASS_DAYS` is never read), so the pass can be bought once per
+  account and never again.
+- **Unblocking a player.** The `unblock` command exists, but no button calls it.
+- **Tailored offers.** A player in the EU or UK may object to them. There is no per-account switch to turn them off.
+- **Deleting an account by email request.** There is no owner tool for it. Deleting the user in the Nakama console
+  leaves the Dome on the map list and the ranking rows behind; the in-game button cleans up all of it.
+
+## Promises you keep by hand
+
+No code does these. They are in the pages because the law or the stores expect them.
+
+- Answer privacy requests within 30 days (45 days under some U.S. laws). Delete an account within 30 days when a
+  player who cannot open the game asks by email and you are sure the account is theirs.
+- Read chat reports (the `reports` collection in the Nakama console) and act on them.
+- Never ask a player for their recovery code.
+- Give 30 days' notice in the game before shutting it down or retiring a paid feature, where reasonably possible.
+- Keep purchase records for seven years, then delete them.
+- Run `server/backup.sh` every night with cron, as its first lines describe. The Privacy Policy says deleted data
+  leaves the backups in about two weeks, which is true only when that job runs nightly and keeps 14 copies.
+
+## Facts to confirm
+
+- **Server location.** The Privacy Policy says the server is in Hetzner's data center in Finland. That is read from
+  the server's address (95.217.x.x, which looks like one of Hetzner's Helsinki ranges). Check it in the Hetzner console
+  and correct section 4 if it differs.
+- **No second host.** `netlify.toml` exists, but play.abysmaldominion.com is served by Caddy on the game server, so
+  the policy names Hetzner only. If a copy of the game is also published through Netlify, add Netlify to section 4.
+- **Company details.** Tunnelight Holdings LLC, 971 US Highway 202N, Suite N, Branchburg, NJ 08876. New Jersey law,
+  courts in Somerset County or the federal court for New Jersey, AAA Consumer Arbitration Rules, a 30-day opt-out, a
+  liability cap of six months of purchases or US $50, and a one-year limit for claims. These carry over from
+  version 1.0.
+
+## Open items
+
+- **Contact address.** All pages use tunnelightholdings@gmail.com. When forwarding for
+  support@tunnelightholdings.com works, replace it in one pass:
+  `sed -i 's/tunnelightholdings@gmail.com/support@tunnelightholdings.com/g' public/legal/*.html`
+  Then change "currently Google (Gmail)" in Privacy Policy section 4 if the mail provider changed.
+- **Copyright agent.** Terms section 14 names "Copyright Agent, Tunnelight Holdings LLC". Register a named agent with
+  the U.S. Copyright Office (dmca.copyright.gov, $6, renewed every 3 years) and put that name in. Without it there is
+  no legal shelter from copyright claims over names and chat that players write. The registered agent of the LLC is
+  not this agent.
+- **Phone number.** Apple's minimum license terms ask for a phone number as well as an email address in the contact
+  section. Add one to Terms section 23 if the company has a business line.
+- **Effective date.** The pages say December 9, 2026. If they go live later, change the date on all five pages.
+- **Discord.** The Privacy Policy mentions a community bot that shows public rankings. Remove that paragraph if no
+  bot is ever run.
+
+## Where the links go outside the code
+
+- **App Store Connect → App Information → Privacy Policy URL:** `https://play.abysmaldominion.com/legal/privacy.html`.
+- **App Store Connect → License Agreement:** choose a custom license and paste the text of `terms.html`, or keep
+  Apple's standard license and link the Terms in the description. Terms section 15 carries Apple's minimum terms.
+- **App Store Connect → App Privacy:** declare Identifiers (user ID), Purchases (purchase history) and User Content
+  (gameplay content, plus other user content for names and chat). All are linked to the player; none is used for
+  tracking. The game collects no location, contacts, usage analytics or advertising data. Read each label's own
+  definition before you tick it.
+- **Google Play Console → App content:** the Privacy Policy URL, the Data safety form (the same three categories,
+  encrypted in transit, deletion available), and the account deletion URL
+  `https://play.abysmaldominion.com/legal/privacy.html#delete`.
+- **Support URL** on both stores: `https://play.abysmaldominion.com/legal/index.html`.
+
+## Contracts you sign rather than publish
+
+- **Artists, composers and contractors.** Get a signed work-for-hire or copyright transfer agreement from everyone
+  who made art, music or code for the game. Terms section 13 says Tunnelight owns everything in the game; these
+  agreements are what make that true.
+- **Apple Paid Applications Agreement** and **Google Play Developer Distribution Agreement**, each with a payments
+  profile and tax forms. Nothing can be sold in either store without them.
+
+## Questions for your lawyer
+
+1. **Age.** The pages say 13 and up, and the game has no age check. If the listing or art would attract younger
+   children, U.S. children's privacy law and the UK Children's Code add duties.
+2. **Arbitration and the class action waiver** (Terms 19). Usual in the U.S., not enforceable against consumers in the
+   EU or UK. New Jersey courts look closely at how clearly a waiver of the right to sue is written.
+3. **Paid random items.** Rules differ by country (Belgium, the Netherlands, China, South Korea, Japan, Australia's
+   age rating). Decide where to sell Relay Beacons for money.
+4. **Tailored offers.** EU consumer law requires telling a buyer when a price was personalized by automated means.
+   Purchases section 4 says so in the policy; ask whether a line on the offer itself is needed.
+5. **In-game currency in the EU.** Guidance from EU consumer authorities favors showing the real-money cost next to
+   prices in Crystals.
+6. **The 14-day withdrawal waiver** (Purchases 8). The law wants express consent at the moment of purchase. The stores'
+   payment windows usually cover it; confirm before adding any direct web payment.
+7. **EU chat moderation rules** (the Digital Services Act) if the game has players in Europe: a contact point, a
+   reason given with each mute or closure, and a way to complain.
+8. **App-store age-check laws** in Utah, Texas and Louisiana, some of which are being challenged in court.
+9. **Moving data from the EU to the U.S.** (Privacy 5). Which safeguard applies when a U.S. company runs a server in
+   Finland and works with the data from New Jersey.

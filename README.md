@@ -307,9 +307,9 @@ server.
 ## Legal pages (`public/legal/`, `docs/legal/README.md`)
 
 Terms of Service and EULA, Purchases and Refund Policy, Privacy Policy and Community Rules are static pages served at
-`/legal/`. They are linked from the intro, Settings and the Abyssal Exchange (`legalLinks()` in `src/ui/views.ts`).
-`docs/legal/README.md` lists the blanks to fill, the store-listing fields that need the URLs, and the points for a
-lawyer to review.
+`/legal/`. They are linked from the opening screen, Settings and the Shop (`legalLinks()` in `src/ui/common.ts`).
+`docs/legal/README.md` lists what version 2.0 changed, what is still open, the store-listing fields that need the
+URLs, and the points for a lawyer to review.
 
 ## Layout
 

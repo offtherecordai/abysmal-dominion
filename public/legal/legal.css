@@ -30,3 +30,14 @@ th { color: #a5f3fc; font-weight: 600; }
 .cards a span { color: #bfdbfe; font-size: 14.5px; }
 footer { max-width: 760px; margin: 0 auto; padding: 0 20px 40px; color: #93c5fd; font-size: 13.5px; }
 @media (max-width: 480px) { h1 { font-size: 25px; } table { font-size: 14px; } }
+h2[id] { scroll-margin-top: 12px; }
+/* Three-column tables stack into blocks on a phone. */
+@media (max-width: 480px) {
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack tr:first-child { display: none; }
+  table.stack tr { border-bottom: 1px solid #1e3a8a; padding: 10px 0; }
+  table.stack td { border: 0; padding: 2px 0; }
+  table.stack td:first-child { font-weight: 600; color: #a5f3fc; }
+  table.stack td[data-l] { color: #93c5fd; font-size: 13.5px; }
+  table.stack td[data-l]::before { content: attr(data-l) ": "; }
+}
