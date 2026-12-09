@@ -1,6 +1,7 @@
 # Legal documents for Abysmal Dominion
 
-Version 2.0, written on 2026-12-09. It replaces version 1.0 completely. Every page was written from scratch for
+Version 2.0, written on 2026-12-09, with the 2.1 update of the same day (Privacy, Community Rules, Terms and this
+hub; Purchases is still 2.0). Version 2.0 replaced version 1.0 completely. Every page was written from scratch for
 Abysmal Dominion only, and each one says so in its opening lines. Nothing in them comes from, or applies to, any
 other Tunnelight game.
 
@@ -45,6 +46,25 @@ Every section heading has an id, so a link can point straight at it, for example
 5. **All pages.** Version 2.0, effective December 9, 2026. American spelling throughout. No word from the banned
    list appears on any page, including the word that the list bans in every form: the pages say "U.S." and "USA".
 
+## What version 2.1 changed
+
+Written when the game gained Private chat, profile photos and the Covenant charter, and before those reached players.
+
+1. **Privacy.** World chat is now Universe chat. Added: Private chat (who can read it, the 40 kept per commander, the
+   copy the other commander keeps after a deletion), profile photos (what is stored, that the server strips the
+   file's hidden details, that only your Covenant's members see a photo, that picking a portrait deletes it, how
+   long it is kept), photo reports, the camera question on iPhone and iPad, tier titles and Warlord Badges among
+   what Covenant members see, and the automatic hiding of a photo after three reports.
+2. **Community Rules.** Three chat channels. Section 3 now covers profile photos, with its own anchor
+   (`/legal/conduct.html#photos`). Block also stops Private chat. The photo Report button is described.
+3. **Terms.** Your Content now includes Private chat, tier titles and profile photos, with the promise that a photo
+   is the player's to use and that anyone in it agreed.
+4. **Hub page.** The two summaries follow the changes.
+
+The game was changed to match one promise: picking a built-in portrait now deletes an uploaded photo from the save
+(`setPortrait` in `src/core/avatar.ts` and `handleAvatarSet` in `server/src/avatar.ts`). Before, the photo stayed
+stored. The iPhone app also gained the camera and photo-library permission texts (`ios/App/App/Info.plist`).
+
 ## The second check
 
 After the pages were written, every factual sentence was checked a second time, independently, against the game's
@@ -66,6 +86,9 @@ The pages now quote numbers that live in the code. Change the page when the code
 | Community Rules 4 | 200 characters per message | `server/src/social.ts` |
 | Community Rules 6 | Raids: five Magma Core levels, six a day; plunder cut from 2.5 times the power; three raids in 72 hours | `src/core/realpvp.ts`, `src/core/warden.ts` |
 | Privacy 1 and 6 | 60 play days, 50 chat messages shown, 14 backups | the save, `server/src/social.ts`, `server/backup.sh` |
+| Privacy 1 and 6 | Profile photo: 128 × 128 pixels, metadata stripped; 40 Private chat messages kept per commander | `finishCrop` in `src/ui/avatarpick.ts`, `cleanAvatarUpload` in `src/core/avatar.ts`, `DM_KEEP` in `server/src/social.ts` |
+| Privacy 3 | Uploaded photos go only to your own Covenant's member list; chat carries portraits only | `publicAvatar` uses in `server/src/social.ts` |
+| Privacy 2, Rules 3 and 5, Terms 8 | Three reports from different players hide a photo | `REPORTS_TO_HIDE` in `server/src/avatar.ts` |
 
 ## What the pages do not promise, because the game does not do it yet
 

@@ -50,5 +50,9 @@
 	<false/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Abysmal Dominion uses the camera only if you choose to take a photo for your commander avatar.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Abysmal Dominion opens your photos only if you choose one for your commander avatar. It reads just the photo you pick.</string>
 </dict>
 </plist>

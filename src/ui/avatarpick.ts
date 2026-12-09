@@ -21,10 +21,10 @@ export function avatarModal(s: GameState, online: boolean): string {
     : status === 'rejected' ? '<p class="av-note bad">Your last photo could not be used.</p>' : '';
   const cur = ownAvatar(s);
   const grid = PORTRAITS.map((k) => `<button class="av-pick${cur === k ? ' on' : ''}" data-act="avatarset" data-v="${k}" aria-label="Portrait ${k.slice(2)}" style="background-image:url('${esc(avatarUrl(k, ''))}')"></button>`).join('');
-  return `<h2>Avatar</h2><div class="av-cur">${avatarHtml(cur, s.commander, 'ava-l')}<span><b>${esc(s.commander)}</b><small>Shown on your Power badge, profile, Covenant roster, chat and leaderboards</small></span></div>${note}
+  return `<h2>Avatar</h2><div class="av-cur">${avatarHtml(cur, s.commander, 'ava-l')}<span><b>${esc(s.commander)}</b><small>A portrait shows with your chat messages and on your Covenant's member list. A photo shows only on your Covenant's member list.</small></span></div>${note}
     <div class="sect-h">PORTRAITS</div><div class="av-grid">${grid}</div>
     <label class="btn glow av-up">Upload a photo<input type="file" accept="image/jpeg,image/png,image/webp" data-input="avatarfile" hidden></label>
-    <p class="meta av-rules">JPEG, PNG or WebP. No nudity, violence, hate symbols or other people's photos.${online ? ' Photos are reviewed before other commanders see them; anyone can report one.' : ''}</p>`;
+    <p class="meta av-rules">JPEG, PNG or WebP. No nudity, violence, hate symbols, children or other people's photos without their permission.${online ? ' Members of your Covenant see your photo once it passes the checks, and can report it. Picking a portrait deletes your photo.' : ''}</p>`;
 }
 
 /** Check a picked file by its first bytes (not its name), size and dimensions, then open the crop view. */

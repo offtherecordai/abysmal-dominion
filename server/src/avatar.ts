@@ -57,7 +57,9 @@ export function handleAvatarSet(ctx: nkruntime.Context, nk: nkruntime.Nakama, pa
   const req = parse<{ image?: unknown; portrait?: unknown }>(payload, 70_000);
   if (req.portrait !== undefined) {
     if (!isPortraitKey(req.portrait)) throw new GameError('Pick a portrait');
-    const { state } = transact(nk, ctx, now, (s) => { s.avatar = req.portrait as string; s.avatarPortrait = req.portrait as string; }, logger);
+    // Going back to a portrait deletes the uploaded photo (and any review waiting on it).
+    const { state } = transact(nk, ctx, now, (s) => { s.avatar = req.portrait as string; s.avatarPortrait = req.portrait as string; delete s.avatarImg; delete s.avatarStatus; }, logger);
+    editQueue(nk, (q) => { delete q.pending[me]; delete q.reports[me]; });
     return { state, result: { ok: true } };
   }
   const clean = cleanAvatarUpload(req.image);

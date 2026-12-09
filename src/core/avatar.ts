@@ -31,7 +31,8 @@ export function ownAvatar(s: Pick<GameState, 'avatar' | 'avatarImg' | 'avatarSta
 /** Pick a built-in portrait (a command: it runs the same on the client and the server). */
 export function setPortrait(s: GameState, key: string): ActionResult {
   if (!isPortraitKey(key)) return { ok: false, reason: 'Pick a portrait' };
-  s.avatar = key; s.avatarPortrait = key;
+  // Going back to a portrait deletes the uploaded photo: nothing of it stays on the save (avatarAt keeps the cooldown).
+  s.avatar = key; s.avatarPortrait = key; delete s.avatarImg; delete s.avatarStatus;
   return { ok: true };
 }
 

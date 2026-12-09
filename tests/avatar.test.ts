@@ -94,6 +94,12 @@ describe('avatar review on the server', () => {
     expect(handleAvatarQueue(owner, nk, now).list).toEqual([]); // nothing waits for review
     expect(handleAvatarSet(ctxFor(A), nk, JSON.stringify({ image: url(webp(VP8L)) }), now, logger).result).toMatchObject({ ok: false, reason: /few minutes/ });
     expect(handleAvatarSet(ctxFor(C), nk, JSON.stringify({ image: 'data:image/webp;base64,AAAA' }), now, logger).result.ok).toBe(false);
+    // Picking a portrait deletes the photo from the save; the upload cooldown still holds.
+    handleAvatarSet(ctxFor(A), nk, JSON.stringify({ portrait: 'p:07' }), now, logger);
+    const back = handleLoad(ctxFor(A), nk, now).state;
+    expect(back.avatarImg).toBeUndefined(); expect(back.avatarStatus).toBeUndefined(); expect(back.avatar).toBe('p:07');
+    expect(rosterAvatar(nk, now)).toBe('p:07');
+    expect(handleAvatarSet(ctxFor(A), nk, JSON.stringify({ image: url(webp(VP8L)) }), now, logger).result).toMatchObject({ ok: false, reason: /few minutes/ });
   });
   it('three reports from different commanders send a photo back to review; a rejection restores the portrait', () => {
     const { nk, now, owner } = setup();
