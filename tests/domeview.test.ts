@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { BUILDINGS, BUILDING_IDS } from '../src/data/buildings';
 import { PLOTS, DOME_TIERS } from '../src/data/dome';
 import { newGame } from '../src/core/state';
-import { ACCENT, DECK_AT, DISTRICTS, GROUND, ROLE_ICON, artThumb, buildingArt, cityGround, domeScene, plotDistrict } from '../src/ui/dome';
+import { ACCENT, DECK_AT, DISTRICTS, GROUND, MOAT, ROLE_ICON, WATER, artThumb, buildingArt, cityGround, domeScene, plotDistrict } from '../src/ui/dome';
 
 /** One nameplate em, in ground units: the plate's font is 19px × --cz and a ground unit is 0.5px × --cz (styles.css). */
 const EM = 38;
@@ -45,6 +45,22 @@ describe('Dominion deck', () => {
     }
   });
 
+  it('stands every building on painted floor: clear of the channels, the basin and the moat', () => {
+    for (const f of ['deck', 'deck_lights', 'deck_water']) expect(existsSync(`public/sprites/dome/${f}.webp`), f).toBe(true);
+    const inEllipse = (x: number, y: number, [cx, cy, rx, ry]: readonly number[]) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
+    for (const [id, [x, y, s]] of Object.entries(DECK_AT)) {
+      // The platform under the building: an ellipse about .95 of the building wide, a little below the plot's middle.
+      const cy = y + 0.086 * s, rx = 0.47 * s, ry = rx / 1.95;
+      const foot = [x - rx, cy - ry, x + rx, cy + ry] as const;
+      for (const w of WATER) expect(meets(foot, w), `${id} / water ${w.join(',')}`).toBe(false);
+      // In the moat ring: every edge point of the platform is on the plaza, or every one is outside the moat.
+      const rim = [[x - rx, cy], [x + rx, cy], [x, cy - ry], [x, cy + ry]];
+      const onPlaza = rim.every(([px, py]) => inEllipse(px, py, MOAT.inner)), outside = rim.every(([px, py]) => !inEllipse(px, py, MOAT.outer));
+      expect(onPlaza || outside, `${id} / moat`).toBe(true);
+    }
+    expect(DECK_AT.p_magmacore.slice(0, 2)).toEqual([2960, 3150]);   // the Magma Core stands on the plaza
+  });
+
   it('groups the buildings into four districts', () => {
     expect(Object.keys(DISTRICTS).sort()).toEqual(['command', 'core', 'naval', 'resource']);
     const where = (b: string) => BUILDINGS[b as keyof typeof BUILDINGS].district;
@@ -56,7 +72,7 @@ describe('Dominion deck', () => {
     // Each fixed plot stands on its own district's platform.
     for (const p of PLOTS.filter((q) => q.fixed)) {
       const [x, y] = DECK_AT[p.id], boxes = DISTRICTS[BUILDINGS[p.fixed!].district].boxes;
-      expect(boxes.some(([x0, y0, x1, y1]) => x - 160 >= x0 && x - 160 <= x1 && y - 420 >= y0 && y - 420 <= y1), p.id).toBe(true);
+      expect(boxes.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1), p.id).toBe(true);
     }
   });
 
@@ -86,7 +102,9 @@ describe('Dominion deck', () => {
     expect(html).toContain('<b>Diver Bay</b>');
     expect(html).toContain('<b>Abyssal Lab</b>');
     expect(html).toContain('class="deck-svg"');
-    for (const d of Object.values(DISTRICTS)) expect(html).toContain(d.name.replace('&', '&'));
+    expect(html).toMatch(/<img class="deck-art" src="[^"]*sprites\/dome\/deck\.webp"/);
+    expect(html).toMatch(/<img class="deck-glow" src="[^"]*sprites\/dome\/deck_lights\.webp"/);
+    for (const d of Object.values(DISTRICTS)) expect(html).toContain(d.name.replace('&', '&amp;'));
   });
 
   it('dims structures of a later tier under a lock plate, and marks new plots in the tier preview', () => {

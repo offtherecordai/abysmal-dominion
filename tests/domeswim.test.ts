@@ -151,7 +151,7 @@ describe('Dominion sea life: markup and styles', () => {
     const s = newGame(1), tier = DOME_TIERS[0];
     const scene = domeScene(s, { tier, skin: s.skins.equipped, life: swimLayerHtml() });
     const at = (t: string) => { const i = scene.indexOf(t); expect(i, t).toBeGreaterThan(-1); return i; };
-    expect(at('class="city-swim"')).toBeGreaterThan(at('class="deck-svg"'));
+    expect(at('class="city-swim"')).toBeGreaterThan(at('class="deck-art"'));
     expect(at('class="city-swim"')).toBeLessThan(at('class="mod'));
     expect(domeScene(s, { tier, skin: s.skins.equipped, preview: true })).not.toContain('city-swim');
     expect(cityGround('<i></i>', true)).not.toContain('city-swim');

@@ -37,14 +37,14 @@ const WHALE_ODDS = 0.22;
  */
 interface Lane { x0: number; x1: number; y0: number; y1: number; size: readonly [number, number]; dim: readonly [number, number]; room: number; whale?: boolean }
 export const SWIM_LANES: readonly Lane[] = [
-  // The open water above the dome's north rim (ui/dome.ts: the deck starts a tenth of the way down): the widest
-  // stretch, and the whale's road.
-  { x0: 0.02, x1: 0.98, y0: 0.012, y1: 0.092, size: [0.026, 0.034], dim: [0.72, 0.92], room: 3, whale: true },
+  // The open water behind the dome's far glass wall (ui/dome.ts: the wall fills the top quarter of the painting, and
+  // a mask shows the swimmers through its panes only): the widest stretch, and the whale's road.
+  { x0: 0.02, x1: 0.98, y0: 0.03, y1: 0.2, size: [0.03, 0.04], dim: [0.6, 0.82], room: 3, whale: true },
   // The same water in shorter stretches: either end, and either side of the middle.
-  { x0: 0.006, x1: 0.3, y0: 0.03, y1: 0.08, size: [0.022, 0.028], dim: [0.62, 0.84], room: 1 },
-  { x0: 0.7, x1: 0.994, y0: 0.03, y1: 0.08, size: [0.022, 0.028], dim: [0.62, 0.84], room: 1 },
-  { x0: 0.3, x1: 0.5, y0: 0.02, y1: 0.075, size: [0.022, 0.028], dim: [0.7, 0.9], room: 2 },
-  { x0: 0.5, x1: 0.7, y0: 0.02, y1: 0.075, size: [0.022, 0.028], dim: [0.7, 0.9], room: 2 },
+  { x0: 0.006, x1: 0.3, y0: 0.08, y1: 0.24, size: [0.024, 0.03], dim: [0.5, 0.72], room: 1 },
+  { x0: 0.7, x1: 0.994, y0: 0.08, y1: 0.24, size: [0.024, 0.03], dim: [0.5, 0.72], room: 1 },
+  { x0: 0.3, x1: 0.5, y0: 0.04, y1: 0.22, size: [0.024, 0.03], dim: [0.58, 0.8], room: 2 },
+  { x0: 0.5, x1: 0.7, y0: 0.04, y1: 0.22, size: [0.024, 0.03], dim: [0.58, 0.8], room: 2 },
 ];
 
 export interface Swimmer {

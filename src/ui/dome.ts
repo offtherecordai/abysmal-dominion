@@ -4,25 +4,34 @@ import type { GameState } from '../core/state';
 import { esc, sprite } from './html';
 
 /**
- * The Dominion city view: a wide underwater deck split into four districts, every building standing on it as its own
- * structure.
+ * The Dominion city view: the painted floor of the Dome with every building standing on it as its own structure.
  *
- *   Command, Research & Intel along the north edge; the Central Core & Crew in the middle west, round the Magma Core;
- *   the Resource & Vault Wing over the whole east side; the Naval & Military Wing along the south, beside the open-water
- *   basin of the Drydock.
+ * The ground is one painting (public/sprites/dome/deck.webp, made game-sized by tools/dome-deck.py): the far glass
+ * wall with open water behind it along the top, and below it the deck: four eight-sided pads round a central reactor
+ * plaza, a moat, water channels and a submarine basin. The districts follow the painting:
  *
- * The ground (one inline SVG) is the dome floor: deck plating, a raised platform for each district, walkways, water
- * channels and faint district names, inside the dome's glass rim, with open water above it for the sea life
- * (domeswim.ts). Each plot is a button standing on that ground: a footprint glow in the building's accent colour,
- * the building itself (an isometric sprite on its own round platform, cut from the concept sheet by
- * tools/dome-sprites.py), a few animated details, and a nameplate under it (role icon, short name, level badge).
+ *   Command, Research & Intel on the north-west pad; the Central Core & Crew on the north-east pad, with the Magma Core
+ *   on the plaza in the middle; the Resource & Vault Wing across the south-west; the Naval & Military Wing in the
+ *   south-east, round the basin where the Drydock stands.
+ *
+ * Over the painting lie its light strips (a second picture, blended in and pulsing, tinted by the dome tier or skin),
+ * the sea life swimming behind the glass (domeswim.ts) and the district names. Each plot is a button standing on that
+ * ground: a footprint glow in the building's accent colour, the building itself (an isometric sprite on its own round
+ * platform, cut from the concept sheet by tools/dome-sprites.py), a few animated details, and a nameplate under it
+ * (role icon, short name, level badge).
  *
  * Every size is in ground units (GROUND), shown at 0.5 px × the city zoom (--cz, main.ts). Nameplates scale with the
  * zoom too, so the spacing that keeps them apart (DECK_AT, checked by tests/domeview.test.ts) holds at every zoom.
  */
-export const GROUND = { w: 5920, h: 4190 } as const;
-/** Where the deck starts inside the ground: open water above it, a thin margin round the other sides. */
-const DECK_X = 160, DECK_Y = 420;
+export const GROUND = { w: 5920, h: 5090 } as const;
+/** The painting's water: the two channels, the moat round the plaza and the basin, as boxes no building may stand in. */
+export const WATER: readonly (readonly [number, number, number, number])[] = [
+  [2860, 1400, 3050, 2500],   // north channel
+  [0, 3140, 2000, 3260], [3960, 3140, 5920, 3260],   // west and east channels
+  [4080, 3920, 5220, 4580],   // basin
+];
+/** The moat: the ring of water between the reactor plaza and the deck round it, as two ellipses [cx, cy, rx, ry]. */
+export const MOAT = { inner: [2960, 3200, 750, 420], outer: [2960, 3200, 960, 560] } as const;
 
 /** The chamber painting and the old panorama: still the source of the building sheet's crops (artThumb). */
 export const ART = { w: 2816, h: 1536 } as const;
@@ -46,35 +55,34 @@ export function artThumb(plotId: string): string | null {
 }
 
 /**
- * Each plot on the deck: [x, y, size] in deck units. (x, y) is the middle of the building's footprint; `size` is the
- * width of the building. Its picture fills the box from (x − size/2, y − .85·size) to (x + size/2, y + .3·size) and the
- * nameplate hangs under that, so rows are spaced a full box and a plate apart, with room for each district's name.
+ * Each plot on the ground: [x, y, size]. (x, y) is the middle of the building's footprint; `size` is the width of the
+ * building. Its picture fills the box from (x − size/2, y − .85·size) to (x + size/2, y + .3·size) and the nameplate
+ * hangs under that, so rows are spaced a full box and a plate apart. Every platform stands on painted floor: on a
+ * pad or the plating round it, clear of the water (WATER).
  */
-const C = [460, 1220, 1980, 2740, 3500, 4260, 5020], K = [460, 1160, 1860, 2560];
-const DECK: Record<string, [number, number, number]> = {
-  // Command, Research & Intel (north)
-  p_temple: [C[0], 520, 400], p_archive: [C[1], 520, 460], p_hall: [C[2], 520, 460], p_subdock: [C[3], 520, 460], p_beacon: [C[4], 520, 460],
-  // Central Core & Crew: the crew buildings in two rows, the Magma Core in the middle of the deck beside them
-  p_mirror: [K[0], 1335, 400], p_exchanger: [K[1], 1345, 460], p_messhall: [K[2], 1345, 460],
-  p_quarters: [810, 1950, 460], p_sickbay: [1510, 1950, 460], p_magmacore: [K[3], 1640, 640],
-  // Resource & Vault Wing (east)
-  o7: [C[5], 520, 440], o10: [C[6], 520, 440],
-  o1: [C[4], 1300, 440], o3: [C[5], 1300, 440], o5: [C[6], 1300, 440],
-  o2: [C[4], 2050, 440], p_vault: [C[5], 2050, 460], o6: [C[6], 2050, 440],
-  o4: [C[4], 2680, 440], o8: [C[5], 2680, 440], o9: [C[6], 2680, 440],
-  // Naval & Military (south): the bays and defences in two rows, the Drydock beside the basin
-  p_hullbay: [K[0], 2755, 460], p_spearbay: [K[1], 2755, 460], p_diverbay: [K[2], 2755, 460],
-  p_bulkhead: [K[0], 3378, 460], p_dome: [K[1], 3378, 460], p_goliathbay: [K[2], 3378, 460], p_barracks: [K[3], 3090, 640],
+export const DECK_AT: Record<string, [number, number, number]> = {
+  // Command, Research & Intel: the north-west pad
+  p_archive: [740, 1950, 460], p_hall: [1340, 1950, 460], p_subdock: [1940, 1950, 460],
+  p_temple: [1040, 2560, 400], p_beacon: [1640, 2560, 460],
+  // Central Core & Crew: the north-east pad, and the Magma Core on the plaza inside the moat
+  p_messhall: [3980, 1950, 460], p_exchanger: [4580, 1950, 460], p_sickbay: [5180, 1950, 460],
+  p_mirror: [4280, 2560, 400], p_quarters: [4880, 2560, 460],
+  p_magmacore: [2960, 3150, 680],
+  // Resource & Vault Wing: three rows across the south-west
+  o1: [420, 3704, 420], o2: [1060, 3704, 420], o3: [1700, 3704, 420],
+  o4: [420, 4258, 420], p_vault: [1060, 4258, 420], o5: [1700, 4258, 420], o6: [2340, 4258, 420],
+  o7: [420, 4812, 420], o8: [1060, 4812, 420], o9: [1700, 4812, 420], o10: [2340, 4812, 420],
+  // Naval & Military: round the basin in the south-east, the Drydock on its near shore
+  p_diverbay: [4560, 3660, 460], p_spearbay: [5200, 3660, 460], p_hullbay: [5540, 4262, 460],
+  p_dome: [4260, 4862, 460], p_goliathbay: [4900, 4862, 460], p_bulkhead: [5540, 4862, 460],
+  p_barracks: [3560, 4330, 640],
 };
-/** Each plot's place in ground units: [x, y, size]. */
-export const DECK_AT: Record<string, [number, number, number]> = Object.fromEntries(Object.entries(DECK).map(([id, [x, y, s]]) => [id, [x + DECK_X, y + DECK_Y, s]]));
-
-/** The four districts: their name on the deck, their colour, and the platforms they stand on (deck units). */
-export const DISTRICTS: Record<District, { name: string; color: string; boxes: [number, number, number, number][]; label: [number, number] }> = {
-  command: { name: 'COMMAND · RESEARCH · INTEL', color: '#c084fc', boxes: [[110, 70, 3830, 780]], label: [150, 52] },
-  core: { name: 'CENTRAL CORE & CREW', color: '#22d3ee', boxes: [[110, 860, 3060, 2200]], label: [160, 930] },
-  resource: { name: 'RESOURCE & VAULT WING', color: '#fbbf24', boxes: [[3930, 70, 5490, 780], [3160, 860, 5490, 2930]], label: [3970, 52] },
-  naval: { name: 'NAVAL & MILITARY WING', color: '#38bdf8', boxes: [[110, 2280, 3060, 3610]], label: [160, 2350] },
+/** The four districts: their name on the floor (where it is written, and from which end), their colour, and the ground they cover. */
+export const DISTRICTS: Record<District, { name: string; color: string; boxes: [number, number, number, number][]; label: [number, number, 'start' | 'middle' | 'end'] }> = {
+  command: { name: 'COMMAND · RESEARCH · INTEL', color: '#c084fc', boxes: [[300, 1500, 2300, 2900]], label: [250, 3060, 'start'] },
+  core: { name: 'CENTRAL CORE & CREW', color: '#22d3ee', boxes: [[3600, 1500, 5600, 2900], [2000, 2400, 3920, 3800]], label: [5670, 3060, 'end'] },
+  resource: { name: 'RESOURCE & VAULT WING', color: '#fbbf24', boxes: [[100, 3280, 2800, 5090]], label: [250, 3335, 'start'] },
+  naval: { name: 'NAVAL & MILITARY WING', color: '#38bdf8', boxes: [[3080, 3280, 5920, 5090]], label: [3540, 4700, 'middle'] },
 };
 /** The district of a plot: its building's, or the Resource Wing for an open plot. */
 export const plotDistrict = (plotId: string): District => {
@@ -185,45 +193,25 @@ export interface SceneOpts {
   life?: string;
 }
 
-/** The dome floor: water, the glass rim, plating, district platforms, walkways, water channels and district names. */
-function groundSvg(o: SceneOpts): string {
+/** Hue of a colour, in degrees. */
+function hue(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  if (!d) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return Math.round((h * 60 + 360) % 360);
+}
+/** The light strips are painted cyan; a dome tier or skin turns them to its own light. */
+const STRIP_HUE = 187;
+
+/** The painted dome floor, and over it the pulsing light strips (in the tier's or skin's light) and the district names. */
+function groundArt(o: SceneOpts): string {
   const pal = domePalette(o.tier, o.skin);
-  const g = (x: number) => x + DECK_X, h = (y: number) => y + DECK_Y;
-  const plats = (Object.entries(DISTRICTS) as [District, (typeof DISTRICTS)[District]][]).map(([, d]) => d.boxes.map(([x0, y0, x1, y1]) =>
-    `<rect x="${g(x0)}" y="${h(y0)}" width="${x1 - x0}" height="${y1 - y0}" rx="70" fill="${d.color}" fill-opacity=".05" stroke="${d.color}" stroke-opacity=".38" stroke-width="7"/>`
-    + `<rect x="${g(x0) + 22}" y="${h(y0) + 22}" width="${x1 - x0 - 44}" height="${y1 - y0 - 44}" rx="54" fill="none" stroke="${d.color}" stroke-opacity=".16" stroke-width="3" stroke-dasharray="26 22"/>`).join('')).join('');
-  const labels = Object.values(DISTRICTS).map((d) => `<text x="${g(d.label[0])}" y="${h(d.label[1])}" fill="${d.color}">${d.name}</text>`).join('');
-  // Walkways: the avenues between districts, a spur through the core plaza and one down to the Drydock.
-  const core = DECK.p_magmacore, dock = DECK.p_barracks;
-  const walks = `M${g(80)} ${h(820)} H${g(5520)} M${g(80)} ${h(2240)} H${g(3110)} M${g(3110)} ${h(820)} V${h(3620)} M${g(3110)} ${h(1600)} H${g(5520)}`
-    + ` M${g(core[0])} ${h(820)} V${h(2240)} M${g(2210)} ${h(2240)} V${h(dock[1] + 40)} H${g(dock[0])}`;
-  // Water: a channel down the middle of the deck, a moat round the core plaza and the Drydock's open basin.
-  const chan = `M${g(3110)} ${h(900)} V${h(2900)}`;
-  const basin = `<rect x="${g(3170)}" y="${h(2990)}" width="${5490 - 3170}" height="${3610 - 2990}" rx="80" fill="url(#gw)" stroke="#38bdf8" stroke-opacity=".45" stroke-width="6"/>`;
-  const moat = `<ellipse cx="${g(core[0])}" cy="${h(core[1] + 62)}" rx="430" ry="232" fill="none" stroke="url(#gw)" stroke-width="46"/>`;
-  return `<svg class="deck-svg" viewBox="0 0 ${GROUND.w} ${GROUND.h}" preserveAspectRatio="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="gsea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#031a33"/><stop offset=".3" stop-color="#04142a"/><stop offset="1" stop-color="#020a17"/></linearGradient>
-      <radialGradient id="gfloor" cx=".42" cy=".42" r=".75"><stop offset="0" stop-color="${pal.floor}" stop-opacity=".95"/><stop offset="1" stop-color="#07111f"/></radialGradient>
-      <linearGradient id="gw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e7490"/><stop offset=".5" stop-color="#0891b2" stop-opacity=".85"/><stop offset="1" stop-color="#155e75"/></linearGradient>
-      <pattern id="gplate" width="120" height="120" patternUnits="userSpaceOnUse"><path d="M0 0H120V120" fill="none" stroke="#9fc4e8" stroke-opacity=".07" stroke-width="3"/><circle cx="8" cy="8" r="3" fill="#9fc4e8" fill-opacity=".1"/></pattern>
-    </defs>
-    <rect width="${GROUND.w}" height="${GROUND.h}" fill="url(#gsea)"/>
-    <rect class="deck-rim-glow" x="40" y="300" width="${GROUND.w - 80}" height="${GROUND.h - 340}" rx="260" fill="none" stroke="${pal.light}" stroke-opacity=".25" stroke-width="70"/>
-    <rect x="40" y="300" width="${GROUND.w - 80}" height="${GROUND.h - 340}" rx="260" fill="url(#gfloor)"/>
-    <rect x="40" y="300" width="${GROUND.w - 80}" height="${GROUND.h - 340}" rx="260" fill="url(#gplate)"/>
-    ${plats}
-    <path d="${walks}" fill="none" stroke="#0b1626" stroke-opacity=".85" stroke-width="70" stroke-linecap="round"/>
-    <path d="${walks}" fill="none" stroke="#5f8bb8" stroke-opacity=".22" stroke-width="54" stroke-linecap="round"/>
-    <path class="deck-lights" d="${walks}" fill="none" stroke="${pal.light}" stroke-opacity=".55" stroke-width="5" stroke-dasharray="14 46" stroke-linecap="round"/>
-    <path d="${chan}" fill="none" stroke="url(#gw)" stroke-width="80" stroke-linecap="round"/>
-    <path class="deck-shimmer" d="${chan}" fill="none" stroke="#a5f3fc" stroke-opacity=".5" stroke-width="6" stroke-dasharray="40 90"/>
-    ${moat}<ellipse class="deck-shimmer" cx="${g(core[0])}" cy="${h(core[1] + 62)}" rx="430" ry="232" fill="none" stroke="#a5f3fc" stroke-opacity=".45" stroke-width="5" stroke-dasharray="40 90"/>
-    ${basin}<path class="deck-shimmer" d="M${g(3260)} ${h(3150)} H${g(5400)} M${g(3260)} ${h(3300)} H${g(5400)} M${g(3260)} ${h(3450)} H${g(5400)}" stroke="#a5f3fc" stroke-opacity=".35" stroke-width="5" stroke-dasharray="60 120"/>
-    <g class="deck-labels">${labels}</g>
-    <rect x="40" y="300" width="${GROUND.w - 80}" height="${GROUND.h - 340}" rx="260" fill="none" stroke="${pal.frame}" stroke-width="26"/>
-    <rect x="40" y="300" width="${GROUND.w - 80}" height="${GROUND.h - 340}" rx="260" fill="none" stroke="${pal.frameHi}" stroke-opacity=".7" stroke-width="5"/>
-  </svg>`;
+  const turn = hue(pal.light) - STRIP_HUE;
+  const labels = Object.values(DISTRICTS).map((d) => `<text x="${d.label[0]}" y="${d.label[1]}" text-anchor="${d.label[2]}" fill="${d.color}">${d.name.replace('&', '&amp;')}</text>`).join('');
+  return `<img class="deck-art" src="${sprite('dome/deck.png')}" alt="" draggable="false" decoding="async">
+    <img class="deck-glow" src="${sprite('dome/deck_lights.png')}" alt="" draggable="false" decoding="async"${Math.abs(turn) > 4 ? ` style="filter:hue-rotate(${turn}deg)"` : ''}>
+    <svg class="deck-svg" viewBox="0 0 ${GROUND.w} ${GROUND.h}" preserveAspectRatio="none" aria-hidden="true"><g class="deck-labels">${labels}</g></svg>`;
 }
 
 export function domeScene(s: GameState, o: SceneOpts): string {
@@ -259,8 +247,8 @@ export function domeScene(s: GameState, o: SceneOpts): string {
   }).filter((m): m is { y: number; html: string } => !!m);
   // Back to front, so nearer buildings stand in front of farther ones.
   const html = mods.sort((a, b) => a.y - b.y).map((m) => m.html).join('');
-  return `<div class="deck tier-${o.tier.tier}${o.preview ? ' preview' : ''}">
-    ${groundSvg(o)}
+  return `<div class="deck tier-${o.tier.tier}${o.preview ? ' preview' : ''}" style="--water:url('${sprite('dome/deck_water.png')}')">
+    ${groundArt(o)}
     ${o.life ?? ''}
     ${html}
     ${o.preview ? `<div class="tier-badge">Tier ${o.tier.tier} · ${esc(o.tier.name)}</div>` : ''}
