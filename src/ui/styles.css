@@ -126,7 +126,6 @@ select { background: #0008; color: var(--text); border: 1px solid #ffffff22; bor
 @media (max-width: 640px) { .stage { aspect-ratio: 4 / 3; min-height: 260px; border-radius: 12px; } }
 .stage .layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .stage .layer.front { z-index: 400; }
-.stage .layer.dome-bg { object-fit: cover; object-position: center 62%; }
 .stage .bld, .stage .plot { position: absolute; transform: translate(-50%, -88%); display: flex; flex-direction: column; align-items: center; background: none; border: none; padding: 0; }
 .stage .bld img { width: 100%; height: auto; filter: drop-shadow(0 8px 6px #000a); transition: transform .15s, filter .15s; }
 .stage .bld:hover img, .stage .bld.sel img { transform: translateY(-3px) scale(1.06); filter: drop-shadow(0 0 12px #7ff3ffcc); }
@@ -149,7 +148,6 @@ select { background: #0008; color: var(--text); border: 1px solid #ffffff22; bor
 .dot { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; padding: 0 4px; margin-left: 6px; border-radius: 999px; background: #e5322b; color: #fff; font-size: 12px; font-style: normal; font-weight: 800; box-shadow: 0 0 0 2px #0a1a23; vertical-align: 1px; }
 .hero-card .dot, .quest .dot { position: absolute; top: -5px; right: -5px; margin: 0; }
 .tut-target { position: relative; animation: tutglow 1.2s infinite; border-radius: 10px; }
-.stage .tut-target .lv, .stage .tut-target .pad { animation: tutglow 1.2s infinite; }
 @keyframes tutglow { 0%, 100% { box-shadow: 0 0 0 2px #7ff3ff, 0 0 12px #7ff3ff99; } 50% { box-shadow: 0 0 0 4px #7ff3ff, 0 0 26px #7ff3ffdd; } }
 @keyframes pulse { 50% { transform: scale(1.08); } }
 @keyframes throb { 50% { box-shadow: 0 0 18px #e0664f66; } }
@@ -1265,78 +1263,12 @@ body { margin: 0; padding: 0; }
    Dominion city: the painted dome interior is the city. No building pictures sit on top of it;
    each plot is a hotspot framed on its painted structure, with a level plate at the base.
    ===================================================================== */
-.stage.art { aspect-ratio: 2816 / 1536; min-height: 0; border-radius: 14px; background: #04101a; }
-.stage.art .layer.dome-bg { object-fit: fill; object-position: center; }
-.city-blur { position: absolute; inset: -30px; background-size: cover; background-position: center 55%; filter: blur(22px) brightness(.38) saturate(.9); transform: scale(1.1); }
-/* Fit the painting to the screen height (zoomed a little on wide screens); pan for the rest. */
-.city .stage.art { height: max(112cqh, 54.6cqw); width: auto; aspect-ratio: 2816 / 1536; margin: 0 auto; border-radius: 0; box-shadow: 0 0 60px #000c; }
-.bpin { position: absolute; padding: 0; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 12px; -webkit-tap-highlight-color: transparent; }
-.bpin:disabled { cursor: default; opacity: 1; }
-.bpin .lv { position: absolute; left: 50%; bottom: 0; z-index: 3; transform: translate(-50%, 45%); padding: 2px 10px; border-radius: 999px; white-space: nowrap;
-  font-family: var(--font-display); font-size: 14px; font-weight: 700; letter-spacing: .03em; background: #020a14e6; border: 1.5px solid #38bdf8; color: #e0f7ff; box-shadow: 0 2px 8px #000c; }
-.bpin .lv.up { background: linear-gradient(180deg, #1d5e3a, #123d26); border-color: #4ade80; color: #eafff1; }
-.bpin .lv.busy { border-color: #7fe6ff; color: #7fe6ff; }
-.bpin .lv.build { background: linear-gradient(180deg, #0e4a7a, #082c4c); border-color: #7fe6ff; }
-.bpin .lv.lock { font-size: 12px; padding: 1px 8px; border-color: #3b5b78; color: #9fb7cc; background: #020a14cc; }
-.bpin .lv.new { background: linear-gradient(90deg, #0284c7, #22d3ee); color: #001826; border-color: #e0f7ff; animation: pulse 1.4s infinite; }
-/* Painted structures: a soft glow on hover, a dim veil while locked or not yet built. */
-.bpin.art::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; transition: background .15s, backdrop-filter .15s;
-  -webkit-mask-image: radial-gradient(ellipse 58% 56% at 50% 52%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 58% 56% at 50% 52%, #000 55%, transparent 100%); }
-.bpin.art:not(:disabled):hover::before { background: radial-gradient(ellipse at 50% 60%, #7fe6ff2e, transparent 70%); backdrop-filter: brightness(1.18) saturate(1.1); }
-.bpin.art.locked::before { backdrop-filter: grayscale(.85) brightness(.45); background: #020a1455; }
-.bpin.art.ghost::before { backdrop-filter: grayscale(.6) brightness(.7); background: radial-gradient(ellipse at 50% 60%, #7fe6ff22, transparent 70%); }
-/* The light-blue frame: on the tutorial target and on the building whose sheet is open. */
-/* No frames around buildings: selection, quest highlight and tap feedback are soft light on the building and its Lv pill. */
-.bpin, .bpin:focus, .bpin:focus-visible, .bpin:active, .bpin.sel, .bpin.tut-target { outline: none; box-shadow: none; border: 0; }
-.bpin.tut-target { animation: none; border-radius: 50%; }
-.stage .bpin.tut-target .lv { animation: lvPulse 1.2s ease-in-out infinite; }
-.bpin.art.tut-target::before { animation: artPulse 1.2s ease-in-out infinite; }
-.bpin.art:focus-visible::before, .bpin.art:not(:disabled):active::before { background: radial-gradient(ellipse at 50% 60%, #7fe6ff2e, transparent 70%); backdrop-filter: brightness(1.2) saturate(1.1); }
 @keyframes lvPulse { 0%, 100% { transform: translate(-50%, 45%) scale(1); filter: brightness(1); } 50% { transform: translate(-50%, 45%) scale(1.1); filter: brightness(1.3); } }
 @keyframes artPulse { 0%, 100% { backdrop-filter: brightness(1); } 50% { backdrop-filter: brightness(1.22) saturate(1.1); } }
-/* Floor pads for open plots. */
-/* centred with margins (both % of the stage width), not a transform, so pad sprites land on whole pixels */
-.bpin.pad { width: 5.2%; aspect-ratio: 1.6; margin: -1.625% 0 0 -2.6%; border-radius: 50%; }
-.pad-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed #7ff3ff99; background: radial-gradient(#7ff3ff33, #7ff3ff0a 60%, transparent 72%); box-shadow: 0 0 14px #00c8ff55, inset 0 0 12px #00c8ff44; }
-.bpin.pad.built .pad-ring { border-style: solid; border-color: #38bdf8cc; }
-.pad-plus { position: absolute; inset: 0; display: grid; place-items: center; color: #bff; font-size: 20px; text-shadow: 0 0 8px #00c8ff; }
-/* Schematic line art: cyan strokes, translucent faces, bright magma-cyan cores, faint scan lines. */
-.pad-plus { font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1; color: #e0fdff; text-shadow: 0 0 6px #00e5ff, 0 0 14px #00b4ff; }
-.bpin.pad .lv { bottom: -6%; }
-.bpin.pad:hover .pad-ring, .bpin.pad.sel .pad-ring, .bpin.pad.tut-target .pad-ring { border-color: #7ff3ff; box-shadow: 0 0 22px #00e5ff, inset 0 0 18px #00e5ff66; }
-@media (max-width: 520px) { .bpin .lv { font-size: 12px; padding: 1px 8px; } .bpin .lv.lock { font-size: 10px; } }
-/* Tier preview modal: two portrait paintings side by side. */
-.preview-grid .stage.art { width: 100%; height: auto; margin: 0 auto; }
-.preview-grid .stage.art .lv { font-size: 10px; padding: 0 6px; }
-.stage.art[class*='tier-'] .bpin .lv { font-size: 14px; padding: 2px 10px; border-width: 1.5px; } @media (max-width: 520px) { .stage.art[class*='tier-'] .bpin .lv { font-size: 12px; padding: 1px 8px; } }
 .bs-ico.art { display: block; border-radius: 12px; border: 2px solid #38bdf8; background-repeat: no-repeat; box-shadow: 0 0 12px #00b4ff55, inset 0 0 10px #000a; filter: none; }
-/* Room to pan the bottom row of buildings clear of the quest pill. */
-.city .stage.art { margin-bottom: calc(66px + var(--sheet-h, 0px)); }
 
-/* ---- Painted building sprites on expansion pads, selection ring, sheet art ---- */
-.bpin.pad.built .pad-ring { opacity: 0; transition: opacity .15s; }
-.bpin.pad.built:hover .pad-ring, .bpin.pad.built.tut-target .pad-ring { opacity: 1; }
-.bpin.pad .bsprite { position: absolute; left: 50%; top: 50%; width: 220%; aspect-ratio: 1; pointer-events: none; user-select: none;
-  /* sprites are framed with their ground-contact point at 50% / 59%: pin that point to the pad centre */
-  transform: translate(-50%, -59%);
-  /* true alpha, no edge mask; contact shadow on the wrapper */
-  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .8)); transition: filter .15s; }
-.bpin.pad .bsprite img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: auto; opacity: 1; }
-.bpin.pad .bsprite.wip { filter: saturate(.45) brightness(.78) drop-shadow(0 6px 8px rgba(0, 0, 0, .8)); }
-.bpin.pad.built:not(:disabled):hover .bsprite, .bpin.pad.built:focus-visible .bsprite { filter: brightness(1.12) drop-shadow(0 6px 8px rgba(0, 0, 0, .8)); }
-.bpin.pad.built:not(:disabled):active .bsprite { filter: brightness(1.22) drop-shadow(0 6px 8px rgba(0, 0, 0, .8)); }
-.bpin.pad.built.tut-target .bsprite { animation: sprPulse 1.2s ease-in-out infinite; }
 @keyframes sprPulse { 50% { filter: brightness(1.2) drop-shadow(0 6px 8px rgba(0, 0, 0, .8)); } }
-.bpin.pad.built .lv { bottom: -52%; } /* below the building base, on the feathered rock edge */
-.sel-ring { display: none; position: absolute; left: 50%; pointer-events: none; z-index: 1; border-radius: 50%; border: 2.5px solid #7ff3ff;
-  box-shadow: 0 0 6px #00e5ff, 0 0 16px #00b4ffcc, inset 0 0 10px #00e5ff99; background: radial-gradient(ellipse, transparent 55%, #00e5ff26 72%, transparent 76%);
-  animation: selRing 1.6s ease-in-out infinite; }
-.bpin.sel .sel-ring { display: block; }
-.bpin.pad .sel-ring { top: 50%; width: 150%; aspect-ratio: 2.1; transform: translate(-50%, -38%); }
-.bpin.art .sel-ring { bottom: 4%; width: 84%; aspect-ratio: 2.6; transform: translate(-50%, 0); }
-.bpin.art.sel::before { background: radial-gradient(ellipse at 50% 70%, #7fe6ff26, transparent 70%); backdrop-filter: brightness(1.15); }
 @keyframes selRing { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
-@media (prefers-reduced-motion: reduce) { .sel-ring, .stage .bpin.tut-target .lv, .bpin.art.tut-target::before, .bpin.pad.built.tut-target .bsprite { animation: none; } }
 .bs-ico.sprite { width: 58px; height: 58px; object-fit: cover; border-radius: 12px; border: 2px solid #38bdf8; background: #020a14; box-shadow: 0 0 12px #00b4ff55; filter: none;
   -webkit-mask-image: none; mask-image: none; }
 .bs-choice .bs-art { width: 72px; height: 72px; object-fit: contain; image-rendering: auto; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .8)); }
@@ -1345,7 +1277,7 @@ body { margin: 0; padding: 0; }
 .pv-b { display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 2px; border-radius: 999px; background: #061a33; border: 1px solid #2f86c4; font-size: 12px; }
 .pv-ico { width: 34px; height: 34px; object-fit: cover; border-radius: 50%; background-repeat: no-repeat; flex: 0 0 auto; }
 
-/* ---------------- Trench Engineering (Research Archive tree) ---------------- */
+/* ---------------- Trench Engineering (Abyssal Lab tree) ---------------- */
 .eng { --acc: #38d6ff; --acc2: #0ea5e9; --acc-rgb: 56, 214, 255;
   position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
   background: radial-gradient(120% 60% at 50% 0%, rgba(var(--acc-rgb), .14), transparent 60%), linear-gradient(180deg, #061a33fb, #030c1cfd 70%);
@@ -3483,14 +3415,6 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 .legal-links span { display: block; margin-bottom: 2px; }
 .legal-links a { color: #67e8f9; text-decoration: underline; text-underline-offset: 2px; padding: 4px 1px; display: inline-block; }
 
-/* ---- City view: turning core plasma, and painted room to pan above and below the scene ---- */
-.core-plasma { position: absolute; z-index: 1; pointer-events: none; mix-blend-mode: screen; }
-.preview-grid .core-plasma { display: none; }
-/* The painting carries on, mirrored and fading into the deep, where the view pans past its top and bottom edge. */
-.city .stage.art { overflow: visible; margin-top: 24cqh; }
-.city .stage.art::before, .city .stage.art::after { content: ''; position: absolute; left: 0; right: 0; pointer-events: none; transform: scaleY(-1); background-repeat: no-repeat; background-size: 100% auto; }
-.city .stage.art::before { bottom: calc(100% - 1px); height: 24cqh; background-image: linear-gradient(180deg, #02061733 0%, #020617d9 55%, #020617 100%), var(--dome-art); background-position: center, center top; background-size: 100% 100%, 100% auto; }
-.city .stage.art::after { top: calc(100% - 1px); height: calc(66px + var(--sheet-h, 0px)); background-image: linear-gradient(0deg, #02061733 0%, #020617cc 60%, #020617 100%), var(--dome-art); background-position: center, center bottom; background-size: 100% 100%, 100% auto; }
 .city-screen, .city { background-color: #020617; }
 
 /* Coordinate search: helper line, copy button, the sonar ping on the spot jumped to, and coordinate links in text. */
@@ -3515,9 +3439,6 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
    shorter than the screen it sits in the middle, and the mirrored continuation above and below grows to fill the
    rest, over the blurred backdrop: no bare gap at any zoom or scroll position. */
 .city { touch-action: pan-x pan-y; }
-.city .stage.art { --H: calc(max(112cqh, 54.6cqw) * var(--cz, 1)); --gap: calc((100cqh - var(--H)) / 2); height: var(--H); margin-top: max(24cqh, var(--gap)); margin-bottom: max(calc(66px + var(--sheet-h, 0px)), var(--gap)); }
-.city .stage.art::before { height: max(24cqh, var(--gap)); }
-.city .stage.art::after { height: max(calc(66px + var(--sheet-h, 0px)), var(--gap)); }
 
 /* The seabed's rim: stepped shelves fading into the abyss, drawn over the painting and under everything else. */
 
@@ -4953,25 +4874,11 @@ button.hr { font: inherit; color: inherit; cursor: pointer; }
 @keyframes hrPulse { 0% { box-shadow: 0 0 0 0 #5eead4cc; border-color: #5eead4; } 35% { transform: scale(1.09); background: #0f4a48cc; } 100% { box-shadow: 0 0 0 12px #5eead400; } }
 @media (prefers-reduced-motion: reduce) { .cel, .cel-burst, .cel-rays, .cel-chest img, .t36.t64, .hr.hr-pulse { animation: none !important; } }
 
-/* ---------------- Dominion: one painted panorama (ui/dome.ts cityGround) ----------------
-   The ground is the whole panorama; the chamber painting and its hotspots lie over the middle of it (--px, --py,
-   --pw, --ph: the painting's box as fractions of the panorama; --pr: the panorama's width over its height). It
-   scales with --cz and the scroll box stops at its edges, so there is painted scene under every pan and zoom. */
-.city-blur { display: none; }
-.city-ground { position: relative; background: #06182b center / 100% 100% no-repeat;
-  --H: calc(max(112cqh, 54.6cqw) * var(--cz, 1));
-  height: calc(var(--H) / var(--ph)); width: calc(var(--H) / var(--ph) * var(--pr)); }
-/* Room to lift the south wing clear of an open building drawer: it lies behind the drawer, never in view. */
-.city-ground::after { content: ''; position: absolute; left: 0; top: 100%; width: 100%; height: var(--sheet-h, 0px); background: linear-gradient(#081a2e, #040c18); }
-.city-ground > .stage.art { position: absolute; left: calc(var(--px) * 100%); top: calc(var(--py) * 100%); width: calc(var(--pw) * 100%); height: calc(var(--ph) * 100%); min-height: 0; aspect-ratio: auto; margin: 0; overflow: visible; background: none; box-shadow: none; border: 0; border-radius: 0; }
-.city-ground > .stage.art::before, .city-ground > .stage.art::after { display: none; }
 /* Sea life in the water outside the glass (ui/domeswim.ts): three to six small pictures. The layer sits in the scene,
    over the painting and under the hotspots, and is stretched back out to the whole ground, so one set of lanes covers
    every stretch of water. Everything that moves is a transform or an opacity, which the GPU animates by itself; the
    glow is painted into the pictures, so there is no filter, no shadow and nothing laid out again while they swim. */
 .city-swim { display: none; }
-.city-ground:not(.mini) .city-swim { display: block; position: absolute; left: calc(var(--px) / var(--pw) * -100%); top: calc(var(--py) / var(--ph) * -100%);
-  width: calc(100% / var(--pw)); height: calc(100% / var(--ph)); pointer-events: none; contain: layout style; }
 .sw { position: absolute; height: 0; opacity: 0; will-change: transform, opacity; animation: sw-glide 40s linear both; }
 .sw.rtl { animation-name: sw-glide-back; }
 .sw-f { position: absolute; left: 0; top: 0; transform: translateY(-50%); }
@@ -4982,24 +4889,8 @@ button.hr { font: inherit; color: inherit; cursor: pointer; }
 @keyframes sw-glide-back { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 10%, 90% { opacity: 1; } 100% { transform: translate3d(-100%, 0, 0); opacity: 0; } }
 @keyframes sw-bob { from { transform: translate3d(0, -9%, 0) rotate(-1.2deg); } to { transform: translate3d(0, 9%, 0) rotate(1.2deg); } }
 @keyframes sw-bob-slow { from { transform: translate3d(0, -4%, 0) rotate(-.6deg); } to { transform: translate3d(0, 4%, 0) rotate(.6deg); } }
-@media (prefers-reduced-motion: reduce) { .city-ground:not(.mini) .city-swim { display: none; } }
-/* The sharp chamber painting fades out over the same scene in the panorama beneath it, so its edge never shows. */
-.city-ground .layer.dome-bg { --fx: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%); --fy: linear-gradient(180deg, transparent 0, #000 7%, #000 93%, transparent 100%);
-  -webkit-mask-image: var(--fx), var(--fy); mask-image: var(--fx), var(--fy); -webkit-mask-composite: source-in; mask-composite: intersect; }
-/* A structure still locked is dimmed in a soft pool, not a hard box, so the wide view stays one picture. */
-.city-ground .bpin.art.locked::before, .city-ground .bpin.art.ghost::before { -webkit-mask-image: radial-gradient(ellipse 60% 58% at 50% 52%, #000 52%, transparent 100%); mask-image: radial-gradient(ellipse 60% 58% at 50% 52%, #000 52%, transparent 100%); }
-.city-ground .bpin.art.locked::before { backdrop-filter: grayscale(.7) brightness(.55); background: #020a1438; }
-/* Far out, plates shrink and locked ones step back so the wide view stays clean. */
-.city.far .stage.art[class*='tier-'] .bpin .lv { font-size: 9.5px; padding: 0 5px; border-width: 1px; }
-.city.far .bpin .lv.lock { opacity: .7; }
-.city.vfar .stage.art[class*='tier-'] .bpin .lv { font-size: 8px; padding: 0 4px; }
-.city.vfar .bpin .lv.lock { display: none; }
-.bpin.pad { width: 6.2%; margin: -1.94% 0 0 -3.1%; }
 /* Tier preview: a still of the panorama from the chamber roof down, with the new plots marked. */
-.pv-crop { position: relative; overflow: hidden; aspect-ratio: 5272 / 3560; border-radius: 10px; border: 1px solid #1d4468; }
-.city-ground.mini { width: 100%; height: auto; aspect-ratio: var(--pr); margin-top: -27.3%; }
-.preview-grid .city-ground.mini .stage.art .lv { font-size: 8px; padding: 0 4px; border-width: 1px; }
-.preview-grid .city-ground.mini .tier-badge { display: none; }
+.pv-crop { position: relative; overflow: hidden; aspect-ratio: 5920 / 4190; border-radius: 10px; border: 1px solid #1d4468; }
 
 /* The free supply drop waits on the Dominion (the only thing the Dominion's dock badge counts). */
 .city-drop { position: absolute; z-index: 20; right: 8px; bottom: 62px; width: 52px; height: 52px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid #2f86c4; background: #061a33d9; color: #cfeaff; cursor: pointer; }
@@ -5332,20 +5223,6 @@ input.sw:checked::after { left: 22px; background: #e6dcff; }
 .av-q { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; border: 1px solid #16395a; background: #0a1d31; }
 .av-q small { display: block; color: #ffc9d2; font-size: 12px; }
 .ch-rep { font-size: 14px; color: var(--muted); padding: 4px; cursor: pointer; }
-/* Dome nameplates: name + level pill, readable over the painting at any zoom. */
-.bpin .lv.np { display: inline-flex; align-items: center; gap: 5px; padding: 2px 3px 2px 9px; background: #071522eb; border: 1px solid #3fd4ff; color: #fff;
-  box-shadow: 0 2px 8px #000c, 0 0 10px #00c8ff33; text-shadow: 0 1px 2px #000; }
-.bpin .lv.np b { font: 700 12px/1.1 var(--font-display); letter-spacing: .04em; text-transform: uppercase; }
-.bpin .lv.np i { font-style: normal; font: 800 11px/1 var(--font-display); padding: 3px 7px; border-radius: 999px; background: #3fd4ff; color: #04121f; text-shadow: none; }
-.bpin .lv.np.up { background: #071522eb; border-color: #4ade80; }
-.bpin .lv.np.up i { background: #4ade80; color: #04210f; }
-.bpin .lv.np.busy i { background: #0f4f86; color: #c4f1ff; }
-.bpin .lv.np.build i { background: #9b6bff; color: #fff; }
-.stage.tier-4 .bpin .lv.np b, .stage.tier-5 .bpin .lv.np b { font-size: 10px; }
-.stage.tier-4 .bpin .lv.np i, .stage.tier-5 .bpin .lv.np i { font-size: 9px; padding: 2px 5px; }
-/* Buildings stand out from the painting: a cool rim light and a touch more contrast. */
-.bpin.pad.built .bsprite img { filter: drop-shadow(0 0 1px #c4f1ff) drop-shadow(0 0 6px #3fd4ff66) contrast(1.08) saturate(1.1); }
-.bpin.art:not(.locked):not(.ghost) { filter: drop-shadow(0 0 6px #3fd4ff44); }
 /* Building sheet: Current → Next in big numbers, big action buttons, and the interior stations. */
 .up-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 2px 0 6px; }
 .up-row { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; align-items: baseline; column-gap: 6px; padding: 6px 10px; border-radius: 10px; background: #0a1d31; border: 1px solid #16395a; }
@@ -5475,3 +5352,137 @@ html, body { background: var(--navy-0); }
 .main { background: var(--caustics), linear-gradient(180deg, #0b2238, #071522); }
 /* Text clipping: let headings and names wrap instead of being cut off. */
 .card h3, .modal h2, .modal h3, .nd-head h3, .bs-title, .sheet-title { overflow-wrap: break-word; white-space: normal; }
+
+/* ---------------- Dominion: the four-district Dome deck (ui/dome.ts) ----------------
+   One ground unit is 0.5px × the city zoom (--cz, main.ts), so the deck, every building and every nameplate scale
+   together and the spacing laid out in DECK_AT holds at every zoom. The ground is one SVG (plating, district
+   platforms, walkways, water channels, names); each plot is a .mod button standing on it. */
+.deck-ground { position: relative; --u: calc(.5px * var(--cz, 1)); width: calc(var(--gw) * var(--u)); height: calc(var(--gh) * var(--u)); }
+/* Room to lift the south wing clear of an open building drawer: it lies behind the drawer, never in view. */
+.deck-ground::after { content: ''; position: absolute; left: 0; top: 100%; width: 100%; height: var(--sheet-h, 0px); background: #020a17; }
+.deck { position: absolute; inset: 0; }
+.deck-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.deck-labels text { font: 700 58px/1 var(--font-display); letter-spacing: 14px; fill-opacity: .55; }
+.deck-shimmer { animation: deckFlow 7s linear infinite; }
+.deck-lights { animation: deckFlow 11s linear infinite reverse; }
+@keyframes deckFlow { to { stroke-dashoffset: -390; } }
+.deck .city-swim { display: block; position: absolute; inset: 0; pointer-events: none; contain: layout style; }
+.deck.preview .city-swim { display: none; }
+.city.dragging .mod { pointer-events: none; }
+
+/* A building: footprint glow, the structure, its animated details, and the nameplate under it. */
+.mod { position: absolute; padding: 0; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.mod:disabled { cursor: default; opacity: 1; }
+.mod.tut-target { position: absolute; animation: none; }
+.m-foot { position: absolute; left: 10%; top: 61%; width: 80%; aspect-ratio: 1.8; transform: translateY(-50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ac) 42%, transparent), color-mix(in srgb, var(--ac) 10%, transparent) 70%, transparent); opacity: .7; transition: opacity .2s; }
+.mod::before { content: ''; position: absolute; left: 6%; top: 61%; width: 88%; aspect-ratio: 1.75; transform: translateY(-50%) scale(.92); border-radius: 50%; pointer-events: none;
+  border: 2px solid var(--ac); box-shadow: 0 0 14px var(--ac), inset 0 0 12px color-mix(in srgb, var(--ac) 60%, transparent); opacity: 0; transition: opacity .2s, transform .2s; }
+.mod:not(:disabled):hover::before, .mod:focus-visible::before { opacity: .55; transform: translateY(-50%) scale(1); }
+.mod.sel::before { opacity: 1; transform: translateY(-50%) scale(1); animation: modRing 1.6s ease-in-out infinite; }
+.mod.tut-target::before { opacity: 1; border-color: #fde047; box-shadow: 0 0 16px #fde047; transform: translateY(-50%) scale(1); animation: modRing 1s ease-in-out infinite; }
+@keyframes modRing { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.6); } }
+.mod.sel .m-foot, .mod:not(:disabled):hover .m-foot { opacity: 1; }
+.m-art { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 1; pointer-events: none; transition: transform .2s, filter .2s; }
+.m-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mod:not(:disabled):hover .m-art, .mod:focus-visible .m-art, .mod.sel .m-art { transform: translateY(-1.5%); filter: brightness(1.15) drop-shadow(0 0 8px var(--ac)); }
+.mod:not(:disabled):active .m-art { transform: translateY(0) scale(.98); }
+.mod.ghost .m-art { opacity: .55; filter: grayscale(.55) brightness(.8); }
+.mod.ghost.sel .m-art, .mod.ghost:hover .m-art { opacity: .8; }
+.mod.locked .m-art { opacity: .7; filter: grayscale(.9) brightness(.38); }
+.mod.locked .m-foot { opacity: .15; }
+/* An open plot: a lit pad in the deck, waiting for a structure. */
+.m-pad { position: absolute; left: 24%; top: 61%; width: 52%; aspect-ratio: 1; transform: translateY(-50%) scaleY(.58) rotate(45deg); border: 3px dashed color-mix(in srgb, var(--ac) 80%, transparent);
+  border-radius: 10%; background: radial-gradient(closest-side, #12385acc, #0a1d33cc); box-shadow: inset 0 0 20px #38bdf855; pointer-events: none; }
+.mod.locked .m-pad { border-color: #2a3f57; background: #08142380; box-shadow: none; }
+.m-plus { position: absolute; left: 50%; top: 61%; transform: translate(-50%, -55%); font: 700 calc(var(--cz, 1) * 64px)/1 var(--font-display); color: #c4f1ff; text-shadow: 0 0 10px #22d3ee; pointer-events: none; }
+.mod.open:not(:disabled):hover .m-pad, .mod.open.sel .m-pad { border-style: solid; box-shadow: inset 0 0 26px #38bdf8aa, 0 0 18px #38bdf866; }
+
+/* Nameplate: role icon, short name, level badge. It scales with the zoom (one em = 38 ground units). */
+.dnp { position: absolute; left: 50%; top: 100%; z-index: 5; transform: translateX(-50%); display: inline-flex; align-items: center; gap: .3em; height: 1.8em; padding: 0 .4em 0 .35em;
+  font: 700 max(8px, min(15px, calc(var(--cz, 1) * 19px)))/1 var(--font-display); white-space: nowrap; color: #eaf7ff; letter-spacing: .01em;
+  border-radius: .9em; border: 1px solid color-mix(in srgb, var(--ac) 55%, #1b3c5e); background: linear-gradient(180deg, #0d2744f2, #061528f2); box-shadow: 0 2px 6px #000b; text-shadow: 0 1px 2px #000; }
+.dnp-ic { width: 1.3em; height: 1.3em; flex: none; fill: none; stroke: var(--ac); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ac) 70%, transparent)); }
+.dnp b { font-weight: 700; }
+.dnp em { font-style: normal; font-weight: 800; font-size: .8em; padding: .2em .45em; border-radius: .6em; background: var(--ac); color: #04111f; text-shadow: none; }
+.dnp u { text-decoration: none; font-size: .85em; line-height: 1; }
+.dnp.up u { color: #4ade80; }
+.dnp.up { border-color: #4ade80; }
+.dnp.busy em { background: #fbbf24; }
+.dnp.build em { background: #1e3a5f; color: #bfe3ff; }
+.dnp.open { border-style: dashed; color: #bfe3ff; }
+.dnp.open .dnp-ic { stroke: #7dd3fc; }
+.dnp.lock { gap: .25em; padding: 0 .5em; color: #8ea9c4; border-color: #2a3f57; background: #071322e0; font-size: max(8px, min(12px, calc(var(--cz, 1) * 15px))); }
+.dnp.lock i { font-style: normal; font-size: .85em; }
+.dnp.new { padding: 0 .6em; background: linear-gradient(90deg, #6d28d9, #22d3ee); border-color: #c4b5fd; color: #fff; }
+.mod.sel .dnp, .mod:not(:disabled):hover .dnp { border-color: var(--ac); box-shadow: 0 0 10px color-mix(in srgb, var(--ac) 60%, transparent), 0 2px 6px #000b; }
+.mod.tut-target .dnp { animation: dnpPulse 1.2s ease-in-out infinite; }
+@keyframes dnpPulse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.1); filter: brightness(1.3); } }
+/* Far out the name steps back (icon and level stay); at the widest view locked plates go. */
+.city.far .dnp:not(.lock):not(.new):not(.open) b { display: none; }
+.city.vfar .dnp.lock { display: none; }
+.city.vfar .fx { display: none; }
+
+/* Animated details on the painted buildings (ui/dome.ts FX): all transforms and opacity. */
+.fx { position: absolute; width: var(--sz); aspect-ratio: 1; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); will-change: transform, opacity; }
+.fx-glow { background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 50%, transparent), transparent); animation: fxPulse 2.6s ease-in-out infinite alternate; }
+.fx-ping { border: 2px solid var(--c); animation: fxPing 2.8s ease-out infinite; }
+.fx-bub { background: var(--c); box-shadow: 0 0 4px var(--c); animation: fxRise 3s ease-in infinite; }
+.fx-ember { background: var(--c); box-shadow: 0 0 6px var(--c); animation: fxRise 2.2s ease-in infinite; }
+.fx-vap { background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 65%, transparent), transparent); animation: fxVap 4s ease-out infinite; }
+.fx-spin { border: 3px dashed var(--c); opacity: .85; animation: fxSpin 7s linear infinite; }
+.fx-blink { background: var(--c); box-shadow: 0 0 8px var(--c); animation: fxBlink 1.8s steps(1) infinite; }
+.fx-beam { border-radius: 0; aspect-ratio: 3; transform-origin: 0 50%; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 65%, transparent), transparent);
+  clip-path: polygon(0 44%, 100% 0, 100% 100%, 0 56%); animation: fxBeam 5s ease-in-out infinite alternate; }
+@keyframes fxPulse { from { opacity: .35; } to { opacity: 1; } }
+@keyframes fxPing { from { transform: translate(-50%, -50%) scale(.3); opacity: .9; } to { transform: translate(-50%, -50%) scale(1.25); opacity: 0; } }
+@keyframes fxRise { 0% { transform: translate(-50%, -50%); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(-50%, -700%); opacity: 0; } }
+@keyframes fxVap { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 25% { opacity: .85; } 100% { transform: translate(-50%, -230%) scale(1.7); opacity: 0; } }
+@keyframes fxSpin { from { transform: translate(-50%, -50%) scaleY(.58) rotate(0); } to { transform: translate(-50%, -50%) scaleY(.58) rotate(360deg); } }
+@keyframes fxBlink { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
+@keyframes fxBeam { from { transform: translate(0, -50%) rotate(-28deg); } to { transform: translate(0, -50%) rotate(28deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .fx, .deck .city-swim { display: none; }
+  .deck-shimmer, .deck-lights, .mod.sel::before, .mod.tut-target::before, .mod.tut-target .dnp { animation: none; }
+}
+
+/* Tier preview: the whole deck as a still, with the plots the next tier opens marked NEW. */
+.deck-ground.mini { width: 100%; height: auto; aspect-ratio: 5920 / 4190; --cz: .25; }
+.deck-ground.mini::after { display: none; }
+.deck-ground.mini .dnp.new { font-size: 8px; }
+.deck-ground.mini .fx, .deck-ground.mini .tier-badge { display: none; }
+
+/* ---------------- Building sheet: stations first, then the upgrade card ---------------- */
+.bs-role { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; vertical-align: -4px; border-radius: 7px; background: color-mix(in srgb, var(--ac) 18%, #071522); border: 1px solid color-mix(in srgb, var(--ac) 60%, transparent); }
+.bs-role .r-ico { width: 15px; height: 15px; fill: none; stroke: var(--ac); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.bs-lv { color: #fff; }
+.bs-dist { font-weight: 700; letter-spacing: .06em; }
+.sta-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
+.sta { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 74px; padding: 8px 4px; border-radius: 12px; border: 1px solid #17406a;
+  background: linear-gradient(180deg, #0c2541, #071628); color: inherit; text-align: center; font: inherit; }
+.sta i svg { width: 18px; height: 18px; fill: none; stroke: #7fe6ff; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.sta b { font: 700 21px/1.05 var(--font-display); color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sta small { font-size: 10.5px; color: #9fc6e6; text-transform: uppercase; letter-spacing: .06em; line-height: 1.15; }
+.sta.go { border-color: #3fd4ff; cursor: pointer; box-shadow: inset 0 0 14px #22d3ee22; }
+.sta.go b { color: #7fe6ff; font-size: 17px; }
+.sta.go:not(:disabled):active { transform: scale(.97); }
+.sta.go:disabled { opacity: .5; cursor: default; }
+.sta.go.heal { border-color: #f472b6; background: linear-gradient(180deg, #4a1838, #2a0d22); }
+.sta.go.heal b { color: #fff; font-size: 22px; }
+.sta.go.hot { border-color: #4ade80; box-shadow: 0 0 12px #4ade8055; }
+.sta.wide { grid-column: 1 / -1; min-height: 0; align-items: stretch; padding: 8px 10px; }
+.sta.meter { gap: 6px; }
+.sta-ml { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sta-ml b { font-size: 18px; }
+.sta-ml b i { font-style: normal; font-size: 13px; color: #8fb3d4; }
+.sta-bar { position: relative; height: 10px; border-radius: 6px; background: #04101e; border: 1px solid #1b4268; overflow: hidden; }
+.sta-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: linear-gradient(90deg, #0ea5e9, #5eead4); }
+.sta.meter.full .sta-bar i, .sta.meter.warn .sta-bar i { background: linear-gradient(90deg, #f59e0b, #f87171); }
+.sta.unit { position: relative; cursor: pointer; border-color: color-mix(in srgb, var(--sc) 60%, #17406a); padding-top: 6px; }
+.sta.unit img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--sc) 60%, transparent)); }
+.sta.unit em { font-style: normal; font-size: 10px; font-weight: 700; color: #4ade80; }
+.sta.unit u { text-decoration: none; margin-top: 3px; padding: 3px 10px; border-radius: 8px; font: 800 11px/1 var(--font-display); letter-spacing: .06em; background: var(--sc); color: #04111f; }
+.sta.unit:disabled { cursor: default; opacity: .6; }
+.sta.unit:disabled u { background: #1e3a5f; color: #9fc6e6; }
+.up-card { border-radius: 14px; border: 1px solid #1f5d8f; background: linear-gradient(180deg, #0b2440, #061426); padding: 8px; box-shadow: inset 0 0 18px #22d3ee14; }
+.up-cap { font: 800 12px/1 var(--font-display); letter-spacing: .1em; color: #7fe6ff; margin: 2px 2px 8px; }

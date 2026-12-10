@@ -61,7 +61,7 @@ export interface UiState {
   queuesOpen?: boolean; motdOpen?: boolean; sheet?: boolean;
   /** The building sheet shows the building's interior (stations) instead of its upgrade panel. */
   interior?: boolean; mapPanel?: 'hunts' | 'gather' | null;
-  /** Trench Engineering overlay (the Research Archive's tree): open branch and the node whose drawer is up. */
+  /** Trench Engineering overlay (the Abyssal Lab's tree): open branch and the node whose drawer is up. */
   eng?: EngUi | null;
   /** Submarine Drydock / Trench Medbay overlay, and the Medbay batch slider. */
   fleet?: FleetUi | null; repairN?: number;

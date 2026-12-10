@@ -1,6 +1,6 @@
 /**
- * Sea life around the Dominion: a few sharks, and now and then a whale, drifting through the water the panorama
- * shows outside the glass: over the dome's crown, beside it, and behind the inner glass either side of the spire.
+ * Sea life around the Dominion: a few sharks, and now and then a whale, drifting through the open water above the
+ * dome's north rim.
  *
  * Built to cost next to nothing:
  *  - three to six creatures at a time, one new one every 6–14 seconds;
@@ -37,14 +37,14 @@ const WHALE_ODDS = 0.22;
  */
 interface Lane { x0: number; x1: number; y0: number; y1: number; size: readonly [number, number]; dim: readonly [number, number]; room: number; whale?: boolean }
 export const SWIM_LANES: readonly Lane[] = [
-  // Over the dome's crown: the widest water, and the whale's road.
-  { x0: 0.02, x1: 0.98, y0: 0.045, y1: 0.15, size: [0.03, 0.042], dim: [0.72, 0.92], room: 3, whale: true },
-  // Beside the dome, port and starboard.
-  { x0: 0.012, x1: 0.215, y0: 0.3, y1: 0.364, size: [0.026, 0.034], dim: [0.68, 0.88], room: 1 },
-  { x0: 0.785, x1: 0.988, y0: 0.3, y1: 0.364, size: [0.026, 0.034], dim: [0.68, 0.88], room: 1 },
-  // Behind the inner glass, either side of the spire (the water the Dominion opens on).
-  { x0: 0.255, x1: 0.452, y0: 0.326, y1: 0.394, size: [0.026, 0.033], dim: [0.8, 0.96], room: 2 },
-  { x0: 0.548, x1: 0.745, y0: 0.326, y1: 0.4, size: [0.026, 0.033], dim: [0.8, 0.96], room: 2 },
+  // The open water above the dome's north rim (ui/dome.ts: the deck starts a tenth of the way down): the widest
+  // stretch, and the whale's road.
+  { x0: 0.02, x1: 0.98, y0: 0.012, y1: 0.092, size: [0.026, 0.034], dim: [0.72, 0.92], room: 3, whale: true },
+  // The same water in shorter stretches: either end, and either side of the middle.
+  { x0: 0.006, x1: 0.3, y0: 0.03, y1: 0.08, size: [0.022, 0.028], dim: [0.62, 0.84], room: 1 },
+  { x0: 0.7, x1: 0.994, y0: 0.03, y1: 0.08, size: [0.022, 0.028], dim: [0.62, 0.84], room: 1 },
+  { x0: 0.3, x1: 0.5, y0: 0.02, y1: 0.075, size: [0.022, 0.028], dim: [0.7, 0.9], room: 2 },
+  { x0: 0.5, x1: 0.7, y0: 0.02, y1: 0.075, size: [0.022, 0.028], dim: [0.7, 0.9], room: 2 },
 ];
 
 export interface Swimmer {

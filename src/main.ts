@@ -1,5 +1,5 @@
 import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
-import { ART, PANO } from './ui/dome';
+import { GROUND } from './ui/dome';
 import { stormClock } from './ui/stormui';
 import { listenForMoves } from './net/socket';
 import { IS_DEV_BUILD, checkDevKey, enforcerAvailable, lockOwner, secretTapCounter, secretTriggerEnabled, unlockOwner } from './utils/devEnforcer';
@@ -554,10 +554,10 @@ function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
   if (!btn) return;
   const r = btn.getBoundingClientRect(), c = city.getBoundingClientRect();
   // With the building sheet up, centre the structure in the strip of city still visible above the sheet
-  // (its resting height: it may still be sliding in). A pad's sprite stands above the pad, so aim a little higher.
+  // (its resting height: it may still be sliding in). Aim at the building's footprint, 61% down its box.
   const sheet = app.querySelector<HTMLElement>('.bsheet');
   const visible = sheet ? Math.max(80, city.clientHeight - sheet.offsetHeight) : city.clientHeight;
-  const aim = r.top + r.height / 2 - (btn.classList.contains('pad') && btn.classList.contains('built') ? r.height * 0.6 : 0);
+  const aim = r.top + r.height * 0.61;
   const left = city.scrollLeft + r.left - c.left + r.width / 2 - city.clientWidth / 2;
   const top = city.scrollTop + aim - c.top - (sheet ? visible / 2 : city.clientHeight * 0.45);
   city.scrollTo({ left, top, behavior: smooth ? 'smooth' : 'auto' });
@@ -658,15 +658,14 @@ function render() {
   mountKillCam(state);
 }
 
-// ---- Dominion city zoom: pinch or wheel. The panorama's size follows --cz (styles.css). ----
-// The city pans over one painted panorama (ui/dome.ts PANO). The scroll box stops at its edges, and the zoom floor
-// is the scale at which the panorama still covers the whole view, so no pan or zoom ever shows empty space.
-const CITY_ZOOM_MAX = 1.6, CITY_ZOOM_DEFAULT = 0.6, CITY_ZOOM_KEY = 'ad.city.zoom3';
+// ---- Dominion city zoom: pinch or wheel. The deck's size follows --cz (styles.css): one ground unit is 0.5px × --cz. ----
+// The city pans over the Dome deck (ui/dome.ts GROUND). The scroll box stops at its edges, and the zoom floor is the
+// scale at which the deck still covers the whole view, so no pan or zoom ever shows empty space.
+const CITY_ZOOM_MAX = 1.6, CITY_ZOOM_DEFAULT = 0.5, CITY_ZOOM_KEY = 'ad.city.zoom4';
 let cityZoom = (() => { try { const v = Number(localStorage.getItem(CITY_ZOOM_KEY)); return v > 0 && v <= CITY_ZOOM_MAX ? v : CITY_ZOOM_DEFAULT; } catch { return CITY_ZOOM_DEFAULT; } })();
-/** The furthest the city may zoom out on this screen: the panorama exactly covering the view (styles.css sizes it from the same numbers). */
+/** The furthest the city may zoom out on this screen: the deck exactly covering the view (styles.css sizes it from the same numbers). */
 function cityZoomFloor(city: HTMLElement): number {
-  const cw = city.clientWidth, ch = city.clientHeight, base = Math.max(1.12 * ch, 0.546 * cw);
-  return Math.max(ch / (base * PANO.h / ART.h), cw / (base * PANO.w / ART.h)) + 0.002;
+  return Math.max(city.clientWidth / (GROUND.w * 0.5), city.clientHeight / (GROUND.h * 0.5)) + 0.002;
 }
 function applyCityZoom(city: HTMLElement) {
   // A draw while the page has no size (app in the background, mid-rotation) must not touch the zoom: 0 / 0 here
@@ -674,13 +673,13 @@ function applyCityZoom(city: HTMLElement) {
   if (!Number.isFinite(cityZoom)) cityZoom = CITY_ZOOM_DEFAULT;
   if (city.clientWidth > 0 && city.clientHeight > 0) cityZoom = Math.min(CITY_ZOOM_MAX, Math.max(cityZoomFloor(city), cityZoom));
   city.style.setProperty('--cz', cityZoom.toFixed(4));
-  // Far out, the level plates shrink so they do not pile onto one another; at the widest view only live ones stay.
-  city.classList.toggle('far', cityZoom < 0.5);
-  city.classList.toggle('vfar', cityZoom < 0.36);
+  // Far out, nameplates drop their names (icon and level stay) and locked plates step back.
+  city.classList.toggle('far', cityZoom < 0.4);
+  city.classList.toggle('vfar', cityZoom < 0.3);
 }
-/** Zoom the city so the point of the painting under (px, py) (view coordinates) stays under it. */
+/** Zoom the city so the point of the deck under (px, py) (view coordinates) stays under it. */
 function zoomCity(city: HTMLElement, z: number, px: number, py: number) {
-  const stage = city.querySelector<HTMLElement>('.stage'); if (!stage) return;
+  const stage = city.querySelector<HTMLElement>('.deck-ground'); if (!stage) return;
   const fx = (city.scrollLeft + px - stage.offsetLeft) / stage.offsetWidth, fy = (city.scrollTop + py - stage.offsetTop) / stage.offsetHeight;
   cityZoom = z; applyCityZoom(city);
   city.scrollLeft = stage.offsetLeft + fx * stage.offsetWidth - px; city.scrollTop = stage.offsetTop + fy * stage.offsetHeight - py;
@@ -1275,7 +1274,7 @@ async function handleClick(ev: MouseEvent) {
     case 'selplot': {
       ui.interior = false;
       if (cityDragged) break;
-      // A built Research Archive opens Trench Engineering directly; its upgrade sheet is one tap away (▲ Archive).
+      // A built Abyssal Lab opens Trench Engineering directly; its upgrade sheet is one tap away (▲ Archive).
       const st = state.plots[v], b = st?.building ?? PLOT_BY_ID[v]?.fixed;
       if (b === 'archive' && E.level(state, 'archive') > 0) { openEngineering(); break; }
       // The Submarine Drydock and Trench Medbay open their fleet overlays (▲ Upgrade in the overlay opens this sheet).
@@ -1292,6 +1291,8 @@ async function handleClick(ev: MouseEvent) {
     case 'interior': ui.interior = !ui.interior; break;
     case 'lazyretry': void loadLazy(v as 'store' | 'screens', true); break;
     case 'openfleet': openFleet(v === 'medbay' ? 'medbay' : 'drydock'); break;
+    // A training bay opens the Drydock's training screen on its own troops.
+    case 'openbay': openFleet('drydock'); if (ui.fleet && (TROOP_CLASSES as readonly string[]).includes(v)) ui.fleet = { ...ui.fleet, cls: v as TroopClass }; break;
     case 'openmedbay': openFleet('medbay'); break;
     case 'fleetclose': ui.fleet = null; break;
     // Drydock & Hull-Repair Bay (the badge, its per-batch Hydro-Accelerators and REPAIR ALL).

@@ -101,8 +101,8 @@ export function researchLock(s: GameState, id: string): string | null {
   const def = RESEARCH_BY_ID[id];
   if (!def) return 'Unknown project';
   const arch = level(s, 'archive');
-  if (arch < 1) return 'Build the Research Archive (Dome Tier 2)';
-  if (arch < def.archiveLevel) return `Requires Research Archive Lv. ${def.archiveLevel}`;
+  if (arch < 1) return 'Build the Abyssal Lab (Dome Tier 2)';
+  if (arch < def.archiveLevel) return `Requires Abyssal Lab Lv. ${def.archiveLevel}`;
   for (const r of def.requires ?? []) if ((s.research[r.id] ?? 0) < r.level) return `Requires ${RESEARCH_BY_ID[r.id].name} Lv ${r.level}`;
   return null;
 }
@@ -310,7 +310,7 @@ export function totalPower(s: GameState): number {
   return Math.round(p);
 }
 export const marchSlots = (s: GameState) => 1 + (level(s, 'subdock') > 0 ? 1 + Math.floor(level(s, 'subdock') / 6) : 0) + prestigePerks(s).extraMarches;
-/** Troops one fleet can carry: Drydock and Fleet Command Berth levels and Leviathan Strike Protocols. */
+/** Troops one fleet can carry: Drydock and Tactical Bridge levels and Leviathan Strike Protocols. */
 export const marchCapacity = (s: GameState, _heroIds?: HeroArg, _squad?: Partial<Squad>) =>
   Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + researchBonus(s, 'marchCapacity') / 100));
 export const heroBusy = (s: GameState, id: string) => s.marches.some((m) => (m.heroIds ?? [m.heroId]).includes(id) && m.returnAt > s.now);

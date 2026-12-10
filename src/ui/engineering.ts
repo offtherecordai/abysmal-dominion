@@ -1,5 +1,5 @@
 /**
- * Trench Engineering: the Research Archive's research tree, shown as an overlay inside the locked 100dvh viewport.
+ * Trench Engineering: the Abyssal Lab's research tree, shown as an overlay inside the locked 100dvh viewport.
  * Three branch tabs, a four-tier node flow joined by glowing conduits, a live project strip and a bottom detail drawer.
  */
 import { BRANCHES, BRANCH_BY_ID, RESEARCH, RESEARCH_BY_ID, effectLabel, type BranchId, type ResearchDef, type ResearchEffect } from '../data/research';
@@ -87,7 +87,7 @@ function strip(s: GameState): string {
   const q = s.queues.research;
   if (!q || !RESEARCH_BY_ID[q.target]) {
     const open = RESEARCH.some((r) => nodeState(s, r) === 'open');
-    return `<div class="en-strip idle"><span class="en-strip-ico" aria-hidden="true">⚙</span><span class="grow"><b>Engineering bay idle</b><small>${open ? 'Tap a lit node to start a project' : E.level(s, 'archive') ? 'Upgrade the Research Archive to unlock more projects' : 'Build the Research Archive to begin'}</small></span></div>`;
+    return `<div class="en-strip idle"><span class="en-strip-ico" aria-hidden="true">⚙</span><span class="grow"><b>Engineering bay idle</b><small>${open ? 'Tap a lit node to start a project' : E.level(s, 'archive') ? 'Upgrade the Abyssal Lab to unlock more projects' : 'Build the Abyssal Lab to begin'}</small></span></div>`;
   }
   const r = RESEARCH_BY_ID[q.target], b = BRANCH_BY_ID[r.branch];
   const total = q.endAt - q.startAt, done = total > 0 ? Math.min(100, ((s.now - q.startAt) / total) * 100) : 100;
@@ -112,7 +112,7 @@ function tree(s: GameState, b: BranchId): string {
   const arch = E.level(s, 'archive');
   const tiers = [1, 2, 3, 4].map((t) => {
     const need = nodes.find((r) => r.tier === t)?.archiveLevel ?? 1;
-    return `<div class="en-tier${arch >= need ? '' : ' shut'}" style="top:${(t - 1) * ROW}px"><span>Tier ${t}</span><small>${arch >= need ? `Archive Lv ${need}` : `🔒 Research Archive Lv. ${need}`}</small></div>`;
+    return `<div class="en-tier${arch >= need ? '' : ' shut'}" style="top:${(t - 1) * ROW}px"><span>Tier ${t}</span><small>${arch >= need ? `Lab Lv ${need}` : `🔒 Abyssal Lab Lv. ${need}`}</small></div>`;
   }).join('');
   const qTarget = s.queues.research?.target;
   const cards = nodes.map((r) => {
@@ -143,7 +143,7 @@ function drawer(s: GameState, id: string | null): string {
     const now = lv ? effectLabel(e, e.pct * lv) : `${bare.charAt(0).toUpperCase()}${bare.slice(1)}: none yet`;
     return `<li><span>${esc(now)}</span>${next <= r.maxLevel ? `<em>→ ${esc(effectLabel(e, e.pct * next))}</em>` : ''}</li>`;
   }).join('');
-  const reqs = [`<li class="${arch >= r.archiveLevel ? 'ok' : 'no'}"><i aria-hidden="true">${arch >= r.archiveLevel ? '✓' : '✕'}</i>Requires Research Archive Lv. ${r.archiveLevel} <small>(now ${arch})</small></li>`,
+  const reqs = [`<li class="${arch >= r.archiveLevel ? 'ok' : 'no'}"><i aria-hidden="true">${arch >= r.archiveLevel ? '✓' : '✕'}</i>Requires Abyssal Lab Lv. ${r.archiveLevel} <small>(now ${arch})</small></li>`,
     ...(r.requires ?? []).map((q) => { const have = s.research[q.id] ?? 0, ok = have >= q.level; return `<li class="${ok ? 'ok' : 'no'}"><i aria-hidden="true">${ok ? '✓' : '✕'}</i>${esc(RESEARCH_BY_ID[q.id].name)} Lv ${q.level} <small>(${have}/${q.level})</small></li>`; })].join('');
   const pips = r.maxLevel <= 10 ? `<span class="en-pips">${Array.from({ length: r.maxLevel }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>` : '';
   const speed = E.researchBonus(s, 'researchSpeed');
@@ -188,8 +188,8 @@ export function engineeringOverlay(s: GameState, eng: EngUi | null | undefined):
   const b = BRANCH_BY_ID[eng.branch];
   return `<div class="eng br-${eng.branch}" role="dialog" aria-label="Trench Engineering">
     <header class="en-head">
-      <div class="grow"><h2>Trench Engineering</h2><p class="sub">Research Archive Lv ${arch}${arch ? '' : ' · unlocks at Dome Tier 2'}</p></div>
-      ${arch ? '<button class="btn sm sapphire" data-act="engarchive" title="Open the Research Archive: higher levels unlock higher tiers">▲ Archive</button>' : ''}
+      <div class="grow"><h2>Trench Engineering</h2><p class="sub">Abyssal Lab Lv ${arch}${arch ? '' : ' · unlocks at Dome Tier 2'}</p></div>
+      ${arch ? '<button class="btn sm sapphire" data-act="engarchive" title="Open the Abyssal Lab: higher levels unlock higher tiers">▲ Lab</button>' : ''}
       <button class="bs-close" data-act="engclose" aria-label="Close Trench Engineering">✕</button>
     </header>
     ${strip(s)}

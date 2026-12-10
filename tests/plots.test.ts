@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { PLOTS, plotsForTier } from '../src/data/dome';
+import { BUILDINGS, BUILDING_IDS } from '../src/data/buildings';
+import { DOME_TIERS, PLOTS, plotsForTier } from '../src/data/dome';
 import { deserialize, serialize } from '../src/core/save';
 import { newGame } from '../src/core/state';
 
 describe('Dominion plot layout', () => {
-  it('has 21 slots: 14 painted structures and 7 floor pads, each tier adding at least one', () => {
-    expect(PLOTS.length).toBe(21);
+  it('has 28 slots: one fixed plot for each of the 18 structures and 10 open plots, each tier adding at least one', () => {
+    expect(PLOTS.length).toBe(28);
     expect(PLOTS.filter((p) => !p.fixed).length).toBe(10);
+    const fixed = PLOTS.filter((p) => p.fixed).map((p) => p.fixed!);
+    expect(new Set(fixed).size).toBe(fixed.length);
+    // Every structure that cannot go on an open plot has a fixed plot of its own (the Exchanger has both).
+    for (const b of BUILDING_IDS) if (!BUILDINGS[b].openPlot || b === 'exchanger') expect(fixed, b).toContain(b);
+    // A fixed plot opens no earlier than the Magma Core level its structure needs.
+    for (const p of PLOTS) if (p.fixed) expect(DOME_TIERS[p.tier - 1].maxMagmaCore, p.id).toBeGreaterThanOrEqual(BUILDINGS[p.fixed].magmaCoreReq);
     for (let t = 2; t <= 5; t++) expect(plotsForTier(t).length).toBeGreaterThan(plotsForTier(t - 1).length);
   });
 

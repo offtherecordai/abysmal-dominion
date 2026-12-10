@@ -2,7 +2,7 @@ import { badgePct } from './covorder';
 import { gatherPct as sysGatherPct, marchPct as sysMarchPct, productionPct as sysProductionPct, repairPct as sysRepairPct } from './systems/bonuses';
 import { clusterPct } from './accord';
 import { OVERDRIVE, STORM_GAS_PCT, STORM_MARCH_SLOW_PCT, conservationMult, overdriveOn, stormActive } from './storm';
-import { BUILDINGS, type BuildingId } from '../data/buildings';
+import { BAY_TROOPS, BUILDINGS, type BuildingId } from '../data/buildings';
 import { domeTierFor } from '../data/dome';
 import { RESEARCH, RESEARCH_BY_ID, type EffectKind } from '../data/research';
 import { RESOURCE_IDS, emptyBag, type FullResourceBag, type ResourceBag, type ResourceId } from '../data/resources';
@@ -86,13 +86,21 @@ export function totalLevels(state: GameState, id: BuildingId): number {
   return s;
 }
 export const magmaCoreLevel = (s: GameState) => level(s, 'magmacore');
+/** The flat per-level bonus a building gives (BuildingDef.bonus), at its current level: 0 when it is not built. */
+export const buildingBonus = (s: GameState, id: BuildingId) => (BUILDINGS[id].bonus?.perLevel ?? 0) * level(s, id);
+/** Training speed (%) the bays add for one troop class: Hullguard Bay, Spearhead & Diver Bay, Goliath Hangar. */
+export function bayTrainPct(s: GameState, cls: TroopClass): number {
+  let pct = 0;
+  for (const [b, troops] of Object.entries(BAY_TROOPS) as [BuildingId, readonly TroopClass[]][]) if (troops.includes(cls)) pct += buildingBonus(s, b);
+  return pct;
+}
 export const domeTier = (s: GameState) => domeTierFor(magmaCoreLevel(s));
 
 export function buildingCost(id: BuildingId, toLevel: number) { return scaled(BUILDINGS[id].baseCost, toLevel); }
 
 export function buildingTime(state: GameState, id: BuildingId, toLevel: number): number {
   const raw = magmaCoreSeconds(toLevel) * BUILDINGS[id].timeScale;
-  const speed = researchBonus(state, 'buildSpeed') + prestigePerks(state).buildSpeedPct + reignPct(state, 'build');
+  const speed = researchBonus(state, 'buildSpeed') + prestigePerks(state).buildSpeedPct + reignPct(state, 'build') + buildingBonus(state, 'quarters');
   return Math.max(3, Math.round((raw / (1 + speed / 100)) * conservationMult(state)));
 }
 
@@ -196,7 +204,7 @@ export const integrityMult = (integrity: number) => (integrity >= 70 ? 1 : 0.35 
 // ---------------- Production ----------------
 export function productionPerHour(state: GameState): FullResourceBag {
   const out = emptyBag();
-  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state) + badgePct(state, 'yield')) / 100) * integrityMult(state.thermal.integrity);
+  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state) + badgePct(state, 'yield') + buildingBonus(state, 'messhall')) / 100) * integrityMult(Math.min(100, state.thermal.integrity + buildingBonus(state, 'sickbay')));
   const templeBonus = 1 + level(state, 'temple') * 0.03;
   const resMult = Object.fromEntries(RESOURCE_IDS.map((r) => [r, 1 + researchBonus(state, 'resProduction', r) / 100])) as Record<ResourceId, number>;
   for (const p of Object.values(state.plots)) {
@@ -302,7 +310,7 @@ export function trainCost(state: GameState, cls: TroopClass, count: number): Ful
   return out;
 }
 export function trainTime(state: GameState, cls: TroopClass, count: number): number {
-  const speed = researchBonus(state, 'trainSpeed') + prestigePerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train');
+  const speed = researchBonus(state, 'trainSpeed') + prestigePerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train') + bayTrainPct(state, cls);
   return Math.max(2, Math.round(((TROOPS[cls].trainTime * troopTier(state).costMult * count) / (1 + speed / 100)) * conservationMult(state)));
 }
 export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;

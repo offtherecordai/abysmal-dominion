@@ -24,15 +24,26 @@ Dev tools (clock ×1 / ×60 / ×600 / +1h, `?speed=`, console handle `ad`) exist
 
 ## The expanding dome (`src/data/dome.ts`, `src/ui/dome.ts`)
 
-The settlement lives inside a pressurised glass-and-brass dome. It grows and changes architecture at each Magma Core tier. Each tier unlocks new inner plots and a larger 2.5D projection.
+The settlement lives inside a pressurised glass-and-brass dome. It grows and changes architecture at each Magma Core tier, and each tier opens more plots on the deck.
 
-| Tier | Magma Core | Dome | Unlocks |
+**The Dome map** is a wide, pannable and zoomable deck split into four districts, with open deck, walkways and lit water channels between every building. Each building stands on it as its own structure: a painted isometric sprite or a vector building (`tools/dome-buildings.py`). Each has its own accent glow, animated details, and a nameplate showing a role icon, short name and level badge. Nameplates scale with the zoom, and `tests/domeview.test.ts` checks that none touches another nameplate or building.
+
+| District | Buildings |
+|---|---|
+| Central Core & Crew | Magma Core, Thermal Exchanger, Thermal Mirror, Mess Hall (+1% output/level), Crew Quarters (+1% build speed/level), Sickbay (+2 crew health/level) |
+| Resource & Vault Wing | 10 open plots (Kelp Farm, Ore Crusher, Gas Extractor, Alloy Smeltery, extra Exchangers), Pressure Vault |
+| Naval & Military Wing | Drydock, Hullguard Bay, Spearhead & Diver Bay, Goliath Hangar (+2% training speed/level for their troops), Medbay, Perimeter Bulkhead (+1.5% Home Dome defense/level) |
+| Command, Research & Intel | Tactical Bridge (march slots and capacity), Covenant Hall (ally helps), Abyssal Lab (Trench Engineering), Sonar Array (daily sweep and Sonar Radar), Temple Arch |
+
+Tapping a building opens its sheet: its working stations first (production and stores, troop cards with Train, beds and Heal, march slots, helps and so on), then the upgrade card (current to next level, cost, time, Upgrade).
+
+| Tier | Magma Core | Dome | Opens |
 |---|---|---|---|
-| 1 | Lv 1–5 | **Salvage Pressure Dome**: riveted iron, patched glass, amber lamps | Magma Core, Thermal Exchanger, Habitat, Barracks + 4 open plots |
-| 2 | Lv 6–10 | **Pressurized Brass Habitat**: ribbed frame, twin airlocks, lantern ring | Research Archive, Relic Beacon, Vault + 3 plots |
-| 3 | Lv 11–15 | **Sunken Vault Sanctuary**: temple ruins, stone walkways, submersible berth | Ancient Temple Arch, Brass Submersible Dock, Sonar Radar Array + 3 plots |
-| 4 | Lv 16–20 | **Orichalcum Spire Citadel**: concentric geodesic domes, mirror arrays | Thermal Mirror Array + 3 plots |
-| 5 | Lv 21–30+ | **Sovereign Abyssal Metropolis**: golden palace dome with spires | 4 plots, prestige look on the world map |
+| 1 | Lv 1–5 | **Salvage Pressure Dome**: riveted iron, patched glass, amber lamps | Magma Core, Thermal Exchanger, Medbay, Drydock, Mess Hall, Crew Quarters, Sickbay, Hullguard Bay + 4 open plots |
+| 2 | Lv 6–10 | **Pressurized Brass Habitat**: ribbed frame, twin airlocks, lantern ring | Abyssal Lab, Sonar Array, Pressure Vault, Spearhead & Diver Bay, Perimeter Bulkhead, Goliath Hangar + 2 plots |
+| 3 | Lv 11–15 | **Sunken Vault Sanctuary**: temple ruins, stone walkways, submersible berth | Temple Arch, Tactical Bridge, Covenant Hall + 2 plots |
+| 4 | Lv 16–20 | **Cobalt Spire Citadel**: concentric geodesic domes, mirror arrays | Thermal Mirror + 1 plot |
+| 5 | Lv 21–30+ | **Sovereign Abyssal Metropolis**: palace dome with spires | 1 plot, prestige look on the world map |
 
 - **Next Dome Tier Preview:** a button on the Magma Core panel (and above the scene) opens a side-by-side now/next render. It lists the new features, the newly unlocked plots and buildings, and how many levels to go.
 - **Dome Skins** recolour the dome in the base view *and* on your world-map tile. They are sold in the Store's **Dome Skins** tab (Leviathan Bone $9.99, Abyssal Ember $14.99) or earned on the Relic Pass premium track (Magma Core Eclipse at Lv 15, Sovereign Pearl Crown at Lv 30).

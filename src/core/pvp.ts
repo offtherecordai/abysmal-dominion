@@ -14,7 +14,7 @@ import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops
 import { maybeTrigger } from '../monetization/offers';
 import { armyMods, bestHero, heroBusy, marchCapacity, marchSlots, type ActionResult } from './actions';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
-import { addWounded, canAfford, grantResources, level, marchTravel, magmaCoreLevel, shortfall, spend, vaultProtected } from './economy';
+import { addWounded, buildingBonus, canAfford, grantResources, level, marchTravel, magmaCoreLevel, shortfall, spend, vaultProtected } from './economy';
 import { award, passXp } from './progress';
 import { nextRandom } from './rng';
 import { rivals } from './social';
@@ -188,7 +188,7 @@ export function processPvp(s: GameState) {
 
 function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
   const mods = armyMods(s, bestHero(s));
-  const def: ArmyModifiers = { ...mods, defensePct: mods.defensePct + level(s, 'dome') * 1.5 + clusterPct(s, 'defensePct') + garrisonPct(s), hpPct: mods.hpPct + level(s, 'dome'), fortified: true };
+  const def: ArmyModifiers = { ...mods, defensePct: mods.defensePct + level(s, 'dome') * 1.5 + buildingBonus(s, 'bulkhead') + clusterPct(s, 'defensePct') + garrisonPct(s), hpPct: mods.hpPct + level(s, 'dome'), fortified: true };
   const home = { ...s.troops };
   const rep = simulateBattle(s, inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }, squadSize(home) ? home : emptySquad(), def);
   s.lastReport = { ...rep, title: `Defense vs ${inc.attacker}` };

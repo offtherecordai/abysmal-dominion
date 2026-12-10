@@ -81,10 +81,11 @@ describe('Dominion sea life: who swims where', () => {
   });
 
   it('favours the water the player is looking at', () => {
-    // The view the Dominion opens on: the spire and the chamber, with the inner glass either side at the top.
-    const view = { x0: 0.39, x1: 0.62, y0: 0.27, y1: 0.73 };
-    const share = (v: typeof view | null) => { const rand = seeded(21); let n = 0; for (let i = 0; i < 800; i++) { const s = pickSwimmer([], 1000, rand, v)!; if (s.water === 3 || s.water === 4) n++; } return n / 800; };
-    expect(share(view)).toBeGreaterThan(share(null) + 0.25);
+    // Panned up to the open water over the middle of the dome's north rim.
+    const view = { x0: 0.39, x1: 0.62, y0: 0, y1: 0.2 };
+    // The two stretches at either end are out of view, so they get far fewer of the sharks than they would otherwise.
+    const share = (v: typeof view | null) => { const rand = seeded(21); let n = 0; for (let i = 0; i < 800; i++) { const s = pickSwimmer([], 1000, rand, v)!; if (s.water === 1 || s.water === 2) n++; } return n / 800; };
+    expect(share(null) - share(view)).toBeGreaterThan(0.15);
     // In the wide water over the crown, a shark's swim passes through the part in view.
     const up = { x0: 0.6, x1: 0.83, y0: 0, y1: 0.45 }, rand = seeded(9);
     for (let i = 0; i < 300; i++) {
@@ -130,8 +131,8 @@ describe('Dominion sea life: markup and styles', () => {
     for (const sel of ['.sw', '.sw-f', '.sw-b', '.sw.rtl .sw-f']) expect(rule(sel), sel).not.toMatch(/filter|shadow|blur/);
     expect(swimmerHtml(base, 100_000)).not.toMatch(/filter|shadow|blur/);
     expect(rule('.sw')).toContain('will-change: transform, opacity');
-    expect(CSS).toMatch(/\.city-ground:not\(\.mini\) \.city-swim \{[^}]*pointer-events: none/);
-    expect(CSS).toContain('@media (prefers-reduced-motion: reduce) { .city-ground:not(.mini) .city-swim { display: none; } }');
+    expect(CSS).toMatch(/\.deck \.city-swim \{[^}]*pointer-events: none/);
+    expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.fx, \.deck \.city-swim \{ display: none; \}/);
   });
 
   it('has a small picture with its own transparency for each creature', () => {
@@ -146,13 +147,12 @@ describe('Dominion sea life: markup and styles', () => {
     }
   });
 
-  it('lies in the scene over the painting and under the hotspots, and stays out of the tier preview', () => {
+  it('lies in the scene over the deck floor and under the buildings, and stays out of the tier preview', () => {
     const s = newGame(1), tier = DOME_TIERS[0];
     const scene = domeScene(s, { tier, skin: s.skins.equipped, life: swimLayerHtml() });
     const at = (t: string) => { const i = scene.indexOf(t); expect(i, t).toBeGreaterThan(-1); return i; };
-    expect(at('class="city-swim"')).toBeGreaterThan(at('dome-bg'));
-    expect(at('class="city-swim"')).toBeLessThan(at('core-plasma'));
-    expect(at('class="city-swim"')).toBeLessThan(at('class="bpin'));
+    expect(at('class="city-swim"')).toBeGreaterThan(at('class="deck-svg"'));
+    expect(at('class="city-swim"')).toBeLessThan(at('class="mod'));
     expect(domeScene(s, { tier, skin: s.skins.equipped, preview: true })).not.toContain('city-swim');
     expect(cityGround('<i></i>', true)).not.toContain('city-swim');
     expect(baseView(s, { tab: 'base' } as never)).toContain('<div class="city-swim" aria-hidden="true">');

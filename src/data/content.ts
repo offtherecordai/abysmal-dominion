@@ -133,7 +133,7 @@ export const CHAPTERS: ChapterDef[] = [
   ] },
   { n: 3, lore: 'The salvage holds. Brass ribs rise around you, and the old glyphs on the Magma Core begin to answer.', title: 'Brass Horizon', chest: [{ type: 'crystals', amount: 500 }, { type: 'goldKeys', amount: 2 }, { type: 'relicEssence', amount: 20 }], quests: [
     q('c3a', 'Magma Core Lv. 6', { kind: 'magmacore', level: 6 }, [{ type: 'acceleratorMinutes', amount: 120 }]),
-    q('c3b', 'Research Archive', { kind: 'building', building: 'archive', level: 1 }, [{ type: 'resources', bag: { orichalcum: 600 } }]),
+    q('c3b', 'Abyssal Lab', { kind: 'building', building: 'archive', level: 1 }, [{ type: 'resources', bag: { orichalcum: 600 } }]),
     q('c3c', 'Trench Engineering', { kind: 'stat', stat: 'researchCompleted', count: 3 }, [{ type: 'skillManuals', amount: 5 }]),
     q('c3d', 'Clearance Rank II', { kind: 'heroStars', stars: 2 }, [{ type: 'blankTags', rarity: 'rare', amount: 3 }]),
     q('c3e', 'Crucible Wins', { kind: 'stat', stat: 'crucibleWins', count: 2 }, [{ type: 'crystals', amount: 100 }]),
@@ -152,7 +152,7 @@ export const CHAPTERS: ChapterDef[] = [
     q('c5d', 'Capture Vents', { kind: 'stat', stat: 'cellsCaptured', count: 2 }, [{ type: 'relicEssence', amount: 40 }]),
   ] },
   { n: 6, lore: 'The Covenant Sonar Hall hums. Brass Tide is no longer a crew; it is a fleet.', title: 'Crest of the Tide', chest: [{ type: 'crystals', amount: 1200 }, { type: 'goldKeys', amount: 3 }], quests: [
-    q('c6a', 'Sonar Radar Array Lv. 5', { kind: 'building', building: 'hall', level: 5 }, [{ type: 'acceleratorMinutes', amount: 480 }]),
+    q('c6a', 'Covenant Hall Lv. 5', { kind: 'building', building: 'hall', level: 5 }, [{ type: 'acceleratorMinutes', amount: 480 }]),
     q('c6b', 'Kraken Rallies', { kind: 'stat', stat: 'rallies', count: 5 }, [{ type: 'relicEssence', amount: 60 }]),
     q('c6c', 'Covenant Help', { kind: 'stat', stat: 'helpsRequested', count: 20 }, [{ type: 'acceleratorMinutes', amount: 240 }]),
     q('c6d', 'Power 100K', { kind: 'power', power: 100000 }, [{ type: 'crystals', amount: 400 }]),

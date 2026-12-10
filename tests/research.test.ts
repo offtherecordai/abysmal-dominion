@@ -41,10 +41,10 @@ describe('Trench Engineering tree', () => {
 
   it('explains every lock: no Archive, Archive too low, prerequisite short', () => {
     const none = newGame(T0); rich(none);
-    expect(researchLock(none, 'hydro_manifold')).toMatch(/Build the Research Archive/);
+    expect(researchLock(none, 'hydro_manifold')).toMatch(/Build the Abyssal Lab/);
     const s = withArchive(2);
     expect(researchLock(s, 'hydro_manifold')).toBeNull();
-    expect(researchLock(s, 'slag_smelting')).toBe('Requires Research Archive Lv. 3');
+    expect(researchLock(s, 'slag_smelting')).toBe('Requires Abyssal Lab Lv. 3');
     s.plots.p_archive.level = 3;
     expect(researchLock(s, 'slag_smelting')).toBe('Requires Hydrothermal Manifold Lv 3');
     s.research.hydro_manifold = 3;
@@ -81,7 +81,7 @@ describe('Trench Engineering tree', () => {
   });
 });
 
-describe('Research Archive refit', () => {
+describe('Abyssal Lab refit', () => {
   it('refunds old Tide Archive research and a running old project, and starts the new tree at rank 0', () => {
     const s = newGame(T0);
     const legacy = s.research as Record<string, number>;

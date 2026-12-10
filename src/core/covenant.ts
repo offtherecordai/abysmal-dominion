@@ -176,7 +176,7 @@ export function leaveCovenant(s: GameState): ActionResult {
 // ---------------- Assist All ----------------
 export interface AllyRequest { id: string; member: string; kind: 'build' | 'research' | 'repair'; label: string; startAt: number; endAt: number; helps: number; maxHelps: number; helpedByYou: boolean; left: number }
 const REQ_WINDOW = 15 * MIN;
-const BUILD_LABELS = ['Magma Core', 'Submarine Drydock', 'Trench Medbay', 'Abyssal Ore Crusher', 'Hydrothermal Gas Extractor', 'Research Archive', 'Pressure Vault', 'Sonar Radar Array'];
+const BUILD_LABELS = ['Magma Core', 'Submarine Drydock', 'Trench Medbay', 'Abyssal Ore Crusher', 'Hydrothermal Gas Extractor', 'Abyssal Lab', 'Pressure Vault', 'Covenant Hall'];
 const RESEARCH_LABELS = ['Hydrothermal Manifold', 'Cathodic Hull Coating', 'Cavitation-Free Propellers', 'Bulkhead Pressurization', 'Magnetic Harpoon Reels', 'Rivet-Seal Silos'];
 const today = (s: GameState) => Math.floor(s.now / DAY);
 

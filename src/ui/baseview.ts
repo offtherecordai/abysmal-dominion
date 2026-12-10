@@ -1,5 +1,6 @@
 /** The Dominion screen: the dome city, the building sheet and the Magma Core tier preview. */
-import { BUILDINGS } from '../data/buildings';
+import { BAY_TROOPS, BUILDINGS, type BuildingId } from '../data/buildings';
+import { TROOPS, TROOP_CLASSES, squadSize, type TroopClass } from '../data/troops';
 import { PLOT_BY_ID } from '../data/dome';
 import { RESOURCES } from '../data/resources';
 import * as A from '../core/actions';
@@ -7,7 +8,8 @@ import * as E from '../core/economy';
 import { fmtCompact, fmtTime } from '../core/format';
 import * as P from '../core/progress';
 import { type GameState } from '../core/state';
-import { artThumb, buildingArt, buildingIcon, cityGround, domeScene } from './dome';
+import { ACCENT, DISTRICTS, artThumb, buildingArt, buildingIcon, cityGround, domeScene, plotDistrict, roleIcon } from './dome';
+import { CLASS_COLOR, TROOP_ART } from './art';
 import { swimLayerHtml } from './domeswim';
 import { costHtml, esc, sprite } from './html';
 import { queueBox, tutClass } from './common';
@@ -16,8 +18,10 @@ import type { UiState } from './types';
 /** Buildings that open their own screen from the building sheet. */
 const BUILDING_SCREEN: Partial<Record<string, { act: string; v: string; label: string }>> = {
   barracks: { act: 'openfleet', v: 'drydock', label: 'Train Troops' }, dome: { act: 'openfleet', v: 'medbay', label: 'Repair Bay' },
-  archive: { act: 'tab', v: 'research', label: '⚙ Trench Engineering' }, subdock: { act: 'tab', v: 'sublevel', label: 'Depths' },
-  hall: { act: 'radar', v: '', label: '📡 Sonar Radar' }, relicbeacon: { act: 'tab', v: 'heroes', label: 'Heroes' },
+  archive: { act: 'tab', v: 'research', label: '⚙ Trench Engineering' }, subdock: { act: 'tab', v: 'map', label: 'Trench Map' },
+  hall: { act: 'tab', v: 'covenant', label: 'Covenant' }, relicbeacon: { act: 'radar', v: '', label: '📡 Sonar Radar' },
+  hullbay: { act: 'openbay', v: 'ironclad', label: 'Train Hullguards' }, spearbay: { act: 'openbay', v: 'rifleman', label: 'Train Spearheads' },
+  goliathbay: { act: 'openbay', v: 'rally', label: 'Train Goliaths' }, temple: { act: 'tab', v: 'heroes', label: 'Heroes' },
 };
 const ICO = {
   power: '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
@@ -44,6 +48,8 @@ function capacityAt(s: GameState, b: string, l: number): { label: string; v: num
   if (d.storagePerLevel) return { label: 'Storage', v: d.storagePerLevel * l };
   return null;
 }
+/** A bonus building's bonus at level `l`, as shown: "+12%" (or "+24" for points). */
+const bonusAt = (b: string, l: number) => { const bo = BUILDINGS[b as BuildingId].bonus; return bo ? `+${+(bo.perLevel * l).toFixed(1)}${bo.kind === 'integrity' ? '' : '%'}` : ''; };
 const perHour = (b: string, l: number) => { const p = BUILDINGS[b as keyof typeof BUILDINGS].produces; return p ? p.perHour * l * (1 + 0.1 * (l - 1)) : 0; };
 function upgradeRows(s: GameState, b: string, lv: number, canUp: boolean): { icon: string; label: string; cur: string; next: string }[] {
   const d = BUILDINGS[b as keyof typeof BUILDINGS], n = lv + 1;
@@ -52,6 +58,7 @@ function upgradeRows(s: GameState, b: string, lv: number, canUp: boolean): { ico
   const c0 = capacityAt(s, b, lv), c1 = capacityAt(s, b, n);
   if (c0 && c1) rows.push({ icon: ICO.capacity, label: c0.label, cur: fmtCompact(c0.v), next: fmtCompact(c1.v) });
   if (d.heatPerLevel) rows.push({ icon: ICO.heat, label: 'Heat', cur: `+${d.heatPerLevel * lv}`, next: `+${d.heatPerLevel * n}` });
+  if (d.bonus) rows.push({ icon: ICO.level, label: d.bonus.label, cur: bonusAt(b, lv), next: bonusAt(b, n) });
   if (canUp) rows.push({ icon: ICO.time, label: 'Time', cur: '', next: fmtTime(E.buildingTime(s, b as keyof typeof BUILDINGS, n)) });
   return rows;
 }
@@ -61,8 +68,102 @@ const ROOMS: Record<string, [string, string, string]> = {
   barracks: ['Dry Berths', 'Crew Quarters', 'Launch Rails'], quarry: ['Crusher Jaws', 'Ore Hoppers', 'Conveyor'], ventrig: ['Vent Taps', 'Gas Tanks', 'Pump Room'],
   kelpfarm: ['Grow Racks', 'Seed Vats', 'Light Array'], smeltery: ['Crucibles', 'Ingot Store', 'Pour Floor'], archive: ['Data Stacks', 'Study Hall', 'Engineering'],
   relicbeacon: ['Sonar Dish', 'Signal Room', 'Hero Hall'], vault: ['Strongroom', 'Lock Ring', 'Ledger'], temple: ['Altar', 'Relic Niche', 'Arch Gate'],
-  subdock: ['Fleet Berths', 'Command Deck', 'Chart Room'], hall: ['Radar Dish', 'Plot Table', 'Signal Deck'], mirror: ['Mirror Field', 'Focus Lens', 'Heat Sink'],
+  subdock: ['Bridge Deck', 'Command Tower', 'Chart Room'], hall: ['Envoy Chamber', 'Ally Board', 'Signal Deck'], mirror: ['Mirror Field', 'Focus Lens', 'Heat Sink'],
+  messhall: ['Galley', 'Ration Store', 'Crew Tables'], quarters: ['Bunk Pods', 'Lockers', 'Rec Deck'], sickbay: ['Fatigue Ward', 'Pressure Pod', 'Pharmacy'],
+  hullbay: ['Drill Floor', 'Plate Racks', 'Muster Gate'], spearbay: ['Lance Range', 'Dive Pool', 'Salvage Rig'], goliathbay: ['Mech Cradles', 'Weld Bay', 'Hangar Door'],
+  bulkhead: ['Blast Wall', 'Turrets', 'Watch Post'],
 };
+
+// ---------------- Stations: what each building does, as big numbers and one-tap controls ----------------
+const station = (icon: string, big: string, label: string) => `<div class="sta"><i aria-hidden="true">${icon}</i><b>${big}</b><small>${esc(label)}</small></div>`;
+const stationGo = (icon: string, big: string, label: string, act: string, v: string, off = false, cls = '') =>
+  `<button class="sta go${cls}" data-act="${act}" data-v="${v}"${off ? ' disabled' : ''}><i aria-hidden="true">${icon}</i><b>${big}</b><small>${esc(label)}</small></button>`;
+function meter(label: string, cur: number, max: number, tone = '') {
+  const f = max > 0 ? Math.max(0, Math.min(1, cur / max)) : 0;
+  return `<div class="sta wide meter${tone}"><span class="sta-ml"><small>${esc(label)}</small><b>${fmtCompact(cur)}<i> / ${fmtCompact(max)}</i></b></span><span class="sta-bar"><i style="width:${(f * 100).toFixed(1)}%"></i></span></div>`;
+}
+/** A troop card: portrait, how many are docked, the bay's speed bonus, and Train. */
+function unitCard(s: GameState, cls: TroopClass, act: string, bonus: string) {
+  const t = TROOPS[cls], locked = E.level(s, 'barracks') < t.unlock;
+  return `<button class="sta unit" style="--sc:${CLASS_COLOR[cls]}" data-act="${act}" data-v="${cls}"${locked ? ' disabled' : ''}><img src="${sprite(TROOP_ART[cls])}" alt="" draggable="false"><b>${fmtCompact(s.troops[cls] ?? 0)}</b><small>${esc(t.name)}</small>${bonus ? `<em>${bonus}</em>` : ''}<u>${locked ? `🔒 Drydock Lv ${t.unlock}` : 'TRAIN'}</u></button>`;
+}
+/**
+ * The building's working stations, shown first on its sheet: production and stores for resource buildings, troop cards
+ * for the bays, beds and Heal for the Medbay, and each command building's own controls.
+ */
+function stations(s: GameState, b: BuildingId, lv: number): string {
+  const d = BUILDINGS[b], out: string[] = [];
+  const train = s.queues.train, repair = s.queues.repair;
+  if (d.produces) {
+    const r = d.produces.resource;
+    out.push(station(ICO.output, `${fmtCompact(perHour(b, lv))}`, `${RESOURCES[r].short}/hr`));
+    out.push(station(ICO.capacity, fmtCompact(E.productionPerHour(s)[r]), 'Dome net/hr'));
+    out.push(station(ICO.open, 'AUTO', 'Collect'));
+    out.push(meter(`${RESOURCES[r].name} in stores`, s.resources[r], E.storageCap(s), s.resources[r] >= E.storageCap(s) ? ' full' : ''));
+  }
+  switch (b) {
+    case 'magmacore': {
+      const th = E.thermal(s), tier = E.domeTier(s);
+      out.push(station(ICO.heat, `${Math.round(th.heat)}`, 'Heat'), station(ICO.output, `${Math.round(th.gasBurn)}`, 'Gas/hr'), stationGo(ICO.level, `T${tier.tier}`, 'Tier preview', 'preview', ''));
+      out.push(meter('Dome warmth vs demand', Math.round(th.heat), Math.max(1, Math.round(th.demand)), th.balance < 0 ? ' warn' : ''));
+      break;
+    }
+    case 'exchanger': case 'mirror': {
+      const th = E.thermal(s);
+      out.push(station(ICO.heat, `+${(d.heatPerLevel ?? 0) * lv}`, 'Heat'), station(ICO.heat, `${Math.round(th.heat)}`, 'Dome heat'), station(ICO.capacity, `${Math.round(s.thermal.integrity)}%`, 'Integrity'));
+      out.push(meter('Dome warmth vs demand', Math.round(th.heat), Math.max(1, Math.round(th.demand)), th.balance < 0 ? ' warn' : ''));
+      break;
+    }
+    case 'messhall': out.push(station(ICO.output, bonusAt(b, lv), 'Output'), station(ICO.power, `${Math.round(Math.min(100, 40 + lv * 2))}%`, 'Morale'), station(ICO.capacity, fmtCompact(Math.max(0, E.productionPerHour(s).rations)), 'Rations/hr')); break;
+    case 'quarters': out.push(station(ICO.time, bonusAt(b, lv), 'Build speed'), station(ICO.capacity, `${s.queues.build.length}/${A.builderSlots(s)}`, 'Builders busy'), station(ICO.level, `${8 + lv * 4}`, 'Crew bunks')); break;
+    case 'sickbay': out.push(station(ICO.power, bonusAt(b, lv), 'Crew health'), station(ICO.capacity, `${Math.round(s.thermal.integrity)}%`, 'Integrity')); out.push(meter('Crews fit for work', Math.min(100, Math.round(s.thermal.integrity + E.buildingBonus(s, 'sickbay'))), 100)); break;
+    case 'vault': {
+      const prot = E.vaultProtected(s);
+      out.push(station(ICO.capacity, fmtCompact(prot), 'Protected'), station(ICO.capacity, fmtCompact(E.storageCap(s)), 'Storage cap'));
+      out.push(meter('Ore in stores (protected share)', Math.min(s.resources.obsidian, prot), prot));
+      break;
+    }
+    case 'barracks': {
+      out.push(...TROOP_CLASSES.map((c) => unitCard(s, c, 'openbay', '')));
+      out.push(station(ICO.level, `T${E.troopTier(s).tier}`, 'Troop tier'), station(ICO.capacity, fmtCompact(E.maxTrainBatch(s)), 'Max batch'));
+      out.push(train ? `<div class="sta wide">${queueBox(s, train, `Training ${train.amount}`)}</div>` : station(ICO.time, 'IDLE', 'Training slot'));
+      break;
+    }
+    case 'hullbay': case 'spearbay': case 'goliathbay': {
+      for (const c of BAY_TROOPS[b] ?? []) out.push(unitCard(s, c, 'openbay', `${bonusAt(b, lv)} speed`));
+      out.push(station(ICO.capacity, fmtCompact(E.maxTrainBatch(s)), 'Max batch'));
+      out.push(train ? `<div class="sta wide">${queueBox(s, train, `Training ${train.amount}`)}</div>` : station(ICO.time, 'IDLE', 'Training slot'));
+      break;
+    }
+    case 'dome': {
+      const hurt = squadSize(s.wounded), cap = E.hospitalCap(s);
+      out.push(meter('Wounded in beds', hurt, cap, hurt >= cap ? ' warn' : ''));
+      out.push(repair ? `<div class="sta wide">${queueBox(s, repair, 'Repairing')}</div>` : stationGo(ICO.power, 'HEAL', hurt ? `${fmtCompact(Math.min(hurt, cap))} troops` : 'No wounded', 'heal', '', !hurt, ' heal'));
+      out.push(station(ICO.time, `+${E.repairSpeedPct(s)}%`, 'Repair speed'));
+      break;
+    }
+    case 'bulkhead': out.push(station(ICO.power, bonusAt(b, lv), 'Dome defense'), station(ICO.power, fmtCompact(A.homePower(s)), 'Defender power'), station(ICO.capacity, fmtCompact(squadSize(s.troops)), 'Troops home')); break;
+    case 'subdock': {
+      const out_ = s.marches.filter((m) => m.returnAt > s.now).length;
+      out.push(station(ICO.open, `${out_}/${A.marchSlots(s)}`, 'Squads out'), station(ICO.capacity, fmtCompact(A.marchCapacity(s)), 'March capacity'), stationGo(ICO.open, 'MAP', 'Deploy', 'tab', 'map'));
+      break;
+    }
+    case 'hall': out.push(station(ICO.level, `${A.maxHelps(s)}`, 'Helps per timer'), stationGo(ICO.open, 'ALLIES', 'Covenant', 'tab', 'covenant'), stationGo(ICO.time, 'HELP', 'Ask on timers', 'queues', '')); break;
+    case 'archive': {
+      const rq = s.queues.research;
+      out.push(rq ? `<div class="sta wide">${queueBox(s, rq, 'Researching')}</div>` : station(ICO.time, 'IDLE', 'Lab bench'));
+      out.push(stationGo(ICO.open, 'RESEARCH', 'Engineering', 'tab', 'research'));
+      break;
+    }
+    case 'relicbeacon': {
+      const free = P.beaconFreeReady(s), live = s.intel.contacts.filter((c) => c.status !== 'done').length;
+      out.push(stationGo(ICO.open, `${live}`, 'Sonar contacts', 'radar', ''), stationGo(ICO.level, free ? 'FREE' : `${s.silverKeys}`, free ? 'Daily sweep ready' : 'Relay beacons', 'tab', 'heroes', false, free ? ' hot' : ''));
+      break;
+    }
+    case 'temple': out.push(station(ICO.output, `+${lv * 3}%`, 'Alloy output'), stationGo(ICO.open, 'HEROES', 'Hero hall', 'tab', 'heroes')); break;
+  }
+  return out.length ? `<div class="sta-grid">${out.join('')}</div>` : '';
+}
 /** The interior: the building large over its hall, and big-number station cards with one or two words each. */
 function interiorView(s: GameState, b: string, lv: number, scr: { act: string; v: string; label: string } | undefined): string {
   const d = BUILDINGS[b as keyof typeof BUILDINGS], rooms = ROOMS[b] ?? ['Main Hall', 'Store', 'Deck'];
@@ -104,7 +205,8 @@ function buildingSheet(s: GameState, ui: UiState): string {
     const scr = BUILDING_SCREEN[b];
     const pv = b === 'magmacore' ? A.tierPreview(s) : null;
     const art = buildingArt(b), thumb = artThumb(pl.id);
-    head = `${art ? `<img class="bs-ico sprite" src="${art}" alt="" draggable="false">` : thumb ? `<span class="bs-ico art" style="${thumb}" aria-hidden="true"></span>` : ''}<div class="bs-title"><h3>${esc(d.name)}</h3><span class="meta">Level ${st.level} / ${d.maxLevel}${busy ? ` · upgrading <b data-until="${busy.endAt}">${fmtTime((busy.endAt - s.now) / 1000)}</b>` : ''}</span></div>`;
+    const dist = DISTRICTS[plotDistrict(pl.id)];
+    head = `${art ? `<img class="bs-ico sprite" src="${art}" alt="" draggable="false">` : thumb ? `<span class="bs-ico art" style="${thumb}" aria-hidden="true"></span>` : ''}<div class="bs-title"><h3><span class="bs-role" style="--ac:${ACCENT[b]}">${roleIcon(b)}</span>${esc(d.name)}</h3><span class="meta"><b class="bs-lv">Lv ${st.level}</b> / ${d.maxLevel} · <span class="bs-dist" style="color:${dist.color}">${esc(dist.name.split(' ')[0])}</span>${busy ? ` · upgrading <b data-until="${busy.endAt}">${fmtTime((busy.endAt - s.now) / 1000)}</b>` : ''}</span></div>`;
     head += `<button class="i-btn bs-what" data-act="tip" data-v="${esc(d.description)}" aria-label="What it does" title="${esc(d.description)}">?</button>`;
     if (ui.interior) body = interiorView(s, b, st.level, scr);
     else {
@@ -113,10 +215,11 @@ function buildingSheet(s: GameState, ui: UiState): string {
       const upBtn = busy ? '' : canUp ? `<button class="btn big upg up-main${tutClass(ui, s, `build-${pl.id}`)}" data-act="build" data-v="${pl.id}" ${chk.ok || chk.short || chk.reason === 'All builders busy' ? '' : 'disabled'}><b>${st.level ? 'UPGRADE' : 'CONSTRUCT'}</b><small>Lv ${next}</small></button>` : '<span class="up-max">MAX LEVEL</span>';
       const boost = busy ? (s.acceleratorMinutes ? `<button class="btn big sapphire up-boost" data-act="accelerator" data-v="${busy.id}" data-min="60"><b>BOOST</b><small>−1h</small></button>` : `<button class="btn big sapphire up-boost" data-act="crystalfinish" data-v="${busy.id}"><b>BOOST</b><small><i class="cry" aria-hidden="true"></i> ${A.crystalsToFinish((busy.endAt - s.now) / 1000)}</small></button>`)
         : `<button class="btn big sapphire up-boost" disabled title="Boost speeds up an upgrade in progress"><b>BOOST</b><small>—</small></button>`;
-      body = `<div class="up-grid">${rows}</div>
+      const sta = st.level ? stations(s, b, st.level) : '';
+      body = `${sta}<div class="up-card"><div class="up-cap">${st.level ? `UPGRADE · Lv ${st.level} → ${next}` : 'CONSTRUCT · Lv 1'}</div><div class="up-grid">${rows}</div>
         ${busy ? `<div class="bs-busy">${queueBox(s, busy, st.level ? `Upgrading to Lv ${busy.amount}` : 'Under construction')}</div>` : canUp ? `<div class="bs-cost">${costHtml(s, E.buildingCost(b, next))}</div>` : ''}
-        <div class="up-acts">${upBtn}${boost}<button class="btn big ghost up-inspect" data-act="interior"><b>INSPECT</b><small>Interior</small></button></div>
-        <div class="bs-acts">${scr && st.level ? `<button class="btn sapphire" data-act="${scr.act}" data-v="${scr.v}">${scr.label}</button>` : ''}${pv?.next ? `<button class="btn ghost" data-act="preview" title="Next tier: ${esc(pv.next.name)} at Lv ${pv.next.minMagmaCore}">✦ Tier Preview</button>` : ''}</div>
+        <div class="up-acts">${upBtn}${boost}<button class="btn big ghost up-inspect" data-act="interior"><b>INSPECT</b><small>Interior</small></button></div></div>
+        <div class="bs-acts">${scr && st.level && !sta ? `<button class="btn sapphire" data-act="${scr.act}" data-v="${scr.v}">${scr.label}</button>` : ''}${pv?.next ? `<button class="btn ghost" data-act="preview" title="Next tier: ${esc(pv.next.name)} at Lv ${pv.next.minMagmaCore}">✦ Tier Preview</button>` : ''}</div>
         ${canUp && !chk.ok && !busy ? `<div class="reason">${esc(chk.reason)}</div>` : ''}`;
     }
   }

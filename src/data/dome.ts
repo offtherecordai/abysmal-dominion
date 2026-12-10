@@ -20,11 +20,11 @@ export interface DomePalette { frame: string; frameHi: string; glass: string; gl
 export const DOME_TIERS: DomeTierDef[] = [
   { tier: 1, name: 'Salvage Pressure Dome', minMagmaCore: 1, maxMagmaCore: 5, radius: 220,
     description: 'A cramped riveted-iron sphere of patched glass, lit by dim amber lamps.',
-    features: ['Riveted iron ribs', 'Patched glass panels', 'Dim amber lighting', '8 inner plots'],
+    features: ['Riveted iron ribs', 'Patched glass panels', 'Dim amber lighting', '12 inner plots'],
     palette: { frame: '#4a4740', frameHi: '#8a8274', glass: '#5fa3a8', glassOpacity: 0.16, light: '#47c2ff', floor: '#3b342a', accent: '#2893c8' } },
   { tier: 2, name: 'Pressurized Brass Habitat', minMagmaCore: 6, maxMagmaCore: 10, radius: 300,
     description: 'A wider ribbed glass-and-brass dome with twin airlock gates and warm lanterns.',
-    features: ['Ribbed brass frame', 'Twin airlock gates', 'Warm lantern ring', '+5 plots'],
+    features: ['Ribbed brass frame', 'Twin airlock gates', 'Warm lantern ring', '+8 plots'],
     palette: { frame: '#25769f', frameHi: '#7bcbf3', glass: '#7fd3e6', glassOpacity: 0.18, light: '#70cfff', floor: '#2d414b', accent: '#57b0dc' } },
   { tier: 3, name: 'Sunken Vault Sanctuary', minMagmaCore: 11, maxMagmaCore: 15, radius: 380,
     description: 'The perimeter pushes outward to enclose drowned temple ruins, raised steel walkways and a submersible berth.',
@@ -54,7 +54,7 @@ export interface PlotDef {
   fixed?: BuildingId;
 }
 
-/** 21 slots at full size: 14 structures painted into the chamber art plus 7 floor pads on clear cells (1–2 per tier). */
+/** 28 slots at full size: 18 fixed structures (one per building) and 10 open plots, spread over the four districts of the Dome map (ui/dome.ts DECK_AT). */
 export const PLOTS: PlotDef[] = [
   // Tier 1 — Salvage Pressure Dome
   { id: 'p_magmacore', tier: 1, x: 0, z: -20, fixed: 'magmacore' },
@@ -82,6 +82,14 @@ export const PLOTS: PlotDef[] = [
   { id: 'o9', tier: 4, x: 0, z: 196 },
   // Tier 5 — Sovereign Abyssal Metropolis
   { id: 'o10', tier: 5, x: 380, z: 110 },
+  // The crew, military and command structures added with the four-district Dome (their tier follows the Magma Core level each needs).
+  { id: 'p_messhall', tier: 1, x: -60, z: -120, fixed: 'messhall' },
+  { id: 'p_quarters', tier: 1, x: -150, z: -150, fixed: 'quarters' },
+  { id: 'p_sickbay', tier: 1, x: 60, z: -120, fixed: 'sickbay' },
+  { id: 'p_hullbay', tier: 1, x: -60, z: 200, fixed: 'hullbay' },
+  { id: 'p_spearbay', tier: 2, x: 60, z: 200, fixed: 'spearbay' },
+  { id: 'p_bulkhead', tier: 2, x: 0, z: 240, fixed: 'bulkhead' },
+  { id: 'p_goliathbay', tier: 2, x: 150, z: 220, fixed: 'goliathbay' },
 ];
 export const PLOT_BY_ID = Object.fromEntries(PLOTS.map((p) => [p.id, p])) as Record<string, PlotDef>;
 export const plotsForTier = (tier: number) => PLOTS.filter((p) => p.tier <= tier);
