@@ -3,7 +3,7 @@ import type { ResourceBag, ResourceId } from './resources';
 export type BuildingId =
   | 'magmacore' | 'exchanger' | 'dome' | 'barracks' | 'quarry' | 'ventrig' | 'kelpfarm' | 'smeltery'
   | 'archive' | 'relicbeacon' | 'vault' | 'temple' | 'subdock' | 'hall' | 'mirror'
-  | 'messhall' | 'quarters' | 'sickbay' | 'hullbay' | 'spearbay' | 'goliathbay' | 'bulkhead';
+  | 'messhall' | 'quarters' | 'sickbay' | 'hullbay' | 'spearbay' | 'diverbay' | 'goliathbay' | 'bulkhead';
 
 /** The four districts of the Dome map: where a building stands and how the city groups it. */
 export type District = 'core' | 'resource' | 'naval' | 'command';
@@ -41,9 +41,9 @@ export interface BuildingDef {
 
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   magmacore: { id: 'magmacore', district: 'core', name: 'Magma Core', short: 'Magma Core', maxLevel: 30, timeScale: 1, magmaCoreReq: 0, sprite: 'magmacore',
-    description: 'Steel-and-plasma thermal reactor. Burns Hydrothermal Gas to hold back the crushing cold, caps every structure, and expands the dome.',
+    description: 'The Abyssal Heart of the Dome: a living geode reactor. Burns Hydrothermal Gas to hold back the crushing cold, caps every structure, and expands the dome.',
     baseCost: { obsidian: 220, ventgas: 160, orichalcum: 40 }, storagePerLevel: 3000, heatPerLevel: 12, gasBurnPerLevel: 30 },
-  exchanger: { id: 'exchanger', district: 'core', name: 'Thermal Exchanger', short: 'Exchanger', maxLevel: 30, timeScale: 0.45, magmaCoreReq: 1, sprite: 'exchanger', openPlot: true,
+  exchanger: { id: 'exchanger', district: 'core', name: 'Thermal Exchanger', short: 'Thermal Exchanger', maxLevel: 30, timeScale: 0.45, magmaCoreReq: 1, sprite: 'exchanger', openPlot: true,
     description: 'Vent-fired boiler that radiates heat into the dome. Burns extra gas.',
     baseCost: { obsidian: 120, ventgas: 60, orichalcum: 10 }, heatPerLevel: 7, gasBurnPerLevel: 14 },
   dome: { id: 'dome', district: 'naval', name: 'Trench Medbay', short: 'Medbay', maxLevel: 30, timeScale: 0.4, magmaCoreReq: 1, sprite: 'dome',
@@ -58,7 +58,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     description: 'Caps a hydrothermal fissure to siphon Hydrothermal Gas.', baseCost: { obsidian: 80, rations: 40 }, produces: { resource: 'ventgas', perHour: 240 } },
   kelpfarm: { id: 'kelpfarm', district: 'resource', name: 'Bioluminescent Kelp Farm', short: 'Kelp Farm', maxLevel: 30, timeScale: 0.3, magmaCoreReq: 1, sprite: 'kelpfarm', openPlot: true,
     description: 'Glowing kelp racks that feed the crews.', baseCost: { obsidian: 70, ventgas: 50 }, produces: { resource: 'rations', perHour: 230 } },
-  smeltery: { id: 'smeltery', district: 'resource', name: 'Abyssal Alloy Smeltery', short: 'Smeltery', maxLevel: 30, timeScale: 0.4, magmaCoreReq: 4, sprite: 'smeltery', openPlot: true,
+  smeltery: { id: 'smeltery', district: 'resource', name: 'Abyssal Alloy Smeltery', short: 'Alloy Smeltery', maxLevel: 30, timeScale: 0.4, magmaCoreReq: 4, sprite: 'smeltery', openPlot: true,
     description: 'Smelts ruin salvage into Abyssal Alloy — the mid-game bottleneck.', baseCost: { obsidian: 260, ventgas: 220 }, produces: { resource: 'orichalcum', perHour: 45 } },
   archive: { id: 'archive', district: 'command', name: 'Abyssal Lab', short: 'Abyssal Lab', maxLevel: 30, timeScale: 0.6, magmaCoreReq: 6, sprite: 'archive',
     description: 'Deep-sea tech core. Houses Trench Engineering: economy, fleet and combat research.', baseCost: { obsidian: 300, orichalcum: 40 } },
@@ -88,13 +88,16 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   hullbay: { id: 'hullbay', district: 'naval', name: 'Hullguard Bay', short: 'Hullguard Bay', maxLevel: 30, timeScale: 0.45, magmaCoreReq: 5, sprite: 'hullbay',
     description: 'Heavy armored barracks where Hullguards drill. Each level trains Hullguards 2% faster.',
     baseCost: { obsidian: 160, rations: 100, orichalcum: 10 }, bonus: { kind: 'trainSpeed', perLevel: 2, label: 'Hullguard training' } },
-  spearbay: { id: 'spearbay', district: 'naval', name: 'Spearhead & Diver Bay', short: 'Spear & Diver', maxLevel: 30, timeScale: 0.45, magmaCoreReq: 7, sprite: 'spearbay',
-    description: 'Tactical combat and salvage bay. Each level trains Spearheads and Divers 2% faster.',
-    baseCost: { obsidian: 150, ventgas: 120, orichalcum: 12 }, bonus: { kind: 'trainSpeed', perLevel: 2, label: 'Spear & Diver training' } },
+  spearbay: { id: 'spearbay', district: 'naval', name: 'Spearhead Bay', short: 'Spearhead Bay', maxLevel: 30, timeScale: 0.45, magmaCoreReq: 7, sprite: 'spearbay',
+    description: 'Tactical combat bay where Spearheads drill. Each level trains Spearheads 2% faster.',
+    baseCost: { obsidian: 150, ventgas: 120, orichalcum: 12 }, bonus: { kind: 'trainSpeed', perLevel: 2, label: 'Spearhead training' } },
+  diverbay: { id: 'diverbay', district: 'naval', name: 'Diver Bay', short: 'Diver Bay', maxLevel: 30, timeScale: 0.45, magmaCoreReq: 6, sprite: 'diverbay',
+    description: 'Flooded salvage bay where Divers launch. Each level trains Divers 2% faster.',
+    baseCost: { obsidian: 140, ventgas: 130, orichalcum: 12 }, bonus: { kind: 'trainSpeed', perLevel: 2, label: 'Diver training' } },
   goliathbay: { id: 'goliathbay', district: 'naval', name: 'Goliath Hangar', short: 'Goliath Hangar', maxLevel: 30, timeScale: 0.5, magmaCoreReq: 9, sprite: 'goliathbay',
     description: 'Heavy exo-mech bay. Each level trains Goliaths 2% faster.',
     baseCost: { obsidian: 220, ventgas: 160, orichalcum: 30 }, bonus: { kind: 'trainSpeed', perLevel: 2, label: 'Goliath training' } },
-  bulkhead: { id: 'bulkhead', district: 'naval', name: 'Perimeter Bulkhead', short: 'Bulkhead', maxLevel: 30, timeScale: 0.45, magmaCoreReq: 8, sprite: 'bulkhead',
+  bulkhead: { id: 'bulkhead', district: 'naval', name: 'Perimeter Bulkhead', short: 'Perimeter Bulkhead', maxLevel: 30, timeScale: 0.45, magmaCoreReq: 8, sprite: 'bulkhead',
     description: 'Reinforced Dome blast wall. Each level adds 1.5% defense to your Home Dome defenders.',
     baseCost: { obsidian: 260, orichalcum: 20 }, bonus: { kind: 'defense', perLevel: 1.5, label: 'Dome defense' } },
 };
@@ -104,5 +107,5 @@ export const OPEN_PLOT_BUILDINGS = BUILDING_IDS.filter((b) => BUILDINGS[b].openP
 
 /** Which troops each training bay speeds up. */
 export const BAY_TROOPS: Partial<Record<BuildingId, readonly ('ironclad' | 'rifleman' | 'sapper' | 'rally')[]>> = {
-  hullbay: ['ironclad'], spearbay: ['rifleman', 'sapper'], goliathbay: ['rally'],
+  hullbay: ['ironclad'], spearbay: ['rifleman'], diverbay: ['sapper'], goliathbay: ['rally'],
 };

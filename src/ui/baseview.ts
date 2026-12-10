@@ -20,7 +20,7 @@ const BUILDING_SCREEN: Partial<Record<string, { act: string; v: string; label: s
   barracks: { act: 'openfleet', v: 'drydock', label: 'Train Troops' }, dome: { act: 'openfleet', v: 'medbay', label: 'Repair Bay' },
   archive: { act: 'tab', v: 'research', label: '⚙ Trench Engineering' }, subdock: { act: 'tab', v: 'map', label: 'Trench Map' },
   hall: { act: 'tab', v: 'covenant', label: 'Covenant' }, relicbeacon: { act: 'radar', v: '', label: '📡 Sonar Radar' },
-  hullbay: { act: 'openbay', v: 'ironclad', label: 'Train Hullguards' }, spearbay: { act: 'openbay', v: 'rifleman', label: 'Train Spearheads' },
+  hullbay: { act: 'openbay', v: 'ironclad', label: 'Train Hullguards' }, spearbay: { act: 'openbay', v: 'rifleman', label: 'Train Spearheads' }, diverbay: { act: 'openbay', v: 'sapper', label: 'Train Divers' },
   goliathbay: { act: 'openbay', v: 'rally', label: 'Train Goliaths' }, temple: { act: 'tab', v: 'heroes', label: 'Heroes' },
 };
 const ICO = {
@@ -70,7 +70,7 @@ const ROOMS: Record<string, [string, string, string]> = {
   relicbeacon: ['Sonar Dish', 'Signal Room', 'Hero Hall'], vault: ['Strongroom', 'Lock Ring', 'Ledger'], temple: ['Altar', 'Relic Niche', 'Arch Gate'],
   subdock: ['Bridge Deck', 'Command Tower', 'Chart Room'], hall: ['Envoy Chamber', 'Ally Board', 'Signal Deck'], mirror: ['Mirror Field', 'Focus Lens', 'Heat Sink'],
   messhall: ['Galley', 'Ration Store', 'Crew Tables'], quarters: ['Bunk Pods', 'Lockers', 'Rec Deck'], sickbay: ['Fatigue Ward', 'Pressure Pod', 'Pharmacy'],
-  hullbay: ['Drill Floor', 'Plate Racks', 'Muster Gate'], spearbay: ['Lance Range', 'Dive Pool', 'Salvage Rig'], goliathbay: ['Mech Cradles', 'Weld Bay', 'Hangar Door'],
+  hullbay: ['Drill Floor', 'Plate Racks', 'Muster Gate'], spearbay: ['Lance Range', 'Armory', 'Launch Rail'], diverbay: ['Dive Pool', 'Thruster Racks', 'Salvage Rig'], goliathbay: ['Mech Cradles', 'Weld Bay', 'Hangar Door'],
   bulkhead: ['Blast Wall', 'Turrets', 'Watch Post'],
 };
 
@@ -129,7 +129,7 @@ function stations(s: GameState, b: BuildingId, lv: number): string {
       out.push(train ? `<div class="sta wide">${queueBox(s, train, `Training ${train.amount}`)}</div>` : station(ICO.time, 'IDLE', 'Training slot'));
       break;
     }
-    case 'hullbay': case 'spearbay': case 'goliathbay': {
+    case 'hullbay': case 'spearbay': case 'diverbay': case 'goliathbay': {
       for (const c of BAY_TROOPS[b] ?? []) out.push(unitCard(s, c, 'openbay', `${bonusAt(b, lv)} speed`));
       out.push(station(ICO.capacity, fmtCompact(E.maxTrainBatch(s)), 'Max batch'));
       out.push(train ? `<div class="sta wide">${queueBox(s, train, `Training ${train.amount}`)}</div>` : station(ICO.time, 'IDLE', 'Training slot'));

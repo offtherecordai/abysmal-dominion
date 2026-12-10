@@ -37,6 +37,8 @@ describe('Crew, bay and bulkhead structures', () => {
     expect(E.trainTime(s, 'rifleman', 100)).toBe(sp);
     s.plots.p_spearbay = { building: 'spearbay', level: 10 };
     expect(E.trainTime(s, 'rifleman', 100)).toBeLessThan(sp);
+    expect(E.trainTime(s, 'sapper', 100)).toBe(dv);
+    s.plots.p_diverbay = { building: 'diverbay', level: 10 };
     expect(E.trainTime(s, 'sapper', 100)).toBeLessThan(dv);
     expect(E.trainTime(s, 'rally', 100)).toBe(go);
     s.plots.p_goliathbay = { building: 'goliathbay', level: 10 };

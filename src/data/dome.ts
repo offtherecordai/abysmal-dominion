@@ -24,7 +24,7 @@ export const DOME_TIERS: DomeTierDef[] = [
     palette: { frame: '#4a4740', frameHi: '#8a8274', glass: '#5fa3a8', glassOpacity: 0.16, light: '#47c2ff', floor: '#3b342a', accent: '#2893c8' } },
   { tier: 2, name: 'Pressurized Brass Habitat', minMagmaCore: 6, maxMagmaCore: 10, radius: 300,
     description: 'A wider ribbed glass-and-brass dome with twin airlock gates and warm lanterns.',
-    features: ['Ribbed brass frame', 'Twin airlock gates', 'Warm lantern ring', '+8 plots'],
+    features: ['Ribbed brass frame', 'Twin airlock gates', 'Warm lantern ring', '+9 plots'],
     palette: { frame: '#25769f', frameHi: '#7bcbf3', glass: '#7fd3e6', glassOpacity: 0.18, light: '#70cfff', floor: '#2d414b', accent: '#57b0dc' } },
   { tier: 3, name: 'Sunken Vault Sanctuary', minMagmaCore: 11, maxMagmaCore: 15, radius: 380,
     description: 'The perimeter pushes outward to enclose drowned temple ruins, raised steel walkways and a submersible berth.',
@@ -54,7 +54,7 @@ export interface PlotDef {
   fixed?: BuildingId;
 }
 
-/** 28 slots at full size: 18 fixed structures (one per building) and 10 open plots, spread over the four districts of the Dome map (ui/dome.ts DECK_AT). */
+/** 29 slots at full size: 19 fixed structures (one per building) and 10 open plots, spread over the four districts of the Dome map (ui/dome.ts DECK_AT). */
 export const PLOTS: PlotDef[] = [
   // Tier 1 — Salvage Pressure Dome
   { id: 'p_magmacore', tier: 1, x: 0, z: -20, fixed: 'magmacore' },
@@ -88,6 +88,7 @@ export const PLOTS: PlotDef[] = [
   { id: 'p_sickbay', tier: 1, x: 60, z: -120, fixed: 'sickbay' },
   { id: 'p_hullbay', tier: 1, x: -60, z: 200, fixed: 'hullbay' },
   { id: 'p_spearbay', tier: 2, x: 60, z: 200, fixed: 'spearbay' },
+  { id: 'p_diverbay', tier: 2, x: 110, z: 240, fixed: 'diverbay' },
   { id: 'p_bulkhead', tier: 2, x: 0, z: 240, fixed: 'bulkhead' },
   { id: 'p_goliathbay', tier: 2, x: 150, z: 220, fixed: 'goliathbay' },
 ];

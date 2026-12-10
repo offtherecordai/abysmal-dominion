@@ -5374,16 +5374,16 @@ html, body { background: var(--navy-0); }
 .mod { position: absolute; padding: 0; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
 .mod:disabled { cursor: default; opacity: 1; }
 .mod.tut-target { position: absolute; animation: none; }
-.m-foot { position: absolute; left: 10%; top: 61%; width: 80%; aspect-ratio: 1.8; transform: translateY(-50%); border-radius: 50%; pointer-events: none;
+.m-foot { position: absolute; left: -8%; top: 80%; width: 116%; aspect-ratio: 1.9; transform: translateY(-50%); border-radius: 50%; pointer-events: none;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--ac) 42%, transparent), color-mix(in srgb, var(--ac) 10%, transparent) 70%, transparent); opacity: .7; transition: opacity .2s; }
-.mod::before { content: ''; position: absolute; left: 6%; top: 61%; width: 88%; aspect-ratio: 1.75; transform: translateY(-50%) scale(.92); border-radius: 50%; pointer-events: none;
+.mod::before { content: ''; position: absolute; left: -3%; top: 80%; width: 106%; aspect-ratio: 1.95; transform: translateY(-50%) scale(.92); border-radius: 50%; pointer-events: none;
   border: 2px solid var(--ac); box-shadow: 0 0 14px var(--ac), inset 0 0 12px color-mix(in srgb, var(--ac) 60%, transparent); opacity: 0; transition: opacity .2s, transform .2s; }
 .mod:not(:disabled):hover::before, .mod:focus-visible::before { opacity: .55; transform: translateY(-50%) scale(1); }
 .mod.sel::before { opacity: 1; transform: translateY(-50%) scale(1); animation: modRing 1.6s ease-in-out infinite; }
 .mod.tut-target::before { opacity: 1; border-color: #fde047; box-shadow: 0 0 16px #fde047; transform: translateY(-50%) scale(1); animation: modRing 1s ease-in-out infinite; }
 @keyframes modRing { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.6); } }
 .mod.sel .m-foot, .mod:not(:disabled):hover .m-foot { opacity: 1; }
-.m-art { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 1; pointer-events: none; transition: transform .2s, filter .2s; }
+.m-art { position: absolute; left: -15%; top: 0; width: 130%; aspect-ratio: 1; pointer-events: none; transition: transform .2s, filter .2s; }
 .m-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .mod:not(:disabled):hover .m-art, .mod:focus-visible .m-art, .mod.sel .m-art { transform: translateY(-1.5%); filter: brightness(1.15) drop-shadow(0 0 8px var(--ac)); }
 .mod:not(:disabled):active .m-art { transform: translateY(0) scale(.98); }
@@ -5392,10 +5392,10 @@ html, body { background: var(--navy-0); }
 .mod.locked .m-art { opacity: .7; filter: grayscale(.9) brightness(.38); }
 .mod.locked .m-foot { opacity: .15; }
 /* An open plot: a lit pad in the deck, waiting for a structure. */
-.m-pad { position: absolute; left: 24%; top: 61%; width: 52%; aspect-ratio: 1; transform: translateY(-50%) scaleY(.58) rotate(45deg); border: 3px dashed color-mix(in srgb, var(--ac) 80%, transparent);
+.m-pad { position: absolute; left: 20%; top: 76%; width: 60%; aspect-ratio: 1; transform: translateY(-50%) scaleY(.58) rotate(45deg); border: 3px dashed color-mix(in srgb, var(--ac) 80%, transparent);
   border-radius: 10%; background: radial-gradient(closest-side, #12385acc, #0a1d33cc); box-shadow: inset 0 0 20px #38bdf855; pointer-events: none; }
 .mod.locked .m-pad { border-color: #2a3f57; background: #08142380; box-shadow: none; }
-.m-plus { position: absolute; left: 50%; top: 61%; transform: translate(-50%, -55%); font: 700 calc(var(--cz, 1) * 64px)/1 var(--font-display); color: #c4f1ff; text-shadow: 0 0 10px #22d3ee; pointer-events: none; }
+.m-plus { position: absolute; left: 50%; top: 76%; transform: translate(-50%, -55%); font: 700 calc(var(--cz, 1) * 64px)/1 var(--font-display); color: #c4f1ff; text-shadow: 0 0 10px #22d3ee; pointer-events: none; }
 .mod.open:not(:disabled):hover .m-pad, .mod.open.sel .m-pad { border-style: solid; box-shadow: inset 0 0 26px #38bdf8aa, 0 0 18px #38bdf866; }
 
 /* Nameplate: role icon, short name, level badge. It scales with the zoom (one em = 38 ground units). */
@@ -5426,7 +5426,8 @@ html, body { background: var(--navy-0); }
 /* Animated details on the painted buildings (ui/dome.ts FX): all transforms and opacity. */
 .fx { position: absolute; width: var(--sz); aspect-ratio: 1; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); will-change: transform, opacity; }
 .fx-glow { background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 50%, transparent), transparent); animation: fxPulse 2.6s ease-in-out infinite alternate; }
-.fx-ping { border: 2px solid var(--c); animation: fxPing 2.8s ease-out infinite; }
+.fx-ping, .fx-wave { border: 2px solid var(--c); animation: fxPing 2.8s ease-out infinite; }
+.fx-wave { aspect-ratio: 2; }
 .fx-bub { background: var(--c); box-shadow: 0 0 4px var(--c); animation: fxRise 3s ease-in infinite; }
 .fx-ember { background: var(--c); box-shadow: 0 0 6px var(--c); animation: fxRise 2.2s ease-in infinite; }
 .fx-vap { background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 65%, transparent), transparent); animation: fxVap 4s ease-out infinite; }

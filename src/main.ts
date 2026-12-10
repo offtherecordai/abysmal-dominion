@@ -554,10 +554,10 @@ function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
   if (!btn) return;
   const r = btn.getBoundingClientRect(), c = city.getBoundingClientRect();
   // With the building sheet up, centre the structure in the strip of city still visible above the sheet
-  // (its resting height: it may still be sliding in). Aim at the building's footprint, 61% down its box.
+  // (its resting height: it may still be sliding in). Aim a little above the building's platform, 56% down its box.
   const sheet = app.querySelector<HTMLElement>('.bsheet');
   const visible = sheet ? Math.max(80, city.clientHeight - sheet.offsetHeight) : city.clientHeight;
-  const aim = r.top + r.height * 0.61;
+  const aim = r.top + r.height * 0.56;
   const left = city.scrollLeft + r.left - c.left + r.width / 2 - city.clientWidth / 2;
   const top = city.scrollTop + aim - c.top - (sheet ? visible / 2 : city.clientHeight * 0.45);
   city.scrollTo({ left, top, behavior: smooth ? 'smooth' : 'auto' });

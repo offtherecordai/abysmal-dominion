@@ -7,11 +7,13 @@ import { ACCENT, DECK_AT, DISTRICTS, GROUND, ROLE_ICON, artThumb, buildingArt, c
 
 /** One nameplate em, in ground units: the plate's font is 19px × --cz and a ground unit is 0.5px × --cz (styles.css). */
 const EM = 38;
+/** The longest nameplate an open plot can carry. */
+const LONGEST_OPEN = BUILDING_IDS.filter((b) => BUILDINGS[b].openPlot).map((b) => BUILDINGS[b].short).sort((a, b) => b.length - a.length)[0];
 /** The nameplate's box: icon, name, level badge and padding (styles.css .dnp), under the building. */
 function plate(id: string) {
   const [x, y, s] = DECK_AT[id];
   const pl = PLOTS.find((p) => p.id === id)!;
-  const name = pl.fixed ? BUILDINGS[pl.fixed].short : 'Gas Extractor'; // an open plot may take any open-plot building
+  const name = pl.fixed ? BUILDINGS[pl.fixed].short : LONGEST_OPEN; // an open plot may take any open-plot building
   const w = (1.3 + 0.3 + name.length * 0.6 + 0.3 + 3.2 + 0.9) * EM, top = y + s * 0.3;
   return [x - w / 2, top, x + w / 2, top + 1.8 * EM] as const;
 }
@@ -48,7 +50,7 @@ describe('Dominion deck', () => {
     const where = (b: string) => BUILDINGS[b as keyof typeof BUILDINGS].district;
     expect(['magmacore', 'exchanger', 'messhall', 'quarters', 'sickbay'].map(where)).toEqual(Array(5).fill('core'));
     expect(['kelpfarm', 'quarry', 'ventrig', 'smeltery', 'vault'].map(where)).toEqual(Array(5).fill('resource'));
-    expect(['barracks', 'hullbay', 'spearbay', 'goliathbay', 'dome', 'bulkhead'].map(where)).toEqual(Array(6).fill('naval'));
+    expect(['barracks', 'hullbay', 'spearbay', 'diverbay', 'goliathbay', 'dome', 'bulkhead'].map(where)).toEqual(Array(7).fill('naval'));
     expect(['subdock', 'hall', 'archive', 'relicbeacon'].map(where)).toEqual(Array(4).fill('command'));
     expect(plotDistrict('o3')).toBe('resource');
     // Each fixed plot stands on its own district's platform.
@@ -80,7 +82,9 @@ describe('Dominion deck', () => {
     expect(html).toMatch(/class="mod d-core b-messhall built sel"[^>]*data-act="selplot" data-v="p_messhall"/);
     expect(html).toMatch(/<span class="dnp"><svg class="dnp-ic"[^>]*>.*?<\/svg><b>Mess Hall<\/b><em>Lv 2<\/em><\/span>/);
     expect(html).toContain('<b>Magma Core</b><em>Lv 22</em>');
-    expect(html).toContain('magma_core.svg');
+    expect(html).toContain('buildings/dome/magmacore.webp');
+    expect(html).toContain('<b>Diver Bay</b>');
+    expect(html).toContain('<b>Abyssal Lab</b>');
     expect(html).toContain('class="deck-svg"');
     for (const d of Object.values(DISTRICTS)) expect(html).toContain(d.name.replace('&', '&'));
   });

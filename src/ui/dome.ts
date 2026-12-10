@@ -14,8 +14,8 @@ import { esc, sprite } from './html';
  * The ground (one inline SVG) is the dome floor: deck plating, a raised platform for each district, walkways, water
  * channels and faint district names, inside the dome's glass rim, with open water above it for the sea life
  * (domeswim.ts). Each plot is a button standing on that ground: a footprint glow in the building's accent colour,
- * the building itself (a painted isometric sprite, or one of the vector buildings drawn by tools/dome-buildings.py),
- * a few animated details, and a nameplate under it (role icon, short name, level badge).
+ * the building itself (an isometric sprite on its own round platform, cut from the concept sheet by
+ * tools/dome-sprites.py), a few animated details, and a nameplate under it (role icon, short name, level badge).
  *
  * Every size is in ground units (GROUND), shown at 0.5 px × the city zoom (--cz, main.ts). Nameplates scale with the
  * zoom too, so the spacing that keeps them apart (DECK_AT, checked by tests/domeview.test.ts) holds at every zoom.
@@ -47,23 +47,24 @@ export function artThumb(plotId: string): string | null {
 
 /**
  * Each plot on the deck: [x, y, size] in deck units. (x, y) is the middle of the building's footprint; `size` is the
- * width of its picture. Seven columns 760 apart and five rows, the Magma Core and the Drydock straddling two columns.
+ * width of the building. Its picture fills the box from (x − size/2, y − .85·size) to (x + size/2, y + .3·size) and the
+ * nameplate hangs under that, so rows are spaced a full box and a plate apart, with room for each district's name.
  */
-const C = [460, 1220, 1980, 2740, 3500, 4260, 5020], R = [520, 1260, 1940, 2600, 3320];
+const C = [460, 1220, 1980, 2740, 3500, 4260, 5020], K = [460, 1160, 1860, 2560];
 const DECK: Record<string, [number, number, number]> = {
   // Command, Research & Intel (north)
-  p_temple: [C[0], R[0], 380], p_archive: [C[1], R[0], 420], p_hall: [C[2], R[0], 420], p_subdock: [C[3], R[0], 440], p_beacon: [C[4], R[0], 400],
-  // Central Core & Crew
-  p_mirror: [C[0], R[1], 420], p_exchanger: [C[1], R[1], 420], p_magmacore: [2360, 1300, 640],
-  p_quarters: [C[0], R[2], 400], p_messhall: [C[1], R[2], 400], p_sickbay: [C[2], R[2], 400],
+  p_temple: [C[0], 520, 400], p_archive: [C[1], 520, 460], p_hall: [C[2], 520, 460], p_subdock: [C[3], 520, 460], p_beacon: [C[4], 520, 460],
+  // Central Core & Crew: the crew buildings in two rows, the Magma Core in the middle of the deck beside them
+  p_mirror: [K[0], 1335, 400], p_exchanger: [K[1], 1345, 460], p_messhall: [K[2], 1345, 460],
+  p_quarters: [810, 1950, 460], p_sickbay: [1510, 1950, 460], p_magmacore: [K[3], 1640, 640],
   // Resource & Vault Wing (east)
-  o7: [C[5], R[0], 400], o10: [C[6], R[0], 400],
-  o1: [C[4], R[1], 400], o3: [C[5], R[1], 400], o5: [C[6], R[1], 400],
-  o2: [C[4], R[2], 400], p_vault: [C[5], R[2], 420], o6: [C[6], R[2], 400],
-  o4: [C[4], R[3], 400], o8: [C[5], R[3], 400], o9: [C[6], R[3], 400],
-  // Naval & Military (south)
-  p_hullbay: [C[0], R[3], 420], p_spearbay: [C[1], R[3], 420], p_goliathbay: [C[2], R[3], 460], p_dome: [C[3], R[3], 420],
-  p_bulkhead: [C[0], R[4], 440], p_barracks: [2360, R[4], 560],
+  o7: [C[5], 520, 440], o10: [C[6], 520, 440],
+  o1: [C[4], 1300, 440], o3: [C[5], 1300, 440], o5: [C[6], 1300, 440],
+  o2: [C[4], 2050, 440], p_vault: [C[5], 2050, 460], o6: [C[6], 2050, 440],
+  o4: [C[4], 2680, 440], o8: [C[5], 2680, 440], o9: [C[6], 2680, 440],
+  // Naval & Military (south): the bays and defences in two rows, the Drydock beside the basin
+  p_hullbay: [K[0], 2755, 460], p_spearbay: [K[1], 2755, 460], p_diverbay: [K[2], 2755, 460],
+  p_bulkhead: [K[0], 3378, 460], p_dome: [K[1], 3378, 460], p_goliathbay: [K[2], 3378, 460], p_barracks: [K[3], 3090, 640],
 };
 /** Each plot's place in ground units: [x, y, size]. */
 export const DECK_AT: Record<string, [number, number, number]> = Object.fromEntries(Object.entries(DECK).map(([id, [x, y, s]]) => [id, [x + DECK_X, y + DECK_Y, s]]));
@@ -81,13 +82,13 @@ export const plotDistrict = (plotId: string): District => {
   return b ? BUILDINGS[b].district : 'resource';
 };
 
-/** Picture of each building: a painted sprite (.webp) or a vector building (.svg, tools/dome-buildings.py). */
-const BUILDING_ART: Record<BuildingId, string> = {
-  magmacore: 'magma_core.svg', exchanger: 'thermal_exchanger.png', mirror: 'thermal_mirror.png', messhall: 'mess_hall.svg', quarters: 'crew_quarters.svg', sickbay: 'sickbay.svg',
-  kelpfarm: 'kelp_farm.png', quarry: 'ore_crusher.png', ventrig: 'gas_extractor.png', smeltery: 'alloy_smeltery.png', vault: 'supply_vault.png',
-  barracks: 'fleet_berth.png', hullbay: 'hullguard_bay.svg', spearbay: 'spearhead_bay.svg', goliathbay: 'submarine_drydock.png', dome: 'trench_medbay.png', bulkhead: 'perimeter_bulkhead.svg',
-  subdock: 'sonar_spire.png', hall: 'covenant_hall.svg', archive: 'research_lab.png', relicbeacon: 'sonar_relay.png', temple: 'temple_arch.png',
-};
+/**
+ * Picture of each building: the isometric sprites cut from the building concept sheet (tools/dome-sprites.py), each a
+ * structure on its own round platform. The two structures the sheet has no design for keep their older paintings.
+ */
+const SHEET_ART: readonly BuildingId[] = ['magmacore', 'exchanger', 'messhall', 'quarters', 'sickbay', 'kelpfarm', 'quarry', 'ventrig', 'smeltery', 'vault',
+  'barracks', 'hullbay', 'spearbay', 'diverbay', 'goliathbay', 'dome', 'bulkhead', 'subdock', 'hall', 'archive', 'relicbeacon'];
+const BUILDING_ART = { ...Object.fromEntries(SHEET_ART.map((b) => [b, `dome/${b}.png`])), temple: 'temple_arch.png', mirror: 'thermal_mirror.png' } as Record<BuildingId, string>;
 /** URL of a building's picture. */
 export function buildingArt(b: BuildingId | string | null | undefined): string | null {
   const key = b ? BUILDING_ART[b as BuildingId] : undefined;
@@ -101,9 +102,9 @@ export function buildingIcon(b: BuildingId, cls: string): string {
 
 /** Each building's accent: its footprint glow, rim light, nameplate icon and selection ring. */
 export const ACCENT: Record<BuildingId, string> = {
-  magmacore: '#22d3ee', exchanger: '#fb923c', mirror: '#facc15', messhall: '#fbbf24', quarters: '#5eead4', sickbay: '#fb7185',
+  magmacore: '#c084fc', exchanger: '#7dd3fc', mirror: '#facc15', messhall: '#fbbf24', quarters: '#5eead4', sickbay: '#fb7185',
   kelpfarm: '#2dd4bf', quarry: '#f59e0b', ventrig: '#a78bfa', smeltery: '#f97316', vault: '#eab308',
-  barracks: '#38bdf8', hullbay: '#60a5fa', spearbay: '#a3e635', goliathbay: '#94a3b8', dome: '#f472b6', bulkhead: '#f87171',
+  barracks: '#38bdf8', hullbay: '#60a5fa', spearbay: '#a3e635', diverbay: '#22d3ee', goliathbay: '#94a3b8', dome: '#f472b6', bulkhead: '#f87171',
   subdock: '#818cf8', hall: '#c084fc', archive: '#67e8f9', relicbeacon: '#5eead4', temple: '#e879f9',
 };
 /** Role icons (24×24, stroked) for the nameplates and the building sheet. */
@@ -122,6 +123,7 @@ export const ROLE_ICON: Record<BuildingId | 'open', string> = {
   barracks: '<path d="M3 14c0-3 4-5 9-5s9 2 9 5-4 4-9 4-9-1-9-4zM10 9V6h3v3"/><path d="M2 20c2 1.2 4 1.2 6 0s4-1.2 6 0 4 1.2 6 0"/>',
   hullbay: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
   spearbay: '<path d="M4 20L18 6M13 4h7v7M7 13l4 4"/>',
+  diverbay: '<circle cx="9" cy="10" r="5"/><path d="M14 10h6M17 10v4M4 19c2 1.2 4 1.2 6 0s4-1.2 6 0 4 1.2 6 0"/>',
   goliathbay: '<path d="M7 21v-5l-2-3V8l3-3h8l3 3v5l-2 3v5M9 9h6M9 13h6"/>',
   dome: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10zM12 9v6M9 12h6"/>',
   bulkhead: '<path d="M3 6h18v12H3zM3 12h18M9 6v6M15 12v6"/>',
@@ -136,25 +138,34 @@ export const roleIcon = (b: BuildingId | 'open', cls = 'r-ico') => `<svg class="
 
 /**
  * Animated details laid over a painted building, in percent of its picture: [kind, x, y, size, colour, delay s].
- * bub: rising bubbles · ping: expanding rings · glow: pulsing light · spin: a turning ring · ember: rising sparks ·
- * vap: drifting vapour · beam: a sweeping searchlight · blink: a signal light. Vector buildings animate themselves.
+ * bub: rising bubbles · ping: expanding rings · wave: a ripple across the platform · glow: pulsing light · spin: a turning ring · ember: rising sparks ·
+ * vap: drifting vapour · beam: a sweeping searchlight · blink: a signal light.
  */
-type Fx = [kind: 'bub' | 'ping' | 'glow' | 'spin' | 'ember' | 'vap' | 'beam' | 'blink', x: number, y: number, size: number, color: string, delay?: number];
+type Fx = [kind: 'bub' | 'ping' | 'wave' | 'glow' | 'spin' | 'ember' | 'vap' | 'beam' | 'blink', x: number, y: number, size: number, color: string, delay?: number];
 const FX: Partial<Record<BuildingId, Fx[]>> = {
-  kelpfarm: [['glow', 50, 42, 46, '#2dd4bf'], ['bub', 42, 30, 4, '#ccfbf1'], ['bub', 55, 28, 3, '#ccfbf1', -1.1], ['bub', 62, 34, 3.5, '#ccfbf1', -2.2]],
-  quarry: [['spin', 74, 30, 16, '#f59e0b'], ['vap', 40, 18, 12, '#d6b88a'], ['glow', 60, 52, 30, '#f59e0b']],
-  ventrig: [['vap', 50, 6, 16, '#a78bfa'], ['vap', 56, 10, 13, '#5eead4', -1.6], ['glow', 52, 40, 36, '#a78bfa']],
-  exchanger: [['glow', 50, 42, 40, '#a78bfa'], ['ping', 50, 46, 30, '#fb923c', -0.8], ['vap', 60, 8, 10, '#e9d5ff']],
-  mirror: [['glow', 50, 40, 42, '#facc15'], ['blink', 50, 20, 4, '#fef9c3']],
-  smeltery: [['glow', 48, 48, 34, '#f97316'], ['ember', 46, 40, 3, '#fdba74'], ['ember', 52, 42, 2.5, '#fed7aa', -1.3], ['vap', 30, 10, 12, '#cbd5e1']],
-  vault: [['spin', 50, 52, 30, '#eab308'], ['blink', 50, 26, 3.5, '#fde68a']],
-  barracks: [['beam', 30, 22, 30, '#7dd3fc'], ['blink', 72, 26, 3.5, '#f87171', -1], ['ping', 50, 70, 30, '#38bdf8']],
-  goliathbay: [['glow', 50, 52, 40, '#94a3b8'], ['blink', 36, 48, 3, '#fde047'], ['blink', 64, 40, 3, '#fde047', -1.5]],
-  dome: [['glow', 50, 46, 36, '#f472b6'], ['ping', 50, 36, 24, '#f9a8d4']],
-  subdock: [['beam', 50, 9, 34, '#a5b4fc'], ['glow', 50, 12, 18, '#818cf8']],
-  archive: [['glow', 40, 40, 30, '#67e8f9'], ['glow', 60, 38, 22, '#a78bfa', -1.2]],
-  relicbeacon: [['ping', 50, 30, 46, '#5eead4'], ['ping', 50, 30, 46, '#5eead4', -1.5]],
-  temple: [['spin', 47, 60, 22, '#e879f9'], ['glow', 47, 60, 28, '#e879f9']],
+  magmacore: [['glow', 50, 38, 46, '#f0abfc'], ['glow', 50, 50, 28, '#fb923c', -1.3], ['ember', 46, 44, 2.2, '#fde68a'], ['ember', 54, 38, 1.8, '#f5d0fe', -1.1], ['wave', 50, 70, 60, '#c084fc', -0.6]],
+  exchanger: [['glow', 52, 42, 40, '#a5f3fc'], ['wave', 50, 68, 46, '#7dd3fc', -0.8]],
+  messhall: [['vap', 62, 15, 12, '#cbd5e1'], ['glow', 50, 62, 42, '#4ade80']],
+  quarters: [['blink', 63, 25, 3, '#5eead4'], ['blink', 62, 40, 3, '#fde047', -0.9], ['glow', 50, 45, 34, '#5eead4']],
+  sickbay: [['glow', 50, 50, 40, '#5eead4'], ['ping', 29, 60, 13, '#fb7185']],
+  kelpfarm: [['glow', 45, 55, 44, '#2dd4bf'], ['bub', 40, 34, 2.6, '#ccfbf1'], ['bub', 55, 24, 2.2, '#ccfbf1', -1.1], ['bub', 70, 30, 2.4, '#ccfbf1', -2.2]],
+  quarry: [['spin', 76, 53, 13, '#f59e0b'], ['vap', 60, 18, 12, '#d6b88a']],
+  ventrig: [['vap', 52, 14, 16, '#a78bfa'], ['vap', 72, 22, 14, '#c084fc', -1.6], ['glow', 50, 55, 40, '#a78bfa']],
+  smeltery: [['glow', 44, 60, 30, '#f97316'], ['ember', 42, 56, 2.2, '#fdba74'], ['ember', 52, 62, 2, '#fed7aa', -1.3], ['vap', 57, 12, 14, '#94a3b8']],
+  vault: [['blink', 29, 22, 3.4, '#f87171'], ['blink', 55, 37, 2.6, '#4ade80', -0.7], ['glow', 62, 52, 24, '#eab308']],
+  barracks: [['wave', 45, 63, 40, '#38bdf8'], ['blink', 80, 66, 2.6, '#5eead4', -1]],
+  hullbay: [['blink', 72, 68, 2.6, '#f87171'], ['glow', 50, 50, 36, '#60a5fa']],
+  spearbay: [['glow', 50, 62, 40, '#22d3ee'], ['blink', 62, 52, 2.4, '#a3e635']],
+  diverbay: [['bub', 38, 32, 2.6, '#a5f3fc'], ['bub', 68, 40, 2.2, '#a5f3fc', -1.4], ['bub', 52, 26, 2, '#a5f3fc', -2.3], ['wave', 50, 66, 46, '#22d3ee']],
+  goliathbay: [['glow', 52, 22, 30, '#67e8f9'], ['blink', 56, 9, 2.6, '#a5f3fc']],
+  dome: [['glow', 55, 55, 36, '#5eead4'], ['ping', 74, 22, 12, '#f87171']],
+  bulkhead: [['glow', 45, 45, 44, '#7dd3fc'], ['blink', 51, 31, 2.6, '#fb923c']],
+  subdock: [['beam', 50, 12, 30, '#a5b4fc'], ['blink', 28, 23, 2.2, '#f87171']],
+  hall: [['glow', 50, 50, 34, '#f0abfc'], ['glow', 48, 68, 26, '#fde68a', -1.2]],
+  archive: [['wave', 50, 26, 50, '#67e8f9'], ['wave', 50, 48, 46, '#22d3ee', -1.4], ['glow', 50, 40, 46, '#22d3ee', -1]],
+  relicbeacon: [['ping', 45, 22, 40, '#7dd3fc'], ['ping', 45, 22, 40, '#7dd3fc', -1.4], ['blink', 66, 62, 2.6, '#4ade80']],
+  temple: [['spin', 47, 69, 22, '#e879f9'], ['glow', 47, 69, 28, '#e879f9']],
+  mirror: [['glow', 50, 46, 42, '#facc15'], ['blink', 50, 23, 4, '#fef9c3']],
 };
 const fxHtml = (b: BuildingId) => (FX[b] ?? []).map(([k, x, y, sz, c, d]) =>
   `<i class="fx fx-${k}" style="left:${x}%;top:${y}%;--sz:${sz}%;--c:${c}${d ? `;animation-delay:${d}s` : ''}"></i>`).join('');
@@ -182,14 +193,14 @@ function groundSvg(o: SceneOpts): string {
     `<rect x="${g(x0)}" y="${h(y0)}" width="${x1 - x0}" height="${y1 - y0}" rx="70" fill="${d.color}" fill-opacity=".05" stroke="${d.color}" stroke-opacity=".38" stroke-width="7"/>`
     + `<rect x="${g(x0) + 22}" y="${h(y0) + 22}" width="${x1 - x0 - 44}" height="${y1 - y0 - 44}" rx="54" fill="none" stroke="${d.color}" stroke-opacity=".16" stroke-width="3" stroke-dasharray="26 22"/>`).join('')).join('');
   const labels = Object.values(DISTRICTS).map((d) => `<text x="${g(d.label[0])}" y="${h(d.label[1])}" fill="${d.color}">${d.name}</text>`).join('');
-  // Walkways: the avenues between districts, and a spoke from the core to each crew building.
-  const core = DECK.p_magmacore;
-  const spokes = ['p_exchanger', 'p_mirror', 'p_quarters', 'p_messhall', 'p_sickbay'].map((id) => `M${g(core[0])} ${h(core[1])} L${g(DECK[id][0])} ${h(DECK[id][1])}`).join(' ');
-  const walks = `M${g(80)} ${h(820)} H${g(5520)} M${g(80)} ${h(2240)} H${g(3110)} M${g(3110)} ${h(820)} V${h(3620)} M${g(2360)} ${h(2240)} V${h(3320)} M${g(3110)} ${h(1600)} H${g(5520)} ${spokes}`;
+  // Walkways: the avenues between districts, a spur through the core plaza and one down to the Drydock.
+  const core = DECK.p_magmacore, dock = DECK.p_barracks;
+  const walks = `M${g(80)} ${h(820)} H${g(5520)} M${g(80)} ${h(2240)} H${g(3110)} M${g(3110)} ${h(820)} V${h(3620)} M${g(3110)} ${h(1600)} H${g(5520)}`
+    + ` M${g(core[0])} ${h(820)} V${h(2240)} M${g(2210)} ${h(2240)} V${h(dock[1] + 40)} H${g(dock[0])}`;
   // Water: a channel down the middle of the deck, a moat round the core plaza and the Drydock's open basin.
   const chan = `M${g(3110)} ${h(900)} V${h(2900)}`;
   const basin = `<rect x="${g(3170)}" y="${h(2990)}" width="${5490 - 3170}" height="${3610 - 2990}" rx="80" fill="url(#gw)" stroke="#38bdf8" stroke-opacity=".45" stroke-width="6"/>`;
-  const moat = `<ellipse cx="${g(core[0])}" cy="${h(core[1] - 40)}" rx="430" ry="250" fill="none" stroke="url(#gw)" stroke-width="46"/>`;
+  const moat = `<ellipse cx="${g(core[0])}" cy="${h(core[1] + 62)}" rx="430" ry="232" fill="none" stroke="url(#gw)" stroke-width="46"/>`;
   return `<svg class="deck-svg" viewBox="0 0 ${GROUND.w} ${GROUND.h}" preserveAspectRatio="none" aria-hidden="true">
     <defs>
       <linearGradient id="gsea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#031a33"/><stop offset=".3" stop-color="#04142a"/><stop offset="1" stop-color="#020a17"/></linearGradient>
@@ -207,7 +218,7 @@ function groundSvg(o: SceneOpts): string {
     <path class="deck-lights" d="${walks}" fill="none" stroke="${pal.light}" stroke-opacity=".55" stroke-width="5" stroke-dasharray="14 46" stroke-linecap="round"/>
     <path d="${chan}" fill="none" stroke="url(#gw)" stroke-width="80" stroke-linecap="round"/>
     <path class="deck-shimmer" d="${chan}" fill="none" stroke="#a5f3fc" stroke-opacity=".5" stroke-width="6" stroke-dasharray="40 90"/>
-    ${moat}<ellipse class="deck-shimmer" cx="${g(core[0])}" cy="${h(core[1] - 40)}" rx="430" ry="250" fill="none" stroke="#a5f3fc" stroke-opacity=".45" stroke-width="5" stroke-dasharray="40 90"/>
+    ${moat}<ellipse class="deck-shimmer" cx="${g(core[0])}" cy="${h(core[1] + 62)}" rx="430" ry="232" fill="none" stroke="#a5f3fc" stroke-opacity=".45" stroke-width="5" stroke-dasharray="40 90"/>
     ${basin}<path class="deck-shimmer" d="M${g(3260)} ${h(3150)} H${g(5400)} M${g(3260)} ${h(3300)} H${g(5400)} M${g(3260)} ${h(3450)} H${g(5400)}" stroke="#a5f3fc" stroke-opacity=".35" stroke-width="5" stroke-dasharray="60 120"/>
     <g class="deck-labels">${labels}</g>
     <rect x="40" y="300" width="${GROUND.w - 80}" height="${GROUND.h - 340}" rx="260" fill="none" stroke="${pal.frame}" stroke-width="26"/>
@@ -240,7 +251,7 @@ export function domeScene(s: GameState, o: SceneOpts): string {
     else plate = `<span class="dnp open">${roleIcon('open', 'dnp-ic')}<b>Build</b></span>`;
     const art = b ? buildingArt(b) : null;
     const body = art && !(locked && !pl.fixed)
-      ? `<span class="m-art"><img src="${art}" alt="" draggable="false" loading="lazy" decoding="async"></span>${b && st.level && !locked ? fxHtml(b) : ''}`
+      ? `<span class="m-art"><img src="${art}" alt="" draggable="false" loading="lazy" decoding="async">${b && st.level && !locked ? fxHtml(b) : ''}</span>`
       : `<span class="m-pad" aria-hidden="true"></span>${locked ? '' : '<span class="m-plus" aria-hidden="true">+</span>'}`;
     const dist = b ? BUILDINGS[b].district : 'resource';
     const style = `left:${pct(x - size / 2, GROUND.w)};top:${pct(y - size * 0.85, GROUND.h)};width:${pct(size, GROUND.w)};height:${pct(size * 1.15, GROUND.h)};--ac:${accent}`;

@@ -5,8 +5,8 @@ import { deserialize, serialize } from '../src/core/save';
 import { newGame } from '../src/core/state';
 
 describe('Dominion plot layout', () => {
-  it('has 28 slots: one fixed plot for each of the 18 structures and 10 open plots, each tier adding at least one', () => {
-    expect(PLOTS.length).toBe(28);
+  it('has 29 slots: one fixed plot for each of the 19 structures and 10 open plots, each tier adding at least one', () => {
+    expect(PLOTS.length).toBe(29);
     expect(PLOTS.filter((p) => !p.fixed).length).toBe(10);
     const fixed = PLOTS.filter((p) => p.fixed).map((p) => p.fixed!);
     expect(new Set(fixed).size).toBe(fixed.length);
