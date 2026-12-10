@@ -5365,7 +5365,7 @@ html, body { background: var(--navy-0); }
 /* The light strips: painted on black, so "screen" adds only the light. They breathe slowly. */
 .deck-glow { mix-blend-mode: screen; animation: deckGlow 5s ease-in-out infinite alternate; }
 @keyframes deckGlow { from { opacity: .35; } to { opacity: 1; } }
-.deck-labels text { font: 700 58px/1 var(--font-display); letter-spacing: 14px; fill-opacity: .7; paint-order: stroke; stroke: #06101c; stroke-opacity: .55; stroke-width: 10px; stroke-linejoin: round; }
+.deck-labels text { font: 700 96px/1 var(--font-display); letter-spacing: 24px; fill-opacity: .7; paint-order: stroke; stroke: #06101c; stroke-opacity: .55; stroke-width: 16px; stroke-linejoin: round; }
 /* Sea life swims in the open water behind the glass: the mask lets it show through the panes only, never over a truss. */
 .deck .city-swim { display: block; position: absolute; inset: 0; pointer-events: none; contain: layout style;
   -webkit-mask: var(--water) top / 100% auto no-repeat; mask: var(--water) top / 100% auto no-repeat; }
@@ -5450,9 +5450,11 @@ html, body { background: var(--navy-0); }
 }
 
 /* Tier preview: the whole deck as a still, with the plots the next tier opens marked NEW. */
-.deck-ground.mini { width: 100%; height: auto; aspect-ratio: 5920 / 4190; --cz: .25; }
+.deck-ground.mini { width: 100%; height: auto; aspect-ratio: 5920 / 5090; --cz: .06; }
+/* The still is a tenth of a phone's zoom: buildings are drawn larger there, grown from their platforms, so they still read. */
+.deck-ground.mini .mod { transform: scale(1.7); transform-origin: 50% 74%; }
 .deck-ground.mini::after { display: none; }
-.deck-ground.mini .dnp.new { font-size: 8px; }
+.deck-ground.mini .dnp.new { font-size: 4.4px; }
 .deck-ground.mini .fx, .deck-ground.mini .tier-badge { display: none; }
 
 /* ---------------- Building sheet: stations first, then the upgrade card ---------------- */

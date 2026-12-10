@@ -5,8 +5,8 @@ The painting is delivered as four layers of one size (about 4400 x 3800, aspect 
 the far glass wall on transparency, the floor on transparency, and the light strips on black. From them this writes
 three files into public/sprites/dome/:
 
-  deck.webp         the flattened painting, 2960 px wide (half a ground unit per pixel: sharp at the default zoom,
-                    and small enough for a phone to hold in memory)
+  deck.webp         the flattened painting, 3552 px wide: as sharp as a phone can hold in memory (about 11
+                    megapixels), for a ground 11840 units wide
   deck_lights.webp  the light strips with a soft bloom, on black and only where the floor is, 1480 px wide. The game
                     blends it over the painting ("screen") and lets it breathe.
   deck_water.webp   a mask of the open water seen through the glass panes, so sea life swims behind the trusses.
@@ -21,7 +21,7 @@ import numpy as np
 from PIL import Image
 
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'sprites' / 'dome'
-FULL = (2960, 2545)      # the painting in the game
+FULL = (3552, 3054)      # the painting in the game
 HALF = (1480, 1273)      # the lights and the mask
 MASK_ROWS = 400          # the glass wall ends above this row of the half-size mask
 

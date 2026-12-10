@@ -8,11 +8,11 @@ import { esc, sprite } from './html';
  *
  * The ground is one painting (public/sprites/dome/deck.webp, made game-sized by tools/dome-deck.py): the far glass
  * wall with open water behind it along the top, and below it the deck: four eight-sided pads round a central reactor
- * plaza, a moat, water channels and a submarine basin. The districts follow the painting:
+ * plaza, a moat, water channels and a submarine basin. Each district has a pad of its own:
  *
  *   Command, Research & Intel on the north-west pad; the Central Core & Crew on the north-east pad, with the Magma Core
- *   on the plaza in the middle; the Resource & Vault Wing across the south-west; the Naval & Military Wing in the
- *   south-east, round the basin where the Drydock stands.
+ *   on the plaza in the middle; the Resource & Vault Wing on the south-west pad; the Naval & Military Wing on the
+ *   south-east pad, round the basin where the Drydock stands.
  *
  * Over the painting lie its light strips (a second picture, blended in and pulsing, tinted by the dome tier or skin),
  * the sea life swimming behind the glass (domeswim.ts) and the district names. Each plot is a button standing on that
@@ -20,18 +20,19 @@ import { esc, sprite } from './html';
  * platform, cut from the concept sheet by tools/dome-sprites.py), a few animated details, and a nameplate under it
  * (role icon, short name, level badge).
  *
- * Every size is in ground units (GROUND), shown at 0.5 px × the city zoom (--cz, main.ts). Nameplates scale with the
+ * Every size is in ground units (GROUND: the painting at twice the scale it was painted for, so the dome is far wider
+ * than its buildings), shown at 0.5 px × the city zoom (--cz, main.ts). Nameplates scale with the
  * zoom too, so the spacing that keeps them apart (DECK_AT, checked by tests/domeview.test.ts) holds at every zoom.
  */
-export const GROUND = { w: 5920, h: 5090 } as const;
+export const GROUND = { w: 11840, h: 10180 } as const;
 /** The painting's water: the two channels, the moat round the plaza and the basin, as boxes no building may stand in. */
 export const WATER: readonly (readonly [number, number, number, number])[] = [
-  [2860, 1400, 3050, 2500],   // north channel
-  [0, 3140, 2000, 3260], [3960, 3140, 5920, 3260],   // west and east channels
-  [4080, 3920, 5220, 4580],   // basin
+  [5720, 2800, 6100, 5000],   // north channel
+  [0, 6280, 4000, 6520], [7920, 6280, 11840, 6520],   // west and east channels
+  [8250, 7800, 10400, 9150],   // basin
 ];
 /** The moat: the ring of water between the reactor plaza and the deck round it, as two ellipses [cx, cy, rx, ry]. */
-export const MOAT = { inner: [2960, 3200, 750, 420], outer: [2960, 3200, 960, 560] } as const;
+export const MOAT = { inner: [5920, 6400, 1500, 840], outer: [5920, 6400, 1920, 1120] } as const;
 
 /** The chamber painting and the old panorama: still the source of the building sheet's crops (artThumb). */
 export const ART = { w: 2816, h: 1536 } as const;
@@ -57,32 +58,34 @@ export function artThumb(plotId: string): string | null {
 /**
  * Each plot on the ground: [x, y, size]. (x, y) is the middle of the building's footprint; `size` is the width of the
  * building. Its picture fills the box from (x − size/2, y − .85·size) to (x + size/2, y + .3·size) and the nameplate
- * hangs under that, so rows are spaced a full box and a plate apart. Every platform stands on painted floor: on a
- * pad or the plating round it, clear of the water (WATER).
+ * hangs under that. The ground is roomy: a building is about a twenty-fifth of its width, and neighbours stand about
+ * two buildings apart. Every platform stands inside its district's painted pad, clear of the water (WATER, MOAT).
  */
 export const DECK_AT: Record<string, [number, number, number]> = {
-  // Command, Research & Intel: the north-west pad
-  p_archive: [740, 1950, 460], p_hall: [1340, 1950, 460], p_subdock: [1940, 1950, 460],
-  p_temple: [1040, 2560, 400], p_beacon: [1640, 2560, 460],
-  // Central Core & Crew: the north-east pad, and the Magma Core on the plaza inside the moat
-  p_messhall: [3980, 1950, 460], p_exchanger: [4580, 1950, 460], p_sickbay: [5180, 1950, 460],
-  p_mirror: [4280, 2560, 400], p_quarters: [4880, 2560, 460],
-  p_magmacore: [2960, 3150, 680],
-  // Resource & Vault Wing: three rows across the south-west
-  o1: [420, 3704, 420], o2: [1060, 3704, 420], o3: [1700, 3704, 420],
-  o4: [420, 4258, 420], p_vault: [1060, 4258, 420], o5: [1700, 4258, 420], o6: [2340, 4258, 420],
-  o7: [420, 4812, 420], o8: [1060, 4812, 420], o9: [1700, 4812, 420], o10: [2340, 4812, 420],
-  // Naval & Military: round the basin in the south-east, the Drydock on its near shore
-  p_diverbay: [4560, 3660, 460], p_spearbay: [5200, 3660, 460], p_hullbay: [5540, 4262, 460],
-  p_dome: [4260, 4862, 460], p_goliathbay: [4900, 4862, 460], p_bulkhead: [5540, 4862, 460],
-  p_barracks: [3560, 4330, 640],
+  // Command, Research & Intel: the north-west pad, the Covenant Hall on its round marker and one building in each corner
+  p_hall: [2600, 4360, 460],
+  p_archive: [1900, 3950, 460], p_subdock: [3450, 3950, 460],
+  p_temple: [1750, 4980, 400], p_beacon: [3450, 4980, 460],
+  // Central Core & Crew: the north-east pad laid out the same way, and the Magma Core on the plaza inside the moat
+  p_exchanger: [9240, 4360, 460],
+  p_messhall: [8390, 3950, 460], p_sickbay: [9940, 3950, 460],
+  p_mirror: [8390, 4980, 400], p_quarters: [10090, 4980, 460],
+  p_magmacore: [5920, 6330, 720],
+  // Resource & Vault Wing: three rows on the south-west pad
+  o1: [1100, 7660, 460], o2: [2100, 7660, 460], o3: [3100, 7660, 460],
+  o4: [960, 8400, 460], p_vault: [1960, 8400, 460], o5: [2960, 8400, 460], o6: [3960, 8400, 460],
+  o7: [1480, 9140, 460], o8: [2360, 9140, 460], o9: [3240, 9140, 460], o10: [4120, 9140, 460],
+  // Naval & Military: the south-east pad, round the basin, the Drydock on its west shore
+  p_diverbay: [9300, 7520, 460], p_spearbay: [10300, 7520, 460], p_hullbay: [10730, 8300, 460],
+  p_dome: [8200, 9360, 460], p_goliathbay: [9100, 9360, 460], p_bulkhead: [10000, 9360, 460],
+  p_barracks: [7830, 8600, 640],
 };
-/** The four districts: their name on the floor (where it is written, and from which end), their colour, and the ground they cover. */
+/** The four districts: their name on the floor (where it is written, and from which end), their colour, and the pad they stand on. */
 export const DISTRICTS: Record<District, { name: string; color: string; boxes: [number, number, number, number][]; label: [number, number, 'start' | 'middle' | 'end'] }> = {
-  command: { name: 'COMMAND · RESEARCH · INTEL', color: '#c084fc', boxes: [[300, 1500, 2300, 2900]], label: [250, 3060, 'start'] },
-  core: { name: 'CENTRAL CORE & CREW', color: '#22d3ee', boxes: [[3600, 1500, 5600, 2900], [2000, 2400, 3920, 3800]], label: [5670, 3060, 'end'] },
-  resource: { name: 'RESOURCE & VAULT WING', color: '#fbbf24', boxes: [[100, 3280, 2800, 5090]], label: [250, 3335, 'start'] },
-  naval: { name: 'NAVAL & MILITARY WING', color: '#38bdf8', boxes: [[3080, 3280, 5920, 5090]], label: [3540, 4700, 'middle'] },
+  command: { name: 'COMMAND · RESEARCH · INTEL', color: '#c084fc', boxes: [[900, 3400, 4450, 5500]], label: [2300, 3440, 'start'] },
+  core: { name: 'CENTRAL CORE & CREW', color: '#22d3ee', boxes: [[7390, 3400, 10940, 5500], [4000, 5200, 7840, 7600]], label: [7650, 3440, 'start'] },
+  resource: { name: 'RESOURCE & VAULT WING', color: '#fbbf24', boxes: [[650, 7200, 4400, 9700]], label: [1850, 9810, 'start'] },
+  naval: { name: 'NAVAL & MILITARY WING', color: '#38bdf8', boxes: [[7400, 7200, 11100, 9700]], label: [7750, 9810, 'start'] },
 };
 /** The district of a plot: its building's, or the Resource Wing for an open plot. */
 export const plotDistrict = (plotId: string): District => {

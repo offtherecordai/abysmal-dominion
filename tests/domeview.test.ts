@@ -5,17 +5,21 @@ import { PLOTS, DOME_TIERS } from '../src/data/dome';
 import { newGame } from '../src/core/state';
 import { ACCENT, DECK_AT, DISTRICTS, GROUND, MOAT, ROLE_ICON, WATER, artThumb, buildingArt, cityGround, domeScene, plotDistrict } from '../src/ui/dome';
 
-/** One nameplate em, in ground units: the plate's font is 19px × --cz and a ground unit is 0.5px × --cz (styles.css). */
-const EM = 38;
+/**
+ * One nameplate em, in ground units. The plate's font is 19px × --cz and a ground unit is 0.5px × --cz (styles.css), so
+ * an em is 38 units; but the font never goes under 8px, so at the lowest zoom that still shows names (0.3, main.ts)
+ * an em is 8 / (0.5 × 0.3) = 54 units.
+ */
+const EMS = [38, 54];
 /** The longest nameplate an open plot can carry. */
 const LONGEST_OPEN = BUILDING_IDS.filter((b) => BUILDINGS[b].openPlot).map((b) => BUILDINGS[b].short).sort((a, b) => b.length - a.length)[0];
 /** The nameplate's box: icon, name, level badge and padding (styles.css .dnp), under the building. */
-function plate(id: string) {
+function plate(id: string, em = EMS[0]) {
   const [x, y, s] = DECK_AT[id];
   const pl = PLOTS.find((p) => p.id === id)!;
   const name = pl.fixed ? BUILDINGS[pl.fixed].short : LONGEST_OPEN; // an open plot may take any open-plot building
-  const w = (1.3 + 0.3 + name.length * 0.6 + 0.3 + 3.2 + 0.9) * EM, top = y + s * 0.3;
-  return [x - w / 2, top, x + w / 2, top + 1.8 * EM] as const;
+  const w = (1.3 + 0.3 + name.length * 0.6 + 0.3 + 3.2 + 0.9) * em, top = y + s * 0.3;
+  return [x - w / 2, top, x + w / 2, top + 1.8 * em] as const;
 }
 /** The building's picture box: its square picture and the footprint under it. */
 function body(id: string) {
@@ -37,10 +41,10 @@ describe('Dominion deck', () => {
 
   it('keeps every nameplate clear of every other nameplate and building, at any zoom', () => {
     const ids = Object.keys(DECK_AT);
-    for (const a of ids) for (const b of ids) {
+    for (const em of EMS) for (const a of ids) for (const b of ids) {
       if (a === b) continue;
-      expect(meets(plate(a), plate(b)), `plate ${a} / plate ${b}`).toBe(false);
-      expect(meets(plate(a), body(b)), `plate ${a} / building ${b}`).toBe(false);
+      expect(meets(plate(a, em), plate(b, em)), `plate ${a} / plate ${b} (em ${em})`).toBe(false);
+      expect(meets(plate(a, em), body(b)), `plate ${a} / building ${b} (em ${em})`).toBe(false);
       if (a < b) expect(meets(body(a), body(b)), `building ${a} / building ${b}`).toBe(false);
     }
   });
@@ -58,7 +62,7 @@ describe('Dominion deck', () => {
       const onPlaza = rim.every(([px, py]) => inEllipse(px, py, MOAT.inner)), outside = rim.every(([px, py]) => !inEllipse(px, py, MOAT.outer));
       expect(onPlaza || outside, `${id} / moat`).toBe(true);
     }
-    expect(DECK_AT.p_magmacore.slice(0, 2)).toEqual([2960, 3150]);   // the Magma Core stands on the plaza
+    expect(DECK_AT.p_magmacore.slice(0, 2)).toEqual([5920, 6330]);   // the Magma Core stands on the plaza
   });
 
   it('groups the buildings into four districts', () => {

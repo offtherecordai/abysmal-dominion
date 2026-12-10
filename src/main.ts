@@ -661,7 +661,9 @@ function render() {
 // ---- Dominion city zoom: pinch or wheel. The deck's size follows --cz (styles.css): one ground unit is 0.5px × --cz. ----
 // The city pans over the Dome deck (ui/dome.ts GROUND). The scroll box stops at its edges, and the zoom floor is the
 // scale at which the deck still covers the whole view, so no pan or zoom ever shows empty space.
-const CITY_ZOOM_MAX = 1.6, CITY_ZOOM_DEFAULT = 0.5, CITY_ZOOM_KEY = 'ad.city.zoom4';
+const CITY_ZOOM_MAX = 1.6, CITY_ZOOM_DEFAULT = 0.36, CITY_ZOOM_KEY = 'ad.city.zoom6';
+/** Below these zooms the nameplates drop their names (icon and level stay), then the lock plates and effects go too. */
+const CITY_ZOOM_FAR = 0.3, CITY_ZOOM_VFAR = 0.2;
 let cityZoom = (() => { try { const v = Number(localStorage.getItem(CITY_ZOOM_KEY)); return v > 0 && v <= CITY_ZOOM_MAX ? v : CITY_ZOOM_DEFAULT; } catch { return CITY_ZOOM_DEFAULT; } })();
 /** The furthest the city may zoom out on this screen: the deck exactly covering the view (styles.css sizes it from the same numbers). */
 function cityZoomFloor(city: HTMLElement): number {
@@ -674,8 +676,8 @@ function applyCityZoom(city: HTMLElement) {
   if (city.clientWidth > 0 && city.clientHeight > 0) cityZoom = Math.min(CITY_ZOOM_MAX, Math.max(cityZoomFloor(city), cityZoom));
   city.style.setProperty('--cz', cityZoom.toFixed(4));
   // Far out, nameplates drop their names (icon and level stay) and locked plates step back.
-  city.classList.toggle('far', cityZoom < 0.4);
-  city.classList.toggle('vfar', cityZoom < 0.3);
+  city.classList.toggle('far', cityZoom < CITY_ZOOM_FAR);
+  city.classList.toggle('vfar', cityZoom < CITY_ZOOM_VFAR);
 }
 /** Zoom the city so the point of the deck under (px, py) (view coordinates) stays under it. */
 function zoomCity(city: HTMLElement, z: number, px: number, py: number) {
