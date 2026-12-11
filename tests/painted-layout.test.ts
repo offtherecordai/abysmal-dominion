@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLOTS } from '../src/data/dome';
 import { FLOOR, PAINTED, SLOTS } from '../src/ui/painted';
+import { BUILDINGS } from '../src/data/buildings';
 
 describe('painted Dominion layout', () => {
   it('gives every plot a slot on the floor painting', () => {
@@ -27,7 +28,12 @@ describe('painted Dominion layout', () => {
     }
   });
 
-  it('has a painting for the Magma Core', () => {
-    expect(PAINTED.has('magmacore')).toBe(true);
+  it('has a painting for every building, and each painting is in the repository', async () => {
+    const { existsSync } = await import('node:fs');
+    for (const b of Object.keys(BUILDINGS)) {
+      expect(PAINTED.has(b as never), b).toBe(true);
+      expect(existsSync(`public/sprites/buildings/painted/${b}.webp`), `${b}.webp`).toBe(true);
+      expect(existsSync(`assets/painted/${b}.png`), `${b}.png`).toBe(true);
+    }
   });
 });

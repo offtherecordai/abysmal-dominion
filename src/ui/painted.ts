@@ -42,8 +42,13 @@ export const SLOTS: Record<string, [number, number, number]> = {
   o6: [300, 965, 150], o7: [130, 1010, 140], o8: [470, 1040, 150], o9: [600, 770, 140], o10: [600, 1110, 140],
 };
 
-/** Buildings with a 2.0 painting. The rest keep their older sprite until theirs is painted. */
-export const PAINTED: ReadonlySet<BuildingId> = new Set<BuildingId>(['magmacore', 'exchanger', 'dome', 'barracks', 'quarry', 'ventrig']);
+/** Buildings with a 2.0 painting (all 23, from art packs 01 and 02). One without would keep its older sprite. */
+export const PAINTED: ReadonlySet<BuildingId> = new Set<BuildingId>([
+  'magmacore', 'exchanger', 'mirror', 'messhall', 'quarters', 'sickbay',
+  'kelpfarm', 'quarry', 'ventrig', 'smeltery', 'vault',
+  'barracks', 'hullbay', 'spearbay', 'diverbay', 'goliathbay', 'dome', 'bulkhead',
+  'subdock', 'hall', 'archive', 'relicbeacon', 'temple',
+]);
 
 /**
  * How a picture sits on its slot. `pad` is how far down the picture (0 top – 1 bottom) the middle of its pad is;
