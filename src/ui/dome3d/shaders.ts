@@ -125,7 +125,27 @@ void main(){
   float rough = vMat.x, metal = vMat.y;
   vec3 alb = pow(vCol.rgb, vec3(2.2));
   if (anim == 6) alb = groundTex(alb, vPos.xz, rough);
+  if (anim == 10) {
+    // plaza paving: rings of flags round the centre, alternating tone, with seams
+    float r = length(vPos.xz), a = atan(vPos.z, vPos.x);
+    float ring = floor(r / 2.4), seg = floor(a / 6.28318 * max(8., floor(r * 1.6)) );
+    vec2 f = vec2(fract(r / 2.4), fract(a / 6.28318 * max(8., floor(r * 1.6))));
+    float e = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y) * 1.5);
+    float h = hash12(vec2(ring, seg));
+    alb *= (mod(ring, 2.) < 1. ? 1. : .82) * (.9 + .15 * h) * mix(.6, 1., smoothstep(0., .05, e));
+    rough = .5 + .2 * h;
+  }
   if (anim == 2) alb = mix(alb, uStrip, .85);
+  if (anim == 9) {
+    // hull plating: panel seams and a little per-panel variation, projected on the face's dominant plane
+    vec3 an = abs(N);
+    vec2 uv = an.y > .6 ? vPos.xz : (an.x > an.z ? vPos.zy : vPos.xy);
+    vec2 g = uv / vec2(1.7, 1.15); vec2 f = fract(g);
+    float e = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y));
+    float h = hash12(floor(g));
+    alb *= mix(.68, 1., smoothstep(0., .045, e)) * (.93 + .1 * h);
+    rough = clamp(rough + (h - .5) * .12, .05, 1.);
+  }
   float sh = shadowAt(N);
   float ndl = max(dot(N, uSunDir), 0.);
   vec4 lm = texture(uLM, (vPos.xz - uLMRect.xy) * uLMRect.z);
@@ -137,11 +157,13 @@ void main(){
   float spec = pow(max(dot(N, H), 0.), gloss) * (gloss + 8.) / 40. * mix(.05, 1., metal) * sh;
   vec3 diff = alb * (1. - metal * .55);
   vec3 col = diff * (amb + uSunCol * ndl * sh + local);
+  // light scattered by the water just above the deck: pools read as coloured glows even on dark plating
+  col += local * .02 * hf;
   col += spec * uSunCol * mix(vec3(1.), alb, metal);
   // local lights also glint off metal
   col += local * metal * .35 * pow(max(dot(reflect(-V, N), vec3(0., 1., 0.)), 0.), 4.);
   // caustics drift over everything that faces the surface
-  float ca = caustic(vPos.xz * .028 + vec2(uTime * .004, 0.), uTime * .55);
+  float ca = caustic(vPos.xz * .055 + vec2(uTime * .004, 0.), uTime * .55) * .8;
   col += alb * uSunCol * ca * max(N.y, 0.) * sh * uCaus;
   // sea light caught on edges
   float fr = pow(1. - max(dot(N, V), 0.), 4.);
@@ -370,7 +392,7 @@ void main(){
   float b = max(c.r, max(c.g, c.b));
   float k = clamp(b - uThresh + .5, 0., 1.); k = k * k * .5;
   float w = max(k, b - uThresh) / max(b, 1e-4);
-  frag = vec4(min(c * w, vec3(30.)), 1.);
+  frag = vec4(min(c * w, vec3(5.)), 1.);
 }`;
 /** Dual-filter blur: down and up. */
 export const DOWN_FS = `${HEAD}

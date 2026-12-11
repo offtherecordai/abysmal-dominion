@@ -6,7 +6,7 @@ import { plants, seaTree } from './world';
 /**
  * The 3D buildings of the Dominion, modelled in code from a shared kit of architectural parts: chamfered hull
  * modules with navy panel bands, arched hangar roofs with ribs, round towers with window rings, glass domes,
- * tanks, stairs, banners and planters. The look follows the reference: pale hull plating, deep-blue panels, warm
+ * tanks, stairs, pennants and planters. The look follows the reference: pale hull plating, deep-blue panels, warm
  * amber windows, teal edge light, glass, and a little planting on every lot.
  *
  * Each building grows with its level in five bands (construction, 1–4, 5–9, 10–19, 20+): more floors and annexes,
@@ -17,7 +17,7 @@ import { plants, seaTree } from './world';
 export const LOT_TOP = 0.48;
 
 const C = {
-  hull: [0.84, 0.87, 0.9] as V3, hull2: [0.7, 0.74, 0.79] as V3, navy: [0.14, 0.26, 0.55] as V3, blue: [0.22, 0.45, 0.82] as V3,
+  hull: [0.76, 0.8, 0.85] as V3, hull2: [0.6, 0.65, 0.71] as V3, navy: [0.14, 0.26, 0.55] as V3, blue: [0.22, 0.45, 0.82] as V3,
   trim: [0.3, 0.34, 0.4] as V3, dark: [0.16, 0.18, 0.22] as V3, brass: [0.86, 0.66, 0.34] as V3, stone: [0.66, 0.6, 0.5] as V3,
   amber: [1, 0.7, 0.36] as V3, teal: [0.35, 0.92, 1] as V3, red: [1, 0.36, 0.34] as V3, white: [0.95, 0.96, 0.98] as V3,
 };
@@ -28,7 +28,8 @@ export interface BuildLook { accent: V3; band: number; seed: number; size: numbe
 class Kit {
   constructor(readonly b: MeshBuilder, readonly g: MeshBuilder, readonly L: BuildLook) {}
   get band() { return this.L.band; }
-  m(color: V3, o: Partial<Mat> = {}): this { this.b.set({ color, rough: 0.45, metal: 0.35, ...o }); return this; }
+  /** Plain material; plated surfaces (no emission, no other animation) get panel seams. */
+  m(color: V3, o: Partial<Mat> = {}): this { this.b.set({ color, rough: 0.45, metal: 0.35, anim: ANIM.panel, ...o }); return this; }
   hull() { return this.m(C.hull, { rough: 0.42, metal: 0.3 }); }
   trimM() { return this.m(this.band >= 4 ? C.brass : C.trim, { rough: 0.32, metal: 0.85 }); }
   glow(e = 0.55) { this.b.set({ color: C.amber, emis: e, rough: 0.3, anim: ANIM.flicker }); return this; }
@@ -152,8 +153,8 @@ class Kit {
     this.g.set({ color: [0.62, 0.92, 1], rough: 0.25 }).sphere(x, y + 0.3, z, r, 24, 9, { hemi: true, ys });
   }
 
-  /** A pole with a navy banner and a glowing emblem. */
-  banner(x: number, z: number, y: number, h = 4.2, face = 0) {
+  /** A pole with a navy pennant and a glowing emblem. */
+  pennant(x: number, z: number, y: number, h = 4.2, face = 0) {
     const b = this.b;
     this.m(C.trim, { metal: 0.8 }); b.cyl(x, z, y, y + h, 0.07, 0.06, 6); b.sphere(x, y + h, z, 0.12, 6, 3);
     b.push().translate(x, y, z).rotY(face);
@@ -225,7 +226,7 @@ const R: Record<BuildingId, Recipe> = {
   magmacore: (k, s) => {
     // The Abyssal Heart: a stepped round foundation with four grand stairs, a domed pavilion ringed with lit arches,
     // and the crystal cluster crowning it. It grows a second ring, gold trim and a floating halo with the level.
-    const b = k.b, band = k.band, R0 = s / 2 - 0.5;
+    const b = k.b, band = k.band, R0 = s / 2 - 1;
     const steps = [[R0, 0.9], [R0 - 2.2, 0.9], [R0 - 4.2, 0.9]];
     let y = 0;
     for (const [r, h] of steps) {
@@ -335,7 +336,7 @@ const R: Record<BuildingId, Recipe> = {
       k.teal(0.3); b.box(-0.5, y + f * 2.6 + 1.5, d / 2 - 0.5 + 1.3, w * 0.7, 0.05, 0.05);
     }
     if (band >= 2) k.tower(4.6, -2.8, y, 1, floors + 1, band >= 4 ? 'glass' : 'cone');
-    k.banner(-5.6, 3.8, y, 3.6 + floors * 0.6);
+    k.pennant(-5.6, 3.8, y, 3.6 + floors * 0.6);
     k.greenery([[5.4, 5.2], [-5.4, -5]]);
     seaTree(b, 5.2, 1.5, 0.7, k.L.seed, y);
   },
@@ -372,7 +373,7 @@ const R: Record<BuildingId, Recipe> = {
 
   // ---------------- Command, Research & Intel
   hall: (k, s) => {
-    // Covenant Hall: a grand colonnaded hall under a glass-and-brass dome, with banners
+    // Covenant Hall: a grand colonnaded hall under a glass-and-brass dome, with pennants
     const b = k.b, band = k.band, y = k.base(s - 2, s - 2.5, 0.8);
     const w = 10, d = 7, h = 3.4 + band * 0.3;
     k.hull(); b.cbox(0, y, -0.8, w, h, d, 1);
@@ -386,7 +387,7 @@ const R: Record<BuildingId, Recipe> = {
     k.m(C.hull, { rough: 0.5 }); b.stairs(0, 0, 6.7, 6, 2.4, y, 4);
     k.glassDome(0, y + h, -1.2, 2.6 + band * 0.25, 8);
     if (band >= 3) for (const sx of [-1, 1]) k.tower(sx * 4.3, -3.6, y, 0.9, by(band, 1, 2, 2, 3), band >= 4 ? 'cone' : 'dome');
-    k.banner(-6.2, 4.2, y, 5); k.banner(6.2, 4.2, y, 5, Math.PI);
+    k.pennant(-6.2, 4.2, y, 5); k.pennant(6.2, 4.2, y, 5, Math.PI);
     k.greenery([[-6.2, -5.5], [6.2, -5.5]]);
   },
 
@@ -433,7 +434,7 @@ const R: Record<BuildingId, Recipe> = {
     k.m(C.navy); b.cyl(-1, -2.2, top + 1.6, top + 1.9, 3.3, 3.1, 24);
     k.antenna(0, -2.2, top + 1.9, 3 + band * 0.4); k.antenna(-2.2, -1.4, top + 1.9, 2);
     if (band >= 3) k.dish(3.5, -3.2, y, 1.3, -0.4, 0.8);
-    k.banner(5, 4.6, y, 4.4, Math.PI);
+    k.pennant(5, 4.6, y, 4.4, Math.PI);
     k.greenery([[-5.8, 5.4]]);
   },
 
@@ -510,7 +511,7 @@ const R: Record<BuildingId, Recipe> = {
   smeltery: (k, s) => {
     const b = k.b, band = k.band, y = k.base(s - 2, s - 2);
     k.module(-1.2, y, -0.5, 6, 3.2 + band * 0.3, 5, 'arch', { navy: [0.35, 0.25, 0.2] });
-    // furnace mouth and crucible glow
+    // smelting mouth and crucible glow
     b.set({ color: [1, 0.45, 0.15], emis: 0.85, anim: ANIM.pulse }); b.box(-1.2, y + 0.4, 2.05, 2.2, 1.6, 0.06);
     k.trimM(); b.box(-1.2, y + 0.3, 2.0, 2.6, 2.0, 0.05);
     k.m(C.dark); b.cyl(3.6, -1.8, y, y + 1.2, 1.2, 1.4, 14);
@@ -558,7 +559,7 @@ const R: Record<BuildingId, Recipe> = {
     b.box(1, y + 5.9, 5.6, 10.4, 0.4, 0.5);
     k.accent(0.6, ANIM.blink); b.sphere(6, y + 6.2, 3.4, 0.15, 6, 3);
     if (band >= 3) k.tower(-6.5, -5, y, 1.1, 2, 'dome');
-    if (band >= 2) k.banner(-7.6, 3.6, y, 5);
+    if (band >= 2) k.pennant(-7.6, 3.6, y, 5);
   },
 
   hullbay: (k, s) => {

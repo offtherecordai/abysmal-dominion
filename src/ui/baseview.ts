@@ -11,7 +11,10 @@ import { type GameState } from '../core/state';
 import { ACCENT, DISTRICTS, artThumb, buildingArt, buildingIcon, cityGround, domeScene, plotDistrict, roleIcon } from './dome';
 import { CLASS_COLOR, TROOP_ART } from './art';
 import { swimLayerHtml } from './domeswim';
-import { canUse3D, type View3DOpts } from './dome3d';
+import { buildingThumb3D, canUse3D, tierOverview3D, type View3DOpts } from './dome3d';
+
+/** A building's picture: the 3D model at its level when the 3D view runs, else the painted sprite. */
+const bArt = (b: BuildingId, lv = 1): string | null => buildingThumb3D(b, lv) ?? buildingArt(b);
 import { costHtml, esc, sprite } from './html';
 import { queueBox, tutClass } from './common';
 import type { UiState } from './types';
@@ -168,7 +171,7 @@ function stations(s: GameState, b: BuildingId, lv: number): string {
 /** The interior: the building large over its hall, and big-number station cards with one or two words each. */
 function interiorView(s: GameState, b: string, lv: number, scr: { act: string; v: string; label: string } | undefined): string {
   const d = BUILDINGS[b as keyof typeof BUILDINGS], rooms = ROOMS[b] ?? ['Main Hall', 'Store', 'Deck'];
-  const cap = capacityAt(s, b, lv), art = buildingArt(b as keyof typeof BUILDINGS);
+  const cap = capacityAt(s, b, lv), art = bArt(b as BuildingId, lv);
   const cards: string[] = [
     `<div class="st-card"><i>${ICO.level}</i><b>Lv ${lv}</b><small>${rooms[0]}</small></div>`,
     `<div class="st-card"><i>${ICO.power}</i><b>${fmtCompact(buildingPower(lv))}</b><small>Power</small></div>`,
@@ -197,7 +200,7 @@ function buildingSheet(s: GameState, ui: UiState): string {
   if (!b) {
     const choices = A.openPlotChoices(s);
     head = `<div class="bs-ico pad">＋</div><div class="bs-title"><h3>Open plot</h3><span class="meta">Choose a structure for this plot</span></div>`;
-    body = `<div class="bs-choices">${choices.map((c) => { const chk = A.buildCheck(s, pl.id, c); return `<div class="bs-choice">${buildingArt(c) ? `<img class="bs-art" src="${buildingArt(c)}" alt="" draggable="false">` : ''}<span class="bs-cinfo"><b>${esc(BUILDINGS[c].name)}</b><small class="bs-time">⏱ ${fmtTime(E.buildingTime(s, c, 1))}</small>${costHtml(s, E.buildingCost(c, 1))}</span>
+    body = `<div class="bs-choices">${choices.map((c) => { const chk = A.buildCheck(s, pl.id, c); return `<div class="bs-choice">${bArt(c) ? `<img class="bs-art" src="${bArt(c)}" alt="" draggable="false">` : ''}<span class="bs-cinfo"><b>${esc(BUILDINGS[c].name)}</b><small class="bs-time">⏱ ${fmtTime(E.buildingTime(s, c, 1))}</small>${costHtml(s, E.buildingCost(c, 1))}</span>
       <button class="btn sm" data-act="buildnew" data-v="${pl.id}" data-b="${c}" title="${esc(BUILDINGS[c].description.split(/(?<=\.)\s/)[0])}" ${chk.ok || chk.short ? '' : 'disabled'}>Build</button></div>`; }).join('')}</div>`;
   } else {
     const d = BUILDINGS[b], next = st.level + 1, chk = A.buildCheck(s, pl.id);
@@ -205,7 +208,7 @@ function buildingSheet(s: GameState, ui: UiState): string {
     const busy = s.queues.build.find((q) => q.target === pl.id);
     const scr = BUILDING_SCREEN[b];
     const pv = b === 'magmacore' ? A.tierPreview(s) : null;
-    const art = buildingArt(b), thumb = artThumb(pl.id);
+    const art = bArt(b, st.level), thumb = artThumb(pl.id);
     const dist = DISTRICTS[plotDistrict(pl.id)];
     head = `${art ? `<img class="bs-ico sprite" src="${art}" alt="" draggable="false">` : thumb ? `<span class="bs-ico art" style="${thumb}" aria-hidden="true"></span>` : ''}<div class="bs-title"><h3><span class="bs-role" style="--ac:${ACCENT[b]}">${roleIcon(b)}</span>${esc(d.name)}</h3><span class="meta"><b class="bs-lv">Lv ${st.level}</b> / ${d.maxLevel} · <span class="bs-dist" style="color:${dist.color}">${esc(dist.name.split(' ')[0])}</span>${busy ? ` · upgrading <b data-until="${busy.endAt}">${fmtTime((busy.endAt - s.now) / 1000)}</b>` : ''}</span></div>`;
     head += `<button class="i-btn bs-what" data-act="tip" data-v="${esc(d.description)}" aria-label="What it does" title="${esc(d.description)}">?</button>`;
@@ -262,12 +265,16 @@ export function previewModal(s: GameState): string {
   const pv = A.tierPreview(s);
   if (!pv.next) return `<h2>Sovereign Abyssal Metropolis</h2><p class="sub">You've reached the final dome tier. Customize it with Dome Skins.</p>`;
   const n = pv.next;
-  const scene = domeScene(s, { tier: n, skin: s.skins.equipped, preview: true });
-  const cur = domeScene(s, { tier: pv.current, skin: s.skins.equipped, preview: true, markNew: false });
+  // The 3D view draws both domes from above; without it the painted miniatures stand in.
+  const shot = (t: typeof n) => tierOverview3D(s, { tier: t, skin: s.skins.equipped });
+  const nowImg = shot(pv.current), nextImg = nowImg ? shot(n) : null;
+  const scene = nextImg ? '' : cityGround(domeScene(s, { tier: n, skin: s.skins.equipped, preview: true }), true);
+  const cur = nowImg ? '' : cityGround(domeScene(s, { tier: pv.current, skin: s.skins.equipped, preview: true, markNew: false }), true);
+  const pic = (url: string | null, fallback: string, label: string) => url ? `<img class="pv-shot" src="${url}" alt="${esc(label)}" draggable="false">` : fallback;
   return `<h2>Next Dome Tier: ${esc(n.name)}</h2><p class="sub">${esc(n.description)}</p>
-    <div class="preview-grid"><div><div class="meta">NOW · Tier ${pv.current.tier}</div><div class="pv-crop">${cityGround(cur, true)}</div></div><div><div class="meta" style="color:var(--glow)">AT MAGMA CORE LV ${n.minMagmaCore} · Tier ${n.tier}</div><div class="pv-crop">${cityGround(scene, true)}</div></div></div>
+    <div class="preview-grid"><div><div class="meta">NOW · Tier ${pv.current.tier}</div><div class="pv-crop">${pic(nowImg, cur, `Tier ${pv.current.tier} dome`)}</div></div><div><div class="meta" style="color:var(--glow)">AT MAGMA CORE LV ${n.minMagmaCore} · Tier ${n.tier}</div><div class="pv-crop">${pic(nextImg, scene, `Tier ${n.tier} dome`)}</div></div></div>
     <div class="row-flex mt"><div class="grow"><div class="chips">${n.features.map((f) => `<span>${esc(f)}</span>`).join('')}</div>
-      ${pv.newBuildings.length ? `<div class="pv-new">${pv.newBuildings.map((b) => `<span class="pv-b">${buildingIcon(b, 'pv-ico')}<b>${esc(BUILDINGS[b].name)}</b></span>`).join('')}</div>` : ''}
+      ${pv.newBuildings.length ? `<div class="pv-new">${pv.newBuildings.map((b) => `<span class="pv-b">${bArt(b) ? `<img class="pv-ico" src="${bArt(b)}" alt="" draggable="false">` : buildingIcon(b, 'pv-ico')}<b>${esc(BUILDINGS[b].name)}</b></span>`).join('')}</div>` : ''}
       <div class="meta mt">Unlocks ${pv.newPlots} plots${pv.newBuildings.length ? ', including the structures above' : ''}. ${pv.levelsToGo} Magma Core level${pv.levelsToGo === 1 ? '' : 's'} to go.</div></div>
       <button class="btn" data-act="closemodal-selob">Upgrade Magma Core</button></div>`;
 }

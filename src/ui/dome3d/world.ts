@@ -9,9 +9,9 @@ import { DECK_R, DOME_H, DOME_R, GARDENS, PLAZA_R, PLOT_LOT, RING_R0, RING_R1, S
  */
 
 export const M = {
-  deck: { color: [0.25, 0.29, 0.35], rough: 0.72, metal: 0.2, anim: ANIM.ground } as Mat,
+  deck: { color: [0.21, 0.28, 0.35], rough: 0.72, metal: 0.2, anim: ANIM.ground } as Mat,
   road: { color: [0.2, 0.23, 0.28], rough: 0.5, metal: 0.4, anim: ANIM.ground } as Mat,
-  pad: { color: [0.34, 0.38, 0.44], rough: 0.65, metal: 0.15, anim: ANIM.ground } as Mat,
+  pad: { color: [0.31, 0.37, 0.44], rough: 0.65, metal: 0.15, anim: ANIM.ground } as Mat,
   plaza: { color: [0.42, 0.44, 0.48], rough: 0.6, metal: 0.1, anim: ANIM.ground } as Mat,
   curb: { color: [0.4, 0.44, 0.5], rough: 0.45, metal: 0.5 } as Mat,
   darkMetal: { color: [0.18, 0.21, 0.26], rough: 0.4, metal: 0.75 } as Mat,
@@ -47,14 +47,14 @@ export function plants(b: MeshBuilder, x: number, z: number, r: number, seed: nu
       for (let j = 0; j < 4; j++) {
         const t = R() * Math.PI * 2, l = 0.25 + R() * 0.35;
         const top: V3 = [px + Math.cos(t) * l, y + h * (0.7 + R() * 0.4), pz + Math.sin(t) * l];
-        b.segment([px, y, pz], top, 0.09, 5, 0.05);
-        b.sphere(top[0], top[1], top[2], 0.11, 5, 3);
+        b.segment([px, y, pz], top, 0.09, 4, 0.05);
+        b.sphere(top[0], top[1], top[2], 0.11, 4, 2);
       }
     } else if (k < 0.5) {
       // fan coral
       b.set({ color: c, rough: 0.85, emis: glow * 0.6, sway: 0.25 });
       const h = 0.7 + R() * 0.8, w = 0.5 + R() * 0.4;
-      b.push().translate(px, y, pz).rotY(R() * Math.PI).scale(w, h, 0.12).sphere(0, 0.5, 0, 0.6, 8, 5, { hemi: true }).pop();
+      b.push().translate(px, y, pz).rotY(R() * Math.PI).scale(w, h, 0.12).sphere(0, 0.5, 0, 0.6, 6, 3, { hemi: true }).pop();
     } else if (k < 0.7) {
       // tube sponges
       b.set({ color: c, rough: 0.9, emis: glow * 0.5 });
@@ -71,13 +71,13 @@ export function plants(b: MeshBuilder, x: number, z: number, r: number, seed: nu
       for (let j = 1; j <= seg; j++) {
         const t = j / seg, cur: V3 = [px + Math.sin(t * 3 + a) * 0.25, y + h * t, pz + Math.cos(t * 2.5 + a) * 0.25];
         b.set({ color: R() < 0.5 ? [0.2, 0.55, 0.35] : [0.32, 0.62, 0.3], rough: 0.8, sway: t * 0.9 });
-        b.segment(prev, cur, 0.1 * (1 - t * 0.6), 5, 0.1 * (1 - (t + 1 / seg) * 0.6));
+        b.segment(prev, cur, 0.1 * (1 - t * 0.6), 4, 0.1 * (1 - (t + 1 / seg) * 0.6));
         prev = cur;
       }
     } else {
       // glowing anemone puff
       b.set({ color: c, rough: 0.6, emis: 0.18, anim: ANIM.pulse });
-      b.sphere(px, y + 0.2, pz, 0.28 + R() * 0.15, 7, 4, { hemi: true, ys: 1.2 });
+      b.sphere(px, y + 0.2, pz, 0.28 + R() * 0.15, 6, 3, { hemi: true, ys: 1.2 });
     }
   }
   b.pop();
@@ -104,7 +104,7 @@ export function lamp(b: MeshBuilder, x: number, z: number, h = 3.6, face = 0) {
   const ax = x + Math.sin(face) * 0.5, az = z + Math.cos(face) * 0.5;
   b.segment([x, h, z], [ax, h + 0.15, az], 0.06, 5);
   b.set(M.darkMetal).cyl(ax, az, h - 0.05, h + 0.25, 0.22, 0.12, 8);
-  b.set({ color: [1.0, 0.76, 0.42], emis: 0.85, rough: 0.2 }).sphere(ax, h - 0.12, az, 0.17, 8, 4);
+  b.set({ color: [1.0, 0.76, 0.42], emis: 0.42, rough: 0.2 }).sphere(ax, h - 0.12, az, 0.17, 8, 4);
 }
 
 /** A bench. */
@@ -202,16 +202,20 @@ function gardenMesh(b: MeshBuilder, props: MeshBuilder, glass: MeshBuilder, g: (
   lamps.push([g.x + s / 2 - 1.2, g.z + s / 2 - 1.2, -0.8]);
 }
 
-export interface DeckOut { deck: MeshData; props: MeshData; glass: MeshData; lamps: [number, number, number][] }
+export interface DeckOut { deck: MeshData; props: MeshData[]; glass: MeshData; lamps: [number, number, number][] }
 
 /** The deck inside the dome: floor, plaza, ring road, avenues and lanes, lots, gardens, lamps and planting. */
 export function buildDeck(): DeckOut {
-  const b = new MeshBuilder(), props = new MeshBuilder(), glass = new MeshBuilder();
+  const b = new MeshBuilder(), glass = new MeshBuilder();
+  // props go into one mesh per quadrant, so the quadrants off screen are culled
+  const quads = [new MeshBuilder(), new MeshBuilder(), new MeshBuilder(), new MeshBuilder()];
+  const P = (x: number, z: number) => quads[(x >= 0 ? 1 : 0) + (z >= 0 ? 2 : 0)];
   b.aoHeight = 0;
   const lamps: [number, number, number][] = [];
   // floor
   b.set(M.deck).prism(Array.from({ length: 96 }, (_, i) => { const t = i / 96 * Math.PI * 2; return [Math.sin(t) * DECK_R, Math.cos(t) * DECK_R] as [number, number]; }), -0.4, 0);
-  // ring road round the plaza
+  // the plaza's own paving inside the ring road, then the ring road
+  b.set({ color: [0.46, 0.5, 0.56], rough: 0.55, metal: 0.15, anim: ANIM.plaza }).ring(0, 0.03, 0, 0, RING_R0, 72);
   b.set(M.road).ring(0, 0.05, 0, RING_R0, RING_R1, 72);
   b.set(M.strip).ring(0, 0.07, 0, RING_R1 - 0.35, RING_R1 - 0.15, 72).ring(0, 0.07, 0, RING_R0 + 0.15, RING_R0 + 0.35, 72);
   b.set(M.curb).cyl(0, 0, 0, 0.16, RING_R1 + 0.35, RING_R1 + 0.35, 72, { top: false });
@@ -220,22 +224,26 @@ export function buildDeck(): DeckOut {
   for (const [x0, z0, x1, z1, w] of STREETS) streetMesh(b, x0, z0, x1, z1, w, lamps);
   // lots for every plot except the plaza
   let seed = 11;
-  for (const [id, l] of Object.entries(PLOT_LOT)) if (id !== 'p_magmacore') lotMesh(b, props, l, seed++, lamps);
-  for (const g of GARDENS) gardenMesh(b, props, glass, g, seed++ * 13, lamps);
-  // planting round the plaza edge, between the avenues
-  for (let q = 0; q < 4; q++) for (const off of [0.3, 0.55, 0.8]) {
-    const a = (q + off) * Math.PI / 2, r = RING_R1 + 3.2;
-    plants(props, Math.sin(a) * r, Math.cos(a) * r, 1.2, 500 + q * 10 + off * 100, { count: 5 });
+  for (const [id, l] of Object.entries(PLOT_LOT)) if (id !== 'p_magmacore') lotMesh(b, P(l.x, l.z), l, seed++, lamps);
+  for (const g of GARDENS) gardenMesh(b, P(g.x, g.z), glass, g, seed++ * 13, lamps);
+  // planting round the plaza edge, between the avenues: planters, sea-trees and coral
+  for (let q = 0; q < 4; q++) for (const off of [0.22, 0.5, 0.78]) {
+    const a = (q + off) * Math.PI / 2, r = RING_R1 + 3.4, x = Math.sin(a) * r, z = Math.cos(a) * r, pb = P(x, z);
+    pb.set(M.curb).cyl(x, z, 0, 0.55, 2, 2.1, 16);
+    pb.set(M.moss).disc(x, 0.55, z, 1.85, 16);
+    if (off === 0.5) seaTree(pb, x, z, 1.15, 700 + q, 0.55);
+    plants(pb, x, z, 1.4, 500 + q * 10 + off * 100, { count: 5, y: 0.55 });
   }
   // inner edge of the dome: a planted verge with kelp and coral
   for (let i = 0; i < 64; i++) {
     const a = i / 64 * Math.PI * 2;
     if (Math.abs(Math.sin(a)) < 0.05 || Math.abs(Math.cos(a)) < 0.05) continue;
-    plants(props, Math.sin(a) * (DECK_R - 3), Math.cos(a) * (DECK_R - 3), 1.8, 900 + i, { count: 5, tall: 1.4 });
-    if (i % 4 === 0) seaTree(props, Math.sin(a) * (DECK_R - 6), Math.cos(a) * (DECK_R - 6), 1 + (i % 3) * 0.2, 990 + i);
+    const vx = Math.sin(a) * (DECK_R - 3), vz = Math.cos(a) * (DECK_R - 3);
+    plants(P(vx, vz), vx, vz, 1.8, 900 + i, { count: 4, tall: 1.4 });
+    if (i % 4 === 0) seaTree(P(vx, vz), Math.sin(a) * (DECK_R - 6), Math.cos(a) * (DECK_R - 6), 1 + (i % 3) * 0.2, 990 + i);
   }
-  for (const [x, z, f] of lamps) lamp(props, x, z, 3.6, f);
-  return { deck: b.build(), props: props.build(), glass: glass.build(), lamps };
+  for (const [x, z, f] of lamps) lamp(P(x, z), x, z, 3.6, f);
+  return { deck: b.build(), props: quads.map((q) => q.build()), glass: glass.build(), lamps };
 }
 
 // ---------------------------------------------------------------- the dome
@@ -338,12 +346,12 @@ export function buildSeabed(): MeshData {
     b.push().translate(x, -1 - (r - DOME_R) * 0.08, z).rotY(R() * 6).scale(s, s * (0.6 + R() * 0.9), s * (0.7 + R() * 0.5));
     b.lathe(0, 0, [[1, 0], [1.08, 0.25], [0.95, 0.6], [0.7, 0.9], [0.35, 1.08], [0, 1.15]], 11, { flat: true });
     b.pop();
-    if (r < 190) plants(b, x, z, s * 0.9, 300 + i, { y: -1 - (r - DOME_R) * 0.08 + s * 0.6, count: 6, tall: 1.6 });
+    if (r < 170) plants(b, x, z, s * 0.9, 300 + i, { y: -1 - (r - DOME_R) * 0.08 + s * 0.6, count: 4, tall: 1.6 });
   }
   // dense reefs hugging the dome's base
-  for (let i = 0; i < 90; i++) {
-    const a = i / 90 * Math.PI * 2 + R() * 0.05, r = DOME_R + 7 + R() * 9;
-    plants(b, Math.sin(a) * r, Math.cos(a) * r, 3.2, 600 + i, { y: -0.4, count: 9, tall: 2.4 });
+  for (let i = 0; i < 72; i++) {
+    const a = i / 72 * Math.PI * 2 + R() * 0.05, r = DOME_R + 7 + R() * 9;
+    plants(b, Math.sin(a) * r, Math.cos(a) * r, 3.2, 600 + i, { y: -0.4, count: 5, tall: 2.4 });
   }
   return b.build();
 }
@@ -491,14 +499,14 @@ export function bakeLightMap(n: number, x0: number, size: number, lights: Light[
   return out;
 }
 
-export const lampLights = (lamps: [number, number, number][]): Light[] => lamps.map(([x, z, f]) => ({ x: x + Math.sin(f) * 0.5, z: z + Math.cos(f) * 0.5, r: 5.5, c: [1, 0.6, 0.28], i: 1.3 }));
+export const lampLights = (lamps: [number, number, number][]): Light[] => lamps.map(([x, z, f]) => ({ x: x + Math.sin(f) * 0.5, z: z + Math.cos(f) * 0.5, r: 4.6, c: [1, 0.55, 0.22], i: 1.5 }));
 export const stripLights = (): Light[] => {
   const out: Light[] = [];
   for (const [x0, z0, x1, z1, w] of STREETS) {
     const L = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / L, nz = -(x1 - x0) / L;
-    for (let t = 0; t < L; t += 2) for (const s of [-1, 1]) out.push({ x: x0 + (x1 - x0) * t / L + nx * s * w / 2, z: z0 + (z1 - z0) * t / L + nz * s * w / 2, r: 1.3, c: [0.2, 0.75, 1], i: 0.14 });
+    for (let t = 0; t < L; t += 2) for (const s of [-1, 1]) out.push({ x: x0 + (x1 - x0) * t / L + nx * s * w / 2, z: z0 + (z1 - z0) * t / L + nz * s * w / 2, r: 1.3, c: [0.2, 0.75, 1], i: 0.05 });
   }
-  for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2; for (const r of [RING_R0, RING_R1]) out.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, r: 1.4, c: [0.2, 0.75, 1], i: 0.16 }); }
+  for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2; for (const r of [RING_R0, RING_R1]) out.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, r: 1.4, c: [0.2, 0.75, 1], i: 0.06 }); }
   for (let i = 0; i < 128; i++) { const a = i / 128 * Math.PI * 2; out.push({ x: Math.sin(a) * (DECK_R - 1), z: Math.cos(a) * (DECK_R - 1), r: 3, c: [0.25, 0.8, 1], i: 0.25 }); }
   return out;
 };

@@ -5507,3 +5507,4 @@ html, body { background: var(--navy-0); }
 .d3-plates.far .dnp:not(.lock):not(.new):not(.open) b { display: none; }
 .d3-plates.vfar .d3-plate:not(.sel):not(.tut-target) { display: none; }
 @media (prefers-reduced-motion: reduce) { .d3-plate.tut-target .dnp { animation: none; } }
+.pv-crop .pv-shot { display: block; width: 100%; height: 100%; object-fit: cover; }

@@ -45,10 +45,10 @@ function pickQuality(): Quality {
 }
 
 const ENV: Env = {
-  sunDir: [0.32, 0.86, -0.4], sunCol: [0.75, 0.92, 1.0], sky: [0.08, 0.17, 0.24], gnd: [0.025, 0.04, 0.06],
-  fog: [0.02, 0.09, 0.15], fogD: 0.0017, strip: [0.35, 0.92, 1],
+  sunDir: [0.32, 0.86, -0.4], sunCol: [0.64, 0.8, 0.88], sky: [0.08, 0.17, 0.24], gnd: [0.025, 0.04, 0.06],
+  fog: [0.015, 0.075, 0.13], fogD: 0.0026, strip: [0.35, 0.92, 1],
   waterTop: [0.12, 0.55, 0.72], waterMid: [0.02, 0.17, 0.3], waterDeep: [0.004, 0.025, 0.06],
-  exposure: 1.1, lmStrength: 3.5, glassAlpha: 0.12,
+  exposure: 1.1, lmStrength: 1.5, glassAlpha: 0.12,
 };
 // normalise the sun direction
 { const d = ENV.sunDir, l = Math.hypot(...d); ENV.sunDir = [d[0] / l, d[1] / l, d[2] / l]; }
@@ -102,8 +102,7 @@ class Dominion3D {
     });
     r.objs.push(obj('seabed', upload(gl, W.buildSeabed()), false));
     r.objs.push(obj('deck', upload(gl, deck.deck), false));
-    // props are split into four quadrants so the off-screen ones are culled
-    r.objs.push(obj('props', upload(gl, deck.props), true, deck.glass.count ? upload(gl, deck.glass) : null));
+    deck.props.forEach((m, i) => r.objs.push(obj(`props${i}`, upload(gl, m), r.q.level >= 2, i === 0 && deck.glass.count ? upload(gl, deck.glass) : null)));
     const sw = W.swimmers();
     r.swim = [
       uploadInstanced(gl, W.fishMesh('fish'), sw.fish), uploadInstanced(gl, W.fishMesh('shark'), sw.shark),
@@ -133,7 +132,10 @@ class Dominion3D {
   }
 
   /** Bring every plot's model and nameplate in line with the game state. */
-  update(s: GameState, o: View3DOpts) {
+  private live: { s: GameState; o: View3DOpts } | null = null;
+
+  update(s: GameState, o: View3DOpts, snapshot = false) {
+    if (!snapshot) this.live = { s, o };
     this.setDome(o.tier, o.skin);
     const gl = this.r.gl;
     const seen = new Set<string>();
@@ -229,7 +231,7 @@ class Dominion3D {
       const lot = PLOT_LOT[id]; if (!lot || id === 'p_magmacore') continue;
       if (pv.key === 'locked' || pv.key === 'open') { lights.push({ x: lot.x, z: lot.z, r: lot.size * 0.3, c: pv.key === 'open' ? [0.2, 0.7, 1] : [0.2, 0.3, 0.45], i: pv.key === 'open' ? 0.35 : 0.1 }); continue; }
       const b = pv.key.split(':')[0] as BuildingId, ac = hex(ACCENT[b] ?? '#7dd3fc');
-      lights.push({ x: lot.x, z: lot.z + lot.size * 0.42, r: lot.size * 0.42, c: [1, 0.62, 0.3], i: 0.55 }, { x: lot.x, z: lot.z, r: lot.size * 0.6, c: ac, i: 0.22 });
+      lights.push({ x: lot.x, z: lot.z + lot.size * 0.42, r: lot.size * 0.4, c: [1, 0.62, 0.3], i: 0.38 }, { x: lot.x, z: lot.z, r: lot.size * 0.6, c: ac, i: 0.14 });
       occ.push({ x: lot.x, z: lot.z, r: lot.size * 0.36, k: 0.45 });
     }
     const n = 512, size = (DECK_R + 18) * 2, x0 = -size / 2;
@@ -474,6 +476,58 @@ class Dominion3D {
     }, true);
   }
 
+  // ------------------------------------------------------------ stills (tier preview, building pictures)
+
+  private thumbs = new Map<string, string>();
+
+  /** Render into the canvas at a given size, read it back as a PNG data URL, and put the live view back. */
+  private still(w: number, h: number, setup: () => void, teardown: () => void): string {
+    const r = this.r, cam = r.cam;
+    const saved = { tx: cam.tx, tz: cam.tz, dist: cam.dist, fov: cam.fov, min: cam.minDist, max: cam.maxDist };
+    let url = '';
+    try {
+      setup();
+      r.resize(w, h);
+      r.render((performance.now() - this.t0) / 1000);
+      url = this.canvas.toDataURL('image/jpeg', 0.86);
+    } finally {
+      teardown();
+      Object.assign(cam, { tx: saved.tx, tz: saved.tz, dist: saved.dist, fov: saved.fov, minDist: saved.min, maxDist: saved.max });
+      const cw = this.host.clientWidth, ch = this.host.clientHeight;
+      if (cw > 0 && ch > 0) { r.resize(cw, ch); r.render((performance.now() - this.t0) / 1000); }
+    }
+    return url;
+  }
+
+  /** A picture of one building at a level: the model alone on its pad over the deep, in the city's light. */
+  thumb(b: BuildingId, level: number): string {
+    const band = level <= 0 ? 0 : level < 5 ? 1 : level < 10 ? 2 : level < 20 ? 3 : 4;
+    const key = `${b}:${band}`;
+    const hit = this.thumbs.get(key); if (hit) return hit;
+    const r = this.r, gl = r.gl, size = b === 'magmacore' ? 32 : 17;
+    const md = buildingModel(b, Math.max(1, level), size, ACCENT[b] ?? '#7dd3fc', 7);
+    const solid = upload(gl, md.solid), glass = md.glass ? upload(gl, md.glass) : null;
+    const ident = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const obj: Obj = { id: 'thumb', mesh: solid, glass, model: ident, center: [0, 4, 0], radius: size, hi: [0, 0, 0, 0], shadow: true, visible: true };
+    const kept = { objs: r.objs, shells: r.shells, swim: r.swim, walkers: r.walkers, parts: r.parts, ring: r.ring, ring2: r.ring2 };
+    const ext = Math.max(solid.max[0] - solid.min[0], solid.max[2] - solid.min[2], solid.max[1] - solid.min[1]);
+    const url = this.still(160, 160, () => {
+      r.objs = [obj]; r.shells = []; r.swim = []; r.walkers = null; r.parts = null; r.ring = [0, 0, 0, 0]; r.ring2 = [0, 0, 0, 0];
+      const cam = r.cam; cam.fov = 30 * Math.PI / 180; cam.tx = 0; cam.tz = 0.5; cam.minDist = 10; cam.maxDist = 400; cam.dist = ext * 2.1;
+    }, () => { Object.assign(r, kept); r.dropObj(obj); });
+    this.thumbs.set(key, url);
+    return url;
+  }
+
+  /** The whole dome from above for a tier (the Next Dome Tier Preview). */
+  overview(s: GameState, o: View3DOpts): string {
+    const live = this.live;
+    return this.still(360, 300, () => {
+      this.update(s, o, true);
+      const cam = this.r.cam; cam.fov = 30 * Math.PI / 180; cam.tx = 0; cam.tz = 6; cam.minDist = 10; cam.maxDist = 900; cam.dist = 420;
+    }, () => { if (live) this.update(live.s, live.o); });
+  }
+
   dispose() { this.stop(); this.r.dispose(); this.host.remove(); }
 }
 
@@ -509,3 +563,25 @@ export function pauseDominion3D() { inst?.setActive(false); }
 export function focusDominion3D(plotId: string, smooth: boolean, cover = 0) { inst?.focusPlot(plotId, smooth, cover); }
 /** True just after the player dragged the 3D city (so the tap that ended it is ignored). */
 export const dominion3DDragged = () => !!inst?.dragged;
+/** Picture of a building at a level, drawn by the 3D view (null without it). */
+export function buildingThumb3D(b: BuildingId, level: number): string | null {
+  if (!canUse3D()) return null;
+  try { if (!inst) inst = new Dominion3D(); return inst.thumb(b, level); } catch { return null; }
+}
+const overviews = new Map<string, string>();
+/** The dome at a tier from above, for the tier preview (cached per state of the plots). */
+export function tierOverview3D(s: GameState, o: View3DOpts): string | null {
+  if (!canUse3D()) return null;
+  const key = `${o.tier.tier}|${o.skin}|${Object.entries(s.plots).map(([k, v]) => `${k}${v.building ?? ''}${v.level}`).join()}`;
+  const hit = overviews.get(key); if (hit) return hit;
+  try {
+    if (!inst) inst = new Dominion3D();
+    const url = inst.overview(s, o);
+    if (overviews.size > 8) overviews.clear();
+    overviews.set(key, url);
+    return url;
+  } catch { return null; }
+}
+
+/** For QA tooling: the live renderer (environment, camera, quality). */
+export const debugDominion3D = () => (inst as unknown as { r: Renderer } | null)?.r ?? null;

@@ -14,7 +14,7 @@ import { clamp, type V3 } from './math';
 export const STRIDE = 24;
 
 /** Animation channels a vertex can follow in the shader. */
-export const ANIM = { none: 0, pulse: 1, strip: 2, blink: 3, sway: 4, flicker: 5, ground: 6, beacon: 7, holo: 8 } as const;
+export const ANIM = { none: 0, pulse: 1, strip: 2, blink: 3, sway: 4, flicker: 5, ground: 6, beacon: 7, holo: 8, panel: 9, plaza: 10 } as const;
 
 export interface Mat { color: V3; emis?: number; rough?: number; metal?: number; anim?: number; sway?: number }
 export interface MeshData { data: ArrayBuffer; index: Uint32Array; count: number; min: V3; max: V3 }
