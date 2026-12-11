@@ -11,6 +11,7 @@ import { type GameState } from '../core/state';
 import { ACCENT, DISTRICTS, artThumb, buildingArt, buildingIcon, cityGround, domeScene, plotDistrict, roleIcon } from './dome';
 import { CLASS_COLOR, TROOP_ART } from './art';
 import { swimLayerHtml } from './domeswim';
+import { canUse3D, type View3DOpts } from './dome3d';
 import { costHtml, esc, sprite } from './html';
 import { queueBox, tutClass } from './common';
 import type { UiState } from './types';
@@ -227,12 +228,20 @@ function buildingSheet(s: GameState, ui: UiState): string {
     <section class="bsheet${enter}" aria-label="Building"><i class="bs-grip" aria-hidden="true"></i><header class="bs-head">${head}${close}</header><div class="bs-body" data-keep="sheet">${body}</div></section>`;
 }
 
-export function baseView(s: GameState, ui: UiState, badges: Record<string, number> = {}): string {
+/** What the Dominion scene shows for this state: tier and skin, the selection, the tutorial's target, work under way. */
+export function dominionOpts(s: GameState, ui: UiState): View3DOpts {
   const tier = E.domeTier(s);
   const queueTargets = new Set(s.queues.build.map((q) => q.target));
   const upgradable = new Set(A.unlockedPlots(s).filter((p) => s.plots[p.id].building && A.buildCheck(s, p.id).ok).map((p) => p.id));
   const tut = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.target : undefined;
-  const scene = domeScene(s, { tier, life: swimLayerHtml(), skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable });
+  return { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable };
+}
+
+export function baseView(s: GameState, ui: UiState, badges: Record<string, number> = {}): string {
+  const o = dominionOpts(s, ui);
+  // The 3D Dominion (dome3d/) mounts its canvas into the empty .city3d after the render; without WebGL2 the painted view stays.
+  const city = canUse3D() ? '<div class="city city3d" data-keep="city"></div>'
+    : `<div class="city" data-keep="city">${cityGround(domeScene(s, { tier: o.tier, life: swimLayerHtml(), skin: o.skin, selectedPlot: o.selectedPlot, tutTarget: o.tutTarget, queueTargets: o.queueTargets, upgradable: o.upgradable }))}</div>`;
   // A slim row on the empty dome glass, top-left: the two screens with neither a building in the city nor a place
   // on the dock (the Shop and the Depths are dock tabs; the Drydock and Archive open from their buildings).
   // Icon buttons with counters, the same as the Trench rail: Backpack, Raids and the Medbay's repairs.
@@ -243,7 +252,7 @@ export function baseView(s: GameState, ui: UiState, badges: Record<string, numbe
   const dropReady = P.supplyChestReady(s);
   const drop = s.tutorial.done ? `<button class="city-drop${dropReady ? ' ready' : ''}" data-act="supply" title="Free supply drop" aria-label="Free supply drop${dropReady ? ': ready' : ''}"><img src="${sprite('ui/crate_closed')}" alt="" draggable="false">${dropReady ? '<i class="dot">1</i>' : `<b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b>`}</button>` : '';
   return `<div class="city-screen">
-    <div class="city" data-keep="city">${cityGround(scene)}</div>
+    ${city}
     <nav class="city-hud tl" aria-label="Shortcuts">${side}</nav>${drop}
     ${buildingSheet(s, ui)}
   </div>`;
