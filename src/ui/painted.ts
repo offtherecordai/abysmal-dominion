@@ -4,13 +4,16 @@ import type { GameState } from '../core/state';
 import { esc, sprite } from './html';
 import { ACCENT, buildingArt, roleIcon } from './dome';
 import type { View3DOpts } from './dome3d';
+import { DomeLife, type LifePlot } from './paintedlife';
 
 /**
  * The painted Dominion (Abysmal Dominion 2.0): one painting of the empty dome as the floor, and every building drawn
  * as its own painted picture standing on its plot, in the art style of the 2.0 reference.
  *
- *   public/sprites/dome/painted/floor.webp        the empty dome (glass, ocean, deck, district pads, lamps, planting)
+ *   public/sprites/dome/painted/floor.webp        the empty dome (glass, ocean, deck, district pads, lamps, planting);
+ *                                                 floor@2x.webp is the same painting at twice the size, for sharp screens
  *   public/sprites/buildings/painted/<id>.webp    a building's painting, keyed from assets/painted/<id>.png
+ *   public/sprites/buildings/painted/<id>-s2.webp, -s3.webp   its upgrade stages, where painted (see STAGE_ART)
  *
  * A building without a painting yet keeps its older sprite (public/sprites/buildings/dome/), so every plot always
  * shows something. Each plot is a button with the usual data-act="selplot" (or "lockedplot"), so the game's own
@@ -56,9 +59,29 @@ export const PAINTED: ReadonlySet<BuildingId> = new Set<BuildingId>([
  */
 const FIT = { painted: { pad: 0.74, fill: 1 }, older: { pad: 0.76, fill: 0.92 } };
 
-export const paintedUrl = (b: BuildingId) => sprite(`buildings/painted/${b}.webp`);
-/** The best picture of a building: its 2.0 painting, else its older sprite. */
-export const buildingPicture = (b: BuildingId): string | null => PAINTED.has(b) ? paintedUrl(b) : buildingArt(b);
+/**
+ * Upgrade stages with a painting so far, and where each picture's pad middle is (0 top – 1 bottom, measured when the
+ * art was keyed). A building shows stage 2 from level 10 and stage 3 from level 20; a stage not painted yet falls back
+ * to the stage below it. Art pack 02 part 1 has samples for the Magma Core and the Trench Medbay.
+ */
+export const STAGE_ART: Partial<Record<BuildingId, Partial<Record<2 | 3, number>>>> = {
+  magmacore: { 2: 0.635, 3: 0.69 },
+  dome: { 2: 0.64, 3: 0.695 },
+};
+export const STAGE_LEVELS = { 2: 10, 3: 20 } as const;
+/** The upgrade stage (1–3) a level shows. */
+export const stageOf = (level: number): 1 | 2 | 3 => level >= STAGE_LEVELS[3] ? 3 : level >= STAGE_LEVELS[2] ? 2 : 1;
+/** The painted stage a building shows at a level: the highest painted stage at or below its stage. */
+export function paintedStage(b: BuildingId, level: number): 1 | 2 | 3 {
+  const st = stageOf(level), art = STAGE_ART[b];
+  if (st === 3 && art?.[3]) return 3;
+  if (st >= 2 && art?.[2]) return 2;
+  return 1;
+}
+
+export const paintedUrl = (b: BuildingId, stage: 1 | 2 | 3 = 1) => sprite(`buildings/painted/${b}${stage > 1 ? `-s${stage}` : ''}.webp`);
+/** The best picture of a building at a level: its 2.0 painting (at its upgrade stage), else its older sprite. */
+export const buildingPicture = (b: BuildingId, level = 1): string | null => PAINTED.has(b) ? paintedUrl(b, paintedStage(b, level)) : buildingArt(b);
 
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
 
@@ -76,12 +99,14 @@ function plotHtml(s: GameState, o: View3DOpts, plotId: string, mini: boolean): {
   const ac = b ? ACCENT[b] : '#7dd3fc';
   const name = b ? BUILDINGS[b].name : 'Open plot';
   let body: string;
-  const url = b && !locked ? buildingPicture(b) : null;
+  const url = b && !locked ? buildingPicture(b, level) : null;
   if (url) {
     const fit = PAINTED.has(b!) ? FIT.painted : FIT.older;
+    const stage = PAINTED.has(b!) ? paintedStage(b!, level) : 1;
+    const pad = stage > 1 ? STAGE_ART[b!]![stage as 2 | 3]! : fit.pad;
     const iw = w / fit.fill;
     const state = level <= 0 ? (busy ? ' building' : ' blueprint') : '';
-    body = `<img class="pd-art${state}" src="${url}" alt="" draggable="false" decoding="async" style="width:${pct(iw, w)};left:${pct((w - iw) / 2, w)};--pad:${fit.pad}">`;
+    body = `<img class="pd-art${state}" src="${url}" alt="" draggable="false" decoding="async" style="width:${pct(iw, w)};left:${pct((w - iw) / 2, w)};--pad:${pad}">`;
   } else body = `<span class="pd-pad${locked ? ' locked' : ''}" aria-hidden="true"></span>`;
   let plate = '';
   if (!mini) {
@@ -101,7 +126,10 @@ function plotHtml(s: GameState, o: View3DOpts, plotId: string, mini: boolean): {
 export function paintedSceneHtml(s: GameState, o: View3DOpts, mini = false): string {
   const plots = PLOTS.map((p) => plotHtml(s, o, p.id, mini)).filter((p): p is { y: number; html: string } => !!p).sort((a, b) => a.y - b.y);
   const core = SLOTS.p_magmacore;
-  return `<img class="pd-floor" src="${sprite('dome/painted/floor.webp')}" alt="" draggable="false" decoding="async">
+  const floor = sprite('dome/painted/floor.webp');
+  // the full view gets the 2x painting on sharp screens; the small tier preview never needs it
+  const set = mini ? '' : ` srcset="${floor} 1199w, ${sprite('dome/painted/floor@2x.webp')} 2398w" sizes="1199px"`;
+  return `<img class="pd-floor" src="${floor}"${set} alt="" draggable="false" decoding="async">
     <i class="pd-rays" aria-hidden="true"></i>
     <i class="pd-core-glow" aria-hidden="true" style="left:${pct(core[0], FLOOR.w)};top:${pct(core[1] - core[2] * 0.42, FLOOR.h)};z-index:${core[1] + 1}"></i>
     ${plots.map((p) => p.html).join('')}
@@ -113,6 +141,18 @@ export function paintedMini(s: GameState, o: View3DOpts): string {
   return `<div class="pd-mini" style="aspect-ratio:${FLOOR.w}/${FLOOR.h}">${paintedSceneHtml(s, o, true)}</div>`;
 }
 
+/** Every plot that is open at this tier, for the crew's walks: where it is and whether a building stands on it. */
+function lifePlots(s: GameState, o: View3DOpts): LifePlot[] {
+  const out: LifePlot[] = [];
+  for (const pl of PLOTS) {
+    const slot = SLOTS[pl.id]; if (!slot) continue;
+    const st = s.plots[pl.id] ?? { building: null, level: 0 };
+    const b = (st.building ?? pl.fixed ?? null) as BuildingId | null;
+    out.push({ id: pl.id, x: slot[0], y: slot[1], w: slot[2], b, built: !!b && (st.level ?? 0) > 0 && pl.tier <= o.tier.tier });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ the live view
 
 const CAM_KEY = 'ad.city.painted1';
@@ -120,6 +160,9 @@ const CAM_KEY = 'ad.city.painted1';
 class PaintedDominion {
   readonly host: HTMLDivElement;
   private stage: HTMLDivElement;
+  /** The rebuilt part of the stage (floor, plots, light); the crew and fish layers sit beside it and persist. */
+  private scene: HTMLDivElement;
+  private life = new DomeLife();
   private html = '';
   /** Zoom (stage px per painting px) and the painting point at the middle of the view. */
   private z = 0; private cx = FLOOR.w / 2; private cy = FLOOR.h * 0.52;
@@ -134,6 +177,10 @@ class PaintedDominion {
     this.stage = document.createElement('div');
     this.stage.className = 'pd-stage';
     this.stage.style.width = `${FLOOR.w}px`; this.stage.style.height = `${FLOOR.h}px`;
+    this.scene = document.createElement('div');
+    this.scene.className = 'pd-scene';
+    // the sea goes first so the light rays fall over it; the crew sort among the buildings by depth
+    this.stage.append(this.life.seaLayer, this.scene, this.life.crewLayer);
     this.host.appendChild(this.stage);
     try { const v = JSON.parse(localStorage.getItem(CAM_KEY) ?? 'null'); if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) [this.cx, this.cy, this.z] = v; } catch { /* no storage */ }
     this.bind();
@@ -142,12 +189,14 @@ class PaintedDominion {
 
   update(s: GameState, o: View3DOpts) {
     const html = paintedSceneHtml(s, o);
-    if (html !== this.html) { this.html = html; this.stage.innerHTML = html; }
+    if (html !== this.html) { this.html = html; this.scene.innerHTML = html; }
+    this.life.update(lifePlots(s, o));
   }
 
   attach(city: HTMLElement) {
     if (this.host.parentElement !== city) city.prepend(this.host);
     this.apply();
+    this.life.attach(this.host);
   }
 
   // ---------------------------------------------------------------- camera

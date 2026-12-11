@@ -5544,3 +5544,12 @@ html, body { background: var(--navy-0); }
 .pd-mini .pd-plot, .pd-mini .pd-art, .pd-mini .pd-pad { pointer-events: none; }
 .pv-crop .pd-mini { height: 100%; }
 @media (prefers-reduced-motion: reduce) { .pd-rays, .pd-core-glow, .pd-art.building, .pd-plot.pd-tut .pd-art { animation: none; } }
+
+/* ---- Life in the painted Dominion (src/ui/paintedlife.ts): crew on the deck, sea life behind the dome glass ---- */
+.pd-scene, .pd-life { position: absolute; inset: 0; pointer-events: none; }
+.pd-crew { position: absolute; left: 0; top: 0; display: block; pointer-events: none; background-repeat: no-repeat; background-size: 500% 100%; will-change: transform;
+  filter: drop-shadow(0 1.5px 1px #000a); }
+.pd-sea { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
+  -webkit-mask-image: var(--mask); mask-image: var(--mask); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.pd-fish { position: absolute; left: 0; top: 0; display: block; background-repeat: no-repeat; background-size: 300% 100%; opacity: .85; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .pd-sea { display: none; } }

@@ -14,7 +14,7 @@ import type { View3DOpts } from './dome3d';
 import { buildingPicture, paintedMini } from './painted';
 
 /** A building's picture: the 3D model at its level when the 3D view runs, else the painted sprite. */
-const bArt = (b: BuildingId, _lv = 1): string | null => buildingPicture(b) ?? buildingArt(b);
+const bArt = (b: BuildingId, lv = 1): string | null => buildingPicture(b, lv) ?? buildingArt(b);
 import { costHtml, esc, sprite } from './html';
 import { queueBox, tutClass } from './common';
 import type { UiState } from './types';
