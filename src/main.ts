@@ -114,7 +114,7 @@ import type { DoctrineId } from './data/covenant';
 import { engineeringOverlay } from './ui/engineering';
 import { startCoreFx } from './ui/corefx';
 import { setSwimActive } from './ui/domeswim';
-import { dominion3DDragged, focusDominion3D, mountDominion3D, pauseDominion3D } from './ui/dome3d';
+import { focusPainted, mountPainted, paintedDragged } from './ui/painted';
 import { dominionOpts } from './ui/baseview';
 import { RESEARCH_BY_ID, type BranchId } from './data/research';
 import {
@@ -620,17 +620,15 @@ function render() {
   let city = ui.tab === 'base' ? app.querySelector<HTMLElement>('.city') : null;
   const sheetEl = city && ui.sheet ? app.querySelector<HTMLElement>('.bsheet') : null;
   if (city && sheetEl) city.style.setProperty('--sheet-h', `${sheetEl.offsetHeight}px`);
-  // The 3D Dominion: its canvas moves into the new .city3d and catches up with the state. If it cannot start,
-  // the painted view takes over from the next render.
-  const city3d = city?.classList.contains('city3d') ? city : null;
-  if (city3d && !mountDominion3D(city3d, state, dominionOpts(state, ui))) { render(); return; }
-  if (!city3d) pauseDominion3D();
+  // The painted Dominion: its scene (kept across renders) moves into the new .citypd and catches up with the state.
+  const city3d = city?.classList.contains('citypd') ? city : null;
+  if (city3d) mountPainted(city3d, state, dominionOpts(state, ui));
   if (city3d) city = null;
   if (city) applyCityZoom(city);
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => {
     const m = scrollMemo.get(el.dataset.keep!);
     if (el.dataset.keep === 'city') {
-      if (city3d) { if (centerCityOn) { focusDominion3D(centerCityOn, true, sheetEl?.offsetHeight ?? 0); centerCityOn = null; } return; }
+      if (city3d) { if (centerCityOn) { focusPainted(centerCityOn, true, sheetEl?.offsetHeight ?? 0); centerCityOn = null; } return; }
       if (!m || centerCityOn) { centerCity(el, centerCityOn ?? 'p_magmacore', !!m); centerCityOn = null; return; }
     }
     if (m) { el.scrollLeft = m.l; el.scrollTop = m.t; }
@@ -639,7 +637,7 @@ function render() {
   setSwimActive(ui.tab === 'base' && !city3d);
   // Pan the tapped structure into view above the sheet, once per selection.
   if ((city || city3d) && sheetEl) {
-    if (sheetFitFor !== ui.selectedPlot) { sheetFitFor = ui.selectedPlot; if (city3d) focusDominion3D(ui.selectedPlot, true, sheetEl.offsetHeight); else if (city) centerCity(city, ui.selectedPlot, true); }
+    if (sheetFitFor !== ui.selectedPlot) { sheetFitFor = ui.selectedPlot; if (city3d) focusPainted(ui.selectedPlot, true, sheetEl.offsetHeight); else if (city) centerCity(city, ui.selectedPlot, true); }
   } else sheetFitFor = null;
   const strip = app.querySelector<HTMLElement>('.hs-strip');
   if (strip) {
@@ -1282,10 +1280,10 @@ async function handleClick(ev: MouseEvent) {
     case 'tab': if (v !== 'map') { ui.relocating = false; ui.terrPlace = null; } if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; if (v === 'base' || v === 'map') ui.place = v; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'covenant') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
     case 'timescale': if (ui.dev) ui.timeScale = Number(v); break;
     case 'skip': if (DEV_TOOLS && ui.dev && !sync) { advance(state, state.now + Number(v) * 1000); toast('Advanced the clock by 1 hour'); } break;
-    case 'lockedplot': if (!cityDragged && !dominion3DDragged()) toast(`Unlocks at Dome Tier ${v}: upgrade the Magma Core`); return;
+    case 'lockedplot': if (!cityDragged && !paintedDragged()) toast(`Unlocks at Dome Tier ${v}: upgrade the Magma Core`); return;
     case 'selplot': {
       ui.interior = false;
-      if (cityDragged || dominion3DDragged()) break;
+      if (cityDragged || paintedDragged()) break;
       // A built Abyssal Lab opens Trench Engineering directly; its upgrade sheet is one tap away (▲ Archive).
       const st = state.plots[v], b = st?.building ?? PLOT_BY_ID[v]?.fixed;
       if (b === 'archive' && E.level(state, 'archive') > 0) { openEngineering(); break; }

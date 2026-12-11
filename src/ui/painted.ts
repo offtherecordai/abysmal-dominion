@@ -1,0 +1,278 @@
+import { BUILDINGS, type BuildingId } from '../data/buildings';
+import { PLOTS } from '../data/dome';
+import type { GameState } from '../core/state';
+import { esc, sprite } from './html';
+import { ACCENT, buildingArt, roleIcon } from './dome';
+import type { View3DOpts } from './dome3d';
+
+/**
+ * The painted Dominion (Abysmal Dominion 2.0): one painting of the empty dome as the floor, and every building drawn
+ * as its own painted picture standing on its plot, in the art style of the 2.0 reference.
+ *
+ *   public/sprites/dome/painted/floor.webp        the empty dome (glass, ocean, deck, district pads, lamps, planting)
+ *   public/sprites/buildings/painted/<id>.webp    a building's painting, keyed from assets/painted/<id>.png
+ *
+ * A building without a painting yet keeps its older sprite (public/sprites/buildings/dome/), so every plot always
+ * shows something. Each plot is a button with the usual data-act="selplot" (or "lockedplot"), so the game's own
+ * click handling runs unchanged. The scene lives in one element that is kept across the app's re-renders (moved into
+ * each new `.city`), so panning, zooming and pictures already loaded survive every render.
+ *
+ * Controls: one finger or the mouse pans, two fingers or the wheel zoom about the point under them.
+ */
+
+/** The floor painting's size in pixels: every position below is in these pixels. */
+export const FLOOR = { w: 1199, h: 1312 } as const;
+
+/**
+ * Each plot on the painting: [x, y, width]. (x, y) is the middle of the building's pad on the deck; width is the
+ * picture's width. Grouped by district: Command top left, Central Core top right, Naval bottom right, Resource bottom
+ * left, the Magma Core on the round plaza in the middle. Checked by tests/painted-layout.test.ts.
+ */
+export const SLOTS: Record<string, [number, number, number]> = {
+  p_magmacore: [600, 560, 330],
+  // Command, Research & Intel
+  p_archive: [205, 395, 165], p_hall: [390, 385, 170], p_beacon: [130, 520, 150], p_subdock: [300, 505, 165], p_temple: [470, 300, 140],
+  // Central Core & Crew
+  p_messhall: [810, 385, 170], p_exchanger: [995, 395, 165], p_quarters: [1070, 520, 150], p_sickbay: [900, 505, 165], p_mirror: [730, 300, 140],
+  // Naval & Military Wing
+  p_spearbay: [800, 690, 160], p_hullbay: [985, 680, 165], p_diverbay: [1110, 780, 140], p_barracks: [860, 840, 190],
+  p_goliathbay: [1050, 900, 165], p_dome: [720, 960, 165], p_bulkhead: [910, 1030, 160],
+  // Resource & Vault Wing
+  o1: [400, 690, 150], o2: [225, 680, 150], o3: [100, 790, 130], p_vault: [330, 820, 160], o4: [170, 900, 150], o5: [480, 880, 150],
+  o6: [300, 965, 150], o7: [130, 1010, 140], o8: [470, 1040, 150], o9: [600, 770, 140], o10: [600, 1110, 140],
+};
+
+/** Buildings with a 2.0 painting. The rest keep their older sprite until theirs is painted. */
+export const PAINTED: ReadonlySet<BuildingId> = new Set<BuildingId>(['magmacore', 'exchanger', 'dome', 'barracks', 'quarry', 'ventrig']);
+
+/**
+ * How a picture sits on its slot. `pad` is how far down the picture (0 top – 1 bottom) the middle of its pad is;
+ * `fill` is the share of the picture's width the building takes up (the older sprites have empty margins).
+ */
+const FIT = { painted: { pad: 0.74, fill: 1 }, older: { pad: 0.76, fill: 0.92 } };
+
+export const paintedUrl = (b: BuildingId) => sprite(`buildings/painted/${b}.webp`);
+/** The best picture of a building: its 2.0 painting, else its older sprite. */
+export const buildingPicture = (b: BuildingId): string | null => PAINTED.has(b) ? paintedUrl(b) : buildingArt(b);
+
+const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
+
+/** Markup of one plot: its picture (or empty/locked pad) and its nameplate. `mini` drops the plates (the tier preview). */
+function plotHtml(s: GameState, o: View3DOpts, plotId: string, mini: boolean): { y: number; html: string } | null {
+  const slot = SLOTS[plotId], pl = PLOTS.find((p) => p.id === plotId);
+  if (!slot || !pl) return null;
+  const [x, y, w] = slot;
+  const st = s.plots[plotId] ?? { building: null, level: 0 };
+  const locked = pl.tier > o.tier.tier;
+  const b = (st.building ?? pl.fixed ?? null) as BuildingId | null;
+  const level = st.level ?? 0;
+  const busy = !!o.queueTargets?.has(plotId), up = !!o.upgradable?.has(plotId);
+  const sel = o.selectedPlot === plotId, tut = o.tutTarget === `build-${plotId}`;
+  const ac = b ? ACCENT[b] : '#7dd3fc';
+  const name = b ? BUILDINGS[b].name : 'Open plot';
+  let body: string;
+  const url = b && !locked ? buildingPicture(b) : null;
+  if (url) {
+    const fit = PAINTED.has(b!) ? FIT.painted : FIT.older;
+    const iw = w / fit.fill;
+    const state = level <= 0 ? (busy ? ' building' : ' blueprint') : '';
+    body = `<img class="pd-art${state}" src="${url}" alt="" draggable="false" decoding="async" style="width:${pct(iw, w)};left:${pct((w - iw) / 2, w)};--pad:${fit.pad}">`;
+  } else body = `<span class="pd-pad${locked ? ' locked' : ''}" aria-hidden="true"></span>`;
+  let plate = '';
+  if (!mini) {
+    if (locked) plate = `<span class="dnp lock"><i>🔒</i><b>T${pl.tier}</b></span>`;
+    else if (b) plate = `<span class="dnp${busy ? ' busy' : up ? ' up' : level ? '' : ' build'}">${roleIcon(b, 'dnp-ic')}<b>${esc(BUILDINGS[b].short)}</b><em>${level ? `Lv ${level}` : 'Build'}</em>${busy ? '<u aria-label="upgrading">⏱</u>' : up ? '<u aria-label="can upgrade">▲</u>' : ''}</span>`;
+    else plate = `<span class="dnp open">${roleIcon('open', 'dnp-ic')}<b>Build</b></span>`;
+  }
+  const act = mini ? 'disabled' : locked ? `data-act="lockedplot" data-v="${pl.tier}"` : `data-act="selplot" data-v="${plotId}"`;
+  const cls = `pd-plot${sel ? ' sel' : ''}${tut ? ' pd-tut' : ''}${busy ? ' busy' : ''}${locked ? ' locked' : ''}${plotId === 'p_magmacore' ? ' core' : ''}`;
+  // the button is a square box of the slot's width, its bottom 26% below the pad's middle
+  const style = `left:${pct(x - w / 2, FLOOR.w)};top:${pct(y - w * 0.74, FLOOR.h)};width:${pct(w, FLOOR.w)};height:${pct(w, FLOOR.h)};z-index:${Math.round(y)};--ac:${ac}`;
+  const label = `${name}${level ? `, level ${level}` : ''}${locked ? `, unlocks at Dome Tier ${pl.tier}` : ''}`;
+  return { y, html: `<button class="${cls}" style="${style}" ${act} title="${esc(name)}${locked ? ` · unlocks at Dome Tier ${pl.tier}` : ''}" aria-label="${esc(label)}">${body}${plate}</button>` };
+}
+
+/** The whole scene's markup: floor, light, plots back to front. */
+export function paintedSceneHtml(s: GameState, o: View3DOpts, mini = false): string {
+  const plots = PLOTS.map((p) => plotHtml(s, o, p.id, mini)).filter((p): p is { y: number; html: string } => !!p).sort((a, b) => a.y - b.y);
+  const core = SLOTS.p_magmacore;
+  return `<img class="pd-floor" src="${sprite('dome/painted/floor.webp')}" alt="" draggable="false" decoding="async">
+    <i class="pd-rays" aria-hidden="true"></i>
+    <i class="pd-core-glow" aria-hidden="true" style="left:${pct(core[0], FLOOR.w)};top:${pct(core[1] - core[2] * 0.42, FLOOR.h)};z-index:${core[1] + 1}"></i>
+    ${plots.map((p) => p.html).join('')}
+    <i class="pd-vignette" aria-hidden="true"></i>`;
+}
+
+/** A still of the dome for the tier preview: the same scene, small and without nameplates. */
+export function paintedMini(s: GameState, o: View3DOpts): string {
+  return `<div class="pd-mini" style="aspect-ratio:${FLOOR.w}/${FLOOR.h}">${paintedSceneHtml(s, o, true)}</div>`;
+}
+
+// ------------------------------------------------------------------ the live view
+
+const CAM_KEY = 'ad.city.painted1';
+
+class PaintedDominion {
+  readonly host: HTMLDivElement;
+  private stage: HTMLDivElement;
+  private html = '';
+  /** Zoom (stage px per painting px) and the painting point at the middle of the view. */
+  private z = 0; private cx = FLOOR.w / 2; private cy = FLOOR.h * 0.52;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private gesture: { x: number; y: number; moved: boolean; pinch: number; mid: [number, number] } | null = null;
+  private anim: { from: [number, number, number]; to: [number, number, number]; t: number } | null = null;
+  dragged = false;
+
+  constructor() {
+    this.host = document.createElement('div');
+    this.host.className = 'pd-host';
+    this.stage = document.createElement('div');
+    this.stage.className = 'pd-stage';
+    this.stage.style.width = `${FLOOR.w}px`; this.stage.style.height = `${FLOOR.h}px`;
+    this.host.appendChild(this.stage);
+    try { const v = JSON.parse(localStorage.getItem(CAM_KEY) ?? 'null'); if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) [this.cx, this.cy, this.z] = v; } catch { /* no storage */ }
+    this.bind();
+    new ResizeObserver(() => this.apply()).observe(this.host);
+  }
+
+  update(s: GameState, o: View3DOpts) {
+    const html = paintedSceneHtml(s, o);
+    if (html !== this.html) { this.html = html; this.stage.innerHTML = html; }
+  }
+
+  attach(city: HTMLElement) {
+    if (this.host.parentElement !== city) city.prepend(this.host);
+    this.apply();
+  }
+
+  // ---------------------------------------------------------------- camera
+
+  /** Smallest zoom: the painting just covers the view. */
+  private minZ() { const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1; return Math.max(w / FLOOR.w, h / FLOOR.h); }
+  private maxZ() { return Math.max(this.minZ() * 3.2, 1.4); }
+  private clamp() {
+    const w = this.host.clientWidth, h = this.host.clientHeight;
+    if (!w || !h) return;
+    if (!this.z) this.z = this.minZ() * 1.04;
+    this.z = Math.min(this.maxZ(), Math.max(this.minZ(), this.z));
+    const hw = w / 2 / this.z, hh = h / 2 / this.z;
+    this.cx = Math.min(FLOOR.w - hw, Math.max(hw, this.cx));
+    this.cy = Math.min(FLOOR.h - hh, Math.max(hh, this.cy));
+  }
+  private apply() {
+    this.clamp();
+    const w = this.host.clientWidth, h = this.host.clientHeight;
+    if (!w || !h) return;
+    const tx = w / 2 - this.cx * this.z, ty = h / 2 - this.cy * this.z;
+    this.stage.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${this.z.toFixed(4)})`;
+    this.stage.style.setProperty('--z', this.z.toFixed(4));
+    // far out, nameplates drop their names (icon and level stay)
+    this.host.classList.toggle('far', this.z < this.minZ() * 1.05);
+  }
+  private save() { try { localStorage.setItem(CAM_KEY, JSON.stringify([+this.cx.toFixed(1), +this.cy.toFixed(1), +this.z.toFixed(4)])); } catch { /* no storage */ } }
+
+  /** Painting point under a view point. */
+  private toFloor(px: number, py: number): [number, number] {
+    const w = this.host.clientWidth, h = this.host.clientHeight;
+    return [this.cx + (px - w / 2) / this.z, this.cy + (py - h / 2) / this.z];
+  }
+  private zoomAt(z: number, px: number, py: number) {
+    const before = this.toFloor(px, py);
+    this.z = z; this.clamp();
+    const after = this.toFloor(px, py);
+    this.cx += before[0] - after[0]; this.cy += before[1] - after[1];
+    this.apply();
+  }
+
+  /** Bring a plot into view (above a sheet `cover` px tall over the bottom), zooming in a little if far out. */
+  focusPlot(id: string, smooth: boolean, cover = 0) {
+    const slot = SLOTS[id]; if (!slot) return;
+    this.clamp();
+    const z = Math.max(this.z, this.minZ() * 1.35);
+    const y = slot[1] - slot[2] * 0.3 + (cover / 2) / z;
+    const to: [number, number, number] = [slot[0], y, z];
+    if (!smooth || matchMedia('(prefers-reduced-motion: reduce)').matches) { [this.cx, this.cy, this.z] = to; this.apply(); this.save(); return; }
+    this.anim = { from: [this.cx, this.cy, this.z], to, t: performance.now() };
+    const step = (now: number) => {
+      const a = this.anim; if (!a) return;
+      const k = Math.min(1, (now - a.t) / 450), e = 1 - (1 - k) ** 3;
+      this.cx = a.from[0] + (a.to[0] - a.from[0]) * e; this.cy = a.from[1] + (a.to[1] - a.from[1]) * e; this.z = a.from[2] + (a.to[2] - a.from[2]) * e;
+      this.apply();
+      if (k < 1) requestAnimationFrame(step); else { this.anim = null; this.save(); }
+    };
+    requestAnimationFrame(step);
+  }
+
+  // ---------------------------------------------------------------- input
+
+  private bind() {
+    const el = this.host;
+    const local = (e: PointerEvent | WheelEvent | MouseEvent) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as [number, number]; };
+    el.addEventListener('pointerdown', (e) => {
+      // a mouse drag pans; it must not start a text selection or drag the picture
+      if (e.pointerType === 'mouse') e.preventDefault();
+      const [x, y] = local(e);
+      this.pointers.set(e.pointerId, { x, y });
+      this.anim = null;
+      if (this.pointers.size === 1) { this.gesture = { x, y, moved: false, pinch: 0, mid: [x, y] }; this.dragged = false; }
+      else if (this.pointers.size === 2 && this.gesture) {
+        const [a, b] = [...this.pointers.values()];
+        this.gesture.pinch = Math.hypot(a.x - b.x, a.y - b.y); this.gesture.mid = [(a.x + b.x) / 2, (a.y + b.y) / 2]; this.gesture.moved = true;
+      }
+    });
+    el.addEventListener('pointermove', (e) => {
+      const p = this.pointers.get(e.pointerId); if (!p || !this.gesture) return;
+      const [x, y] = local(e);
+      if (this.pointers.size === 1) {
+        if (!this.gesture.moved && Math.hypot(x - this.gesture.x, y - this.gesture.y) < 7) return;
+        if (!this.gesture.moved) { try { el.setPointerCapture(e.pointerId); } catch { /* not capturable */ } }
+        this.gesture.moved = true; this.dragged = true; el.classList.add('dragging');
+        this.cx -= (x - p.x) / this.z; this.cy -= (y - p.y) / this.z;
+        this.apply();
+      } else if (this.pointers.size === 2) {
+        const g = this.gesture, before = g.mid;
+        p.x = x; p.y = y;
+        const [a, b] = [...this.pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y), mid: [number, number] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+        if (g.pinch > 0 && d > 0) this.zoomAt(this.z * (d / g.pinch), mid[0], mid[1]);
+        this.cx -= (mid[0] - before[0]) / this.z; this.cy -= (mid[1] - before[1]) / this.z; this.apply();
+        g.pinch = d; g.mid = mid; this.dragged = true;
+        return;
+      }
+      p.x = x; p.y = y;
+    });
+    const end = (e: PointerEvent) => {
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size === 0) {
+        el.classList.remove('dragging');
+        if (this.gesture?.moved) this.save();
+        this.gesture = null;
+        if (this.dragged) setTimeout(() => { this.dragged = false; }, 60);
+      } else if (this.pointers.size === 1 && this.gesture) { const [q] = [...this.pointers.values()]; this.gesture.pinch = 0; this.gesture.mid = [q.x, q.y]; }
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('wheel', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const [x, y] = local(e);
+      this.anim = null;
+      this.zoomAt(this.z * Math.exp(-e.deltaY * 0.0015), x, y);
+      this.save();
+    }, { passive: false });
+    // a click that ends a drag must not reach a plot
+    el.addEventListener('click', (e) => { if (this.dragged) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+}
+
+let inst: PaintedDominion | null = null;
+
+/** Mount (or re-attach) the painted Dominion into `.city` and bring it up to date. */
+export function mountPainted(city: HTMLElement, s: GameState, o: View3DOpts): boolean {
+  if (!inst) inst = new PaintedDominion();
+  inst.update(s, o);
+  inst.attach(city);
+  return true;
+}
+export function focusPainted(plotId: string, smooth: boolean, cover = 0) { inst?.focusPlot(plotId, smooth, cover); }
+/** True just after the player dragged the city (so the tap that ended it is ignored). */
+export const paintedDragged = () => !!inst?.dragged;

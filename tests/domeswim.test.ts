@@ -155,7 +155,9 @@ describe('Dominion sea life: markup and styles', () => {
     expect(at('class="city-swim"')).toBeLessThan(at('class="mod'));
     expect(domeScene(s, { tier, skin: s.skins.equipped, preview: true })).not.toContain('city-swim');
     expect(cityGround('<i></i>', true)).not.toContain('city-swim');
-    expect(baseView(s, { tab: 'base' } as never)).toContain('<div class="city-swim" aria-hidden="true">');
+    // 2.0: the Dominion is the painted scene (ui/painted.ts), whose floor painting carries its own sea life; the
+    // swim layer above belongs to the older painted deck, kept for reference.
+    expect(baseView(s, { tab: 'base' } as never)).toContain('<div class="city citypd" data-keep="city">');
   });
 });
 

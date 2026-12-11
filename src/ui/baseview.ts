@@ -8,13 +8,13 @@ import * as E from '../core/economy';
 import { fmtCompact, fmtTime } from '../core/format';
 import * as P from '../core/progress';
 import { type GameState } from '../core/state';
-import { ACCENT, DISTRICTS, artThumb, buildingArt, buildingIcon, cityGround, domeScene, plotDistrict, roleIcon } from './dome';
+import { ACCENT, DISTRICTS, artThumb, buildingArt, buildingIcon, plotDistrict, roleIcon } from './dome';
 import { CLASS_COLOR, TROOP_ART } from './art';
-import { swimLayerHtml } from './domeswim';
-import { buildingThumb3D, canUse3D, tierOverview3D, type View3DOpts } from './dome3d';
+import type { View3DOpts } from './dome3d';
+import { buildingPicture, paintedMini } from './painted';
 
 /** A building's picture: the 3D model at its level when the 3D view runs, else the painted sprite. */
-const bArt = (b: BuildingId, lv = 1): string | null => buildingThumb3D(b, lv) ?? buildingArt(b);
+const bArt = (b: BuildingId, _lv = 1): string | null => buildingPicture(b) ?? buildingArt(b);
 import { costHtml, esc, sprite } from './html';
 import { queueBox, tutClass } from './common';
 import type { UiState } from './types';
@@ -242,9 +242,9 @@ export function dominionOpts(s: GameState, ui: UiState): View3DOpts {
 
 export function baseView(s: GameState, ui: UiState, badges: Record<string, number> = {}): string {
   const o = dominionOpts(s, ui);
-  // The 3D Dominion (dome3d/) mounts its canvas into the empty .city3d after the render; without WebGL2 the painted view stays.
-  const city = canUse3D() ? '<div class="city city3d" data-keep="city"></div>'
-    : `<div class="city" data-keep="city">${cityGround(domeScene(s, { tier: o.tier, life: swimLayerHtml(), skin: o.skin, selectedPlot: o.selectedPlot, tutTarget: o.tutTarget, queueTargets: o.queueTargets, upgradable: o.upgradable }))}</div>`;
+  // The painted Dominion (painted.ts) mounts its scene into the empty .citypd after the render.
+  void o;
+  const city = '<div class="city citypd" data-keep="city"></div>';
   // A slim row on the empty dome glass, top-left: the two screens with neither a building in the city nor a place
   // on the dock (the Shop and the Depths are dock tabs; the Drydock and Archive open from their buildings).
   // Icon buttons with counters, the same as the Trench rail: Backpack, Raids and the Medbay's repairs.
@@ -265,14 +265,11 @@ export function previewModal(s: GameState): string {
   const pv = A.tierPreview(s);
   if (!pv.next) return `<h2>Sovereign Abyssal Metropolis</h2><p class="sub">You've reached the final dome tier. Customize it with Dome Skins.</p>`;
   const n = pv.next;
-  // The 3D view draws both domes from above; without it the painted miniatures stand in.
-  const shot = (t: typeof n) => tierOverview3D(s, { tier: t, skin: s.skins.equipped });
-  const nowImg = shot(pv.current), nextImg = nowImg ? shot(n) : null;
-  const scene = nextImg ? '' : cityGround(domeScene(s, { tier: n, skin: s.skins.equipped, preview: true }), true);
-  const cur = nowImg ? '' : cityGround(domeScene(s, { tier: pv.current, skin: s.skins.equipped, preview: true, markNew: false }), true);
-  const pic = (url: string | null, fallback: string, label: string) => url ? `<img class="pv-shot" src="${url}" alt="${esc(label)}" draggable="false">` : fallback;
+  // Both domes as painted stills (the same scene, small, without nameplates).
+  const cur = paintedMini(s, { tier: pv.current, skin: s.skins.equipped });
+  const scene = paintedMini(s, { tier: n, skin: s.skins.equipped });
   return `<h2>Next Dome Tier: ${esc(n.name)}</h2><p class="sub">${esc(n.description)}</p>
-    <div class="preview-grid"><div><div class="meta">NOW · Tier ${pv.current.tier}</div><div class="pv-crop">${pic(nowImg, cur, `Tier ${pv.current.tier} dome`)}</div></div><div><div class="meta" style="color:var(--glow)">AT MAGMA CORE LV ${n.minMagmaCore} · Tier ${n.tier}</div><div class="pv-crop">${pic(nextImg, scene, `Tier ${n.tier} dome`)}</div></div></div>
+    <div class="preview-grid"><div><div class="meta">NOW · Tier ${pv.current.tier}</div><div class="pv-crop">${cur}</div></div><div><div class="meta" style="color:var(--glow)">AT MAGMA CORE LV ${n.minMagmaCore} · Tier ${n.tier}</div><div class="pv-crop">${scene}</div></div></div>
     <div class="row-flex mt"><div class="grow"><div class="chips">${n.features.map((f) => `<span>${esc(f)}</span>`).join('')}</div>
       ${pv.newBuildings.length ? `<div class="pv-new">${pv.newBuildings.map((b) => `<span class="pv-b">${bArt(b) ? `<img class="pv-ico" src="${bArt(b)}" alt="" draggable="false">` : buildingIcon(b, 'pv-ico')}<b>${esc(BUILDINGS[b].name)}</b></span>`).join('')}</div>` : ''}
       <div class="meta mt">Unlocks ${pv.newPlots} plots${pv.newBuildings.length ? ', including the structures above' : ''}. ${pv.levelsToGo} Magma Core level${pv.levelsToGo === 1 ? '' : 's'} to go.</div></div>
