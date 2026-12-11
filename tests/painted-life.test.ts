@@ -14,9 +14,22 @@ describe('painted Dominion upgrade stages', () => {
   it('falls back to the stage below when a stage is not painted yet', () => {
     expect(paintedStage('magmacore', 25)).toBe(3);
     expect(paintedStage('magmacore', 12)).toBe(2);
-    expect(paintedStage('exchanger', 25)).toBe(1);
+    const saved = STAGE_ART.exchanger;
+    try {
+      STAGE_ART.exchanger = { 2: 0.75 };
+      expect(paintedStage('exchanger', 25)).toBe(2);
+      delete STAGE_ART.exchanger;
+      expect(paintedStage('exchanger', 25)).toBe(1);
+    } finally { STAGE_ART.exchanger = saved; }
     expect(buildingPicture('dome', 22)).toContain('dome-s3.webp');
     expect(buildingPicture('dome', 3)).toMatch(/painted\/dome\.webp/);
+  });
+
+  it('has both upgrade stages painted for every building', () => {
+    for (const b of Object.keys(BUILDINGS)) {
+      expect(STAGE_ART[b as BuildingId]?.[2], `${b} stage 2`).toBeTruthy();
+      expect(STAGE_ART[b as BuildingId]?.[3], `${b} stage 3`).toBeTruthy();
+    }
   });
 
   it('has every stage picture it names in the repository, with a pad inside the picture', async () => {
@@ -24,7 +37,7 @@ describe('painted Dominion upgrade stages', () => {
     for (const [b, stages] of Object.entries(STAGE_ART)) for (const [st, pad] of Object.entries(stages!)) {
       expect(existsSync(`public/sprites/buildings/painted/${b}-s${st}.webp`), `${b}-s${st}.webp`).toBe(true);
       expect(pad!, `${b} stage ${st}`).toBeGreaterThan(0.5);
-      expect(pad!, `${b} stage ${st}`).toBeLessThan(0.85);
+      expect(pad!, `${b} stage ${st}`).toBeLessThan(0.9);
     }
   });
 });

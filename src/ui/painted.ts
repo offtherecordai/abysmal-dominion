@@ -61,12 +61,34 @@ const FIT = { painted: { pad: 0.74, fill: 1 }, older: { pad: 0.76, fill: 0.92 } 
 
 /**
  * Upgrade stages with a painting so far, and where each picture's pad middle is (0 top – 1 bottom, measured when the
- * art was keyed). A building shows stage 2 from level 10 and stage 3 from level 20; a stage not painted yet falls back
- * to the stage below it. Art pack 02 has them for the Magma Core and the Trench Medbay (the redone samples).
+ * art was keyed: tooling key_all.py). A building shows stage 2 from level 10 and stage 3 from level 20; a stage not painted yet falls back
+ * to the stage below it. Art pack 02 (complete) has both stages for all 23 buildings. The values line the front edge of
+ * each stage's base up with the level 1 picture's, so a building stays put when it upgrades.
  */
 export const STAGE_ART: Partial<Record<BuildingId, Partial<Record<2 | 3, number>>>> = {
-  magmacore: { 2: 0.774, 3: 0.823 },
-  dome: { 2: 0.757, 3: 0.774 },
+  archive: { 2: 0.748, 3: 0.789 },
+  barracks: { 2: 0.714, 3: 0.743 },
+  bulkhead: { 2: 0.748, 3: 0.773 },
+  diverbay: { 2: 0.736, 3: 0.757 },
+  dome: { 2: 0.804, 3: 0.823 },
+  exchanger: { 2: 0.773, 3: 0.803 },
+  goliathbay: { 2: 0.777, 3: 0.789 },
+  hall: { 2: 0.75, 3: 0.789 },
+  hullbay: { 2: 0.718, 3: 0.739 },
+  kelpfarm: { 2: 0.734, 3: 0.77 },
+  magmacore: { 2: 0.826, 3: 0.853 },
+  messhall: { 2: 0.781, 3: 0.801 },
+  mirror: { 2: 0.779, 3: 0.797 },
+  quarry: { 2: 0.74, 3: 0.787 },
+  quarters: { 2: 0.765, 3: 0.788 },
+  relicbeacon: { 2: 0.774, 3: 0.782 },
+  sickbay: { 2: 0.733, 3: 0.777 },
+  smeltery: { 2: 0.726, 3: 0.749 },
+  spearbay: { 2: 0.767, 3: 0.769 },
+  subdock: { 2: 0.749, 3: 0.785 },
+  temple: { 2: 0.786, 3: 0.825 },
+  vault: { 2: 0.717, 3: 0.739 },
+  ventrig: { 2: 0.716, 3: 0.774 },
 };
 export const STAGE_LEVELS = { 2: 10, 3: 20 } as const;
 /** The upgrade stage (1–3) a level shows. */
@@ -116,8 +138,9 @@ function plotHtml(s: GameState, o: View3DOpts, plotId: string, mini: boolean): {
   }
   const act = mini ? 'disabled' : locked ? `data-act="lockedplot" data-v="${pl.tier}"` : `data-act="selplot" data-v="${plotId}"`;
   const cls = `pd-plot${sel ? ' sel' : ''}${tut ? ' pd-tut' : ''}${busy ? ' busy' : ''}${locked ? ' locked' : ''}${plotId === 'p_magmacore' ? ' core' : ''}`;
-  // the button is a square box of the slot's width, its bottom 26% below the pad's middle
-  const style = `left:${pct(x - w / 2, FLOOR.w)};top:${pct(y - w * 0.74, FLOOR.h)};width:${pct(w, FLOOR.w)};height:${pct(w, FLOOR.h)};z-index:${Math.round(y)};--ac:${ac}`;
+  // the button is a square box of the slot's width, its bottom 26% below the pad's middle. It sets no z-index of its
+  // own: its picture sorts with the other buildings and the crew by depth (--zy), its nameplate above them all.
+  const style = `left:${pct(x - w / 2, FLOOR.w)};top:${pct(y - w * 0.74, FLOOR.h)};width:${pct(w, FLOOR.w)};height:${pct(w, FLOOR.h)};--zy:${Math.round(y)};--ac:${ac}`;
   const label = `${name}${level ? `, level ${level}` : ''}${locked ? `, unlocks at Dome Tier ${pl.tier}` : ''}`;
   return { y, html: `<button class="${cls}" style="${style}" ${act} title="${esc(name)}${locked ? ` · unlocks at Dome Tier ${pl.tier}` : ''}" aria-label="${esc(label)}">${body}${plate}</button>` };
 }

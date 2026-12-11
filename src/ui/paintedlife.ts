@@ -5,7 +5,7 @@ import { sprite } from './html';
  * Life in the painted Dominion (art pack 02): crew walking about the deck between the buildings, and sea life swimming
  * past behind the dome glass.
  *
- *   public/sprites/dome/painted/life/crew-<role>.webp   5 frames in a row: idle, then 4 walking (all facing right)
+ *   public/sprites/dome/painted/life/crew-<role>.webp   9 frames in a row: idle, 4 walking right, 4 walking away (from behind)
  *   public/sprites/dome/painted/life/fish-<kind>.webp   3 swimming frames in a row (all facing right)
  *   public/sprites/dome/painted/glass-mask.webp          where the ocean shows through the glass (fish are clipped to it)
  *
@@ -19,15 +19,15 @@ export type CrewRole = 'engineer' | 'medic' | 'diver' | 'guard' | 'scientist' | 
 export type FishKind = 'school' | 'reef' | 'manta' | 'shark' | 'jelly' | 'whale';
 
 /** Frame size in each crew atlas (pixels); all are 128 tall. */
-const CREW_CELL: Record<CrewRole, number> = { engineer: 74, medic: 66, diver: 69, guard: 71, scientist: 69, worker: 78 };
+const CREW_CELL: Record<CrewRole, number> = { engineer: 70, medic: 70, diver: 70, guard: 70, scientist: 74, worker: 76 };
 /** Each fish atlas's frame [width, height], and how wide it is drawn on the painting. */
 const FISH: Record<FishKind, { cell: [number, number]; len: number; speed: number; fps: number; frames: number[] }> = {
-  school: { cell: [160, 70], len: 38, speed: 34, fps: 7, frames: [0, 1, 2, 1] },
+  school: { cell: [160, 69], len: 38, speed: 34, fps: 7, frames: [0, 1, 2, 1] },
   reef: { cell: [120, 68], len: 34, speed: 26, fps: 6, frames: [0, 1, 2, 1] },
   manta: { cell: [260, 104], len: 100, speed: 20, fps: 3, frames: [0, 1, 2, 1] },
   shark: { cell: [300, 112], len: 118, speed: 30, fps: 4, frames: [0, 1, 2, 1] },
   jelly: { cell: [150, 75], len: 44, speed: 7, fps: 2.5, frames: [0, 1, 2, 1] },
-  whale: { cell: [420, 155], len: 250, speed: 11, fps: 1.5, frames: [0, 1, 2, 1] },
+  whale: { cell: [420, 154], len: 250, speed: 11, fps: 1.5, frames: [0, 1, 2, 1] },
 };
 
 /** Which crew a building sends out. */
@@ -116,10 +116,11 @@ export class DeckGraph {
   }
 }
 
-interface Walker { el: HTMLElement; role: CrewRole; home: number; x: number; y: number; path: [number, number][]; wait: number; t: number; flip: boolean; z: number }
+interface Walker { el: HTMLElement; role: CrewRole; home: number; x: number; y: number; path: [number, number][]; wait: number; t: number; flip: boolean; away: boolean; z: number }
 interface Swimmer { el: HTMLElement; kind: FishKind; x: number; y: number; dir: 1 | -1; scale: number; wait: number; t: number; bob: number }
 
-const WALK_FRAMES = [1, 2, 4, 2];   // the idle frame is 0
+const WALK_RIGHT = [1, 2, 3, 4];    // mirrored for walking left; the idle frame is 0
+const WALK_AWAY = [5, 6, 7, 8];     // from behind, for walking up the screen
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -169,7 +170,7 @@ export class DomeLife {
       el.style.cssText = `width:${cw.toFixed(1)}px;height:${CREW_H}px;background-image:url("${sprite(`dome/painted/life/crew-${role}.webp`)}")`;
       this.crewLayer.appendChild(el);
       const [x, y] = this.graph.pts[at];
-      this.walkers.push({ el, role, home: at, x, y, path: [], wait: rnd(0.3, 3), t: Math.random() * 2, flip: Math.random() < 0.5, z: 0 });
+      this.walkers.push({ el, role, home: at, x, y, path: [], wait: rnd(0.3, 3), t: Math.random() * 2, flip: Math.random() < 0.5, away: false, z: 0 });
     }
     if (!this.fish.length) {
       const kinds: FishKind[] = ['school', 'school', 'reef', 'manta', 'shark', 'jelly', 'jelly', 'whale'];
@@ -228,6 +229,8 @@ export class DomeLife {
       const [tx, ty] = w.path[0];
       const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy), go = WALK * dt;
       if (Math.abs(dx) > 1) w.flip = dx < 0;
+      // heading up the screen more than sideways: seen from behind
+      if (d > 0.5) w.away = dy < 0 && -dy > Math.abs(dx) * 0.6;
       if (d <= go) { w.x = tx; w.y = ty; w.path.shift(); if (!w.path.length) w.wait = rnd(1.5, 5); }
       else { w.x += (dx / d) * go; w.y += (dy / d) * go; }
     }
@@ -244,10 +247,11 @@ export class DomeLife {
   private draw(all: boolean) {
     for (const w of this.walkers) {
       const walking = w.wait <= 0 && w.path.length > 0;
-      const frame = walking ? WALK_FRAMES[Math.floor(w.t * 7) % 4] : 0;
+      const frame = walking ? (w.away ? WALK_AWAY : WALK_RIGHT)[Math.floor(w.t * 7) % 4] : 0;
+      const flip = w.flip && !(walking && w.away);
       const cw = CREW_CELL[w.role] * CREW_H / 128;
-      w.el.style.transform = `translate3d(${(w.x - cw / 2).toFixed(1)}px,${(w.y - CREW_H).toFixed(1)}px,0)${w.flip ? ' scaleX(-1)' : ''}`;
-      w.el.style.backgroundPositionX = `${frame * 25}%`;
+      w.el.style.transform = `translate3d(${(w.x - cw / 2).toFixed(1)}px,${(w.y - CREW_H).toFixed(1)}px,0)${flip ? ' scaleX(-1)' : ''}`;
+      w.el.style.backgroundPositionX = `${frame * 12.5}%`;
       const z = Math.round(w.y);
       if (all || z !== w.z) { w.z = z; w.el.style.zIndex = String(z); }
     }
