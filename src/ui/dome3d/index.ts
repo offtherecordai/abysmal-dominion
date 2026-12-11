@@ -1,13 +1,13 @@
 import { BUILDINGS, type BuildingId } from '../../data/buildings';
 import { PLOTS, domePalette, type DomeTierDef } from '../../data/dome';
 import type { GameState } from '../../core/state';
-import { esc } from '../html';
+import { esc, sprite } from '../html';
 import { ACCENT, roleIcon } from '../dome';
 import { buildingModel, plotMarker, LOT_TOP } from './buildings';
 import { upload, uploadInstanced, type Mesh } from './gl';
 import { DECK_R, PLOT_LOT } from './layout';
 import { clamp, hex, type V3 } from './math';
-import { QUALITY, Renderer, type Env, type Obj, type Quality } from './renderer';
+import { QUALITY, Renderer, type Env, type Obj, type Quality, type SpriteObj } from './renderer';
 import * as W from './world';
 
 /**
@@ -29,7 +29,17 @@ export interface View3DOpts {
   upgradable?: Set<string>;
 }
 
-interface PlotView { key: string; obj: Obj | null; plate: HTMLButtonElement; top: number; label: string; scale: number }
+interface PlotView { key: string; obj: Obj | null; sprite: SpriteObj | null; plate: HTMLButtonElement; top: number; label: string; scale: number }
+
+/**
+ * Painted buildings (public/sprites/buildings/painted/, keyed from assets/painted/ by tools: see README): drawn as
+ * pictures standing on their lots in place of the code-built model. `w` is the picture's width as a share of the lot.
+ * Buildings without a painting keep their 3D model.
+ */
+export const PAINTED: Partial<Record<BuildingId, { w: number }>> = {
+  magmacore: { w: 0.95 }, exchanger: { w: 1.08 }, dome: { w: 1.08 }, barracks: { w: 1.12 }, quarry: { w: 1.12 }, ventrig: { w: 1.1 },
+};
+export const paintedUrl = (b: BuildingId) => sprite(`buildings/painted/${b}.webp`);
 
 const PREFS_KEY = 'ad.city3d.cam1';
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -156,11 +166,23 @@ class Dominion3D {
         plate.className = 'd3-plate';
         plate.dataset.plot = pl.id;
         this.plates.appendChild(plate);
-        pv = { key: '', obj: null, plate, top: 4, label: '', scale: 1 };
+        pv = { key: '', obj: null, sprite: null, plate, top: 4, label: '', scale: 1 };
         this.plots.set(pl.id, pv);
       }
-      if (pv.key !== key) {
-        if (pv.obj) { this.r.dropObj(pv.obj); this.r.objs = this.r.objs.filter((x) => x !== pv!.obj); }
+      const paint = show && PAINTED[b!] ? this.painted(b!) : null;
+      const fullKey = paint ? `${key}:p` : key;
+      if (pv.key !== fullKey) {
+        if (pv.obj) { this.r.dropObj(pv.obj); this.r.objs = this.r.objs.filter((x) => x !== pv!.obj); pv.obj = null; }
+        if (pv.sprite) { this.r.sprites = this.r.sprites.filter((x) => x !== pv!.sprite); pv.sprite = null; }
+      }
+      if (paint && pv.key !== fullKey) {
+        const w = lot.size * PAINTED[b!]!.w, aspect = paint.h / paint.w;
+        // the lot's centre sits about a quarter of the picture's width above its bottom edge (the middle of the pad)
+        const sp: SpriteObj = { id: pl.id, tex: paint.tex, at: [lot.x, pl.id === 'p_magmacore' ? 0 : LOT_TOP, lot.z], w, aspect, pivot: Math.min(0.45, (0.23 * paint.w) / paint.h), front: lot.size / 2, hi: [0, 0, 0, 0], visible: true };
+        this.r.sprites.push(sp);
+        pv.sprite = sp; pv.key = fullKey; pv.top = 0;
+      }
+      if (pv.key !== fullKey) {
         let solid: Mesh, glass: Mesh | null = null, sc = 1;
         if (show) {
           const md = buildingModel(b!, level, lot.size, ACCENT[b!] ?? '#7dd3fc', hashId(pl.id), busy);
@@ -199,13 +221,12 @@ class Dominion3D {
         pv.plate.setAttribute('aria-label', `${name}${level ? `, level ${level}` : ''}${locked ? `, unlocks at Dome Tier ${pl.tier}` : ''}`);
       }
       pv.plate.classList.toggle('sel', o.selectedPlot === pl.id);
-      if (pv.obj) {
-        const sel = o.selectedPlot === pl.id;
-        const c = hex(ac);
-        pv.obj.hi = sel ? [c[0], c[1], c[2], 0.35] : [0, 0, 0, 0];
-      }
+      const sel = o.selectedPlot === pl.id, c = hex(ac);
+      const hiv: [number, number, number, number] = sel ? [c[0], c[1], c[2], 0.35] : [0, 0, 0, 0];
+      if (pv.obj) pv.obj.hi = hiv;
+      if (pv.sprite) pv.sprite.hi = hiv;
     }
-    for (const [id, pv] of this.plots) if (!seen.has(id)) { pv.plate.remove(); if (pv.obj) this.r.dropObj(pv.obj); this.plots.delete(id); }
+    for (const [id, pv] of this.plots) if (!seen.has(id)) { pv.plate.remove(); if (pv.obj) this.r.dropObj(pv.obj); if (pv.sprite) this.r.sprites = this.r.sprites.filter((x) => x !== pv.sprite); this.plots.delete(id); }
     this.selected = o.selectedPlot ?? null;
     const sl = this.selected ? PLOT_LOT[this.selected] : null;
     this.r.ring = sl ? [sl.x, sl.z, sl.size * 0.5 + 0.6, 1] : [0, 0, 0, 0];
@@ -218,7 +239,7 @@ class Dominion3D {
   /** Light map: lamps, road strips, the crystal, and every built building's window spill and footprint shadow. */
   private bakeLight(s: GameState, o: View3DOpts) {
     const keyParts: string[] = [o.tier.tier + o.skin];
-    for (const [id, pv] of this.plots) keyParts.push(id + pv.key);
+    for (const [id, pv] of this.plots) keyParts.push(id + pv.key.replace(/:p$/, ''));
     const key = keyParts.join(',');
     if (key === this.lightKey) return;
     this.lightKey = key;
@@ -236,6 +257,42 @@ class Dominion3D {
     }
     const n = 512, size = (DECK_R + 18) * 2, x0 = -size / 2;
     this.r.setLightMap(W.bakeLightMap(n, x0, size, lights, occ), n, x0, x0, size);
+  }
+
+  // ------------------------------------------------------------ painted buildings
+
+  private paints = new Map<BuildingId, { tex: WebGLTexture; w: number; h: number } | 'loading' | 'failed'>();
+
+  /** The painted picture of a building, loading it the first time (null until it has arrived). */
+  private painted(b: BuildingId): { tex: WebGLTexture; w: number; h: number } | null {
+    const hit = this.paints.get(b);
+    if (hit && typeof hit === 'object') return hit;
+    if (hit) return null;
+    this.paints.set(b, 'loading');
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      const gl = this.r.gl, tex = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.paints.set(b, { tex, w: img.naturalWidth, h: img.naturalHeight });
+      if (this.live) this.update(this.live.s, this.live.o);
+    };
+    img.onerror = () => { this.paints.set(b, 'failed'); };
+    img.src = paintedUrl(b);
+    return null;
+  }
+
+  /** Screen rectangle of a painted building [left, top, right, bottom] in CSS px, or null when off screen. */
+  private spriteRect(sp: SpriteObj): [number, number, number, number] | null {
+    const v = this.r.cam.view(), right: V3 = [v[0], v[4], v[8]], up: V3 = [v[1], v[5], v[9]], h = sp.w * sp.aspect;
+    const at = (u: number, vv: number): V3 => [sp.at[0] + right[0] * u * sp.w + up[0] * vv * h, sp.at[1] + right[1] * u * sp.w + up[1] * vv * h, sp.at[2] + right[2] * u * sp.w + up[2] * vv * h];
+    const a = this.r.toScreen(at(-0.5, -sp.pivot)), b = this.r.toScreen(at(0.5, 1 - sp.pivot));
+    return a && b ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])] : null;
   }
 
   // ------------------------------------------------------------ attach / loop
@@ -293,7 +350,8 @@ class Dominion3D {
     const scale = clamp(1.05 - k * 0.5, 0.6, 1.05);
     for (const [id, pv] of this.plots) {
       const lot = PLOT_LOT[id];
-      const p = this.r.toScreen([lot.x, pv.top + 0.6, lot.z]);
+      let p = this.r.toScreen([lot.x, pv.top + 0.6, lot.z]);
+      if (pv.sprite) { const rc = this.spriteRect(pv.sprite); p = rc ? [(rc[0] + rc[2]) / 2, rc[1] + (rc[3] - rc[1]) * 0.12] : null; }
       if (!p || p[0] < -80 || p[1] < -40 || p[0] > this.host.clientWidth + 80 || p[1] > this.host.clientHeight + 40) { pv.plate.style.visibility = 'hidden'; continue; }
       pv.plate.style.visibility = '';
       pv.plate.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
@@ -305,6 +363,17 @@ class Dominion3D {
   pick(px: number, py: number): string | null {
     const { o, d } = this.r.ray(px, py);
     let best: string | null = null, bt = Infinity;
+    // painted buildings: the nearest whose picture is under the point (its opaque middle, not the transparent corners)
+    let near = Infinity;
+    for (const [id, pv] of this.plots) {
+      if (!pv.sprite) continue;
+      const rc = this.spriteRect(pv.sprite); if (!rc) continue;
+      const iw = (rc[2] - rc[0]) * 0.12, ih = (rc[3] - rc[1]) * 0.08;
+      if (px < rc[0] + iw || px > rc[2] - iw || py < rc[1] + ih || py > rc[3] - ih) continue;
+      const e = this.r.cam.eye(), d = (pv.sprite.at[0] - e[0]) ** 2 + (pv.sprite.at[2] - e[2]) ** 2;
+      if (d < near) { near = d; best = id; }
+    }
+    if (best) return best;
     for (const [id, pv] of this.plots) {
       if (!pv.obj) continue;
       const m = pv.obj.mesh, lot = PLOT_LOT[id], y0 = id === 'p_magmacore' ? 0 : LOT_TOP, k = pv.scale;
@@ -565,6 +634,7 @@ export function focusDominion3D(plotId: string, smooth: boolean, cover = 0) { in
 export const dominion3DDragged = () => !!inst?.dragged;
 /** Picture of a building at a level, drawn by the 3D view (null without it). */
 export function buildingThumb3D(b: BuildingId, level: number): string | null {
+  if (PAINTED[b]) return paintedUrl(b);
   if (!canUse3D()) return null;
   try { if (!inst) inst = new Dominion3D(); return inst.thumb(b, level); } catch { return null; }
 }

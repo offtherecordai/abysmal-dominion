@@ -31,13 +31,29 @@ export interface Env {
   waterTop: V3; waterMid: V3; waterDeep: V3; exposure: number; lmStrength: number; glassAlpha: number;
 }
 
+/** A painted building: a picture standing on its lot, facing the camera. */
+export interface SpriteObj {
+  id: string;
+  tex: WebGLTexture;
+  /** Lot centre on the deck. */
+  at: V3;
+  /** Width in world units; height follows the picture's aspect. */
+  w: number; aspect: number;
+  /** Fraction of the picture's height that hangs below the anchor (the front of its pad). */
+  pivot: number;
+  /** Distance from the anchor to the lot's front edge (the sprite takes its depth from there). */
+  front: number;
+  hi: [number, number, number, number];
+  visible: boolean;
+}
+
 export interface Particles { vao: WebGLVertexArrayObject; buf: WebGLBuffer; count: number }
 
 export class Camera {
   tx = 0; tz = 8; dist = 120; yaw = 0; fov = 30 * Math.PI / 180; aspect = 1;
   minDist = 38; maxDist = 330;
-  /** Pitch eases from 52° close in to 64° far out: low enough near a building to see its walls, steep enough over the whole dome. */
-  get pitch() { const t = Math.min(1, Math.max(0, (this.dist - this.minDist) / (this.maxDist - this.minDist))); return (52 + 12 * t) * Math.PI / 180; }
+  /** Pitch eases from 40° close in (the angle the painted buildings are drawn at) to 56° far out, over the whole dome. */
+  get pitch() { const t = Math.min(1, Math.max(0, (this.dist - this.minDist) / (this.maxDist - this.minDist))); return (40 + 16 * t) * Math.PI / 180; }
   eye(): V3 {
     const p = this.pitch, c = Math.cos(p);
     return [this.tx + Math.sin(this.yaw) * c * this.dist, Math.sin(p) * this.dist, this.tz + Math.cos(this.yaw) * c * this.dist];
@@ -64,6 +80,7 @@ export class Renderer {
   shells: Obj[] = [];
   swim: Instanced[] = [];
   walkers: Instanced | null = null;
+  sprites: SpriteObj[] = [];
   parts: Particles | null = null;
   lightMap: WebGLTexture | null = null;
   lmRect: [number, number, number] = [-130, -130, 1 / 260];
@@ -102,6 +119,7 @@ export class Renderer {
       down: program(gl, S.QUAD_VS, S.DOWN_FS, 'down'),
       up: program(gl, S.QUAD_VS, S.UP_FS, 'up'),
       final: program(gl, S.QUAD_VS, S.FINAL_FS, 'final'),
+      sprite: program(gl, S.SPRITE_VS, S.SPRITE_FS, 'sprite'),
     };
     this.emptyVao = gl.createVertexArray()!;
     this.blackTex = gl.createTexture()!;
@@ -247,6 +265,26 @@ export class Renderer {
       const sw = this.P.swim; this.common(sw, t);
       gl.disable(gl.CULL_FACE);
       for (const m of this.swim) { gl.bindVertexArray(m.vao); gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0, m.instances); }
+    }
+    // painted buildings, far to near (flat depth from each lot's front edge)
+    if (this.sprites.length) {
+      const sp = this.P.sprite; this.common(sp, t);
+      const v = cam.view();
+      gl.uniform3f(sp.u.uRight, v[0], v[4], v[8]); gl.uniform3f(sp.u.uUp, v[1], v[5], v[9]);
+      gl.uniform1f(sp.u.uExposure, this.env.exposure);
+      gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      const e = cam.eye();
+      const list = this.sprites.filter((o) => o.visible && inFrustum(pl, [o.at[0], o.at[1] + o.w * 0.3, o.at[2]], o.w)).sort((a, b) => ((b.at[0] - e[0]) ** 2 + (b.at[2] - e[2]) ** 2) - ((a.at[0] - e[0]) ** 2 + (a.at[2] - e[2]) ** 2));
+      gl.activeTexture(gl.TEXTURE2); gl.uniform1i(sp.u.uTex, 2);
+      gl.bindVertexArray(this.emptyVao);
+      for (const o of list) {
+        gl.bindTexture(gl.TEXTURE_2D, o.tex);
+        gl.uniform4f(sp.u.uA, o.at[0], o.at[1], o.at[2], o.w);
+        gl.uniform4f(sp.u.uB, o.w * o.aspect, o.pivot, o.front, 0);
+        gl.uniform4fv(sp.u.uHi, o.hi);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+      gl.disable(gl.BLEND);
     }
     // glass, far to near
     gl.depthMask(false); gl.disable(gl.CULL_FACE);

@@ -431,3 +431,44 @@ void main(){
   c += (h(gl_FragCoord.xy + fract(uTime)) - .5) / 255.;
   frag = vec4(c, 1.);
 }`;
+
+/**
+ * Painted building sprites: a camera-facing quad standing on its lot. Its depth is flat, taken from the lot's front
+ * edge, so it hides what is behind the lot and is hidden by what stands in front (the usual 2.5D rule).
+ * uA = anchor (lot centre on the deck) xyz, width; uB = sprite height, pivot (fraction of height below the anchor),
+ * depth point z offset (front edge), -.
+ */
+export const SPRITE_VS = `${HEAD}
+uniform mat4 uVP; uniform vec3 uRight, uUp; uniform vec4 uA, uB;
+out vec2 vUv; out vec3 vPos;
+void main(){
+  int k = gl_VertexID;
+  vec2 c = k == 0 ? vec2(0., 0.) : k == 1 ? vec2(1., 0.) : k == 2 ? vec2(1., 1.) : k == 3 ? vec2(0., 0.) : k == 4 ? vec2(1., 1.) : vec2(0., 1.);
+  vec3 p = uA.xyz + uRight * (c.x - .5) * uA.w + uUp * (c.y - uB.y) * uB.x;
+  vec4 clip = uVP * vec4(p, 1.);
+  vec4 ref = uVP * vec4(uA.x, uA.y + .6, uA.z + uB.z, 1.);
+  clip.z = ref.z / ref.w * clip.w;
+  vPos = p; vUv = vec2(c.x, 1. - c.y);
+  gl_Position = clip;
+}`;
+export const SPRITE_FS = `${HEAD}
+in vec2 vUv; in vec3 vPos;
+uniform sampler2D uTex; uniform vec3 uCam, uFog; uniform float uFogD, uExposure; uniform vec4 uHi;
+out vec4 frag;
+// The painting is already lit and graded: undo the final tone curve so it reaches the screen as it was painted.
+vec3 unAces(vec3 y){
+  y = clamp(y, 0., .985);
+  vec3 a = 2.43 * y - 2.51, b = .59 * y - .03, c = .14 * y;
+  vec3 x = (-b - sqrt(max(b * b - 4. * a * c, 0.))) / (2. * a);
+  return max(x, 0.);
+}
+void main(){
+  vec4 t = texture(uTex, vUv);
+  if (t.a < .02) discard;
+  // display value (sRGB) -> what the tone curve outputs -> the scene value that produces it
+  vec3 lin = unAces(pow(t.rgb, vec3(2.2))) / max(uExposure, .01);
+  lin += uHi.rgb * uHi.a * .35;
+  float fog = clamp(1. - exp(-length(vPos - uCam) * uFogD), 0., .9) * .55;
+  lin = mix(lin, uFog, fog);
+  frag = vec4(lin * t.a, t.a);
+}`;
