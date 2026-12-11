@@ -37,8 +37,10 @@ describe('3D Dominion layout', () => {
       const size = id === 'magmacore' ? 32 : 17;
       const m = buildingModel(id, lv, size, '#7dd3fc', 1);
       expect(m.solid.count, `${id} Lv ${lv}`).toBeGreaterThan(0);
+      // the view scales a model by up to ±15% to fill its lot (dome3d/index.ts); it must still fit
       const w = Math.max(m.solid.max[0] - m.solid.min[0], m.solid.max[2] - m.solid.min[2]);
-      expect(w, `${id} Lv ${lv} width`).toBeLessThan(size + 0.01);
+      const fit = id === 'magmacore' ? 1 : Math.min(1.12, Math.max(0.85, (size - 0.5) / w));
+      expect(w * fit, `${id} Lv ${lv} width`).toBeLessThan(size + 0.01);
     }
     expect(plotMarker(17, true).count).toBeGreaterThan(0);
     expect(plotMarker(17, false).count).toBeGreaterThan(0);

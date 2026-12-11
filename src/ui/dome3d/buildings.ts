@@ -545,19 +545,19 @@ const R: Record<BuildingId, Recipe> = {
     const b = k.b, band = k.band, y = k.base(s - 1.5, s - 1.5);
     k.module(-1.5, y, -1.6, 12, 3.6 + band * 0.3, 8.5, 'arch', { win: 6 });
     // slipway pool in front
-    k.m(C.dark); b.box(1.2, y - 0.2, 5.6, 11, 0.2, 4.2);
-    k.b.set({ color: [0.1, 0.5, 0.6], emis: 0.12, rough: 0.05, metal: 0.6 }); b.box(1.2, y - 0.05, 5.6, 10.4, 0.02, 3.6);
+    k.m(C.dark); b.box(1.2, y - 0.2, 5.0, 11, 0.2, 4.2);
+    k.b.set({ color: [0.1, 0.5, 0.6], emis: 0.12, rough: 0.05, metal: 0.6 }); b.box(1.2, y - 0.05, 5.0, 10.4, 0.02, 3.6);
     // submarine
-    b.push().translate(1.5, y + 0.3, 5.6);
+    b.push().translate(1.5, y + 0.3, 5.0);
     b.set({ color: [0.32, 0.36, 0.42], rough: 0.4, metal: 0.6 }); b.push().rotZ(-Math.PI / 2).scale(1, 1, 0.9).lathe(0, 0, [[0, -4], [0.6, -3.4], [0.9, -2], [0.95, 1.5], [0.6, 3.4], [0, 4]], 14).pop();
     b.set({ color: [0.36, 0.4, 0.46], rough: 0.4, metal: 0.6 }); b.cbox(0.6, 0.6, 0, 1.6, 1.1, 0.7, 0.2);
     b.set({ color: C.amber, emis: 0.6 }); b.box(0.6, 1.2, 0.36, 1, 0.2, 0.02);
     b.pop();
     // gantry crane over the slipway
     k.m([0.95, 0.7, 0.2], { rough: 0.5, metal: 0.5 });
-    for (const sx of [-4, 6]) { b.box(sx, y, 3.4, 0.35, 5.5, 0.35).box(sx, y, 7.8, 0.35, 5.5, 0.35); b.box(sx, y + 5.5, 5.6, 0.4, 0.4, 4.8); }
-    b.box(1, y + 5.9, 5.6, 10.4, 0.4, 0.5);
-    k.accent(0.6, ANIM.blink); b.sphere(6, y + 6.2, 3.4, 0.15, 6, 3);
+    for (const sx of [-4, 6]) { b.box(sx, y, 2.9, 0.35, 5.5, 0.35).box(sx, y, 7.2, 0.35, 5.5, 0.35); b.box(sx, y + 5.5, 5.0, 0.4, 0.4, 4.8); }
+    b.box(1, y + 5.9, 5.0, 10.4, 0.4, 0.5);
+    k.accent(0.6, ANIM.blink); b.sphere(6, y + 6.2, 2.9, 0.15, 6, 3);
     if (band >= 3) k.tower(-6.5, -5, y, 1.1, 2, 'dome');
     if (band >= 2) k.pennant(-7.6, 3.6, y, 5);
   },
