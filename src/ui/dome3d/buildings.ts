@@ -31,7 +31,7 @@ class Kit {
   /** Plain material; plated surfaces (no emission, no other animation) get panel seams. */
   m(color: V3, o: Partial<Mat> = {}): this { this.b.set({ color, rough: 0.45, metal: 0.35, anim: ANIM.panel, ...o }); return this; }
   hull() { return this.m(C.hull, { rough: 0.42, metal: 0.3 }); }
-  trimM() { return this.m(this.band >= 4 ? C.brass : C.trim, { rough: 0.32, metal: 0.85 }); }
+  trimM() { return this.m(this.band >= 3 ? C.brass : C.trim, { rough: 0.32, metal: 0.85 }); }
   glow(e = 0.55) { this.b.set({ color: C.amber, emis: e, rough: 0.3, anim: ANIM.flicker }); return this; }
   teal(e = 0.32) { this.b.set({ color: C.teal, emis: e, rough: 0.3, anim: ANIM.strip }); return this; }
   accent(e = 0.4, anim: number = ANIM.none) { this.b.set({ color: this.L.accent, emis: e, rough: 0.3, anim }); return this; }
@@ -656,6 +656,26 @@ const R: Record<BuildingId, Recipe> = {
   },
 };
 
+/**
+ * What every building gains with rank, on top of its own growth: an accent-lit skirt from Lv 5, pennants in its
+ * accent colour and brass trim from Lv 10, and from Lv 20 a crowned spire with a beacon on its highest roof.
+ */
+function prestige(k: Kit, bb: { min: V3; max: V3 }, s: number) {
+  const b = k.b, band = k.band, G = 1.22;
+  // bounds are in scaled space; parts are placed in the recipe's space
+  const top = bb.max[1] / G, half = s / 2 - 1.4;
+  if (band >= 2) { k.accent(0.3, ANIM.strip); b.prism(MeshBuilder.rrect(s - 2.6, s - 2.6, 1.2, 3), 0.02, 0.08, { top: false }); }
+  if (band >= 3) { k.pennant(-half + 0.2, half - 0.2, 0, 3.4); k.pennant(half - 0.2, half - 0.2, 0, 3.4, Math.PI); }
+  if (band >= 4) {
+    // the spire stands on the highest part of the roof, near the middle
+    const cx = (bb.min[0] + bb.max[0]) / 2 / G, cz = (bb.min[2] + bb.max[2]) / 2 / G;
+    k.m(C.brass, { metal: 0.95, rough: 0.2 }); b.cyl(cx, cz, top - 0.2, top + 0.4, 0.55, 0.45, 10);
+    b.cyl(cx, cz, top + 0.4, top + 3.2, 0.16, 0.03, 8);
+    k.accent(0.9, ANIM.beacon); b.sphere(cx, top + 2.2, cz, 0.24, 8, 4);
+    k.m(C.brass, { metal: 0.95, rough: 0.2 }); b.ring(cx, top + 1.2, cz, 0.45, 0.6, 16);
+  }
+}
+
 /** Model for a building at a level on a lot of `size`. Returns solid and glass geometry. */
 export function buildingModel(id: BuildingId, level: number, size: number, accentHex: string, seed: number, building = false): { solid: MeshData; glass: MeshData | null } {
   const b = new MeshBuilder(), g = new MeshBuilder();
@@ -666,7 +686,7 @@ export function buildingModel(id: BuildingId, level: number, size: number, accen
   const G = id === 'magmacore' ? 1 : 1.22;
   b.push().scale(G); g.push().scale(G);
   if (band === 0 && id !== 'magmacore') k.scaffold(size / G - 4, size / G - 4, building ? 4 : 2.5);
-  else R[id](k, size / G);
+  else { R[id](k, size / G); if (id !== 'magmacore') prestige(k, b.bounds(), size / G); }
   b.pop(); g.pop();
   return { solid: b.build(), glass: g.vertexCount ? g.build() : null };
 }

@@ -513,7 +513,7 @@ class Dominion3D {
     const ext = Math.max(solid.max[0] - solid.min[0], solid.max[2] - solid.min[2], solid.max[1] - solid.min[1]);
     const url = this.still(160, 160, () => {
       r.objs = [obj]; r.shells = []; r.swim = []; r.walkers = null; r.parts = null; r.ring = [0, 0, 0, 0]; r.ring2 = [0, 0, 0, 0];
-      const cam = r.cam; cam.fov = 30 * Math.PI / 180; cam.tx = 0; cam.tz = 0.5; cam.minDist = 10; cam.maxDist = 400; cam.dist = ext * 2.1;
+      const cam = r.cam; cam.fov = 30 * Math.PI / 180; cam.tx = 0; cam.tz = -Math.max(0, solid.max[1] - 6) * 0.35; cam.minDist = 10; cam.maxDist = 400; cam.dist = ext * 2.25;
     }, () => { Object.assign(r, kept); r.dropObj(obj); });
     this.thumbs.set(key, url);
     return url;

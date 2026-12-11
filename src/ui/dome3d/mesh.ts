@@ -257,6 +257,13 @@ export class MeshBuilder {
     return this;
   }
 
+  /** Bounds of what has been added so far, in builder space. */
+  bounds(): { min: V3; max: V3 } {
+    const min: V3 = [Infinity, Infinity, Infinity], max: V3 = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < this.pos.length; i += 3) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], this.pos[i + k]); max[k] = Math.max(max[k], this.pos[i + k]); }
+    return { min, max };
+  }
+
   /** Build the GPU-ready interleaved data. */
   build(): MeshData {
     const n = this.vertexCount, buf = new ArrayBuffer(n * STRIDE), f = new Float32Array(buf), i8 = new Int8Array(buf), u8 = new Uint8Array(buf);
