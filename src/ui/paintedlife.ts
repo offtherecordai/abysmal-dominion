@@ -22,12 +22,12 @@ export type FishKind = 'school' | 'reef' | 'manta' | 'shark' | 'jelly' | 'whale'
 const CREW_CELL: Record<CrewRole, number> = { engineer: 74, medic: 66, diver: 69, guard: 71, scientist: 69, worker: 78 };
 /** Each fish atlas's frame [width, height], and how wide it is drawn on the painting. */
 const FISH: Record<FishKind, { cell: [number, number]; len: number; speed: number; fps: number; frames: number[] }> = {
-  school: { cell: [160, 69], len: 38, speed: 34, fps: 7, frames: [0, 1, 2, 1] },
+  school: { cell: [160, 70], len: 38, speed: 34, fps: 7, frames: [0, 1, 2, 1] },
   reef: { cell: [120, 68], len: 34, speed: 26, fps: 6, frames: [0, 1, 2, 1] },
-  manta: { cell: [260, 103], len: 100, speed: 20, fps: 3, frames: [0, 1] },
+  manta: { cell: [260, 104], len: 100, speed: 20, fps: 3, frames: [0, 1, 2, 1] },
   shark: { cell: [300, 112], len: 118, speed: 30, fps: 4, frames: [0, 1, 2, 1] },
-  jelly: { cell: [150, 74], len: 44, speed: 7, fps: 2.5, frames: [0, 1, 2, 1] },
-  whale: { cell: [420, 154], len: 250, speed: 11, fps: 1.5, frames: [0, 1, 2, 1] },
+  jelly: { cell: [150, 75], len: 44, speed: 7, fps: 2.5, frames: [0, 1, 2, 1] },
+  whale: { cell: [420, 155], len: 250, speed: 11, fps: 1.5, frames: [0, 1, 2, 1] },
 };
 
 /** Which crew a building sends out. */
@@ -47,6 +47,13 @@ const CREW_H = 44;            // a crew member's height on the painting
 const WALK = 22;              // walking speed, painting px a second
 const STEP = 36;              // walk grid spacing
 const DECK = { cx: 600, cy: 720, rx: 560, ry: 432 };   // the open deck, a rounded square (superellipse) on the painting
+
+/**
+ * Where crew wait at a building: beside the front corners of its base, left and right, so they never stand on the
+ * nameplate (which hangs just in front of the pad's middle).
+ */
+export const doorsteps = (p: Pick<LifePlot, 'x' | 'y' | 'w'>): [number, number][] =>
+  [[p.x - p.w * 0.4, p.y + p.w * 0.2], [p.x + p.w * 0.4, p.y + p.w * 0.2]];
 
 /** On the open deck: inside the dome's floor and off every pad. Exported for the layout test. */
 export function walkable(x: number, y: number, plots: readonly LifePlot[]): boolean {
@@ -144,8 +151,8 @@ export class DomeLife {
     this.key = key;
     this.graph = new DeckGraph(plots);
     const built = plots.filter((p) => p.built && p.b);
-    // each building's doorstep: the deck point just in front of its pad
-    this.stops = built.map((p) => this.graph!.nearest(p.x, p.y + p.w * 0.3)).filter((i) => i >= 0);
+    // each building's two doorsteps, beside the front corners of its base
+    this.stops = built.flatMap((p) => doorsteps(p).map(([x, y]) => this.graph!.nearest(x, y))).filter((i) => i >= 0);
     const want = Math.min(10, 2 + Math.floor(built.length / 3));
     const homes = built.filter((p) => p.id !== 'p_magmacore').sort(() => Math.random() - 0.5);
     while (this.walkers.length > want) this.walkers.pop()!.el.remove();
@@ -153,7 +160,8 @@ export class DomeLife {
     for (let i = this.walkers.length; i < want && homes.length; i++) {
       const home = homes[i % homes.length];
       const role = ROLE_OF[home.b!] ?? 'worker';
-      const at = this.graph.nearest(home.x, home.y + home.w * 0.3);
+      const d = doorsteps(home)[i % 2];
+      const at = this.graph.nearest(d[0], d[1]);
       if (at < 0) continue;
       const el = document.createElement('i');
       el.className = 'pd-crew';

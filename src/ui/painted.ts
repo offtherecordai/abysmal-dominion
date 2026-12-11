@@ -62,11 +62,11 @@ const FIT = { painted: { pad: 0.74, fill: 1 }, older: { pad: 0.76, fill: 0.92 } 
 /**
  * Upgrade stages with a painting so far, and where each picture's pad middle is (0 top – 1 bottom, measured when the
  * art was keyed). A building shows stage 2 from level 10 and stage 3 from level 20; a stage not painted yet falls back
- * to the stage below it. Art pack 02 part 1 has samples for the Magma Core and the Trench Medbay.
+ * to the stage below it. Art pack 02 has them for the Magma Core and the Trench Medbay (the redone samples).
  */
 export const STAGE_ART: Partial<Record<BuildingId, Partial<Record<2 | 3, number>>>> = {
-  magmacore: { 2: 0.635, 3: 0.69 },
-  dome: { 2: 0.64, 3: 0.695 },
+  magmacore: { 2: 0.774, 3: 0.823 },
+  dome: { 2: 0.757, 3: 0.774 },
 };
 export const STAGE_LEVELS = { 2: 10, 3: 20 } as const;
 /** The upgrade stage (1–3) a level shows. */

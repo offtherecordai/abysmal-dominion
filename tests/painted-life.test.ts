@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PLOTS } from '../src/data/dome';
 import { BUILDINGS, type BuildingId } from '../src/data/buildings';
 import { SLOTS, STAGE_ART, paintedStage, stageOf, buildingPicture } from '../src/ui/painted';
-import { DeckGraph, ROLE_OF, walkable, type LifePlot } from '../src/ui/paintedlife';
+import { DeckGraph, ROLE_OF, doorsteps, walkable, type LifePlot } from '../src/ui/paintedlife';
 
 const allPlots = (): LifePlot[] => PLOTS.map((p) => ({ id: p.id, x: SLOTS[p.id][0], y: SLOTS[p.id][1], w: SLOTS[p.id][2], b: (p.fixed ?? null) as BuildingId | null, built: true }));
 
@@ -42,21 +42,21 @@ describe('painted Dominion crew walks', () => {
   it('can walk from every doorstep to every other on a full dome', () => {
     const plots = allPlots(), g = new DeckGraph(plots);
     expect(g.pts.length).toBeGreaterThan(150);
-    const steps = plots.map((p) => g.nearest(p.x, p.y + p.w * 0.3));
-    for (const [i, s] of steps.entries()) expect(s, plots[i].id).toBeGreaterThanOrEqual(0);
+    const steps = plots.flatMap((p) => doorsteps(p).map(([x, y]) => g.nearest(x, y)));
+    for (const [i, s] of steps.entries()) expect(s, `doorstep ${i}`).toBeGreaterThanOrEqual(0);
     const from = steps[0];
     for (const [i, to] of steps.entries()) {
       const path = g.path(from, to);
-      expect(path.length, `to ${plots[i].id}`).toBeGreaterThan(0);
-      for (let k = 1; k < path.length; k++) expect(g.clear(path[k - 1], path[k]), `${plots[i].id} leg ${k}`).toBe(true);
+      expect(path.length, `to doorstep ${i}`).toBeGreaterThan(0);
+      for (let k = 1; k < path.length; k++) expect(g.clear(path[k - 1], path[k]), `doorstep ${i} leg ${k}`).toBe(true);
     }
   });
 
   it('puts each doorstep close to its building', () => {
     const plots = allPlots(), g = new DeckGraph(plots);
-    for (const p of plots) {
-      const [x, y] = g.pts[g.nearest(p.x, p.y + p.w * 0.3)];
-      expect(Math.hypot(x - p.x, y - (p.y + p.w * 0.3)), p.id).toBeLessThan(90);
+    for (const p of plots) for (const [dx, dy] of doorsteps(p)) {
+      const [x, y] = g.pts[g.nearest(dx, dy)];
+      expect(Math.hypot(x - dx, y - dy), p.id).toBeLessThan(90);
     }
   });
 });
