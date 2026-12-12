@@ -207,7 +207,6 @@ function buildingSheet(s: GameState, ui: UiState): string {
     const canUp = next <= d.maxLevel;
     const busy = s.queues.build.find((q) => q.target === pl.id);
     const scr = BUILDING_SCREEN[b];
-    const pv = b === 'magmacore' ? A.tierPreview(s) : null;
     const art = bArt(b, st.level), thumb = artThumb(pl.id);
     const dist = DISTRICTS[plotDistrict(pl.id)];
     head = `${art ? `<img class="bs-ico sprite" src="${art}" alt="" draggable="false">` : thumb ? `<span class="bs-ico art" style="${thumb}" aria-hidden="true"></span>` : ''}<div class="bs-title"><h3><span class="bs-role" style="--ac:${ACCENT[b]}">${roleIcon(b)}</span>${esc(d.name)}</h3><span class="meta"><b class="bs-lv">Lv ${st.level}</b> / ${d.maxLevel} · <span class="bs-dist" style="color:${dist.color}">${esc(dist.name.split(' ')[0])}</span>${busy ? ` · upgrading <b data-until="${busy.endAt}">${fmtTime((busy.endAt - s.now) / 1000)}</b>` : ''}</span></div>`;
@@ -223,7 +222,7 @@ function buildingSheet(s: GameState, ui: UiState): string {
       body = `${sta}<div class="up-card"><div class="up-cap">${st.level ? `UPGRADE · Lv ${st.level} → ${next}` : 'CONSTRUCT · Lv 1'}</div><div class="up-grid">${rows}</div>
         ${busy ? `<div class="bs-busy">${queueBox(s, busy, st.level ? `Upgrading to Lv ${busy.amount}` : 'Under construction')}</div>` : canUp ? `<div class="bs-cost">${costHtml(s, E.buildingCost(b, next))}</div>` : ''}
         <div class="up-acts">${upBtn}${boost}<button class="btn big ghost up-inspect" data-act="interior"><b>INSPECT</b><small>Interior</small></button></div></div>
-        <div class="bs-acts">${scr && st.level && !sta ? `<button class="btn sapphire" data-act="${scr.act}" data-v="${scr.v}">${scr.label}</button>` : ''}${pv?.next ? `<button class="btn ghost" data-act="preview" title="Next tier: ${esc(pv.next.name)} at Lv ${pv.next.minMagmaCore}">✦ Tier Preview</button>` : ''}</div>
+        ${scr && st.level && !sta ? `<div class="bs-acts"><button class="btn sapphire" data-act="${scr.act}" data-v="${scr.v}">${scr.label}</button></div>` : ''}
         ${canUp && !chk.ok && !busy ? `<div class="reason">${esc(chk.reason)}</div>` : ''}`;
     }
   }

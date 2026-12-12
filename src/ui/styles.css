@@ -5567,3 +5567,45 @@ html, body { background: var(--navy-0); }
 @keyframes pd-glow-a { from { opacity: .72; } to { opacity: 1; } }
 @keyframes pd-glow-b { from { opacity: .62; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pd-fx-glow { animation: none; opacity: .9; } }
+
+/* ---- Building sheet, compact: every building's panel fits above the chat bar on a phone, no scrolling ----
+   (stations as a short strip, the warmth meter on one line, a tight upgrade grid, cost, buttons and the
+   requirement line close together). Scoped to the building sheet so other cards keep their size. */
+.bsheet, .city-screen .bsheet:has(.up-grid, .st-grid) { max-height: calc(100% - 64px); }
+.bsheet .bs-head { padding: 7px 10px 4px 12px; gap: 9px; }
+.bsheet .bs-ico, .bsheet .bs-ico.sprite { width: 46px; height: 46px; }
+.bsheet .bs-title h3 { font-size: 17px; }
+.bsheet .bs-body { padding: 0 10px 8px; }
+.bsheet .sta-grid { gap: 5px; margin: 0 0 5px; }
+.bsheet .sta { flex-flow: row wrap; justify-content: center; align-items: center; gap: 0 5px; min-height: 0; padding: 5px 4px; border-radius: 10px; text-align: center; }
+.bsheet .sta i svg { width: 15px; height: 15px; }
+.bsheet .sta b, .bsheet .sta.go b { font-size: 16px; line-height: 1.1; }
+.bsheet .sta small { flex-basis: 100%; font-size: 9.5px; line-height: 1.15; }
+.bsheet .sta.unit { flex-direction: column; flex-wrap: nowrap; padding: 4px 3px 5px; }
+.bsheet .sta.unit img { width: 34px; height: 34px; }
+.bsheet .sta.unit small { flex-basis: auto; }
+.bsheet .sta.unit u { margin-top: 2px; padding: 3px 8px; }
+.bsheet .sta.meter { flex-wrap: nowrap; gap: 8px; padding: 4px 10px; }
+.bsheet .sta.meter .sta-ml { display: contents; }
+.bsheet .sta.meter small { flex: 0 0 auto; flex-basis: auto; white-space: nowrap; order: 0; }
+.bsheet .sta.meter .sta-bar { flex: 1 1 auto; order: 1; height: 8px; }
+.bsheet .sta.meter b { flex: 0 0 auto; order: 2; font-size: 14px; white-space: nowrap; }
+.bsheet .sta.meter b i { font-size: 11px; }
+.bsheet .up-card { padding: 6px 7px; border-radius: 12px; }
+.bsheet .up-cap { font-size: 11px; margin: 0 2px 5px; }
+.bsheet .up-grid { gap: 4px; margin: 0 0 5px; }
+.bsheet .up-row { padding: 3px 8px 4px; border-radius: 8px; row-gap: 1px; }
+.bsheet .up-l { font-size: 10.5px; gap: 5px; }
+.bsheet .up-l i svg { width: 14px; height: 14px; }
+.bsheet .up-cur { font-size: 16px; }
+.bsheet .up-next { font-size: 17px; }
+.bsheet .bs-cost { margin-bottom: 4px; }
+.bsheet .bs-cost .cost { gap: 4px; font-size: 13px; }
+.bsheet .up-acts { gap: 6px; margin: 4px 0 0; }
+.bsheet .up-acts .btn.big { min-height: 44px; padding: 4px; }
+.bsheet .up-acts .btn.big b { font-size: 15px; }
+.bsheet .up-acts .btn.big small { font-size: 11px; }
+.bsheet .bs-acts { margin-top: 5px; }
+.bsheet .bs-acts .btn { padding-top: 7px; padding-bottom: 7px; }
+.bsheet .reason { margin-top: 4px; font-size: 13px; line-height: 1.25; }
+.bsheet .bs-busy { margin-bottom: 4px; }

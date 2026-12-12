@@ -210,8 +210,12 @@ function fxPlots(s: GameState, o: View3DOpts): FxPlot[] {
 const CAM_KEY = 'ad.city.painted2';
 /** Default view: zoom as a multiple of the fitted zoom, centred on the Magma Core. */
 const START = { k: 1.75, cx: 600, cy: 470 };
-/** How far past a wall a drag can stretch the view (screen px), and how stiff the stretch feels. */
-const STRETCH = 64, STRETCH_GIVE = 0.5;
+/**
+ * Walls with a little give, and never an empty edge: the view rests EDGE screen px inside the painting's edges, and a
+ * drag can stretch it only into that hidden strip, so the bounce shows the painting's own edge and never the empty
+ * background. Where the painting just fills the screen (fully zoomed out) there is no strip, so no stretch.
+ */
+const EDGE = 26, STRETCH_GIVE = 0.5;
 
 class PaintedDominion {
   readonly host: HTMLDivElement;
@@ -276,17 +280,23 @@ class PaintedDominion {
     const [x, y] = this.bounded(this.cx, this.cy);
     this.cx = x; this.cy = y;
   }
-  /** The nearest view centre that keeps the view inside the dome's walls (the painting's edges). */
+  /** The hidden strip along each axis, in painting px: EDGE screen px, or less where the painting has little to spare. */
+  private inset(): [number, number] {
+    const w = this.host.clientWidth, h = this.host.clientHeight;
+    const spareX = FLOOR.w - w / this.z, spareY = FLOOR.h - h / this.z;
+    return [Math.max(0, Math.min(EDGE / this.z, spareX / 4)), Math.max(0, Math.min(EDGE / this.z, spareY / 4))];
+  }
+  /** The nearest resting view centre: inside the walls by the hidden strip. */
   private bounded(cx: number, cy: number): [number, number] {
     const w = this.host.clientWidth, h = this.host.clientHeight;
-    const hw = w / 2 / this.z, hh = h / 2 / this.z;
-    return [Math.min(FLOOR.w - hw, Math.max(hw, cx)), Math.min(FLOOR.h - hh, Math.max(hh, cy))];
+    const hw = w / 2 / this.z, hh = h / 2 / this.z, [ix, iy] = this.inset();
+    return [Math.min(FLOOR.w - hw - ix, Math.max(hw + ix, cx)), Math.min(FLOOR.h - hh - iy, Math.max(hh + iy, cy))];
   }
-  /** Past a wall the view follows the finger less and less, up to STRETCH screen px. */
+  /** Past a wall the view follows the finger less and less, and never further than the hidden strip. */
   private stretched(raw: [number, number]): [number, number] {
-    const b = this.bounded(raw[0], raw[1]), max = STRETCH / this.z;
-    const give = (d: number) => Math.sign(d) * max * (1 - 1 / (1 + (Math.abs(d) * STRETCH_GIVE) / max));
-    return [b[0] + give(raw[0] - b[0]), b[1] + give(raw[1] - b[1])];
+    const b = this.bounded(raw[0], raw[1]), [ix, iy] = this.inset();
+    const give = (d: number, max: number) => max <= 0 ? 0 : Math.sign(d) * max * (1 - 1 / (1 + (Math.abs(d) * STRETCH_GIVE) / max));
+    return [b[0] + give(raw[0] - b[0], ix), b[1] + give(raw[1] - b[1], iy)];
   }
   /** After a stretched drag, ease the view back inside the walls. */
   private settle() {
