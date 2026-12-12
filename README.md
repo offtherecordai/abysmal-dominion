@@ -350,3 +350,6 @@ URLs, and the points for a lawyer to review.
 - Balance numbers are first-pass. They need tuning against real retention and conversion data.
 - Offline builds simulate leaderboards locally. Rally allies, Covenant help and PvP opponents are simulated in both modes (`rivals()` in `core/social.ts`).
 - Native app wrappers (Capacitor, or a Unity/Godot port) and server push aren't built yet.
+
+### Living effects (painted view)
+`src/ui/paintedfx.ts` draws a light canvas + CSS layer over the painted dome: furnace smoke and steam from stacks, embers from lava, violet plasma arcs and orbiting sparks around the Magma Core crystal, window and lamp glow flicker, crystal glints, rising bubbles, marine snow, drifting caustics and a glass sheen. Emitter spots per sprite live in `src/ui/paintedfx-spots.json`. Runs at 30 fps only while the view is on screen, caps particles at 900, and turns off for reduced-motion users. Purely visual — no gameplay data is touched.

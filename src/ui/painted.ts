@@ -5,6 +5,7 @@ import { esc, sprite } from './html';
 import { ACCENT, buildingArt, roleIcon } from './dome';
 import type { View3DOpts } from './dome3d';
 import { DomeLife, type LifePlot } from './paintedlife';
+import { PaintedFX, type FxPlot } from './paintedfx';
 
 /**
  * The painted Dominion (Abysmal Dominion 2.0): one painting of the empty dome as the floor, and every building drawn
@@ -176,6 +177,21 @@ function lifePlots(s: GameState, o: View3DOpts): LifePlot[] {
   return out;
 }
 
+/** Every standing painted building at this tier, for the effects layer: which picture, and where it is drawn. */
+function fxPlots(s: GameState, o: View3DOpts): FxPlot[] {
+  const out: FxPlot[] = [];
+  for (const pl of PLOTS) {
+    const slot = SLOTS[pl.id]; if (!slot || pl.tier > o.tier.tier) continue;
+    const st = s.plots[pl.id] ?? { building: null, level: 0 };
+    const b = (st.building ?? pl.fixed ?? null) as BuildingId | null;
+    const level = st.level ?? 0;
+    if (!b || level <= 0 || !PAINTED.has(b)) continue;
+    const stage = paintedStage(b, level);
+    out.push({ key: stage > 1 ? `${b}-s${stage}` : b, x: slot[0], y: slot[1], w: slot[2] / FIT.painted.fill, pad: stage > 1 ? STAGE_ART[b]![stage as 2 | 3]! : FIT.painted.pad });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ the live view
 
 const CAM_KEY = 'ad.city.painted1';
@@ -186,6 +202,7 @@ class PaintedDominion {
   /** The rebuilt part of the stage (floor, plots, light); the crew and fish layers sit beside it and persist. */
   private scene: HTMLDivElement;
   private life = new DomeLife();
+  private fx = new PaintedFX();
   private html = '';
   /** Zoom (stage px per painting px) and the painting point at the middle of the view. */
   private z = 0; private cx = FLOOR.w / 2; private cy = FLOOR.h * 0.52;
@@ -203,7 +220,8 @@ class PaintedDominion {
     this.scene = document.createElement('div');
     this.scene.className = 'pd-scene';
     // the sea goes first so the light rays fall over it; the crew sort among the buildings by depth
-    this.stage.append(this.life.seaLayer, this.scene, this.life.crewLayer);
+    this.stage.append(this.life.seaLayer, this.scene, this.life.crewLayer, this.fx.caustics, this.fx.canvas);
+    this.life.seaLayer.appendChild(this.fx.sheen);
     this.host.appendChild(this.stage);
     try { const v = JSON.parse(localStorage.getItem(CAM_KEY) ?? 'null'); if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) [this.cx, this.cy, this.z] = v; } catch { /* no storage */ }
     this.bind();
@@ -214,17 +232,21 @@ class PaintedDominion {
     const html = paintedSceneHtml(s, o);
     if (html !== this.html) { this.html = html; this.scene.innerHTML = html; }
     this.life.update(lifePlots(s, o));
+    this.fx.update(fxPlots(s, o));
   }
 
   attach(city: HTMLElement) {
     if (this.host.parentElement !== city) city.prepend(this.host);
     this.apply();
     this.life.attach(this.host);
+    this.fx.attach(this.host);
   }
 
   // ---------------------------------------------------------------- camera
 
   /** Smallest zoom: the painting just covers the view. */
+  /** Point the camera (painting coordinates; zoom as a multiple of the fitted zoom). For capture tooling. */
+  look(cx: number, cy: number, k: number) { this.anim = null; this.z = this.minZ() * k; this.cx = cx; this.cy = cy; this.apply(); }
   private minZ() { const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1; return Math.max(w / FLOOR.w, h / FLOOR.h); }
   private maxZ() { return Math.max(this.minZ() * 3.2, 1.4); }
   private clamp() {
@@ -353,3 +375,5 @@ export function mountPainted(city: HTMLElement, s: GameState, o: View3DOpts): bo
 export function focusPainted(plotId: string, smooth: boolean, cover = 0) { inst?.focusPlot(plotId, smooth, cover); }
 /** True just after the player dragged the city (so the tap that ended it is ignored). */
 export const paintedDragged = () => !!inst?.dragged;
+/** For capture tooling (trailers, QA): move the painted camera. */
+export const paintedLook = (cx: number, cy: number, k: number) => inst?.look(cx, cy, k);
