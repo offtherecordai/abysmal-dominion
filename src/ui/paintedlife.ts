@@ -1,6 +1,7 @@
 import type { BuildingId } from '../data/buildings';
 import { sprite } from './html';
 import { SeaSwimmers } from './paintedswim';
+import FOOT from './paintedfoot.json';
 
 /**
  * Life in the painted Dominion (art pack 02): crew walking about the deck between the buildings, and sea life swimming
@@ -42,29 +43,74 @@ export const ROLE_OF: Record<BuildingId, CrewRole> = {
   kelpfarm: 'worker', quarry: 'worker', ventrig: 'worker', smeltery: 'worker', vault: 'worker',
 };
 
-/** A plot as the walkers see it: where its pad is, how wide, and whether a building stands there. */
-export interface LifePlot { id: string; x: number; y: number; w: number; b: BuildingId | null; built: boolean }
+/**
+ * A plot as the walkers see it: where its pad is, how wide, whether a building stands there, and which painting
+ * (`art`, e.g. "magmacore-s2") so its real footprint can be kept clear.
+ */
+export interface LifePlot { id: string; x: number; y: number; w: number; b: BuildingId | null; built: boolean; art?: string }
 
 const CREW_H = 44;            // a crew member's height on the painting
-const WALK = 22;              // walking speed, painting px a second
-const STEP = 36;              // walk grid spacing
-const DECK = { cx: 600, cy: 720, rx: 560, ry: 432 };   // the open deck, a rounded square (superellipse) on the painting
+const WALK = 25;              // walking speed over the ground, painting px a second
+const STEP = 18;              // walk grid spacing
+/** The deck is seen at an angle: a step up or down the screen covers this much less of the painting than one across. */
+const DEPTH = 0.6;
+/** Ground covered by one full walk cycle (two steps), painting px: the feet stay planted as the walker moves. */
+const CYCLE = 30;
+/** How far walkers keep from a building's base: across (half a body width and a little) and in front / behind. */
+const BUF_X = 13, BUF_FRONT = 7, BUF_BACK = 5;
+/** Walkers steer apart inside this distance. */
+const PERSONAL = 20;
+
+/**
+ * The paved deck, traced from the floor painting (painting px, clockwise from the back left): inside the planters, the
+ * railing and the lamp posts at its rim. Lamp posts that stand on the paving are kept clear separately.
+ */
+export const DECK_EDGE: readonly [number, number][] = [
+  [175, 330], [1020, 330], [1080, 380], [1120, 440], [1150, 490], [1155, 590], [1095, 615], [1085, 690], [1135, 705],
+  [1150, 820], [1110, 865], [885, 1055], [770, 1088], [430, 1088], [330, 1055], [90, 865], [55, 825], [55, 705], [110, 690], [105, 615],
+  [48, 590], [48, 490], [80, 440], [115, 380],
+];
+const LAMPS: readonly [number, number][] = [[345, 1003], [880, 1010], [62, 795], [1137, 795], [30, 555], [1172, 555], [93, 345], [1075, 345]];
+function onDeck(x: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = DECK_EDGE.length - 1; i < DECK_EDGE.length; j = i++) {
+    const [xi, yi] = DECK_EDGE[i], [xj, yj] = DECK_EDGE[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  if (!inside) return false;
+  for (const [lx, ly] of LAMPS) if ((x - lx) ** 2 + ((y - ly) / 0.7) ** 2 < 20 * 20) return false;
+  return true;
+}
+/**
+ * Whether a point is on a building's base (plus the walkers' keep-clear margin). The base is measured from the
+ * painting (paintedfoot.json, tools/painted-footprints.py): for 24 slices across the picture, how far in front of the pad
+ * middle the base reaches; the back edge mirrors the front. A plot without a painting keeps its pad's oval.
+ */
+export function onBase(x: number, y: number, p: LifePlot): boolean {
+  const prof = p.built && p.art ? (FOOT as Record<string, number[]>)[p.art] : undefined;
+  if (!prof) { const ex = (x - p.x) / (p.w * 0.47), ey = (y - p.y) / (p.w * 0.27); return ex * ex + ey * ey < 1; }
+  const left = p.x - p.w / 2, n = prof.length;
+  if (x < left - BUF_X || x > left + p.w + BUF_X) return false;
+  // the deepest slice within a body's width of the point
+  const i0 = Math.max(0, Math.floor(((x - BUF_X - left) / p.w) * n)), i1 = Math.min(n - 1, Math.floor(((x + BUF_X - left) / p.w) * n));
+  let d = 0;
+  for (let i = i0; i <= i1; i++) d = Math.max(d, prof[i]);
+  if (d <= 0) return false;
+  d *= p.w;
+  return y < p.y + d + BUF_FRONT && y > p.y - d - BUF_BACK;
+}
 
 /**
  * Where crew wait at a building: beside the front corners of its base, left and right, so they never stand on the
  * nameplate (which hangs just in front of the pad's middle).
  */
 export const doorsteps = (p: Pick<LifePlot, 'x' | 'y' | 'w'>): [number, number][] =>
-  [[p.x - p.w * 0.4, p.y + p.w * 0.2], [p.x + p.w * 0.4, p.y + p.w * 0.2]];
+  [[p.x - p.w * 0.4, p.y + p.w * 0.22], [p.x + p.w * 0.4, p.y + p.w * 0.22]];
 
-/** On the open deck: inside the dome's floor and off every pad. Exported for the layout test. */
+/** On the paved deck and off every building's base and every open pad. Exported for the layout test. */
 export function walkable(x: number, y: number, plots: readonly LifePlot[]): boolean {
-  const dx = Math.abs(x - DECK.cx) / DECK.rx, dy = Math.abs(y - DECK.cy) / DECK.ry;
-  if (dx ** 3 + dy ** 3 > 1) return false;
-  for (const p of plots) {
-    const ex = (x - p.x) / (p.w * 0.47), ey = (y - p.y) / (p.w * 0.27);
-    if (ex * ex + ey * ey < 1) return false;
-  }
+  if (!onDeck(x, y)) return false;
+  for (const p of plots) if (Math.abs(x - p.x) < p.w * 0.5 + BUF_X + 2 && onBase(x, y, p)) return false;
   return true;
 }
 
@@ -74,8 +120,8 @@ export class DeckGraph {
   readonly nbr: number[][] = [];
   private index = new Map<string, number>();
   constructor(private plots: readonly LifePlot[]) {
-    for (let y = DECK.cy - DECK.ry; y <= DECK.cy + DECK.ry; y += STEP)
-      for (let x = DECK.cx - DECK.rx; x <= DECK.cx + DECK.rx; x += STEP)
+    for (let y = 300; y <= 1080; y += STEP)
+      for (let x = 30; x <= 1170; x += STEP)
         if (walkable(x, y, plots)) { this.index.set(`${x},${y}`, this.pts.length); this.pts.push([x, y]); }
     for (const [x, y] of this.pts) {
       const n: number[] = [];
@@ -86,6 +132,12 @@ export class DeckGraph {
       this.nbr.push(n);
     }
   }
+  /** The nearest walkable point that can be walked to in a straight line from a painting point (else the nearest). */
+  nearestClear(x: number, y: number): number {
+    const order = this.pts.map((p, i) => [(p[0] - x) ** 2 + (p[1] - y) ** 2, i] as const).filter(([, i]) => this.nbr[i].length).sort((a, b) => a[0] - b[0]);
+    for (const [, i] of order.slice(0, 12)) if (this.clear([x, y], this.pts[i])) return i;
+    return order[0]?.[1] ?? -1;
+  }
   /** The walkable point nearest a painting point. */
   nearest(x: number, y: number): number {
     let best = -1, bd = Infinity;
@@ -94,7 +146,7 @@ export class DeckGraph {
   }
   /** Whether a straight walk between two points stays on the deck. */
   clear(a: [number, number], b: [number, number]): boolean {
-    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8);
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5);
     for (let i = 1; i < n; i++) { const t = i / n; if (!walkable(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, this.plots)) return false; }
     return true;
   }
@@ -118,13 +170,61 @@ export class DeckGraph {
   }
 }
 
-interface Walker { el: HTMLElement; role: CrewRole; home: number; x: number; y: number; path: [number, number][]; wait: number; t: number; flip: boolean; away: boolean; z: number }
+interface Walker {
+  el: HTMLElement; sh: HTMLElement; role: CrewRole; home: number; x: number; y: number; path: [number, number][]; wait: number; t: number;
+  /** Current speed (painting px a second, over the ground) and heading (radians, on the ground: y foreshortened). */
+  v: number; dir: number;
+  /** The trip's destination (a walk-grid point), kept so a blocked walker can find the way to it again. */
+  dest: number;
+  /** Facing: left (mirrored), and seen from behind (walking up the screen). */
+  flip: boolean; away: boolean;
+  /** Walk-cycle phase, 0–1 per two steps, advanced by ground covered. */
+  phase: number;
+  /** For getting unstuck: where it was a moment ago. */
+  stuck: number; lx: number; ly: number; blocked: number;
+  z: number;
+}
 interface Swimmer { el: HTMLElement; kind: FishKind; x: number; y: number; dir: 1 | -1; scale: number; wait: number; t: number; bob: number }
 
-const WALK_RIGHT = [1, 2, 3, 4];    // mirrored for walking left; the idle frame is 0
-const WALK_AWAY = [5, 6, 7, 8];     // from behind, for walking up the screen
+/** The idle frame (front three-quarter, facing right), and the frame for standing seen from behind. */
+const IDLE = 0, IDLE_AWAY = 5;
+/** Walking right: four frames, one full cycle (mirrored for walking left). */
+const WALK_RIGHT = [1, 2, 3, 4];
+/**
+ * Walking away up the screen: frames 6, 7, 8, 7 as one cycle. The sheets do not draw them all turned the same way, so
+ * each role mirrors the ones turned to the left: after this every frame faces up and to the right (and the whole set
+ * is mirrored for walking up and to the left). Measured from the pictures (tools: walk frame check).
+ */
+const WALK_AWAY = [6, 7, 8, 7];
+const AWAY_MIRROR: Record<CrewRole, [boolean, boolean, boolean]> = {
+  engineer: [false, true, false], medic: [false, true, false], diver: [false, true, false], guard: [false, true, false],
+  scientist: [true, true, false], worker: [false, true, true],
+};
+const awayMirror = (role: CrewRole, f: number) => AWAY_MIRROR[role][f - 6];
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+/**
+ * Where a walker on its way is drawn and how: which frame, mirrored or not, and the body's step bounce, lean and
+ * squash. Pure, for the tests: `phase` is the walk cycle (0–1 per two steps), `k` how much of full speed it is at.
+ */
+export function walkPose(role: CrewRole, o: { phase: number; k: number; flip: boolean; away: boolean; walking: boolean; t: number }) {
+  if (!o.walking) {
+    // standing: a slow breath, nothing else
+    return { frame: o.away ? IDLE_AWAY : IDLE, mirror: o.flip && !o.away, bob: 0, lean: 0, sx: 1, sy: 1 + 0.01 * Math.sin(o.t * 2.1) };
+  }
+  const i = Math.floor(o.phase * 4) % 4;
+  const frame = (o.away ? WALK_AWAY : WALK_RIGHT)[i];
+  const mirror = o.away ? awayMirror(role, frame) !== o.flip : o.flip;
+  // Each step: the foot plants (low, a touch squashed), the body rises over it (stretched) and comes down on the next.
+  const step = (o.phase * 2) % 1, k = Math.min(1, o.k);
+  const bob = 2.4 * Math.sin(Math.PI * step) * k;
+  const c = Math.cos(2 * Math.PI * step);
+  const sy = 1 - 0.025 * c * k, sx = 1 + 0.02 * c * k;
+  // a sway from foot to foot (±3.5°), and a slight lean into the walk
+  const lean = (3.5 * Math.sin(2 * Math.PI * o.phase) + (o.away ? 0 : 2)) * k * (o.flip ? -1 : 1);
+  return { frame, mirror, bob, lean, sx, sy };
+}
 
 export class DomeLife {
   /** Crew layer (no stacking context of its own, so each walker sorts with the buildings by depth). */
@@ -132,6 +232,7 @@ export class DomeLife {
   /** Sea layer, clipped to the dome glass and drawn under the light rays. */
   readonly seaLayer: HTMLDivElement;
   private graph: DeckGraph | null = null;
+  private plots: LifePlot[] = [];
   private key = '';
   private stops: number[] = [];
   private walkers: Walker[] = [];
@@ -153,13 +254,13 @@ export class DomeLife {
     const key = plots.map((p) => `${p.id}:${p.built ? p.b : ''}`).join('|');
     if (key === this.key) return;
     this.key = key;
-    this.graph = new DeckGraph(plots);
+    this.graph = new DeckGraph(plots); this.plots = plots;
     const built = plots.filter((p) => p.built && p.b);
     // each building's two doorsteps, beside the front corners of its base
     this.stops = built.flatMap((p) => doorsteps(p).map(([x, y]) => this.graph!.nearest(x, y))).filter((i) => i >= 0);
     const want = Math.min(10, 2 + Math.floor(built.length / 3));
     const homes = built.filter((p) => p.id !== 'p_magmacore').sort(() => Math.random() - 0.5);
-    while (this.walkers.length > want) this.walkers.pop()!.el.remove();
+    while (this.walkers.length > want) { const w = this.walkers.pop()!; w.el.remove(); w.sh.remove(); }
     this.walkers.forEach((w) => { w.path = []; w.wait = rnd(0, 1.5); const s = this.graph!.pts[this.graph!.nearest(w.x, w.y)]; if (s) { w.x = s[0]; w.y = s[1]; } });
     for (let i = this.walkers.length; i < want && homes.length; i++) {
       const home = homes[i % homes.length];
@@ -171,9 +272,10 @@ export class DomeLife {
       el.className = 'pd-crew';
       const cw = CREW_CELL[role] * CREW_H / 128;
       el.style.cssText = `width:${cw.toFixed(1)}px;height:${CREW_H}px;background-image:url("${sprite(`dome/painted/life/crew-${role}.webp`)}")`;
-      this.crewLayer.appendChild(el);
+      const sh = document.createElement('i'); sh.className = 'pd-crew-sh';
+      this.crewLayer.append(sh, el);
       const [x, y] = this.graph.pts[at];
-      this.walkers.push({ el, role, home: at, x, y, path: [], wait: rnd(0.3, 3), t: Math.random() * 2, flip: Math.random() < 0.5, away: false, z: 0 });
+      this.walkers.push({ el, sh, role, home: at, x, y, path: [], wait: rnd(0.3, 3), t: Math.random() * 2, v: 0, dir: 0, dest: at, flip: Math.random() < 0.5, away: false, phase: Math.random(), stuck: 0, lx: x, ly: y, blocked: 0, z: 0 });
     }
     if (!this.fish.length) {
       const kinds: FishKind[] = ['school', 'school', 'reef', 'jelly', 'jelly'];
@@ -221,23 +323,7 @@ export class DomeLife {
 
   private step(dt: number) {
     const g = this.graph;
-    if (g) for (const w of this.walkers) {
-      w.t += dt;
-      if (w.wait > 0) { w.wait -= dt; continue; }
-      if (!w.path.length) {
-        // next trip: mostly to another building's doorstep, sometimes back home
-        const to = Math.random() < 0.3 ? w.home : this.stops[Math.floor(Math.random() * this.stops.length)] ?? w.home;
-        w.path = g.path(g.nearest(w.x, w.y), to).slice(1);
-        if (!w.path.length) { w.wait = rnd(1, 3); continue; }
-      }
-      const [tx, ty] = w.path[0];
-      const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy), go = WALK * dt;
-      if (Math.abs(dx) > 1) w.flip = dx < 0;
-      // heading up the screen more than sideways: seen from behind
-      if (d > 0.5) w.away = dy < 0 && -dy > Math.abs(dx) * 0.6;
-      if (d <= go) { w.x = tx; w.y = ty; w.path.shift(); if (!w.path.length) w.wait = rnd(1.5, 5); }
-      else { w.x += (dx / d) * go; w.y += (dy / d) * go; }
-    }
+    if (g) for (const w of this.walkers) this.walk(w, g, dt);
     for (const s of this.fish) {
       s.t += dt;
       if (s.wait > 0) { s.wait -= dt; continue; }
@@ -249,16 +335,111 @@ export class DomeLife {
     this.swim?.step(dt);
   }
 
+  /**
+   * One walker's frame: pick a trip, steer along it (turning smoothly, speeding up and slowing down), keep a little
+   * apart from the others, and never step off the walkable deck.
+   */
+  private walk(w: Walker, g: DeckGraph, dt: number) {
+    w.t += dt;
+    if (w.wait > 0) { w.wait -= dt; w.v = 0; return; }
+    if (!w.path.length) {
+      // next trip: mostly to another building's doorstep, sometimes back home
+      // the nearest of three doorsteps picked at random: short errands, so there are pauses rather than endless pacing
+      const pick = () => this.stops[Math.floor(Math.random() * this.stops.length)] ?? w.home;
+      const near = [pick(), pick(), pick()].sort((p, q) => { const [px, py] = g.pts[p], [qx, qy] = g.pts[q]; return Math.hypot(px - w.x, py - w.y) - Math.hypot(qx - w.x, qy - w.y); });
+      w.dest = Math.random() < 0.25 ? w.home : near[g.pts[near[0]] && Math.hypot(g.pts[near[0]][0] - w.x, g.pts[near[0]][1] - w.y) < 40 ? 1 : 0];
+      if (!this.plan(w, g)) { w.wait = rnd(2, 4); return; }
+    }
+    const [tx, ty] = w.path[0];
+    // ground space: a step up the screen is foreshortened
+    const gx = tx - w.x, gy = (ty - w.y) / DEPTH, dist = Math.hypot(gx, gy);
+    const last = w.path.length === 1;
+    if (dist < (last ? 1.5 : 5)) {
+      w.path.shift();
+      if (!w.path.length) { w.wait = rnd(2, 4); w.v = 0; return; }       // arrived: stand a while
+      if (Math.random() < 0.15) { w.wait = rnd(2, 4); w.v = 0; return; } // and now and then on the way
+      return;
+    }
+    // Wanted heading: toward the next point, nudged away from anyone too close (and to the right, to pass head-on).
+    let hx = gx / dist, hy = gy / dist;
+    for (const o of this.walkers) {
+      if (o === w) continue;
+      const ox = w.x - o.x, oy = (w.y - o.y) / DEPTH, od = Math.hypot(ox, oy);
+      if (od > PERSONAL || od < 0.01) continue;
+      const push = (1 - od / PERSONAL) * 1.4;
+      const rx = -hy, ry = hx; // to the walker's right
+      hx += (ox / od) * push + rx * push * 0.5; hy += (oy / od) * push + ry * push * 0.5;
+    }
+    const want = Math.atan2(hy, hx);
+    // turn toward it at most ~4 radians a second (a quick but visible turn)
+    let turn = want - w.dir; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const maxTurn = 4 * dt;
+    w.dir += Math.max(-maxTurn, Math.min(maxTurn, turn));
+    if (w.v < 1) w.dir = want; // from standing, set off the way it is going
+    // ease in from standing, ease out at the end of the trip, slow on sharp turns
+    const target = Math.min(WALK, last ? dist * 1.8 + 4 : WALK) * (Math.abs(turn) > 1.2 ? 0.55 : 1);
+    w.v += Math.max(-60 * dt, Math.min(45 * dt, target - w.v));
+    const go = Math.min(w.v * dt, dist);
+    let nx = w.x + Math.cos(w.dir) * go, ny = w.y + Math.sin(w.dir) * go * DEPTH;
+    // A step off the walkable deck is not taken: try headings either side of the way to the next point (a sidestep),
+    // and if every one is blocked, stop and find the way again. A walker boxed in for several frames running slips
+    // back toward the next point (only ever across the keep-clear margin, never onto a base).
+    if (!walkable(nx, ny, this.plots)) {
+      const base = Math.atan2(gy, gx);
+      let ok = false;
+      for (const off of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+        const a = base + off, cx = w.x + Math.cos(a) * go, cy = w.y + Math.sin(a) * go * DEPTH;
+        if (walkable(cx, cy, this.plots)) { nx = cx; ny = cy; w.dir = a; ok = true; break; }
+      }
+      if (!ok) {
+        w.blocked++;
+        if (w.blocked < 4) { w.v = 0; if (!this.plan(w, g)) { w.path = []; w.wait = rnd(0.5, 1.5); } return; }
+        nx = w.x + (gx / dist) * go; ny = w.y + (gy / dist) * go * DEPTH; w.dir = base;
+      }
+    }
+    w.blocked = 0;
+    const mx = nx - w.x, my = (ny - w.y) / DEPTH;
+    w.x = nx; w.y = ny;
+    w.phase = (w.phase + Math.hypot(mx, my) / CYCLE) % 1;
+    // Facing follows where it actually moves: left mirrors the walk, up the screen shows its back (with some
+    // hysteresis, so a walker going nearly straight never flickers between the two).
+    const sp = Math.hypot(mx, my);
+    if (sp > 0.05) {
+      const ux = mx / sp, uy = my / sp;
+      if (ux < -0.15) w.flip = true; else if (ux > 0.15) w.flip = false;
+      if (uy < -0.25) w.away = true; else if (uy > -0.1) w.away = false;
+    }
+    // Not getting anywhere (squeezed by others): find the way again.
+    w.stuck += dt;
+    if (w.stuck > 2.5) {
+      if (Math.hypot(w.x - w.lx, w.y - w.ly) < 6) this.plan(w, g);
+      w.stuck = 0; w.lx = w.x; w.ly = w.y;
+    }
+  }
+  /**
+   * The way from where the walker stands to its destination. It starts at the nearest walk-grid point, unless the
+   * walker can head straight for the one after it.
+   */
+  private plan(w: Walker, g: DeckGraph): boolean {
+    const path = g.path(g.nearestClear(w.x, w.y), w.dest);
+    if (!path.length) { w.path = []; return false; }
+    if (path.length > 1 && g.clear([w.x, w.y], path[1])) path.shift();
+    w.path = path; w.stuck = 0; w.lx = w.x; w.ly = w.y;
+    return true;
+  }
+
   private draw(all: boolean) {
     for (const w of this.walkers) {
-      const walking = w.wait <= 0 && w.path.length > 0;
-      const frame = walking ? (w.away ? WALK_AWAY : WALK_RIGHT)[Math.floor(w.t * 7) % 4] : 0;
-      const flip = w.flip && !(walking && w.away);
+      const walking = w.wait <= 0 && w.path.length > 0 && w.v > 0.5;
+      const pose = walkPose(w.role, { phase: w.phase, k: w.v / WALK, flip: w.flip, away: w.away, walking, t: w.t });
       const cw = CREW_CELL[w.role] * CREW_H / 128;
-      w.el.style.transform = `translate3d(${(w.x - cw / 2).toFixed(1)}px,${(w.y - CREW_H).toFixed(1)}px,0)${flip ? ' scaleX(-1)' : ''}`;
-      w.el.style.backgroundPositionX = `${frame * 12.5}%`;
+      // drawn from the feet: the body bobs, leans and squashes about them; its shadow stays on the deck
+      w.el.style.transform = `translate3d(${(w.x - cw / 2).toFixed(1)}px,${(w.y - CREW_H - pose.bob).toFixed(1)}px,0) rotate(${pose.lean.toFixed(2)}deg) scale(${((pose.mirror ? -1 : 1) * pose.sx).toFixed(3)},${pose.sy.toFixed(3)})`;
+      w.sh.style.transform = `translate3d(${(w.x - 9).toFixed(1)}px,${(w.y - 3).toFixed(1)}px,0)`;
+      if (all || pose.frame !== +(w.el.dataset.f ?? -1)) { w.el.dataset.f = String(pose.frame); w.el.style.backgroundPositionX = `${pose.frame * 12.5}%`; }
+      // sorted with the buildings by the feet: behind a building when above its base, in front when below
       const z = Math.round(w.y);
-      if (all || z !== w.z) { w.z = z; w.el.style.zIndex = String(z); }
+      if (all || z !== w.z) { w.z = z; w.el.style.zIndex = String(z); w.sh.style.zIndex = String(z); }
     }
     for (const s of this.fish) {
       const f = FISH[s.kind];

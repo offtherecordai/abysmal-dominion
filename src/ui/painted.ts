@@ -183,7 +183,10 @@ function lifePlots(s: GameState, o: View3DOpts): LifePlot[] {
     const slot = SLOTS[pl.id]; if (!slot) continue;
     const st = s.plots[pl.id] ?? { building: null, level: 0 };
     const b = (st.building ?? pl.fixed ?? null) as BuildingId | null;
-    out.push({ id: pl.id, x: slot[0], y: slot[1], w: slot[2], b, built: !!b && (st.level ?? 0) > 0 && pl.tier <= o.tier.tier });
+    const built = !!b && (st.level ?? 0) > 0 && pl.tier <= o.tier.tier;
+    // which painting stands there, so the walkers keep clear of its real base
+    const art = built && PAINTED.has(b!) ? (paintedStage(b!, st.level ?? 0) > 1 ? `${b}-s${paintedStage(b!, st.level ?? 0)}` : b!) : undefined;
+    out.push({ id: pl.id, x: slot[0], y: slot[1], w: slot[2], b, built, art });
   }
   return out;
 }
