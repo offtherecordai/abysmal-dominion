@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { runCommand } from '../src/core/commands';
 import * as E from '../src/core/economy';
 import { HOUR, newGame } from '../src/core/state';
+import { STATE_LAUNCH } from '../src/core/stateage';
 import {
   LOW_FUEL, OVERDRIVE, STORM_ACTIVE_MS, STORM_FORECAST_MS, STORM_MARCH_SLOW_PCT, conservationMult, isSurgeSpawn, lowHeat, overdriveOn, scoreSurge,
   stormDebugSet, stormInfo, stormOf,
@@ -15,7 +16,8 @@ import { CATALOG } from '../src/monetization/catalog';
 import { purchasesRemaining } from '../src/monetization/store';
 
 /** A game whose clock sits exactly at the start of a storm cycle. */
-const atStorm = (offset = 0) => { const t = nextSlot(1_700_000_000_000, 'storm').startAt + offset; const s = newGame(t - 1000); advance(s, t); return s; };
+// A storm in a grown state (Week 3+ of the State Age), when every storm boss rises with it.
+const atStorm = (offset = 0) => { const t = nextSlot(STATE_LAUNCH + 21 * 24 * HOUR, 'storm').startAt + offset; const s = newGame(t - 1000); advance(s, t); return s; };
 
 describe('Abyssal Pressure Storm', () => {
   it('the storm front covers Week A Saturdays (UTC): forecast (24h) → active (all day) → recovery', () => {

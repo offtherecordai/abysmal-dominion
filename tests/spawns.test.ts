@@ -5,7 +5,7 @@ import { runCommand } from '../src/core/commands';
 import { tilePos } from '../src/core/mapgeo';
 import { homeTile } from '../src/core/world';
 import { SEA_MONSTERS } from '../src/data/content';
-import { HOME_MIN, LIFE_MAX_MS, MAP_CAP, MAP_FLOOR, RESPAWN_MAX_MS, RESPAWN_MIN_MS, SPACING, defeatSpawn, liveMonsters, minGap, monsterWidth } from '../src/core/spawns';
+import { HOME_MIN, LIFE_MAX_MS, MAP_CAP, MAP_FLOOR, RESPAWN_MAX_MS, RESPAWN_MIN_MS, SPACING, defeatSpawn, liveMonsters, minGap, monsterWidth, spawnDef } from '../src/core/spawns';
 import { SCAN_RADIUS } from '../src/ui/seamap';
 
 const DEF = (id: string) => SEA_MONSTERS.find((d) => d.id === id)!;
@@ -27,8 +27,9 @@ describe('monster population', () => {
       expect(live.length).toBeGreaterThanOrEqual(60); expect(live.length).toBeLessThanOrEqual(80);
       for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
         const a = live[i], b = live[j], d = Math.hypot(a.x - b.x, a.y - b.y);
-        expect(d).toBeGreaterThanOrEqual(minGap(DEF(a.def), DEF(b.def)) - 0.01);
-        expect(d).toBeGreaterThanOrEqual(2.5 * Math.min(monsterWidth(DEF(a.def)), monsterWidth(DEF(b.def))));
+        // sized as drawn: each at its own level (State Age)
+        expect(d).toBeGreaterThanOrEqual(minGap(spawnDef(a), spawnDef(b)) - 0.01);
+        expect(d).toBeGreaterThanOrEqual(2.5 * Math.min(monsterWidth(spawnDef(a)), monsterWidth(spawnDef(b))));
       }
     });
   }

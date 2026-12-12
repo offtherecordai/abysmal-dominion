@@ -61,9 +61,9 @@ describe('600 × 600 Trench World Map', () => {
       const lv = (z: string) => s.gather.nodes.filter((n) => { const p = nodePos(s.world, n)!; return zoneAt(p.x, p.y) === z; }).map((n) => n.level);
       expect(lv('outer').length).toBeGreaterThanOrEqual(30);
       for (const l of lv('outer')) expect(l).toBeLessThanOrEqual(3);
-      for (const l of lv('mid')) { expect(l).toBeGreaterThanOrEqual(2); expect(l).toBeLessThanOrEqual(5); }
-      for (const l of lv('core')) expect(l).toBeGreaterThanOrEqual(3);
-      expect(lv('core').filter((l) => l === 5).length).toBeGreaterThanOrEqual(5); // the richest pockets are in the Core
+      for (const l of lv('mid')) { expect(l).toBeGreaterThanOrEqual(3); expect(l).toBeLessThanOrEqual(6); }
+      for (const l of lv('core')) { expect(l).toBeGreaterThanOrEqual(6); expect(l).toBeLessThanOrEqual(8); }
+      expect(lv('core').filter((l) => l === 8).length).toBeGreaterThanOrEqual(5); // the richest pockets are in the Core
     });
   }
 });
@@ -236,7 +236,7 @@ describe('save migration', () => {
     expect(c).toMatchObject({ kind: 'citadel', name: 'The Sunken Citadel', owner: 'neutral' });
     expect(back.world.pacts[0].color).not.toBe('#c4553d');
     advance(back, back.now + MIN);
-    expect(back.monsters!.v).toBe(2);
+    expect(back.monsters!.v).toBe(3);
     expect(JSON.stringify(back).toLowerCase()).not.toContain(LEGACY);
   });
 });

@@ -86,8 +86,8 @@ export const BED_MARGIN = 0.3;
 export const BED_STRETCH: readonly [number, number] = [0.72, 1.4];
 /** A stretched floor is repainted sharp this long after the zoom stops. */
 const BED_SETTLE_MS = 140;
-/** Canvas pixels per CSS pixel for the light canvas (darkness, caustics, haze: all soft). */
-const FX_RES = 0.5;
+/** Canvas pixels per CSS pixel: the light canvas, and the soft pictures composed into it (darkness and haze). */
+const FX_RES = 0.5, DARK_RES = 0.5;
 /** The caustic light: tile size on screen (CSS px), drift (CSS px a second), opacity. */
 const CAUS = { tile: 280, drift: 5.4, alpha: 0.1 } as const;
 
@@ -119,12 +119,26 @@ export function setSeabedOverlay(src: string, x: number, y: number, w: number, h
  * drawn over them a graphics layer of its own: on a phone that used up the graphics memory and the map blinked.
  */
 type Painter = (ctx: CanvasRenderingContext2D) => void;
-let darkPainter: Painter | null = null, labelPainter: ((ctx: CanvasRenderingContext2D, z: number) => void) | null = null;
+type ZoomPainter = (ctx: CanvasRenderingContext2D, z: number) => void;
+let darkPainter: Painter | null = null, labelPainter: ZoomPainter | null = null, marksPainter: ZoomPainter | null = null;
 export function setSeabedDark(p: Painter | null) { darkPainter = p; }
+/**
+ * Markings fixed to the seabed (the depth rings and their names, Covenant territory, fleet routes and tethers):
+ * painted onto the floor canvas in world units, over the kept floor painting, so panning costs nothing. As dashed SVG circles thousands of units across inside the world layer,
+ * the phone redrew them for every tile of the map it showed, and froze for seconds while dragging.
+ */
+export function setSeabedMarks(p: ZoomPainter | null) { marksPainter = p; }
+
 /** Text painted on the floor at a steady screen size (the "Edge of the charted trench" labels). */
 export function setSeabedLabels(p: ((ctx: CanvasRenderingContext2D, z: number) => void) | null) { labelPainter = p; }
 /** Repaint the darkness and the light with the last camera (they changed; the floors did not). */
 export function redrawSeabed() { if (!last?.vp.isConnected) return; darkStale = true; composeSoon(last.vp); }
+/** The seabed markings changed (territory, routes): paint the floor canvas again where it is (the floor is quick). */
+export function refreshSeabedMarks() {
+  if (!bedEl?.isConnected || !bed || !last) return;
+  const b = bed;
+  paintBed(bedEl, { x: -b.wx0 * b.z - (BED_MARGIN * b.vw), y: -b.wy0 * b.z - (BED_MARGIN * b.vh), z: b.z }, b.size, b.vw, b.vh, b.k);
+}
 /** Repaint everything with the last camera (a picture loaded, or the floors themselves changed). */
 export function refreshSeabed() { bed = null; if (last?.vp.isConnected) drawSeabed(last.vp, last.cam, last.size); }
 
@@ -196,7 +210,11 @@ function composeSoon(vp: HTMLElement) {
   if (typeof requestAnimationFrame === 'undefined') { composeSeabed(vp); return; }
   composeFrame = requestAnimationFrame(() => { composeFrame = 0; if (vp.isConnected) composeSeabed(vp); });
 }
-/** Paint the floors for a world rectangle the view plus BED_MARGIN on every side, at this zoom. */
+/**
+ * Paint the floor canvas for a world rectangle the view plus BED_MARGIN on every side, at this zoom: the floors, then
+ * the seabed markings over them. (Keeping a copy of the floors to repaint only the markings was tried: copying the
+ * copy back cost more than painting the floors again.)
+ */
 function paintBed(cv: HTMLCanvasElement, cam: { x: number; y: number; z: number }, size: number, vw: number, vh: number, k: number) {
   const z = cam.z, cw = vw * (1 + 2 * BED_MARGIN), ch = vh * (1 + 2 * BED_MARGIN);
   const W = Math.round(cw * k), H = Math.round(ch * k);
@@ -217,16 +235,17 @@ function paintBed(cv: HTMLCanvasElement, cam: { x: number; y: number; z: number 
   ctx.beginPath(); ctx.rect(-far, -far, size + 2 * far, size + 2 * far); ctx.rect(0, 0, size, size); ctx.fill('evenodd');
   ctx.strokeStyle = '#38bdf877'; ctx.lineWidth = 3; ctx.strokeRect(-1.5, -1.5, size + 3, size + 3);
   if (labelPainter) { ctx.save(); labelPainter(ctx, z); ctx.restore(); }
+  if (marksPainter) { ctx.save(); marksPainter(ctx, z); ctx.restore(); }
 }
 /** The darkness and the Scan's light for the view, off screen at the light canvas's resolution. */
 function paintDark(vw: number, vh: number, cam: { x: number; y: number; z: number }) {
   if (!darkCv) return;
-  const W = Math.max(1, Math.round(vw * FX_RES)), H = Math.max(1, Math.round(vh * FX_RES));
+  const W = Math.max(1, Math.round(vw * DARK_RES)), H = Math.max(1, Math.round(vh * DARK_RES));
   if (darkCv.width !== W || darkCv.height !== H) { darkCv.width = W; darkCv.height = H; }
   const ctx = darkCv.getContext('2d'); if (!ctx) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
   if (!darkPainter) return;
-  ctx.setTransform(FX_RES * cam.z, 0, 0, FX_RES * cam.z, FX_RES * cam.x, FX_RES * cam.y);
+  ctx.setTransform(DARK_RES * cam.z, 0, 0, DARK_RES * cam.z, DARK_RES * cam.x, DARK_RES * cam.y);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
   ctx.save(); darkPainter(ctx); ctx.restore();
 }
@@ -260,7 +279,9 @@ export function setSeabedStrategic(on: boolean) { strategicView = on; }
  * Compose the light canvas: the caustics, the darkness and the haze, in screen space at half resolution, from what is
  * already painted (the darkness is painted again first if the camera or the lights changed).
  */
-export function composeSeabed(vp: HTMLElement, tSec = performance.now() / 1000) {
+let fxTime = 0;
+export function composeSeabed(vp: HTMLElement, tSec = fxTime) {
+  fxTime = tSec; // a camera move composes with the last time: the light only drifts while the map is still
   const cv = vp.querySelector<HTMLCanvasElement>('canvas.sea-fx'); if (!cv || !last) return;
   const vw = viewW(vp), vh = viewH(vp); if (!vw || !vh) return;
   const W = Math.max(1, Math.round(vw * FX_RES)), H = Math.max(1, Math.round(vh * FX_RES));
@@ -281,9 +302,10 @@ export function composeSeabed(vp: HTMLElement, tSec = performance.now() / 1000) 
       ctx.globalAlpha = CAUS.alpha * (strategicView ? 0.5 : 1); ctx.fillStyle = caus.pat; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
     }
   }
-  if (darkCv?.width) ctx.drawImage(darkCv, 0, 0);
-  paintHaze(W, H);
-  if (hazeCv?.width) ctx.drawImage(hazeCv, 0, 0);
+  if (darkCv?.width) ctx.drawImage(darkCv, 0, 0, W, H);
+  const hw = Math.max(1, Math.round(vw * DARK_RES)), hh = Math.max(1, Math.round(vh * DARK_RES));
+  paintHaze(hw, hh);
+  if (hazeCv?.width) ctx.drawImage(hazeCv, 0, 0, W, H);
 }
 
 /** Where each zone's floor shows fully, and where it has faded into the next one out (world units from the Citadel). */

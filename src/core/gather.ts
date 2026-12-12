@@ -20,10 +20,9 @@ import { marchCapacity } from './actions'; // called at run time only (actions i
 import { troopTier } from './economy';
 import { armyPower } from './combat';
 import { homeTile, tileById, travelTo } from './world';
-import { CENTER, MAP_SCALE, R_CORE, R_DEAD, R_MID, TILE_WIDTH, centerDist, fromCoord, hash01, intelPos, nodePos, seededStream, tilePos, toCoord, worldSize, zoneAt, type Zone } from './mapgeo';
+import { MAP_SCALE, R_DEAD, TILE_WIDTH, centerDist, fromCoord, hash01, intelPos, nodePos, seededStream, tilePos, toCoord, worldSize, zoneAt, type Zone } from './mapgeo';
 import { abyssAt } from './seabed';
-import { liveMonsters, monsterWidth } from './spawns';
-import { SEA_MONSTERS } from '../data/content';
+import { liveMonsters, monsterWidth, spawnDef } from './spawns';
 
 export { newGather, type GatherState, type NodeKind, type ResourceNode } from './fresh';
 import { newGather, type NodeKind, type ResourceNode } from './fresh';
@@ -37,21 +36,27 @@ export const nodeMax = (kind: NodeKind, level: number) => Math.round((kind === '
 /** Deep Ore Veins (Lv 4+) also yield Abyssal Alloy: 8% of the ore hauled. */
 export const ALLOY_SHARE = 0.08;
 
-const NODES_VERSION = 5; // 3: Alloy Strata Pockets join the layout; 4: Isotope Strata Pockets; 5: a dense scatter across every sector
-/** How many Strata Pockets each depth ring holds: 65 in all, thirteen of every kind. */
-export const RING_NODE_COUNT: Record<Zone, number> = { outer: 37, mid: 15, core: 13 };
+const NODES_VERSION = 6; // 3: Alloy; 4: Isotope; 5: a dense scatter across every sector; 6: seeded per chunk, several on every screen
 /**
- * Pocket levels by depth ring, as [level, share in percent]: starter pockets on the Outer Shelf, richer ones the deeper
- * in, and a mix of levels in every ring.
+ * Pocket levels by depth ring, as [level, share in percent]: starter pockets on the Outer Shelf (Lv 1–3, the most of
+ * them), richer ones in the Mid-Trench (Lv 3–6) and the richest in the Abysmal Core (Lv 6–8).
  */
 export const RING_NODE_ODDS: Record<Zone, [number, number][]> = {
   outer: [[1, 40], [2, 35], [3, 25]],
-  mid: [[2, 20], [3, 35], [4, 35], [5, 10]],
-  core: [[3, 15], [4, 35], [5, 50]],
+  mid: [[3, 25], [4, 30], [5, 25], [6, 20]],
+  core: [[6, 40], [7, 35], [8, 25]],
 };
 /** Lowest and highest pocket level of each ring. */
 export const RING_NODE_LEVEL = Object.fromEntries((Object.keys(RING_NODE_ODDS) as Zone[]).map((z) => [z, [RING_NODE_ODDS[z][0][0], RING_NODE_ODDS[z][RING_NODE_ODDS[z].length - 1][0]]])) as Record<Zone, [number, number]>;
-/** The closest two Strata Pockets may sit, centre to centre, in world units (a formation is 78 to 94 wide). */
+/**
+ * The map is laid out in chunks of 20 × 20 coordinates (200 world units, the Trench Map's own culling chunks). Each
+ * chunk rolls its own pockets from its own seed, so the layout is the same on the client and the game server and
+ * does not depend on the order anything else was placed in. Pockets per chunk, on average, by ring: the Outer Shelf
+ * is abundant, the deep rings sparser (their pockets are richer).
+ */
+export const POCKET_CHUNK = 200;
+export const CHUNK_DENSITY: Record<Zone, number> = { outer: 0.42, mid: 0.36, core: 0.3 };
+/** The closest two Strata Pockets may sit, centre to centre, in world units (a formation is 78 to 106 wide). */
 export const NODE_GAP = 150;
 /**
  * Starter pockets round your Home Dome, all within this reach: a Lv 1 pocket of every kind and a Lv 2 Kelp Strata Pocket.
@@ -60,15 +65,11 @@ export const NODE_GAP = 150;
 export const HOME_POCKETS = 6, HOME_POCKET_REACH = 760 * MAP_SCALE;
 const KINDS: NodeKind[] = ['kelp', 'gas', 'ore', 'alloy', 'isotope'];
 
-/** How many pockets of each level a ring of `count` pockets holds, by its odds (every listed level gets at least one). */
-function levelDeck(zone: Zone, count: number): number[] {
-  const odds = RING_NODE_ODDS[zone], out: number[] = [];
-  odds.forEach(([level, share]) => { for (let k = Math.max(1, Math.round((count * share) / 100)); k > 0; k--) out.push(level); });
-  // Rounding can leave the deck one over or one short: trim or pad at the ring's most common level.
-  const common = [...odds].sort((x, y) => y[1] - x[1])[0][0];
-  while (out.length > count) out.splice(out.lastIndexOf(common), 1);
-  while (out.length < count) out.push(common);
-  return out;
+/** A pocket's level, rolled from its ring's odds. */
+function rollLevel(zone: Zone, r: number): number {
+  let acc = 0;
+  for (const [level, share] of RING_NODE_ODDS[zone]) { acc += share / 100; if (r < acc) return level; }
+  return RING_NODE_LEVEL[zone][1];
 }
 
 /** Does a pocket's formation at (x, y) hang over the abyss drop-off? */
@@ -79,11 +80,10 @@ function pocketOverAbyss(x: number, y: number): boolean {
 }
 
 /**
- * Sixty-five Strata Pockets scattered over the whole seabed, stable per world. Six starter pockets ring your Home
- * Dome; the rest fill the Outer Shelf, the Mid-Trench and the Abysmal Core to each ring's count. Every pocket keeps
- * `NODE_GAP` from the next one and stays clear of the Dead Zone, the abyss drop-off, domes, vents, ruins, Covenant
- * structures, monsters and sonar contacts. Each new pocket takes the roomiest of a handful of valid spots, so the
- * scatter covers every sector without lining up in rows.
+ * Strata Pockets over the whole seabed, stable per world: several on every screen of the Trench Map. Six starter
+ * pockets ring your Home Dome; then every 20 × 20 chunk rolls its own (more on the Outer Shelf, fewer but richer in
+ * the deep rings). Every pocket keeps `NODE_GAP` from the next one and stays clear of the Dead Zone, the abyss
+ * drop-off, domes, vents, ruins, Covenant structures, monsters and sonar contacts.
  */
 export function ensureNodes(s: GameState) {
   s.gather ??= newGather();
@@ -91,71 +91,70 @@ export function ensureNodes(s: GameState) {
   // An older layout is laid out afresh once no squad is out on a pocket (sailing to it, anchored, or on its way home).
   if (s.gather.nodes.length && s.marches.some((m) => (m.gather || m.target.type === 'node') && m.returnAt > s.now)) return;
   const home = tilePos(homeTile(s.world)), size = worldSize(s.world), edge = 120;
-  const rnd = seededStream(`pockets:${s.rngSeed}:${NODES_VERSION}`);
   // Everything a pocket keeps clear of, with the gap each one needs (centre to centre).
   const keep: { x: number; y: number; r: number }[] = [];
   for (const t of s.world.cells) { const w = TILE_WIDTH[t.kind]; if (w) keep.push({ ...tilePos(t), r: w / 2 + (t.kind === 'home' || t.kind === 'rival' ? 100 : 75) }); }
   for (const d of s.warden?.domes ?? []) keep.push({ ...fromCoord(d.X, d.Y), r: 170 });
   for (const st of s.territory?.structures ?? []) keep.push({ ...fromCoord(st.X, st.Y), r: 150 });
   // Monsters already on the map (an older layout being replaced): only their sprites are kept clear; they roam off in time.
-  for (const m of liveMonsters(s)) { const d = SEA_MONSTERS.find((x) => x.id === m.def); keep.push({ x: m.x, y: m.y, r: (d ? monsterWidth(d) : 120) / 2 + 50 }); }
+  for (const m of liveMonsters(s)) keep.push({ x: m.x, y: m.y, r: monsterWidth(spawnDef(m)) / 2 + 50 });
   for (const c of s.intel?.contacts ?? []) { const p = intelPos(s.world, c); if (p) keep.push({ ...p, r: 110 }); }
 
-  const spots: { x: number; y: number }[] = [];
-  const room = (x: number, y: number) => { let d = Infinity; for (const o of spots) d = Math.min(d, Math.hypot(o.x - x, o.y - y)); return d; };
-  const fits = (x: number, y: number, zone: Zone) => {
-    if (x < edge || y < edge || x > size - edge || y > size - edge) return false;
-    if (centerDist(x, y) < R_DEAD + 70 * MAP_SCALE || zoneAt(x, y) !== zone || pocketOverAbyss(x, y)) return false;
-    for (const o of keep) if (Math.hypot(o.x - x, o.y - y) < o.r) return false;
-    return room(x, y) >= NODE_GAP;
+  // Placed pockets, bucketed by chunk so the spacing check looks only at the neighbours.
+  const spots: { x: number; y: number; zone: Zone; starter: number }[] = [];
+  const buckets = new Map<number, number[]>(), bucket = (x: number, y: number) => Math.floor(x / POCKET_CHUNK) * 1000 + Math.floor(y / POCKET_CHUNK);
+  const room = (x: number, y: number) => {
+    let d = Infinity;
+    const cx = Math.floor(x / POCKET_CHUNK), cy = Math.floor(y / POCKET_CHUNK);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of buckets.get((cx + i) * 1000 + cy + j) ?? []) d = Math.min(d, Math.hypot(spots[k].x - x, spots[k].y - y));
+    return d;
   };
-  /** Place up to `want` pockets in `zone`: each takes the roomiest of the first few valid spots `draw` offers. */
-  const scatter = (zone: Zone, want: number, draw: () => { x: number; y: number }) => {
-    let placed = 0;
-    for (; placed < want; placed++) {
+  const fits = (x: number, y: number, zone?: Zone) => {
+    if (x < edge || y < edge || x > size - edge || y > size - edge) return false;
+    if (centerDist(x, y) < R_DEAD + 70 * MAP_SCALE || (zone && zoneAt(x, y) !== zone) || pocketOverAbyss(x, y)) return false;
+    for (const o of keep) if (Math.abs(o.x - x) < o.r && Math.abs(o.y - y) < o.r && Math.hypot(o.x - x, o.y - y) < o.r) return false;
+    return room(x, y) >= NODE_GAP + 1; // +1: positions are stored rounded
+  };
+  const add = (x: number, y: number, starter = 0) => { const k = spots.length; spots.push({ x, y, zone: zoneAt(x, y), starter }); const b = bucket(x, y); (buckets.get(b) ?? buckets.set(b, []).get(b)!).push(k); };
+
+  // Starters first, so they get the room beside the dome (a dome that has moved off the Outer Shelf gets none): each
+  // takes the roomiest of a handful of valid spots, so they spread round the dome.
+  if (zoneAt(home.x, home.y) === 'outer') {
+    const rnd = seededStream(`pockets:${s.rngSeed}:${NODES_VERSION}:home`), lo = 230 * MAP_SCALE, hi = HOME_POCKET_REACH;
+    for (let n = 0; n < HOME_POCKETS; n++) {
       let best: { x: number; y: number } | null = null, bestRoom = -1;
       for (let tries = 0, found = 0; tries < 900 && found < 5; tries++) {
-        const p = draw();
-        if (!fits(p.x, p.y, zone)) continue;
+        const a = rnd() * Math.PI * 2, r = Math.sqrt(lo * lo + rnd() * (hi * hi - lo * lo)), x = home.x + Math.cos(a) * r, y = home.y + Math.sin(a) * r;
+        if (!fits(x, y, 'outer')) continue;
         found++;
-        const r = room(p.x, p.y);
-        if (r > bestRoom) { bestRoom = r; best = p; }
+        const rm = room(x, y);
+        if (rm > bestRoom) { bestRoom = rm; best = { x, y }; }
       }
-      if (!best) break;
-      spots.push(best);
+      if (best) add(best.x, best.y, n + 1);
     }
-    return placed;
-  };
-  const ring = (cx: number, cy: number, lo: number, hi: number) => () => { const a = rnd() * Math.PI * 2, r = Math.sqrt(lo * lo + rnd() * (hi * hi - lo * lo)); return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }; };
-  const anywhere = () => ({ x: edge + rnd() * (size - edge * 2), y: edge + rnd() * (size - edge * 2) });
-  // The open-water scatter leaves the water beside the dome to the starters, so there is still room to build there.
-  const clearOfHome = () => keep.push({ x: home.x, y: home.y, r: HOME_POCKET_REACH - 100 * MAP_SCALE });
+  }
+  // Then every chunk, in a fixed order, from its own seed.
+  const chunks = Math.ceil(size / POCKET_CHUNK);
+  for (let cy = 0; cy < chunks; cy++) for (let cx = 0; cx < chunks; cx++) {
+    const x0 = cx * POCKET_CHUNK, y0 = cy * POCKET_CHUNK, mid = zoneAt(x0 + POCKET_CHUNK / 2, y0 + POCKET_CHUNK / 2);
+    const rnd = seededStream(`pockets:${s.rngSeed}:${NODES_VERSION}:${cx}:${cy}`);
+    const want = Math.floor(CHUNK_DENSITY[mid] + rnd());
+    for (let n = 0; n < want; n++) for (let tries = 0; tries < 8; tries++) {
+      const x = x0 + rnd() * POCKET_CHUNK, y = y0 + rnd() * POCKET_CHUNK;
+      if (fits(x, y)) { add(x, y); break; }
+    }
+  }
 
-  // Starters first, so they get the room beside the dome (a dome that has moved off the Outer Shelf gets none).
-  const starters = zoneAt(home.x, home.y) === 'outer' ? scatter('outer', HOME_POCKETS, ring(home.x, home.y, 230 * MAP_SCALE, HOME_POCKET_REACH)) : 0;
-  const plan: [Zone, number][] = [['outer', starters]];
-  if (starters) clearOfHome();
-  plan.push(['core', scatter('core', RING_NODE_COUNT.core, ring(CENTER, CENTER, R_DEAD + 70 * MAP_SCALE, R_CORE))]);
-  plan.push(['mid', scatter('mid', RING_NODE_COUNT.mid, ring(CENTER, CENTER, R_CORE, R_MID))]);
-  plan.push(['outer', scatter('outer', RING_NODE_COUNT.outer - starters, anywhere)]);
-
-  // Levels: the starters are Lv 1 and Lv 2; every other pocket draws from its ring's deck, shuffled.
-  const shuffled = (deck: number[]) => { for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } return deck; };
-  const starterLevels = Array.from({ length: starters }, (_, k) => (k < KINDS.length ? 1 : 2));
-  const outerDeck = levelDeck('outer', RING_NODE_COUNT.outer);
-  for (const lv of starterLevels) { const at = outerDeck.indexOf(lv); if (at >= 0) outerDeck.splice(at, 1); }
-  const decks: Record<Zone, number[]> = { outer: shuffled(outerDeck), mid: shuffled(levelDeck('mid', RING_NODE_COUNT.mid)), core: shuffled(levelDeck('core', RING_NODE_COUNT.core)) };
+  // Kinds and levels: the starters are a Lv 1 pocket of every kind and a Lv 2 Kelp; every other pocket rolls its
+  // ring's odds and a kind from its own seed.
   const cells = s.world.cells.map((t) => ({ id: t.id, ...tilePos(t) }));
-  const nodes: ResourceNode[] = [];
-  let k = 0;
-  plan.forEach(([zone, count], part) => {
-    for (let n = 0; n < count; n++, k++) {
-      const at = spots[k], kind = KINDS[k % KINDS.length];
-      const level = part === 0 ? starterLevels[n] : decks[zone].pop() ?? RING_NODE_LEVEL[zone][0];
-      const cell = cells.reduce((a, b) => (Math.hypot(b.x - at.x, b.y - at.y) < Math.hypot(a.x - at.x, a.y - at.y) ? b : a));
-      const max = nodeMax(kind, level);
-      nodes.push({ id: `node_${k}`, kind, level, tileId: cell.id, amount: max, max, respawnAt: 0, at: { x: Math.round(at.x), y: Math.round(at.y) } });
-    }
+  const nodes: ResourceNode[] = spots.map((at, k) => {
+    const h = (tag: string) => hash01(`pocket:${s.rngSeed}:${Math.round(at.x)}:${Math.round(at.y)}:${tag}`, NODES_VERSION);
+    const kind = at.starter ? KINDS[(at.starter - 1) % KINDS.length] : KINDS[Math.floor(h('kind') * KINDS.length)];
+    const level = at.starter ? (at.starter <= KINDS.length ? 1 : 2) : rollLevel(at.zone, h('lv'));
+    const cell = cells.reduce((a, b) => (Math.hypot(b.x - at.x, b.y - at.y) < Math.hypot(a.x - at.x, a.y - at.y) ? b : a));
+    const max = nodeMax(kind, level);
+    return { id: `node_${k}`, kind, level, tileId: cell.id, amount: max, max, respawnAt: 0, at: { x: Math.round(at.x), y: Math.round(at.y) } };
   });
   s.gather = { nodes, v: NODES_VERSION };
 }

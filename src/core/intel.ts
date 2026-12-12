@@ -13,6 +13,7 @@
  */
 import { badgePct } from './covorder';
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
+import { leveledMonster, stageFor } from './stateage';
 import { HERO_BY_ID } from '../data/heroes';
 import type { Squad } from '../data/troops';
 import type { Grant } from '../monetization/catalog';
@@ -89,9 +90,12 @@ const scaleSquad = (q: Partial<Squad>, k: number): Squad => ({ ironclad: Math.ro
 const NONE: Squad = { ironclad: 0, rifleman: 0, sapper: 0, rally: 0 };
 
 function makeContact(s: GameState, tile: Tile, lv: number, force?: IntelKind): IntelContact {
+  // Trench Kraken sightings come with the State Age (Week 3): before then a Kraken roll is an epic contact instead.
+  const kraken = stageFor(s.now).kraken;
+  if (force === 'kraken' && !kraken) force = 'hunt';
   const rolled = rollRarity(s, lv);
   // A forced Kraken is always a Trench Signature; a forced hunt / rescue / salvage is never one.
-  const rarity: IntelRarity = force === 'kraken' ? 'mythic' : force && rolled === 'mythic' ? 'epic' : rolled;
+  const rarity: IntelRarity = force === 'kraken' ? 'mythic' : (force || !kraken) && rolled === 'mythic' ? 'epic' : rolled;
   const id = `intel_${s.intel.batch}_${s.intel.serial++}`;
   const k = 1 + 0.08 * (lv - 1); // rewards and foes grow with the Radar Array
   const base = { id, rarity, tileId: tile.id, status: 'new' as const, seen: false, tier: 1, enemy: NONE };
@@ -104,7 +108,9 @@ function makeContact(s: GameState, tile: Tile, lv: number, force?: IntelKind): I
   const t = TIER_IX[rarity as Exclude<IntelRarity, 'mythic'>], roll0 = nextRandom(s);
   const roll = force === 'hunt' ? 0.1 : force === 'rescue' ? 0.6 : force === 'salvage' ? 0.9 : roll0;
   if (roll < 0.45) {
-    const m: SeaMonsterDef = MON(pick(s, HUNT_POOL[rarity]));
+    // The Leviathan at no more than the State Age's highest beast level today.
+    const kind = MON(pick(s, HUNT_POOL[rarity]));
+    const m: SeaMonsterDef = leveledMonster(kind.id, Math.min(kind.level, stageFor(s.now).beast.core[1]))!;
     return { ...base, kind: 'hunt', name: m.name, blurb: 'A rogue Leviathan is circling the trench. Track it down and finish it.',
       monsterId: m.id, level: m.level, enemy: scaleSquad(m.enemy, k), tier: m.tier,
       reward: [{ type: 'skillManuals', amount: [1, 2, 4][t] }, { type: 'combatManuals', amount: [4, 8, 15][t] }, { type: 'resources', bag: { orichalcum: Math.round([250, 600, 1400][t] * k) } }, { type: 'relicEssence', amount: Math.round([3, 6, 12][t] * k) }] };
@@ -142,7 +148,7 @@ function rollBatch(s: GameState) {
     const t = pool[Math.floor(nextRandom(s) * pool.length) % pool.length];
     taken.add(t.id);
     const have = new Set(out.map((c) => c.kind));
-    const force = (['hunt', 'rescue', 'salvage', 'kraken'] as IntelKind[]).find((k) => !have.has(k));
+    const force = (['hunt', 'rescue', 'salvage', ...(stageFor(s.now).kraken ? ['kraken'] : [])] as IntelKind[]).find((k) => !have.has(k));
     out.push(makeContact(s, t, s.intel.level, force));
   }
   s.intel.contacts = out;

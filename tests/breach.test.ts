@@ -120,6 +120,7 @@ describe('Thermal Breach: the burn', () => {
   it('is exact across a long offline catch-up', () => {
     const s = game();
     loseDefense(s);
+    s.pvp.nextIncomingAt = s.now + 1000 * 24 * 60 * MIN; // and no second raid while it heals
     advance(s, s.now + 6 * 60 * MIN); // 30 minutes of burn, then 5.5 hours of regeneration at 12 an hour
     expect(thermalBreachActive(s)).toBe(false);
     expect(s.thermal.integrity).toBeCloseTo(25 + 5.5 * 12, 4);

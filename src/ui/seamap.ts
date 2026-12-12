@@ -1,5 +1,5 @@
 import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
-import { accordChip, accordClass, pinGlyph, structureArt, territoryObjs, territorySvg } from './territory';
+import { accordChip, accordClass, paintTerritory, pinGlyph, structureArt, territoryObjs, territoryShapes, type TerrShapes } from './territory';
 import { spotCheck } from '../core/territory';
 import { garrisonsSent, tetherPath, threats, threatPath } from '../core/sonar';
 import { ownerTag as pactTag, ownTag, terr } from '../core/accord';
@@ -14,14 +14,15 @@ import { squadCargo } from '../data/troops';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { grantText } from './common';
 import type { Grant } from '../monetization/catalog';
-import { composeSeabed, drawSeabed, redrawSeabed, seabedHtml, setCaustics, setSeabedStrategic, viewH, viewW, setSeabedDark, setSeabedLabels, setSeabedOverlay } from './terrain';
+import { composeSeabed, drawSeabed, redrawSeabed, refreshSeabedMarks, seabedHtml, setCaustics, setSeabedMarks, setSeabedStrategic, viewH, viewW, setSeabedDark, setSeabedLabels, setSeabedOverlay } from './terrain';
 import { CENTER, GRID, MAP_SCALE, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, UNIT, worldSize } from '../core/mapgeo';
 import { BATTLE_NAME, CITADEL_NAME, LORD_TITLE, citadelStatus, citadelTile, landingCheck, stagedDomes } from '../core/citadel';
 import { tileVeil, veilClock } from '../core/veil';
 import { VEIL_FIT, veilDome, veilIcon } from './veilfx';
 import { youAreLordAbyss } from '../core/reign';
 import { fmtTime } from '../core/format';
-import { liveMonsters, monsterWidth, spawnById } from '../core/spawns';
+import { liveMonsters, monsterWidth, spawnById, spawnDef } from '../core/spawns';
+import { leveledMonster } from '../core/stateage';
 import { INTEL_ART, KRAKEN_ART, hasArt, monsterArt, nodeSvg, surgeAura, surgeNodeArt } from './art';
 export { INTEL_ART };
 import { esc, sprite } from './html';
@@ -70,7 +71,7 @@ export interface MonsterSpawnView { key: string; id: string; def: SeaMonsterDef;
 /** The live Leviathans and Krakens on the map (src/core/spawns.ts keeps the population, spacing and respawns). */
 export function monsterSpawns(s: GameState): MonsterSpawnView[] {
   return liveMonsters(s).flatMap((sp) => {
-    const def = SEA_MONSTERS.find((d) => d.id === sp.def); if (!def) return [];
+    const def = spawnDef(sp); if (!def) return []; // at its own level (State Age)
     return [{ key: `monster:${def.id}:${sp.id}`, id: sp.id, def, x: sp.x, y: sp.y }];
   });
 }
@@ -87,7 +88,7 @@ function engagedMonsters(s: GameState): MonsterSpawnView[] {
   for (const m of s.marches) if (m.target.type === 'monster' && m.spawn && s.now >= m.arriveAt && s.now < m.arriveAt + ENGAGE_GRACE) ids.add(m.spawn);
   return [...ids].flatMap((id) => {
     const sp = spawnById(s, id); if (!sp || sp.diedAt === undefined) return [];
-    const def = SEA_MONSTERS.find((d) => d.id === sp.def); if (!def) return [];
+    const def = spawnDef(sp); if (!def) return [];
     return [{ key: `monster:${def.id}:${sp.id}`, id: sp.id, def, x: sp.x, y: sp.y }];
   });
 }
@@ -247,9 +248,9 @@ const bearing = (x: number, y: number) => COMPASS[(Math.round(Math.atan2(y - hom
 function rewardBits(key: string): string[] {
   const s = getState?.(); if (!s) return [];
   const res = (gs: Grant[]) => gs.flatMap((g) => g.type === 'resources' ? RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => `${fmtNum(g.bag[r]!)} ${RESOURCES[r].short}`) : [grantText(g)]);
-  const [kind, a] = key.split(':');
+  const [kind, a, spawnKey] = key.split(':');
   if (kind === 'monster') {
-    const def = SEA_MONSTERS.find((d) => d.id === a); if (!def) return [];
+    const sp = spawnById(s, spawnKey), def = sp ? spawnDef(sp) : SEA_MONSTERS.find((d) => d.id === a); if (!def) return [];
     return [...res(def.reward), 'BioTags', 'Combat Manuals'];
   }
   if (kind === 'intel') { const c = s.intel.contacts.find((x) => x.id === key.slice(6)); return c ? res(c.reward) : []; }
@@ -1014,7 +1015,7 @@ function marchTarget(s: GameState, m: March, home: { x: number; y: number }) {
 function standOff(m: March, home: { x: number; y: number }, target: { x: number; y: number }) {
   if (m.target.type === 'node') return pocketBerth(target, home, pocketWidth(m.target.id));
   if (m.target.type !== 'monster') return target;
-  const def = SEA_MONSTERS.find((d) => d.id === m.target.id); if (!def) return target;
+  const def = leveledMonster(m.target.id, m.lv); if (!def) return target;
   const gap = monsterWidth(def) * 0.55 + 34, dx = target.x - home.x, dy = target.y - home.y, len = Math.hypot(dx, dy);
   if (len < gap * 1.6) return target;
   return { x: target.x - (dx / len) * gap, y: target.y - (dy / len) * gap };
@@ -1132,7 +1133,7 @@ function subTarget(s: GameState, m: March): { name: string; icon: string } {
     return n ? { name: `Lv ${n.level} ${NODE_NAME[n.kind]}`, icon: nodeSvg(n.kind) } : { name: 'Strata Pocket', icon: '' };
   }
   if (t.type === 'intel') { const c = s.intel.contacts.find((x) => x.id === t.id); return c ? { name: c.name, icon: img(INTEL_ART(c)) } : { name: 'Sonar contact', icon: '' }; }
-  if (t.type === 'monster') { const b = SEA_MONSTERS.find((x) => x.id === t.id); return b ? { name: `Lv ${b.level} ${b.name}`, icon: img(monsterArt(b)) } : { name: 'Sea monster', icon: '' }; }
+  if (t.type === 'monster') { const b = leveledMonster(t.id, m.lv); return b ? { name: `Lv ${b.level} ${b.name}`, icon: img(monsterArt(b)) } : { name: 'Sea monster', icon: '' }; }
   if (t.type === 'dome') { const d = Wd.domeById(s, t.id); return { name: d ? `[${d.tag}] ${d.name}` : m.targetName ?? 'Dome', icon: img(d?.role === 'small' ? 'map_dome_home' : 'map_dome_rival') }; }
   if (t.type === 'tile') { const tile = tileById(s.world, t.id); const art = tile && ART[tile.kind]; return { name: tile?.name ?? 'Trench', icon: art ? img(art.key) : '' }; }
   return { name: m.targetName ?? 'Rival dome', icon: img('map_dome_rival') };
@@ -1308,7 +1309,7 @@ export interface EncounterInfo { won: boolean; dealt: number; taken: number; /**
 export function mapEncounter(s: GameState, m: March, info: EncounterInfo, done: () => void): boolean {
   const vp = viewport(); if (!vp || !cam.ready || enc) return false;
   const home = tilePos(homeTile(s.world)), pocket = m.target.type === 'node';
-  const def = pocket ? undefined : SEA_MONSTERS.find((d) => d.id === m.target.id);
+  const def = pocket ? undefined : leveledMonster(m.target.id, m.lv);
   if (!pocket && !def) return false;
   let mon = marchTarget(s, m, home), sub = standOff(m, home, mon), hold: { x: number; y: number } | undefined;
   if (pocket) {
@@ -1402,7 +1403,7 @@ export function mapEncounter(s: GameState, m: March, info: EncounterInfo, done: 
 export function releaseEngaged(spawnId?: string) { if (spawnId) engaged.delete(spawnId); else engaged.clear(); }
 
 // ---------------- Strata Pocket occupants: berth, ring, tether, nameplate ----------------
-interface Crew { side: 'you' | 'ally' | 'rival'; html: string; tether: string }
+interface Crew { side: 'you' | 'ally' | 'rival'; html: string; tether: MapLine | null }
 /**
  * Live cargo line: lifted so far / hold, and the yield per hour. Written into the markup as it stands, so a plate never
  * shows up without it; the animation loop then updates the text in place (the element itself stays).
@@ -1440,7 +1441,7 @@ function crewHtml(s: GameState, n: ResourceNode, p: { x: number; y: number }, ho
   const plate = `left:${(p.x - b.x).toFixed(1)}px;top:${(p.y - w * 0.78 - 6 - b.y).toFixed(1)}px`;
   return {
     side,
-    tether: berthed ? `<line class="s-${side}" x1="${p.x.toFixed(0)}" y1="${p.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}"/>` : '',
+    tether: berthed ? { x1: p.x, y1: p.y, x2: b.x, y2: b.y, k: side === 'you' ? 'crew-you' : side === 'ally' ? 'crew-ally' : 'crew-rival' } : null,
     html: `<div class="sea-crew s-${side}${berthed ? ' berthed' : ' docked-in'}${accordClass(s, tag)}" data-v="node:${esc(n.id)}" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;z-index:${Math.round(p.y) + (berthed ? 1 : -1)};--rw:${(w * 1.18).toFixed(0)}px"><i class="crew-ring" aria-hidden="true"></i>${sub}
       <span class="crew-plate" style="${plate}"><b>${tag ? `[${esc(tag)}] ` : ''}${esc(name)}</b>${cargo}${eta}${tag ? accordChip(s, tag) : ''}</span></div>`,
   };
@@ -1475,9 +1476,8 @@ function animate(tNow: number) {
     el.classList.toggle('anchored', p.anchored);
     if (wasDocked !== !!p.hidden) {
       el.classList.toggle('docked', !!p.hidden);
-      const line = vp.querySelector(`.sea-routes line[data-m="${CSS.escape(m.id)}"]`);
-      line?.classList.toggle('gone', !!p.hidden);
-      if (surfacing) line?.classList.replace('out', 'back'); // the same water, sailed home now
+      const line = mapLines.find((l) => l.m === m.id);
+      if (line) { line.gone = !!p.hidden; if (surfacing && line.k === 'out') line.k = 'back'; marksKey = ''; refreshSeabedMarks(); } // the same water, sailed home now
     }
     el.classList.toggle('sel', el.dataset.march === subPop);
     const tf = subTransform(p, easedRot(m.id, p.rot, mirrored || surfacing));
@@ -1524,7 +1524,13 @@ function animate(tNow: number) {
   if (tNow - snowAt >= 41) { snowAt = tNow; drawSnow(vp, tNow / 1000); }
   // The caustics drift about 5 pixels a second, so 12 steps a second (under half a pixel each) look continuous; the
   // camera's moves compose the seabed in their own frame. Not at all under reduced motion.
-  if (tNow - bgAt >= 83 && !reducedMotion()) { bgAt = tNow; composeSeabed(vp, tNow / 1000); }
+  // While a finger is on the map (or it glides) only the camera moves: the drifting light and the map's CSS animations
+  // (.seamap.moving) hold still, so a drag gets the whole frame.
+  const busy = seaMapBusy();
+  vp.classList.toggle('moving', busy);
+  if (!busy) fxClock += Math.min(0.1, (tNow - (fxWall || tNow)) / 1000);
+  fxWall = tNow;
+  if (tNow - bgAt >= 83 && !reducedMotion() && !busy) { bgAt = tNow; composeSeabed(vp, fxClock); }
 
   const lit: Lit | null = beam.on ? { x: beam.x, y: beam.y, r: scanRadius(pnow), a: scanAlpha(pnow) } : null;
   const zone = vp.querySelector<HTMLElement>('.sea-scan-zone');
@@ -1618,18 +1624,93 @@ let placing = false;
  * Abysmal Core / Mid-Trench / Outer Shelf boundaries, each named at the four compass points. On the world map
  * the three rings are also tinted (violet core, cobalt mid-trench, teal shelf).
  */
-function ringsSvg(size: number): string {
-  const C = CENTER;
-  const names = (r: number, text: string, cls: string) => [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([ux, uy]) => `<text x="${C + ux * r}" y="${C + uy * r}" class="rg-t ${cls}${ux ? ' ew' : ''}">${text}</text>`).join('');
-  const ring = (r: number, cls: string) => `<circle cx="${C}" cy="${C}" r="${r}" class="rg-l ${cls}"/>`;
-  return `<svg class="sea-rings" viewBox="0 0 ${size} ${size}" aria-hidden="true">
-    <g class="rg-tint"><path d="M0 0H${size}V${size}H0Z M${C - R_MID} ${C}a${R_MID} ${R_MID} 0 1 0 ${R_MID * 2} 0a${R_MID} ${R_MID} 0 1 0 ${-R_MID * 2} 0Z" fill-rule="evenodd" class="z-outer"/>
-      <circle cx="${C}" cy="${C}" r="${(R_CORE + R_MID) / 2}" stroke-width="${R_MID - R_CORE}" class="z-mid"/><circle cx="${C}" cy="${C}" r="${(R_DEAD + R_CORE) / 2}" stroke-width="${R_CORE - R_DEAD}" class="z-core"/></g>
-    ${ring(R_MID, 'mid')}${ring(R_CORE, 'core')}${ring(R_DEAD, 'dead')}${ring(R_CITADEL_CORE, 'lock')}
-    ${names(R_MID + 120, 'Outer Shelf', 'outer')}${names((R_CORE + R_MID) / 2, 'Mid-Trench', 'mid')}${names((R_DEAD + R_CORE) / 2, 'Abysmal Core', 'core')}${names(R_DEAD - 34, 'Dead Zone', 'dead')}
-    <text x="${C}" y="${C + R_CITADEL_CORE + 26}" class="rg-t lock">Core Ring · No Teleport</text>
-  </svg>`;
+// ---------------- Lines and markings drawn on the seabed's canvases (not as SVG in the world layer) ----------------
+/**
+ * A line over the seabed, in world units: a fleet's route (out, home, dredging), a hostile fleet's run at you, Tether
+ * Support sailing in, a berthed crew's tether, or a Covenant structure's tether.
+ */
+interface MapLine { x1: number; y1: number; x2: number; y2: number; k: LineKind; m?: string; gone?: boolean }
+type LineKind = 'out' | 'back' | 'dredge' | 'hostile' | 'hostile-rally' | 'tether-ally' | 'crew-you' | 'crew-ally' | 'crew-rival' | 'tt' | 'tt-lure';
+/** How each kind is drawn: colour, width and dashes (world units). Still dashes: the subs moving along them show the way. */
+const LINE_STYLE: Record<LineKind, { c: string; w: number; dash: [number, number]; round?: boolean; a?: number }> = {
+  out: { c: '#f43f5ecc', w: 3, dash: [10, 12] },
+  back: { c: '#7ff3ffaa', w: 3, dash: [10, 12] },
+  dredge: { c: '#2dd4bfdd', w: 3, dash: [8, 9] },
+  hostile: { c: '#f43f5e', w: 4, dash: [14, 10] },
+  'hostile-rally': { c: '#f5b84b', w: 4, dash: [14, 10] },
+  'tether-ally': { c: '#2dd4bf', w: 3, dash: [10, 10] },
+  'crew-you': { c: '#60a5fa', w: 3.5, dash: [3, 7], round: true },
+  'crew-ally': { c: '#34d399', w: 3.5, dash: [3, 7], round: true },
+  'crew-rival': { c: '#f87171', w: 3.5, dash: [3, 7], round: true },
+  tt: { c: '#7ff3ff', w: 3, dash: [6, 14], round: true, a: 0.8 },
+  'tt-lure': { c: '#c4b5fd', w: 3, dash: [6, 14], round: true, a: 0.8 },
+};
+let mapLines: MapLine[] = [];
+let terrShapes: TerrShapes = { circles: [], tethers: [] }, marksKey = '';
+/** The caustic light's clock: it runs only while the map is still, so nothing but the camera moves under a finger. */
+let fxClock = 0, fxWall = 0;
+function paintLines(ctx: CanvasRenderingContext2D, z: number) {
+  for (const l of mapLines) {
+    if (l.gone) continue;
+    const st = LINE_STYLE[l.k];
+    ctx.globalAlpha = st.a ?? 1;
+    ctx.strokeStyle = st.c;
+    ctx.lineWidth = Math.max(st.w, 1 / z); // never thinner than a screen pixel
+    ctx.lineCap = st.round ? 'round' : 'butt';
+    ctx.setLineDash(st.dash);
+    ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+  }
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
 }
+
+/**
+ * The depth rings, painted on the floor canvas in world units: the ring lines (dashed), and on the zoomed-out World
+ * Map the zones' tints and names. Text and line widths are divided by the zoom, so they keep their size on screen.
+ */
+let ringFont = '';
+function paintRings(ctx: CanvasRenderingContext2D, z: number) {
+  const C = CENTER, strat = z < STRAT_Z, iz = 1 / Math.max(0.05, z);
+  if (strat) {
+    // zone tints: the Outer Shelf outside the Mid-Trench ring, bands for the Mid-Trench and the Abysmal Core
+    const far = 1e5;
+    ctx.fillStyle = 'rgba(16,185,129,0.08)';
+    ctx.beginPath(); ctx.rect(-far, -far, far * 2, far * 2); ctx.arc(C, C, R_MID, 0, Math.PI * 2); ctx.fill('evenodd');
+    ctx.lineWidth = R_MID - R_CORE; ctx.strokeStyle = 'rgba(59,130,246,0.13)';
+    ctx.beginPath(); ctx.arc(C, C, (R_CORE + R_MID) / 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = R_CORE - R_DEAD; ctx.strokeStyle = 'rgba(139,92,246,0.17)';
+    ctx.beginPath(); ctx.arc(C, C, (R_DEAD + R_CORE) / 2, 0, Math.PI * 2); ctx.stroke();
+  }
+  const ring = (r: number, c: string, dash: [number, number], a: number) => {
+    ctx.globalAlpha = strat ? Math.max(a, 0.9) : a; ctx.strokeStyle = c; ctx.lineWidth = 1.2 * iz;
+    ctx.setLineDash(strat ? [46 * iz, 30 * iz] : [dash[0] * iz, dash[1] * iz]);
+    ctx.beginPath(); ctx.arc(C, C, r, 0, Math.PI * 2); ctx.stroke();
+  };
+  ring(R_MID, '#7dd3fc', [22, 18], 0.5); ring(R_CORE, '#a78bfa', [22, 18], 0.5); ring(R_DEAD, '#67e8f9', [30, 14], 0.75); ring(R_CITADEL_CORE, '#c4b5fd', [10, 10], 0.8);
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+  // the zone names, four times round each ring (the World Map shows only the north and south ones)
+  ringFont ||= getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim() || 'sans-serif';
+  const names = (r: number, text: string, color: string, px: number, ew: boolean) => {
+    ctx.font = `800 ${px}px ${ringFont}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0.18em';
+    for (const [ux, uy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      if (ux && !ew) continue;
+      ctx.save(); ctx.translate(C + ux * r, C + uy * r); ctx.scale(iz, iz);
+      ctx.globalAlpha = strat ? 1 : 0.72; ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = '#020c18'; ctx.strokeText(text, 0, 0);
+      ctx.fillStyle = color; ctx.fillText(text, 0, 0); ctx.restore();
+    }
+  };
+  names(R_MID + 120, 'OUTER SHELF', '#6ee7b7', 9.5, !strat);
+  names((R_CORE + R_MID) / 2, 'MID-TRENCH', '#7dd3fc', 9.5, !strat);
+  names((R_DEAD + R_CORE) / 2, 'ABYSMAL CORE', '#c4b5fd', 9.5, !strat);
+  if (!strat) {
+    names(R_DEAD - 34, 'DEAD ZONE', '#a5f3fc', 9.5, true);
+    ctx.save(); ctx.translate(C, C + R_CITADEL_CORE + 26); ctx.scale(iz, iz); ctx.font = `800 8.5px ${ringFont}`;
+    ctx.lineWidth = 3; ctx.strokeStyle = '#020c18'; ctx.strokeText('CORE RING · NO TELEPORT', 0, 0); ctx.fillStyle = '#ddd6fe'; ctx.fillText('CORE RING · NO TELEPORT', 0, 0); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+/** Everything painted on the floor canvas over the seabed: Covenant territory, the depth rings, then the routes and tethers. */
+function paintMarks(ctx: CanvasRenderingContext2D, z: number) { paintTerritory(ctx, terrShapes); paintRings(ctx, z); paintLines(ctx, z); }
 
 /**
  * The Sunken Citadel: the oversized fortress at (300, 300), its central square venting a plasma vortex, with a
@@ -1778,12 +1859,12 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   // Dredging deployments run on cyan / teal dashes; combat marches on red ones.
   const dredging = new Set(s.marches.filter((m) => m.gather || m.target.type === 'node').map((m) => m.id));
   // A docked squad's route is put away with its sub: the pocket's own ring shows it at work.
-  const routes = plans.map((p) => `<line data-m="${esc(p.id)}" x1="${p.from.x.toFixed(0)}" y1="${p.from.y.toFixed(0)}" x2="${p.to.x.toFixed(0)}" y2="${p.to.y.toFixed(0)}" class="${p.out ? 'out' : 'back'}${dredging.has(p.id) ? ' dredge' : ''}${p.hidden ? ' gone' : ''}"/>`).join('');
+  const routes: MapLine[] = plans.map((p) => ({ x1: p.from.x, y1: p.from.y, x2: p.to.x, y2: p.to.y, k: dredging.has(p.id) ? 'dredge' : p.out ? 'out' : 'back', m: p.id, gone: !!p.hidden }));
   // Already out of sight when the map is drawn: it stays hidden without playing the fade again.
   const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${p.flip ? ' flip' : ''}${p.left ? ' left' : ''}${p.anchored ? ' anchored' : ''}${p.hidden ? ` docked${p.since >= DOCK_MS ? ' still' : ''}` : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p, subRot.get(p.id) ?? easedRot(p.id, p.rot, true))}"><span class="sub-hit" aria-hidden="true"></span><i class="sub-wake" aria-hidden="true"></i><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
   // Hostile locks on your Home Dome and held pockets: a crimson march trajectory and the enemy submarine on it.
   const foes = o.soft ? [] : threats(s).flatMap((t) => { const pth = threatPath(t, s.now); return pth ? [{ t, ...pth }] : []; });
-  const foeLines = foes.map((f) => { const a = fromCoord(f.from.X, f.from.Y), b = fromCoord(f.to.X, f.to.Y); return `<line x1="${a.x.toFixed(0)}" y1="${a.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}" class="hostile${f.t.kind === 'rally' ? ' rally' : ''}"/>`; }).join('');
+  const foeLines: MapLine[] = foes.map((f) => { const a = fromCoord(f.from.X, f.from.Y), b = fromCoord(f.to.X, f.to.Y); return { x1: a.x, y1: a.y, x2: b.x, y2: b.y, k: f.t.kind === 'rally' ? 'hostile-rally' : 'hostile' }; });
   const foeSubs = foes.map((f, i) => { const p = fromCoord(f.pos.X, f.pos.Y), b = fromCoord(f.to.X, f.to.Y), flip = b.x < p.x;
     // Two fleets on one target: their pills fan out (up and to alternate sides) instead of printing on top of each other.
     const k = foes.slice(0, i).filter((g) => g.to.X === f.to.X && g.to.Y === f.to.Y).length;
@@ -1791,17 +1872,24 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     return `<div class="sea-sub foe${f.t.kind === 'rally' ? ' rally' : ''}${flip ? ' flip' : ''}${foeNear(f) ? ' near' : ''}" data-foe="${esc(f.t.id)}" aria-label="Hostile submarine: [${esc(f.t.tag)}] ${esc(f.t.name)}" style="${off}transform:${subTransform(p, 0)}"><i class="foe-ring" aria-hidden="true"></i><img src="${sprite(f.t.kind === 'rally' ? 'map_sub_hostile_rally' : 'map_sub_hostile')}" alt="" draggable="false"><span class="foe-tag map-label" data-lp="2">${f.t.tag ? `<b>[${esc(f.t.tag)}]</b> ` : ''}${esc(f.t.name)}</span></div>`; }).join('');
   // Tether Support answering your call: a fellow member's escort sailing in to stand beside your Home Dome (teal).
   const allies = o.soft ? [] : garrisonsSent(s).flatMap((g) => { const pth = tetherPath(s, g, s.now); return pth ? [{ g, ...pth }] : []; });
-  const allyLines = allies.filter((a) => a.k < 1).map((a) => { const p = fromCoord(a.pos.X, a.pos.Y), b = fromCoord(a.to.X, a.to.Y); return `<line x1="${p.x.toFixed(0)}" y1="${p.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}" class="tether-ally"/>`; }).join('');
+  const allyLines: MapLine[] = allies.filter((a) => a.k < 1).map((a) => { const p = fromCoord(a.pos.X, a.pos.Y), b = fromCoord(a.to.X, a.to.Y); return { x1: p.x, y1: p.y, x2: b.x, y2: b.y, k: 'tether-ally' }; });
   const allySubs = allies.map((a) => { const p = fromCoord(a.pos.X, a.pos.Y), b = fromCoord(a.to.X, a.to.Y), f = fromCoord(a.from.X, a.from.Y), flip = b.x < f.x;
     return `<div class="sea-sub ally${flip ? ' flip' : ''}${a.k >= 1 ? ' held' : ''}" data-ally="${esc(`${a.g.for}:${a.g.sentAt}`)}" aria-label="Tether Support: ${esc(a.g.name)}" style="transform:${subTransform(p, 0)}"><img src="${sprite('map_sub_tether')}" alt="" draggable="false"><span class="ally-tag map-label" data-lp="2"><b>Tether</b> ${esc(a.g.name)}</span></div>`; }).join('');
   const popMarch = subPop ? s.marches.find((m) => m.id === subPop && m.returnAt > s.now) : undefined;
   if (subPop && !popMarch) subPop = null;
 
 
-  const worldHtml = () => `${territorySvg(s, size)}${staged}${selPin}${pingHtml()}${objects}
-      ${crews.some((c) => c.tether) ? `<svg class="sea-tethers" viewBox="0 0 ${size} ${size}" aria-hidden="true">${crews.map((c) => c.tether).join('')}</svg>` : ''}${crews.map((c) => c.html).join('')}
-      ${ringsSvg(size)}
-      ${routes || foeLines || allyLines ? `<svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}${allyLines}${foeLines}</svg>` : ''}
+  // The lines and the territory are drawn on the seabed's canvases, not as SVG inside the world layer.
+  if (!o.soft) {
+    const terr = territoryShapes(s);
+    mapLines = [...routes, ...allyLines, ...foeLines, ...crews.flatMap((c) => (c.tether ? [c.tether] : [])),
+      ...terr.tethers.map((t): MapLine => ({ x1: t.x1, y1: t.y1, x2: t.x2, y2: t.y2, k: t.lure ? 'tt-lure' : 'tt' }))];
+    terrShapes = terr;
+    const key = JSON.stringify([terr.circles, mapLines]);
+    if (key !== marksKey) { marksKey = key; refreshSeabedMarks(); }
+  }
+  const worldHtml = () => `${staged}${selPin}${pingHtml()}${objects}
+      ${crews.map((c) => c.html).join('')}
       ${subs}${allySubs}${foeSubs}
       ${beam.on ? scanZoneHtml() : ''}`;
 
@@ -1833,7 +1921,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
 
 /** Call after every render: positions the camera (first visit: your dome), lights the map and starts the animation. */
 export function mountSeaMap(s: GameState, soft = false) {
-  setSeabedDark(paintDark); setSeabedLabels(edgeLabels); setCaustics(sprite('map/caustics')); // registered here, not at load: terrain.ts and this module import each other
+  setSeabedDark(paintDark); setSeabedLabels(edgeLabels); setSeabedMarks(paintMarks); setCaustics(sprite('map/caustics')); // registered here, not at load: terrain.ts and this module import each other
   const vp = viewport(); if (!vp) return;
   // Soft: the world layer was kept as it stood (SeaMapOpts.soft), so its fog, lights and object index still hold.
   if (!soft) { ensureFog(s); computeLights(s); indexObjects(vp); }

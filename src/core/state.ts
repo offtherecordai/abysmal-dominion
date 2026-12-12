@@ -65,6 +65,8 @@ export interface March {
   id: string; target: { type: 'monster' | 'tile' | 'player' | 'realplayer' | 'intel' | 'node' | 'dome' | 'lure'; id: string }; squad: Squad;
   /** For a hunt or rally: which monster on the map (MonsterSpawn id) the fleet sails at. */
   spawn?: string;
+  /** That monster's level when the fleet set out (core/stateage.ts): the battle is fought against it at this level. */
+  lv?: number;
   /** Lead hero (heroIds[0]); kept for older saves and the game server. */
   heroId: string | null;
   /** Up to three heroes sailing with the fleet, lead first. */

@@ -28,13 +28,12 @@ import { applyGrants } from './grants';
 import { CENTER, GRID, MAP_SCALE, R_CITADEL_CORE, R_DEAD, R_MID as R_OUTER_SHELF, TILE_WIDTH, centerDist, fromCoord, hash01, inDeadZone, nodePos, placeName, tilePos, toCoord, worldSize } from './mapgeo';
 import { DECREES, TITLES, TITLE_IDS, newCitadel, yourCovenantReigns, youAreLordAbyss, type CitadelState, type Decree, type LiveBattle, type TitleId } from './reign';
 import type { ArmyModifiers } from './combat';
-import { liveMonsters, monsterWidth, rehomeMonsters } from './spawns';
+import { liveMonsters, monsterWidth, rehomeMonsters, spawnDef } from './spawns';
 import { DAY, HOUR, MIN, dayIndex, log, type GameState } from './state';
 import { currentOrNext, nextSlot, prevSlot } from './calendar';
 import { nextRandom } from './rng';
 import { footprintOverAbyss } from './seabed';
 import { CITADEL_NAME, homeTile, type Tile } from './world';
-import { SEA_MONSTERS } from '../data/content';
 
 export { CITADEL_NAME } from './world';
 export const BATTLE_NAME = 'Battle Of The Abyss';
@@ -456,7 +455,7 @@ export function landingCheck(s: GameState, X: number, Y: number, forStructure: S
   // Your Covenant's Bastion, Pylons and Lure stand on the seabed too (structures keep their own spacing: core/territory.ts).
   if (!forStructure) for (const st of terr(s)?.structures ?? []) { const p = fromCoord(st.X, st.Y); if (Math.hypot(p.x - x, p.y - y) < DOME_W / 2 + STRUCTURE_FOOT[st.kind] + 10) return { ok: false, reason: `The ${STRUCTURE_NAME[st.kind]} stands here` }; }
   for (const m of liveMonsters(s)) {
-    const d = SEA_MONSTERS.find((q) => q.id === m.def);
+    const d = spawnDef(m);
     if (d && Math.hypot(m.x - x, m.y - y) < (DOME_W + monsterWidth(d)) * 0.55) return { ok: false, reason: 'Something large holds that water' }; // never names it: that would be a free scan
   }
   return { ok: true };

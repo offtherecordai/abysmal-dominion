@@ -5,7 +5,7 @@ import type { SubClass } from '../data/submarines';
 import { ALLIED_BLOCK, ownerTag, standing } from './accord';
 import { SURGE_NODE, isSurgeNode } from './storm';
 import { BUILDINGS, OPEN_PLOT_BUILDINGS, type BuildingId } from '../data/buildings';
-import { huntTarget } from './spawns';
+import { huntTarget, spawnById, spawnDef } from './spawns';
 import { SEA_MONSTERS, bountiesFor } from '../data/content';
 import * as X from './sublevel';
 import { DOME_TIERS, PLOT_BY_ID, domeTierFor, newPlotsAtTier, plotsForTier, type DomeTierDef } from '../data/dome';
@@ -356,7 +356,7 @@ export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: 
   const heroIds = heroList(heroArg);
   const chk = checkFleet(s, squad, heroIds, 'striker');
   if (!chk.ok) return chk;
-  let travel: number, spawn: string | undefined, allies = 0;
+  let travel: number, spawn: string | undefined, allies = 0, lv: number | undefined;
   if (target.type === 'monster') {
     const b = SEA_MONSTERS.find((x) => x.id === target.id);
     if (!b) return fail('Unknown target');
@@ -365,7 +365,9 @@ export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: 
     if (!spawn) return fail(`No ${b.name} on the map right now: one will surface shortly`);
     const st = spendStamina(s, b.stamina);
     if (!st.ok) return st;
-    travel = marchTravel(s, 20 + b.level * 6, squad, heroIds);
+    // The monster at its own level (State Age): the farther-out beasts of a deeper ring take longer to reach.
+    const sp = spawnById(s, spawn); lv = sp?.lv;
+    travel = marchTravel(s, 20 + (sp ? spawnDef(sp) : b).level * 6, squad, heroIds);
   } else {
     const t = tileById(s.world, target.id);
     if (!t) return fail('Unknown location');
@@ -383,6 +385,7 @@ export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: 
   }
   const m = takeFleet(s, target, squad, heroIds, { arriveAt: s.now + travel * 1000, returnAt: s.now + travel * 2000 });
   if (spawn) m.spawn = spawn;
+  if (lv) m.lv = lv;
   if (allies) { m.allies = allies; log(s, `Covenant rally on The Sunken Citadel: ${allies} members sail with you.`); }
   log(s, `Fleet launched (${squadSize(squad)} subs${heroIds.length ? `, ${heroIds.map((h) => HERO_BY_ID[h].name.replace(/ ".*"/, '')).join(', ')}` : ''}).`);
   return OK;

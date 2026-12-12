@@ -1,3 +1,4 @@
+import { STATE_LAUNCH } from '../src/core/stateage';
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../src/core/world';
 import { SCAN_RADIUS, SWEEP_RANGE, inCircle, monsterSpawns, tilePos, worldSize } from '../src/ui/seamap';
@@ -27,8 +28,17 @@ describe('open-ocean map layout', () => {
 });
 
 describe('Leviathans and Krakens on the open ocean', () => {
-  it('scatters the live monsters on their own open-water spots, every kind present', () => {
-    const g = newGame(); advance(g, g.now);
+  it('scatters the live monsters on their own open-water spots, every kind present the State Age allows', () => {
+    // An early state: the starter Leviathans and the Abyssal Sentinel only.
+    const early = newGame(STATE_LAUNCH + 3600_000); advance(early, early.now);
+    const kinds = new Set(monsterSpawns(early).filter((s) => !s.def.storm).map((s) => s.def.id)); // launch day is a storm Saturday
+    expect([...kinds].sort()).toEqual(['angler4', 'crab3', 'eel1', 'sentinel']);
+    // and the only storm bosses up are the two the early state allows, at early-state levels
+    const storm = monsterSpawns(early).filter((s) => s.def.storm);
+    expect(new Set(storm.map((s) => s.def.id))).toEqual(new Set(['anemone', 'maw']));
+    expect(Math.max(...monsterSpawns(early).map((s) => s.def.level))).toBeLessThanOrEqual(5);
+    // Three weeks on: every kind.
+    const g = newGame(STATE_LAUNCH + 20 * 86_400_000); advance(g, g.now);
     const spawns = monsterSpawns(g);
     for (const b of SEA_MONSTERS.filter((m) => !m.storm)) expect(spawns.some((s) => s.def.id === b.id), b.id).toBe(true);
     expect(spawns.every((s) => s.key.startsWith('monster:'))).toBe(true);

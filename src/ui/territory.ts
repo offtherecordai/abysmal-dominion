@@ -50,27 +50,43 @@ const STRUCT_W: Record<StructureKind, number> = { bastion: 128, pylon: 52, lure:
 
 // ---------------- Map layer ----------------
 /** The lit grid: each Bastion / Pylon circle with its glowing perimeter (only the outer edge of the union shows), and acoustic tethers. */
-export function territorySvg(s: GameState, size: number): string {
+/**
+ * Covenant territory as shapes for the map's canvases: the reach circles of the Bastion and Sonar Pylons (painted on
+ * the floor canvas, filled, with one outline round their union), and the tethers from every Pylon to the structure it
+ * chains to, the Lure to its nearest light (drawn moving on the light canvas). In world units.
+ */
+export interface TerrShapes { circles: { x: number; y: number; r: number }[]; tethers: { x1: number; y1: number; x2: number; y2: number; lure: boolean }[] }
+export function territoryShapes(s: GameState): TerrShapes {
   const rs = Ac.reaches(s);
-  if (!rs.length) return '';
-  const u = (n: number) => n * 10; // map coordinate → world units
-  const circles = rs.map((c, i) => ({ i, x: fromCoord(c.X, c.Y).x, y: fromCoord(c.X, c.Y).y, r: u(c.r), s: c.s }));
-  const masks = circles.map((c) => `<mask id="trm${c.i}"><rect width="${size}" height="${size}" fill="#fff"/>${circles.filter((o) => o !== c).map((o) => `<circle cx="${o.x.toFixed(0)}" cy="${o.y.toFixed(0)}" r="${(o.r - 2).toFixed(0)}" fill="#000"/>`).join('')}</mask>`).join('');
-  const fill = circles.map((c) => `<circle cx="${c.x.toFixed(0)}" cy="${c.y.toFixed(0)}" r="${c.r}"/>`).join('');
-  const edge = circles.map((c) => `<circle cx="${c.x.toFixed(0)}" cy="${c.y.toFixed(0)}" r="${c.r}" mask="url(#trm${c.i})"/>`).join('');
-  // Tethers: every Pylon to the nearest structure it chains to (the Bastion, or a Pylon nearer the Bastion); the Lure to its nearest light.
+  if (!rs.length) return { circles: [], tethers: [] };
+  const circles = rs.map((c) => ({ ...fromCoord(c.X, c.Y), r: c.r * 10 })); // map coordinate → world units
   const all = Ac.terr(s)?.structures ?? [];
   const b = all.find((x) => x.kind === 'bastion');
   const dist = (a: TerrStructure, c: TerrStructure) => Math.hypot(a.X - c.X, a.Y - c.Y);
-  const lines = b ? all.filter((x) => x.kind !== 'bastion').map((x) => {
+  const tethers = b ? all.filter((x) => x.kind !== 'bastion').flatMap((x) => {
     const pool = all.filter((y) => y !== x && y.kind !== 'lure' && (y.kind === 'bastion' || dist(y, b) < dist(x, b)));
     const to = pool.sort((p, q) => dist(p, x) - dist(q, x))[0];
-    if (!to) return '';
+    if (!to) return [];
     const a = fromCoord(x.X, x.Y), c = fromCoord(to.X, to.Y);
-    return `<line class="tt-line${x.kind === 'lure' ? ' lure' : ''}" x1="${a.x.toFixed(0)}" y1="${a.y.toFixed(0)}" x2="${c.x.toFixed(0)}" y2="${c.y.toFixed(0)}"/>`;
-  }).join('') : '';
-  return `<svg class="sea-terr" viewBox="0 0 ${size} ${size}" aria-hidden="true" style="--tc:${OWN}"><defs>${masks}</defs>
-    <g class="tr-fill">${fill}</g><g class="tr-edge">${edge}</g><g class="tr-edge2">${edge}</g><g class="tr-tether">${lines}</g></svg>`;
+    return [{ x1: a.x, y1: a.y, x2: c.x, y2: c.y, lure: x.kind === 'lure' }];
+  }) : [];
+  return { circles, tethers };
+}
+/** Paint the territory's reach on the floor canvas: a faint fill, and the union's outline (violet, a cyan line on it). */
+export function paintTerritory(ctx: CanvasRenderingContext2D, t: TerrShapes) {
+  if (!t.circles.length) return;
+  ctx.fillStyle = 'rgba(139,92,246,0.07)';
+  ctx.beginPath(); for (const c of t.circles) { ctx.moveTo(c.x + c.r, c.y); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); } ctx.fill('nonzero');
+  // Each circle's edge, only where no other circle covers it: the outline of the whole territory.
+  const far = 1e5;
+  for (const c of t.circles) {
+    ctx.save();
+    for (const o of t.circles) if (o !== c) { ctx.beginPath(); ctx.rect(-far, -far, far * 2, far * 2); ctx.arc(o.x, o.y, Math.max(1, o.r - 2), 0, Math.PI * 2); ctx.clip('evenodd'); }
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(167,139,250,0.55)'; ctx.lineWidth = 7; ctx.stroke();
+    ctx.strokeStyle = 'rgba(103,232,249,0.95)'; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.restore();
+  }
 }
 
 /** Map objects: the structures (and the Behemoth during a Hunt) and the Tactical Pins, as `{ y, html }` for depth sorting. */

@@ -12,6 +12,7 @@ import { fmtClock, fmtEta, fmtNum, fmtTime } from '../core/format';
 import { unreadReports } from '../core/reports';
 import { inCovenant } from '../core/covenant';
 import { nodeById } from '../core/gather';
+import { liveMonsters, spawnById, spawnDef } from '../core/spawns';
 import { type GameState } from '../core/state';
 import { canAttackTile, tileById, travelSeconds } from '../core/world';
 import { INTEL_ART as intelArt, surgeAura } from './art';
@@ -161,12 +162,22 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const placeBar = ui.terrPlace ? placeHerald(ui.terrPlace) : ui.relocating ? `<div class="tp-herald" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
   // Storm bosses are listed (first) only while the storm is overhead.
   // Storm bosses ride in a strip of five cells above the list (only while the storm is overhead), so the sheet never scrolls.
-  const stormStrip = storm ? `<div class="hunt-strip">${SEA_MONSTERS.filter((b) => b.storm).map((b) => `<button class="hunt-tile" data-act="locatemonster" data-v="${b.id}" title="${esc(b.name)}: ${esc(b.storm!.title)}"><span class="md-art-wrap"><img src="${sprite(monsterArt(b))}" alt="">${surgeAura(b)}</span><b>${esc(b.name.replace(/^The /, ''))}</b><small>Lv ${b.level} · ${b.rally ? 'Rally' : `⚡${b.stamina}`}</small></button>`).join('')}</div>` : '';
-  const monsters = stormStrip + SEA_MONSTERS.filter((b) => !b.storm).map((b) => `<button class="hunt-row${b.rally ? ' kraken' : ''}" data-act="locatemonster" data-v="${b.id}"><img src="${sprite(monsterArt(b))}" alt="">
-    <span class="grow"><b>${esc(b.name)}</b><small>${b.rally ? 'Kraken rally' : 'Leviathan'} · Lv ${b.level} · ⚔ ${fmtNum(monsterPower(b))}</small></span><span class="hunt-cost">⚡${b.stamina}</span></button>`).join('');
+  // The Hunts list: every kind with the levels it is on the map at today (State Age); a kind the state has not
+  // brought up yet is listed, greyed, so players see what is coming.
+  const live = liveMonsters(s);
+  const lvOf = (id: string) => { const l = live.filter((x) => x.def === id).map((x) => spawnDef(x).level); return l.length ? [Math.min(...l), Math.max(...l)] as const : null; };
+  const lvText = (r: readonly [number, number]) => (r[0] === r[1] ? `Lv ${r[0]}` : `Lv ${r[0]}–${r[1]}`);
+  const stormStrip = storm ? `<div class="hunt-strip">${SEA_MONSTERS.filter((b) => b.storm && lvOf(b.id)).map((b) => { const r = lvOf(b.id)!; return `<button class="hunt-tile" data-act="locatemonster" data-v="${b.id}" title="${esc(b.name)}: ${esc(b.storm!.title)}"><span class="md-art-wrap"><img src="${sprite(monsterArt(b))}" alt="">${surgeAura(b)}</span><b>${esc(b.name.replace(/^The /, ''))}</b><small>${lvText(r)} · ${b.rally ? 'Rally' : `⚡${b.stamina}`}</small></button>`; }).join('')}</div>` : '';
+  const monsters = stormStrip + SEA_MONSTERS.filter((b) => !b.storm).map((b) => {
+    const r = lvOf(b.id), low = r ? spawnDef({ def: b.id, lv: r[0] }) : b;
+    return `<button class="hunt-row${b.rally ? ' kraken' : ''}${r ? '' : ' later'}" data-act="locatemonster" data-v="${b.id}"${r ? '' : ' disabled'}><img src="${sprite(monsterArt(b))}" alt="">
+    <span class="grow"><b>${esc(b.name)}</b><small>${b.rally ? 'Kraken rally' : 'Leviathan'} · ${r ? `${lvText(r)} · ⚔ ${fmtNum(monsterPower(low))}${r[0] !== r[1] ? '+' : ''}` : 'Not in the trench yet: rises with the State Age'}</small></span><span class="hunt-cost">⚡${b.stamina}</span></button>`;
+  }).join('');
   const t = ui.selectedTile ? tileById(w, ui.selectedTile) : null;
   const pickedIntel = ui.selectedTile?.startsWith('intel:') ? I.contactById(s, ui.selectedTile.slice(6)) : undefined;
-  const pickedMonster = ui.selectedTile?.startsWith('monster:') ? SEA_MONSTERS.find((b) => b.id === ui.selectedTile!.split(':')[1]) : undefined;
+  // A monster picked on the map: at its own level (State Age); from a list, its kind as it is.
+  const pickedSpawn = ui.selectedTile?.startsWith('monster:') ? spawnById(s, ui.selectedTile.split(':')[2]) : undefined;
+  const pickedMonster = ui.selectedTile?.startsWith('monster:') ? (pickedSpawn ? spawnDef(pickedSpawn) : SEA_MONSTERS.find((b) => b.id === ui.selectedTile!.split(':')[1])) : undefined;
   const pickedNode = ui.selectedTile?.startsWith('node:') ? nodeById(s, ui.selectedTile.slice(5)) : undefined;
   const pickedSpot = parseSpot(ui.selectedTile);
   const pickedDome = ui.selectedTile?.startsWith('wd:') ? Wd.domeById(s, ui.selectedTile.slice(3)) : undefined;

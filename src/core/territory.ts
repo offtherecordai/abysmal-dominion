@@ -359,7 +359,7 @@ export function qmBuy(s: GameState, itemId: string): ActionResult {
 }
 
 /** Bio-Cores a sea monster yields: more from big ones and Kraken rallies. */
-export const bioCoresFor = (monsterId: string) => { const b = SEA_MONSTERS.find((x) => x.id === monsterId); return b ? (b.rally ? 30 : 2 + Math.ceil(b.level / 2)) : 0; };
+export const bioCoresFor = (monsterId: string, level?: number) => { const b = SEA_MONSTERS.find((x) => x.id === monsterId); return b ? (b.rally ? 30 : 2 + Math.ceil((level ?? b.level) / 2)) : 0; };
 /** Where the Lure stands, in world units (for the map). */
 export const structurePos = (st: { X: number; Y: number }) => fromCoord(st.X, st.Y);
 export { bastionOf, lureOf };

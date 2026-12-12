@@ -4,7 +4,7 @@
  * rallies that gather for 5 minutes before launching. Fellow members are simulated, deterministically from the
  * Covenant id and the clock, so the game server computes the same thing. Server mode uses the real Covenant instead.
  */
-import { huntTarget } from './spawns';
+import { huntTarget, spawnById, spawnDef } from './spawns';
 import {
   ASSISTS_PER_DAY, COVENANT_BY_ID, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATIONS_PER_DAY, FOUNDED_COLOR, FOUND_COST_CRYSTALS,
   HONOR_PER_ASSIST, RALLY_WINDOW_MS, doctrineXpNeed, type DoctrineId,
@@ -319,7 +319,7 @@ export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id
   if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'A Trench Kraken rally needs at least 1 Goliath' };
   const chk = checkFleet(s, squad, heroIds, 'rally');
   if (!chk.ok) return chk;
-  let level: number, name: string, spawn: string | undefined;
+  let level: number, name: string, spawn: string | undefined, lv: number | undefined;
   if (target.type === 'monster') {
     const b = SEA_MONSTERS.find((x) => x.id === target.id);
     if (!b || !b.rally) return { ok: false, reason: 'Only Trench Krakens are rallied' };
@@ -327,7 +327,8 @@ export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id
     if (!spawn) return { ok: false, reason: `No ${b.name} on the map right now: one will surface shortly` };
     if (s.charge < b.stamina) return { ok: false, reason: `Need ${b.stamina} Searchlight Charge` };
     s.charge -= b.stamina; s.stats.staminaSpent += b.stamina;
-    level = b.level; name = b.name;
+    const sp = spawnById(s, spawn);
+    level = sp ? spawnDef(sp).level : b.level; name = b.name; lv = sp?.lv;
   } else {
     const c = contactById(s, target.id);
     if (!c || c.kind !== 'kraken') return { ok: false, reason: 'That contact is not a Kraken sighting' };
@@ -341,6 +342,7 @@ export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id
   const m = takeFleet(s, target, squad, heroIds, { departAt: launchAt, arriveAt: launchAt + travel * 1000, returnAt: launchAt + travel * 2000 });
   m.allies = joiners.length; m.targetName = name;
   if (spawn) m.spawn = spawn;
+  if (lv) m.lv = lv;
   m.rally = { leader: s.commander, you: true, startAt: s.now, launchAt, joiners };
   if (target.type === 'intel') { const c = contactById(s, target.id)!; c.status = 'active'; c.marchId = m.id; c.seen = true; }
   log(s, `Rally on ${name} is mustering: ${joiners.length} Covenant members answering, launch in 5:00.`);

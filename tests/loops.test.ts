@@ -1,4 +1,5 @@
 import * as X from '../src/core/sublevel';
+import { STATE_LAUNCH } from '../src/core/stateage';
 import { describe, expect, it } from 'vitest';
 import { TROOPS, squadSize } from '../src/data/troops';
 import { SEA_MONSTERS } from '../src/data/content';
@@ -79,7 +80,8 @@ describe('Trench Medbay', () => {
     expect(squadSize(s.wounded)).toBe(0);
   });
   it('a lost hunt sends damaged subs to the Medbay and files a readable report', () => {
-    const s = game();
+    // a grown state (Week 3+), where the Trench Hydra roams
+    const s = rich(newGame(STATE_LAUNCH + 21 * 86_400_000)); advance(s, s.now);
     s.troops = { sapper: 5, rifleman: 5, ironclad: 5, rally: 0 };
     const b = SEA_MONSTERS.find((x) => x.id === 'lev6')!;
     expect(A.sendMarch(s, { type: 'monster', id: b.id }, { sapper: 5, rifleman: 5, ironclad: 5, rally: 0 }, []).ok).toBe(true);

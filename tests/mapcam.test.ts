@@ -15,13 +15,15 @@ describe('Trench Map camera: one layer, no seams', () => {
     expect(map).toMatch(/class="sea-world"[^>]*transform:translate3d\(/);
     // rings and their labels, domes and pins all sit inside that one container
     const world = map.slice(map.indexOf('class="sea-world"'));
-    for (const part of ['sea-rings', 'sea-obj']) expect(world, part).toContain(part);
+    // the pins sit inside that one container; the depth rings are painted on the seabed canvas, not as SVG in it
+    expect(world).toContain('sea-obj');
+    for (const svg of ['sea-rings', 'sea-terr', 'sea-routes', 'sea-tethers']) expect(map, svg).not.toContain(svg);
     // Layers cost a phone graphics memory. Under the world: the floor canvas (slid by the camera, repainted rarely) and
     // one half-resolution light canvas (caustics, darkness, haze). Nothing of them sits inside the world layer, and
     // with no fleet out the routes layer is left out.
     expect(map.match(/<canvas class="sea-(bg|fx)"/g)).toHaveLength(2);
     expect(map.indexOf('class="sea-fx"')).toBeLessThan(map.indexOf('class="sea-world"'));
-    for (const gone of ['sea-bed', 'sea-dark', 'sea-haze', 'sea-caus', 'sea-light', 'sea-edge', 'sea-routes', 'sea-topfade']) expect(map, gone).not.toContain(gone);
+    for (const gone of ['sea-bed', 'sea-dark', 'sea-haze', 'sea-caus', 'sea-light', 'sea-edge', 'sea-topfade']) expect(map, gone).not.toContain(gone);
   });
 
   it('keeps the view centred when the zoom is pushed past its limits', () => {

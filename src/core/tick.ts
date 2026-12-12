@@ -1,7 +1,6 @@
 import { hullAfterBattle } from './drydock';
 import { OVERDRIVE, isSurgeSpawn, overdriveOn, scoreSurge, tickStorm } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
-import { SEA_MONSTERS } from '../data/content';
 import { domeTierFor } from '../data/dome';
 import { RESEARCH_BY_ID } from '../data/research';
 import { TROOPS, TROOP_CLASSES, emptySquad, fullSquad, squadCargo, squadSize, type Squad, type TroopClass } from '../data/troops';
@@ -11,6 +10,7 @@ import { armyMods, processHelps, prestigeLogin } from './actions';
 import { fileReport, type ReportKind } from './reports';
 import { challengersDuring, clearSlot, cutDredge, occupantAt, refreshGather, settleGather, NODE_NAME, nodeById, type PocketOccupant, type ResourceNode } from './gather';
 import { defeatSpawn, refreshMonsters } from './spawns';
+import { leveledMonster } from './stateage';
 import { teamCredit, tickCovenant } from './covenant';
 import { bioCoresFor, resolveBehemoth, tickTerritory } from './territory';
 import { simulateBattle, armyPower } from './combat';
@@ -195,7 +195,8 @@ function resolveMarch(state: GameState, m: March) {
   if (m.target.type === 'node') { resolveDredge(state, m, mods, lead); return; }
   if (m.target.type === 'intel') { resolveIntel(state, m, mods); return; }
   if (m.target.type === 'monster') {
-    const b = SEA_MONSTERS.find((x) => x.id === m.target.id)!;
+    // The monster at the level it had when the fleet set out (older marches: its kind's own level).
+    const b = leveledMonster(m.target.id, m.lv)!;
     // Rally: the Covenant members who answered add their own fleets (each ~80% of yours).
     const army = fullSquad(m.squad);
     if (m.allies) for (const c of TROOP_CLASSES) army[c] += Math.round(m.squad[c] * 0.8 * m.allies);
@@ -218,9 +219,11 @@ function resolveMarch(state: GameState, m: March) {
       if (b.rally) state.stats.rallies++; teamCredit(state, 'rallies', 1);
       passXp(state, b.rally ? 60 : 20);
       // Hunts feed the Symbionts: Nutrient Slurry from every kill, Helix Samples from the bigger ones.
-      m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? 20 : 3 + b.level }, { type: 'material', id: 'nutrientSlurry', amount: b.rally ? 40 : 6 + b.level * 2 }, { type: 'material', id: 'bioCores', amount: bioCoresFor(b.id) }, ...(b.rally || b.level >= 4 ? [{ type: 'material' as const, id: 'helixSamples' as const, amount: b.rally ? 8 : Math.ceil(b.level / 4) }] : []),
+      // A rally's extras are sized for a Lv 8 Guardian: an early-state, lower-level one gives a share (never under a quarter).
+      const rf = b.rally ? Math.min(1, Math.max(0.25, b.level / 8)) : 1, rx = (n: number) => Math.max(1, Math.round(n * rf));
+      m.loot = [...b.reward, { type: 'combatManuals', amount: b.rally ? rx(20) : 3 + b.level }, { type: 'material', id: 'nutrientSlurry', amount: b.rally ? rx(40) : 6 + b.level * 2 }, { type: 'material', id: 'bioCores', amount: b.rally ? rx(bioCoresFor(b.id, b.level)) : bioCoresFor(b.id, b.level) }, ...(b.rally || b.level >= 4 ? [{ type: 'material' as const, id: 'helixSamples' as const, amount: b.rally ? rx(8) : Math.ceil(b.level / 4) }] : []),
         // BioTags of a random hero: 1-2 Standard from a hunt, 1 Veteran from a big one, 3 Veteran from a Kraken rally.
-        { type: 'tagDraw' as const, rarity: b.rally || b.level >= 8 ? 'epic' as const : 'rare' as const, amount: b.rally ? 3 : b.level >= 8 ? 1 : b.level >= 4 ? 2 : 1 }];
+        { type: 'tagDraw' as const, rarity: (b.rally && b.level >= 5) || b.level >= 8 ? 'epic' as const : 'rare' as const, amount: b.rally ? rx(3) : b.level >= 8 ? 1 : b.level >= 4 ? 2 : 1 }];
       // Core Overdrive: +20% on the resources a hunt brings home.
       if (overdriveOn(state)) m.loot = m.loot.map((g) => (g.type === 'resources' ? { ...g, bag: Object.fromEntries(Object.entries(g.bag).map(([r, n]) => [r, Math.round((n ?? 0) * (1 + OVERDRIVE.yieldPct / 100))])) } : g));
       // A storm boss counts toward this storm's recovery rewards (its own drops are in its reward list).

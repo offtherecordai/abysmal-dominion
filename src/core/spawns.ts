@@ -20,10 +20,13 @@ import { MAP_SCALE, PAD, R_CORE, R_DEAD, R_MID, TILE_WIDTH, centerDist, hash01, 
 import type { GameState } from './state';
 import { stormInfo } from './storm';
 import { homeTile } from './world';
+import { leveledMonster, levelRange, stageFor, type SpawnRole } from './stateage';
 
-export type SpawnRole = 'solo' | 'elite' | 'boss';
+export type { SpawnRole } from './stateage';
 export interface MonsterSpawn {
   id: string; def: string; role: SpawnRole; zone: 'home' | 'map'; x: number; y: number; bornAt: number;
+  /** Its level, set by the State Age and its ring when it surfaced (core/stateage.ts); none on older saves: its kind's own. */
+  lv?: number;
   /** Open-trench monsters: the depth ring this slot belongs to (its replacement comes back in the same ring). */
   ring?: Zone;
   /** Set when it was defeated: it leaves the map and a replacement is due at `respawnAt`. */
@@ -39,7 +42,7 @@ export interface MonsterSpawn {
 }
 export interface MonsterPop { v: number; seq: number; spawns: MonsterSpawn[]; /** The storm whose bosses have been seeded. */ stormFor?: number }
 
-const POP_VERSION = 2;
+const POP_VERSION = 3; // 3: levels by State Age and ring (the whole population surfaces again under the new rules)
 /** Inside this radius of the Home Dome (the SCAN radius, less a margin) sits the home ring. */
 export const HOME_RING = 580 * MAP_SCALE;
 const HOME_CLEAR = 135; // keep the dome itself clear
@@ -82,6 +85,18 @@ export const monsterWidth = (d: SeaMonsterDef) => (d.rally && d.kind === 'guardi
 export const minGap = (a: SeaMonsterDef, b: SeaMonsterDef) => (SPACING * (monsterWidth(a) + monsterWidth(b))) / 2;
 
 const alive = (sp: MonsterSpawn) => sp.diedAt === undefined;
+/** A spawn as it fights and is drawn: its kind at its own level. */
+export const spawnDef = (sp: Pick<MonsterSpawn, 'def' | 'lv'>): SeaMonsterDef => leveledMonster(sp.def, sp.lv) ?? DEF(sp.def);
+/** Kinds the State Age allows for a role: the pool's own where it has any, else the stage's list. */
+function allowed(s: GameState, role: SpawnRole, pool: string[]): string[] {
+  const ok = stageFor(s.now).kinds[role], kept = pool.filter((x) => ok.includes(x));
+  return kept.length ? kept : ok;
+}
+/** A new spawn's level: rolled from its seed within the State Age's range for its kind, ring and role. */
+function rollLevel(s: GameState, id: string, def: SeaMonsterDef, ring: Zone, role: SpawnRole): number {
+  const [lo, hi] = levelRange(s.now, def, ring, role);
+  return lo + Math.min(hi - lo, Math.floor(hash01(`${s.rngSeed}:${id}:lv`, 9) * (hi - lo + 1)));
+}
 export const liveMonsters = (s: GameState) => (s.monsters?.spawns ?? []).filter(alive);
 export const spawnById = (s: GameState, id: string | undefined) => (id ? s.monsters?.spawns.find((x) => x.id === id) : undefined);
 
@@ -95,7 +110,7 @@ function obstacles(s: GameState) {
 
 /** Which monster this spawn will be: by role, and for the open trench by its depth ring (stronger the deeper in). */
 function pickDef(s: GameState, id: string, role: SpawnRole, zone: 'home' | 'map', ring: Zone, notDef?: string, slot?: number): SeaMonsterDef {
-  const pool = zone === 'home' ? (role === 'boss' ? ['sentinel'] : ROLE_DEFS[role]) : RING_DEFS[ring][role];
+  const pool = allowed(s, role, zone === 'home' ? (role === 'boss' ? ['sentinel'] : ROLE_DEFS[role]) : RING_DEFS[ring][role]);
   // Seeding walks the pool in order so every kind is on the map from the start; later spawns roll.
   const d = DEF(slot !== undefined ? [...new Set(pool)][slot % new Set(pool).size] : pool[Math.floor(hash01(`${s.rngSeed}:${id}:def`, 7) * pool.length)]);
   if (!notDef || d.id !== notDef) return d;
@@ -127,9 +142,9 @@ function place(s: GameState, id: string, def: SeaMonsterDef, zone: 'home' | 'map
   const [bandLo, bandHi] = RING_BAND[ring], dead = R_DEAD + 40 * MAP_SCALE + w / 2;
   // Everything to keep clear of, with the gap each one needs: monsters first (the usual reason a spot fails).
   const n = live.length + obs.length, X: number[] = new Array(n), Y: number[] = new Array(n), G: number[] = new Array(n);
-  live.forEach((o, k) => { X[k] = o.x; Y[k] = o.y; G[k] = minGap(def, DEF(o.def)) * tight; });
+  live.forEach((o, k) => { X[k] = o.x; Y[k] = o.y; G[k] = minGap(def, spawnDef(o)) * tight; });
   obs.forEach((o, j) => { const k = live.length + j; X[k] = o.x; Y[k] = o.y; G[k] = clear * (w + o.w); });
-  const liveGap = live.map((o) => minGap(def, DEF(o.def)));
+  const liveGap = live.map((o) => minGap(def, spawnDef(o)));
   const avoidD = avoidK * w, homeR = HOME_RING + 140 * MAP_SCALE;
   const rnd = stream(`${s.rngSeed}:${id}`);
   let best: { x: number; y: number } | null = null, bestRoom = -Infinity;
@@ -184,14 +199,16 @@ function spawnOne(s: GameState, pop: MonsterPop, role: SpawnRole, zone: 'home' |
   for (const at of zone === 'home' ? [ring] : [ring, ...RING_NEXT[ring]]) {
     for (let attempt = 0; attempt < plan.length; attempt++) {
       const id = `sp${pop.seq++}`;
-      const pool = zone === 'home' ? ROLE_DEFS[role] : RING_DEFS[ring][role];
+      const pool = allowed(s, role, zone === 'home' ? ROLE_DEFS[role] : RING_DEFS[ring][role]);
       const small = pool.find((x) => x !== prev?.def) ?? pool[0];
       // Fallback (avoidK < SPACING): the smallest of the role, so it fits the gap the defeated one left.
-      const def = avoidK < SPACING ? DEF(zone === 'home' && role === 'boss' ? 'sentinel' : pool[0])
+      const kind = avoidK < SPACING ? DEF(zone === 'home' && role === 'boss' ? 'sentinel' : pool[0])
         : zone === 'home' && attempt >= 2 ? DEF(role === 'boss' ? 'sentinel' : small) : pickDef(s, id, role, zone, ring, prev?.def, attempt === 0 && at === ring ? slot : undefined);
+      // Its level by the State Age and the ring it belongs to (the home ring: the dome's own ring).
+      const lv = rollLevel(s, id, kind, ring, role), def = spawnDef({ def: kind.id, lv });
       const spot = place(s, id, def, zone, at, live, obs, plan[attempt], prev, avoidK);
       if (!spot) continue;
-      pop.spawns.push({ id, def: def.id, role, zone, x: spot.x, y: spot.y, bornAt: s.now, ...(zone === 'map' ? { ring } : {}) });
+      pop.spawns.push({ id, def: def.id, lv, role, zone, x: spot.x, y: spot.y, bornAt: s.now, ...(zone === 'map' ? { ring } : {}) });
       return true;
     }
   }
@@ -208,14 +225,17 @@ export const STORM_MIX: [def: string, home: number, map: number, ring: Zone][] =
 ];
 export const STORM_BOSS_COUNT = STORM_MIX.reduce((n, [, h, m]) => n + h + m, 0);
 function spawnStorm(s: GameState, pop: MonsterPop, storm: number, defId: string, zone: 'home' | 'map', ring: Zone, avoid?: { x: number; y: number }): boolean {
-  const def = DEF(defId), obs = obstacles(s), live = pop.spawns.filter(alive), homeRing = zoneAt(...xy(tilePos(homeTile(s.world))));
+  const kind = DEF(defId), obs = obstacles(s), live = pop.spawns.filter(alive), homeRing = zoneAt(...xy(tilePos(homeTile(s.world))));
+  // A storm boss surfaces at its own level, held inside what the State Age allows in its ring.
+  const [lo, hi] = levelRange(s.now, kind, zone === 'home' ? homeRing : ring, kind.rally ? 'boss' : 'elite');
+  const lv = Math.max(lo, Math.min(hi, kind.level)), def = spawnDef({ def: defId, lv });
   // Near the dome first where asked (and where there is room), then the open trench, ring by ring.
   const plan: ['home' | 'map', Zone][] = [...(zone === 'home' && homeRingFits(s) ? [['home', homeRing] as ['home', Zone]] : []), ['map', zone === 'home' ? homeRing : ring], ...RING_NEXT[ring].map((r) => ['map', r] as ['map', Zone]), ['map', 'outer']];
   // The trench is already full at normal spacing, so storm bosses may surface closer to other monsters: down to one
   // sprite width centre to centre (pictures still never overlap).
   for (const tight of [1, 0.7, 0.5, 0.4]) for (const [z, r] of plan) {
     const id = `sp${pop.seq++}`, spot = place(s, id, def, z, r, live, obs, tight < 1 ? 0.5 : 0.62, avoid, SPACING, tight);
-    if (spot) { pop.spawns.push({ id, def: defId, role: def.rally ? 'boss' : 'elite', zone, x: spot.x, y: spot.y, bornAt: s.now, ring, storm }); return true; }
+    if (spot) { pop.spawns.push({ id, def: defId, lv, role: def.rally ? 'boss' : 'elite', zone, x: spot.x, y: spot.y, bornAt: s.now, ring, storm }); return true; }
   }
   return false;
 }
@@ -248,7 +268,9 @@ export function refreshMonsters(s: GameState) {
   const st = stormInfo(s), stormy = (sp: MonsterSpawn) => sp.storm !== undefined;
   if (st.phase === 'active' && pop.stormFor !== st.id) {
     pop.stormFor = st.id;
-    for (const [def, home, map, ring] of STORM_MIX) { for (let i = 0; i < home; i++) spawnStorm(s, pop, st.id, def, 'home', ring); for (let i = 0; i < map; i++) spawnStorm(s, pop, st.id, def, 'map', ring); }
+    // Only the storm bosses the State Age has brought up from the deep.
+    const may = stageFor(s.now).storm;
+    for (const [def, home, map, ring] of STORM_MIX) { if (!may.includes(def)) continue; for (let i = 0; i < home; i++) spawnStorm(s, pop, st.id, def, 'home', ring); for (let i = 0; i < map; i++) spawnStorm(s, pop, st.id, def, 'map', ring); }
   }
   // The storm has passed: its bosses are gone at once (a fleet already sailing at one still finds it).
   for (const sp of pop.spawns) if (stormy(sp) && alive(sp) && (st.phase !== 'active' || sp.storm !== st.id)) { sp.diedAt = s.now; sp.expired = true; sp.replaced = true; }

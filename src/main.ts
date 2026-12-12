@@ -666,6 +666,7 @@ function render() {
   installVeilArt();
   mountCrop(app);
   updateSonar();
+  document.body.classList.toggle('map-tab', ui.tab === 'map'); // the HUD bar over the map drops its shadows (styles.css)
   if (ui.tab === 'map' && !sea.mod) void loadSea(); else sea.mod?.mountSeaMap(state, softNow);
   mountKillCam(state);
 }
