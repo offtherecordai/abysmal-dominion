@@ -1,9 +1,11 @@
 import type { BuildingId } from '../data/buildings';
 import { sprite } from './html';
+import { SeaSwimmers } from './paintedswim';
 
 /**
  * Life in the painted Dominion (art pack 02): crew walking about the deck between the buildings, and sea life swimming
- * past behind the dome glass.
+ * past behind the dome glass. The sharks and the whale bend as they swim (see paintedswim.ts); the smaller fish, the
+ * manta and the jellies play their atlas frames.
  *
  *   public/sprites/dome/painted/life/crew-<role>.webp   9 frames in a row: idle, 4 walking right, 4 walking away (from behind)
  *   public/sprites/dome/painted/life/fish-<kind>.webp   3 swimming frames in a row (all facing right)
@@ -134,6 +136,7 @@ export class DomeLife {
   private stops: number[] = [];
   private walkers: Walker[] = [];
   private fish: Swimmer[] = [];
+  private swim: SeaSwimmers | null = null;
   private raf = 0;
   private last = 0;
   private host: HTMLElement | null = null;
@@ -173,7 +176,8 @@ export class DomeLife {
       this.walkers.push({ el, role, home: at, x, y, path: [], wait: rnd(0.3, 3), t: Math.random() * 2, flip: Math.random() < 0.5, away: false, z: 0 });
     }
     if (!this.fish.length) {
-      const kinds: FishKind[] = ['school', 'school', 'reef', 'manta', 'shark', 'jelly', 'jelly', 'whale'];
+      const kinds: FishKind[] = ['school', 'school', 'reef', 'manta', 'jelly', 'jelly'];
+      this.swim = new SeaSwimmers(this.seaLayer);
       for (const kind of kinds) {
         const el = document.createElement('i'); el.className = 'pd-fish';
         const f = FISH[kind];
@@ -242,6 +246,7 @@ export class DomeLife {
       const off = f.len * s.scale + 30;
       if (s.x < -off || s.x > 1199 + off) this.spawn(s, false);
     }
+    this.swim?.step(dt);
   }
 
   private draw(all: boolean) {
@@ -263,5 +268,6 @@ export class DomeLife {
       s.el.style.backgroundPositionX = `${frame * 50}%`;
       s.el.style.visibility = s.wait > 0 ? 'hidden' : '';
     }
+    this.swim?.draw();
   }
 }

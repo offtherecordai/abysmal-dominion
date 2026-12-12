@@ -5553,6 +5553,7 @@ html, body { background: var(--navy-0); }
 .pd-sea { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
   -webkit-mask-image: var(--mask); mask-image: var(--mask); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .pd-fish { position: absolute; left: 0; top: 0; display: block; background-repeat: no-repeat; background-size: 300% 100%; opacity: .85; will-change: transform; }
+.pd-swim { position: absolute; left: 0; top: 0; display: block; transform-origin: 50% 50%; will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .pd-sea { display: none; } }
 /* depth: a plot's picture sorts with the other buildings and the crew; every nameplate stays on top (under the vignette) */
 .pd-plot .pd-art, .pd-plot .pd-pad { z-index: var(--zy, auto); }
