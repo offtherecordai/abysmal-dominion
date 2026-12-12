@@ -321,6 +321,10 @@ class PaintedDominion {
       // a mouse drag pans; it must not start a text selection or drag the picture
       if (e.pointerType === 'mouse') e.preventDefault();
       const [x, y] = local(e);
+      // The first finger of a new touch (or any mouse press) starts afresh. A finger whose lift was never seen (it
+      // lifted on a button the view had just redrawn, or under a panel that opened) would otherwise still count, and
+      // the next one-finger drag would be read as a pinch and zoom instead of pan.
+      if (e.isPrimary) { this.pointers.clear(); this.gesture = null; }
       this.pointers.set(e.pointerId, { x, y });
       this.anim = null;
       if (this.pointers.size === 1) { this.gesture = { x, y, moved: false, pinch: 0, mid: [x, y] }; this.dragged = false; }
@@ -359,8 +363,11 @@ class PaintedDominion {
         if (this.dragged) setTimeout(() => { this.dragged = false; }, 60);
       } else if (this.pointers.size === 1 && this.gesture) { const [q] = [...this.pointers.values()]; this.gesture.pinch = 0; this.gesture.mid = [q.x, q.y]; }
     };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
+    // Lifts are heard on the whole window: a finger can lift over a panel, or on a plot button that was replaced
+    // while it was down, and neither of those reaches the view.
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      window.addEventListener(type, (e) => { if (this.pointers.has(e.pointerId)) end(e); }, true);
+    }
     el.addEventListener('wheel', (e) => {
       e.preventDefault(); e.stopPropagation();
       const [x, y] = local(e);
