@@ -14,7 +14,7 @@ import { squadCargo } from '../data/troops';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { grantText } from './common';
 import type { Grant } from '../monetization/catalog';
-import { drawSeabed, redrawSeabed, seabedHtml, viewH, viewW, setSeabedDark, setSeabedLabels, setSeabedOverlay } from './terrain';
+import { composeSeabed, drawSeabed, redrawSeabed, seabedHtml, setCaustics, setSeabedStrategic, viewH, viewW, setSeabedDark, setSeabedLabels, setSeabedOverlay } from './terrain';
 import { CENTER, GRID, MAP_SCALE, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, UNIT, worldSize } from '../core/mapgeo';
 import { BATTLE_NAME, CITADEL_NAME, LORD_TITLE, citadelStatus, citadelTile, landingCheck, stagedDomes } from '../core/citadel';
 import { tileVeil, veilClock } from '../core/veil';
@@ -837,6 +837,7 @@ function applyDetail(vp: HTMLElement, world: HTMLElement) {
   detail.z = cam.z;
   world.style.setProperty('--iz', (1 / cam.z).toFixed(3));
   vp.classList.toggle('strategic', cam.z < STRAT_Z);
+  setSeabedStrategic(cam.z < STRAT_Z);
   redrawSeabed(); // the darkness is lighter on the strategic view
   vp.classList.remove('zooming');
 }
@@ -1449,7 +1450,7 @@ const etaText = (until: number, now: number) => `⏱ ${clock(Math.max(0, (until 
 
 // ---------------- Animation loop ----------------
 // Game time advances in 250 ms ticks; subs are drawn every frame between them.
-let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0, cargoAt = 0, declutterAt = 0, radarAt = 0, snowAt = 0;
+let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0, cargoAt = 0, declutterAt = 0, radarAt = 0, snowAt = 0, bgAt = 0;
 let getState: (() => GameState) | null = null;
 let getScale: () => number = () => 1;
 
@@ -1521,6 +1522,9 @@ function animate(tNow: number) {
   // The sweep and the specks move slowly: 20 and 24 updates a second look the same and cost half as much.
   if (tNow - radarAt >= 50) { radarAt = tNow; drawRadar(vp, tNow / 1000); }
   if (tNow - snowAt >= 41) { snowAt = tNow; drawSnow(vp, tNow / 1000); }
+  // The caustics drift about 5 pixels a second, so 12 steps a second (under half a pixel each) look continuous; the
+  // camera's moves compose the seabed in their own frame. Not at all under reduced motion.
+  if (tNow - bgAt >= 83 && !reducedMotion()) { bgAt = tNow; composeSeabed(vp, tNow / 1000); }
 
   const lit: Lit | null = beam.on ? { x: beam.x, y: beam.y, r: scanRadius(pnow), a: scanAlpha(pnow) } : null;
   const zone = vp.querySelector<HTMLElement>('.sea-scan-zone');
@@ -1802,7 +1806,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       ${beam.on ? scanZoneHtml() : ''}`;
 
   return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
-    ${seabedHtml()}<div class="sea-caus" aria-hidden="true" style="--caus:url('${sprite('map/caustics')}')"><i></i><i></i></div><div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">${o.soft ? `${selPin}${o.selectedTile && !spot ? `<button class="sea-obj sel" data-v="${esc(o.selectedTile)}"></button>` : ''}` : worldHtml()}
+    ${seabedHtml()}<div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">${o.soft ? `${selPin}${o.selectedTile && !spot ? `<button class="sea-obj sel" data-v="${esc(o.selectedTile)}"></button>` : ''}` : worldHtml()}
     </div>
     ${o.storm ? '<div class="sea-storm" aria-hidden="true"><i class="s3"></i></div>' : ''}
     <canvas class="sea-snow" aria-hidden="true"></canvas>
@@ -1829,7 +1833,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
 
 /** Call after every render: positions the camera (first visit: your dome), lights the map and starts the animation. */
 export function mountSeaMap(s: GameState, soft = false) {
-  setSeabedDark(paintDark); setSeabedLabels(edgeLabels); // registered here, not at load: terrain.ts and this module import each other
+  setSeabedDark(paintDark); setSeabedLabels(edgeLabels); setCaustics(sprite('map/caustics')); // registered here, not at load: terrain.ts and this module import each other
   const vp = viewport(); if (!vp) return;
   // Soft: the world layer was kept as it stood (SeaMapOpts.soft), so its fog, lights and object index still hold.
   if (!soft) { ensureFog(s); computeLights(s); indexObjects(vp); }

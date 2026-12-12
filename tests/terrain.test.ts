@@ -56,12 +56,12 @@ describe('Trench Map terrain', () => {
   });
 
   it('paints the seabed into one canvas under the world layer, and leaves the old scenery out', () => {
-    expect(seabedHtml()).toContain('class="sea-bed"');
+    expect(seabedHtml()).toContain('class="sea-bg"');
     const s = newGame(3);
     const map = seaMapHtml(s, { selectedTile: null, homeColor: '#19d3ff', ownerColor: () => undefined, ownerTag: () => '' });
     // One screen-sized canvas, outside the zoomed world layer: no terrain pictures inside it.
-    expect(map.indexOf('class="sea-bed"')).toBeGreaterThan(-1);
-    expect(map.indexOf('class="sea-bed"')).toBeLessThan(map.indexOf('class="sea-world"'));
+    expect(map.indexOf('class="sea-bg"')).toBeGreaterThan(-1);
+    expect(map.indexOf('class="sea-bg"')).toBeLessThan(map.indexOf('class="sea-world"'));
     for (const gone of ['sea-terrain', 'sea-rim', 'sea-floor', '/terrain/', 'sb-kelp', 'sb-leaf', 'sbCry', 'sb-cry', 'sea-plume', 'sbRidge', 'sbKelpGlow']) expect(map, gone).not.toContain(gone);
     // The Dead Zone's markings are game furniture, not scenery: they stay, drawn over the seabed from a standalone picture.
     const dz = deadZoneSvg(3000);

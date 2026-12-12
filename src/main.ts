@@ -579,9 +579,13 @@ function render() {
   const badges = badgeCounts();
   if (ui.tab === 'research') openEngineering();
   if (ui.tab === 'barracks') openFleet('drydock');
-  // A tap on the Trench Map that only changes the selection or a panel keeps the world layer (some 1,300 nodes
-  // and 200 pictures) mounted and does not generate it again: only what changed round it is replaced (keepWorld).
-  const liveWorld = softMap && ui.tab === 'map' && !ui.relocating && sea.mod ? app.querySelector<HTMLElement>('.sea-world') : null;
+  // The Trench Map stays mounted across renders (keepWorld). A tap that only changes the selection or a panel does not
+  // even generate the world layer again (soft); any other render on the map (the 15-second refresh, a march, a popup)
+  // generates it and swaps in only the pins that changed. Rebuilding it wholesale re-created the seabed canvas, some
+  // 1,300 nodes and 200 pictures, and the map and HUD went blank for a moment — right when a pinch ended, since the
+  // renders that waited out the gesture all landed then.
+  const liveWorld = ui.tab === 'map' && !ui.relocating && sea.mod ? app.querySelector<HTMLElement>('.sea-world') : null;
+  const softNow = softMap && !!liveWorld;
   softMap = false;
   let main = '';
   switch (ui.tab) {
@@ -590,7 +594,7 @@ function render() {
     case 'events': main = lazyHtml('screens', (M) => M.eventsView(state, ui)); break;
     case 'sublevel': main = lazyHtml('screens', (M) => M.sublevelView(state, ui)); break;
     case 'heroes': main = lazyHtml('screens', (M) => M.heroesView(state, ui)); break;
-    case 'map': main = mapView(state, ui, !!liveWorld); break;
+    case 'map': main = mapView(state, ui, softNow); break;
     case 'covenant': main = lazyHtml('screens', (M) => M.covenantView(state, ui)); break;
     case 'raids': main = lazyHtml('screens', (M) => M.raidsView(state, ui)); break;
     case 'store': main = lazyHtml('store', (M) => M.storeView(state, ui, shop)); break;
@@ -610,8 +614,8 @@ function render() {
   // HTML has no map contents to fall back on, so render again in full.
   // The Events pill strip scrolls sideways: keep where the player left it across re-renders, else bring the open pill into view.
   const evScroll = app.querySelector<HTMLElement>('.ev-strip')?.scrollLeft;
-  if (liveWorld) { if (!keepWorld(html, liveWorld)) { render(); return; } }
-  else app.innerHTML = html;
+  if (liveWorld) { if (!keepWorld(html, liveWorld, !softNow)) { liveWorld.remove(); render(); return; } }
+  else { app.innerHTML = html; if (ui.tab === 'map') noteMapSources(); }
   tintWarmEmoji(app);
   const evStrip = app.querySelector<HTMLElement>('.ev-strip'), evOn = evStrip?.querySelector<HTMLElement>('.on');
   if (evStrip) evStrip.scrollLeft = evScroll ?? (evOn ? Math.max(0, evOn.offsetLeft - (evStrip.clientWidth - evOn.offsetWidth) / 2) : 0);
@@ -662,7 +666,7 @@ function render() {
   installVeilArt();
   mountCrop(app);
   updateSonar();
-  if (ui.tab === 'map' && !sea.mod) void loadSea(); else sea.mod?.mountSeaMap(state, !!liveWorld);
+  if (ui.tab === 'map' && !sea.mod) void loadSea(); else sea.mod?.mountSeaMap(state, softNow);
   mountKillCam(state);
 }
 
@@ -1176,32 +1180,80 @@ function carryLabelMarks(live: HTMLElement, fresh: HTMLElement) {
     if (old) el.textContent = old.textContent;
   }
 }
-function keepWorld(html: string, world: HTMLElement): boolean {
+/**
+ * The markup each kept map node was made from. The map code changes its nodes as it runs (culling, de-clutter,
+ * docking, countdowns, a canvas's pixels), so a node is compared with the markup it came from, not with itself: a
+ * node whose markup has not changed stays exactly as it is.
+ */
+const mapSrc = new WeakMap<Element, string>();
+/** After a full build of the map: note what its layers and pins were made from. */
+function noteMapSources() {
+  const vp = app.querySelector('.seamap'), world = vp?.querySelector(':scope > .sea-world');
+  if (!vp || !world) return;
+  for (const c of vp.children) if (c !== world) mapSrc.set(c, c.outerHTML);
+  for (const c of world.children) mapSrc.set(c, c.outerHTML);
+}
+/**
+ * Bring a kept map layer's children in line with a fresh copy (`src`: each fresh child's markup, read before
+ * anything touched it). Children whose markup is unchanged stay mounted; changed and new ones come from the fresh
+ * copy; gone ones are removed. `pinned` (the world layer, in the viewport) is kept whatever its markup.
+ */
+function reconcileMap(parent: Element, fresh: Element, src: Map<Element, string>, pinned: Element | null, pinnedFresh: Element | null) {
+  const pool = new Map<string, Element[]>();
+  for (const c of parent.children) { if (c === pinned) continue; const h = mapSrc.get(c); if (h != null) (pool.get(h) ?? pool.set(h, []).get(h)!).push(c); }
+  const next: Element[] = [];
+  for (const f of [...fresh.children]) {
+    if (f === pinnedFresh) { next.push(pinned!); continue; }
+    const h = src.get(f) ?? f.outerHTML, hit = pool.get(h)?.shift();
+    if (hit) next.push(hit); else { mapSrc.set(f, h); next.push(f); }
+  }
+  const keep = new Set(next);
+  for (const c of [...parent.childNodes]) if (!(c instanceof Element) || !keep.has(c)) c.remove();
+  next.forEach((el, i) => { const at = parent.children[i]; if (at !== el) parent.insertBefore(el, at ?? null); });
+}
+/**
+ * Render over a live Trench Map without unmounting it. The parts round the map (HUD, sheet, dock) are matched node
+ * by node and only changed ones replaced. Soft (`full` false): the fresh HTML has an empty world layer, and only the
+ * selection is carried over. Full: the map's own layers and every pin in the world are reconciled (reconcileMap).
+ */
+function keepWorld(html: string, world: HTMLElement, full = false): boolean {
   const t = document.createElement('template');
   t.innerHTML = html;
-  tintWarmEmoji(t.content); // as render() does to the live tree, so identical nodes compare equal
   const fresh = t.content.querySelector<HTMLElement>('.sea-world');
   if (!fresh) return false;
+  const vp = world.parentElement!, freshVp = fresh.parentElement!;
+  // The markup each fresh map child was made from, read before it is tinted or marked below.
+  const src = new Map<Element, string>();
+  if (full) for (const c of [...freshVp.children, ...fresh.children]) src.set(c, c.outerHTML);
+  tintWarmEmoji(t.content); // as render() does to the live tree, so identical nodes compare equal
   carryLabelMarks(world, fresh);
   const live: HTMLElement[] = [], next: HTMLElement[] = [];
   for (let n: HTMLElement | null = world; n && n !== app; n = n.parentElement) live.unshift(n);
   for (let n: HTMLElement | null = fresh; n; n = n.parentElement) next.unshift(n);
   if (live.length !== next.length || live.some((n, i) => n.tagName !== next[i].tagName)) return false;
-  // Selection: the highlighted target, and the footprint marker of a picked spot of open seabed.
-  world.querySelectorAll('.sea-obj.sel').forEach((el) => el.classList.remove('sel'));
-  world.querySelectorAll('.sea-spot').forEach((el) => el.remove());
-  for (const el of fresh.querySelectorAll<HTMLElement>('.sea-obj.sel')) for (const o of world.querySelectorAll<HTMLElement>('.sea-obj')) if (o.dataset.v === el.dataset.v) o.classList.add('sel');
-  const spot = fresh.querySelector<HTMLElement>('.sea-spot'), spotHome = spot?.parentElement === fresh ? null : spot?.parentElement?.classList[0];
-  if (spot) ((spotHome && world.querySelector(`.${spotHome}`)) || world).appendChild(spot);
+  if (full) {
+    reconcileMap(world, fresh, src, null, null);
+    reconcileMap(vp, freshVp, src, world, fresh);
+    vp.classList.toggle('storm', freshVp.classList.contains('storm'));
+  } else {
+    // Selection: the highlighted target, and the footprint marker of a picked spot of open seabed.
+    world.querySelectorAll('.sea-obj.sel').forEach((el) => el.classList.remove('sel'));
+    world.querySelectorAll('.sea-spot').forEach((el) => el.remove());
+    for (const el of fresh.querySelectorAll<HTMLElement>('.sea-obj.sel')) for (const o of world.querySelectorAll<HTMLElement>('.sea-obj')) if (o.dataset.v === el.dataset.v) o.classList.add('sel');
+    const spot = fresh.querySelector<HTMLElement>('.sea-spot'), spotHome = spot?.parentElement === fresh ? null : spot?.parentElement?.classList[0];
+    if (spot) ((spotHome && world.querySelector(`.${spotHome}`)) || world).appendChild(spot);
+  }
   live.forEach((keep, i) => {
-    const parent = keep.parentElement!, src = next[i], srcParent: ParentNode = src.parentNode!;
-    const kids = [...srcParent.childNodes], at = kids.indexOf(src), old = [...parent.childNodes], oldAt = old.indexOf(keep);
+    // The viewport's own children were reconciled above (full); soft, they are matched like the rest.
+    if (full && i === live.length - 1) return;
+    const parent = keep.parentElement!, src2 = next[i], srcParent: ParentNode = src2.parentNode!;
+    const kids = [...srcParent.childNodes], at = kids.indexOf(src2), old = [...parent.childNodes], oldAt = old.indexOf(keep);
     patchRun(parent, old.slice(0, oldAt), kids.slice(0, at), keep);
     patchRun(parent, old.slice(oldAt + 1), kids.slice(at + 1), null);
     // The map viewport and the world carry classes and styles the map code sets itself (zoom, strategic view): leave them.
     if (i >= live.length - 2) return;
-    for (const a of [...keep.attributes]) if (!src.hasAttribute(a.name)) keep.removeAttribute(a.name);
-    for (const a of [...src.attributes]) if (keep.getAttribute(a.name) !== a.value) keep.setAttribute(a.name, a.value);
+    for (const a of [...keep.attributes]) if (!src2.hasAttribute(a.name)) keep.removeAttribute(a.name);
+    for (const a of [...src2.attributes]) if (keep.getAttribute(a.name) !== a.value) keep.setAttribute(a.name, a.value);
   });
   return true;
 }

@@ -320,18 +320,10 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
    size however far the map is zoomed out, which on a phone is several hundred megabytes on the World Map and makes
    it drop cells (blank bands across the map and the HUD). */
 .sea-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; }
-/* The seabed (ui/terrain.ts): one canvas the size of the view, under the world layer. */
-.sea-bed { position: absolute; left: 0; top: 0; display: block; pointer-events: none; transform-origin: 0 0; }
-.sea-dark { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
-/* The water's mood over the seabed, painted once: drifting mist, a low haze and the edge vignette. */
-.sea-haze { position: absolute; inset: 0; pointer-events: none; background:
-  radial-gradient(90% 80% at 50% 45%, rgba(2,10,24,0) 55%, rgba(2,10,24,.62) 100%),
-  linear-gradient(to bottom, rgba(5,23,48,0) 72%, rgba(5,23,48,.22)),
-  radial-gradient(51.7% 35.4% at 22.8% 36.4%, rgba(56,189,248,.08), transparent 70%),
-  radial-gradient(40.8% 29.9% at 79.9% 69%, rgba(34,211,238,.063), transparent 70%),
-  radial-gradient(46.2% 32.6% at 66.3% 22.8%, rgba(103,232,249,.063), transparent 70%),
-  radial-gradient(57.1% 38.1% at 11.9% 79.9%, rgba(59,130,246,.07), transparent 70%),
-  radial-gradient(68% 40.8% at 50% 56.8%, rgba(96,165,250,.047), transparent 70%); }
+/* The seabed (ui/terrain.ts), under the world layer: the floors (slid and scaled with the camera; terrain.ts sets its
+   size), and over them one half-resolution light canvas fixed to the view: caustics, darkness and haze. */
+.sea-bg { position: absolute; left: 0; top: 0; display: block; pointer-events: none; transform-origin: 0 0; backface-visibility: hidden; }
+.sea-fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .sea-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sea-routes { z-index: 5100; pointer-events: none; overflow: visible; }
 /* The depth darkness and the Scan's glow are painted into the seabed canvas, under every pin (seamap.ts). */
@@ -342,7 +334,7 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
 
 .sea-obj { position: absolute; transform: translate(-50%, -78%); padding: 0; border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
 /* Nothing shows in the dark: an object is visible only while light is on it (dome/holding light, a sub lamp, the beam). */
-.sea-obj img { width: 100%; height: auto; display: block; filter: drop-shadow(0 10px 8px #000c); transition: transform .15s, filter .35s; pointer-events: none; }
+.sea-obj img { width: 100%; height: auto; display: block; filter: none; transition: transform .15s, filter .35s; pointer-events: none; }
 .sea-ring { position: absolute; left: 50%; bottom: 6%; width: 105%; aspect-ratio: 2.6; transform: translateX(-50%); border-radius: 50%; pointer-events: none; }
 .sea-ring.owned { border: 3px solid var(--oc); box-shadow: 0 0 18px var(--oc), inset 0 0 14px var(--oc); background: color-mix(in srgb, var(--oc) 18%, transparent); }
 @keyframes seaPulse { 50% { outline-offset: 9px; } }
@@ -353,7 +345,7 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
 
 .sea-sub { position: absolute; left: 0; top: 0; width: 84px; z-index: 6000; pointer-events: none; will-change: transform; }
 .sea-sub.recon { width: 92px; }
-.sea-sub img { width: 100%; display: block; filter: drop-shadow(0 18px 10px #0009); animation: seaBob 3s ease-in-out infinite; }
+.sea-sub img { width: 100%; display: block; filter: none; animation: seaBob 3s ease-in-out infinite; }
 .sea-sub.flip img { transform: scaleX(-1); animation-name: seaBobFlip; }
 @keyframes seaBob { 50% { translate: 0 -6px; } }
 @keyframes seaBobFlip { 50% { translate: 0 -6px; } }
@@ -1449,11 +1441,11 @@ body { margin: 0; padding: 0; }
 .hero-img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
 .cls-ico { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #031226e6; border: 1px solid var(--sc); color: var(--sc); font-style: normal; }
 .cls-ico svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.node-svg { width: 100%; height: auto; display: block; overflow: visible; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--nc) 60%, transparent)); }
+.node-svg { width: 100%; height: auto; display: block; overflow: visible; filter: none; }
 .node-svg .bed { fill: color-mix(in srgb, var(--nc) 18%, #04122a); opacity: .9; }
 .node-svg .frond { fill: color-mix(in srgb, var(--nc) 40%, #063a3a); stroke: var(--nc); stroke-width: 1.4; }
 .node-svg .bulb, .node-svg .crystal + .glint { fill: #eafff8; }
-.node-svg .bulb { filter: drop-shadow(0 0 3px var(--nc)); animation: nodePulse 2.6s ease-in-out infinite; }
+.node-svg .bulb { filter: none; animation: nodePulse 2.6s ease-in-out infinite; }
 .node-svg .rock { fill: #13284d; stroke: color-mix(in srgb, var(--nc) 60%, #1e3a6b); stroke-width: 1.4; }
 .node-svg .vent { stroke: var(--nc); stroke-width: 3; stroke-linecap: round; }
 .node-svg .plume { fill: color-mix(in srgb, var(--nc) 35%, transparent); stroke: var(--nc); stroke-width: 1; animation: nodeRise 3s ease-in-out infinite; transform-origin: 53px 40px; }
@@ -1693,7 +1685,7 @@ body { margin: 0; padding: 0; }
 .sea-obj.node.drained .node-svg { filter: grayscale(.7) brightness(.6); }
 .sea-obj.node.located, .sea-obj.node.sel { opacity: 1; visibility: visible; pointer-events: auto; }
 .sea-obj.node.located .sea-tag, .sea-obj.node.sel .sea-tag { opacity: 1; visibility: visible; }
-.sea-obj.node.working::after { content: '⛏'; position: absolute; top: -6px; right: 4px; font-size: 14px; filter: drop-shadow(0 0 4px #34f5a4); }
+.sea-obj.node.working::after { content: '⛏'; position: absolute; top: -6px; right: 4px; font-size: 14px; filter: none; }
 .map-float.r .city-btn .dot { position: absolute; top: -4px; right: -4px; margin: 0; }
 
 /* ======================= Combat reports ======================= */
@@ -2431,12 +2423,12 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 /* ---- Tappable subs and their mission card ---- */
 .sea-sub { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sea-sub .sub-hit { position: absolute; inset: calc(-26px * var(--iz, 1)) calc(-16px * var(--iz, 1)); border-radius: 50%; }
-.sea-sub:hover img { filter: drop-shadow(0 0 calc(6px * var(--iz, 1)) #5eead4aa) drop-shadow(0 18px 10px #0009); }
-.sea-sub.sel img { filter: drop-shadow(0 0 calc(5px * var(--iz, 1)) #a7f3d0) drop-shadow(0 0 calc(14px * var(--iz, 1)) #2dd4bf) drop-shadow(0 18px 10px #0009); }
+.sea-sub:hover img { filter: none; }
+.sea-sub.sel img { filter: none; }
 .sea-sub.sel::after { content: ''; position: absolute; left: 50%; top: 58%; width: 120%; aspect-ratio: 3.2; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
   border: calc(2px * var(--iz, 1)) solid #5eead4; box-shadow: 0 0 calc(12px * var(--iz, 1)) #2dd4bf, inset 0 0 calc(10px * var(--iz, 1)) #2dd4bf66; animation: subSel 1.6s ease-in-out infinite; }
 @keyframes subSel { 50% { opacity: .45; transform: translate(-50%, -50%) scale(1.08); } }
-.sea-sub:focus-visible { outline: none; } .sea-sub:focus-visible img { filter: drop-shadow(0 0 calc(8px * var(--iz, 1)) #a7f3d0); }
+.sea-sub:focus-visible { outline: none; } .sea-sub:focus-visible img { filter: none; }
 
 .sub-pop { --tip: 50%; position: absolute; left: 0; top: 0; z-index: 15; width: 236px; padding: 9px 12px 10px; color: #ecfdf5; cursor: default;
   border-radius: 14px; border: 1.5px solid #34d399; background: linear-gradient(180deg, #063b33f2, #03211df5 60%, #021613f7);
@@ -2466,7 +2458,7 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 .sp-bi { font-size: 13px; line-height: 1; }
 @media (prefers-reduced-motion: reduce) { .sea-sub.sel::after, .sub-pop { animation: none; } }
 
-/* ---- Trench Map seabed: painted into the .sea-bed canvas (ui/terrain.ts) under everything else ---- */
+/* ---- Trench Map seabed: painted into the .sea-bg canvas (ui/terrain.ts) under everything else ---- */
 .seamap, .map-screen .seamap { background: #012046; box-shadow: inset 0 0 60px #0206108c; }
 /* The fade under the top HUD: a pin sliding beneath the Searchlight bar fades out instead of showing as a sliver cut
    off by its edge. Only this strip is a layer over the map; the haze and the vignette are painted into the seabed
@@ -2623,7 +2615,7 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 .seamap.strategic .sea-obj.sieged .sea-pin2 { overflow: visible; border-color: #a78bfa; box-shadow: 0 0 calc(12px * var(--iz, 1)) #8b5cf6, 0 0 calc(22px * var(--iz, 1)) #22d3ee88; animation: pinSiege 1.4s ease-in-out infinite; }
 .seamap.strategic .sea-obj.sieged .sea-pin2 img { border-radius: 50%; }
 .seamap.strategic .sea-obj.sieged .sea-pin2::after { content: ''; position: absolute; left: 50%; bottom: 55%; width: 70%; height: 130%; translate: -50% 0; transform-origin: 50% 100%; border-radius: 50% 50% 40% 40% / 70% 70% 30% 30%;
-  background: linear-gradient(to top, #e0f7ff, #22d3ee 20%, #8b5cf699 55%, transparent); mix-blend-mode: screen; filter: blur(calc(1.5px * var(--iz, 1))); animation: tbVent 1.6s cubic-bezier(.2, .7, .3, 1) infinite; pointer-events: none; }
+  background: linear-gradient(to top, #e0f7ff, #22d3ee 20%, #8b5cf699 55%, transparent); mix-blend-mode: screen; filter: none; animation: tbVent 1.6s cubic-bezier(.2, .7, .3, 1) infinite; pointer-events: none; }
 .seamap.strategic .sea-obj.sg-l1 .sea-pin2 { animation: none; box-shadow: 0 0 calc(8px * var(--iz, 1)) #6366f1; border-color: #818cf8; }
 .seamap.strategic .sea-obj.sg-l1 .sea-pin2::after { height: 60%; opacity: .6; }
 .pin-siege { display: inline-flex; align-items: center; gap: .2em; font-style: normal; color: #a5f3fc; font-weight: 800; letter-spacing: .06em; text-shadow: 0 0 4px #8b5cf6; }
@@ -2883,7 +2875,7 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 /* ---- The Dead Zone (on the seabed, under the fog) ---- */
 /* ---- The Sunken Citadel: always in view, lit by its own plasma vortex ---- */
 .sea-obj.citadel { transform: translate(-50%, -69%); opacity: 1; visibility: visible; pointer-events: auto; }
-.sea-obj.citadel > img { filter: drop-shadow(0 16px 18px #000b) drop-shadow(0 0 28px #7c3aed66); }
+.sea-obj.citadel > img { filter: none; }
 .sea-obj.citadel .sea-target { top: 69%; width: 106%; aspect-ratio: 1.75; }
 .sea-obj.citadel .sea-badge { display: none !important; }
 .cit-fx { position: absolute; inset: 0; pointer-events: none; }
@@ -2938,7 +2930,7 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 .sea-obj.home.lord { --oc: #a78bfa !important; }
 /* ---- Covenant domes staged on the Dead Zone ---- */
 .sea-stage { position: absolute; width: 118px; transform: translate(-50%, -78%); pointer-events: none; }
-.sea-stage img { width: 100%; display: block; filter: drop-shadow(0 8px 6px #000a); }
+.sea-stage img { width: 100%; display: block; filter: none; }
 .sea-stage::before { content: ''; position: absolute; left: 50%; bottom: 7%; width: 108%; aspect-ratio: 2.6; translate: -50% 0; border-radius: 50%; border: 2px solid var(--oc); background: color-mix(in srgb, var(--oc) 16%, transparent); box-shadow: 0 0 12px var(--oc); }
 .sea-stage img { position: relative; }
 .st-tag { position: absolute; top: 100%; left: 50%; translate: -50% 0; margin-top: calc(-2px * var(--iz, 1)); padding: 0 calc(5px * var(--iz, 1)); border-radius: calc(5px * var(--iz, 1)); background: #020c18d0;
@@ -3181,7 +3173,7 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
   background: radial-gradient(ellipse at 50% 46%, #a78bfa66, #22d3ee33 46%, transparent 70%); animation: sbGlow 1.9s ease-in-out infinite; }
 .sb-bub { position: absolute; left: var(--x); top: 30%; width: var(--s); height: var(--s); border-radius: 50%; border: 1px solid #c4f1ffcc;
   background: radial-gradient(circle at 35% 35%, #ffffffaa, #67e8f922 60%); opacity: 0; animation: sbRise var(--d) linear var(--dl) infinite; }
-@keyframes sbFlicker { 0%, 100% { filter: brightness(1); } 42% { filter: brightness(1.14) saturate(1.08); } 50% { filter: brightness(.97); } 58% { filter: brightness(1.1); } }
+@keyframes sbFlicker { 0%, 100% { opacity: 1; } 42% { opacity: .86; } 50% { opacity: 1; } 58% { opacity: .9; } } /* opacity, not a filter: no repaint per frame */
 @keyframes sbGlow { 50% { opacity: .45; scale: 1.07; } }
 @keyframes sbRise { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 12% { opacity: .9; } 100% { transform: translate(var(--dx), -84px) scale(1.1); opacity: 0; } }
 /* The Emergency Ghost Veil plate and the Lord Abyss chip ride above the top jet. */
@@ -3377,7 +3369,7 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 .sea-obj.wdome .sea-tag { opacity: 1; visibility: visible; }
 .sea-obj.wdome.bully .sea-tag { border-color: #c084fcaa; color: #ede9fe; } .sea-obj.wdome.bully .sea-tag b { color: #c084fc; }
 .sea-obj.wdome.small .sea-tag { border-color: #38bdf8aa; }
-.sea-obj.wdome.bully > img { filter: hue-rotate(245deg) saturate(1.15) drop-shadow(0 0 10px #a855f7aa); }
+.sea-obj.wdome.bully > img { filter: hue-rotate(245deg) saturate(1.15); }
 .sea-obj.wdome.small > img { filter: saturate(.85) brightness(.96); }
 .wd-shield { position: absolute; left: -9%; top: -14%; width: 118%; height: 118%; border-radius: 50%; pointer-events: none; z-index: 2;
   border: calc(2px * var(--iz, 1)) solid #22d3ee; background: radial-gradient(circle at 50% 38%, #22d3ee22, #8b5cf622 62%, transparent 72%); box-shadow: 0 0 18px #22d3ee88, inset 0 0 18px #8b5cf688; animation: wdShield 2.4s ease-in-out infinite; }
@@ -3397,8 +3389,8 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 .sea-spot.clear i { border-style: solid; border-color: #22d3ee; background: #22d3ee33; box-shadow: 0 0 20px #22d3eeaa, inset 0 0 14px #67e8f955; }
 .sea-spot.blocked i { border-style: solid; border-color: #f43f5e; background: #f43f5e33; box-shadow: 0 0 20px #f43f5eaa, inset 0 0 14px #fb718555; animation: none; }
 .sea-spot.blocked b { border-color: #f43f5e; color: #ffe4e6; }
-.sea-spot .ss-ghost { position: absolute; left: 50%; bottom: 22%; width: 100%; translate: -50% 0; opacity: .72; pointer-events: none; filter: drop-shadow(0 0 10px #22d3ee); }
-.sea-spot.blocked .ss-ghost { opacity: .5; filter: grayscale(.6) drop-shadow(0 0 10px #f43f5e); }
+.sea-spot .ss-ghost { position: absolute; left: 50%; bottom: 22%; width: 100%; translate: -50% 0; opacity: .72; pointer-events: none; filter: none; }
+.sea-spot.blocked .ss-ghost { opacity: .5; filter: grayscale(.6); }
 .sea-spot .ss-why { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; margin-bottom: calc(58px * var(--iz, 1)); width: max-content; max-width: calc(230px * var(--iz, 1)); padding: calc(3px * var(--iz, 1)) calc(8px * var(--iz, 1));
   border-radius: calc(7px * var(--iz, 1)); border: calc(1.5px * var(--iz, 1)) solid #f43f5e; background: #1a0610f2; color: #ffe4e6; font-style: normal; font-size: calc(11.5px * var(--iz, 1)); font-weight: 700; line-height: 1.3; text-align: center; white-space: normal; }
 .sea-spot:not(.placing) .ss-why { margin-bottom: calc(6px * var(--iz, 1)); }
@@ -3456,7 +3448,7 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
    the hit area, the selection ring and the wake all turn with the hull. A gentle bob keeps the hull on the line. */
 @keyframes seaBob { 50% { translate: 0 -2px; } }
 @keyframes seaBobFlip { 50% { translate: 0 -2px; } }
-.sea-sub .sub-wake { position: absolute; top: 46%; right: 82%; width: 62%; height: 20%; border-radius: 50%; pointer-events: none; opacity: .75; filter: blur(3px);
+.sea-sub .sub-wake { position: absolute; top: 46%; right: 82%; width: 62%; height: 20%; border-radius: 50%; pointer-events: none; opacity: .75; filter: none;
   background: linear-gradient(270deg, #a5f3fccc 0%, #38bdf866 35%, #38bdf800 100%); transform-origin: 100% 50%; animation: subWake 1.6s ease-in-out infinite; }
 .sea-sub.left .sub-wake { right: auto; left: 82%; background: linear-gradient(90deg, #a5f3fccc 0%, #38bdf866 35%, #38bdf800 100%); transform-origin: 0 50%; }
 @keyframes subWake { 50% { transform: scaleX(.78); opacity: .5; } }
@@ -3658,14 +3650,14 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 @keyframes auraCrackle { 0% { opacity: .95; } 12% { opacity: .55; } 18% { opacity: 1; } 46% { opacity: .7; } 52% { opacity: 1; } 78% { opacity: .5; } 84% { opacity: .95; } }
 @keyframes auraBreathe { 0%, 100% { transform: scale(1) rotate(-2deg); } 50% { transform: scale(1.08) rotate(2deg) scaleX(-1); } }
 @keyframes auraSwirl { 0%, 100% { transform: scale(1) rotate(-6deg); opacity: .8; } 50% { transform: scale(1.12) rotate(6deg); opacity: 1; } }
-.sea-obj.monster.surge > img { filter: drop-shadow(0 0 8px #22d3eeaa); }
-.sea-obj.monster.surge.guardian > img { filter: drop-shadow(0 0 10px #a855f7cc); }
+.sea-obj.monster.surge > img { filter: none; }
+.sea-obj.monster.surge.guardian > img { filter: none; }
 .md-art-wrap { position: relative; flex: 0 0 auto; display: inline-flex; } .md-art-wrap .surge-aura { inset: -14%; }
 .md-head.storm-boss { border-color: #7c3aed; background: linear-gradient(160deg, #150f3d, #06122b); }
 .sb-lore { margin: 8px 0 0; font-style: italic; } .sb-ability { margin: 6px 0 0; padding: 6px 9px; border-radius: 8px; border: 1px solid #4c3fb8; background: #100c33; color: #dbe7ff; font-size: 13px; }
 .sb-ability b { color: #c4b5fd; margin-right: 4px; text-transform: uppercase; letter-spacing: .04em; font-size: 12px; }
 .hunt-row.storm-boss { border-color: #7c3aed; background: #140f3a; }
-.surge-node { position: relative; filter: none; } .surge-node .node-art { width: 100%; height: auto; display: block; filter: drop-shadow(0 0 8px #22d3ee88); }
+.surge-node { position: relative; filter: none; } .surge-node .node-art { width: 100%; height: auto; display: block; filter: none; }
 .surge-node .sn-fx { position: absolute; pointer-events: none; }
 /* Sunken Salvage Pod: the cracked viewport pulses so it reads at a glance on the map. */
 .surge-node.k-kelp .sn-fx { left: 52%; top: 17%; width: 26%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #a5f3fc 0, #22d3eecc 30%, #22d3ee33 60%, #0000 72%); animation: podPulse 2.2s ease-in-out infinite; }
@@ -3700,7 +3692,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .hunt-tile .md-art-wrap img { width: 38px; height: 38px; object-fit: contain; } .hunt-tile b { font-size: 10.5px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; } .hunt-tile small { font-size: 9.5px; color: #c4b5fd; white-space: nowrap; }
 .hunt-list:has(.hunt-strip) { gap: 3px; } .hunt-list:has(.hunt-strip) .hunt-row { padding-block: 1px; } .hunt-list:has(.hunt-strip) .hunt-row img { width: 28px; height: 28px; }
 .hunt-list:has(.hunt-strip) .hunt-row b { line-height: 1.15; } .hunt-list:has(.hunt-strip) .hunt-row small { line-height: 1.15; font-size: 11px; }
-.surge-node.k-kelp .node-art { filter: brightness(1.45) drop-shadow(0 0 8px #22d3ee88); }
+.surge-node.k-kelp .node-art { filter: brightness(1.45); }
 .bt-vortex .v1, .bt-vortex .v2 { -webkit-mask-image: radial-gradient(circle, #000 18%, #0000 66%); mask-image: radial-gradient(circle, #000 18%, #0000 66%); }
 
 /* Looping effects on the Trench Map. Each runs in a graphics layer of its own, and the browser must assume that layer
@@ -4074,7 +4066,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 
 /* ---- On-map encounter: a hunting fleet reaches its monster (ui/seamap.ts mapEncounter) ---- */
 .sea-obj.monster.engaged { opacity: 1 !important; visibility: visible !important; }
-.sea-obj.monster.engaged > img { filter: drop-shadow(0 0 10px #67e8f988) brightness(1.08); }
+.sea-obj.monster.engaged > img { filter: brightness(1.08); }
 .sea-obj.monster.se-lunge { animation: seLunge .5s cubic-bezier(.3, 1.4, .5, 1); }
 @keyframes seLunge { 0% { translate: 0 0; } 25% { translate: calc(var(--lx, -1) * -8px) -3px; } 55% { translate: calc(var(--lx, -1) * 30px) 4px; } 100% { translate: 0 0; } }
 .sea-obj.monster.se-hit > img, .sea-sub.se-hit > img { animation: seHit .32s ease-out; }
@@ -4162,13 +4154,15 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 
 /* ---- Strata Pockets: Alloy pockets are the ore formation in steel and silver ---- */
 .sea-obj.node.k-alloy { --nc: #c9d6e3; }
-.node-art.k-alloy, .node-svg.node-art.k-alloy { filter: hue-rotate(-75deg) saturate(.28) brightness(1.3) contrast(1.1) drop-shadow(0 0 8px #c9d6e388); }
-.sea-obj.node.drained .node-art.k-alloy { filter: hue-rotate(-75deg) saturate(.1) brightness(.6); }
+/* The art team's Alloy and Isotope paintings carry their own colours: no recolouring filter (Dec 2026). */
+.node-art.k-alloy, .node-svg.node-art.k-alloy { filter: none; }
+.sea-obj.node.drained .node-art.k-alloy { filter: grayscale(.7) brightness(.6); }
 .sea-obj.node.k-isotope { --nc: #e879f9; }
-.node-art.k-isotope, .node-svg.node-art.k-isotope { filter: hue-rotate(28deg) saturate(1.5) brightness(1.15) drop-shadow(0 0 10px #e879f9cc); animation: iso-pulse 2.6s ease-in-out infinite; }
+/* It breathes by opacity: an animated filter repainted every Isotope pocket on every frame. */
+.node-art.k-isotope, .node-svg.node-art.k-isotope { filter: none; animation: iso-pulse 2.6s ease-in-out infinite; }
 .sea-obj.node.drained .node-art.k-isotope { filter: saturate(.15) brightness(.55); animation: none; }
 .node-svg.k-isotope .halo { fill: #e879f922; stroke: none; animation: iso-halo 2.6s ease-in-out infinite; }
-@keyframes iso-pulse { 50% { filter: hue-rotate(28deg) saturate(1.7) brightness(1.3) drop-shadow(0 0 16px #e879f9ee); } }
+@keyframes iso-pulse { 50% { opacity: .82; } }
 @keyframes iso-halo { 50% { fill: #e879f944; } }
 @media (prefers-reduced-motion: reduce) { .node-art.k-isotope, .node-svg.k-isotope .halo { animation: none; } }
 
@@ -4177,9 +4171,9 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-routes line.dredge { stroke: #2dd4bfdd; stroke-dasharray: 8 9; filter: drop-shadow(0 0 4px #22d3ee); }
 .sea-tethers { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5090; pointer-events: none; overflow: visible; }
 .sea-tethers line { stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 3 7; animation: tether 0.9s linear infinite; }
-.sea-tethers line.s-you { stroke: #60a5fa; filter: drop-shadow(0 0 5px #3b82f6); }
-.sea-tethers line.s-ally { stroke: #34d399; filter: drop-shadow(0 0 5px #10b981); }
-.sea-tethers line.s-rival { stroke: #f87171; filter: drop-shadow(0 0 5px #f43f5e); }
+.sea-tethers line.s-you { stroke: #60a5fa; filter: none; }
+.sea-tethers line.s-ally { stroke: #34d399; filter: none; }
+.sea-tethers line.s-rival { stroke: #f87171; filter: none; }
 @keyframes tether { to { stroke-dashoffset: -20; } }
 .sea-crew { position: absolute; width: 0; height: 0; pointer-events: none; }
 .sea-crew .crew-ring { position: absolute; left: 0; top: 0; width: 104px; height: 44px; translate: -50% -30%; border-radius: 50%; border: 3px solid var(--rc); box-shadow: 0 0 14px var(--rc), inset 0 0 12px color-mix(in srgb, var(--rc) 50%, transparent); animation: crewRing 2.4s ease-in-out infinite; }
@@ -4187,9 +4181,9 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-crew.s-you { --rc: #3b82f6; } .sea-crew.s-ally { --rc: #10b981; } .sea-crew.s-rival { --rc: #f43f5e; }
 /* Another captain's submarine, docked on the pocket's rim: centred on its berth and still while it dredges (no bob: an
    animated `translate` would replace the centring and slide the hull to and fro). */
-.sea-crew .crew-sub { position: absolute; left: 0; top: 0; width: 92px; translate: -50% -50%; filter: drop-shadow(0 16px 9px #0009); }
+.sea-crew .crew-sub { position: absolute; left: 0; top: 0; width: 92px; translate: -50% -50%; filter: none; }
 .sea-crew .crew-sub.flip { scale: -1 1; }
-.sea-crew.s-rival .crew-sub { filter: hue-rotate(150deg) saturate(1.2) drop-shadow(0 16px 9px #0009); }
+.sea-crew.s-rival .crew-sub { filter: hue-rotate(150deg) saturate(1.2); }
 /* The dredging status plate hangs just above its pocket (seamap.ts crewHtml sets left / top), growing upward. */
 .sea-crew .crew-plate { position: absolute; left: 0; top: 0; translate: -50% -100%; display: grid; justify-items: center; gap: 1px; padding: 3px 9px 4px; border-radius: 9px; background: #031427e8; border: 1px solid var(--rc); box-shadow: 0 0 10px color-mix(in srgb, var(--rc) 45%, transparent); white-space: nowrap; scale: var(--iz, 1); transform-origin: 50% 100%; }
 .sea-crew .crew-plate b { font-size: 12px; color: #f0f9ff; letter-spacing: .02em; }
@@ -4223,7 +4217,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 @keyframes trEdge { to { stroke-dashoffset: -440; } }
 
 .sea-obj.terr { transform: translate(-50%, -84%); }
-.sea-obj.terr > .ts-svg { width: 100%; height: auto; display: block; overflow: visible; filter: drop-shadow(0 10px 8px #000c); pointer-events: none; }
+.sea-obj.terr > .ts-svg { width: 100%; height: auto; display: block; overflow: visible; filter: none; pointer-events: none; }
 .ts-svg .ts-glow { fill: color-mix(in srgb, var(--tc, #2dd4bf) 30%, transparent); animation: tsGlow 3.2s ease-in-out infinite; }
 .ts-svg .ts-rock { fill: #0b1d33; stroke: #1e3a5f; stroke-width: 1.5; } .ts-svg .ts-rock2 { fill: #13294a; }
 .ts-svg .ts-wall { fill: #16365c; stroke: #2dd4bf66; stroke-width: 1; } .ts-svg .ts-wall2 { fill: #0e2644; }
@@ -4231,17 +4225,17 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .ts-svg .ts-win { fill: #7ff3ff; animation: tsWin 2.6s ease-in-out infinite; }
 .ts-svg .ts-dome { fill: #1b4a7a; stroke: #7ff3ff88; stroke-width: 1.2; } .ts-svg .ts-domehi { fill: none; stroke: #e0f7ffaa; stroke-width: 2; stroke-linecap: round; }
 .ts-svg .ts-spire { fill: #24507f; stroke: #7ff3ff55; }
-.ts-svg .ts-beacon { fill: #5eead4; filter: drop-shadow(0 0 4px #2dd4bf); animation: tsBeacon 1.6s ease-in-out infinite; } .ts-svg .ts-beacon.b2 { fill: #c4b5fd; filter: drop-shadow(0 0 5px #a78bfa); animation-delay: .5s; }
+.ts-svg .ts-beacon { fill: #5eead4; filter: none; animation: tsBeacon 1.6s ease-in-out infinite; } .ts-svg .ts-beacon.b2 { fill: #c4b5fd; filter: none; animation-delay: .5s; }
 .ts-svg .ts-mast { stroke: #4b7bab; stroke-width: 2.4; } .ts-svg .ts-dish { fill: none; stroke: #7ff3ff; stroke-width: 2; }
 .ts-svg .ts-gate { fill: #041226; stroke: #2dd4bf; stroke-width: 1.2; }
 .ts-svg .ts-ring { fill: none; stroke: #7ff3ff; stroke-width: 2; animation: tsRing 2.4s ease-in-out infinite; } .ts-svg .ts-ring.r2 { animation-delay: .8s; stroke: #c4b5fd; }
 .ts-svg .ts-vent { fill: none; stroke: #4b7bab; stroke-width: 2.4; stroke-linejoin: round; }
 .ts-svg .ts-heat { fill: none; stroke: #c4b5fd; stroke-width: 2; stroke-linecap: round; opacity: .6; animation: tsHeat 2.2s ease-in-out infinite; }
 .ts-svg .ts-stalk { fill: none; stroke: #4b7bab; stroke-width: 3; stroke-linecap: round; }
-.ts-svg .ts-bulb { fill: #a78bfa55; stroke: #c4b5fd; stroke-width: 1.5; filter: drop-shadow(0 0 8px #a78bfa); animation: tsBeacon 2s ease-in-out infinite; } .ts-svg .ts-bulbcore { fill: #f5f3ff; }
+.ts-svg .ts-bulb { fill: #a78bfa55; stroke: #c4b5fd; stroke-width: 1.5; filter: none; animation: tsBeacon 2s ease-in-out infinite; } .ts-svg .ts-bulbcore { fill: #f5f3ff; }
 @keyframes tsGlow { 50% { opacity: .55; } } @keyframes tsWin { 50% { opacity: .45; } } @keyframes tsBeacon { 50% { opacity: .35; } }
 @keyframes tsRing { 50% { opacity: .25; transform: translateY(-3px); } } @keyframes tsHeat { 50% { opacity: .15; transform: translateY(-4px); } }
-.sea-obj.terr.sel > .ts-svg { filter: drop-shadow(0 0 10px #7ff3ff) drop-shadow(0 10px 8px #000c); }
+.sea-obj.terr.sel > .ts-svg { filter: none; }
 .ts-charge { position: absolute; left: 50%; top: 6%; translate: -50% 0; display: flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 999px; background: #000c; border: 1px solid #a78bfa; font-size: 15px; color: #ede9fe; }
 .ts-charge i { width: 54px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #a78bfa var(--p), #ffffff1a var(--p)); }
 .seamap.strategic .sea-obj.terr .ts-charge { visibility: hidden; }
@@ -4253,7 +4247,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-spot .ts-ghost.k-bastion { width: 190px; } .sea-spot .ts-ghost.k-pylon { width: 64px; } .sea-spot .ts-ghost.k-lure { width: 116px; }
 
 /* The Trench Behemoth, risen at the Lure */
-.sea-obj.behemoth > img { filter: drop-shadow(0 0 14px #a78bfa) drop-shadow(0 12px 10px #000c); animation: seaBob 3.4s ease-in-out infinite; }
+.sea-obj.behemoth > img { filter: none; animation: seaBob 3.4s ease-in-out infinite; }
 .bh-hull { display: block; width: 70%; height: 8px; margin-top: 2px; border-radius: 4px; background: #0008; border: 1px solid #c4b5fd; overflow: hidden; }
 .bh-hull i { display: block; height: 100%; background: linear-gradient(90deg, #8b5cf6, #e879f9); }
 .seamap.strategic .sea-obj.behemoth .bh-hull { visibility: hidden; }
@@ -4265,11 +4259,11 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .tp-glyph .tp-drop { fill: color-mix(in srgb, var(--pc, #22d3ee) 30%, #041526); stroke: var(--pc, #22d3ee); stroke-width: 2.2; }
 .tp-glyph .tp-ico { fill: none; stroke: #f0fdff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tp-glyph .tp-ico circle { fill: #f0fdff; }
-.sea-obj.tpin > .tp-glyph { filter: drop-shadow(0 0 8px var(--pc)); animation: tpBob 2.4s ease-in-out infinite; }
+.sea-obj.tpin > .tp-glyph { filter: none; animation: tpBob 2.4s ease-in-out infinite; }
 @keyframes tpBob { 50% { transform: translateY(-5px); } }
-.seamap.strategic .sea-obj.tpin .sea-pin2 { border-radius: 0; border: 0; overflow: visible; background: none; box-shadow: none; translate: -50% -88%; width: calc(28px * var(--iz, 1)); filter: drop-shadow(0 0 6px var(--pc)); }
+.seamap.strategic .sea-obj.tpin .sea-pin2 { border-radius: 0; border: 0; overflow: visible; background: none; box-shadow: none; translate: -50% -88%; width: calc(28px * var(--iz, 1)); filter: none; }
 .seamap.strategic .sea-obj.tpin .sea-badge { border-color: var(--pc); top: calc(100% + 4px * var(--iz, 1)); }
-.seamap.strategic .sea-obj.tpin.sel .sea-pin2 { outline: none; filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px var(--pc)); }
+.seamap.strategic .sea-obj.tpin.sel .sea-pin2 { outline: none; filter: none; }
 .rl-item.g-pin .rl-ico { box-shadow: inset 0 0 0 1px #22d3ee88; } .rl-item.g-pin .rl-ico svg { width: 70%; height: 80%; }
 .rl-item.g-pin.k-anchor { --pc: #22d3ee; } .rl-item.g-pin.k-target { --pc: #f43f5e; } .rl-item.g-pin.k-defend { --pc: #34d399; }
 
@@ -4280,12 +4274,12 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-obj.acc-truce .sea-tag, .sea-obj.acc-truce .sea-badge { border-color: #f5b84b; color: #fde7bd; }
 .sea-obj.acc-neutral .sea-tag, .sea-obj.acc-neutral .sea-badge { border-color: #7c93b8; }
 .sea-obj.acc-hostile .sea-tag, .sea-obj.acc-hostile .sea-badge { border-color: #f43f5e !important; color: #ffe4e6; box-shadow: 0 0 10px #f43f5e88; }
-.sea-obj.acc-hostile > img { filter: drop-shadow(0 0 3px #f43f5e) drop-shadow(0 0 12px #f43f5eaa) drop-shadow(0 10px 8px #000c); }
+.sea-obj.acc-hostile > img { filter: none; }
 .seamap.strategic .sea-obj.acc-hostile .sea-pin2 { border-color: #f43f5e; box-shadow: 0 0 calc(12px * var(--iz, 1)) #f43f5e; }
 .seamap.strategic .sea-obj.acc-allied .sea-pin2 { border-color: #2dd4bf; }
 .seamap.strategic .sea-obj.acc-truce .sea-pin2 { border-color: #f5b84b; }
 .sea-crew.acc-allied { --rc: #2dd4bf; } .sea-crew.acc-truce { --rc: #f5b84b; } .sea-crew.acc-hostile { --rc: #f43f5e; }
-.sea-crew.acc-hostile .crew-sub { filter: drop-shadow(0 0 4px #f43f5e) drop-shadow(0 0 12px #f43f5e99); }
+.sea-crew.acc-hostile .crew-sub { filter: none; }
 .sea-tag .acc-chip, .crew-plate .acc-chip { margin-left: 5px; font-size: .62em; vertical-align: middle; }
 
 /* Placement herald and cards */
@@ -4437,8 +4431,8 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .sea-routes line.hostile.rally { stroke: #f5b84b; filter: drop-shadow(0 0 6px #f43f5e); }
 .sea-sub.foe { pointer-events: none; width: 88px; }
 /* The hostile hulls carry their own crimson (rally: amber) running lights: only a soft glow and a drop shadow here. */
-.sea-sub.foe img { filter: drop-shadow(0 0 5px #f43f5e88) drop-shadow(0 12px 8px #0009); }
-.sea-sub.foe.rally img { filter: drop-shadow(0 0 5px #f5b84b77) drop-shadow(0 12px 8px #0009); }
+.sea-sub.foe img { filter: none; }
+.sea-sub.foe.rally img { filter: none; }
 .sea-sub.foe.flip img { transform: scaleX(-1); }
 .foe-ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 50px; translate: -50% -40%; border-radius: 50%; border: 2px solid #f43f5e; box-shadow: 0 0 14px #f43f5e; animation: crewRing 1.4s ease-in-out infinite; }
 .sea-sub.foe.rally .foe-ring { border-color: #f5b84b; }
@@ -4453,7 +4447,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 /* Tether Support on the Trench Map: a friendly escort in teal, sailing in and then holding beside your Home Dome. */
 .sea-routes line.tether-ally { stroke: #2dd4bf; stroke-width: 3; stroke-dasharray: 10 10; filter: drop-shadow(0 0 5px #2dd4bf); animation: seaRoute .9s linear infinite; }
 .sea-sub.ally { pointer-events: none; width: 84px; }
-.sea-sub.ally img { filter: drop-shadow(0 0 6px #2dd4bf99) drop-shadow(0 12px 8px #0009); }
+.sea-sub.ally img { filter: none; }
 .sea-sub.ally.flip img { transform: scaleX(-1); }
 .sea-sub.ally.held img { animation: allyBob 3s ease-in-out infinite; }
 @keyframes allyBob { 50% { translate: 0 -3px; } }
@@ -5629,13 +5623,7 @@ html, body { background: var(--navy-0); }
    Sweep / Scan / Globe bottom-left, the coordinate pill with its ★ bottom-centre, a compact right rail.
    ====================================================================================================== */
 /* caustic light drifting over the seabed, in screen space (one screenful, never scaled by the zoom) */
-.seamap .sea-caus { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-/* One light layer, a tile larger than the view, drifting exactly one tile and looping: no seam, little graphics memory. */
-.seamap .sea-caus i { position: absolute; left: 0; top: 0; right: -280px; bottom: -280px; background: var(--caus) 0 0 / 280px 280px repeat; opacity: .1; will-change: transform; animation: mapCaus 52s linear infinite; }
-.seamap .sea-caus i + i { display: none; }
-@keyframes mapCaus { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-280px, -280px, 0); } }
-.seamap.strategic .sea-caus { opacity: .5; }
-@media (prefers-reduced-motion: reduce) { .seamap .sea-caus i { animation: none; } }
+/* The caustic light is drawn into the seabed canvas (ui/terrain.ts composeSeabed): no layer of its own. */
 
 /* grounded: a soft contact shadow under every object on the floor, and a cool glow round domes */
 .seamap:not(.strategic) .sea-obj::before { content: ''; position: absolute; left: 50%; bottom: 9%; width: 82%; aspect-ratio: 3.4; translate: -50% 38%; z-index: -1; pointer-events: none; border-radius: 50%;
@@ -5644,7 +5632,7 @@ html, body { background: var(--navy-0); }
 .seamap:not(.strategic) .sea-obj:is(.home, .rival, .rdome, .wdome)::before { width: 120%; aspect-ratio: 2.4; bottom: 4%;
   background: radial-gradient(closest-side, #000814a8 30%, #00081400 62%), radial-gradient(closest-side, #38bdf866, #38bdf800); }
 .seamap:not(.strategic) .sea-obj.veiled::before { background: radial-gradient(closest-side, #000814a0 28%, #00081400 60%), radial-gradient(closest-side, #67e8f988, #22d3ee00); }
-.seamap .sea-obj img { filter: drop-shadow(0 4px 4px #0009); }
+.seamap .sea-obj img { filter: none; }
 /* more open floor between things: the art stands smaller round its foot (the map opens closer in to match), so the
    same scene has more seabed round each object and the name pills stop running into each other */
 .seamap:not(.strategic) .sea-obj:not(.terr):not(.tpin) > img { scale: .9; transform-origin: 50% 85%; }
@@ -5653,7 +5641,7 @@ html, body { background: var(--navy-0); }
 
 /* submarines under way: a warm headlight cone ahead of the bow */
 .seamap:not(.strategic) .sea-sub:not(.anchored)::before { content: ''; position: absolute; left: 78%; top: 36%; width: 150%; height: 70%; pointer-events: none; z-index: -1;
-  clip-path: polygon(0 42%, 100% 0, 100% 100%, 0 58%); background: linear-gradient(90deg, #fde68a8c, #fde68a24 45%, #fde68a00); filter: blur(1px); }
+  clip-path: polygon(0 42%, 100% 0, 100% 100%, 0 58%); background: linear-gradient(90deg, #fde68a8c, #fde68a24 45%, #fde68a00); filter: none; }
 .seamap:not(.strategic) .sea-sub.flip:not(.anchored)::before { left: auto; right: 78%; transform: scaleX(-1); }
 .seamap:not(.strategic) .sea-sub.recon:not(.anchored)::before, .seamap:not(.strategic) .sea-sub.ally::before { background: linear-gradient(90deg, #a5f3fc8c, #67e8f924 45%, #67e8f900); }
 .seamap:not(.strategic) .sea-sub.foe::before { background: linear-gradient(90deg, #fca5a58c, #f8717124 45%, #f8717100); }

@@ -16,13 +16,12 @@ describe('Trench Map camera: one layer, no seams', () => {
     // rings and their labels, domes and pins all sit inside that one container
     const world = map.slice(map.indexOf('class="sea-world"'));
     for (const part of ['sea-rings', 'sea-obj']) expect(world, part).toContain(part);
-    // Layers cost a phone graphics memory. Under the world: the floor canvas (slid by the camera, repainted rarely), the
-    // darkness and the Scan's glow on one half-resolution canvas, and the CSS haze. Nothing of them sits inside the
-    // world layer, and with no fleet out the routes layer is left out.
-    expect(map).toContain('class="sea-bed"');
-    expect(map.indexOf('class="sea-dark"')).toBeLessThan(map.indexOf('class="sea-world"'));
-    expect(world).not.toContain('sea-dark');
-    for (const gone of ['sea-light', 'sea-edge', 'sea-routes', 'sea-topfade']) expect(map, gone).not.toContain(gone);
+    // Layers cost a phone graphics memory. Under the world: the floor canvas (slid by the camera, repainted rarely) and
+    // one half-resolution light canvas (caustics, darkness, haze). Nothing of them sits inside the world layer, and
+    // with no fleet out the routes layer is left out.
+    expect(map.match(/<canvas class="sea-(bg|fx)"/g)).toHaveLength(2);
+    expect(map.indexOf('class="sea-fx"')).toBeLessThan(map.indexOf('class="sea-world"'));
+    for (const gone of ['sea-bed', 'sea-dark', 'sea-haze', 'sea-caus', 'sea-light', 'sea-edge', 'sea-routes', 'sea-topfade']) expect(map, gone).not.toContain(gone);
   });
 
   it('keeps the view centred when the zoom is pushed past its limits', () => {

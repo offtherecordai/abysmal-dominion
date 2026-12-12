@@ -13,7 +13,7 @@
  *                   plus a margin, are ever requested; the zoomed-out World Map draws none.
  * Neighbouring cells overlap by a few pixels, so no hairline shows between them at any zoom.
  *
- * It is painted into one canvas the size of the view (`.sea-bed`, under the world layer), redrawn whenever the camera
+ * It is painted into one canvas the size of the view (`.sea-bg`, under the world layer), composed whenever the camera
  * moves. As pictures inside the zoomed world layer, the seabed made that layer thousands of pixels across, and a phone
  * ran out of graphics memory re-drawing it mid-zoom (blank patches across the map). The canvas costs one screenful
  * at every zoom.
@@ -66,22 +66,30 @@ export function cellsInView(cam: { x: number; y: number; z: number }, vw: number
 }
 
 /**
- * The seabed, under the world layer, in three layers that cost almost nothing while the map moves:
- *  - `.sea-bed`: the floors, painted once onto a canvas a margin larger than the view and slid with the camera
- *    (a compositor move). It is repainted only when the view runs past its margin or a zoom comes to rest.
- *  - `.sea-dark`: the depth darkness and the Scan's light, at half a pixel per CSS pixel (both are soft), fixed to
- *    the view and repainted as the camera or the light changes.
- *  - `.sea-haze`: the drifting mist, low haze and edge vignette, plain CSS gradients painted once.
+ * The seabed, under the world layer, in two canvases:
+ *  - `.sea-bg`, the floors: painted a margin larger than the view and slid and scaled with the camera by the graphics
+ *    chip, so a drag or a pinch costs no painting at all. Repainted only when the view runs past its margin, or once a
+ *    zoom comes to rest (mid-zoom it is simply shown stretched).
+ *  - `.sea-fx`, over it at half resolution, fixed to the view: the caustic light, the depth darkness with the Scan's
+ *    light, and the mist, low haze and edge vignette. Composed from pictures prepared off screen (the darkness when it
+ *    changes, the haze once per screen size, the caustics as one cached pattern) when the camera moves, and 12 times a
+ *    second for the caustics' drift.
+ * As separate page layers (floor, darkness, haze, drifting caustics) they were five screen-sized graphics layers, and
+ * every element over them became one more: on a phone that ran past its graphics memory and the map and parts of the
+ * HUD blinked out while zooming. Composing everything into one canvas every frame was tried and measured: repainting
+ * the full-resolution floor on every frame of a drag cost more than the layers it saved (half the frame rate).
  */
-export const seabedHtml = () => '<canvas class="sea-bed" aria-hidden="true"></canvas><canvas class="sea-dark" aria-hidden="true"></canvas><i class="sea-haze" aria-hidden="true"></i>';
+export const seabedHtml = () => '<canvas class="sea-bg" aria-hidden="true"></canvas><canvas class="sea-fx" aria-hidden="true"></canvas>';
 /** The floor canvas reaches this share of the view past each edge, so ordinary panning never repaints it. */
 export const BED_MARGIN = 0.3;
-/** Mid-zoom, the floor canvas is stretched by the compositor until the zoom has moved this far from the one it was painted at. */
+/** Mid-zoom, the floor is shown stretched until the zoom has moved this far from the one it was painted at. */
 export const BED_STRETCH: readonly [number, number] = [0.72, 1.4];
 /** A stretched floor is repainted sharp this long after the zoom stops. */
 const BED_SETTLE_MS = 140;
-/** Canvas pixels per CSS pixel for the darkness layer. */
-const DARK_RES = 0.5;
+/** Canvas pixels per CSS pixel for the light canvas (darkness, caustics, haze: all soft). */
+const FX_RES = 0.5;
+/** The caustic light: tile size on screen (CSS px), drift (CSS px a second), opacity. */
+const CAUS = { tile: 280, drift: 5.4, alpha: 0.1 } as const;
 
 /** Canvas pixels per CSS pixel: the painting's own detail is about one pixel per world unit, so 1.5 loses nothing. */
 const RES_CAP = 1.5;
@@ -116,7 +124,7 @@ export function setSeabedDark(p: Painter | null) { darkPainter = p; }
 /** Text painted on the floor at a steady screen size (the "Edge of the charted trench" labels). */
 export function setSeabedLabels(p: ((ctx: CanvasRenderingContext2D, z: number) => void) | null) { labelPainter = p; }
 /** Repaint the darkness and the light with the last camera (they changed; the floors did not). */
-export function redrawSeabed() { if (last?.vp.isConnected) drawDarkLayer(last.vp, last.cam); }
+export function redrawSeabed() { if (!last?.vp.isConnected) return; darkStale = true; composeSoon(last.vp); }
 /** Repaint everything with the last camera (a picture loaded, or the floors themselves changed). */
 export function refreshSeabed() { bed = null; if (last?.vp.isConnected) drawSeabed(last.vp, last.cam, last.size); }
 
@@ -149,8 +157,10 @@ export const viewW = (vp: HTMLElement) => viewSize(vp).w;
 export const viewH = (vp: HTMLElement) => viewSize(vp).h;
 
 /** What the floor canvas holds: the world rectangle it was painted for, at which zoom and pixel density. */
-interface Bed { z: number; wx0: number; wy0: number; ww: number; wh: number; vw: number; vh: number; size: number; cv: HTMLCanvasElement }
-let bed: Bed | null = null, settle: ReturnType<typeof setTimeout> | undefined;
+interface Bed { z: number; wx0: number; wy0: number; ww: number; wh: number; vw: number; vh: number; size: number; k: number }
+let bed: Bed | null = null, bedEl: HTMLCanvasElement | null = null, settle: ReturnType<typeof setTimeout> | undefined;
+const offCanvas = () => (typeof document === 'undefined' ? null : document.createElement('canvas'));
+const darkCv = offCanvas(), hazeCv = offCanvas();
 /** Where the camera wants the floor canvas: inside its painted margin, and near the zoom it was painted at. */
 export function bedFits(b: Pick<Bed, 'z' | 'wx0' | 'wy0' | 'ww' | 'wh'> | null, cam: { x: number; y: number; z: number }, vw: number, vh: number) {
   if (!b) return false;
@@ -159,30 +169,40 @@ export function bedFits(b: Pick<Bed, 'z' | 'wx0' | 'wy0' | 'ww' | 'wh'> | null, 
   return vx0 >= b.wx0 && vy0 >= b.wy0 && vx0 + vw / cam.z <= b.wx0 + b.ww && vy0 + vh / cam.z <= b.wy0 + b.wh;
 }
 
-/** Show the seabed for this camera: slide (or, mid-zoom, stretch) the painted floor, repainting it only when it must. */
+/** The camera moved: slide the floor (repainting it if the view outran it), and light the view again this frame. */
 export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: number }, size: number) {
-  const cv = vp.querySelector<HTMLCanvasElement>('.sea-bed'); if (!cv) return;
   last = { vp, cam: { ...cam }, size };
+  const cv = vp.querySelector<HTMLCanvasElement>('canvas.sea-bg'); if (!cv) return;
   const vw = viewW(vp), vh = viewH(vp); if (!vw || !vh) return;
-  if (!bed || bed.cv !== cv || bed.vw !== vw || bed.vh !== vh || bed.size !== size || !bedFits(bed, cam, vw, vh)) paintBed(cv, cam, size, vw, vh);
-  placeBed(cam);
-  drawDarkLayer(vp, cam);
+  const k = Math.min(RES_CAP, globalThis.devicePixelRatio || 1);
+  // A new canvas (the map was built afresh) or a view the painting no longer covers: paint the floor again.
+  if (cv !== bedEl || !bed || bed.vw !== vw || bed.vh !== vh || bed.size !== size || bed.k !== k || !bedFits(bed, cam, vw, vh)) paintBed(cv, cam, size, vw, vh, k);
+  placeBed(cv, cam);
+  clearTimeout(settle);
+  // Shown stretched mid-zoom: once the zoom rests, paint it sharp at the new zoom.
+  if (bed && Math.abs(cam.z / bed.z - 1) > 1e-4) settle = setTimeout(() => { if (last?.vp.isConnected && last.cam.z === cam.z) refreshSeabed(); }, BED_SETTLE_MS);
+  darkStale = true; composeSoon(vp);
 }
-function placeBed(cam: { x: number; y: number; z: number }) {
+/** Slide and scale the floor canvas to where the camera has its world rectangle: a transform, no painting. */
+function placeBed(cv: HTMLCanvasElement, cam: { x: number; y: number; z: number }) {
   if (!bed) return;
   const r = cam.z / bed.z, x = bed.wx0 * cam.z + cam.x, y = bed.wy0 * cam.z + cam.y;
-  bed.cv.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)${Math.abs(r - 1) > 1e-4 ? ` scale(${r.toFixed(5)})` : ''}`;
-  clearTimeout(settle);
-  // Stretched mid-zoom: once the zoom rests, paint it sharp at the new zoom.
-  if (Math.abs(r - 1) > 1e-4) settle = setTimeout(() => { if (last?.vp.isConnected && last.cam.z === cam.z) refreshSeabed(); }, BED_SETTLE_MS);
+  cv.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${r.toFixed(5)})`;
+}
+/** Light the view again in the coming frame, however many touch events move the camera before it (they all land first). */
+let composeFrame = 0, darkStale = true;
+function composeSoon(vp: HTMLElement) {
+  if (composeFrame) return;
+  if (typeof requestAnimationFrame === 'undefined') { composeSeabed(vp); return; }
+  composeFrame = requestAnimationFrame(() => { composeFrame = 0; if (vp.isConnected) composeSeabed(vp); });
 }
 /** Paint the floors for a world rectangle the view plus BED_MARGIN on every side, at this zoom. */
-function paintBed(cv: HTMLCanvasElement, cam: { x: number; y: number; z: number }, size: number, vw: number, vh: number) {
-  const k = Math.min(RES_CAP, globalThis.devicePixelRatio || 1), z = cam.z;
-  const cw = vw * (1 + 2 * BED_MARGIN), ch = vh * (1 + 2 * BED_MARGIN);
+function paintBed(cv: HTMLCanvasElement, cam: { x: number; y: number; z: number }, size: number, vw: number, vh: number, k: number) {
+  const z = cam.z, cw = vw * (1 + 2 * BED_MARGIN), ch = vh * (1 + 2 * BED_MARGIN);
   const W = Math.round(cw * k), H = Math.round(ch * k);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = `${cw}px`; cv.style.height = `${ch}px`; }
-  bed = { z, wx0: -cam.x / z - (BED_MARGIN * vw) / z, wy0: -cam.y / z - (BED_MARGIN * vh) / z, ww: cw / z, wh: ch / z, vw, vh, size, cv };
+  bedEl = cv;
+  bed = { z, wx0: -cam.x / z - (BED_MARGIN * vw) / z, wy0: -cam.y / z - (BED_MARGIN * vh) / z, ww: cw / z, wh: ch / z, vw, vh, size, k };
   const ctx = cv.getContext('2d', { alpha: false }); if (!ctx) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = TERRAIN.deep; ctx.fillRect(0, 0, W, H);
@@ -198,17 +218,72 @@ function paintBed(cv: HTMLCanvasElement, cam: { x: number; y: number; z: number 
   ctx.strokeStyle = '#38bdf877'; ctx.lineWidth = 3; ctx.strokeRect(-1.5, -1.5, size + 3, size + 3);
   if (labelPainter) { ctx.save(); labelPainter(ctx, z); ctx.restore(); }
 }
-/** The darkness and the Scan's light, fixed to the view at half resolution, repainted with every camera change. */
-function drawDarkLayer(vp: HTMLElement, cam: { x: number; y: number; z: number }) {
-  const cv = vp.querySelector<HTMLCanvasElement>('.sea-dark'); if (!cv) return;
-  const vw = viewW(vp), vh = viewH(vp), W = Math.max(1, Math.round(vw * DARK_RES)), H = Math.max(1, Math.round(vh * DARK_RES));
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  const ctx = cv.getContext('2d'); if (!ctx) return;
+/** The darkness and the Scan's light for the view, off screen at the light canvas's resolution. */
+function paintDark(vw: number, vh: number, cam: { x: number; y: number; z: number }) {
+  if (!darkCv) return;
+  const W = Math.max(1, Math.round(vw * FX_RES)), H = Math.max(1, Math.round(vh * FX_RES));
+  if (darkCv.width !== W || darkCv.height !== H) { darkCv.width = W; darkCv.height = H; }
+  const ctx = darkCv.getContext('2d'); if (!ctx) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
   if (!darkPainter) return;
-  ctx.setTransform(DARK_RES * cam.z, 0, 0, DARK_RES * cam.z, DARK_RES * cam.x, DARK_RES * cam.y);
+  ctx.setTransform(FX_RES * cam.z, 0, 0, FX_RES * cam.z, FX_RES * cam.x, FX_RES * cam.y);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
   ctx.save(); darkPainter(ctx); ctx.restore();
+}
+/** The mist patches, the low haze and the edge vignette for a screen of this size, painted once. */
+function paintHaze(W: number, H: number) {
+  if (!hazeCv || (hazeCv.width === W && hazeCv.height === H)) return;
+  hazeCv.width = W; hazeCv.height = H;
+  const ctx = hazeCv.getContext('2d'); if (!ctx) return;
+  const bx = -0.18 * W, by = -0.18 * H, bw = 1.36 * W, bh = 1.36 * H;
+  for (const [cx, cy, rx, ry, c] of [[0.3, 0.4, 0.38, 0.26, 'rgba(56,189,248,.08)'], [0.72, 0.64, 0.3, 0.22, 'rgba(34,211,238,.063)'], [0.62, 0.3, 0.34, 0.24, 'rgba(103,232,249,.063)'],
+    [0.22, 0.72, 0.42, 0.28, 'rgba(59,130,246,.07)'], [0.5, 0.55, 0.5, 0.3, 'rgba(96,165,250,.047)']] as const) {
+    ctx.save(); ctx.translate(bx + cx * bw, by + cy * bh); ctx.scale(rx * bw, ry * bh);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, c); g.addColorStop(0.7, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+  }
+  const low = ctx.createLinearGradient(0, 0, 0, H); low.addColorStop(0.72, 'rgba(5,23,48,0)'); low.addColorStop(1, 'rgba(5,23,48,.22)');
+  ctx.fillStyle = low; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(0.5 * W, 0.45 * H); ctx.scale(0.9 * W, 0.8 * H);
+  const v = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); v.addColorStop(0.55, 'rgba(2,10,24,0)'); v.addColorStop(1, 'rgba(2,10,24,.62)');
+  ctx.fillStyle = v; ctx.fillRect(-2, -2, 4, 4); ctx.restore();
+}
+/** The caustic pattern, made once per picture. */
+let caus: { im: HTMLImageElement; pat: CanvasPattern } | null = null;
+let causSrc = '';
+/** The caustic picture to drift over the floor (seamap.ts passes the sprite's address). */
+export function setCaustics(src: string) { causSrc = src; }
+let strategicView = false;
+/** The zoomed-out view keeps the caustics fainter. */
+export function setSeabedStrategic(on: boolean) { strategicView = on; }
+/**
+ * Compose the light canvas: the caustics, the darkness and the haze, in screen space at half resolution, from what is
+ * already painted (the darkness is painted again first if the camera or the lights changed).
+ */
+export function composeSeabed(vp: HTMLElement, tSec = performance.now() / 1000) {
+  const cv = vp.querySelector<HTMLCanvasElement>('canvas.sea-fx'); if (!cv || !last) return;
+  const vw = viewW(vp), vh = viewH(vp); if (!vw || !vh) return;
+  const W = Math.max(1, Math.round(vw * FX_RES)), H = Math.max(1, Math.round(vh * FX_RES));
+  if (darkStale) { darkStale = false; paintDark(vw, vh, last.cam); }
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const ctx = cv.getContext('2d'); if (!ctx) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+  // Caustic light drifting across the view, one tile a cycle.
+  const im = causSrc ? pic(`caus:${causSrc}`, causSrc) : null;
+  if (im) {
+    if (!caus || caus.im !== im) { const pat = ctx.createPattern(im, 'repeat'); caus = pat ? { im, pat } : null; }
+    if (caus) {
+      const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const t = CAUS.tile * FX_RES, off = still ? 0 : ((tSec * CAUS.drift * FX_RES) % t);
+      caus.pat.setTransform(new DOMMatrix().translate(-off, -off).scale(t / im.naturalWidth));
+      ctx.globalAlpha = CAUS.alpha * (strategicView ? 0.5 : 1); ctx.fillStyle = caus.pat; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    }
+  }
+  if (darkCv?.width) ctx.drawImage(darkCv, 0, 0);
+  paintHaze(W, H);
+  if (hazeCv?.width) ctx.drawImage(hazeCv, 0, 0);
 }
 
 /** Where each zone's floor shows fully, and where it has faded into the next one out (world units from the Citadel). */
@@ -217,15 +292,18 @@ export const FLOOR_BLEND = { core: [800 * MAP_SCALE, 1010 * MAP_SCALE], mid: [11
 /** One floor tile laid over a world rectangle, with a larger, turned copy faintly over it so the repeat does not show. */
 function floorFill(ctx: CanvasRenderingContext2D, im: HTMLImageElement, x0: number, y0: number, x1: number, y1: number) {
   const k = SEABED.units / SEABED.tile;
-  const pat = ctx.createPattern(im, 'repeat');
-  if (!pat) return;
-  pat.setTransform(new DOMMatrix().scale(k));
-  ctx.fillStyle = pat; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-  const pat2 = ctx.createPattern(im, 'repeat');
-  if (pat2) {
-    pat2.setTransform(new DOMMatrix().translate(311, 157).rotate(90).scale(k * 1.53));
-    ctx.globalAlpha = 0.2; ctx.fillStyle = pat2; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1;
-  }
+  const p = floorPats(ctx, im); if (!p) return;
+  p[0].setTransform(new DOMMatrix().scale(k));
+  ctx.fillStyle = p[0]; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  p[1].setTransform(new DOMMatrix().translate(311, 157).rotate(90).scale(k * 1.53));
+  const a = ctx.globalAlpha; ctx.globalAlpha = a * 0.2; ctx.fillStyle = p[1]; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = a;
+}
+/** Each floor's two patterns (the tile and its turned copy), made once per picture. */
+const pats = new Map<HTMLImageElement, [CanvasPattern, CanvasPattern]>();
+function floorPats(ctx: CanvasRenderingContext2D, im: HTMLImageElement) {
+  let p = pats.get(im);
+  if (!p) { const a = ctx.createPattern(im, 'repeat'), b = ctx.createPattern(im, 'repeat'); if (!a || !b) return null; p = [a, b]; pats.set(im, p); }
+  return p;
 }
 /** Steps a zone's floor takes to fade out across its blend ring: fine enough that no step shows through the texture. */
 const BLEND_STEPS = 14;
