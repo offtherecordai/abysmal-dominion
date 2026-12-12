@@ -321,7 +321,17 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
    it drop cells (blank bands across the map and the HUD). */
 .sea-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; }
 /* The seabed (ui/terrain.ts): one canvas the size of the view, under the world layer. */
-.sea-bed { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.sea-bed { position: absolute; left: 0; top: 0; display: block; pointer-events: none; transform-origin: 0 0; }
+.sea-dark { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+/* The water's mood over the seabed, painted once: drifting mist, a low haze and the edge vignette. */
+.sea-haze { position: absolute; inset: 0; pointer-events: none; background:
+  radial-gradient(90% 80% at 50% 45%, rgba(2,10,24,0) 55%, rgba(2,10,24,.62) 100%),
+  linear-gradient(to bottom, rgba(5,23,48,0) 72%, rgba(5,23,48,.22)),
+  radial-gradient(51.7% 35.4% at 22.8% 36.4%, rgba(56,189,248,.08), transparent 70%),
+  radial-gradient(40.8% 29.9% at 79.9% 69%, rgba(34,211,238,.063), transparent 70%),
+  radial-gradient(46.2% 32.6% at 66.3% 22.8%, rgba(103,232,249,.063), transparent 70%),
+  radial-gradient(57.1% 38.1% at 11.9% 79.9%, rgba(59,130,246,.07), transparent 70%),
+  radial-gradient(68% 40.8% at 50% 56.8%, rgba(96,165,250,.047), transparent 70%); }
 .sea-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sea-routes { z-index: 5100; pointer-events: none; overflow: visible; }
 /* The depth darkness and the Scan's glow are painted into the seabed canvas, under every pin (seamap.ts). */
@@ -3702,7 +3712,8 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .gv { clip-path: inset(-26px); }
 .seamap.strategic .sea-obj.sieged .sea-pin2 { clip-path: inset(-135% -45% -45% -45%); }
 /* A pin far outside the view (seamap.ts cullFx) runs no effects: a running effect holds a graphics layer even off screen. */
-.sea-obj.far *, .sea-obj.far::before, .sea-obj.far::after, .sea-obj.far *::before, .sea-obj.far *::after { animation: none !important; }
+/* Out of the camera's chunks (seamap.ts cullFx): off the page entirely, so nothing about it costs a frame. */
+.sea-world .culled { display: none !important; }
 
 /* ---------------- Sunken Freighter Escort ---------------- */
 .to-card.k-freighter { border-color: #3b82f6; background: linear-gradient(120deg, #0a2350f2, #05162ef5 60%, #0a2a3af0); }
@@ -5619,10 +5630,10 @@ html, body { background: var(--navy-0); }
    ====================================================================================================== */
 /* caustic light drifting over the seabed, in screen space (one screenful, never scaled by the zoom) */
 .seamap .sea-caus { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.seamap .sea-caus i { position: absolute; inset: -40%; background: var(--caus) 0 0 / 520px 520px repeat; opacity: .09; will-change: transform; animation: mapCausA 46s linear infinite alternate; }
-.seamap .sea-caus i + i { background-size: 760px 760px; opacity: .06; animation: mapCausB 63s linear infinite alternate; }
-@keyframes mapCausA { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-260px, -150px, 0); } }
-@keyframes mapCausB { from { transform: translate3d(-200px, 0, 0); } to { transform: translate3d(80px, -240px, 0); } }
+/* One light layer, a tile larger than the view, drifting exactly one tile and looping: no seam, little graphics memory. */
+.seamap .sea-caus i { position: absolute; left: 0; top: 0; right: -280px; bottom: -280px; background: var(--caus) 0 0 / 280px 280px repeat; opacity: .1; will-change: transform; animation: mapCaus 52s linear infinite; }
+.seamap .sea-caus i + i { display: none; }
+@keyframes mapCaus { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-280px, -280px, 0); } }
 .seamap.strategic .sea-caus { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .seamap .sea-caus i { animation: none; } }
 
@@ -5738,3 +5749,17 @@ body:has(.map-screen .sea-jump) .quest-pill { visibility: hidden; }
 .ts-thumb img { width: 90%; height: 90%; object-fit: contain; display: block; }
 .ts-mini { display: grid; place-items: center; width: 86%; aspect-ratio: 1; } .ts-mini img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .sea-obj.terr > img.ts-art { scale: 1; }
+
+/* ---- Docking (Dec 2026): a sub glides into its Strata Pocket or the Home Dome, fades and is gone (seamap.ts DOCK_MS) ---- */
+.sea-sub { transition: opacity .3s ease-out, scale .3s ease-out, visibility 0s; }
+.sea-sub.docked { opacity: 0; scale: .45; visibility: hidden; pointer-events: none; transition: opacity .3s ease-in, scale .3s ease-in, visibility 0s linear .3s; }
+.sea-sub.still { transition: none !important; }
+.sea-routes line.gone { display: none; }
+/* The squad at work, docked inside its pocket: a ring round the whole formation, breathing, and the plate above it. */
+.sea-crew.docked-in .crew-ring { width: var(--rw, 104px); height: calc(var(--rw, 104px) * .42); translate: -50% -62%; border-width: 2px;
+  box-shadow: 0 0 12px var(--rc), inset 0 0 14px color-mix(in srgb, var(--rc) 45%, transparent); animation: crewDock 2.2s ease-in-out infinite; }
+.sea-crew.docked-in.s-you { --rc: #22d3ee; }
+@keyframes crewDock { 0%, 100% { opacity: .55; scale: .96; } 50% { opacity: 1; scale: 1.04; } }
+.sea-crew .crew-plate .crew-eta { color: #a5f3fc; letter-spacing: .03em; }
+.sea-crew.done { opacity: 0; visibility: hidden; transition: opacity .4s ease-out, visibility 0s linear .4s; }
+@media (prefers-reduced-motion: reduce) { .sea-sub { transition: opacity .3s; } .sea-crew.docked-in .crew-ring { animation: none; } }

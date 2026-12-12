@@ -47,6 +47,10 @@ export class SonarAlertOverlay {
   private key = '';
   private edgeKey = '';
   private barH = -1;
+  private hudEl: Element | null = null;
+  private hudSize = '';
+  private hudAt = 0;
+  private barKey = '';
 
   constructor(host: HTMLElement) {
     host.classList.add('sonar-host');
@@ -115,10 +119,16 @@ export class SonarAlertOverlay {
     // A battle scene has its own header across the top: the bar steps aside there too.
     const show = !!top && !info.modalOpen && !document.querySelector('#app .xb, #app .bt');
     // It anchors under the HUD and, on screens that have one, the alert chip strip below it, so neither gets covered.
-    const anchors = [...document.querySelectorAll<HTMLElement>('#app .hud-top, #app .alert-bar')].filter((e) => e.offsetParent);
-    const y = anchors.length ? Math.round(Math.max(...anchors.map((e) => e.getBoundingClientRect().bottom))) : 56;
+    // Measured only when the HUD itself was rebuilt or the screen changed size: reading layout every tick made the
+    // browser lay out the whole page (the Trench Map's hundreds of pins included) four times a second.
     const root = document.documentElement;
-    root.style.setProperty('--sb-top', `${y + 4}px`);
+    const hud = document.querySelector('#app .hud-top'), mk = `${window.innerWidth}x${window.innerHeight}`;
+    if (hud !== this.hudEl || mk !== this.hudSize || wall - this.hudAt > 3000) {
+      this.hudEl = hud; this.hudSize = mk; this.hudAt = wall;
+      const anchors = [...document.querySelectorAll<HTMLElement>('#app .hud-top, #app .alert-bar')].filter((e) => e.offsetParent);
+      const y = anchors.length ? Math.round(Math.max(...anchors.map((e) => e.getBoundingClientRect().bottom))) : 56;
+      root.style.setProperty('--sb-top', `${y + 4}px`);
+    }
     // Toasts drop below the bar while it shows (styles.css).
     root.classList.toggle('sonar-bar-on', show);
     if (!show && this.toastSlot.firstChild) this.toastSlot.replaceChildren();
@@ -128,8 +138,13 @@ export class SonarAlertOverlay {
       this.barHost.innerHTML = show ? this.barHtml(s, list, top!, urgent) : '';
     }
     // The Trench Map's top HUD steps down by the bar's height (styles.css: --sb-h), so neither covers the other.
-    const bh = show ? Math.ceil(this.barHost.querySelector<HTMLElement>('.sonar-bar')?.getBoundingClientRect().height ?? 0) + 8 : 0;
-    if (bh !== this.barH) { this.barH = bh; root.style.setProperty('--sb-h', `${bh}px`); }
+    // The bar's height changes only with its content (or the screen): measured then, not every tick.
+    const bk = `${show}|${this.key}|${this.hudSize}|${this.hudAt}`;
+    if (bk !== this.barKey) {
+      this.barKey = bk;
+      const bh = show ? Math.ceil(this.barHost.querySelector<HTMLElement>('.sonar-bar')?.getBoundingClientRect().height ?? 0) + 8 : 0;
+      if (bh !== this.barH) { this.barH = bh; root.style.setProperty('--sb-h', `${bh}px`); }
+    }
     // Live countdowns.
     for (const el of this.barHost.querySelectorAll<HTMLElement>('[data-sonar-t]')) el.textContent = tminus(Number(el.dataset.sonarT) - s.now);
     const vl = this.barHost.querySelector<HTMLElement>('[data-sonar-veil]'); if (vl) vl.textContent = veilClock(veilLeft(s));

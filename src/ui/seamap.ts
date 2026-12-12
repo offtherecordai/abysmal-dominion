@@ -14,8 +14,8 @@ import { squadCargo } from '../data/troops';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { grantText } from './common';
 import type { Grant } from '../monetization/catalog';
-import { drawSeabed, redrawSeabed, seabedHtml, setSeabedDark, setSeabedOverlay } from './terrain';
-import { CENTER, GRID, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, worldSize } from '../core/mapgeo';
+import { drawSeabed, redrawSeabed, seabedHtml, viewH, viewW, setSeabedDark, setSeabedLabels, setSeabedOverlay } from './terrain';
+import { CENTER, GRID, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, UNIT, worldSize } from '../core/mapgeo';
 import { BATTLE_NAME, CITADEL_NAME, LORD_TITLE, citadelStatus, citadelTile, landingCheck, stagedDomes } from '../core/citadel';
 import { tileVeil, veilClock } from '../core/veil';
 import { VEIL_FIT, veilDome, veilIcon } from './veilfx';
@@ -506,6 +506,7 @@ function indexObjects(vp: HTMLElement) {
   pruneContacts();
   objs.forEach(syncObj);
   refreshHits();
+  indexChunks(vp);
   cullFx(vp);
 }
 /**
@@ -513,13 +514,43 @@ function indexObjects(vp: HTMLElement) {
  * and the Citadel's vortex, a Ghost Veil and a breach's plumes are dozens of them: on a phone that used up the
  * graphics memory and the map and its buttons blinked. The margin is wide, so an effect is running before it scrolls in.
  */
+// ---------------- Chunks: only what the camera can see is on the page ----------------
+/**
+ * Map entities filed by 20 × 20-coordinate chunk (200 world units). Each camera move asks only for the chunks in view
+ * plus CHUNK_MARGIN around them; everything in other chunks is `culled` (display: none), so the browser neither lays
+ * it out, styles it, paints it nor runs its animations. Only a chunk crossing changes anything on the page.
+ */
+export const CHUNK = 20 * UNIT;
+/** Chunks kept on past each edge of the view: big pictures (domes, bosses) reach well past their own spot. */
+export const CHUNK_MARGIN = 2;
+export const chunkOf = (x: number, y: number) => ({ cx: Math.floor(x / CHUNK), cy: Math.floor(y / CHUNK) });
+const chunkKey = (cx: number, cy: number) => (cy + 64) * 4096 + (cx + 64);
+/** The chunks a camera view needs (inclusive ranges). */
+export function chunksInView(cam: { x: number; y: number; z: number }, vw: number, vh: number, margin = CHUNK_MARGIN) {
+  const z = cam.z > 0 ? cam.z : 1, x0 = -cam.x / z, y0 = -cam.y / z;
+  const a = chunkOf(x0, y0), b = chunkOf(x0 + vw / z, y0 + vh / z);
+  return { cx0: a.cx - margin, cy0: a.cy - margin, cx1: b.cx + margin, cy1: b.cy + margin };
+}
+const chunks = new Map<number, HTMLElement[]>();
+let shownChunks = new Set<number>();
+/** File the world layer's pinned entities by chunk, all culled until the camera shows them. The Citadel always stands. */
+function indexChunks(vp: HTMLElement) {
+  chunks.clear(); shownChunks = new Set();
+  const file = (el: HTMLElement, x: number, y: number) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || el.classList.contains('citadel')) return;
+    const { cx, cy } = chunkOf(x, y), k = chunkKey(cx, cy);
+    (chunks.get(k) ?? chunks.set(k, []).get(k)!).push(el);
+    el.classList.add('culled');
+  };
+  for (const o of objs) file(o.el, o.x, o.y);
+  for (const el of vp.querySelectorAll<HTMLElement>('.sea-world > .sea-crew')) file(el, parseFloat(el.style.left), parseFloat(el.style.top));
+}
 function cullFx(vp: HTMLElement) {
-  const z = cam.z > 0 ? cam.z : 1, vw = vp.clientWidth / z, vh = vp.clientHeight / z, m = 250 + 0.25 * Math.max(vw, vh);
-  const x0 = -cam.x / z - m, y0 = -cam.y / z - m, x1 = x0 + vw + 2 * m, y1 = y0 + vh + 2 * m;
-  for (const o of objs) {
-    const far = o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1;
-    if (o.el.classList.contains('far') !== far) o.el.classList.toggle('far', far);
-  }
+  const v = chunksInView(cam, viewW(vp), viewH(vp)), want = new Set<number>();
+  for (let cy = v.cy0; cy <= v.cy1; cy++) for (let cx = v.cx0; cx <= v.cx1; cx++) { const k = chunkKey(cx, cy); if (chunks.has(k)) want.add(k); }
+  for (const k of shownChunks) if (!want.has(k)) for (const el of chunks.get(k)!) el.classList.add('culled');
+  for (const k of want) if (!shownChunks.has(k)) for (const el of chunks.get(k)!) el.classList.remove('culled');
+  shownChunks = want;
 }
 function syncObj(o: Obj) {
   const t = tracked(o.key);
@@ -640,9 +671,9 @@ const foeNear = (p: { pos: { X: number; Y: number }; to: { X: number; Y: number 
 const DC_SPARE = 6;
 let dcSig = '', dcAt = 0;
 function declutter(vp: HTMLElement, force = false) {
-  const els = [...vp.querySelectorAll<HTMLElement>('.sea-obj .sea-tag, .foe-tag, .ally-tag, .crew-plate')];
+  const els = [...vp.querySelectorAll<HTMLElement>('.sea-obj:not(.culled) .sea-tag, .foe-tag, .ally-tag, .sea-crew:not(.culled) .crew-plate')];
   const moving = els.some((el) => el.classList.contains('foe-tag') || el.classList.contains('ally-tag'));
-  const sig = `${cam.x.toFixed(0)},${cam.y.toFixed(0)},${cam.z.toFixed(3)},${vp.clientWidth}x${vp.clientHeight},${els.length},${selKey ?? ''},${lastKey}`;
+  const sig = `${cam.x.toFixed(0)},${cam.y.toFixed(0)},${cam.z.toFixed(3)},${viewW(vp)}x${viewH(vp)},${els.length},${selKey ?? ''},${lastKey}`;
   const t = performance.now();
   if (!force && !moving && sig === dcSig && t - dcAt < 1000) return;
   dcSig = sig; dcAt = t;
@@ -771,7 +802,7 @@ export function clampCam(vw: number, vh: number, size: number) {
 function applyCam() {
   const vp = viewport(), world = vp?.querySelector<HTMLElement>('.sea-world');
   if (!vp || !world) return;
-  clampCam(vp.clientWidth, vp.clientHeight, Number(world.dataset.size));
+  clampCam(viewW(vp), viewH(vp), Number(world.dataset.size));
   world.style.transform = camTransform(cam.x, cam.y, cam.z);
   drawSeabed(vp, cam, Number(world.dataset.size));
   cullFx(vp);
@@ -833,7 +864,7 @@ function pingHtml(): string {
 let coordShown = '';
 /** World position of the selected target (its card is open), and the selection the camera last made room for. */
 let selPos: { x: number; y: number } | null = null, liftedFor: string | null = null;
-const viewCoord = (vp: HTMLElement) => toCoord((vp.clientWidth / 2 - cam.x) / cam.z, (vp.clientHeight / 2 - cam.y) / cam.z);
+const viewCoord = (vp: HTMLElement) => toCoord((viewW(vp) / 2 - cam.x) / cam.z, (viewH(vp) / 2 - cam.y) / cam.z);
 /** Refresh the readout chip with the coordinate and depth ring at the centre of the view. */
 function syncCoord(vp: HTMLElement) {
   const chip = vp.querySelector<HTMLElement>('.sea-coord'); if (!chip) return;
@@ -906,7 +937,7 @@ let tween: { fx: number; fy: number; fz: number; tx: number; ty: number; tz: num
 function camTo(x: number, y: number, z = cam.z, oy = 0.5, dur = 560) {
   const vp = viewport(); if (!vp) return;
   inertia = null;
-  const vw = vp.clientWidth, vh = vp.clientHeight;
+  const vw = viewW(vp), vh = viewH(vp);
   tween = { fx: (vw / 2 - cam.x) / cam.z, fy: (vh * oy - cam.y) / cam.z, fz: cam.z, tx: x, ty: y, tz: allowedZoom(vp, z), oy, t0: performance.now(), dur };
 }
 function stepTween(vp: HTMLElement, now: number) {
@@ -914,8 +945,8 @@ function stepTween(vp: HTMLElement, now: number) {
   const t = tween, k = Math.min(1, (now - t.t0) / t.dur), e = 1 - (1 - k) ** 3;
   const z = Math.exp(Math.log(t.fz) + (Math.log(t.tz) - Math.log(t.fz)) * e);
   cam.z = z;
-  cam.x = vp.clientWidth / 2 - (t.fx + (t.tx - t.fx) * e) * z;
-  cam.y = vp.clientHeight * t.oy - (t.fy + (t.ty - t.fy) * e) * z;
+  cam.x = viewW(vp) / 2 - (t.fx + (t.tx - t.fx) * e) * z;
+  cam.y = viewH(vp) * t.oy - (t.fy + (t.ty - t.fy) * e) * z;
   applyCam();
   if (k >= 1) tween = null;
 }
@@ -923,8 +954,8 @@ function stepTween(vp: HTMLElement, now: number) {
 /** Centre the camera on a world point. */
 function focus(x: number, y: number) {
   const vp = viewport(); if (!vp) return;
-  cam.x = vp.clientWidth / 2 - x * cam.z;
-  cam.y = vp.clientHeight / 2 - y * cam.z;
+  cam.x = viewW(vp) / 2 - x * cam.z;
+  cam.y = viewH(vp) / 2 - y * cam.z;
   applyCam();
 }
 
@@ -934,7 +965,7 @@ function focus(x: number, y: number) {
  */
 function allowedZoom(vp: HTMLElement, z: number) {
   const size = Number(vp.querySelector<HTMLElement>('.sea-world')?.dataset.size) || 0;
-  return Math.min(Z_MAX, Math.max(size ? zoomFloor(vp.clientWidth, vp.clientHeight, size) : Z_MIN, z));
+  return Math.min(Z_MAX, Math.max(size ? zoomFloor(viewW(vp), viewH(vp), size) : Z_MIN, z));
 }
 
 /** Zoom by `factor`, keeping the world point under view position (px, py) where it is. */
@@ -948,10 +979,12 @@ function zoomAt(factor: number, px: number, py: number) {
 }
 
 /** The searchlight probe rides at the centre of the view. */
-function probePos(vp: HTMLElement) { return { x: (vp.clientWidth / 2 - cam.x) / cam.z, y: (vp.clientHeight / 2 - cam.y) / cam.z }; }
+function probePos(vp: HTMLElement) { return { x: (viewW(vp) / 2 - cam.x) / cam.z, y: (viewH(vp) / 2 - cam.y) / cam.z }; }
 
 // ---------------- Marches → submarine positions ----------------
-interface SubPlan { id: string; sub: keyof typeof SUBS; x: number; y: number; flip: boolean; /** Sailing toward the left of the map. */ left: boolean; /** Degrees the hull is turned so its bow points along the course. */ rot: number; from: { x: number; y: number }; to: { x: number; y: number }; out: boolean; /** Docked on its Strata Pocket, dredging. */ anchored: boolean }
+interface SubPlan { id: string; sub: keyof typeof SUBS; x: number; y: number; flip: boolean; /** Sailing toward the left of the map. */ left: boolean; /** Degrees the hull is turned so its bow points along the course. */ rot: number; from: { x: number; y: number }; to: { x: number; y: number }; out: boolean; /** Docked on its Strata Pocket, dredging. */ anchored: boolean;
+  /** Out of sight: docked inside its Strata Pocket ('pocket') or back inside the Home Dome ('home'); `since` is how long ago, in ms. */
+  hidden: '' | 'pocket' | 'home'; since: number }
 
 function marchTarget(s: GameState, m: March, home: { x: number; y: number }) {
   if (m.target.type === 'intel') { const c = s.intel.contacts.find((x) => x.id === m.target.id); const p = c && intelPos(s.world, c); if (p) return p; }
@@ -1010,13 +1043,21 @@ function subPlan(s: GameState, m: March, now: number): SubPlan {
   // Arrived on a Strata Pocket, or within a whisker of its berth: docked. It stops steering, sits level with its bow on
   // the pocket and stays planted on the berth until it lifts anchor (holdUntil), then sails home.
   if (out && m.target.type === 'node' && !m.recall && enc?.march !== m.id && (now >= m.arriveAt || Math.hypot(b.x - x, b.y - y) < ARRIVE_EPS)) {
-    const faceRight = marchTarget(s, m, home).x >= b.x;
-    return { id: m.id, sub, x: b.x, y: b.y, flip: faceRight !== (SUBS[sub].face === 1), left: !faceRight, rot: 0, from: { x: a.x, y: a.y }, to: { x: b.x, y: b.y }, out, anchored: true };
+    // It glides off its berth into the pocket over DOCK_MS while it fades and shrinks (styles.css .sea-sub.docked),
+    // then stays out of sight until it lifts anchor: the pocket shows the squad at work instead.
+    const pocket = marchTarget(s, m, home), faceRight = pocket.x >= b.x, since = Math.max(0, now - m.arriveAt), d = Math.min(1, since / DOCK_MS);
+    // (Within a whisker of the berth but not yet due, it sits there level and in sight.)
+    const due = now >= m.arriveAt;
+    return { id: m.id, sub, x: b.x + (pocket.x - b.x) * d, y: b.y + (pocket.y - b.y) * d, flip: faceRight !== (SUBS[sub].face === 1), left: !faceRight, rot: 0, from: { x: a.x, y: a.y }, to: { x: b.x, y: b.y }, out, anchored: true, hidden: due ? 'pocket' : '', since };
   }
-  return { id: m.id, sub, x, y, flip: goingRight !== (SUBS[sub].face === 1), left: !goingRight, rot: subHeading(a, b), from: { x: a.x, y: a.y }, to: { x: b.x, y: b.y }, out, anchored: false };
+  // The last DOCK_MS of the trip home: it fades into the Home Dome and is gone.
+  const homing = !out && now >= t1 - DOCK_MS;
+  return { id: m.id, sub, x, y, flip: goingRight !== (SUBS[sub].face === 1), left: !goingRight, rot: hullTurn(a, b), from: { x: a.x, y: a.y }, to: { x: b.x, y: b.y }, out, anchored: false, hidden: homing ? 'home' : '', since: homing ? now - (t1 - DOCK_MS) : 0 };
 }
 /** A dredging squad this close to its berth (world units) counts as arrived. */
 const ARRIVE_EPS = 2;
+/** How long a sub takes to dock into its Strata Pocket, or into the Home Dome at the end of its trip (ms). */
+export const DOCK_MS = 300;
 /**
  * How far to turn a sub's side-on sprite so its bow points from `a` to `b`. The art is drawn facing right, and a
  * sub sailing left is mirrored first, so the turn never exceeds a quarter circle and the hull is never upside down:
@@ -1027,6 +1068,17 @@ export function subHeading(a: { x: number; y: number }, b: { x: number; y: numbe
   if (!dx && !dy) return 0;
   // Clockwise is positive. A right-facing bow dips with a positive turn; a mirrored, left-facing bow dips with a negative one.
   return ((Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI) * (dx >= 0 ? 1 : -1);
+}
+/** The submarine paintings are drawn three-quarter view, bow already this many degrees down from level. */
+export const SUB_ART_TILT = 24;
+/**
+ * The turn that points a painted hull along its course: the course's own angle less the tilt drawn into the art, so a
+ * sub sailing level sits a little bow-up from its picture and one diving steeply is not turned past the vertical. Never
+ * more than about three-quarters of a right angle either way, so a hull is never seen upside down.
+ */
+export function hullTurn(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const h = subHeading(a, b), sign = b.x - a.x >= 0 ? 1 : -1, dip = h * sign;
+  return Math.max(-72, Math.min(66, dip - SUB_ART_TILT)) * sign;
 }
 /** The sub's centre sits exactly on its course line; the turn is applied about that centre. */
 const subTransform = (p: { x: number; y: number }, rot = 0) => `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg)`;
@@ -1104,7 +1156,7 @@ function updateSubPop(vp: HTMLElement, s: GameState, now: number) {
   const gap = 34 * Math.max(0.6, cam.z * 1.6);
   const below = sy - gap - h < 70; // no room above (under the top HUD): open below the sub
   // Stay clear of the quick-action rail on the right edge.
-  const left = Math.min(vp.clientWidth - w - 58, Math.max(8, sx - w / 2));
+  const left = Math.min(viewW(vp) - w - 58, Math.max(8, sx - w / 2));
   const top = below ? sy + gap : sy - gap - h;
   pop.style.transform = `translate3d(${left.toFixed(0)}px, ${top.toFixed(0)}px, 0)`;
   pop.classList.toggle('below', below);
@@ -1146,7 +1198,6 @@ function paintDark(ctx: CanvasRenderingContext2D) {
   ctx.drawImage(darkCv, -FOG, -FOG, span, span);
   if (glowOn) { ctx.globalAlpha = strategic ? 0.5 : 1; ctx.globalCompositeOperation = 'screen'; ctx.drawImage(glowCv, -FOG, -FOG, span, span); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  edgeLabels(ctx);
 }
 
 /**
@@ -1154,10 +1205,10 @@ function paintDark(ctx: CanvasRenderingContext2D) {
  * with the seabed: as rotated text in the world layer they split it into dozens of separate graphics layers.
  */
 let edgeFont = '';
-function edgeLabels(ctx: CanvasRenderingContext2D) {
+function edgeLabels(ctx: CanvasRenderingContext2D, zoom: number) {
   const size = Number(viewport()?.querySelector<HTMLElement>('.sea-world')?.dataset.size); if (!size) return;
   edgeFont ||= `600 15px ${getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim() || 'sans-serif'}`;
-  const z = cam.z > 0 ? cam.z : 1, off = 23 / z;
+  const z = zoom > 0 ? zoom : 1, off = 23 / z;
 ctx.font = edgeFont; ctx.fillStyle = '#7fd0f5cc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0.26em';
   const text = 'EDGE OF THE CHARTED TRENCH', ats = z < EDGE_FAR_Z ? [0.5] : [0.08, 0.29, 0.5, 0.71, 0.92];
@@ -1213,7 +1264,7 @@ const SNOW = Array.from({ length: 46 }, (_, i) => {
 const SNOW_FALL = { dx: 30, dy: 720 };
 function drawSnow(vp: HTMLElement, tSec: number) {
   const cv = vp.querySelector<HTMLCanvasElement>('canvas.sea-snow'); if (!cv) return;
-  const vw = vp.clientWidth, vh = vp.clientHeight; if (!vw || !vh) return;
+  const vw = viewW(vp), vh = viewH(vp); if (!vw || !vh) return;
   // One canvas pixel per CSS pixel: the specks are soft dots a few pixels wide.
   if (cv.width !== vw || cv.height !== vh) { cv.width = vw; cv.height = vh; }
   const ctx = cv.getContext('2d'); if (!ctx) return;
@@ -1262,7 +1313,7 @@ export function mapEncounter(s: GameState, m: March, info: EncounterInfo, done: 
   enc = { march: m.id, hold };
   if (m.spawn && !pocket) engaged.add(m.spawn);
   // Frame both: centred on the gap, a little above the middle (the sheet sits below), close enough to read.
-  const vpw = vp.clientWidth, gapPx = Math.hypot(mon.x - sub.x, mon.y - sub.y) + mw;
+  const vpw = viewW(vp), gapPx = Math.hypot(mon.x - sub.x, mon.y - sub.y) + mw;
   camTo((sub.x + mon.x) / 2, (sub.y + mon.y) / 2, Math.min(1.1, Math.max(cam.z, 0.78, Math.min(1.1, (vpw * 0.6) / Math.max(1, gapPx)))), 0.42, 650);
   const layer = document.createElement('div');
   layer.className = 'se-enc'; layer.setAttribute('aria-hidden', 'false');
@@ -1358,36 +1409,41 @@ function cargoText(el: HTMLElement, now: number) {
 function pocketCrew(s: GameState, n: ResourceNode, p: { x: number; y: number }, home: { x: number; y: number }): Crew | null {
   // While a contest plays on the map, the rival stays on the berth (even if the battle already drove them off).
   const contested = enc && s.marches.find((m) => m.id === enc!.march && m.target.type === 'node' && m.target.id === n.id);
-  if (contested) { const o = occupantAt(s, n, contested.arriveAt - 1, true, true); return o ? crewHtml(s, n, p, home, null, o) : null; }
+  if (contested) { const o = occupantAt(s, n, contested.arriveAt - 1, true, true); return o ? crewHtml(s, n, p, home, null, o, true) : null; }
   const mine = nodeAnchor(s, n), occ = mine ? null : occupantAt(s, n);
   if (!mine && !occ) return null;
   return crewHtml(s, n, p, home, mine ?? null, occ);
 }
-function crewHtml(s: GameState, n: ResourceNode, p: { x: number; y: number }, home: { x: number; y: number }, mine: March | null, occ: PocketOccupant | null): Crew {
+/**
+ * A squad at work on a pocket. Its submarine is docked inside (out of sight), so the pocket itself shows it: a pulsing
+ * ring round the formation in the squad's colour and the status plate above it, with your own squad's time left.
+ * Only while a contest plays on the map does the rival's submarine sit visibly on the berth, for the fight.
+ */
+function crewHtml(s: GameState, n: ResourceNode, p: { x: number; y: number }, home: { x: number; y: number }, mine: March | null, occ: PocketOccupant | null, berthed = false): Crew {
   const side: Crew['side'] = mine ? 'you' : occ!.side;
-  const w = 74 + n.level * 4, b = pocketBerth(p, home, w);
+  const w = 74 + n.level * 4, b = berthed ? pocketBerth(p, home, w) : p;
   const tag = mine ? (s.covenant?.id ? s.covenant.tag : '') : occ!.tag;
   const name = mine ? s.commander : occ!.name;
   const cargo = mine ? cargoSpan(mine.arriveAt, (mine.gather?.amount ?? 0) / Math.max(1, (mine.holdUntil ?? mine.arriveAt) - mine.arriveAt), mine.gather?.amount ?? 0, s.now)
     : cargoSpan(occ!.from, occ!.rate / 1000, Math.min(n.amount, Math.floor(squadCargo(occ!.squad))), s.now);
-  // Your own submarine is the march's sprite (it docks on this berth); another captain's is drawn here, docked on the
-  // pocket's rim, bow on the pocket, and holds still while it dredges.
+  const eta = mine?.holdUntil ? `<em class="crew-eta" data-u="${mine.holdUntil}">${etaText(mine.holdUntil, s.now)}</em>` : '';
   const face = p.x >= b.x ? '' : ' flip';
-  const sub = mine ? '' : `<img class="crew-sub${face}" src="${sprite(SUBS.recon.key)}" alt="" draggable="false">`;
+  const sub = berthed ? `<img class="crew-sub${face}" src="${sprite(SUBS.recon.key)}" alt="" draggable="false">` : '';
   // The status plate floats just above the formation, centred on the pocket (the pocket's own name tag sits below it).
   const plate = `left:${(p.x - b.x).toFixed(1)}px;top:${(p.y - w * 0.78 - 6 - b.y).toFixed(1)}px`;
   return {
     side,
-    tether: `<line class="s-${side}" x1="${p.x.toFixed(0)}" y1="${p.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}"/>`,
-    // Drawn over its own pocket: the docked hull overlaps the formation's rim.
-    html: `<div class="sea-crew s-${side}${accordClass(s, tag)}" data-v="node:${esc(n.id)}" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;z-index:${Math.round(p.y) + 1}"><i class="crew-ring" aria-hidden="true"></i>${sub}
-      <span class="crew-plate" style="${plate}"><b>${tag ? `[${esc(tag)}] ` : ''}${esc(name)}</b>${cargo}${tag ? accordChip(s, tag) : ''}</span></div>`,
+    tether: berthed ? `<line class="s-${side}" x1="${p.x.toFixed(0)}" y1="${p.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}"/>` : '',
+    html: `<div class="sea-crew s-${side}${berthed ? ' berthed' : ' docked-in'}${accordClass(s, tag)}" data-v="node:${esc(n.id)}" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;z-index:${Math.round(p.y) + (berthed ? 1 : -1)};--rw:${(w * 1.18).toFixed(0)}px"><i class="crew-ring" aria-hidden="true"></i>${sub}
+      <span class="crew-plate" style="${plate}"><b>${tag ? `[${esc(tag)}] ` : ''}${esc(name)}</b>${cargo}${eta}${tag ? accordChip(s, tag) : ''}</span></div>`,
   };
 }
+/** Time left on a dredge, for the pocket's plate. */
+const etaText = (until: number, now: number) => `⏱ ${clock(Math.max(0, (until - now) / 1000))} left`;
 
 // ---------------- Animation loop ----------------
 // Game time advances in 250 ms ticks; subs are drawn every frame between them.
-let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0, cargoAt = 0, declutterAt = 0;
+let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0, cargoAt = 0, declutterAt = 0, radarAt = 0, snowAt = 0;
 let getState: (() => GameState) | null = null;
 let getScale: () => number = () => 1;
 
@@ -1400,14 +1456,24 @@ function animate(tNow: number) {
   for (const el of vp.querySelectorAll<HTMLElement>('.sea-sub')) {
     const m = s.marches.find((x) => x.id === el.dataset.march); if (!m) continue;
     const p = subPlan(s, m, now);
-    if (el.dataset.kind !== p.sub) { el.dataset.kind = p.sub; el.className = `sea-sub ${p.sub}`; el.querySelector('img')!.src = sprite(SUBS[p.sub].key); }
+    // Read before the hull is swapped below: that resets the element's classes.
+    const wasDocked = el.classList.contains('docked'), surfacing = wasDocked && !p.hidden;
+    if (el.dataset.kind !== p.sub) { el.dataset.kind = p.sub; el.className = `sea-sub ${p.sub}${wasDocked ? ' docked' : ''}`; el.querySelector('img')!.src = sprite(SUBS[p.sub].key); }
     // Turning for home mirrors the hull: the heading carries straight over, so only a real change of course swings.
     const mirrored = el.classList.contains('left') !== p.left;
+    // Lifting anchor (surfacing): it reappears at the pocket already pointed at home (no swing from its docked heading).
+    if (el.classList.contains('still') && !surfacing) el.classList.remove('still'); // from here on its changes animate
     el.classList.toggle('flip', p.flip);
     el.classList.toggle('left', p.left);
     el.classList.toggle('anchored', p.anchored);
+    if (wasDocked !== !!p.hidden) {
+      el.classList.toggle('docked', !!p.hidden);
+      const line = vp.querySelector(`.sea-routes line[data-m="${CSS.escape(m.id)}"]`);
+      line?.classList.toggle('gone', !!p.hidden);
+      if (surfacing) line?.classList.replace('out', 'back'); // the same water, sailed home now
+    }
     el.classList.toggle('sel', el.dataset.march === subPop);
-    const tf = subTransform(p, easedRot(m.id, p.rot, mirrored));
+    const tf = subTransform(p, easedRot(m.id, p.rot, mirrored || surfacing));
     if (subTf.get(el) !== tf) { subTf.set(el, tf); el.style.transform = tf; } // a docked sub is left alone
   }
   // Hostile submarines close in on their target.
@@ -1434,7 +1500,7 @@ function animate(tNow: number) {
   }
   updateSubPop(vp, s, now);
   if (tNow >= declutterAt) { declutterAt = tNow + 200; declutter(vp); }
-  if (tNow >= cargoAt) { cargoAt = tNow + 400; document.querySelectorAll<HTMLElement>('.crew-cargo').forEach((el) => cargoText(el, now)); } // the map and the pocket card
+  if (tNow >= cargoAt) { cargoAt = tNow + 400; document.querySelectorAll<HTMLElement>('.crew-cargo').forEach((el) => cargoText(el, now)); document.querySelectorAll<HTMLElement>('.crew-eta').forEach((el) => { const u = Number(el.dataset.u), t = etaText(u, now); if (el.textContent !== t) el.textContent = t; if (now >= u) el.closest('.sea-crew')?.classList.add('done'); }); } // a finished squad's ring fades as its sub surfaces // the map and the pocket card
 
   const pnow = performance.now();
   stepTween(vp, pnow);
@@ -1446,8 +1512,9 @@ function animate(tNow: number) {
     const n = radar.hits.length; objs.forEach(syncObj); refreshHits();
     if (radar.hits.length !== n) syncRadar(vp);
   }
-  drawRadar(vp, tNow / 1000);
-  drawSnow(vp, tNow / 1000);
+  // The sweep and the specks move slowly: 20 and 24 updates a second look the same and cost half as much.
+  if (tNow - radarAt >= 50) { radarAt = tNow; drawRadar(vp, tNow / 1000); }
+  if (tNow - snowAt >= 41) { snowAt = tNow; drawSnow(vp, tNow / 1000); }
 
   const lit: Lit | null = beam.on ? { x: beam.x, y: beam.y, r: scanRadius(pnow), a: scanAlpha(pnow) } : null;
   const zone = vp.querySelector<HTMLElement>('.sea-scan-zone');
@@ -1700,8 +1767,10 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const plans = o.soft ? [] : s.marches.map((m) => subPlan(s, m, s.now));
   // Dredging deployments run on cyan / teal dashes; combat marches on red ones.
   const dredging = new Set(s.marches.filter((m) => m.gather || m.target.type === 'node').map((m) => m.id));
-  const routes = plans.map((p) => `<line x1="${p.from.x.toFixed(0)}" y1="${p.from.y.toFixed(0)}" x2="${p.to.x.toFixed(0)}" y2="${p.to.y.toFixed(0)}" class="${p.out ? 'out' : 'back'}${dredging.has(p.id) ? ' dredge' : ''}"/>`).join('');
-  const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${p.flip ? ' flip' : ''}${p.left ? ' left' : ''}${p.anchored ? ' anchored' : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p, subRot.get(p.id) ?? easedRot(p.id, p.rot, true))}"><span class="sub-hit" aria-hidden="true"></span><i class="sub-wake" aria-hidden="true"></i><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
+  // A docked squad's route is put away with its sub: the pocket's own ring shows it at work.
+  const routes = plans.map((p) => `<line data-m="${esc(p.id)}" x1="${p.from.x.toFixed(0)}" y1="${p.from.y.toFixed(0)}" x2="${p.to.x.toFixed(0)}" y2="${p.to.y.toFixed(0)}" class="${p.out ? 'out' : 'back'}${dredging.has(p.id) ? ' dredge' : ''}${p.hidden ? ' gone' : ''}"/>`).join('');
+  // Already out of sight when the map is drawn: it stays hidden without playing the fade again.
+  const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${p.flip ? ' flip' : ''}${p.left ? ' left' : ''}${p.anchored ? ' anchored' : ''}${p.hidden ? ` docked${p.since >= DOCK_MS ? ' still' : ''}` : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p, subRot.get(p.id) ?? easedRot(p.id, p.rot, true))}"><span class="sub-hit" aria-hidden="true"></span><i class="sub-wake" aria-hidden="true"></i><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
   // Hostile locks on your Home Dome and held pockets: a crimson march trajectory and the enemy submarine on it.
   const foes = o.soft ? [] : threats(s).flatMap((t) => { const pth = threatPath(t, s.now); return pth ? [{ t, ...pth }] : []; });
   const foeLines = foes.map((f) => { const a = fromCoord(f.from.X, f.from.Y), b = fromCoord(f.to.X, f.to.Y); return `<line x1="${a.x.toFixed(0)}" y1="${a.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}" class="hostile${f.t.kind === 'rally' ? ' rally' : ''}"/>`; }).join('');
@@ -1720,7 +1789,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
 
 
   const worldHtml = () => `${territorySvg(s, size)}${staged}${selPin}${pingHtml()}${objects}
-      ${crews.length ? `<svg class="sea-tethers" viewBox="0 0 ${size} ${size}" aria-hidden="true">${crews.map((c) => c.tether).join('')}</svg>${crews.map((c) => c.html).join('')}` : ''}
+      ${crews.some((c) => c.tether) ? `<svg class="sea-tethers" viewBox="0 0 ${size} ${size}" aria-hidden="true">${crews.map((c) => c.tether).join('')}</svg>` : ''}${crews.map((c) => c.html).join('')}
       ${ringsSvg(size)}
       ${routes || foeLines || allyLines ? `<svg class="sea-routes" viewBox="0 0 ${size} ${size}" aria-hidden="true">${routes}${allyLines}${foeLines}</svg>` : ''}
       ${subs}${allySubs}${foeSubs}
@@ -1754,14 +1823,14 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
 
 /** Call after every render: positions the camera (first visit: your dome), lights the map and starts the animation. */
 export function mountSeaMap(s: GameState, soft = false) {
-  setSeabedDark(paintDark); // registered here, not at load: terrain.ts and this module import each other
+  setSeabedDark(paintDark); setSeabedLabels(edgeLabels); // registered here, not at load: terrain.ts and this module import each other
   const vp = viewport(); if (!vp) return;
   // Soft: the world layer was kept as it stood (SeaMapOpts.soft), so its fog, lights and object index still hold.
   if (!soft) { ensureFog(s); computeLights(s); indexObjects(vp); }
   placeDeadZone(Number(vp.querySelector<HTMLElement>('.sea-world')?.dataset.size) || 0);
   if (!cam.ready) {
     // first visit: close enough that things stand apart on the seabed (they are drawn a little smaller for it, styles.css)
-    cam.z = vp.clientWidth < 600 ? 0.72 : 0.82;
+    cam.z = viewW(vp) < 600 ? 0.72 : 0.82;
     cam.ready = true;
     const h = tilePos(homeTile(s.world)); focus(h.x, h.y);
   } else applyCam();
@@ -1775,7 +1844,7 @@ export function mountSeaMap(s: GameState, soft = false) {
     liftedFor = selKey;
     const sheet = vp.closest('.screen')?.querySelector<HTMLElement>('.map-sheet');
     if (sheet) {
-      const top = vp.getBoundingClientRect().top, vh = vp.clientHeight, clear = Math.max(160, sheet.getBoundingClientRect().top - top), sy = selPos.y * cam.z + cam.y;
+      const top = vp.getBoundingClientRect().top, vh = viewH(vp), clear = Math.max(160, sheet.getBoundingClientRect().top - top), sy = selPos.y * cam.z + cam.y;
       if (sy > clear - 70 || sy < 130) camTo(selPos.x, selPos.y, cam.z, Math.min(0.5, (130 + (clear - 130) * 0.55) / vh), 360);
     }
   }

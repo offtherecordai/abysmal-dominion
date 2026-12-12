@@ -71,7 +71,7 @@ describe('Beasts → Sea Monsters save migration', () => {
   });
 });
 
-import { subHeading } from '../src/ui/seamap';
+import { SUB_ART_TILT, hullTurn, subHeading } from '../src/ui/seamap';
 describe('marching subs face their course', () => {
   it('turns the bow along the route without ever rolling the hull over', () => {
     const o = { x: 0, y: 0 };
@@ -85,5 +85,21 @@ describe('marching subs face their course', () => {
     // the way out and the way home lie on one line: the hull mirrors, the turn carries over
     const far = { x: 37, y: -80 };
     expect(subHeading(o, far)).toBeCloseTo(subHeading(far, o));
+  });
+});
+
+describe('painted submarines point along their course', () => {
+  const o = { x: 0, y: 0 };
+  it('takes the tilt drawn into the art off the turn', () => {
+    // the course diving at the art's own angle: no turn at all
+    const r = (SUB_ART_TILT * Math.PI) / 180;
+    expect(hullTurn(o, { x: Math.cos(r), y: Math.sin(r) })).toBeCloseTo(0);
+    expect(hullTurn(o, { x: -Math.cos(r), y: Math.sin(r) })).toBeCloseTo(0); // mirrored, sailing left
+    // sailing level: bow lifted by the art's tilt
+    expect(hullTurn(o, { x: 10, y: 0 })).toBeCloseTo(-SUB_ART_TILT);
+    expect(hullTurn(o, { x: -10, y: 0 })).toBeCloseTo(SUB_ART_TILT);
+  });
+  it('never turns a hull past the vertical', () => {
+    for (let a = 0; a < 360; a += 5) expect(Math.abs(hullTurn(o, { x: Math.cos(a), y: Math.sin(a) }))).toBeLessThanOrEqual(72);
   });
 });

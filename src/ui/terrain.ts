@@ -65,13 +65,26 @@ export function cellsInView(cam: { x: number; y: number; z: number }, vw: number
   return out;
 }
 
-/** The seabed canvas. Goes inside `.seamap`, before `.sea-world`. */
-export const seabedHtml = () => '<canvas class="sea-bed" aria-hidden="true"></canvas>';
+/**
+ * The seabed, under the world layer, in three layers that cost almost nothing while the map moves:
+ *  - `.sea-bed`: the floors, painted once onto a canvas a margin larger than the view and slid with the camera
+ *    (a compositor move). It is repainted only when the view runs past its margin or a zoom comes to rest.
+ *  - `.sea-dark`: the depth darkness and the Scan's light, at half a pixel per CSS pixel (both are soft), fixed to
+ *    the view and repainted as the camera or the light changes.
+ *  - `.sea-haze`: the drifting mist, low haze and edge vignette, plain CSS gradients painted once.
+ */
+export const seabedHtml = () => '<canvas class="sea-bed" aria-hidden="true"></canvas><canvas class="sea-dark" aria-hidden="true"></canvas><i class="sea-haze" aria-hidden="true"></i>';
+/** The floor canvas reaches this share of the view past each edge, so ordinary panning never repaints it. */
+export const BED_MARGIN = 0.3;
+/** Mid-zoom, the floor canvas is stretched by the compositor until the zoom has moved this far from the one it was painted at. */
+export const BED_STRETCH: readonly [number, number] = [0.72, 1.4];
+/** A stretched floor is repainted sharp this long after the zoom stops. */
+const BED_SETTLE_MS = 140;
+/** Canvas pixels per CSS pixel for the darkness layer. */
+const DARK_RES = 0.5;
 
 /** Canvas pixels per CSS pixel: the painting's own detail is about one pixel per world unit, so 1.5 loses nothing. */
 const RES_CAP = 1.5;
-/** Most sharp cells kept decoded; past it, those far from the view are let go. */
-const KEEP_CELLS = 36;
 /** Pictures by file name. A load that finishes redraws the canvas. */
 const pics = new Map<string, HTMLImageElement>();
 function pic(name: string, src = url(name)): HTMLImageElement | null {
@@ -98,48 +111,104 @@ export function setSeabedOverlay(src: string, x: number, y: number, w: number, h
  * drawn over them a graphics layer of its own: on a phone that used up the graphics memory and the map blinked.
  */
 type Painter = (ctx: CanvasRenderingContext2D) => void;
-let darkPainter: Painter | null = null;
+let darkPainter: Painter | null = null, labelPainter: ((ctx: CanvasRenderingContext2D, z: number) => void) | null = null;
 export function setSeabedDark(p: Painter | null) { darkPainter = p; }
-/** Repaint now with the last camera (the darkness or the glow changed). */
-export function redrawSeabed() { if (last?.vp.isConnected) drawSeabed(last.vp, last.cam, last.size); }
+/** Text painted on the floor at a steady screen size (the "Edge of the charted trench" labels). */
+export function setSeabedLabels(p: ((ctx: CanvasRenderingContext2D, z: number) => void) | null) { labelPainter = p; }
+/** Repaint the darkness and the light with the last camera (they changed; the floors did not). */
+export function redrawSeabed() { if (last?.vp.isConnected) drawDarkLayer(last.vp, last.cam); }
+/** Repaint everything with the last camera (a picture loaded, or the floors themselves changed). */
+export function refreshSeabed() { bed = null; if (last?.vp.isConnected) drawSeabed(last.vp, last.cam, last.size); }
 
 let last: { vp: HTMLElement; cam: { x: number; y: number; z: number }; size: number } | null = null;
 let queued = 0;
 function requestRedraw() {
   if (queued || typeof requestAnimationFrame === 'undefined') return;
-  queued = requestAnimationFrame(() => { queued = 0; if (last?.vp.isConnected) drawSeabed(last.vp, last.cam, last.size); });
+  queued = requestAnimationFrame(() => { queued = 0; refreshSeabed(); });
 }
 
-/** Paint the seabed for this camera: the quarters, the sharp cells in view, the rim, the overlay and the dark past the grid's edge. */
+/**
+ * The map view's size in CSS pixels, read from the layout once and then kept by a ResizeObserver. Reading
+ * clientWidth every frame, after the frame's own style changes, made the browser lay the whole map out again.
+ */
+const sizes = new WeakMap<HTMLElement, { w: number; h: number }>();
+let watcher: ResizeObserver | null = null;
+function viewSize(vp: HTMLElement) {
+  let v = sizes.get(vp);
+  if (!v) {
+    v = { w: vp.clientWidth, h: vp.clientHeight }; sizes.set(vp, v);
+    if (typeof ResizeObserver !== 'undefined') {
+      watcher ??= new ResizeObserver((es) => { for (const e of es) { const t = sizes.get(e.target as HTMLElement); if (t) { t.w = (e.target as HTMLElement).clientWidth; t.h = (e.target as HTMLElement).clientHeight; } } });
+      watcher.observe(vp);
+    }
+  }
+  if (!v.w || !v.h) { v.w = vp.clientWidth; v.h = vp.clientHeight; } // not laid out yet when first asked
+  return v;
+}
+export const viewW = (vp: HTMLElement) => viewSize(vp).w;
+export const viewH = (vp: HTMLElement) => viewSize(vp).h;
+
+/** What the floor canvas holds: the world rectangle it was painted for, at which zoom and pixel density. */
+interface Bed { z: number; wx0: number; wy0: number; ww: number; wh: number; vw: number; vh: number; size: number; cv: HTMLCanvasElement }
+let bed: Bed | null = null, settle: ReturnType<typeof setTimeout> | undefined;
+/** Where the camera wants the floor canvas: inside its painted margin, and near the zoom it was painted at. */
+export function bedFits(b: Pick<Bed, 'z' | 'wx0' | 'wy0' | 'ww' | 'wh'> | null, cam: { x: number; y: number; z: number }, vw: number, vh: number) {
+  if (!b) return false;
+  const r = cam.z / b.z; if (r < BED_STRETCH[0] || r > BED_STRETCH[1]) return false;
+  const vx0 = -cam.x / cam.z, vy0 = -cam.y / cam.z;
+  return vx0 >= b.wx0 && vy0 >= b.wy0 && vx0 + vw / cam.z <= b.wx0 + b.ww && vy0 + vh / cam.z <= b.wy0 + b.wh;
+}
+
+/** Show the seabed for this camera: slide (or, mid-zoom, stretch) the painted floor, repainting it only when it must. */
 export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: number }, size: number) {
   const cv = vp.querySelector<HTMLCanvasElement>('.sea-bed'); if (!cv) return;
   last = { vp, cam: { ...cam }, size };
-  const k = Math.min(RES_CAP, globalThis.devicePixelRatio || 1), vw = vp.clientWidth, vh = vp.clientHeight;
-  const W = Math.round(vw * k), H = Math.round(vh * k);
-  if (!W || !H) return;
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const vw = viewW(vp), vh = viewH(vp); if (!vw || !vh) return;
+  if (!bed || bed.cv !== cv || bed.vw !== vw || bed.vh !== vh || bed.size !== size || !bedFits(bed, cam, vw, vh)) paintBed(cv, cam, size, vw, vh);
+  placeBed(cam);
+  drawDarkLayer(vp, cam);
+}
+function placeBed(cam: { x: number; y: number; z: number }) {
+  if (!bed) return;
+  const r = cam.z / bed.z, x = bed.wx0 * cam.z + cam.x, y = bed.wy0 * cam.z + cam.y;
+  bed.cv.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)${Math.abs(r - 1) > 1e-4 ? ` scale(${r.toFixed(5)})` : ''}`;
+  clearTimeout(settle);
+  // Stretched mid-zoom: once the zoom rests, paint it sharp at the new zoom.
+  if (Math.abs(r - 1) > 1e-4) settle = setTimeout(() => { if (last?.vp.isConnected && last.cam.z === cam.z) refreshSeabed(); }, BED_SETTLE_MS);
+}
+/** Paint the floors for a world rectangle the view plus BED_MARGIN on every side, at this zoom. */
+function paintBed(cv: HTMLCanvasElement, cam: { x: number; y: number; z: number }, size: number, vw: number, vh: number) {
+  const k = Math.min(RES_CAP, globalThis.devicePixelRatio || 1), z = cam.z;
+  const cw = vw * (1 + 2 * BED_MARGIN), ch = vh * (1 + 2 * BED_MARGIN);
+  const W = Math.round(cw * k), H = Math.round(ch * k);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = `${cw}px`; cv.style.height = `${ch}px`; }
+  bed = { z, wx0: -cam.x / z - (BED_MARGIN * vw) / z, wy0: -cam.y / z - (BED_MARGIN * vh) / z, ww: cw / z, wh: ch / z, vw, vh, size, cv };
   const ctx = cv.getContext('2d', { alpha: false }); if (!ctx) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = TERRAIN.deep; ctx.fillRect(0, 0, W, H);
-  ctx.setTransform(k * cam.z, 0, 0, k * cam.z, k * cam.x, k * cam.y);
+  ctx.setTransform(k * z, 0, 0, k * z, -k * z * bed.wx0, -k * z * bed.wy0);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
-  // The part of the world in view (world units), a little grown.
-  const vx0 = -cam.x / cam.z - 40, vy0 = -cam.y / cam.z - 40, vx1 = (vw - cam.x) / cam.z + 40, vy1 = (vh - cam.y) / cam.z + 40;
-  seafloor(ctx, vx0, vy0, vx1, vy1);
+  const x0 = bed.wx0 - 40, y0 = bed.wy0 - 40, x1 = bed.wx0 + bed.ww + 40, y1 = bed.wy0 + bed.wh + 40;
+  seafloor(ctx, x0, y0, x1, y1);
   if (overlay) { const im = pic(overlay.name, overlay.src); if (im) ctx.drawImage(im, overlay.x, overlay.y, overlay.w, overlay.h); }
   // Past the charted grid the water goes dark, edged by a thin cyan line.
-  const far = 6000;
+  const far = 12000;
   ctx.fillStyle = '#0a2238e6';
   ctx.beginPath(); ctx.rect(-far, -far, size + 2 * far, size + 2 * far); ctx.rect(0, 0, size, size); ctx.fill('evenodd');
   ctx.strokeStyle = '#38bdf877'; ctx.lineWidth = 3; ctx.strokeRect(-1.5, -1.5, size + 3, size + 3);
-  if (darkPainter) { ctx.save(); darkPainter(ctx); ctx.restore(); }
-  drawHaze(ctx, W, H);
-  // Let go of sharp cells left far behind, so a long trip across the map never holds more than a screenful or two.
-  const cells = [...pics.keys()].filter((n) => n.startsWith('t'));
-  if (cells.length > KEEP_CELLS) {
-    const keep = new Set(cellsInView(cam, vw, vh, 1100));
-    for (const n of cells) if (!keep.has(n)) { const im = pics.get(n)!; im.onload = null; im.src = ''; pics.delete(n); }
-  }
+  if (labelPainter) { ctx.save(); labelPainter(ctx, z); ctx.restore(); }
+}
+/** The darkness and the Scan's light, fixed to the view at half resolution, repainted with every camera change. */
+function drawDarkLayer(vp: HTMLElement, cam: { x: number; y: number; z: number }) {
+  const cv = vp.querySelector<HTMLCanvasElement>('.sea-dark'); if (!cv) return;
+  const vw = viewW(vp), vh = viewH(vp), W = Math.max(1, Math.round(vw * DARK_RES)), H = Math.max(1, Math.round(vh * DARK_RES));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const ctx = cv.getContext('2d'); if (!ctx) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (!darkPainter) return;
+  ctx.setTransform(DARK_RES * cam.z, 0, 0, DARK_RES * cam.z, DARK_RES * cam.x, DARK_RES * cam.y);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+  ctx.save(); darkPainter(ctx); ctx.restore();
 }
 
 /** Where each zone's floor shows fully, and where it has faded into the next one out (world units from the Citadel). */
@@ -158,29 +227,34 @@ function floorFill(ctx: CanvasRenderingContext2D, im: HTMLImageElement, x0: numb
     ctx.globalAlpha = 0.2; ctx.fillStyle = pat2; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1;
   }
 }
-let scratch: HTMLCanvasElement | null = null;
+/** Steps a zone's floor takes to fade out across its blend ring: fine enough that no step shows through the texture. */
+const BLEND_STEPS = 14;
 /**
  * A zone's floor over the one further out: drawn straight on when the view is wholly inside the zone, skipped when
- * the view is wholly outside it, and otherwise painted on a scratch canvas and cut to a soft circle round the Citadel.
+ * the view is wholly outside it, and otherwise laid inside the zone's circle and faded out across its blend ring in
+ * thin clipped bands (no off-screen copy of the view to composite).
  */
 function floorZone(ctx: CanvasRenderingContext2D, im: HTMLImageElement, [r0, r1]: readonly [number, number], x0: number, y0: number, x1: number, y1: number) {
   const near = Math.hypot(Math.max(x0 - CENTER, 0, CENTER - x1), Math.max(y0 - CENTER, 0, CENTER - y1));
   const far = Math.hypot(Math.max(Math.abs(x0 - CENTER), Math.abs(x1 - CENTER)), Math.max(Math.abs(y0 - CENTER), Math.abs(y1 - CENTER)));
   if (near >= r1) return;
   if (far <= r0) { floorFill(ctx, im, x0, y0, x1, y1); return; }
-  const W = ctx.canvas.width, H = ctx.canvas.height;
-  scratch ??= document.createElement('canvas');
-  if (scratch.width !== W || scratch.height !== H) { scratch.width = W; scratch.height = H; }
-  const sc = scratch.getContext('2d'); if (!sc) return;
-  sc.setTransform(1, 0, 0, 1, 0, 0); sc.globalCompositeOperation = 'source-over'; sc.clearRect(0, 0, W, H);
-  sc.setTransform(ctx.getTransform());
-  sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'medium';
-  floorFill(sc, im, x0, y0, x1, y1);
-  const g = sc.createRadialGradient(CENTER, CENTER, r0, CENTER, CENTER, r1);
-  g.addColorStop(0, '#000'); g.addColorStop(0.5, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  sc.globalCompositeOperation = 'destination-in'; sc.fillStyle = g; sc.fillRect(x0, y0, x1 - x0, y1 - y0);
-  sc.globalCompositeOperation = 'source-over';
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(scratch, 0, 0); ctx.restore();
+  // The solid disc, then each band at the share of the floor the old soft mask gave its middle radius.
+  const band = (ra: number, rb: number, a: number) => {
+    if (rb <= near || ra >= far || a <= 0.004) return;
+    ctx.save(); ctx.beginPath(); ctx.arc(CENTER, CENTER, rb, 0, Math.PI * 2);
+    if (ra > 0) { ctx.arc(CENTER, CENTER, ra, 0, Math.PI * 2, true); }
+    ctx.clip(); ctx.globalAlpha = a;
+    floorFill(ctx, im, Math.max(x0, CENTER - rb), Math.max(y0, CENTER - rb), Math.min(x1, CENTER + rb), Math.min(y1, CENTER + rb));
+    ctx.restore();
+  };
+  band(0, r0, 1);
+  // Mask alpha across the ring, as the gradient had it: 1 at r0, .55 halfway, 0 at r1.
+  const mask = (t: number) => (t < 0.5 ? 1 - 0.9 * t : 1.1 * (1 - t));
+  for (let i = 0; i < BLEND_STEPS; i++) {
+    const ta = i / BLEND_STEPS, tb = (i + 1) / BLEND_STEPS;
+    band(r0 + (r1 - r0) * ta, r0 + (r1 - r0) * tb, mask((ta + tb) / 2));
+  }
 }
 
 /**
@@ -225,26 +299,3 @@ function seafloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: num
   ctx.fillStyle = glow; ctx.fillRect(CENTER - R_CORE, CENTER - R_CORE, 2 * R_CORE, 2 * R_CORE);
 }
 const hash2 = (x: number, y: number) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
-
-/** A soft elliptical patch, like CSS `radial-gradient(rx ry at cx cy, colour, transparent 70%)` on a w × h box at (x, y). */
-function patch(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cx: number, cy: number, rx: number, ry: number, colour: string, edge = 0.7) {
-  ctx.save(); ctx.translate(x + cx * w, y + cy * h); ctx.scale(rx * w, ry * h);
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, colour); g.addColorStop(edge, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
-}
-/**
- * The water's mood over the seabed, in screen space: faint drifting-mist patches, a low haze and the edge vignette.
- * They were a screen-sized layer of their own over the map; painted here they cost nothing.
- */
-function drawHaze(ctx: CanvasRenderingContext2D, W: number, H: number) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // The mist patches sat on a box 18% larger than the view on every side.
-  const bx = -0.18 * W, by = -0.18 * H, bw = 1.36 * W, bh = 1.36 * H;
-  for (const [cx, cy, rx, ry, c] of [[0.3, 0.4, 0.38, 0.26, 'rgba(56,189,248,.08)'], [0.72, 0.64, 0.3, 0.22, 'rgba(34,211,238,.063)'], [0.62, 0.3, 0.34, 0.24, 'rgba(103,232,249,.063)'],
-    [0.22, 0.72, 0.42, 0.28, 'rgba(59,130,246,.07)'], [0.5, 0.55, 0.5, 0.3, 'rgba(96,165,250,.047)']] as const) patch(ctx, bx, by, bw, bh, cx, cy, rx, ry, c);
-  const low = ctx.createLinearGradient(0, 0, 0, H); low.addColorStop(0.72, 'rgba(5,23,48,0)'); low.addColorStop(1, 'rgba(5,23,48,.22)');
-  ctx.fillStyle = low; ctx.fillRect(0, 0, W, H);
-  ctx.save(); ctx.translate(0.5 * W, 0.45 * H); ctx.scale(0.9 * W, 0.8 * H);
-  const v = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); v.addColorStop(0.55, 'rgba(2,10,24,0)'); v.addColorStop(1, 'rgba(2,10,24,.62)');
-  ctx.fillStyle = v; ctx.fillRect(-2, -2, 4, 4); ctx.restore();
-}
