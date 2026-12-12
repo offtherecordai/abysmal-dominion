@@ -205,7 +205,13 @@ function fxPlots(s: GameState, o: View3DOpts): FxPlot[] {
 
 // ------------------------------------------------------------------ the live view
 
-const CAM_KEY = 'ad.city.painted1';
+/** The camera is kept for this visit only (session storage): every time the game is opened, the Dominion starts at
+ *  the default view, close in on the Magma Core. */
+const CAM_KEY = 'ad.city.painted2';
+/** Default view: zoom as a multiple of the fitted zoom, centred on the Magma Core. */
+const START = { k: 1.75, cx: 600, cy: 470 };
+/** How far past a wall a drag can stretch the view (screen px), and how stiff the stretch feels. */
+const STRETCH = 64, STRETCH_GIVE = 0.5;
 
 class PaintedDominion {
   readonly host: HTMLDivElement;
@@ -216,7 +222,9 @@ class PaintedDominion {
   private fx = new PaintedFX();
   private html = '';
   /** Zoom (stage px per painting px) and the painting point at the middle of the view. */
-  private z = 0; private cx = FLOOR.w / 2; private cy = FLOOR.h * 0.52;
+  private z = 0; private cx = START.cx; private cy = START.cy;
+  /** Where the finger would have put the view centre with no walls; the shown centre is this, stretched at the walls. */
+  private raw: [number, number] | null = null;
   private pointers = new Map<number, { x: number; y: number }>();
   private gesture: { x: number; y: number; moved: boolean; pinch: number; mid: [number, number] } | null = null;
   private anim: { from: [number, number, number]; to: [number, number, number]; t: number } | null = null;
@@ -233,7 +241,7 @@ class PaintedDominion {
     // the sea goes first so the light rays fall over it; the crew sort among the buildings by depth
     this.stage.append(this.life.seaLayer, this.scene, this.life.crewLayer, this.fx.el);
     this.host.appendChild(this.stage);
-    try { const v = JSON.parse(localStorage.getItem(CAM_KEY) ?? 'null'); if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) [this.cx, this.cy, this.z] = v; } catch { /* no storage */ }
+    try { const v = JSON.parse(sessionStorage.getItem(CAM_KEY) ?? 'null'); if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) [this.cx, this.cy, this.z] = v; } catch { /* no storage */ }
     this.bind();
     new ResizeObserver(() => this.apply()).observe(this.host);
   }
@@ -262,11 +270,39 @@ class PaintedDominion {
   private clamp() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
-    if (!this.z) this.z = this.minZ() * 1.04;
+    if (!this.z) this.z = this.minZ() * START.k;
     this.z = Math.min(this.maxZ(), Math.max(this.minZ(), this.z));
+    if (this.raw) return;   // a drag is stretching the view at a wall; it settles back when the finger lifts
+    const [x, y] = this.bounded(this.cx, this.cy);
+    this.cx = x; this.cy = y;
+  }
+  /** The nearest view centre that keeps the view inside the dome's walls (the painting's edges). */
+  private bounded(cx: number, cy: number): [number, number] {
+    const w = this.host.clientWidth, h = this.host.clientHeight;
     const hw = w / 2 / this.z, hh = h / 2 / this.z;
-    this.cx = Math.min(FLOOR.w - hw, Math.max(hw, this.cx));
-    this.cy = Math.min(FLOOR.h - hh, Math.max(hh, this.cy));
+    return [Math.min(FLOOR.w - hw, Math.max(hw, cx)), Math.min(FLOOR.h - hh, Math.max(hh, cy))];
+  }
+  /** Past a wall the view follows the finger less and less, up to STRETCH screen px. */
+  private stretched(raw: [number, number]): [number, number] {
+    const b = this.bounded(raw[0], raw[1]), max = STRETCH / this.z;
+    const give = (d: number) => Math.sign(d) * max * (1 - 1 / (1 + (Math.abs(d) * STRETCH_GIVE) / max));
+    return [b[0] + give(raw[0] - b[0]), b[1] + give(raw[1] - b[1])];
+  }
+  /** After a stretched drag, ease the view back inside the walls. */
+  private settle() {
+    this.raw = null;
+    const to = this.bounded(this.cx, this.cy);
+    if (Math.abs(to[0] - this.cx) < 0.5 && Math.abs(to[1] - this.cy) < 0.5) { this.apply(); this.save(); return; }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { [this.cx, this.cy] = to; this.apply(); this.save(); return; }
+    this.anim = { from: [this.cx, this.cy, this.z], to: [to[0], to[1], this.z], t: performance.now() };
+    const step = (now: number) => {
+      const a = this.anim; if (!a) return;
+      const k = Math.min(1, (now - a.t) / 280), e = 1 - (1 - k) ** 3;
+      this.cx = a.from[0] + (a.to[0] - a.from[0]) * e; this.cy = a.from[1] + (a.to[1] - a.from[1]) * e;
+      this.apply();
+      if (k < 1) requestAnimationFrame(step); else { this.anim = null; this.save(); }
+    };
+    requestAnimationFrame(step);
   }
   private apply() {
     this.clamp();
@@ -278,7 +314,7 @@ class PaintedDominion {
     // far out, nameplates drop their names (icon and level stay)
     this.host.classList.toggle('far', this.z < this.minZ() * 1.05);
   }
-  private save() { try { localStorage.setItem(CAM_KEY, JSON.stringify([+this.cx.toFixed(1), +this.cy.toFixed(1), +this.z.toFixed(4)])); } catch { /* no storage */ } }
+  private save() { try { sessionStorage.setItem(CAM_KEY, JSON.stringify([+this.cx.toFixed(1), +this.cy.toFixed(1), +this.z.toFixed(4)])); } catch { /* no storage */ } }
 
   /** Painting point under a view point. */
   private toFloor(px: number, py: number): [number, number] {
@@ -324,7 +360,7 @@ class PaintedDominion {
       // The first finger of a new touch (or any mouse press) starts afresh. A finger whose lift was never seen (it
       // lifted on a button the view had just redrawn, or under a panel that opened) would otherwise still count, and
       // the next one-finger drag would be read as a pinch and zoom instead of pan.
-      if (e.isPrimary) { this.pointers.clear(); this.gesture = null; }
+      if (e.isPrimary) { this.pointers.clear(); this.gesture = null; this.raw = null; }
       this.pointers.set(e.pointerId, { x, y });
       this.anim = null;
       if (this.pointers.size === 1) { this.gesture = { x, y, moved: false, pinch: 0, mid: [x, y] }; this.dragged = false; }
@@ -340,9 +376,12 @@ class PaintedDominion {
         if (!this.gesture.moved && Math.hypot(x - this.gesture.x, y - this.gesture.y) < 7) return;
         if (!this.gesture.moved) { try { el.setPointerCapture(e.pointerId); } catch { /* not capturable */ } }
         this.gesture.moved = true; this.dragged = true; el.classList.add('dragging');
-        this.cx -= (x - p.x) / this.z; this.cy -= (y - p.y) / this.z;
+        const raw = this.raw ?? [this.cx, this.cy];
+        raw[0] -= (x - p.x) / this.z; raw[1] -= (y - p.y) / this.z;
+        this.raw = raw; [this.cx, this.cy] = this.stretched(raw);
         this.apply();
       } else if (this.pointers.size === 2) {
+        this.raw = null;
         const g = this.gesture, before = g.mid;
         p.x = x; p.y = y;
         const [a, b] = [...this.pointers.values()];
@@ -358,10 +397,11 @@ class PaintedDominion {
       this.pointers.delete(e.pointerId);
       if (this.pointers.size === 0) {
         el.classList.remove('dragging');
-        if (this.gesture?.moved) this.save();
+        if (this.raw) this.settle();
+        else if (this.gesture?.moved) this.save();
         this.gesture = null;
         if (this.dragged) setTimeout(() => { this.dragged = false; }, 60);
-      } else if (this.pointers.size === 1 && this.gesture) { const [q] = [...this.pointers.values()]; this.gesture.pinch = 0; this.gesture.mid = [q.x, q.y]; }
+      } else if (this.pointers.size === 1 && this.gesture) { const [q] = [...this.pointers.values()]; this.gesture.pinch = 0; this.gesture.mid = [q.x, q.y]; this.raw = null; }
     };
     // Lifts are heard on the whole window: a finger can lift over a panel, or on a plot button that was replaced
     // while it was down, and neither of those reaches the view.
