@@ -5559,14 +5559,3 @@ html, body { background: var(--navy-0); }
 
 /* ---- Effects over the painted Dominion (src/ui/paintedfx.ts): ripples of light, glints, plasma, smoke, bubbles ---- */
 .pd-fx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 3450; pointer-events: none; }
-.pd-caustics { position: absolute; inset: 0; z-index: 3400; pointer-events: none; overflow: hidden; opacity: .16; }
-.pd-caustics i { position: absolute; inset: -520px; background: var(--caus) 0 0 / 360px 360px repeat; will-change: transform; animation: pd-caus-a 26s linear infinite; }
-.pd-caustics i + i { background-size: 512px 512px; opacity: .8; animation: pd-caus-b 37s linear infinite; }
-@keyframes pd-caus-a { to { transform: translate(360px, 360px); } }
-@keyframes pd-caus-b { to { transform: translate(-512px, 512px); } }
-.pd-sheen { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.pd-sheen::before { content: ''; position: absolute; top: -10%; bottom: -10%; left: -45%; width: 38%; will-change: transform;
-  background: linear-gradient(100deg, transparent 0%, rgba(190,240,255,.10) 35%, rgba(235,252,255,.30) 50%, rgba(190,240,255,.10) 65%, transparent 100%);
-  animation: pd-sheen 11s ease-in-out infinite; }
-@keyframes pd-sheen { 0% { transform: translateX(0); } 55%, 100% { transform: translateX(400%); } }
-@media (prefers-reduced-motion: reduce) { .pd-caustics i, .pd-sheen::before { animation: none; } .pd-sheen { display: none; } }

@@ -66,11 +66,24 @@ function bubble(size: number): HTMLCanvasElement {
   return c;
 }
 
+/** The glass sheen: a soft vertical band of light over the back of the dome, fading out toward the floor. */
+function sheenBand(): HTMLCanvasElement {
+  const w = Math.round(FLOOR.w * 0.38), h = Math.round(FLOOR.h * 0.3);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); if (!g) return c;
+  const across = g.createLinearGradient(0, 0, w, 0);
+  across.addColorStop(0, 'rgba(200,245,255,0)'); across.addColorStop(0.5, 'rgba(200,245,255,.22)'); across.addColorStop(1, 'rgba(200,245,255,0)');
+  g.fillStyle = across; g.fillRect(0, 0, w, h);
+  const down = g.createLinearGradient(0, 0, 0, h);
+  down.addColorStop(0, 'rgba(0,0,0,1)'); down.addColorStop(0.55, 'rgba(0,0,0,1)'); down.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalCompositeOperation = 'destination-in'; g.fillStyle = down; g.fillRect(0, 0, w, h);
+  return c;
+}
+
 export class PaintedFX {
   readonly canvas: HTMLCanvasElement;
-  /** Light ripples on the floor and buildings, and the sheen on the glass (CSS layers, animated by the browser). */
-  readonly caustics: HTMLDivElement;
-  readonly sheen: HTMLDivElement;
+  /** Light ripples on the floor (a tiled picture drawn into the same canvas, so the phone keeps only one effects layer). */
+  private caus: CanvasPattern | null = null;
   private g: CanvasRenderingContext2D;
   private scale = 1;
   private em: Emitter[] = [];
@@ -85,14 +98,16 @@ export class PaintedFX {
   constructor() {
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'pd-fx'; this.canvas.setAttribute('aria-hidden', 'true');
-    const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
-    this.scale = Math.min(1.5, Math.max(1, dpr * 0.6));
+    // One floor-sized canvas at 1x: big see-through layers scaled up by the zoom ran phones out of graphics memory,
+    // and the browser then dropped parts of the floor and the top bar for a frame (seen as blinking).
+    this.scale = 1;
     this.canvas.width = Math.round(FLOOR.w * this.scale); this.canvas.height = Math.round(FLOOR.h * this.scale);
     this.g = this.canvas.getContext('2d')!;
-    this.caustics = document.createElement('div'); this.caustics.className = 'pd-caustics'; this.caustics.setAttribute('aria-hidden', 'true');
-    this.caustics.style.setProperty('--caus', `url("${sprite('dome/painted/caustics.webp')}")`);
-    this.caustics.innerHTML = '<i></i><i></i>';
-    this.sheen = document.createElement('div'); this.sheen.className = 'pd-sheen'; this.sheen.setAttribute('aria-hidden', 'true');
+    if (typeof Image === 'function') {
+      const im = new Image();
+      im.onload = () => { try { this.caus = this.g.createPattern(im, 'repeat'); } catch { this.caus = null; } this.draw(); };
+      im.src = sprite('dome/painted/caustics.webp');
+    }
     this.S = {
       warm: glow(64, [[0, 'rgba(255,214,120,.95)'], [0.25, 'rgba(255,170,60,.55)'], [1, 'rgba(255,120,20,0)']]),
       hot: glow(64, [[0, 'rgba(255,230,160,1)'], [0.2, 'rgba(255,120,40,.7)'], [1, 'rgba(255,60,10,0)']]),
@@ -101,7 +116,7 @@ export class PaintedFX {
       ember: glow(16, [[0, 'rgba(255,240,180,1)'], [0.35, 'rgba(255,150,50,.9)'], [1, 'rgba(255,80,0,0)']]),
       puff: glow(64, [[0, 'rgba(245,252,255,.95)'], [0.4, 'rgba(215,235,250,.5)'], [1, 'rgba(180,210,235,0)']]),
       smoke: glow(64, [[0, 'rgba(48,56,70,.85)'], [0.45, 'rgba(58,66,80,.45)'], [1, 'rgba(70,78,92,0)']]),
-      star: star(48), bubble: bubble(24),
+      star: star(48), bubble: bubble(24), sheen: sheenBand(),
       snow: glow(8, [[0, 'rgba(220,245,255,.9)'], [1, 'rgba(220,245,255,0)']]),
     };
     document.addEventListener('visibilitychange', () => this.kick());
@@ -205,6 +220,20 @@ export class PaintedFX {
     const g = this.g, S = this.S, t = this.t, still = reduced();
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     g.clearRect(0, 0, FLOOR.w, FLOOR.h);
+    if (this.caus) {
+      // light ripples drifting across the floor and the buildings
+      const d = still ? 0 : (t * 14) % 512;
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.15; g.fillStyle = this.caus;
+      g.save(); g.translate(d, d * 0.7); g.fillRect(-d, -d * 0.7, FLOOR.w, FLOOR.h); g.restore();
+    }
+    if (!still) {
+      // a slow sheen sweeping the glass at the back of the dome, once every 11 seconds
+      const ph = (t % 11) / 11;
+      if (ph < 0.55) {
+        const x = -0.45 * FLOOR.w + (ph / 0.55) * 1.9 * FLOOR.w;
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5; g.drawImage(this.S.sheen, x, 0);
+      }
+    }
     g.globalCompositeOperation = 'lighter';
     const stamp = (im: HTMLCanvasElement, x: number, y: number, size: number, a: number) => {
       if (a <= 0.003 || size <= 0.5) return;

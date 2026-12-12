@@ -220,8 +220,7 @@ class PaintedDominion {
     this.scene = document.createElement('div');
     this.scene.className = 'pd-scene';
     // the sea goes first so the light rays fall over it; the crew sort among the buildings by depth
-    this.stage.append(this.life.seaLayer, this.scene, this.life.crewLayer, this.fx.caustics, this.fx.canvas);
-    this.life.seaLayer.appendChild(this.fx.sheen);
+    this.stage.append(this.life.seaLayer, this.scene, this.life.crewLayer, this.fx.canvas);
     this.host.appendChild(this.stage);
     try { const v = JSON.parse(localStorage.getItem(CAM_KEY) ?? 'null'); if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) [this.cx, this.cy, this.z] = v; } catch { /* no storage */ }
     this.bind();
