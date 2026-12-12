@@ -20,10 +20,14 @@ function mask(): Uint8Array {
   }
   return (bits = out);
 }
+/** Map coordinates per mask cell: the mask was drawn for the 300 × 300 map and covers the 600 × 600 one at 2 × 2. */
+const MASK_STEP = 2;
+/** The map's coordinate grid (core/mapgeo.ts GRID; not imported, to keep this module free of the map's own imports). */
+const MAP_GRID = TRENCH_MASK_GRID * MASK_STEP;
 /** Is cell (X, Y) the abyss drop-off (or off the grid)? */
 export function abyssAt(X: number, Y: number): boolean {
-  if (X < 0 || Y < 0 || X >= TRENCH_MASK_GRID || Y >= TRENCH_MASK_GRID) return true;
-  const i = Y * TRENCH_MASK_GRID + X;
+  if (X < 0 || Y < 0 || X >= MAP_GRID || Y >= MAP_GRID) return true;
+  const i = Math.floor(Y / MASK_STEP) * TRENCH_MASK_GRID + Math.floor(X / MASK_STEP);
   return ((mask()[i >> 3] >> (7 - (i & 7))) & 1) === 1;
 }
 /** Half-size of a dome's footprint on the seabed, in cells (the dome is 160 x 62 map units). */
@@ -34,7 +38,7 @@ export function footprintOverAbyss(X: number, Y: number): boolean {
     if ((dx * dx) / (FOOT_X * FOOT_X) + (dy * dy) / (FOOT_Y * FOOT_Y) > 1) continue;
     const x = X + dx, y = Y + dy;
     // Off-grid cells are the map border's business (its own rule and message), not the abyss.
-    if (x >= 0 && y >= 0 && x < TRENCH_MASK_GRID && y < TRENCH_MASK_GRID && abyssAt(x, y)) return true;
+    if (x >= 0 && y >= 0 && x < MAP_GRID && y < MAP_GRID && abyssAt(x, y)) return true;
   }
   return false;
 }

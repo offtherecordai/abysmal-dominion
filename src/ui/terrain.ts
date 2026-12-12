@@ -3,7 +3,7 @@
  *
  * It is built offline by tools/trench-terrain.py from the approved reference (assets/art/2135.png): a shelf of fine
  * blue sediment with its rim and the open trench to the south-west of the starting dome, rippled sand over the rest
- * of the 300 × 300 grid, and dark water past the map's edges. The terrain holds only seabed: domes, labels, routes
+ * of the 600 × 600 grid, and dark water past the map's edges. The terrain holds only seabed: domes, labels, routes
  * and controls are drawn over it by the map as before.
  *
  * Two levels of detail, both under public/terrain/:
@@ -19,7 +19,7 @@
  * at every zoom.
  */
 import { STRAT_Z } from './seamap';
-import { CENTER, R_CORE, R_DEAD, R_MID } from '../core/mapgeo';
+import { CENTER, MAP_SCALE, R_CORE, R_DEAD, R_MID } from '../core/mapgeo';
 
 /**
  * The seabed as it is drawn now (Dec 2026): three painted, seamless floors from the art team, one per depth
@@ -212,7 +212,7 @@ function drawDarkLayer(vp: HTMLElement, cam: { x: number; y: number; z: number }
 }
 
 /** Where each zone's floor shows fully, and where it has faded into the next one out (world units from the Citadel). */
-export const FLOOR_BLEND = { core: [800, 1010], mid: [1140, 1340] } as const;
+export const FLOOR_BLEND = { core: [800 * MAP_SCALE, 1010 * MAP_SCALE], mid: [1140 * MAP_SCALE, 1340 * MAP_SCALE] } as const;
 
 /** One floor tile laid over a world rectangle, with a larger, turned copy faintly over it so the repeat does not show. */
 function floorFill(ctx: CanvasRenderingContext2D, im: HTMLImageElement, x0: number, y0: number, x1: number, y1: number) {
@@ -251,8 +251,10 @@ function floorZone(ctx: CanvasRenderingContext2D, im: HTMLImageElement, [r0, r1]
   band(0, r0, 1);
   // Mask alpha across the ring, as the gradient had it: 1 at r0, .55 halfway, 0 at r1.
   const mask = (t: number) => (t < 0.5 ? 1 - 0.9 * t : 1.1 * (1 - t));
-  for (let i = 0; i < BLEND_STEPS; i++) {
-    const ta = i / BLEND_STEPS, tb = (i + 1) / BLEND_STEPS;
+  // About one band per 10 screen pixels of ring: zoomed out, a handful of bands look the same as fourteen.
+  const steps = Math.max(3, Math.min(BLEND_STEPS, Math.round(((r1 - r0) * Math.abs(ctx.getTransform().a)) / 10)));
+  for (let i = 0; i < steps; i++) {
+    const ta = i / steps, tb = (i + 1) / steps;
     band(r0 + (r1 - r0) * ta, r0 + (r1 - r0) * tb, mask((ta + tb) / 2));
   }
 }

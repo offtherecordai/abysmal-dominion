@@ -5,7 +5,7 @@ import { runCommand } from '../src/core/commands';
 import { deserialize, serialize } from '../src/core/save';
 import * as P from '../src/core/pvp';
 import { landingCheck } from '../src/core/citadel';
-import { R_CORE, R_DEAD, centerDist, inDeadZone, tilePos, toCoord } from '../src/core/mapgeo';
+import { CENTER, R_CORE, R_DEAD, centerDist, inDeadZone, tilePos, toCoord } from '../src/core/mapgeo';
 import { homeTile } from '../src/core/world';
 import { launchRealRaid, resolveRealRaid } from '../src/core/realpvp';
 import { EMERGENCY_VEIL_MIN, VEIL_BOUNCE, veiled } from '../src/core/veil';
@@ -214,9 +214,9 @@ describe('Thermal Breach: forced teleport', () => {
   it('names the rings from the Citadel outward', () => {
     expect(RING_NAME.slice(1)).toEqual(['Dead Zone', 'Abysmal Core', 'Mid-Trench', 'Outer Shelf']);
     expect([...FORCED_TELEPORT_RINGS]).toEqual([3, 4]);
-    expect(ringAt(1500, 1500)).toBe(1);
-    expect(ringAt(1500 + R_DEAD + 5, 1500)).toBe(2);
-    expect(ringAt(1500 + R_CORE + 5, 1500)).toBe(3);
+    expect(ringAt(CENTER, CENTER)).toBe(1);
+    expect(ringAt(CENTER + R_DEAD + 5, CENTER)).toBe(2);
+    expect(ringAt(CENTER + R_CORE + 5, CENTER)).toBe(3);
     expect(ringAt(20, 20)).toBe(4);
   });
 

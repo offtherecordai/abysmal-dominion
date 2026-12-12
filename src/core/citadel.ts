@@ -1,7 +1,7 @@
 /**
  * The Sunken Citadel and the Battle Of The Abyss.
  *
- * The Sunken Citadel stands at (150, 150), the exact centre of the 300 × 300 Trench World Map, on a wide, flat,
+ * The Sunken Citadel stands at (300, 300), the exact centre of the 600 × 600 Trench World Map, on a wide, flat,
  * barren Dead Zone where domes teleport in to stage sieges and rallies. Once a month the Battle Of The Abyss
  * opens for six hours: Covenants rally, attack and defend, and every second a Covenant occupies the Citadel is
  * added to its total. When the battle ends, the Covenant with the longest cumulative occupation wins, and its
@@ -25,7 +25,7 @@ import { covMembers, creditCvcWin, inCovenant } from './covenant';
 import { terr } from './accord';
 import { STRUCTURE_FOOT, STRUCTURE_NAME, type StructureKind } from '../data/territory';
 import { applyGrants } from './grants';
-import { CENTER, GRID, R_CITADEL_CORE, R_DEAD, R_MID as R_OUTER_SHELF, TILE_WIDTH, centerDist, fromCoord, hash01, inDeadZone, nodePos, placeName, tilePos, toCoord, worldSize } from './mapgeo';
+import { CENTER, GRID, MAP_SCALE, R_CITADEL_CORE, R_DEAD, R_MID as R_OUTER_SHELF, TILE_WIDTH, centerDist, fromCoord, hash01, inDeadZone, nodePos, placeName, tilePos, toCoord, worldSize } from './mapgeo';
 import { DECREES, TITLES, TITLE_IDS, newCitadel, yourCovenantReigns, youAreLordAbyss, type CitadelState, type Decree, type LiveBattle, type TitleId } from './reign';
 import type { ArmyModifiers } from './combat';
 import { liveMonsters, monsterWidth, rehomeMonsters } from './spawns';
@@ -525,8 +525,8 @@ export function randomLanding(s: GameState): { X: number; Y: number } | null {
     if (fits(X, Y)) return { X, Y };
   }
   // Crowded water: sweep the grid from a random corner.
-  const ox = Math.floor(nextRandom(s) * 5), oy = Math.floor(nextRandom(s) * 5);
-  for (let Y = oy; Y < GRID; Y += 5) for (let X = ox; X < GRID; X += 5) if (fits(X, Y)) return { X, Y };
+  const step = 5 * MAP_SCALE, ox = Math.floor(nextRandom(s) * step), oy = Math.floor(nextRandom(s) * step);
+  for (let Y = oy; Y < GRID; Y += step) for (let X = ox; X < GRID; X += step) if (fits(X, Y)) return { X, Y };
   return null;
 }
 export function randomTeleportCheck(s: GameState): { ok: boolean; reason?: string } {
@@ -548,7 +548,7 @@ export function randomTeleport(s: GameState): { ok: boolean; reason?: string; na
 /** A free landing spot on the Dead Zone's perimeter (for "teleport to the Citadel"), nearest your side of the map. */
 export function stagingSpot(s: GameState): { X: number; Y: number } | null {
   const hp = tilePos(homeTile(s.world)), base = Math.atan2(hp.y - CENTER, hp.x - CENTER), staged = stagedDomes(s, false);
-  for (const r of [R_DEAD - 90, R_CITADEL_CORE + 80]) for (let i = 0; i < 24; i++) {
+  for (const r of [R_DEAD - 90 * MAP_SCALE, R_CITADEL_CORE + 80 * MAP_SCALE]) for (let i = 0; i < 24; i++) {
     const a = base + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 12;
     const c = toCoord(CENTER + Math.cos(a) * r, CENTER + Math.sin(a) * r), p = fromCoord(c.X, c.Y);
     if (staged.some((d) => Math.hypot(d.x - p.x, d.y - p.y) < 150)) continue;
@@ -577,7 +577,7 @@ export function stagedDomes(s: GameState, aroundHome = true): StagedDome[] {
     // Each Covenant holds its own arc of the perimeter, in two staggered rows.
     const con = cons[Math.floor((i / STAGED) * cons.length) % cons.length];
     const a = (i / STAGED) * Math.PI * 2 + (hash01(key, 82) - 0.5) * 0.12 + hash01(`${s.rngSeed}:stage:${w.cycle}`, 83) * Math.PI * 2;
-    const r = (i % 2 ? R_CITADEL_CORE + 75 : R_DEAD - 75) + (hash01(key, 84) - 0.5) * 24;
+    const r = (i % 2 ? R_CITADEL_CORE + 75 * MAP_SCALE : R_DEAD - 75 * MAP_SCALE) + (hash01(key, 84) - 0.5) * 24;
     const x = CENTER + Math.cos(a) * r, y = CENTER + Math.sin(a) * r;
     if (aroundHome && Math.hypot(x - hp.x, y - hp.y) < 190) continue;
     out.push({ id: `stage${i}`, covenant: con.id, tag: con.tag, color: con.color, commander: i % 5 === 0 && con.id !== 'player' ? con.leader : nameFor(key), x, y });

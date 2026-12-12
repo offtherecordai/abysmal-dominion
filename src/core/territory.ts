@@ -20,7 +20,7 @@ import { COVENANT_BY_ID } from '../data/covenant';
 import { SEA_MONSTERS } from '../data/content';
 import {
   ACCORDS, BEHEMOTH_FELLED, BEHEMOTH_NAME, BEHEMOTH_STRIKE, CHARTER_RESERVES, CONTRIBUTIONS_PER_DAY, LURE, PIN_KINDS, PIN_MAX, PIN_NAME, PYLON_MAX,
-  PYLON_OVERLAP, QM_ITEMS, RESERVE_CAP, RESERVE_PACKETS, RESERVE_PER_MEMBER_HOUR, STRUCTURE_COST, STRUCTURE_GAP, STRUCTURE_NAME, STRUCTURE_RADIUS,
+  PYLON_OVERLAP, QM_ITEMS, RESERVE_CAP, RESERVE_PACKETS, RESERVE_PER_MEMBER_HOUR, STRUCTURE_COST, STRUCTURE_GAP, STRUCTURE_NAME, STRUCTURE_RADIUS, TERR_SCALE,
   type Accord, type PinKind, type StructureKind,
 } from '../data/territory';
 import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops';
@@ -131,9 +131,9 @@ export function spotCheck(s: GameState, kind: StructureKind, X: number, Y: numbe
     const chained = t.structures.some((x) => STRUCTURE_RADIUS[x.kind] > 0 && dist(x, { X, Y }) <= STRUCTURE_RADIUS[x.kind] + STRUCTURE_RADIUS.pylon - PYLON_OVERLAP);
     if (!chained) return fail('A Sonar Pylon must stand next to the Bastion or another Pylon');
   }
-  if (kind === 'lure' && !t.structures.some((x) => STRUCTURE_RADIUS[x.kind] > 0 && dist(x, { X, Y }) <= STRUCTURE_RADIUS[x.kind] - 4)) return fail('The Leviathan Lure must stand inside your grid');
+  if (kind === 'lure' && !t.structures.some((x) => STRUCTURE_RADIUS[x.kind] > 0 && dist(x, { X, Y }) <= STRUCTURE_RADIUS[x.kind] - 4 * TERR_SCALE)) return fail('The Leviathan Lure must stand inside your grid');
   const h = homeCoord(s);
-  if (dist(h, { X, Y }) < 14) return fail('Your Home Dome stands there');
+  if (dist(h, { X, Y }) < 14 * TERR_SCALE) return fail('Your Home Dome stands there');
   const land = landingCheck(s, X, Y, kind);
   if (!land.ok && land.reason !== 'Your dome already stands here') return fail(land.reason!);
   return OK;
@@ -181,7 +181,7 @@ function linked(list: TerrStructure[]): TerrStructure[] {
     for (const p of list) if (p.kind === 'pylon' && !keep.has(p) && [...keep].some((k) => dist(k, p) <= STRUCTURE_RADIUS[k.kind] + STRUCTURE_RADIUS.pylon - PYLON_OVERLAP)) { keep.add(p); grew = true; }
   }
   const lure = list.find((x) => x.kind === 'lure');
-  if (lure && [...keep].some((k) => dist(k, lure) <= STRUCTURE_RADIUS[k.kind] - 4)) keep.add(lure);
+  if (lure && [...keep].some((k) => dist(k, lure) <= STRUCTURE_RADIUS[k.kind] - 4 * TERR_SCALE)) keep.add(lure);
   return list.filter((x) => keep.has(x));
 }
 

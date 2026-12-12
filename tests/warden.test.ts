@@ -8,7 +8,7 @@ import * as Pf from '../src/core/profile';
 import * as Wd from '../src/core/warden';
 import { forcedTeleport } from '../src/core/breach';
 import { veiled, veilName, veilCount, VEIL_TIERS, RECOVERY_VEIL_MIN } from '../src/core/veil';
-import { zoneAt, fromCoord, tilePos, toCoord } from '../src/core/mapgeo';
+import { MAP_SCALE, zoneAt, fromCoord, tilePos, toCoord } from '../src/core/mapgeo';
 import { homeTile } from '../src/core/world';
 import { magmaCoreLevel } from '../src/core/economy';
 import { BADGE_FRAMES } from '../src/data/cosmetics';
@@ -130,7 +130,7 @@ describe('Owner / Enforcer tools', () => {
     const tests = s.warden.domes.filter((d) => d.test);
     expect(tests.map((d) => d.role).sort()).toEqual(['bully', 'small']);
     const h = tilePos(homeTile(s.world));
-    for (const d of tests) { const p = Wd.domePos(d); expect(Math.hypot(p.x - h.x, p.y - h.y)).toBeLessThan(1300); expect(['outer', 'mid']).toContain(zoneAt(p.x, p.y)); }
+    for (const d of tests) { const p = Wd.domePos(d); expect(Math.hypot(p.x - h.x, p.y - h.y)).toBeLessThan(1300 * MAP_SCALE); expect(['outer', 'mid']).toContain(zoneAt(p.x, p.y)); }
     expect(Wd.isBullying(tests.find((d) => d.role === 'bully')!.power, tests.find((d) => d.role === 'small')!.power)).toBe(true);
     enforcerGrant(s, 'clear');
     expect(s.warden.domes.length).toBe(n);

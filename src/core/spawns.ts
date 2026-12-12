@@ -16,7 +16,7 @@
  * Placement is seeded from the save (rngSeed + spawn number), so the game server lands on the same spots.
  */
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
-import { PAD, R_CORE, R_DEAD, R_MID, TILE_WIDTH, centerDist, hash01, nodePos, seededStream, tilePos, worldSize, zoneAt, CENTER, type Zone } from './mapgeo';
+import { MAP_SCALE, PAD, R_CORE, R_DEAD, R_MID, TILE_WIDTH, centerDist, hash01, nodePos, seededStream, tilePos, worldSize, zoneAt, CENTER, type Zone } from './mapgeo';
 import type { GameState } from './state';
 import { stormInfo } from './storm';
 import { homeTile } from './world';
@@ -41,7 +41,7 @@ export interface MonsterPop { v: number; seq: number; spawns: MonsterSpawn[]; /*
 
 const POP_VERSION = 2;
 /** Inside this radius of the Home Dome (the SCAN radius, less a margin) sits the home ring. */
-export const HOME_RING = 580;
+export const HOME_RING = 580 * MAP_SCALE;
 const HOME_CLEAR = 135; // keep the dome itself clear
 export const HOME_MIX: Record<SpawnRole, number> = { solo: 5, elite: 3, boss: 1 };
 export const HOME_MIN = 8;
@@ -70,7 +70,7 @@ const RING_DEFS: Record<Zone, Record<SpawnRole, string[]>> = {
   core: { solo: ['angler4'], elite: ['lev6', 'lev6', 'wyrm5'], boss: ['colossus', 'sentinel'] },
 };
 /** Distance band from the Citadel for each ring (the Core starts outside the Dead Zone). */
-const RING_BAND: Record<Zone, [number, number]> = { core: [R_DEAD + 60, R_CORE], mid: [R_CORE, R_MID], outer: [R_MID, Infinity] };
+const RING_BAND: Record<Zone, [number, number]> = { core: [R_DEAD + 60 * MAP_SCALE, R_CORE], mid: [R_CORE, R_MID], outer: [R_MID, Infinity] };
 /** Where a full ring overflows to. */
 const RING_NEXT: Record<Zone, Zone[]> = { core: ['mid'], mid: ['outer', 'core'], outer: ['mid'] };
 /** How long a replacement that found no room waits before it looks again (game time). */
@@ -124,13 +124,13 @@ const stream = seededStream;
 function place(s: GameState, id: string, def: SeaMonsterDef, zone: 'home' | 'map', ring: Zone, live: MonsterSpawn[], obs: { x: number; y: number; w: number }[], clear = 0.62, avoid?: { x: number; y: number }, avoidK = SPACING, tight = 1) {
   const home = tilePos(homeTile(s.world)), size = worldSize(s.world), w = monsterWidth(def);
   const lo = PAD * 0.55, hi = size - PAD * 0.55;
-  const [bandLo, bandHi] = RING_BAND[ring], dead = R_DEAD + 40 + w / 2;
+  const [bandLo, bandHi] = RING_BAND[ring], dead = R_DEAD + 40 * MAP_SCALE + w / 2;
   // Everything to keep clear of, with the gap each one needs: monsters first (the usual reason a spot fails).
   const n = live.length + obs.length, X: number[] = new Array(n), Y: number[] = new Array(n), G: number[] = new Array(n);
   live.forEach((o, k) => { X[k] = o.x; Y[k] = o.y; G[k] = minGap(def, DEF(o.def)) * tight; });
   obs.forEach((o, j) => { const k = live.length + j; X[k] = o.x; Y[k] = o.y; G[k] = clear * (w + o.w); });
   const liveGap = live.map((o) => minGap(def, DEF(o.def)));
-  const avoidD = avoidK * w, homeR = HOME_RING + 140;
+  const avoidD = avoidK * w, homeR = HOME_RING + 140 * MAP_SCALE;
   const rnd = stream(`${s.rngSeed}:${id}`);
   let best: { x: number; y: number } | null = null, bestRoom = -Infinity;
   const tries = zone === 'home' ? 500 : 400;

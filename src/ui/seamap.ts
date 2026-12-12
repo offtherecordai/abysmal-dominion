@@ -15,7 +15,7 @@ import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { grantText } from './common';
 import type { Grant } from '../monetization/catalog';
 import { drawSeabed, redrawSeabed, seabedHtml, viewH, viewW, setSeabedDark, setSeabedLabels, setSeabedOverlay } from './terrain';
-import { CENTER, GRID, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, UNIT, worldSize } from '../core/mapgeo';
+import { CENTER, GRID, MAP_SCALE, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, UNIT, worldSize } from '../core/mapgeo';
 import { BATTLE_NAME, CITADEL_NAME, LORD_TITLE, citadelStatus, citadelTile, landingCheck, stagedDomes } from '../core/citadel';
 import { tileVeil, veilClock } from '../core/veil';
 import { VEIL_FIT, veilDome, veilIcon } from './veilfx';
@@ -50,9 +50,9 @@ import { guardIcon, nameplateAttrs, predatorIcon, skinCrest, skinTint } from './
  * action card. Zoomed far out, the map switches to the strategic Trench World Map: rival domes, Covenant
  * territory, The Sunken Citadel and the bosses show as fixed-size pins with level, tag and distance.
  *
- * The world is a 300 × 300 coordinate grid (X 0-299, Y 0-299; one coordinate is ten world units). A chip under
+ * The world is a 600 × 600 coordinate grid (X 0-599, Y 0-599; one coordinate is ten world units). A chip under
  * the top bar reads out the (X, Y) and depth ring at the centre of the view while you pan and zoom; tapping it
- * opens the coordinate jump. Three depth rings radiate from The Sunken Citadel at (150, 150): the Abysmal Core,
+ * opens the coordinate jump. Three depth rings radiate from The Sunken Citadel at (300, 300): the Abysmal Core,
  * the Mid-Trench and the Outer Shelf. Round the Citadel lies the Dead Zone, a flat barren staging ground where
  * domes teleport in for the Battle Of The Abyss; its inner core ring blocks teleports. Tapping open seabed picks
  * that spot (coordinates, ring, and a dome teleport).
@@ -151,12 +151,12 @@ const SUBS = { breach: { key: 'map_sub_breach', face: 1 }, recon: { key: 'map_su
 
 // ---------------- Searchlight pulse geometry ----------------
 /** World units a SCAN lights round the centre of the view. */
-export let SCAN_RADIUS = 600;
+export let SCAN_RADIUS = 600 * MAP_SCALE;
 /** The Bathymetric Nautilus Drone widens every scan (percent; core/systems/benthicProbes.ts). */
-export function setScanBonus(pct: number) { SCAN_RADIUS = Math.round(600 * (1 + Math.max(0, pct) / 100)); }
+export function setScanBonus(pct: number) { SCAN_RADIUS = Math.round(600 * MAP_SCALE * (1 + Math.max(0, pct) / 100)); }
 const SCAN_GROW_MS = 900, SCAN_FADE_MS = 1400;
 /** The Scan eases the camera out no further than this, so the lit seabed keeps room between its targets. */
-const SCAN_FIT_MIN = 0.48;
+const SCAN_FIT_MIN = 0.34; // just above the strategic view: on the 600 × 600 map more of the lit circle shows
 
 /** True when world point (x, y) lies within `r` of (ox, oy). */
 export function inCircle(ox: number, oy: number, x: number, y: number, r = SCAN_RADIUS): boolean {
@@ -396,9 +396,9 @@ function updateCharge(vp: HTMLElement) {
 }
 
 // ---------------- Darkness & the sonar log (contacts kept per save in localStorage) ----------------
-const FOG = 70; // world units per darkness cell
-const RES = 0.25; // darkness canvas pixels per world unit
-const HOME_GLOW = 190; // radius of the small permanent glow round your Home Dome
+const FOG = 70 * MAP_SCALE; // world units per darkness cell (grown with the map, so a save's charted cells still line up)
+const RES = 0.25 / MAP_SCALE; // darkness canvas pixels per world unit
+const HOME_GLOW = 190 * MAP_SCALE; // radius of the small permanent glow round your Home Dome
 const DARK_A = 0.05; // opacity of the depth fog outside the light: a thin veil, so the painted seabed keeps its own colour and light (targets stay hidden by the game, not by the fog)
 const DARK_VAR = 0.07; // how much thicker the fog gets over the deep patches
 
@@ -442,7 +442,7 @@ function fogCell(f: Fog, x: number, y: number) {
 }
 const seen = (f: Fog, x: number, y: number) => f.bits[fogCell(f, x, y)] === 1;
 
-const CITADEL_GLOW = 380; // the plasma vortex lights The Sunken Citadel and its core ring for everyone
+const CITADEL_GLOW = 380 * MAP_SCALE; // the plasma vortex lights The Sunken Citadel and its core ring for everyone
 /** The permanent lights: a tight glow round your Home Dome, and the Citadel's plasma vortex. Swept water never stays lit. */
 function computeLights(s: GameState) {
   const f = fog; if (!f) return;
@@ -575,7 +575,7 @@ function discover(o: Obj) {
 }
 
 // ---------------- SWEEP: 360° pulse ring ----------------
-export const SWEEP_RANGE = 1300; // world units the long-range ping reaches from the centre of the view
+export const SWEEP_RANGE = 1300 * MAP_SCALE; // world units the long-range ping reaches from the centre of the view
 const SONAR_MS = 1300, SONAR_HOLD = 4200;
 let sonar: { x: number; y: number; t0: number } | null = null;
 
@@ -607,7 +607,7 @@ function updateSonar(vp: HTMLElement, now: number) {
 }
 
 // ---------------- Radar (sonar memory lives here, not on the dark map) ----------------
-const RADAR_RANGE = 1500;
+const RADAR_RANGE = 1500 * MAP_SCALE;
 function drawRadar(vp: HTMLElement, t: number) {
   const cv = vp.querySelector<HTMLCanvasElement>('.sea-radar canvas'); if (!cv) return;
   const ctx = cv.getContext('2d'); if (!ctx) return;
@@ -887,9 +887,15 @@ function jumpError(): string {
 /** One bookmark on the Trench Map (the ★ on the coordinate pill), kept per device. */
 const MARK_KEY = 'ad.sea.mark';
 function markAt(): { X: number; Y: number } | null {
-  try { const v = JSON.parse(globalThis.localStorage?.getItem(MARK_KEY) ?? 'null'); return v && Number.isInteger(v.X) && Number.isInteger(v.Y) ? v : null; } catch { return null; }
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(MARK_KEY) ?? 'null');
+    if (!v || !Number.isInteger(v.X) || !Number.isInteger(v.Y)) return null;
+    // Set before the map grew to 600 × 600: the same spot is at twice the coordinates now.
+    if (v.grid !== GRID) { const m = { X: Math.min(GRID - 1, v.X * MAP_SCALE), Y: Math.min(GRID - 1, v.Y * MAP_SCALE) }; setMark(m); return m; }
+    return v;
+  } catch { return null; }
 }
-function setMark(c: { X: number; Y: number }) { try { globalThis.localStorage?.setItem(MARK_KEY, JSON.stringify({ X: c.X, Y: c.Y })); } catch { /* private mode */ } }
+function setMark(c: { X: number; Y: number }) { try { globalThis.localStorage?.setItem(MARK_KEY, JSON.stringify({ X: c.X, Y: c.Y, grid: GRID })); } catch { /* private mode */ } }
 function jumpHtml(home: { X: number; Y: number }): string {
   const field = (k: 'x' | 'y') => `<label><span>${k.toUpperCase()}</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="24" autocomplete="off" data-input="jump-${k}" data-jump="${k}" value="${esc(jump[k])}" placeholder="0-${GRID - 1}" aria-label="${k.toUpperCase()} coordinate (0 to ${GRID - 1})"></label>`;
   return `<button class="sea-coord" data-sea="coord" aria-expanded="${jump.open}" title="Coordinates at the centre of the view. Tap to jump to a coordinate."><i class="sc-ret" aria-hidden="true"></i><b class="sc-xy">X - · Y -</b><span class="sc-zone"></span><i class="sc-find" aria-hidden="true"></i></button><button class="sea-star${markAt() ? ' on' : ''}" data-sea="star" title="${markAt() ? 'Go to your bookmark (hold the jump panel to change it)' : 'Bookmark the centre of the view'}" aria-label="Bookmark">★</button>
@@ -1556,12 +1562,12 @@ function deadZone(size: number): string {
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
     dz.push(`<line x1="${f(C + ca * (R_CITADEL_CORE + 14))}" y1="${f(C + sa * (R_CITADEL_CORE + 14))}" x2="${f(C + ca * (R_DEAD - 14))}" y2="${f(C + sa * (R_DEAD - 14))}" class="dz-spoke"/>`);
-    for (const [r, off] of [[R_CITADEL_CORE + 75, 0.5], [R_DEAD - 75, 0]] as const) {
+    for (const [r, off] of [[R_CITADEL_CORE + 75 * MAP_SCALE, 0.5], [R_DEAD - 75 * MAP_SCALE, 0]] as const) {
       const b = ((i + off) / 24) * Math.PI * 2;
       dz.push(`<ellipse cx="${f(C + Math.cos(b) * r)}" cy="${f(C + Math.sin(b) * r)}" rx="34" ry="14" class="dz-pad"/>`);
     }
   }
-  dz.push(`<circle cx="${C}" cy="${C}" r="${R_CITADEL_CORE + 75}" class="dz-lane"/><circle cx="${C}" cy="${C}" r="${R_DEAD - 75}" class="dz-lane"/><circle cx="${C}" cy="${C}" r="${R_DEAD}" class="dz-rim"/>`);
+  dz.push(`<circle cx="${C}" cy="${C}" r="${R_CITADEL_CORE + 75 * MAP_SCALE}" class="dz-lane"/><circle cx="${C}" cy="${C}" r="${R_DEAD - 75 * MAP_SCALE}" class="dz-lane"/><circle cx="${C}" cy="${C}" r="${R_DEAD}" class="dz-rim"/>`);
   dz.push(`<circle cx="${C}" cy="${C}" r="${R_CITADEL_CORE}" fill="url(#dzCore)"/><circle cx="${C}" cy="${C}" r="${R_CITADEL_CORE}" fill="url(#dzHatch)"/>`);
   // Power conduits run from the Citadel's platform out to the core ring.
   for (let i = 0; i < 8; i++) {
@@ -1622,7 +1628,7 @@ function ringsSvg(size: number): string {
 }
 
 /**
- * The Sunken Citadel: the oversized fortress at (150, 150), its central square venting a plasma vortex, with a
+ * The Sunken Citadel: the oversized fortress at (300, 300), its central square venting a plasma vortex, with a
  * herald that always shows who holds it, the reigning Lord Abyss and the Battle Of The Abyss clock.
  */
 function citadelObj(s: GameState, t: Tile, o: SeaMapOpts, at: string, info: string, pin: (img: string, x: number, y: number, body: string) => string): string {

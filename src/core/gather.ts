@@ -20,7 +20,7 @@ import { marchCapacity } from './actions'; // called at run time only (actions i
 import { troopTier } from './economy';
 import { armyPower } from './combat';
 import { homeTile, tileById, travelTo } from './world';
-import { CENTER, R_CORE, R_DEAD, R_MID, TILE_WIDTH, centerDist, fromCoord, hash01, intelPos, nodePos, seededStream, tilePos, toCoord, worldSize, zoneAt, type Zone } from './mapgeo';
+import { CENTER, MAP_SCALE, R_CORE, R_DEAD, R_MID, TILE_WIDTH, centerDist, fromCoord, hash01, intelPos, nodePos, seededStream, tilePos, toCoord, worldSize, zoneAt, type Zone } from './mapgeo';
 import { abyssAt } from './seabed';
 import { liveMonsters, monsterWidth } from './spawns';
 import { SEA_MONSTERS } from '../data/content';
@@ -57,7 +57,7 @@ export const NODE_GAP = 150;
  * Starter pockets round your Home Dome, all within this reach: a Lv 1 pocket of every kind and a Lv 2 Kelp Strata Pocket.
  * The rest of the water by the dome stays open for allied domes, raiders, the home monsters and Covenant structures.
  */
-export const HOME_POCKETS = 6, HOME_POCKET_REACH = 760;
+export const HOME_POCKETS = 6, HOME_POCKET_REACH = 760 * MAP_SCALE;
 const KINDS: NodeKind[] = ['kelp', 'gas', 'ore', 'alloy', 'isotope'];
 
 /** How many pockets of each level a ring of `count` pockets holds, by its odds (every listed level gets at least one). */
@@ -105,7 +105,7 @@ export function ensureNodes(s: GameState) {
   const room = (x: number, y: number) => { let d = Infinity; for (const o of spots) d = Math.min(d, Math.hypot(o.x - x, o.y - y)); return d; };
   const fits = (x: number, y: number, zone: Zone) => {
     if (x < edge || y < edge || x > size - edge || y > size - edge) return false;
-    if (centerDist(x, y) < R_DEAD + 70 || zoneAt(x, y) !== zone || pocketOverAbyss(x, y)) return false;
+    if (centerDist(x, y) < R_DEAD + 70 * MAP_SCALE || zoneAt(x, y) !== zone || pocketOverAbyss(x, y)) return false;
     for (const o of keep) if (Math.hypot(o.x - x, o.y - y) < o.r) return false;
     return room(x, y) >= NODE_GAP;
   };
@@ -129,13 +129,13 @@ export function ensureNodes(s: GameState) {
   const ring = (cx: number, cy: number, lo: number, hi: number) => () => { const a = rnd() * Math.PI * 2, r = Math.sqrt(lo * lo + rnd() * (hi * hi - lo * lo)); return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }; };
   const anywhere = () => ({ x: edge + rnd() * (size - edge * 2), y: edge + rnd() * (size - edge * 2) });
   // The open-water scatter leaves the water beside the dome to the starters, so there is still room to build there.
-  const clearOfHome = () => keep.push({ x: home.x, y: home.y, r: HOME_POCKET_REACH - 100 });
+  const clearOfHome = () => keep.push({ x: home.x, y: home.y, r: HOME_POCKET_REACH - 100 * MAP_SCALE });
 
   // Starters first, so they get the room beside the dome (a dome that has moved off the Outer Shelf gets none).
-  const starters = zoneAt(home.x, home.y) === 'outer' ? scatter('outer', HOME_POCKETS, ring(home.x, home.y, 230, HOME_POCKET_REACH)) : 0;
+  const starters = zoneAt(home.x, home.y) === 'outer' ? scatter('outer', HOME_POCKETS, ring(home.x, home.y, 230 * MAP_SCALE, HOME_POCKET_REACH)) : 0;
   const plan: [Zone, number][] = [['outer', starters]];
   if (starters) clearOfHome();
-  plan.push(['core', scatter('core', RING_NODE_COUNT.core, ring(CENTER, CENTER, R_DEAD + 70, R_CORE))]);
+  plan.push(['core', scatter('core', RING_NODE_COUNT.core, ring(CENTER, CENTER, R_DEAD + 70 * MAP_SCALE, R_CORE))]);
   plan.push(['mid', scatter('mid', RING_NODE_COUNT.mid, ring(CENTER, CENTER, R_CORE, R_MID))]);
   plan.push(['outer', scatter('outer', RING_NODE_COUNT.outer - starters, anywhere)]);
 

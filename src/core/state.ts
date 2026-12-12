@@ -14,6 +14,7 @@ import type { StatKey } from '../data/content';
 import { DEFAULT_COMPLIANCE, type ComplianceConfig } from '../monetization/compliance';
 import type { Grant } from '../monetization/catalog';
 import { createWorld, type WorldState } from './world';
+import { GRID } from './mapgeo';
 import type { ResourceId } from '../data/resources';
 import { newCovenant, newGather, newTerritory } from './fresh';
 import type { BattleReport } from './combat';
@@ -254,6 +255,8 @@ export interface GameState {
   stock?: { day: number; rolls: number; bought: number[] };
   /** Covenant territory on the Trench Map: Bastion, Sonar Pylons, Leviathan Lure, Accords and Tactical Pins (core/territory.ts). */
   territory: TerritoryState;
+  /** The Trench Map grid this save's positions are measured on (600 since Dec 2026; missing means the old 300). */
+  mapGrid?: number;
   /** Perimeter Sonar: Covenant Tether Support called against hostile locks (core/sonar.ts). */
   sonar?: SonarState;
   /** Drydock & Hull-Repair Bay: submarine squadrons under refit (core/drydock.ts). */
@@ -314,7 +317,7 @@ export function newGame(now = Date.now(), seed = 0x5eabed): GameState {
     offers: [], offerLog: {}, popups: { day: dayIndex(now), count: 0, lastAt: 0, queue: [] }, seenTier: 1,
     purchases: [], purchaseCounters: {}, totalSpendUsd: 0,
     compliance: { ...DEFAULT_COMPLIANCE },
-    lastActiveAt: now, world: createWorld(seed), marches: [], gather: newGather(), covenant: newCovenant(), territory: newTerritory(null, now), reports: [], pvp: newPvp(now),
+    lastActiveAt: now, mapGrid: GRID, world: createWorld(seed), marches: [], gather: newGather(), covenant: newCovenant(), territory: newTerritory(null, now), reports: [], pvp: newPvp(now),
     log: [{ at: now, text: 'The Magma Core sputters to life inside a patched pressure dome. The cold presses in.' }],
   };
 }

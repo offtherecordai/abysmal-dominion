@@ -1,5 +1,5 @@
 /**
- * The shared dome registry: where every commander's dome stands on the 300 x 300 Trench Map.
+ * The shared dome registry: where every commander's dome stands on the 600 x 600 Trench Map.
  *
  * Each player has their own save, so this one small object is what makes domes real to each other:
  *  - Validation. Before a teleport command runs, the server stamps the other domes onto the player's state
@@ -14,7 +14,7 @@
  * One object holds the whole world, which is right for a single realm of a few thousand commanders; split it by
  * sector before going far past that.
  */
-import { tilePos, toCoord } from '../../src/core/mapgeo';
+import { GRID, MAP_SCALE, OLD_GRID, tilePos, toCoord } from '../../src/core/mapgeo';
 import type { GameState, SectorDome } from '../../src/core/state';
 import { homeTile } from '../../src/core/world';
 import { DEFAULT_COMMANDER, nameKey, playerTag, uniqueCallsign } from '../../src/core/profile';
@@ -25,7 +25,7 @@ export const DOMES_KEY = 'domes';
 /** Nakama's system owner: an object no player account owns. */
 export const SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
 /** A sector is the water within this many cells of a dome: what a commander sees of other players. */
-export const SECTOR_CELLS = 60;
+export const SECTOR_CELLS = 60 * MAP_SCALE;
 /** Notification code for "a dome moved" (positive codes are free for the game's own use). */
 export const DOME_MOVED = 101;
 /** The registry never grows past this many domes in one object. */
@@ -34,13 +34,24 @@ export const MAX_DOMES = 5000;
 export interface Entry { X: number; Y: number; name: string; tag: string; at: number }
 export interface Registry { domes: Record<string, Entry>; version: string }
 
+/**
+ * Domes written before the map grew (no `grid` stored, or 300) are read at their new coordinates: every coordinate
+ * doubles, so each dome keeps its place relative to the Citadel. The next write stores them that way, with the grid.
+ */
+export function regridDomes(domes: Record<string, Entry>, grid: number): Record<string, Entry> {
+  if (grid === GRID) return domes;
+  const k = GRID / grid, out: Record<string, Entry> = {};
+  for (const [id, e] of Object.entries(domes)) out[id] = { ...e, X: Math.min(GRID - 1, Math.round(e.X * k)), Y: Math.min(GRID - 1, Math.round(e.Y * k)) };
+  return out;
+}
 export function readRegistry(nk: nkruntime.Nakama): Registry {
   const [obj] = nk.storageRead([{ collection: WORLD_COLLECTION, key: DOMES_KEY, userId: SYSTEM_USER }]);
-  const domes = (obj?.value?.domes ?? {}) as Record<string, Entry>;
-  return { domes: domes && typeof domes === 'object' ? domes : {}, version: obj ? obj.version : '*' };
+  const raw = (obj?.value?.domes ?? {}) as Record<string, Entry>, grid = Number(obj?.value?.grid) || OLD_GRID;
+  const domes = raw && typeof raw === 'object' ? regridDomes(raw, obj ? grid : GRID) : {};
+  return { domes, version: obj ? obj.version : '*' };
 }
 export const registryWrite = (reg: Registry): nkruntime.StorageWriteRequest =>
-  ({ collection: WORLD_COLLECTION, key: DOMES_KEY, userId: SYSTEM_USER, value: { domes: reg.domes }, version: reg.version, permissionRead: 0, permissionWrite: 0 });
+  ({ collection: WORLD_COLLECTION, key: DOMES_KEY, userId: SYSTEM_USER, value: { domes: reg.domes, grid: GRID }, version: reg.version, permissionRead: 0, permissionWrite: 0 });
 
 export const coordOf = (s: GameState) => { const p = tilePos(homeTile(s.world)); return toCoord(p.x, p.y); };
 const cells = (a: { X: number; Y: number }, b: { X: number; Y: number }) => Math.max(Math.abs(a.X - b.X), Math.abs(a.Y - b.Y));

@@ -4,7 +4,7 @@ import { DAY, HOUR, MIN, newGame, type GameState } from '../src/core/state';
 import { advance } from '../src/core/tick';
 import { runCommand } from '../src/core/commands';
 import { deserialize, serialize } from '../src/core/save';
-import { CENTER, GRID, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, nodePos, placeName, tilePos, toCoord, worldSize, zoneAt } from '../src/core/mapgeo';
+import { CENTER, GRID, MAP_SCALE, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, nodePos, placeName, tilePos, toCoord, worldSize, zoneAt } from '../src/core/mapgeo';
 import { homeTile } from '../src/core/world';
 import { liveMonsters } from '../src/core/spawns';
 import { SEA_MONSTERS } from '../src/data/content';
@@ -22,15 +22,15 @@ const battleStart = (s: GameState) => battleStartAfter(s.createdAt);
 const nextBattle = (start: number) => battleStartAfter(start + BATTLE_DURATION);
 const DEF = (id: string) => SEA_MONSTERS.find((d) => d.id === id)!;
 
-describe('300 × 300 Trench World Map', () => {
-  it('is a 0-299 coordinate grid with The Sunken Citadel at exactly (150, 150)', () => {
+describe('600 × 600 Trench World Map', () => {
+  it('is a 0-599 coordinate grid with The Sunken Citadel at exactly (300, 300)', () => {
     const s = game();
     expect(worldSize(s.world)).toBe(GRID * 10);
     const c = citadelTile(s)!;
     expect(c.name).toBe('The Sunken Citadel');
-    expect(toCoord(tilePos(c).x, tilePos(c).y)).toEqual({ X: 150, Y: 150 });
-    expect(toCoord(0, 0)).toEqual({ X: 0, Y: 0 }); expect(toCoord(2999.9, 2999.9)).toEqual({ X: 299, Y: 299 });
-    const p = fromCoord(42, 271); expect(toCoord(p.x, p.y)).toEqual({ X: 42, Y: 271 });
+    expect(toCoord(tilePos(c).x, tilePos(c).y)).toEqual({ X: 300, Y: 300 });
+    expect(toCoord(0, 0)).toEqual({ X: 0, Y: 0 }); expect(toCoord(5999.9, 5999.9)).toEqual({ X: 599, Y: 599 });
+    const p = fromCoord(42, 571); expect(toCoord(p.x, p.y)).toEqual({ X: 42, Y: 571 });
   });
   it('has three concentric depth rings round the Citadel, with new commanders on the Outer Shelf', () => {
     const s = game();
@@ -176,9 +176,9 @@ describe('Dead Zone staging and dome teleports', () => {
   });
   it('teleports the dome anywhere open, right up to the Citadel, but never inside its core ring', () => {
     const s = game(), home0 = tilePos(homeTile(s.world));
-    expect(teleportCheck(s, 150, 150).reason).toMatch(/core ring blocks teleports/);
-    expect(teleportCheck(s, 150, 150 - 20).reason).toMatch(/core ring/);
-    expect(runCommand(s, { t: 'teleport', a: [150, 150] }).ok).toBe(false);
+    expect(teleportCheck(s, 300, 300).reason).toMatch(/core ring blocks teleports/);
+    expect(teleportCheck(s, 300, 300 - 40).reason).toMatch(/core ring/);
+    expect(runCommand(s, { t: 'teleport', a: [300, 300] }).ok).toBe(false);
     const spot = stagingSpot(s)!;
     expect(spot).toBeTruthy();
     const crystals = s.crystals;
@@ -211,7 +211,7 @@ describe('Dead Zone staging and dome teleports', () => {
     expect(r2.ok, r2.reason).toBe(true);
     advance(s, s.now + MIN);
     const h2 = tilePos(homeTile(s.world));
-    expect(liveMonsters(s).filter((m) => Math.hypot(m.x - h2.x, m.y - h2.y) <= 600).length).toBeGreaterThanOrEqual(8);
+    expect(liveMonsters(s).filter((m) => Math.hypot(m.x - h2.x, m.y - h2.y) <= 600 * MAP_SCALE).length).toBeGreaterThanOrEqual(8);
   });
   it('refuses a teleport while fleets are out, or without the Crystals', () => {
     const s = game(), spot = stagingSpot(s)!;

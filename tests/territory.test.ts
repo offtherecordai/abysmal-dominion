@@ -11,6 +11,7 @@ import { gatherBonus } from '../src/core/economy';
 import { landingCheck } from '../src/core/citadel';
 import { ensureNodes, occupantInSlot, OCCUPY_SLOT } from '../src/core/gather';
 import { marchCapacity } from '../src/core/actions';
+import { MAP_SCALE } from '../src/core/mapgeo';
 
 const T0 = Date.UTC(2026, 11, 6, 9);
 const run = (s: GameState, t: string, ...a: unknown[]) => runCommand(s, { t, a });
@@ -28,7 +29,7 @@ function founded(): GameState {
   return s;
 }
 /** A clear spot for a structure of this kind, searched outward from a point. */
-function spotNear(s: GameState, kind: 'bastion' | 'pylon' | 'lure', from: { X: number; Y: number }, r0 = 0, r1 = 60) {
+function spotNear(s: GameState, kind: 'bastion' | 'pylon' | 'lure', from: { X: number; Y: number }, r0 = 0, r1 = 60 * MAP_SCALE) {
   for (let r = r0; r <= r1; r += 2) for (let a = 0; a < 24; a++) {
     const X = Math.round(from.X + Math.cos((a / 24) * Math.PI * 2) * r), Y = Math.round(from.Y + Math.sin((a / 24) * Math.PI * 2) * r);
     if (spotCheck(s, kind, X, Y).ok) return { X, Y };
@@ -54,7 +55,7 @@ describe('Covenant territory: Abyssal Bastion and Sonar Pylons', () => {
 
   it('officers raise the Bastion from the reserves; Pylons must chain to the grid', () => {
     const s = founded(), h = homeCoord(s);
-    const far = spotNear(s, 'bastion', h, 20);
+    const far = spotNear(s, 'bastion', h, 20 * MAP_SCALE);
     expect(run(s, 'tbuild', 'pylon', far.X, far.Y).reason).toBe('Raise the Abyssal Bastion first');
     { const r = run(s, 'tbuild', 'bastion', far.X, far.Y); expect(r.ok, r.reason).toBe(true); }
     const t = terr(s)!;
@@ -62,9 +63,9 @@ describe('Covenant territory: Abyssal Bastion and Sonar Pylons', () => {
     expect(inTerritory(s, far.X, far.Y)).toBe(true);
     // A Pylon far from the grid is refused; one beside the Bastion is accepted and widens the territory.
     let lonely = { X: -1, Y: -1 };
-    for (let r = 80; r < 160 && lonely.X < 0; r += 4) for (let a = 0; a < 24; a++) { const X = Math.round(far.X + Math.cos(a) * r), Y = Math.round(far.Y + Math.sin(a) * r); if (landingCheck(s, X, Y).ok) { lonely = { X, Y }; break; } }
+    for (let r = 80 * MAP_SCALE; r < 160 * MAP_SCALE && lonely.X < 0; r += 4) for (let a = 0; a < 24; a++) { const X = Math.round(far.X + Math.cos(a) * r), Y = Math.round(far.Y + Math.sin(a) * r); if (landingCheck(s, X, Y).ok) { lonely = { X, Y }; break; } }
     expect(spotCheck(s, 'pylon', lonely.X, lonely.Y).ok).toBe(false);
-    const p = spotNear(s, 'pylon', far, STRUCTURE_RADIUS.bastion, 40);
+    const p = spotNear(s, 'pylon', far, STRUCTURE_RADIUS.bastion, 40 * MAP_SCALE);
     expect(run(s, 'tbuild', 'pylon', p.X, p.Y).ok).toBe(true);
     expect(t.structures.filter((x) => x.kind === 'pylon')).toHaveLength(1);
     // A second Bastion is never allowed, and the reserves run dry.
@@ -75,7 +76,7 @@ describe('Covenant territory: Abyssal Bastion and Sonar Pylons', () => {
     const j = game();
     run(j, 'covjoin', COVENANTS[0].id);
     const h = homeCoord(j);
-    expect(run(j, 'tbuild', 'pylon', h.X + 30, h.Y).reason).toMatch(/Admirals and the Warlord/);
+    expect(run(j, 'tbuild', 'pylon', h.X + 30 * MAP_SCALE, h.Y).reason).toMatch(/Admirals and the Warlord/);
     expect(run(j, 'accord', 'ASH', 'allied').reason).toMatch(/Admirals and the Warlord/);
     expect(run(j, 'pindrop', 'anchor', 100, 100, '').reason).toMatch(/Admirals and the Warlord/);
   });
@@ -102,7 +103,7 @@ describe('Dome Cluster', () => {
   it('a Home Dome inside the grid gets +15% dredging, +20% garrison speed and +10% dome defense', () => {
     const s = founded(), h = homeCoord(s);
     const before = gatherBonus(s);
-    const b = spotNear(s, 'bastion', h, 16, 20);
+    const b = spotNear(s, 'bastion', h, 16 * MAP_SCALE, 20 * MAP_SCALE);
     expect(run(s, 'tbuild', 'bastion', b.X, b.Y).ok).toBe(true);
     expect(inCluster(s)).toBe(true);
     expect(gatherBonus(s)).toBe(before + CLUSTER.dredgePct);
@@ -111,7 +112,7 @@ describe('Dome Cluster', () => {
   });
   it('no cluster when the dome is outside the grid', () => {
     const s = founded(), h = homeCoord(s);
-    const b = spotNear(s, 'bastion', h, 40, 70);
+    const b = spotNear(s, 'bastion', h, 40 * MAP_SCALE, 70 * MAP_SCALE);
     run(s, 'tbuild', 'bastion', b.X, b.Y);
     expect(inCluster(s)).toBe(false);
     expect(clusterPct(s, 'dredgePct')).toBe(0);
@@ -168,10 +169,10 @@ describe('Tactical Pins', () => {
 describe('Leviathan Lure and the Abyssal Hunt', () => {
   function withLure() {
     const s = founded(), h = homeCoord(s);
-    const b = spotNear(s, 'bastion', h, 16, 30);
+    const b = spotNear(s, 'bastion', h, 16 * MAP_SCALE, 30 * MAP_SCALE);
     run(s, 'tbuild', 'bastion', b.X, b.Y);
     terr(s)!.reserves = { orichalcum: 50000, isotope: 20000 };
-    const l = spotNear(s, 'lure', b, 12, 18);
+    const l = spotNear(s, 'lure', b, 12 * MAP_SCALE, 18 * MAP_SCALE);
     expect(run(s, 'tbuild', 'lure', l.X, l.Y).ok).toBe(true);
     expect(lureOf(s)).toBeTruthy();
     return s;
@@ -235,7 +236,7 @@ describe('Covenant Shop and reserves', () => {
   });
   it('the territory survives a save round-trip', () => {
     const s = founded(), h = homeCoord(s);
-    const b = spotNear(s, 'bastion', h, 20);
+    const b = spotNear(s, 'bastion', h, 20 * MAP_SCALE);
     run(s, 'tbuild', 'bastion', b.X, b.Y);
     run(s, 'accord', s.world.pacts[0].tag, 'hostile');
     const back = deserialize(serialize(s))!;

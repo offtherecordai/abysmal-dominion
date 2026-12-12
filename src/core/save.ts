@@ -5,6 +5,7 @@ import { normalizeSublevel } from './expstate';
 import { normalizeOps } from './ops/state';
 import { SAVE_VERSION, log, newGame, type GameState, type HeroState } from './state';
 import { ASH_COLOR, CITADEL_NAME } from './world';
+import { GRID, OLD_GRID } from './mapgeo';
 import { PLOTS, PLOT_BY_ID, domeTierFor } from '../data/dome';
 import { RESEARCH, RESEARCH_BY_ID } from '../data/research';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
@@ -288,8 +289,37 @@ function migrateSkus(s: GameState): GameState {
   };
 }
 
+/**
+ * The Trench Map grew from 300 × 300 to 600 × 600 (core/mapgeo.ts MAP_SCALE). Everything in a save that is a place
+ * on the map doubles, so each dome, pocket, monster, structure and pin keeps its spot relative to the Citadel:
+ * positions in world units (teleported domes, pockets, monsters, guard posts) and map coordinates (Covenant
+ * structures and pins, nearby commanders, warden domes, the last forced-teleport notice). Runs once: the save then
+ * carries `mapGrid`.
+ */
+export function migrateMapGrid(s: GameState): GameState {
+  const from = (s as Partial<GameState>).mapGrid ?? OLD_GRID;
+  if (from === GRID) return s;
+  const k = GRID / from;
+  const xy = <T extends { x: number; y: number }>(p: T | undefined): T | undefined => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { ...p, x: p.x * k, y: p.y * k } : p);
+  const c = (v: number) => Math.max(0, Math.min(GRID - 1, Math.round(v * k)));
+  const XY = <T extends { X: number; Y: number }>(p: T): T => (Number.isFinite(p.X) && Number.isFinite(p.Y) ? { ...p, X: c(p.X), Y: c(p.Y) } : p);
+  const w = s.world, g = s.gather, mp = s.monsters, t = s.territory, sec = s.sector, wd = s.warden, br = s.breach;
+  return {
+    ...s,
+    mapGrid: GRID,
+    world: w && { ...w, cells: (w.cells ?? []).map((cell) => (cell.at ? { ...cell, at: xy(cell.at)! } : cell)) },
+    gather: g && { ...g, nodes: (g.nodes ?? []).map((n) => (n.at ? { ...n, at: xy(n.at)! } : n)) },
+    monsters: mp && { ...mp, spawns: (mp.spawns ?? []).map((sp) => xy(sp)!) },
+    territory: t && { ...t, structures: (t.structures ?? []).map(XY), pins: (t.pins ?? []).map(XY) },
+    sector: sec && { ...sec, domes: (sec.domes ?? []).map(XY), taken: sec.taken?.map(([X, Y]) => [c(X), c(Y)] as [number, number]) },
+    warden: wd && { ...wd, domes: (wd.domes ?? []).map(XY) },
+    breach: br && { ...br, notice: br.notice ? { ...br.notice, from: XY(br.notice.from), to: XY(br.notice.to) } : br.notice },
+    marches: (s.marches ?? []).map((m) => (m.guard?.at ? { ...m, guard: { ...m.guard, at: xy(m.guard.at)! } } : m)),
+  };
+}
+
 function migrate(old: GameState): GameState {
-  const s = migrateSkus(migrateCitadel(migrateCharge(migrateWorldLook(migrateSeaMonsters(migrateHeatBuilding(old))))));
+  const s = migrateSkus(migrateCitadel(migrateCharge(migrateWorldLook(migrateSeaMonsters(migrateHeatBuilding(migrateMapGrid(old)))))));
   const base = newGame(s.createdAt);
   const fresh = !(s as Partial<GameState>).covenant;
   return migrateVeil(migrateFleet(migrateResearch(migratePlots({ ...base, ...s, introSeen: (s as Partial<GameState>).introSeen ?? true, pvp: { ...base.pvp, ...((s as Partial<GameState>).pvp ?? { peaceUntil: s.now + 3 * 86_400_000 }) }, veils: { ...base.veils, ...((s as Partial<GameState>).veils ?? {}) }, breach: { ...base.breach, ...((s as Partial<GameState>).breach ?? {}) }, plots: { ...base.plots, ...s.plots }, resources: { ...base.resources, ...s.resources }, research: { ...s.research }, stats: { ...base.stats, ...s.stats } })), fresh));

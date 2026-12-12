@@ -15,7 +15,7 @@
  */
 import { landingCheck } from './citadel';
 import { magmaCoreLevel, researchBonus, spend } from './economy';
-import { GRID, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, tilePos, toCoord } from './mapgeo';
+import { GRID, MAP_SCALE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, tilePos, toCoord } from './mapgeo';
 import { nextRandom } from './rng';
 import { rehomeMonsters } from './spawns';
 import { HOUR, MIN, log, type GameState } from './state';
@@ -154,8 +154,8 @@ function landingSpot(s: GameState): { X: number; Y: number } | null {
   }
   if (inner) return inner;
   // Crowded water: sweep the outer rings from a random corner.
-  const ox = Math.floor(nextRandom(s) * 7), oy = Math.floor(nextRandom(s) * 7);
-  for (let Y = oy; Y < GRID; Y += 7) for (let X = ox; X < GRID; X += 7) if (fits(X, Y)) return { X, Y };
+  const step = 7 * MAP_SCALE, ox = Math.floor(nextRandom(s) * step), oy = Math.floor(nextRandom(s) * step);
+  for (let Y = oy; Y < GRID; Y += step) for (let X = ox; X < GRID; X += step) if (fits(X, Y)) return { X, Y };
   return null;
 }
 

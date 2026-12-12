@@ -33,13 +33,13 @@ describe('placement rules (shared by the client preview and the server)', () => 
   it('refuses out-of-bounds coordinates and the map border', () => {
     const s = game();
     for (const [X, Y] of [[-1, 10], [10, -1], [GRID, 10], [10, GRID], [1.5, 10]]) expect(landingCheck(s, X, Y).reason, `${X},${Y}`).toMatch(/Out of bounds/);
-    expect(landingCheck(s, 2, 150).reason).toMatch(/edge of the trench/);
+    expect(landingCheck(s, 2, 300).reason).toMatch(/edge of the trench/);
     expect(run(s, 'teleport', 999, 5).ok).toBe(false); expect(run(s, 'teleport', 'x', 5).ok).toBe(false);
   });
 
   it('refuses The Sunken Citadel and its core ring', () => {
     const s = game();
-    expect(landingCheck(s, 150, 150).reason).toMatch(/core ring/);
+    expect(landingCheck(s, 300, 300).reason).toMatch(/core ring/);
     const edge = toCoord(CENTER + R_CITADEL_CORE - 30, CENTER);
     expect(landingCheck(s, edge.X, edge.Y).reason).toMatch(/core ring/);
   });
@@ -68,7 +68,7 @@ describe('placement rules (shared by the client preview and the server)', () => 
   });
 
   it("refuses other commanders' domes the server stamped", () => {
-    const s = game(), at = clearNear(s, 120, 60);
+    const s = game(), at = clearNear(s, 240, 120);
     s.sector = { at: s.now, domes: [{ id: 'u2', name: 'Vex', tag: 'ABC', X: at.X, Y: at.Y }] };
     expect(landingCheck(s, at.X, at.Y).reason).toMatch(/Commander Vex's dome stands here/);
     expect(landingCheck(s, at.X + 3, at.Y).ok).toBe(false);
@@ -81,16 +81,16 @@ describe('placement rules (shared by the client preview and the server)', () => 
 
 describe('Exact Teleport', () => {
   it('moves the dome to the chosen coordinate and spends the item only then', () => {
-    const s = game(), at = clearNear(s, 200, 80), crystals = s.crystals;
+    const s = game(), at = clearNear(s, 400, 160), crystals = s.crystals;
     expect(teleportCount(s, 'exact')).toBe(1);
     // a blocked spot spends nothing
-    expect(run(s, 'teleport', 150, 150).ok).toBe(false);
-    expect(teleportCount(s, 'exact')).toBe(1); expect(coord(s)).not.toEqual({ X: 150, Y: 150 });
+    expect(run(s, 'teleport', 300, 300).ok).toBe(false);
+    expect(teleportCount(s, 'exact')).toBe(1); expect(coord(s)).not.toEqual({ X: 300, Y: 300 });
     const r = run(s, 'teleport', at.X, at.Y);
     expect(r.ok, r.reason).toBe(true);
     expect(coord(s)).toEqual(at); expect(teleportCount(s, 'exact')).toBe(0); expect(s.crystals).toBe(crystals);
     // no item left: refused, and one can be bought for Crystals
-    const next = clearNear(s, 60, 60);
+    const next = clearNear(s, 120, 120);
     expect(run(s, 'teleport', next.X, next.Y).reason).toMatch(/no Exact Teleport/);
     s.crystals = TELEPORT_ITEMS.exact.crystals - 1; expect(run(s, 'tpbuy', 'exact').ok).toBe(false);
     s.crystals = TELEPORT_ITEMS.exact.crystals; expect(run(s, 'tpbuy', 'exact').ok).toBe(true); expect(s.crystals).toBe(0);
@@ -99,7 +99,7 @@ describe('Exact Teleport', () => {
   });
 
   it('is blocked while any fleet is at sea, and the item is kept', () => {
-    const s = game(), at = clearNear(s, 200, 80);
+    const s = game(), at = clearNear(s, 400, 160);
     march(s);
     expect(teleportCheck(s, at.X, at.Y).reason).toMatch(/Recall your fleets/);
     expect(run(s, 'teleport', at.X, at.Y).ok).toBe(false); expect(run(s, 'relocate').reason).toMatch(/Recall your fleets/);
@@ -114,13 +114,13 @@ describe('Exact Teleport', () => {
   });
 
   it('previews the footprint: cyan and clear where it fits, red with the reason where it does not', () => {
-    const s = game(), ok = clearNear(s, 200, 80);
+    const s = game(), ok = clearNear(s, 400, 160);
     const good = seaMapHtml(s, { ...mapOpts, selectedTile: `spot:${ok.X},${ok.Y}`, relocating: true });
     expect(good).toContain('sea-spot clear placing'); expect(good).toContain('ss-ghost'); expect(good).not.toContain('ss-why');
-    const bad = seaMapHtml(s, { ...mapOpts, selectedTile: 'spot:150,150', relocating: true });
+    const bad = seaMapHtml(s, { ...mapOpts, selectedTile: 'spot:300,300', relocating: true });
     expect(bad).toContain('sea-spot blocked placing'); expect(bad).toMatch(/ss-why">The Citadel&#39;s core ring|ss-why">The Citadel's core ring/);
     expect(spotCard(s, ok.X, ok.Y, true)).toContain('Clear seabed'); expect(spotCard(s, ok.X, ok.Y, true)).toContain('Exact Teleport ×1');
-    const card = spotCard(s, 150, 150, true);
+    const card = spotCard(s, 300, 300, true);
     expect(card).toContain('tp-verdict bad'); expect(card).toContain('core ring'); expect(card).toContain('disabled');
     for (const html of [good, bad, card, teleportCard(s, true)]) { expect(html).not.toContain('undefined'); expect(html).not.toContain('NaN'); }
   });
@@ -178,7 +178,7 @@ describe('server: validation, registry and broadcast', () => {
     handleLoad(ctxFor('user-a'), nk, () => T0); handleLoad(ctxFor('user-b'), nk, () => T0);
     const a = readRegistry(nk).domes['user-a'];
     // user-b's client knows nothing of user-a (its own sector stamp is ignored: the server builds it)
-    for (const [X, Y] of [[a.X, a.Y], [a.X + 2, a.Y + 1], [150, 150], [-5, 3], [3, 150]]) {
+    for (const [X, Y] of [[a.X, a.Y], [a.X + 2, a.Y + 1], [300, 300], [-5, 3], [3, 300]]) {
       const r = act(nk, 'user-b', 'teleport', X, Y);
       expect(r.results![0].ok, `${X},${Y}`).toBe(false);
       expect(r.state.teleports.exact).toBe(1);

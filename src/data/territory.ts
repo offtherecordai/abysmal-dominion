@@ -1,6 +1,6 @@
 /**
  * Covenant territory on the Trench Map: the Abyssal Bastion, Sonar Pylons, the Leviathan Lure, Diplomacy & Accords,
- * Tactical Pins and the Covenant Shop. Distances are in map coordinates (0..299; one coordinate = 10 world units).
+ * Tactical Pins and the Covenant Shop. Distances are in map coordinates (0..599; one coordinate = 10 world units).
  */
 import type { Grant } from '../monetization/catalog';
 
@@ -32,14 +32,16 @@ export const STRUCTURE_COST: Record<StructureKind, { orichalcum: number; isotope
   lure: { orichalcum: 6000, isotope: 1800 },
 };
 /** Territory radius each structure projects (map coordinates). The Lure projects none. */
-export const STRUCTURE_RADIUS: Record<StructureKind, number> = { bastion: 22, pylon: 15, lure: 0 };
+/** The Trench Map grew 2× (core/mapgeo.ts MAP_SCALE; a test keeps the two equal): reaches in coordinates grew with it. */
+export const TERR_SCALE = 2;
+export const STRUCTURE_RADIUS: Record<StructureKind, number> = { bastion: 22 * TERR_SCALE, pylon: 15 * TERR_SCALE, lure: 0 };
 /** Closest two structures may stand, centre to centre. */
-export const STRUCTURE_GAP = 12;
+export const STRUCTURE_GAP = 12 * TERR_SCALE;
 /** Seabed each structure covers (world units): domes cannot land on it. */
 export const STRUCTURE_FOOT: Record<StructureKind, number> = { bastion: 80, pylon: 30, lure: 55 };
 export const PYLON_MAX = 8;
 /** A new Pylon must stand this far inside the reach of the structure it chains to (so the perimeters overlap). */
-export const PYLON_OVERLAP = 4;
+export const PYLON_OVERLAP = 4 * TERR_SCALE;
 
 // ---------------- Dome Cluster ----------------
 export const CLUSTER = { dredgePct: 15, garrisonPct: 20, defensePct: 10 } as const;

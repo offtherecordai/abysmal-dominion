@@ -10,7 +10,7 @@
  * march reaches the Home Dome a little later and stiffens its defense while the threat stands.
  * Pure reads of the save except `callGarrison`, so the browser and the game server agree.
  */
-import { hash01, nodePos, toCoord, tilePos } from './mapgeo';
+import { GRID, MAP_SCALE, hash01, nodePos, toCoord, tilePos } from './mapgeo';
 import { challengersDuring, nodeById, NODE_NAME } from './gather';
 import { raiderBand, RAID_CAP, successfulRaids } from './ops/freighterEscort';
 import { ops } from './ops/state';
@@ -130,7 +130,7 @@ export function tetherPath(s: GameState, g: GarrisonMarch, now: number): { from:
   if (!g.dome || now < g.sentAt || now >= g.until) return null;
   const home = coordOf(tilePos(homeTile(s.world)));
   const clamp = (v: number) => Math.max(0, Math.min(GRID_MAX, Math.round(v)));
-  const a = hash01(`ally:${g.for}`) * Math.PI * 2, d = 22 + hash01(`allyd:${g.for}`) * 10;
+  const a = hash01(`ally:${g.for}`) * Math.PI * 2, d = (22 + hash01(`allyd:${g.for}`) * 10) * MAP_SCALE;
   const from = { X: clamp(home.X + Math.cos(a) * d), Y: clamp(home.Y + Math.sin(a) * d) };
   // Hold station two units off the dome on the side it came from, so it never sits on the dome plate.
   const to = { X: home.X + Math.cos(a) * 2, Y: home.Y + Math.sin(a) * 2 };
@@ -141,11 +141,11 @@ export function tetherPath(s: GameState, g: GarrisonMarch, now: number): { from:
 // ---------------- The hostile march on the Trench Map ----------------
 /** How long before arrival each kind of lock set sail (Home Dome raids are warned 15 minutes out). */
 const LEAD_MS: Record<ThreatTarget, number> = { dome: 15 * 60_000, pocket: POCKET_WARN_MS, freighter: FREIGHTER_WARN_MS };
-const GRID_MAX = 299;
+const GRID_MAX = GRID - 1;
 /** Where the hostile fleet sailed from and where it is now (map coordinates), for the red march trajectory. */
 export function threatPath(t: Threat, now: number): { from: { X: number; Y: number }; to: { X: number; Y: number }; pos: { X: number; Y: number }; k: number } | null {
   if (!t.at) return null;
-  const a = hash01(`path:${t.id}`) * Math.PI * 2, d = 26 + hash01(`dist:${t.id}`) * 14;
+  const a = hash01(`path:${t.id}`) * Math.PI * 2, d = (26 + hash01(`dist:${t.id}`) * 14) * MAP_SCALE;
   const clamp = (v: number) => Math.max(0, Math.min(GRID_MAX, Math.round(v)));
   const from = { X: clamp(t.at.X + Math.cos(a) * d), Y: clamp(t.at.Y + Math.sin(a) * d) };
   const lead = LEAD_MS[t.target], k = Math.max(0, Math.min(1, 1 - (t.arriveAt - now) / lead));

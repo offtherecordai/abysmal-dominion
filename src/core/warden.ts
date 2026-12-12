@@ -21,7 +21,7 @@ import { armyMods, checkFleet, takeFleet, totalPower } from './actions';
 import { landingCheck } from './citadel';
 import { armyPower, simulateBattle, type ArmyModifiers } from './combat';
 import { addWounded, grantResources, marchTravel, magmaCoreLevel } from './economy';
-import { CELL, fromCoord, hash01, tilePos, toCoord, zoneAt, ZONE_NAME } from './mapgeo';
+import { CELL, MAP_SCALE, fromCoord, hash01, tilePos, toCoord, zoneAt, ZONE_NAME } from './mapgeo';
 import { casualties, fileReport } from './reports';
 import { HOUR, MIN, log, type GameState, type March } from './state';
 import { homeTile } from './world';
@@ -59,7 +59,7 @@ export const PREDATOR_HUNT_MULT = 1.6;
 
 export interface WardenDome {
   id: string; name: string; tag: string; power: number;
-  /** Grid coordinate on the 300 x 300 map. */
+  /** Grid coordinate on the 600 x 600 map. */
   X: number; Y: number;
   /** 'small': an allied or smaller dome that can be guarded. 'bully': a high-power aggressor. */
   role: 'small' | 'bully';
@@ -137,7 +137,7 @@ function openSpot(s: GameState, near: { x: number; y: number }, minR: number, ma
   };
   // Open water near a dome in a corner of the map can be scarce (map edge, abyss, Strata Pockets, monsters): look widely.
   for (let i = 0; i < 400; i++) {
-    const ang = roll(s, `${key}:a${i}`) * Math.PI * 2, r = minR + roll(s, `${key}:r${i}`) * (maxR - minR) + Math.min(i, 160) * 3;
+    const ang = roll(s, `${key}:a${i}`) * Math.PI * 2, r = minR + roll(s, `${key}:r${i}`) * (maxR - minR) + Math.min(i, 160) * 3 * MAP_SCALE;
     const c = toCoord(near.x + Math.cos(ang) * r, near.y + Math.sin(ang) * r);
     if (clear(c.X, c.Y)) return c;
   }
@@ -147,9 +147,9 @@ function openSpot(s: GameState, near: { x: number; y: number }, minR: number, ma
 /** A safe Outer Shelf coordinate for a dome that lost its hull: the nearest clear spot well away from its attacker. */
 function shelfRefuge(s: GameState, from: { x: number; y: number }, attacker: { x: number; y: number }, key: string): { X: number; Y: number } | null {
   const turn = roll(s, key) * Math.PI * 2;
-  for (let r = 500; r <= 2600; r += 70) for (let k = 0; k < 24; k++) {
+  for (let r = 500 * MAP_SCALE; r <= 2600 * MAP_SCALE; r += 70 * MAP_SCALE) for (let k = 0; k < 24; k++) {
     const ang = turn + (k / 24) * Math.PI * 2, c = toCoord(from.x + Math.cos(ang) * r, from.y + Math.sin(ang) * r), p = fromCoord(c.X, c.Y);
-    if (zoneAt(p.x, p.y) !== 'outer' || Math.hypot(p.x - attacker.x, p.y - attacker.y) < 700 || !landingCheck(s, c.X, c.Y).ok) continue;
+    if (zoneAt(p.x, p.y) !== 'outer' || Math.hypot(p.x - attacker.x, p.y - attacker.y) < 700 * MAP_SCALE || !landingCheck(s, c.X, c.Y).ok) continue;
     if ((s.warden?.domes ?? []).some((d) => { const q = domePos(d); return Math.hypot(q.x - p.x, q.y - p.y) < 220; })) continue;
     return c;
   }
@@ -159,7 +159,7 @@ function shelfRefuge(s: GameState, from: { x: number; y: number }, attacker: { x
 /** Put a dome on the map near your own. `test` domes (owner tools) raid within minutes. */
 export function spawnDome(s: GameState, role: WardenDome['role'], test = false): WardenDome | null {
   const w = W(s), n = ++w.serial, home = tilePos(homeTile(s.world));
-  const at = openSpot(s, home, role === 'bully' ? 420 : 240, role === 'bully' ? 720 : 460, `spawn${n}`);
+  const at = openSpot(s, home, (role === 'bully' ? 420 : 240) * MAP_SCALE, (role === 'bully' ? 720 : 460) * MAP_SCALE, `spawn${n}`);
   if (!at) return null;
   const mine = Math.max(1200, totalPower(s));
   const names = role === 'bully' ? BULLY_NAMES : SMALL_NAMES;
@@ -302,7 +302,7 @@ function bullyRaid(s: GameState, b: WardenDome, v: WardenDome, at: number) {
   if (b.strikes === ROGUE_STRIKES) log(s, `⚠ ${b.name} [${b.tag}] is flagged an ${PREDATOR_TITLE} at (${b.X}, ${b.Y}): it keeps raiding far weaker domes.`);
   if (v.hull > 0) { log(s, `${b.name} [${b.tag}] raided [${v.tag}] ${v.name}: hull ${v.hull}%.${unguarded}`); return; }
   // Thermal Breach at 0%: the emergency teleport to a safe Outer Shelf coordinate, with a grace period.
-  const to = shelfRefuge(s, domePos(v), domePos(b), `flee${W(s).serial++}`) ?? openSpot(s, domePos(v), 500, 900, `flee${W(s).serial++}`);
+  const to = shelfRefuge(s, domePos(v), domePos(b), `flee${W(s).serial++}`) ?? openSpot(s, domePos(v), 500 * MAP_SCALE, 900 * MAP_SCALE, `flee${W(s).serial++}`);
   const from = { X: v.X, Y: v.Y };
   if (to) { v.X = to.X; v.Y = to.Y; }
   v.hull = 40; v.safeUntil = at + SMALL_GRACE_HOURS * HOUR;

@@ -52,6 +52,7 @@ import * as Wd from './warden';
 import { ENFORCER_ACTIONS, enforcerGrant } from './enforcer';
 import type { GameState } from './state';
 import { advance } from './tick';
+import { GRID } from './mapgeo';
 
 export interface Command { t: string; a?: unknown[] }
 export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number }
@@ -173,7 +174,7 @@ export const COMMANDS: Record<string, Handler> = {
   },
   beaconfree: (s) => bool(P.claimBeaconFree(s), 'Nothing to claim'),
   // Teleport the Home Dome to map coordinates (X, Y); the Citadel's core ring refuses.
-  teleport: (s, a) => { const r = Cit.teleportDome(s, int(a, 0, 0, 299), int(a, 1, 0, 299)); return r.ok ? ok(r.name) : no(r.reason ?? 'Cannot teleport there'); },
+  teleport: (s, a) => { const r = Cit.teleportDome(s, int(a, 0, 0, GRID - 1), int(a, 1, 0, GRID - 1)); return r.ok ? ok(r.name) : no(r.reason ?? 'Cannot teleport there'); },
   // The reigning Covenant's daily Citadel Tribute.
   tribute: (s) => { const r = Cit.claimTribute(s); return r.ok ? ok() : no(r.reason ?? 'Nothing to claim'); },
   // Recruit a hero with their BioTags, or promote a recruited one a sub-tier (`herostar` from older apps does either).
@@ -284,11 +285,11 @@ export const COMMANDS: Record<string, Handler> = {
   covrename: (s, a) => res(C.covRename(s, str(a, 0), str(a, 1))),
   covdisband: (s) => { const r = C.covDisband(s); Te.syncTerritory(s); return res(r); },
   // Covenant territory (core/territory.ts): structures, reserves, Accords, Tactical Pins, the Lure and its Hunt, the Covenant Shop.
-  tbuild: (s, a) => res(Te.buildStructure(s, oneOf(a, 0, ['bastion', 'pylon', 'lure'] as const), int(a, 1, 0, 299), int(a, 2, 0, 299))),
+  tbuild: (s, a) => res(Te.buildStructure(s, oneOf(a, 0, ['bastion', 'pylon', 'lure'] as const), int(a, 1, 0, GRID - 1), int(a, 2, 0, GRID - 1))),
   tdismantle: (s, a) => res(Te.dismantle(s, str(a, 0))),
   tcontrib: (s, a) => res(Te.contribute(s, oneOf(a, 0, ['alloy', 'isotope'] as const))),
   accord: (s, a) => res(Te.setAccord(s, str(a, 0), oneOf(a, 1, ACCORDS))),
-  pindrop: (s, a) => res(Te.dropPin(s, oneOf(a, 0, PIN_KINDS), int(a, 1, 0, 299), int(a, 2, 0, 299), str(a, 3, true))),
+  pindrop: (s, a) => res(Te.dropPin(s, oneOf(a, 0, PIN_KINDS), int(a, 1, 0, GRID - 1), int(a, 2, 0, GRID - 1), str(a, 3, true))),
   pinclear: (s, a) => res(Te.clearPin(s, str(a, 0))),
   lurefeed: (s, a) => res(Te.feedLure(s, int(a, 0, 1, 10000))),
   huntstart: (s) => res(Te.startHunt(s)),

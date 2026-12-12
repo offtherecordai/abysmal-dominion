@@ -6,25 +6,33 @@ import type { ResourceNode } from './fresh';
 import type { IntelContact } from './intel';
 import { tileById, type Tile, type WorldState } from './world';
 
+/**
+ * How much larger the Trench Map is than it was (300 × 300 until Dec 2026, 600 × 600 now). The whole layout grew
+ * about the Citadel: cells, rings, reaches and ranges are all MAP_SCALE times wider, while the pictures kept their
+ * size, so there is far more open water between things. Sailing time is measured in cells, so no trip got longer.
+ */
+export const MAP_SCALE = 2;
+/** The grid before it grew: saves and the server's dome list from then are scaled up on load. */
+export const OLD_GRID = 300;
 /** World units between neighbouring map cells (cells only place things; they are never drawn). */
-export const CELL = 290;
-export const PAD = 195;
-/** The Trench World Map is a 300 × 300 coordinate grid; one coordinate is 10 world units. */
-export const GRID = 300;
+export const CELL = 290 * MAP_SCALE;
+export const PAD = 195 * MAP_SCALE;
+/** The Trench World Map is a 600 × 600 coordinate grid; one coordinate is 10 world units. */
+export const GRID = OLD_GRID * MAP_SCALE;
 export const UNIT = 10;
 export const worldSize = (w: WorldState) => w.size * CELL + PAD * 2;
-/** The Sunken Citadel sits dead centre, at (150, 150). */
+/** The Sunken Citadel sits dead centre, at (300, 300). */
 export const CENTER = (GRID * UNIT) / 2;
 export const CITADEL_COORD = { X: GRID / 2, Y: GRID / 2 } as const;
 
 // ---- Concentric depth rings (world units from the Citadel) ----
 /** The Citadel's own plate: no dome may teleport inside this ring. */
-export const R_CITADEL_CORE = 290;
+export const R_CITADEL_CORE = 290 * MAP_SCALE;
 /** The Dead Zone: wide, flat, barren seabed round the Citadel where domes teleport in to stage sieges. */
-export const R_DEAD = 540;
+export const R_DEAD = 540 * MAP_SCALE;
 /** Abysmal Core Zone out to here, then the Mid-Trench Zone, then the Outer Shelf to the map's edge. */
-export const R_CORE = 950;
-export const R_MID = 1200;
+export const R_CORE = 950 * MAP_SCALE;
+export const R_MID = 1200 * MAP_SCALE;
 export type Zone = 'core' | 'mid' | 'outer';
 export const ZONE_NAME: Record<Zone, string> = { core: 'Abysmal Core', mid: 'Mid-Trench', outer: 'Outer Shelf' };
 export const ZONE_BLURB: Record<Zone, string> = {
@@ -35,7 +43,7 @@ export const ZONE_BLURB: Record<Zone, string> = {
 export const centerDist = (x: number, y: number) => Math.hypot(x - CENTER, y - CENTER);
 export const zoneAt = (x: number, y: number): Zone => { const r = centerDist(x, y); return r < R_CORE ? 'core' : r < R_MID ? 'mid' : 'outer'; };
 export const inDeadZone = (x: number, y: number) => centerDist(x, y) < R_DEAD;
-/** World units -> map coordinates (0-299), and the centre of a coordinate back in world units. */
+/** World units -> map coordinates (0-599), and the centre of a coordinate back in world units. */
 export const toCoord = (x: number, y: number) => ({ X: Math.max(0, Math.min(GRID - 1, Math.floor(x / UNIT))), Y: Math.max(0, Math.min(GRID - 1, Math.floor(y / UNIT))) });
 export const fromCoord = (X: number, Y: number) => ({ x: (X + 0.5) * UNIT, y: (Y + 0.5) * UNIT });
 /** Plain-language place name for a spot: its ring, or the Dead Zone / Citadel core inside it. */
@@ -49,7 +57,7 @@ export function hash01(key: string, salt = 0): number {
 }
 
 /** Locations are pushed outward from the centre by this much, so nothing but the Citadel stands in the Dead Zone. */
-const R_PUSH = 640, R_SPAN = 1640;
+const R_PUSH = 640 * MAP_SCALE, R_SPAN = 1640 * MAP_SCALE;
 /**
  * Where a tile sits on the seafloor: its cell centre, nudged so locations don't line up in rows, then moved
  * radially outward so the Dead Zone stays empty. The Citadel is dead centre; a teleported dome sits where it landed.

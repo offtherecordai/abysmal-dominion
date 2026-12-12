@@ -4,7 +4,7 @@ import { advance } from '../src/core/tick';
 import { runCommand } from '../src/core/commands';
 import { deserialize, serialize } from '../src/core/save';
 import { HOME_POCKETS, HOME_POCKET_REACH, NODE_GAP, NODE_NAME, OCCUPY_SLOT, RING_NODE_COUNT, ensureNodes, nodeAnchor, nodeTravel, occupantAt, occupantInSlot, type PocketOccupant, type ResourceNode } from '../src/core/gather';
-import { R_DEAD, centerDist, nodePos, tilePos, zoneAt } from '../src/core/mapgeo';
+import { CELL, MAP_SCALE, R_DEAD, centerDist, nodePos, tilePos, zoneAt } from '../src/core/mapgeo';
 import { homeTile, travelSeconds } from '../src/core/world';
 import { abyssAt } from '../src/core/seabed';
 import { toCoord } from '../src/core/mapgeo';
@@ -52,10 +52,10 @@ describe('Strata Pockets', () => {
       // Spacing: no two formations overlap, and no pocket is left far out on its own.
       const nearest = ps.map((a) => Math.min(...ps.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
       expect(Math.min(...nearest)).toBeGreaterThanOrEqual(NODE_GAP);
-      expect(Math.max(...nearest)).toBeLessThan(600);
+      expect(Math.max(...nearest)).toBeLessThan(600 * MAP_SCALE);
       // Every outer sector of a 3 x 3 split holds pockets (the middle one is mostly the Dead Zone; the one with your dome
       // leaves room round it for allied domes, raiders and the home monsters).
-      const sector = (p: { x: number; y: number }) => `${Math.min(2, Math.floor(p.x / 1000))}${Math.min(2, Math.floor(p.y / 1000))}`;
+      const third = 1000 * MAP_SCALE, sector = (p: { x: number; y: number }) => `${Math.min(2, Math.floor(p.x / third))}${Math.min(2, Math.floor(p.y / third))}`;
       for (const k of ['00', '01', '02', '10', '12', '20', '21', '22']) expect(ps.filter((p) => sector(p) === k).length, k).toBeGreaterThanOrEqual(3);
       expect(['00', '01', '02', '10', '12', '20', '21', '22'].filter((k) => ps.filter((p) => sector(p) === k).length >= 6).length).toBeGreaterThanOrEqual(6);
       // Each ring holds its count, every level of its odds, and is richer the deeper in.
@@ -86,7 +86,7 @@ describe('Strata Pockets', () => {
 
   it('sailing time is measured to the pocket itself; an older layout is replaced once no squad is out', () => {
     const s = game(), n = s.gather.nodes[0], p = nodePos(s.world, n)!, h = tilePos(homeTile(s.world));
-    expect(nodeTravel(s, n)).toBeCloseTo(20 + 15 * (Math.hypot(p.x - h.x, p.y - h.y) / 290), 6);
+    expect(nodeTravel(s, n)).toBeCloseTo(20 + 15 * (Math.hypot(p.x - h.x, p.y - h.y) / CELL), 6);
     // A version 4 save: fifteen pockets, one beside each trench cell.
     const old = s.world.cells.filter((t) => t.kind === 'trench').slice(0, 15).map((t, i) => ({ id: `node_${i}`, kind: 'kelp' as const, level: 1, tileId: t.id, amount: 100, max: 100, respawnAt: 0 }));
     expect(nodeTravel(s, old[0])).toBeCloseTo(travelSeconds(s.world, s.world.cells.find((t) => t.id === old[0].tileId)!), -1);
