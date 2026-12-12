@@ -5513,7 +5513,11 @@ html, body { background: var(--navy-0); }
 .city.citypd { overflow: hidden; touch-action: none; cursor: grab; background: #021019; }
 .pd-host { position: absolute; inset: 0; overflow: hidden; isolation: isolate; z-index: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .pd-host.dragging { cursor: grabbing; }
-.pd-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; --z: 1; }
+/* The dome rides one layer moved by `translate3d() scale()` from the camera (the 3D transform promotes it).
+   `will-change: transform` is left off on purpose, as on the Trench Map: with it the browser keeps the whole dome
+   rastered at the sharpness of the deepest zoom, and on zooming back out a phone runs out of graphics memory and
+   drops parts of the floor, the buildings and the HUD for a few frames (seen as blinking). */
+.pd-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; --z: 1; }
 .pd-floor, .pd-mini .pd-floor { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .pd-plot { position: absolute; padding: 0; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; pointer-events: none; outline: none; -webkit-tap-highlight-color: transparent; }
 .pd-art { position: absolute; top: 74%; height: auto; transform: translateY(calc(var(--pad) * -100%)); pointer-events: auto; transition: filter .2s ease; -webkit-user-drag: none; }
