@@ -5721,3 +5721,20 @@ body:has(.map-screen .sea-jump) .quest-pill { visibility: hidden; }
 /* the Scan's target rings, quieter: the lit circle already says what is in range */
 .seamap .sea-obj.inbeam .sea-target { opacity: .4; }
 .seamap .sea-obj.sel .sea-target { opacity: 1; }
+
+/* ---- Batch 1 art (Dec 2026): the art team's Citadel, domes and Covenant structures ---- */
+/* The Citadel painting: its ring's centre sits 66% down, its vortex basin 19% down. The effects follow the basin. */
+.sea-obj.citadel { transform: translate(-50%, -66%); }
+.sea-obj.citadel .sea-target { top: 66%; width: 96%; aspect-ratio: 1.9; }
+.sea-obj.citadel.ph-battle::after { top: 66%; width: 94%; aspect-ratio: 1.9; }
+.sea-obj.citadel .cv-glow { top: 19.5%; width: 20%; }
+.sea-obj.citadel .cv-beam { bottom: 80.5%; width: 7%; height: 13%; }
+.sea-obj.citadel .cv-beam.b2 { width: 2.6%; height: 15%; }
+.sea-obj.citadel.ph-battle .cv-beam { height: 17%; }
+.sea-obj.citadel .cv-swirl { top: 18%; width: 18%; margin: -9% 0 0 -9%; }
+.sea-obj.citadel .cv-arc { bottom: 80.5%; height: 12%; }
+.sea-obj.citadel .cv-spark { top: 19%; }
+/* Structure paintings: in the map, the panels and the zoomed-out pins */
+.ts-thumb img { width: 90%; height: 90%; object-fit: contain; display: block; }
+.ts-mini { display: grid; place-items: center; width: 86%; aspect-ratio: 1; } .ts-mini img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sea-obj.terr > img.ts-art { scale: 1; }

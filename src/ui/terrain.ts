@@ -22,11 +22,11 @@ import { STRAT_Z } from './seamap';
 import { CENTER, R_CORE, R_DEAD, R_MID } from '../core/mapgeo';
 
 /**
- * The seabed as it is drawn now (Dec 2026): one seamless tile of rocky seafloor (public/terrain/seabed.webp, stone
- * slabs, crevices, sediment and pebbles in a neutral blue-grey; made by tools/seabed_tile.py) laid across the map,
- * with a second, larger, turned copy faintly over it and broad sediment patches so no repeat shows; then tinted by
- * depth ring from The Sunken Citadel outward: the Abysmal Core deep indigo with a violet glow, the Mid-Trench deep
- * blue, the Outer Shelf lighter teal, each fading into the next. The painted terrain cells below (lo / t) are no
+ * The seabed as it is drawn now (Dec 2026): three painted, seamless floors from the art team, one per depth
+ * zone (public/terrain/seabed_shelf.webp sandy teal with slabs, seabed_mid.webp blue slabs with cyan-lit cracks,
+ * seabed_core.webp dark basalt with violet cracks), each blending into the next round The Sunken Citadel (see
+ * seafloor()), with a larger, turned copy faintly over each and broad sediment patches so no repeat shows. The
+ * older code-made tile (seabed.webp) only stands in while they load. The painted terrain cells below (lo / t) are no
  * longer drawn; their geometry stays for the tests and tools that read it.
  */
 export const SEABED = { tile: 1024, units: 720 } as const;
@@ -142,23 +142,64 @@ export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: numb
   }
 }
 
-/** Rocky seafloor over the view's world rectangle, then the depth-ring tint (see SEABED). */
+/** Where each zone's floor shows fully, and where it has faded into the next one out (world units from the Citadel). */
+export const FLOOR_BLEND = { core: [800, 1010], mid: [1140, 1340] } as const;
+
+/** One floor tile laid over a world rectangle, with a larger, turned copy faintly over it so the repeat does not show. */
+function floorFill(ctx: CanvasRenderingContext2D, im: HTMLImageElement, x0: number, y0: number, x1: number, y1: number) {
+  const k = SEABED.units / SEABED.tile;
+  const pat = ctx.createPattern(im, 'repeat');
+  if (!pat) return;
+  pat.setTransform(new DOMMatrix().scale(k));
+  ctx.fillStyle = pat; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  const pat2 = ctx.createPattern(im, 'repeat');
+  if (pat2) {
+    pat2.setTransform(new DOMMatrix().translate(311, 157).rotate(90).scale(k * 1.53));
+    ctx.globalAlpha = 0.2; ctx.fillStyle = pat2; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1;
+  }
+}
+let scratch: HTMLCanvasElement | null = null;
+/**
+ * A zone's floor over the one further out: drawn straight on when the view is wholly inside the zone, skipped when
+ * the view is wholly outside it, and otherwise painted on a scratch canvas and cut to a soft circle round the Citadel.
+ */
+function floorZone(ctx: CanvasRenderingContext2D, im: HTMLImageElement, [r0, r1]: readonly [number, number], x0: number, y0: number, x1: number, y1: number) {
+  const near = Math.hypot(Math.max(x0 - CENTER, 0, CENTER - x1), Math.max(y0 - CENTER, 0, CENTER - y1));
+  const far = Math.hypot(Math.max(Math.abs(x0 - CENTER), Math.abs(x1 - CENTER)), Math.max(Math.abs(y0 - CENTER), Math.abs(y1 - CENTER)));
+  if (near >= r1) return;
+  if (far <= r0) { floorFill(ctx, im, x0, y0, x1, y1); return; }
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  scratch ??= document.createElement('canvas');
+  if (scratch.width !== W || scratch.height !== H) { scratch.width = W; scratch.height = H; }
+  const sc = scratch.getContext('2d'); if (!sc) return;
+  sc.setTransform(1, 0, 0, 1, 0, 0); sc.globalCompositeOperation = 'source-over'; sc.clearRect(0, 0, W, H);
+  sc.setTransform(ctx.getTransform());
+  sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'medium';
+  floorFill(sc, im, x0, y0, x1, y1);
+  const g = sc.createRadialGradient(CENTER, CENTER, r0, CENTER, CENTER, r1);
+  g.addColorStop(0, '#000'); g.addColorStop(0.5, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  sc.globalCompositeOperation = 'destination-in'; sc.fillStyle = g; sc.fillRect(x0, y0, x1 - x0, y1 - y0);
+  sc.globalCompositeOperation = 'source-over';
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(scratch, 0, 0); ctx.restore();
+}
+
+/**
+ * The seafloor over the view's world rectangle. Three painted floors, one per depth zone (public/terrain/
+ * seabed_shelf, seabed_mid, seabed_core): the Outer Shelf everywhere, the Mid-Trench over it inside the Outer Shelf's
+ * edge, the Abysmal Core over that round the Citadel, each fading softly into the next (FLOOR_BLEND). Then broad
+ * sediment patches, a light depth tint and the Core's violet glow. Until the floors load, the old single tile stands in.
+ */
 function seafloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
-  const im = pic('seabed');
-  if (im && typeof DOMMatrix === 'function') {
-    const k = SEABED.units / SEABED.tile;
-    const pat = ctx.createPattern(im, 'repeat');
-    if (pat) {
-      pat.setTransform(new DOMMatrix().scale(k));
-      ctx.fillStyle = pat; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-      // a larger, turned copy, faintly, so the tile's repeat does not show
-      const pat2 = ctx.createPattern(im, 'repeat');
-      if (pat2) {
-        pat2.setTransform(new DOMMatrix().translate(311, 157).rotate(90).scale(k * 1.53));
-        ctx.globalAlpha = 0.28; ctx.fillStyle = pat2; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1;
-      }
-    }
-  } else { ctx.fillStyle = '#2e4e66'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  const shelf = pic('seabed_shelf'), mid = pic('seabed_mid'), core = pic('seabed_core');
+  if (typeof DOMMatrix !== 'function') { ctx.fillStyle = '#2e4e66'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  else if (shelf && mid && core) {
+    floorFill(ctx, shelf, x0, y0, x1, y1);
+    floorZone(ctx, mid, FLOOR_BLEND.mid, x0, y0, x1, y1);
+    floorZone(ctx, core, FLOOR_BLEND.core, x0, y0, x1, y1);
+  } else {
+    const im = pic('seabed');
+    if (im) floorFill(ctx, im, x0, y0, x1, y1); else { ctx.fillStyle = '#2e4e66'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  }
   // broad sediment patches, lighter and darker, placed by a hash of their cell so they never repeat
   const C = 520;
   for (let gy = Math.floor(y0 / C) - 1; gy <= Math.floor(y1 / C) + 1; gy++) for (let gx = Math.floor(x0 / C) - 1; gx <= Math.floor(x1 / C) + 1; gx++) {
@@ -166,18 +207,17 @@ function seafloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: num
     const cx = (gx + h) * C, cy = (gy + h2) * C, r = C * (0.45 + 0.5 * h3);
     const dark = h3 < 0.55;
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    g.addColorStop(0, dark ? 'rgba(6,18,32,.32)' : 'rgba(120,160,180,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, dark ? 'rgba(6,18,32,.24)' : 'rgba(120,160,180,.08)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
   }
-  // depth rings, blended into each other: Outer Shelf (teal) → Mid-Trench (deep blue) → Abysmal Core (indigo)
+  // a light depth tint, the floors already carry each zone's colour: darker toward the Citadel
   const R = R_MID * 1.75;
   const ring = ctx.createRadialGradient(CENTER, CENTER, 0, CENTER, CENTER, R);
-  ring.addColorStop(0, 'rgba(26,10,58,.58)');
-  ring.addColorStop(R_DEAD / R, 'rgba(24,12,62,.5)');
-  ring.addColorStop((R_CORE * 0.92) / R, 'rgba(14,22,70,.42)');
-  ring.addColorStop(((R_CORE + R_MID) / 2) / R, 'rgba(4,34,84,.34)');
-  ring.addColorStop((R_MID * 1.08) / R, 'rgba(10,64,96,.2)');
-  ring.addColorStop(1, 'rgba(26,104,124,.14)');
+  ring.addColorStop(0, 'rgba(18,8,48,.34)');
+  ring.addColorStop(R_DEAD / R, 'rgba(16,10,50,.26)');
+  ring.addColorStop((R_CORE * 0.92) / R, 'rgba(8,16,52,.16)');
+  ring.addColorStop((R_MID * 1.08) / R, 'rgba(4,30,60,.06)');
+  ring.addColorStop(1, 'rgba(4,30,60,0)');
   ctx.fillStyle = ring; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   // the Abysmal Core's faint violet glow, from the Citadel's plasma
   const glow = ctx.createRadialGradient(CENTER, CENTER, 0, CENTER, CENTER, R_CORE);

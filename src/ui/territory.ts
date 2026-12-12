@@ -41,38 +41,12 @@ export function accordChip(s: GameState, tag: string | null | undefined): string
   return st === 'own' ? `<i class="acc-chip a-own">[${esc(tag)}] COVENANT</i>` : `<i class="acc-chip a-${st}">[${esc(tag)}] ${ACCORD_SHORT[st]}</i>`;
 }
 
-// ---------------- 3/4 isometric structure art (SVG; painted sprites drop in at map/<kind>.png) ----------------
-export const STRUCTURE_SVG: Record<StructureKind, string> = {
-  bastion: `<svg class="ts-svg k-bastion" viewBox="0 0 160 130" aria-hidden="true">
-    <ellipse class="ts-glow" cx="80" cy="112" rx="74" ry="16"/>
-    <path class="ts-rock" d="M10 108L24 88L52 80H108L136 88L150 108L120 122H40Z"/>
-    <path class="ts-rock2" d="M24 88L52 80H108L136 88L118 96H42Z"/>
-    <path class="ts-wall" d="M34 94V70L80 58L126 70V94L80 106Z"/><path class="ts-wall2" d="M80 58L126 70V94L80 106Z"/>
-    <path class="ts-trim" d="M34 70L80 82L126 70M80 82V106"/>
-    <rect class="ts-win" x="44" y="80" width="6" height="8" rx="2"/><rect class="ts-win" x="58" y="84" width="6" height="8" rx="2"/><rect class="ts-win" x="96" y="84" width="6" height="8" rx="2"/><rect class="ts-win" x="110" y="80" width="6" height="8" rx="2"/>
-    <path class="ts-dome" d="M52 70C52 42 108 42 108 70Z"/><path class="ts-domehi" d="M60 64C62 50 76 46 86 48"/>
-    <path class="ts-spire" d="M38 72L42 30L46 72Z"/><path class="ts-spire" d="M114 72L118 30L122 72Z"/>
-    <circle class="ts-beacon" cx="42" cy="28" r="3.2"/><circle class="ts-beacon" cx="118" cy="28" r="3.2"/>
-    <path class="ts-mast" d="M80 46V16"/><path class="ts-dish" d="M68 22Q80 12 92 22"/><circle class="ts-beacon b2" cx="80" cy="14" r="3.6"/>
-    <path class="ts-gate" d="M72 106V92Q80 86 88 92V106Z"/></svg>`,
-  pylon: `<svg class="ts-svg k-pylon" viewBox="0 0 80 130" aria-hidden="true">
-    <ellipse class="ts-glow" cx="40" cy="118" rx="34" ry="9"/>
-    <path class="ts-rock" d="M10 116L18 104L32 100H50L62 104L70 116L56 124H24Z"/>
-    <path class="ts-wall" d="M30 106L36 22H44L50 106Z"/><path class="ts-wall2" d="M40 22H44L50 106H40Z"/>
-    <path class="ts-trim" d="M32 84H48M33 62H47M35 42H45"/>
-    <ellipse class="ts-ring r1" cx="40" cy="62" rx="18" ry="5"/><ellipse class="ts-ring r2" cx="40" cy="42" rx="14" ry="4"/>
-    <path class="ts-spire" d="M36 22L40 6L44 22Z"/><circle class="ts-beacon b2" cx="40" cy="8" r="3.4"/></svg>`,
-  lure: `<svg class="ts-svg k-lure" viewBox="0 0 120 130" aria-hidden="true">
-    <ellipse class="ts-glow" cx="60" cy="116" rx="54" ry="12"/>
-    <path class="ts-rock" d="M8 114L20 98L44 92H76L100 98L112 114L88 124H32Z"/>
-    <path class="ts-vent" d="M26 104l4-10h6l3 10M84 104l4-10h6l3 10"/><path class="ts-heat" d="M33 92c-4-6 4-8 0-14M91 92c-4-6 4-8 0-14"/>
-    <path class="ts-wall" d="M44 104L52 52H68L76 104Z"/><path class="ts-wall2" d="M60 52H68L76 104H60Z"/>
-    <path class="ts-trim" d="M47 86H73M49 70H71"/>
-    <path class="ts-stalk" d="M60 52C60 30 74 20 90 22"/>
-    <circle class="ts-bulb" cx="92" cy="24" r="9"/><circle class="ts-bulbcore" cx="92" cy="24" r="4"/></svg>`,
-};
+// ---------------- Structure art: the art team's paintings (public/sprites/map/bastion, pylon, lure) ----------------
+const structImg = (k: StructureKind) => `<img class="ts-svg ts-art k-${k}" src="${sprite(`map/${k}.webp`)}" alt="" draggable="false">`;
+export const STRUCTURE_SVG: Record<StructureKind, string> = { bastion: structImg('bastion'), pylon: structImg('pylon'), lure: structImg('lure') };
 export const structureArt = (kind: StructureKind) => STRUCTURE_SVG[kind];
-const STRUCT_W: Record<StructureKind, number> = { bastion: 190, pylon: 64, lure: 116 };
+/** On-map widths, world units: the paintings stand taller than the old drawings, so they are narrower for the same footprint. */
+const STRUCT_W: Record<StructureKind, number> = { bastion: 128, pylon: 52, lure: 104 };
 
 // ---------------- Map layer ----------------
 /** The lit grid: each Bastion / Pylon circle with its glowing perimeter (only the outer edge of the union shows), and acoustic tethers. */

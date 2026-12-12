@@ -1572,7 +1572,7 @@ function citadelObj(s: GameState, t: Tile, o: SeaMapOpts, at: string, info: stri
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(art.key)}" alt="" draggable="false">
       <span class="cit-fx" aria-hidden="true"><i class="cv-glow"></i><i class="cv-beam"></i><i class="cv-beam b2"></i><i class="cv-swirl s1"><b></b></i><i class="cv-swirl s2"><b></b></i><i class="cv-swirl s3"><b></b></i>${arcs}${sparks}</span>
       ${pin(sprite(art.key), CENTER, CENTER, '')}</button>
-    <div class="cit-plate" style="left:${CENTER}px;--cy:${CENTER}px;--drop:${Math.round(art.w * (803 / 960) * 0.31)}px" aria-hidden="true"><strong>${CITADEL_NAME}</strong>${ruler}${status}</div>`;
+    <div class="cit-plate" style="left:${CENTER}px;--cy:${CENTER}px;--drop:${Math.round(art.w * (1203 / 1100) * 0.34)}px" aria-hidden="true"><strong>${CITADEL_NAME}</strong>${ruler}${status}</div>`;
 }
 
 export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
