@@ -19,7 +19,17 @@
  * at every zoom.
  */
 import { STRAT_Z } from './seamap';
+import { CENTER, R_CORE, R_DEAD, R_MID } from '../core/mapgeo';
 
+/**
+ * The seabed as it is drawn now (Dec 2026): one seamless tile of rocky seafloor (public/terrain/seabed.webp, stone
+ * slabs, crevices, sediment and pebbles in a neutral blue-grey; made by tools/seabed_tile.py) laid across the map,
+ * with a second, larger, turned copy faintly over it and broad sediment patches so no repeat shows; then tinted by
+ * depth ring from The Sunken Citadel outward: the Abysmal Core deep indigo with a violet glow, the Mid-Trench deep
+ * blue, the Outer Shelf lighter teal, each fading into the next. The painted terrain cells below (lo / t) are no
+ * longer drawn; their geometry stays for the tests and tools that read it.
+ */
+export const SEABED = { tile: 1024, units: 720 } as const;
 
 /** Geometry written by tools/trench-terrain.py (public/terrain/terrain.json holds the same numbers; a test compares them). */
 export const TERRAIN = {
@@ -113,18 +123,9 @@ export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: numb
   ctx.fillStyle = TERRAIN.deep; ctx.fillRect(0, 0, W, H);
   ctx.setTransform(k * cam.z, 0, 0, k * cam.z, k * cam.x, k * cam.y);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
-  const u = TERRAIN.unitsPerPixel, X0 = TERRAIN.x0, Y0 = TERRAIN.y0;
-  for (let j = 0; j < TERRAIN.loCount; j++) for (let i = 0; i < TERRAIN.loCount; i++) {
-    const im = pic(`lo${i}_${j}`), w = TERRAIN.loTile * 2 * u;
-    if (im) ctx.drawImage(im, X0 + i * TERRAIN.loStride * 2 * u, Y0 + j * TERRAIN.loStride * 2 * u, w, w);
-  }
-  const need = cellsInView(cam, vw, vh);
-  for (const key of need) {
-    const im = pic(key), i = Number(key.slice(1, key.indexOf('_'))), j = Number(key.slice(key.indexOf('_') + 1)), w = TERRAIN.tile * u;
-    if (im) ctx.drawImage(im, X0 + i * TERRAIN.stride * u, Y0 + j * TERRAIN.stride * u, w, w);
-  }
-  const rim = pic('rim');
-  if (rim) ctx.drawImage(rim, -RIM.reach, -RIM.reach, RIM.grid + 2 * RIM.reach, RIM.grid + 2 * RIM.reach);
+  // The part of the world in view (world units), a little grown.
+  const vx0 = -cam.x / cam.z - 40, vy0 = -cam.y / cam.z - 40, vx1 = (vw - cam.x) / cam.z + 40, vy1 = (vh - cam.y) / cam.z + 40;
+  seafloor(ctx, vx0, vy0, vx1, vy1);
   if (overlay) { const im = pic(overlay.name, overlay.src); if (im) ctx.drawImage(im, overlay.x, overlay.y, overlay.w, overlay.h); }
   // Past the charted grid the water goes dark, edged by a thin cyan line.
   const far = 6000;
@@ -140,6 +141,50 @@ export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: numb
     for (const n of cells) if (!keep.has(n)) { const im = pics.get(n)!; im.onload = null; im.src = ''; pics.delete(n); }
   }
 }
+
+/** Rocky seafloor over the view's world rectangle, then the depth-ring tint (see SEABED). */
+function seafloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  const im = pic('seabed');
+  if (im && typeof DOMMatrix === 'function') {
+    const k = SEABED.units / SEABED.tile;
+    const pat = ctx.createPattern(im, 'repeat');
+    if (pat) {
+      pat.setTransform(new DOMMatrix().scale(k));
+      ctx.fillStyle = pat; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      // a larger, turned copy, faintly, so the tile's repeat does not show
+      const pat2 = ctx.createPattern(im, 'repeat');
+      if (pat2) {
+        pat2.setTransform(new DOMMatrix().translate(311, 157).rotate(90).scale(k * 1.53));
+        ctx.globalAlpha = 0.28; ctx.fillStyle = pat2; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1;
+      }
+    }
+  } else { ctx.fillStyle = '#2e4e66'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  // broad sediment patches, lighter and darker, placed by a hash of their cell so they never repeat
+  const C = 520;
+  for (let gy = Math.floor(y0 / C) - 1; gy <= Math.floor(y1 / C) + 1; gy++) for (let gx = Math.floor(x0 / C) - 1; gx <= Math.floor(x1 / C) + 1; gx++) {
+    const h = hash2(gx, gy), h2 = hash2(gx + 71, gy - 13), h3 = hash2(gx - 5, gy + 29);
+    const cx = (gx + h) * C, cy = (gy + h2) * C, r = C * (0.45 + 0.5 * h3);
+    const dark = h3 < 0.55;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, dark ? 'rgba(6,18,32,.32)' : 'rgba(120,160,180,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+  }
+  // depth rings, blended into each other: Outer Shelf (teal) → Mid-Trench (deep blue) → Abysmal Core (indigo)
+  const R = R_MID * 1.75;
+  const ring = ctx.createRadialGradient(CENTER, CENTER, 0, CENTER, CENTER, R);
+  ring.addColorStop(0, 'rgba(26,10,58,.58)');
+  ring.addColorStop(R_DEAD / R, 'rgba(24,12,62,.5)');
+  ring.addColorStop((R_CORE * 0.92) / R, 'rgba(14,22,70,.42)');
+  ring.addColorStop(((R_CORE + R_MID) / 2) / R, 'rgba(4,34,84,.34)');
+  ring.addColorStop((R_MID * 1.08) / R, 'rgba(10,64,96,.2)');
+  ring.addColorStop(1, 'rgba(26,104,124,.14)');
+  ctx.fillStyle = ring; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  // the Abysmal Core's faint violet glow, from the Citadel's plasma
+  const glow = ctx.createRadialGradient(CENTER, CENTER, 0, CENTER, CENTER, R_CORE);
+  glow.addColorStop(0, 'rgba(168,85,247,.16)'); glow.addColorStop(0.6, 'rgba(99,102,241,.06)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow; ctx.fillRect(CENTER - R_CORE, CENTER - R_CORE, 2 * R_CORE, 2 * R_CORE);
+}
+const hash2 = (x: number, y: number) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /** A soft elliptical patch, like CSS `radial-gradient(rx ry at cx cy, colour, transparent 70%)` on a w × h box at (x, y). */
 function patch(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cx: number, cy: number, rx: number, ry: number, colour: string, edge = 0.7) {
@@ -160,6 +205,6 @@ function drawHaze(ctx: CanvasRenderingContext2D, W: number, H: number) {
   const low = ctx.createLinearGradient(0, 0, 0, H); low.addColorStop(0.72, 'rgba(5,23,48,0)'); low.addColorStop(1, 'rgba(5,23,48,.22)');
   ctx.fillStyle = low; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.translate(0.5 * W, 0.45 * H); ctx.scale(0.9 * W, 0.8 * H);
-  const v = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); v.addColorStop(0.66, 'rgba(4,18,38,0)'); v.addColorStop(1, 'rgba(4,18,38,.4)');
+  const v = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); v.addColorStop(0.55, 'rgba(2,10,24,0)'); v.addColorStop(1, 'rgba(2,10,24,.62)');
   ctx.fillStyle = v; ctx.fillRect(-2, -2, 4, 4); ctx.restore();
 }

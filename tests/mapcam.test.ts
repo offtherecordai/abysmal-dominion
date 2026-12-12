@@ -61,7 +61,7 @@ describe('Trench Map camera: one layer, no seams', () => {
     const map = seaMapHtml(newGame(3), opts);
     expect(map).toContain('class="sea-hint'); expect(map).toContain('data-sea="hint"');
     expect(map).toContain('Targets lurk unseen in the murk.');
-    expect(map).toContain(MAP_HINT.zoom); expect(MAP_HINT.zoom).toBe('Pinch to zoom, or use － / ＋.');
+    expect(map).toContain(MAP_HINT.zoom); expect(MAP_HINT.zoom).toBe('Pinch to zoom; the globe shows the whole trench.');
     expect(map).not.toContain('zoom out to the world map');
   });
 });

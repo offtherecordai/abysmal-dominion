@@ -17,9 +17,9 @@ describe('Dominion top HUD', () => {
     expect(rail).not.toContain('dd-chip');
   });
 
-  it('keeps the drydock chip on the Trench Map', () => {
+  it('shows no second Repair box on the Trench Map either (its right rail has the Repair button)', () => {
     const s = newGame(T0, 7); advance(s, s.now);
     s.wounded.ironclad = 30;
-    expect(alertRail(s, { tab: 'map', dev: false, timeScale: 1 } as unknown as UiState)).toContain('dd-chip');
+    expect(alertRail(s, { tab: 'map', dev: false, timeScale: 1 } as unknown as UiState)).not.toContain('dd-chip');
   });
 });
