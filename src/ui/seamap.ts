@@ -140,14 +140,14 @@ function offMapPos(w: WorldState, id: string, from: { x: number; y: number }) {
 }
 
 const ART: Partial<Record<Tile['kind'], { key: string; w: number }>> = {
-  vent: { key: 'map_vent', w: 96 },
+  vent: { key: 'map_vent', w: 124 },
   ruin: { key: 'map_ruin', w: 128 },
   citadel: { key: 'map/citadel.webp', w: 560 },
   home: { key: 'map_dome_home', w: 160 },
   rival: { key: 'map_dome_rival', w: 160 },
 };
 /** Native facing of each sub picture (1 = nose points right). */
-const SUBS = { breach: { key: 'map_sub_breach', face: 1 }, recon: { key: 'map_sub_recon', face: 1 }, salvage: { key: 'map_sub_salvage', face: -1 } };
+const SUBS = { breach: { key: 'map_sub_breach', face: 1 }, recon: { key: 'map_sub_recon', face: 1 }, salvage: { key: 'map_sub_salvage', face: 1 } };
 
 // ---------------- Searchlight pulse geometry ----------------
 /** World units a SCAN lights round the centre of the view. */
