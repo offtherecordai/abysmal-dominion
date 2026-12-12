@@ -1526,7 +1526,7 @@ function placeDeadZone(size: number) {
 // ---------------- HTML ----------------
 export interface SeaMapOpts { selectedTile: string | null; homeColor: string; ownerColor: (owner: string) => string | undefined; ownerTag: (owner: string) => string; intelAlerts?: number; /** Relocation preview mode (Exact Teleport). */ relocating?: boolean;
   /** An officer is placing a Covenant structure: the footprint follows its rules, and shows a ghost of it. */ place?: 'bastion' | 'pylon' | 'lure' | null;
-  /** An Abyssal Pressure Storm is overhead: darker current sweeps and sonar static over the map (under the controls). */ storm?: boolean;
+  /** An Abyssal Pressure Storm is overhead: a darker tint and sonar static over the map (under the controls). */ storm?: boolean;
   /** Selection-only render: the world layer comes back holding just the selection (the picked target's stub and the spot marker), for a caller that keeps the mounted world and only needs what is round it. */ soft?: boolean }
 /** Relocation preview mode: taps on anything on the map place the dome footprint there. */
 let placing = false;
@@ -1726,7 +1726,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   return `<div class="seamap${o.storm ? ' storm' : ''}${beam.on ? ' beam-on' : ''}${detailZ() < STRAT_Z ? ' strategic' : ''}${detail.z && detail.z !== cam.z ? ' zooming' : ''}" data-act="seafloor">
     ${seabedHtml()}<div class="sea-world" data-size="${size}" style="width:${size}px;height:${size}px;transform:${camTransform(cam.x, cam.y, cam.z)};--iz:${(1 / detailZ()).toFixed(3)}">${o.soft ? `${selPin}${o.selectedTile && !spot ? `<button class="sea-obj sel" data-v="${esc(o.selectedTile)}"></button>` : ''}` : worldHtml()}
     </div>
-    ${o.storm ? '<div class="sea-storm" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>' : ''}
+    ${o.storm ? '<div class="sea-storm" aria-hidden="true"><i class="s3"></i></div>' : ''}
     <canvas class="sea-snow" aria-hidden="true"></canvas>
     ${popMarch ? subPopHtml(s, popMarch, s.now) : ''}
     ${hintHtml()}

@@ -3623,11 +3623,8 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 .tag.surge { background: #7c3aed; color: #f5f3ff; border-color: #c084fc; } .surge-note { color: #c4b5fd; margin: 6px 0 0; }
 /* Trench Map: turbulence sits under the controls (HUD z-index 10) so every button stays crisp. */
 .sea-storm { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; background: radial-gradient(ellipse 120% 90% at 50% 40%, #1a0f4a26, #05041acc 100%); }
-.sea-storm i { position: absolute; inset: -30%; }
-.sea-storm .s1 { background: repeating-linear-gradient(112deg, #0000 0 90px, #02061fb3 130px 190px, #0000 240px 330px); animation: stormSweep 14s linear infinite; }
-.sea-storm .s2 { background: repeating-linear-gradient(68deg, #0000 0 140px, #4c1d9533 180px 230px, #0000 280px 420px); animation: stormSweep 22s linear infinite reverse; }
+.sea-storm i { position: absolute; inset: 0; }
 .sea-storm .s3 { inset: 0; opacity: .1; background-image: repeating-linear-gradient(0deg, #a5f3fc 0 1px, #0000 1px 3px); animation: stormStatic .28s steps(3) infinite; }
-@keyframes stormSweep { from { transform: translate3d(-12%, -6%, 0); } to { transform: translate3d(12%, 6%, 0); } }
 @keyframes stormStatic { 0% { transform: translateY(0); } 100% { transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .sea-storm i, .ab-chip.storm.ph-active { animation: none; } }
 .storm-gauge { position: absolute; z-index: 20; left: 50%; top: 104px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; border: 1.5px solid #c084fc; background: #1a0f42ee; color: #f1edff; font: inherit; cursor: pointer; box-shadow: 0 0 12px #a855f755; white-space: nowrap; }

@@ -84,7 +84,8 @@ export function alertRail(s: GameState, ui: UiState): string {
     // Heat trouble points at the Magma Core; a hull that is merely damaged (after a breach) opens the repair screen.
     out.push(`<button class="al-chip ${integ < 40 ? 'danger' : 'warn'}" ${th.balance < 0 ? 'data-act="selplotgo" data-v="p_magmacore"' : 'data-act="breach"'} title="Heat ${th.heat} vs. cold/pressure demand ${th.demand} · Dome integrity ${integ}% · burning ${fmtNum(th.gasBurn)} GAS/h"><span class="al-ico" aria-hidden="true">❄</span><b>${th.balance < 0 ? `${th.heat}/${th.demand}` : `${integ}%`}</b><small>${th.balance < 0 ? 'Heat' : 'Hull'}</small></button>`);
   }
-  const dd = drydockStatus(s);
+  // The Dominion has its own Repair button (top left, with the count of damaged units), so the chip would be a second one.
+  const dd = ui.tab === 'base' ? null : drydockStatus(s);
   if (dd) out.push(`<button class="al-chip dd-chip" data-act="drydock" title="Drydock & Hull-Repair Bay: ${esc(dd.title)}"><span class="al-ico" aria-hidden="true"><img class="chip-ico" src="${uiSprite('icon_drydock')}" alt="" draggable="false"></span>${dd.until ? `<b data-until="${dd.until}">${fmtTime((dd.until - s.now) / 1000)}</b>` : `<b>${dd.count}</b>`}<small>Repair</small></button>`);
   // On the Trench Map the storm has its own gauge under the coordinates, clear of the map buttons.
   if (s.tutorial.done && ui.tab === 'base') out.push(stormRailChip(s));

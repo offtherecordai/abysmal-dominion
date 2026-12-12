@@ -108,6 +108,14 @@ export const buildingPicture = (b: BuildingId, level = 1): string | null => PAIN
 
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
 
+/**
+ * Lock badges that would touch a neighbour's picture, moved within their own pad: [left, top] of the badge in the plot
+ * box (the default is the pad's front edge, 50% / 84%). The Mirror Array's pad sits next to the Mess Hall, whose roof
+ * reaches over the right of that front edge; its badge sits at the same depth as the other back-row lock (Tier 3,
+ * on the Temple pad) but toward the plaza, inside its own pad.
+ */
+const LOCK_PLATE: Record<string, [number, number]> = { p_mirror: [0.33, 0.84] };
+
 /** Markup of one plot: its picture (or empty/locked pad) and its nameplate. `mini` drops the plates (the tier preview). */
 function plotHtml(s: GameState, o: View3DOpts, plotId: string, mini: boolean): { y: number; html: string } | null {
   const slot = SLOTS[plotId], pl = PLOTS.find((p) => p.id === plotId);
@@ -133,7 +141,10 @@ function plotHtml(s: GameState, o: View3DOpts, plotId: string, mini: boolean): {
   } else body = `<span class="pd-pad${locked ? ' locked' : ''}" aria-hidden="true"></span>`;
   let plate = '';
   if (!mini) {
-    if (locked) plate = `<span class="dnp lock"><i>🔒</i><b>T${pl.tier}</b></span>`;
+    if (locked) {
+      const at = LOCK_PLATE[plotId];
+      plate = `<span class="dnp lock"${at ? ` style="left:${at[0] * 100}%;top:${at[1] * 100}%"` : ''}><i>🔒</i><b>T${pl.tier}</b></span>`;
+    }
     else if (b) plate = `<span class="dnp${busy ? ' busy' : up ? ' up' : level ? '' : ' build'}">${roleIcon(b, 'dnp-ic')}<b>${esc(BUILDINGS[b].short)}</b><em>${level ? `Lv ${level}` : 'Build'}</em>${busy ? '<u aria-label="upgrading">⏱</u>' : up ? '<u aria-label="can upgrade">▲</u>' : ''}</span>`;
     else plate = `<span class="dnp open">${roleIcon('open', 'dnp-ic')}<b>Build</b></span>`;
   }
