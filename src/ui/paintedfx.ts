@@ -1,23 +1,25 @@
 import SPOTS from './paintedfx-spots.json';
-import { sprite } from './html';
 
 /**
  * Effects over the painted Dominion: the art comes alive without being changed.
  *
- *   windows   warm windows and doors breathe, and now and then one flickers
+ *   windows   warm windows and doors breathe
  *   lava      hot openings throb and throw embers
  *   lights    cyan strips, screens and glass catch twinkling glints
  *   crystal   the Magma Core's crystal crackles with plasma arcs, sparks orbit it, its glow pulses
  *   stacks    chimneys and pipes breathe steam or smoke
  *   lamps     the deck's lamps glow and twinkle
- *   water     bubbles rise from the deck and specks of marine snow drift through the dome;
- *             light ripples (caustics) slide over everything and a sheen sweeps the glass
+ *   water     bubbles rise from the deck and specks of marine snow drift through the dome; a sheen sweeps the glass
  *
  * Where each effect belongs comes from the pictures themselves (paintedfx-spots.json, made by the tooling script
  * fxspots.py from the keyed paintings): positions are fractions of a picture, so they follow it to whichever pad and
- * size it is drawn at. Everything draws on one canvas over the buildings (under the nameplates); it takes no taps and
- * reads nothing from the game. The loop runs only while the view is on screen, at up to 30 frames a second; with
- * reduced motion the windows and lamps glow steadily and nothing moves.
+ * size it is drawn at. It takes no taps and reads nothing from the game.
+ *
+ * Phones set the budget. The window, light and lamp glows (over a thousand of them) are drawn once, into two still
+ * canvases that the browser fades in and out on the graphics chip, so they cost nothing per frame. Only what moves
+ * (smoke, embers, glints, bubbles, plasma, sparks) is drawn each frame, on a third canvas, with at most MAXP particles,
+ * at up to 24 frames a second, and not while a finger is dragging or pinching the view. Nothing runs while the view is
+ * off screen; with reduced motion the glows hold still and nothing moves.
  */
 
 type Kind = 'window' | 'lava' | 'light' | 'crystal' | 'stack' | 'lamp';
@@ -27,12 +29,15 @@ const DATA = SPOTS as unknown as Record<string, { w: number; h: number; e: Spot[
 /** A building's picture as the painted view draws it: which picture, its pad's middle on the floor, its width and pad. */
 export interface FxPlot { key: string; x: number; y: number; w: number; pad: number }
 
-interface Emitter { kind: Kind; x: number; y: number; r: number; ph: number; acc: number; flick: number; steam: boolean }
+interface Emitter { kind: Kind; x: number; y: number; r: number; ph: number; acc: number; steam: boolean }
 interface P { k: 0 | 1 | 2 | 3 | 4 | 5 | 6; x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; seed: number }
 // particle kinds: 0 ember, 1 glint, 2 puff, 3 bubble, 4 snow, 5 mote, 6 tank bubble (inside glowing glass)
 
 const FLOOR = { w: 1199, h: 1312 };
-const MAXP = 900;
+const MAXP = 360;
+const FPS = 24;
+/** Resolution of the effects canvases, as a fraction of the floor painting. */
+const MOVE_RES = 0.6, GLOW_RES = 0.5;
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -81,10 +86,13 @@ function sheenBand(): HTMLCanvasElement {
 }
 
 export class PaintedFX {
+  /** The effects layer: two still glow canvases (faded by CSS) and the canvas of moving things. */
+  readonly el: HTMLDivElement;
   readonly canvas: HTMLCanvasElement;
-  /** Light ripples on the floor (a tiled picture drawn into the same canvas, so the phone keeps only one effects layer). */
-  private caus: CanvasPattern | null = null;
+  private glowA: HTMLCanvasElement;
+  private glowB: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
+  private lights: Emitter[] = [];
   private scale = 1;
   private em: Emitter[] = [];
   private crystal: Emitter | null = null;
@@ -96,18 +104,14 @@ export class PaintedFX {
   private S: Record<string, HTMLCanvasElement>;
 
   constructor() {
-    this.canvas = document.createElement('canvas');
-    this.canvas.className = 'pd-fx'; this.canvas.setAttribute('aria-hidden', 'true');
-    // One floor-sized canvas at 1x: big see-through layers scaled up by the zoom ran phones out of graphics memory,
-    // and the browser then dropped parts of the floor and the top bar for a frame (seen as blinking).
-    this.scale = 1;
-    this.canvas.width = Math.round(FLOOR.w * this.scale); this.canvas.height = Math.round(FLOOR.h * this.scale);
+    this.el = document.createElement('div'); this.el.className = 'pd-fx'; this.el.setAttribute('aria-hidden', 'true');
+    // Canvases below floor resolution: everything on them is soft light, and a phone redraws and uploads the moving one
+    // every frame (at full size that alone held a phone to a few frames a second).
+    const layer = (cls: string, k: number) => { const c = document.createElement('canvas'); c.className = cls; c.width = Math.round(FLOOR.w * k); c.height = Math.round(FLOOR.h * k); this.el.append(c); return c; };
+    this.glowA = layer('pd-fx-glow a', GLOW_RES); this.glowB = layer('pd-fx-glow b', GLOW_RES);
+    this.scale = MOVE_RES;
+    this.canvas = layer('pd-fx-move', MOVE_RES);
     this.g = this.canvas.getContext('2d')!;
-    if (typeof Image === 'function') {
-      const im = new Image();
-      im.onload = () => { try { this.caus = this.g.createPattern(im, 'repeat'); } catch { this.caus = null; } this.draw(); };
-      im.src = sprite('dome/painted/caustics.webp');
-    }
     this.S = {
       warm: glow(64, [[0, 'rgba(255,214,120,.95)'], [0.25, 'rgba(255,170,60,.55)'], [1, 'rgba(255,120,20,0)']]),
       hot: glow(64, [[0, 'rgba(255,230,160,1)'], [0.2, 'rgba(255,120,40,.7)'], [1, 'rgba(255,60,10,0)']]),
@@ -134,13 +138,15 @@ export class PaintedFX {
       // heavy industry puffs dark smoke; everything else breathes white steam
       const smoky = /^(smeltery|quarry|ventrig|exchanger|barracks|goliathbay)/.test(p.key);
       for (const [kind, u, v, r] of d.e) {
-        const e: Emitter = { kind, x: p.x - p.w / 2 + u * p.w, y: p.y - p.pad * H + v * H, r: r * p.w, ph: Math.random() * 6.28, acc: Math.random(), flick: 0, steam: !smoky };
+        const e: Emitter = { kind, x: p.x - p.w / 2 + u * p.w, y: p.y - p.pad * H + v * H, r: r * p.w, ph: Math.random() * 6.28, acc: Math.random(), steam: !smoky };
         if (kind === 'crystal' && p.key.startsWith('magmacore')) this.crystal = e;
         this.em.push(e);
       }
     }
-    for (const [, x, y, r] of DATA._floor?.e ?? []) this.em.push({ kind: 'lamp', x, y, r, ph: Math.random() * 6.28, acc: 0, flick: 0, steam: false });
-    if (!this.ps.some((p) => p.k === 4)) for (let i = 0; i < 70; i++) this.ps.push(this.snow(true));
+    for (const [, x, y, r] of DATA._floor?.e ?? []) this.em.push({ kind: 'lamp', x, y, r, ph: Math.random() * 6.28, acc: 0, steam: false });
+    this.lights = this.em.filter((e) => e.kind === 'light');
+    if (!this.ps.some((p) => p.k === 4)) for (let i = 0; i < 40; i++) this.ps.push(this.snow(true));
+    this.paintGlows();
     this.draw();
   }
 
@@ -153,7 +159,11 @@ export class PaintedFX {
       this.raf = 0;
       if (document.hidden || !this.host?.isConnected) return;
       const dt = Math.min(0.1, (now - this.last) / 1000);
-      if (dt >= 1 / 31) { this.last = now; this.step(dt); this.draw(); }
+      if (dt >= 1 / (FPS + 1)) {
+        this.last = now;
+        // a finger on the view: hold the effects still so the phone can spend everything on moving the dome
+        if (!this.host.classList.contains('dragging')) { this.step(dt); this.draw(); }
+      }
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
@@ -168,13 +178,10 @@ export class PaintedFX {
     this.t += dt;
     for (const e of this.em) {
       e.acc += dt;
-      if (e.flick > 0) e.flick -= dt;
-      else if (e.kind === 'window' && Math.random() < dt * 0.04) e.flick = rnd(0.06, 0.22);
-      if (e.kind === 'lava' && e.acc > 0.35) { e.acc = rnd(0, 0.15); this.add({ k: 0, x: e.x + rnd(-e.r, e.r) * 0.6, y: e.y + rnd(-e.r, e.r) * 0.3, vx: rnd(-6, 6), vy: rnd(-34, -18), age: 0, life: rnd(1.1, 1.9), size: rnd(2, 3.6), seed: Math.random() * 6.28 }); }
-      if (e.kind === 'light' && e.acc > 1.0) { e.acc = rnd(0, 0.8); this.add({ k: 1, x: e.x + rnd(-e.r, e.r) * 0.7, y: e.y + rnd(-e.r, e.r) * 0.7, vx: 0, vy: 0, age: 0, life: rnd(0.45, 0.85), size: rnd(9, 17), seed: 0 }); }
+      if (e.kind === 'lava' && e.acc > 1.1) { e.acc = rnd(0, 0.4); this.add({ k: 0, x: e.x + rnd(-e.r, e.r) * 0.6, y: e.y + rnd(-e.r, e.r) * 0.3, vx: rnd(-6, 6), vy: rnd(-34, -18), age: 0, life: rnd(1.1, 1.9), size: rnd(2, 3.6), seed: Math.random() * 6.28 }); }
       // a big glowing light is a tank or window of glass: small bubbles stream up inside it
-      if (e.kind === 'light' && e.r > 7 && Math.random() < dt * 1.1) this.add({ k: 6, x: e.x + rnd(-e.r, e.r) * 0.5, y: e.y + e.r * 0.6, vx: 0, vy: rnd(-16, -9), age: 0, life: e.r * 1.1 / 12, size: rnd(1.6, 2.6), seed: Math.random() * 6.28 });
-      if (e.kind === 'stack' && e.acc > 0.42) { e.acc = rnd(0, 0.2); this.add({ k: 2, x: e.x + rnd(-2, 2), y: e.y, vx: rnd(4, 11), vy: rnd(-28, -18), age: 0, life: rnd(3, 4.2), size: Math.max(9, e.r * 1.4), seed: e.steam ? 1 : 0 }); }
+      if (e.kind === 'light' && e.r > 7 && Math.random() < dt * 0.3) this.add({ k: 6, x: e.x + rnd(-e.r, e.r) * 0.5, y: e.y + e.r * 0.6, vx: 0, vy: rnd(-16, -9), age: 0, life: e.r * 1.1 / 12, size: rnd(1.6, 2.6), seed: Math.random() * 6.28 });
+      if (e.kind === 'stack' && e.acc > 0.75) { e.acc = rnd(0, 0.25); this.add({ k: 2, x: e.x + rnd(-2, 2), y: e.y, vx: rnd(4, 11), vy: rnd(-28, -18), age: 0, life: rnd(2.6, 3.4), size: Math.max(9, e.r * 1.4), seed: e.steam ? 1 : 0 }); }
       if (e.kind === 'crystal' && e !== this.crystal && e.acc > 0.5) { e.acc = 0; if (Math.random() < 0.35) this.arc(e); }
       if (e.kind === 'crystal' && e === this.crystal && e.acc > 0.12) {
         e.acc = 0;
@@ -182,6 +189,11 @@ export class PaintedFX {
         this.add({ k: 5, x: e.x + rnd(-e.r, e.r) * 0.6, y: e.y + rnd(-e.r * 0.3, e.r * 0.6), vx: rnd(-5, 5), vy: rnd(-30, -14), age: 0, life: rnd(1.2, 2.2), size: rnd(2, 3.4), seed: Math.random() * 6.28 });
         if (Math.random() < 0.85) this.arc(e);
       }
+    }
+    // glints: a few a second, each on a light picked at random
+    for (let n = Math.floor(rnd(0, 1) + dt * 9); n > 0 && this.lights.length; n--) {
+      const e = this.lights[Math.floor(Math.random() * this.lights.length)];
+      this.add({ k: 1, x: e.x + rnd(-e.r, e.r) * 0.7, y: e.y + rnd(-e.r, e.r) * 0.7, vx: 0, vy: 0, age: 0, life: rnd(0.45, 0.85), size: rnd(10, 18), seed: 0 });
     }
     // bubbles rising from the deck
     if (Math.random() < dt * 2.4) {
@@ -216,16 +228,29 @@ export class PaintedFX {
     this.arcs.push({ pts, age: 0, life: rnd(0.12, 0.26), w: rnd(1.8, 3.2) });
   }
 
+  /** The still glows, drawn once per layout: warm windows and lamps on one canvas, cool lights, lava and the
+   *  smaller crystals on the other. CSS fades the two canvases at different paces, so the dome breathes. */
+  private paintGlows() {
+    const S = this.S;
+    for (const [c, warm] of [[this.glowA, true], [this.glowB, false]] as const) {
+      const g = c.getContext('2d'); if (!g) continue;
+      g.setTransform(GLOW_RES, 0, 0, GLOW_RES, 0, 0); g.clearRect(0, 0, FLOOR.w, FLOOR.h); g.globalCompositeOperation = 'lighter';
+      const stamp = (im: HTMLCanvasElement, x: number, y: number, size: number, a: number) => { g.globalAlpha = a; g.drawImage(im, x - size / 2, y - size / 2, size, size); };
+      for (const e of this.em) {
+        if (warm && e.kind === 'window') stamp(S.warm, e.x, e.y, e.r * 3, 0.34);
+        else if (warm && e.kind === 'lamp') stamp(S.warm, e.x, e.y, e.r * 3.2, 0.36);
+        else if (!warm && e.kind === 'light') stamp(S.cyan, e.x, e.y, e.r * 2.4, 0.24);
+        else if (!warm && e.kind === 'lava') stamp(S.hot, e.x, e.y, e.r * 3, 0.4);
+        else if (!warm && e.kind === 'crystal' && e !== this.crystal) stamp(S.cyan, e.x, e.y, e.r * 3, 0.36);
+      }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+  }
+
   private draw() {
     const g = this.g, S = this.S, t = this.t, still = reduced();
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     g.clearRect(0, 0, FLOOR.w, FLOOR.h);
-    if (this.caus) {
-      // light ripples drifting across the floor and the buildings
-      const d = still ? 0 : (t * 14) % 512;
-      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.15; g.fillStyle = this.caus;
-      g.save(); g.translate(d, d * 0.7); g.fillRect(-d, -d * 0.7, FLOOR.w, FLOOR.h); g.restore();
-    }
     if (!still) {
       // a slow sheen sweeping the glass at the back of the dome, once every 11 seconds
       const ph = (t % 11) / 11;
@@ -239,25 +264,18 @@ export class PaintedFX {
       if (a <= 0.003 || size <= 0.5) return;
       g.globalAlpha = Math.min(1, a); g.drawImage(im, x - size / 2, y - size / 2, size, size);
     };
-    for (const e of this.em) {
-      const s = still ? 0 : Math.sin(t * 1.3 + e.ph);
-      if (e.kind === 'window') stamp(S.warm, e.x, e.y, e.r * 3, (e.flick > 0 ? 0.06 : 0.3 + 0.1 * s));
-      else if (e.kind === 'lava') stamp(S.hot, e.x, e.y, e.r * 3, 0.32 + 0.16 * Math.sin(t * 2.3 + e.ph) * (still ? 0 : 1));
-      else if (e.kind === 'light') stamp(S.cyan, e.x, e.y, e.r * 2.4, 0.2 + 0.08 * s);
-      else if (e.kind === 'lamp') stamp(S.warm, e.x, e.y, e.r * 3.2, 0.32 + 0.1 * Math.sin(t * 2.1 + e.ph) * (still ? 0 : 1));
-      else if (e.kind === 'crystal' && e !== this.crystal) stamp(S.cyan, e.x, e.y, e.r * 3, 0.3 + 0.12 * s);
-      else if (e.kind === 'crystal') {
-        const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.6);
-        stamp(S.core, e.x, e.y, e.r * (4.2 + pulse * 0.8), 0.32 + pulse * 0.18);
-        if (!still) {
-          // sparks orbiting the crystal on a tilted ring
-          for (let i = 0; i < 7; i++) {
-            const a = t * (0.9 + (i % 3) * 0.25) + i * 0.9, rx = e.r * (1.25 + (i % 2) * 0.25), ry = rx * 0.32;
-            const x = e.x + Math.cos(a) * rx, y = e.y + e.r * 0.35 + Math.sin(a) * ry;
-            const front = Math.sin(a) > 0 ? 1 : 0.45;
-            stamp(S.star, x, y, 18 * front, 0.95 * front);
-            for (let k = 1; k <= 4; k++) stamp(S.cyan, x - Math.cos(a - k * 0.09) * rx + Math.cos(a) * rx, y - Math.sin(a - k * 0.09) * ry + Math.sin(a) * ry, 14 - k * 2, 0.35 * front * (1 - k / 5));
-          }
+    const e = this.crystal;
+    if (e) {
+      const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.6);
+      stamp(S.core, e.x, e.y, e.r * (4.2 + pulse * 0.8), 0.32 + pulse * 0.18);
+      if (!still) {
+        // sparks orbiting the crystal on a tilted ring
+        for (let i = 0; i < 7; i++) {
+          const a = t * (0.9 + (i % 3) * 0.25) + i * 0.9, rx = e.r * (1.25 + (i % 2) * 0.25), ry = rx * 0.32;
+          const x = e.x + Math.cos(a) * rx, y = e.y + e.r * 0.35 + Math.sin(a) * ry;
+          const front = Math.sin(a) > 0 ? 1 : 0.45;
+          stamp(S.star, x, y, 18 * front, 0.95 * front);
+          for (let k = 1; k <= 4; k++) stamp(S.cyan, x - Math.cos(a - k * 0.09) * rx + Math.cos(a) * rx, y - Math.sin(a - k * 0.09) * ry + Math.sin(a) * ry, 14 - k * 2, 0.35 * front * (1 - k / 5));
         }
       }
     }

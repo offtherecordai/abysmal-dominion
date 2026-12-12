@@ -5562,4 +5562,11 @@ html, body { background: var(--navy-0); }
 .pd-plot .dnp { z-index: calc(4000 + var(--zy, 0)); }
 
 /* ---- Effects over the painted Dominion (src/ui/paintedfx.ts): ripples of light, glints, plasma, smoke, bubbles ---- */
-.pd-fx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 3450; pointer-events: none; }
+.pd-fx { position: absolute; inset: 0; z-index: 3450; pointer-events: none; }
+.pd-fx canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+/* the still glows breathe on the graphics chip (opacity only), each canvas at its own pace */
+.pd-fx-glow.a { animation: pd-glow-a 3.4s ease-in-out infinite alternate; }
+.pd-fx-glow.b { animation: pd-glow-b 2.3s ease-in-out infinite alternate; }
+@keyframes pd-glow-a { from { opacity: .72; } to { opacity: 1; } }
+@keyframes pd-glow-b { from { opacity: .62; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pd-fx-glow { animation: none; opacity: .9; } }
