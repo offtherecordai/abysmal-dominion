@@ -198,9 +198,9 @@ export function playUi(cue: UiCue) {
   if (!ready()) return;
   const c = ctx!, t = c.currentTime, out = bus();
   const tone = (f: number, d: number, at: number, lvl: number, type: OscillatorType = 'triangle') => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(lvl, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + d); o.connect(g).connect(out); o.start(t + at); o.stop(t + at + d + 0.02); };
-  const clank = (at: number, f: number) => { const len = Math.floor(c.sampleRate * 0.25), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.12)); const s = c.createBufferSource(); s.buffer = b; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 6; const g = c.createGain(); g.gain.value = 0.5; s.connect(bp).connect(g).connect(out); s.start(t + at); };
-  if (cue === 'build') { clank(0, 900); clank(0.14, 1300); clank(0.3, 700); }
-  if (cue === 'built') { clank(0, 1100); [392, 523, 659].forEach((f, i) => tone(f, 0.45, 0.08 + i * 0.09, 0.09)); }
+  const knock = (at: number, f: number) => { const len = Math.floor(c.sampleRate * 0.25), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.12)); const s = c.createBufferSource(); s.buffer = b; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 6; const g = c.createGain(); g.gain.value = 0.5; s.connect(bp).connect(g).connect(out); s.start(t + at); };
+  if (cue === 'build') { knock(0, 900); knock(0.14, 1300); knock(0.3, 700); }
+  if (cue === 'built') { knock(0, 1100); [392, 523, 659].forEach((f, i) => tone(f, 0.45, 0.08 + i * 0.09, 0.09)); }
   if (cue === 'reward') { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.35, i * 0.06, 0.07, 'sine')); }
   if (cue === 'levelup') { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.5, i * 0.08, 0.08)); }
   if (cue === 'tap') tone(1400, 0.05, 0, 0.03, 'sine');

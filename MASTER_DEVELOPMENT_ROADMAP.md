@@ -205,7 +205,7 @@ accessibility settings.
 |---|---|---|
 | Atmospheric underwater ambience | ✅ | `platform/sfx.ts` ambience engine (all synthesised, original): brown-noise water bed with a breathing low-pass, the Dome's hum, bubbles, hull creaks, distant creature calls with echo; per-screen mixes (Dome / Trench / Depths) cross-fade |
 | Separate music, ambience and effects volumes | ✅ | three sliders in Settings (stored per device); ambience on/off toggle; effects routed through one bus |
-| Construction, reward, mini-game, sonar, combat cues | ✅ | build start clanks, upgrade-complete chime, existing claim/sonar/battle cues, mini-game cues |
+| Construction, reward, mini-game, sonar, combat cues | ✅ | build start metal knocks, upgrade-complete chime, existing claim/sonar/battle cues, mini-game cues |
 | Original ambient music | 🟡 | existing licensed-original `theme.mp3`; a second, dramatic combat/event track is still needed (composer brief below) |
 | Submarine engine effects, distinctive per-building sounds | ❌ | next: engine drone on march launch, per-building tap sounds |
 
