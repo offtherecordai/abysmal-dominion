@@ -17,7 +17,7 @@ import { advance } from '../../src/core/tick';
 import { domeOverlapped, settleOverlap } from '../../src/core/citadel';
 import { broadcastMove, coordOf, ensureUniqueName, readRegistry, registerDome, registryWrite, stampSector, trimSector } from './sectors';
 import { deliverPaid, minorSpendCapHit, planPaid, type PaidPlan } from '../../src/monetization/store';
-import { storeProductId } from '../../src/monetization/storeids';
+import { legacyProductId, storeProductId } from '../../src/monetization/storeids';
 import { applyLiveOps, setLiveOpsGlobals, validate } from '../../src/platform/liveops';
 import { CRUCIBLE_BOARD, publishOps, settleTrialPayouts } from './ops';
 import { RETIRED_BOARDS } from './retired';
@@ -217,7 +217,7 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
 }
 
 /** Store product id the platform must sell for a plan: SKUs map 1:1, dynamic offers map to a price tier. */
-export { storeProductId };
+export { storeProductId, legacyProductId };
 /** An Apple app receipt grows with each unfinished purchase (finished consumables leave it); Google's is far smaller. Fits in MAX_PAYLOAD. */
 export const MAX_RECEIPT = 30_000;
 
@@ -235,14 +235,71 @@ function verifier(ctx: nkruntime.Context, nk: nkruntime.Nakama, provider: string
         res = provider === 'apple' ? nk.purchaseValidateApple(ctx.userId, receipt, true) : nk.purchaseValidateGoogle(ctx.userId, receipt, true);
       } catch { return { ok: false, reason: 'receipt rejected by the store' }; }
       // One Apple receipt can hold several unfinished purchases of the same product: spend one not used before.
-      const same = (res.validatedPurchases ?? []).filter((x) => x.productId === storeProductId(plan));
+      const same = (res.validatedPurchases ?? []).filter((x) => x.productId === storeProductId(plan) || x.productId === legacyProductId(plan));
       const p = same.find((x) => !x.seenBefore);
       if (!same.length) return { ok: false, reason: 'receipt is for a different product' };
       if (!p) return { ok: false, reason: 'receipt already used' };
       return { ok: true, receiptId: `${provider}:${p.transactionId}` };
     };
   }
+  if (provider === 'stripe') return (plan) => verifyStripe(ctx, nk, receipt, plan);
   return () => ({ ok: false, reason: 'unknown payment provider' });
+}
+
+// ---------------- Stripe Checkout (the web game) ----------------
+/**
+ * Web purchases go through Stripe Checkout. The server creates the Checkout Session (price from the game's own plan,
+ * never from the client), Stripe takes the card, and the pack is delivered only once the server has read the paid
+ * session back from Stripe itself: on the player's return (ad_purchase, provider "stripe") or from Stripe's webhook
+ * (ad_stripe_webhook), whichever comes first. Each session pays out once (receipt id `stripe:<session>`).
+ * Setup: STRIPE_SECRET_KEY and SITE_URL in the runtime env (docs/native-apps.md).
+ */
+const stripeKey = (ctx: nkruntime.Context) => String((ctx.env ?? {}).STRIPE_SECRET_KEY ?? '');
+const form = (o: Record<string, string | number>) => Object.entries(o).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&');
+function verifyStripe(ctx: nkruntime.Context, nk: nkruntime.Nakama, sessionId: string, plan: PaidPlan): { ok: true; receiptId: string } | { ok: false; reason: string } {
+  if (!stripeKey(ctx) || !nk.httpRequest) return { ok: false, reason: 'card payments are not set up on this server' };
+  if (!/^cs_[\w]{8,200}$/.test(sessionId)) return { ok: false, reason: 'invalid_receipt' };
+  try {
+    const res = nk.httpRequest(`https://api.stripe.com/v1/checkout/sessions/${sessionId}`, 'get', { Authorization: `Bearer ${stripeKey(ctx)}` }, undefined, 8000);
+    const j = JSON.parse(res.body ?? '{}') as { payment_status?: string; amount_total?: number; metadata?: { user?: string; product?: string } };
+    if (res.code !== 200) return { ok: false, reason: 'receipt rejected by the store' };
+    if (j.payment_status !== 'paid') return { ok: false, reason: 'pending' };
+    if (j.metadata?.user !== ctx.userId) return { ok: false, reason: 'receipt is for a different account' };
+    if (j.metadata?.product !== storeProductId(plan) || j.amount_total !== Math.round(plan.usd * 100)) return { ok: false, reason: 'receipt is for a different product' };
+    return { ok: true, receiptId: `stripe:${sessionId}` };
+  } catch { return { ok: false, reason: 'could not reach the card processor' }; }
+}
+export function handleStripeCheckout(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number): { url: string; id: string } {
+  if (!ctx.userId) throw new GameError('Sign in first', PERMISSION);
+  if (!stripeKey(ctx) || !nk.httpRequest) throw new GameError('Card payments are not set up on this server yet');
+  const req = parse<{ ref?: unknown }>(payload);
+  if (typeof req.ref !== 'string') throw new GameError('ref is required');
+  const loaded = loadState(nk, ctx.userId, now(), true);
+  if (!loaded) throw new GameError('Load your game first');
+  const plan = planPaid(loaded.state, req.ref);
+  if ('fail' in plan) throw new GameError(plan.fail === 'limit_reached' ? 'Sold out' : 'Not available');
+  const site = String((ctx.env ?? {}).SITE_URL ?? '').replace(/\/$/, '');
+  if (!site) throw new GameError('SITE_URL is not set on this server');
+  const product = storeProductId(plan);
+  const res = nk.httpRequest('https://api.stripe.com/v1/checkout/sessions', 'post', { Authorization: `Bearer ${stripeKey(ctx)}`, 'Content-Type': 'application/x-www-form-urlencoded' }, form({
+    mode: 'payment', 'line_items[0][quantity]': 1, 'line_items[0][price_data][currency]': 'usd',
+    'line_items[0][price_data][unit_amount]': Math.round(plan.usd * 100), 'line_items[0][price_data][product_data][name]': plan.name,
+    client_reference_id: ctx.userId, 'metadata[user]': ctx.userId, 'metadata[product]': product, 'metadata[ref]': req.ref,
+    success_url: `${site}/?stripe=success&ref=${encodeURIComponent(req.ref)}&session={CHECKOUT_SESSION_ID}`, cancel_url: `${site}/?stripe=cancel`,
+  }), 8000);
+  const j = JSON.parse(res.body ?? '{}') as { id?: string; url?: string; error?: { message?: string } };
+  if (res.code !== 200 || !j.url || !j.id) throw new GameError(j.error?.message ?? 'Could not open checkout');
+  return { url: j.url, id: j.id };
+}
+/** Stripe's webhook (checkout.session.completed): deliver for a player who closed the tab before coming back. */
+export function handleStripeWebhook(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): { received: boolean } {
+  let ev: { type?: string; data?: { object?: { id?: string; metadata?: { user?: string; ref?: string } } } };
+  try { ev = JSON.parse(payload || '{}'); } catch { return { received: false }; }
+  const o = ev.data?.object;
+  if (ev.type !== 'checkout.session.completed' || !o?.id || !o.metadata?.user || !o.metadata.ref) return { received: true };
+  // The session is read back from Stripe inside verifyStripe, so a forged call can never pay out.
+  try { handlePurchase({ ...ctx, userId: o.metadata.user }, nk, JSON.stringify({ ref: o.metadata.ref, provider: 'stripe', receipt: o.id }), now, logger); } catch (e) { logger?.warn('stripe webhook: %v', String(e)); }
+  return { received: true };
 }
 
 export function handlePurchase(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse {

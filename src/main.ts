@@ -1,4 +1,7 @@
 import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
+import { registerPush, setPushPref, type PushCategory } from './platform/push';
+import { createPurchaseService } from './monetization/purchaseService';
+import { StripeProvider, clearStripeReturn, stripeReturn } from './monetization/stripe';
 import { setGfx } from './utils/gfx';
 import { reportToken } from './ui/mail';
 import * as Wr from './core/wars';
@@ -355,17 +358,9 @@ async function claimFreePack(ref: string) {
   if (ui.modal?.kind === 'confirmbuy' || ui.modal?.kind === 'offer') ui.modal = null;
   toast(`${r.name ?? 'Pack claimed free'} · $0, no payment`);
 }
-async function buy(ref: string): Promise<{ ok: boolean; reason?: string; name?: string }> {
-  const skuId = ref.startsWith('sku:') ? ref.slice(4) : ref;
-  const sku = SKU_BY_ID[skuId];
-  if (sku && sku.price.kind !== 'real') return exec('buy', skuId);
-  if (!sync) return sku ? shop.purchase(state, skuId) : shop.purchaseOffer(state, ref);
-  const charged = await shop.chargeOnly(state, ref);
-  if (!charged.ok) return charged;
-  const res = await sync.purchase(ref, shop.providerId, shop.receiptFor(charged.receiptId));
-  void shop.settle(charged.receiptId, res);
-  return res;
-}
+let nativeProvider: { restore(): Promise<boolean> } | null = null;
+const purchaseService = createPurchaseService({ getState: () => state, exec, sync: sync ?? null, shop, freePacks: () => freePacksOn(state), native: () => nativeProvider });
+async function buy(ref: string): Promise<{ ok: boolean; reason?: string; name?: string }> { return purchaseService.buy(ref); }
 
 /**
  * The apps sell through the App Store / Google Play. A payment the store approved while nobody was waiting for it
@@ -375,7 +370,7 @@ let orphanChain: Promise<unknown> = Promise.resolve();
 function startNativeStore() {
   void nativeStore(render).then((p) => {
     if (!p) return;
-    shop.useProvider(p);
+    shop.useProvider(p); nativeProvider = p;
     p.onOrphan((u) => {
       orphanChain = orphanChain.then(async () => {
         if (!sync) return;
@@ -1841,6 +1836,7 @@ async function handleClick(ev: MouseEvent) {
       if (st) { ui.eng = null; ui.tab = st.tab as Tab; ui.queuesOpen = false; ui.mapPanel = null; forgetPaneScroll(); if (st.target.startsWith('build-')) { ui.selectedPlot = st.target.slice(6); ui.sheet = true; centerCityOn = ui.selectedPlot; } else ui.sheet = false; if (st.target === 'exp-fight') xpUi().mode = 'road'; }
       break;
     }
+    case 'restore': { toast('Restoring purchases…'); const r = await purchaseService.restore(); toast(r.message, !r.ok); break; }
     case 'trenchsel': ui.modal = { kind: 'trench' }; break;
     case 'settrench': { const r = await exec('settrench', Number(v)); if (r.ok) { toast(`Trench #${v} is now your Trench`); ui.modal = null; } else result(r); break; }
     case 'gfx': setGfx(v === 'high' ? 'high' : 'balanced'); toast(`Graphics: ${v === 'high' ? 'High' : 'Balanced'}. Scenes pick it up as they reopen.`); break;
@@ -2334,6 +2330,7 @@ app.addEventListener('input', (ev) => {
   if (kind === 'packn' && ui.modal?.kind === 'packitem') ui.modal.n = Number(el.value);
   if (kind === 'music') setMusic((el as HTMLInputElement).checked);
   if (kind === 'sfx') setSfx((el as HTMLInputElement).checked);
+  if (kind.startsWith('push-')) setPushPref(kind.slice(5) as PushCategory, (el as HTMLInputElement).checked);
   if (kind === 'haptics') { setHaptics((el as HTMLInputElement).checked); vibrate(HAPTIC.tap); }
   if (kind === 'notify') void enableNotifications((el as HTMLInputElement).checked).then((on) => { (el as HTMLInputElement).checked = on; if (!on) toast('Notifications are blocked in this browser', true); });
   if (kind === 'lang') { setLang(el.value as Lang); render(); }
@@ -2531,10 +2528,21 @@ if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.
   sync.poke();
 }, (open) => setLink(open));
 if (sync) void sync.start().then((ok) => {
+  if (ok && isNativeApp()) void registerPush((id, p) => net(id, p));
   if (ok && !state.introSeen) ui.modal = { kind: 'intro' };
   render();
 }).finally(gameLoaded);
 if (sync && isNativeApp()) startNativeStore();
+// The web game sells through Stripe Checkout; coming back from it, the server checks the session and delivers.
+else if (sync) {
+  shop.useProvider(new StripeProvider((id, p) => net(id, p)));
+  const back = stripeReturn();
+  if (back) {
+    clearStripeReturn();
+    if (back === 'cancel') toast('Checkout cancelled: nothing was charged');
+    else void sync.purchase(back.ref, 'stripe', back.session).then((r) => { if (r.ok) toast(`${r.name ?? 'Purchase'} delivered. Thank you, Commander!`); else if (r.reason === 'pending') toast('Payment pending: your pack arrives as soon as the card clears.'); else toast(r.reason ?? 'Purchase not delivered', true); render(); });
+  }
+}
 else requestAnimationFrame(gameLoaded);
 // Never hold the player on the loading screen: past this the game shows its own connection status.
 setTimeout(bootReady, BOOT_MAX_MS);

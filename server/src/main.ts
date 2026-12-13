@@ -2,6 +2,7 @@
  * Nakama entry point. Nakama's JavaScript runtime looks up `InitModule` and every registered RPC by name in the
  * script's global scope, so these stay top-level function declarations (the build strips ES module syntax).
  */
+import { handleStripeCheckout, handleStripeWebhook } from './game';
 import { configurePush, handlePushRegister } from './push';
 import { handleVaultPulse, handleVaultView } from './vault';
 import { handleDirectiveBoard } from './directive';
@@ -141,6 +142,13 @@ function rpcFreighterBackup(ctx: nkruntime.Context, logger: nkruntime.Logger, nk
   return wrap(logger, () => handleFreighterBackup(ctx, nk, payload, now, logger));
 }
 
+function rpcStripeCheckout(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleStripeCheckout(ctx, nk, payload, now));
+}
+/** Called by Stripe itself: https://<server>/v2/rpc/ad_stripe_webhook?http_key=<runtime http key>&unwrap */
+function rpcStripeWebhook(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleStripeWebhook(ctx, nk, payload, now, logger));
+}
 function rpcPushRegister(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handlePushRegister(ctx, nk, payload, now));
 }
@@ -154,6 +162,8 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   carryOverBoards(nk, logger);
   initializer.registerRpc('ad_load', rpcLoad);
   initializer.registerRpc('ad_push_register', rpcPushRegister);
+  initializer.registerRpc('ad_stripe_checkout', rpcStripeCheckout);
+  initializer.registerRpc('ad_stripe_webhook', rpcStripeWebhook);
   initializer.registerRpc('ad_act', rpcAct);
   initializer.registerRpc('ad_purchase', rpcPurchase);
   initializer.registerRpc('ad_leaderboard', rpcLeaderboard);

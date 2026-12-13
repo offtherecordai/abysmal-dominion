@@ -11,7 +11,9 @@ import { exp } from '../core/expstate';
 import { inCovenant } from '../core/covenant';
 import { slotsBetween, type CalKind } from '../core/calendar';
 import * as Su from '../core/systems/covenantSurge';
-import { BATTLE_NAME } from '../core/citadel';
+import { BATTLE_NAME, battleWindow } from '../core/citadel';
+import { nextKraken } from '../core/territory';
+import { categoryOf, pushPrefs, scheduleLocal } from './push';
 
 const EVENT_NAME: Record<CalKind, string> = { mobilization: 'Brass Tide', trench_kill: 'Trench Kill Event', throne_clash: 'Trench Conquest', storm: 'Abyssal Pressure Storm', citadel: BATTLE_NAME };
 const EVENT_BODY: Record<CalKind, string> = {
@@ -26,6 +28,11 @@ export function eventReminders(s: GameState): Reminder[] {
     out.push({ at: ev.startAt - 15 * 60_000, title: 'Storm defense in 15 minutes', body: '20 waves hit every Dome in your Covenant. Bring your crews home and reinforce a teammate.', tag: `sd-15-${ev.id}` });
     out.push({ at: ev.startAt, title: 'The storm waves are here', body: 'Wave 1 of 20 is landing. Your Covenant needs you.', tag: `sd-0-${ev.id}` });
   }
+  // Kraken Hunt and the Sunken Citadel battle: ten minutes' warning.
+  const k = nextKraken(s.now);
+  if (inCovenant(s) || s.pact) out.push({ at: k - 10 * 60_000, title: 'Kraken Hunt in 10 minutes', body: 'The Trench Kraken surfaces soon. Ready a rally with your Covenant.', tag: `kr-${k}` });
+  const bw = battleWindow(s);
+  if (!bw.active && bw.startAt > s.now) out.push({ at: bw.startAt - 15 * 60_000, title: 'Sunken Citadel battle in 15 minutes', body: 'The Battle Of The Abyss opens soon. Muster at the Dead Zone.', tag: `cit-${bw.startAt}` });
   for (const sl of slotsBetween(s.now, s.now + 48 * 3_600_000)) if (sl.startAt > s.now) out.push({ at: sl.startAt, title: `${EVENT_NAME[sl.kind]} has started`, body: EVENT_BODY[sl.kind], tag: `ev-${sl.kind}-${sl.weekIdx}` });
   return out;
 }
@@ -84,8 +91,11 @@ async function show(r: Reminder) {
 /** Reschedule when the page is hidden; clear when visible (the in-game UI covers it then). */
 export function schedule(s: GameState, wallOffsetMs: number) {
   timers.forEach(clearTimeout); timers = [];
+  // The Android / iOS app: the phone itself fires them (Local Notifications), even with the app closed.
+  if (document.visibilityState !== 'visible') void scheduleLocal(upcoming(s).filter((r) => r.tag !== 'raid').map((r) => ({ ...r, at: Date.now() + (r.at - s.now - wallOffsetMs) })));
   if (!notificationsEnabled() || document.visibilityState === 'visible') return;
-  for (const r of upcoming(s).slice(0, 8)) {
+  const prefs = pushPrefs();
+  for (const r of upcoming(s).filter((x) => prefs[categoryOf(x.tag)]).slice(0, 8)) {
     const delay = r.at - s.now - wallOffsetMs;
     if (delay < 24 * 3_600_000) timers.push(window.setTimeout(() => void show(r), Math.max(0, delay)));
   }

@@ -9,7 +9,7 @@
  */
 import type { Sku } from './catalog';
 import type { PaymentProvider, PaymentResult } from './payments';
-import { STORE_PRODUCT_IDS, storeProductId } from './storeids';
+import { STORE_PRODUCT_IDS, refFromProductId, storeProductId } from './storeids';
 
 // The slice of cordova-plugin-purchase's API used here (its own typings pull in files it does not ship).
 interface CdvError { code: number; message: string }
@@ -31,6 +31,8 @@ export interface CdvGlobal {
     when(): CdvWhen;
     get(id: string, platform?: string): CdvProduct | undefined;
     error(cb: (e: CdvError) => void): void;
+    /** Asks the store to resend every unfinished purchase (they come back through `approved`). */
+    restorePurchases?(): Promise<CdvError | undefined>;
   };
   Platform: { APPLE_APPSTORE: string; GOOGLE_PLAY: string };
   ProductType: { CONSUMABLE: string };
@@ -145,11 +147,15 @@ export class NativeStoreProvider implements PaymentProvider {
   }
 
   /** Personalised offers are one store product per price, so remember which offer a payment was for. */
+  /** Restore Purchases: every paid purchase the game never delivered comes back through `approved` and is delivered. */
+  async restore(): Promise<boolean> {
+    try { const err = await this.cdv.store.restorePurchases?.(); return !err; } catch { return false; }
+  }
   private rememberRef(productId: string, ref: string) {
     try { const m = JSON.parse(localStorage.getItem(REFS_KEY) ?? '{}') as Record<string, string>; m[productId] = ref; localStorage.setItem(REFS_KEY, JSON.stringify(m)); } catch { /* not fatal */ }
   }
   private refFor(productId: string): string {
-    try { return (JSON.parse(localStorage.getItem(REFS_KEY) ?? '{}') as Record<string, string>)[productId] ?? productId; } catch { return productId; }
+    try { return (JSON.parse(localStorage.getItem(REFS_KEY) ?? '{}') as Record<string, string>)[productId] ?? refFromProductId(productId); } catch { return refFromProductId(productId); }
   }
 }
 

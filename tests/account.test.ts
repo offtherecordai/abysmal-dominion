@@ -85,13 +85,13 @@ describe('store product ids', () => {
     for (const usd of PRICE_LADDER) expect(STORE_PRODUCT_IDS).toContain(storeProductId({ id: 'offer:x', usd }));
     expect(new Set(STORE_PRODUCT_IDS).size).toBe(STORE_PRODUCT_IDS.length);
     expect(storeProductId({ id: 'offer:abc', usd: 19.99 })).toBe('ad_offer_19_99');
-    expect(storeProductId({ id: 'first_topup', usd: 0.99 })).toBe('first_topup');
+    expect(storeProductId({ id: 'first_topup', usd: 0.99 })).toBe('ad_first_topup');
   });
 
   it('sell every pack under its own id, and no product id carries a retired word', () => {
-    expect(storeProductId({ id: 'crystals_100', usd: 0.99 })).toBe('crystals_100');
-    expect(storeProductId({ id: 'signatures_isolde', usd: 19.99 })).toBe('signatures_isolde');
-    expect(storeProductId({ id: 'prestige_sovereign', usd: 99.99 })).toBe('prestige_sovereign');
+    expect(storeProductId({ id: 'crystals_100', usd: 0.99 })).toBe('ad_crystals_100');
+    expect(storeProductId({ id: 'signatures_isolde', usd: 19.99 })).toBe('ad_signatures_isolde');
+    expect(storeProductId({ id: 'prestige_sovereign', usd: 99.99 })).toBe('ad_prestige_sovereign');
     for (const id of STORE_PRODUCT_IDS) {
       for (const form of [id, id.replace(/_/g, ' '), id.replace(/_/g, '-'), id.replace(/_/g, '')]) {
         for (const w of BANNED) expect(form, id).not.toContain(w);

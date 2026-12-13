@@ -1,4 +1,5 @@
 /** Every pop-up: picks the body for the open modal and wraps it in the shared frame. */
+import { PUSH_CATEGORIES, pushPrefs } from '../platform/push';
 import { gfxMode } from '../utils/gfx';
 import { mailModal } from './mail';
 import { passModal } from './abyssalpass';
@@ -46,6 +47,9 @@ export function settingsBody(s: GameState, ui: UiState, canInstall: boolean, bar
       <h3 class="set-h">Trench &amp; Account</h3>
       <label class="toggle"><span><b>Trench</b><small>Trench #${s.trench ?? 1} · ${esc(trenchStatus(s.trench ?? 1).label)}</small></span><button class="btn sm" data-act="trenchsel">Change</button></label>
       ${ui.net ? '' : `<label class="toggle"><span><b>Save Backup</b><small>Copy a save code to keep, or paste one to restore this commander</small></span><span class="set-pair"><button class="btn sm" data-act="saveexport">Export</button><button class="btn sm ghost" data-act="saveimport">Import</button></span></label>`}
+      <label class="toggle"><span><b>Restore Purchases</b><small>Bring back packs bought on this account (App Store, Google Play or card)</small></span><button class="btn sm" data-act="restore">Restore</button></label>
+      <h3 class="set-h">Notifications</h3>
+      ${PUSH_CATEGORIES.map((c) => tog(`push-${c.id}`, pushPrefs()[c.id], c.name, c.help)).join('')}
       <h3 class="set-h">Graphics &amp; Performance</h3>
       <div class="set-seg" role="radiogroup" aria-label="Graphics">${(['balanced', 'high'] as const).map((m) => `<button class="${gfxMode() === m ? 'on' : ''}" data-act="gfx" data-v="${m}" role="radio" aria-checked="${gfxMode() === m}"><b>${m === 'balanced' ? 'Balanced' : 'High'}</b><small>${m === 'balanced' ? 'Cooler, smoother · 1.5× sharpness' : 'Sharpest · 2× sharpness'}</small></button>`).join('')}</div>
       ${ui.net ? `<label class="toggle"><span><b>Account recovery</b><small>Save a code so you can get this account back on a new phone or browser</small></span><button class="btn sm" data-act="recovery">Open</button></label>` : ''}
