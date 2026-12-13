@@ -1,4 +1,5 @@
 import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
+import { reportToken } from './ui/mail';
 import * as Wr from './core/wars';
 import { powerTick } from './ui/juice';
 import { GROUND } from './ui/dome';
@@ -1451,7 +1452,25 @@ async function handleClick(ev: MouseEvent) {
     case 'fleetupgrade': ui.fleet = null; ui.tab = 'base'; if (PLOT_BY_ID[v]) { ui.selectedPlot = v; ui.sheet = true; centerCityOn = v; } break;
     case 'repair': { const n = repairCount(state, ui.repairN); result(await exec('repair', A.repairBatch(state.wounded, n)), `✚ Repairing ${n} subs`); break; }
     case 'instantrepair': { const n = repairCount(state, ui.repairN); result(await exec('instantrepair', A.repairBatch(state.wounded, n)), `✚ ${n} subs back in service`); break; }
-    case 'reports': ui.modal = { kind: 'reports' }; render(); void exec('reportsread'); return;
+    case 'reports': ui.modal = { kind: 'mail', tab: 'battle' }; break;
+    case 'mail': ui.modal = { kind: 'mail', tab: (v || 'system') as import('./ui/mail').MailTab }; break;
+    case 'mailtab': if (ui.modal?.kind === 'mail') ui.modal.tab = v as import('./ui/mail').MailTab; break;
+    case 'mailall': {
+      const g: Grant[] = [];
+      for (const m of pendingMail(state)) if ((await exec('claimmail', m.id)).ok) g.push(...m.grants);
+      await exec('reportsread');
+      if (g.length) celebrate({ title: 'Mail', grants: g, chest: 'crate_open' }); else toast('All mail read');
+      break;
+    }
+    case 'sharereport': {
+      const r = state.reports?.find((x) => x.id === v);
+      if (!r || !state.covenant?.id) break;
+      const text = reportToken(r);
+      if (!ui.net) ui.chat.sent.pact = [...ui.chat.sent.pact, { id: `me${Date.now()}`, senderId: 'you', name: state.commander, tag: C.membership(state)?.tag ?? '', text, at: state.now, you: true }].slice(-30);
+      else { const res = await net<{ messages: ChatMsg[] }>('ad_chat_send', { channel: 'pact', text }); if (res) ui.chat.feeds.pact = res.messages; }
+      toast('Report shared to Covenant chat');
+      break;
+    }
     case 'reportview': ui.modal = { kind: 'reportview', id: v }; void exec('reportsread'); break;
     case 'marchhero': {
       const i = ui.marchHeroes.indexOf(v);

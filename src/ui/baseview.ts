@@ -1,4 +1,5 @@
 /** The Dominion screen: the dome city, the building sheet and the Magma Core tier preview. */
+import { mailUnread } from './mail';
 import { BAY_TROOPS, BUILDINGS, type BuildingId } from '../data/buildings';
 import { TROOPS, TROOP_CLASSES, squadSize, type TroopClass } from '../data/troops';
 import { PLOT_BY_ID } from '../data/dome';
@@ -37,6 +38,7 @@ const ICO = {
   level: '<svg viewBox="0 0 24 24"><path d="M12 3l9 6-9 6-9-6zM3 15l9 6 9-6"/></svg>',
   open: '<svg viewBox="0 0 24 24"><path d="M5 12h12M13 6l6 6-6 6"/></svg>',
 };
+const MAIL_ICON = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>';
 const DOME_ICON = {
   backpack: '<path d="M7 8V6a5 5 0 0 1 10 0v2M5 8h14v13H5zM9 13h6"/>',
   raids: '<path d="M5 19L19 5M14 5h5v5M5 14l5 5M3 21l3-3"/>',
@@ -266,7 +268,7 @@ export function baseView(s: GameState, ui: UiState, badges: Record<string, numbe
   // Icon buttons with counters, the same as the Trench rail: Backpack, Raids and the Medbay's repairs.
   const hurt = Object.values(s.wounded).reduce((n, v) => n + (v ?? 0), 0);
   const tutTab = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.tab : undefined;
-  const side = ([['tab', 'backpack', DOME_ICON.backpack, 'Backpack', badges.backpack ?? 0], ['tab', 'raids', DOME_ICON.raids, 'Raids', badges.raids ?? 0], ['openfleet', 'medbay', DOME_ICON.repair, 'Repair', hurt]] as const)
+  const side = ([['tab', 'backpack', DOME_ICON.backpack, 'Backpack', badges.backpack ?? 0], ['tab', 'raids', DOME_ICON.raids, 'Raids', badges.raids ?? 0], ['openfleet', 'medbay', DOME_ICON.repair, 'Repair', hurt], ['mail', 'system', MAIL_ICON, 'Mail', mailUnread(s)]] as const)
     .map(([act, v, ico, label, n]) => `<button class="rail-btn${tutTab === v ? ' tut-target' : ''}" data-act="${act}" data-v="${v}" title="${label}${n ? ` · ${n}` : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ico}</svg><small>${label}</small>${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</button>`).join('');
   const dropReady = P.supplyChestReady(s);
   const drop = s.tutorial.done ? `<button class="city-drop${dropReady ? ' ready' : ''}" data-act="supply" title="Free supply drop" aria-label="Free supply drop${dropReady ? ': ready' : ''}"><img src="${sprite('ui/crate_closed')}" alt="" draggable="false">${dropReady ? '<i class="dot">1</i>' : `<b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b>`}</button>` : '';

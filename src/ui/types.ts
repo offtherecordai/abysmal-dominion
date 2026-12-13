@@ -32,7 +32,7 @@ export type Modal =
   /** Incoming Fleet: a hostile march's card (ui/foefleet.ts), from a tap on its sub or its commander's dome. */
   | { kind: 'foefleet'; id: string }
   /** 7-Day sign-in, and the Welcome Back summary of offline production (ui/engage.ts). */
-  | { kind: 'signin' } | { kind: 'welcomeback'; w: import('./engage').WelcomeBack } | { kind: 'cmdrank' } | { kind: 'abyssalpass' }
+  | { kind: 'signin' } | { kind: 'welcomeback'; w: import('./engage').WelcomeBack } | { kind: 'cmdrank' } | { kind: 'abyssalpass' } | { kind: 'mail'; tab: import('./mail').MailTab }
   | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'packitem'; id: string; n: number; q?: string } | { kind: 'enforcer' } | { kind: 'enforcerkey' } | { kind: 'metrics'; report: MetricsView | null; error?: string }
   /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
   | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }

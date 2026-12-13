@@ -3,6 +3,7 @@
 // message, makes the bar pulse purple until that channel is viewed. Server play reads the real channels
 // (ad_chat_peek / ad_chat_list); offline play simulates the Universe, your Covenant's members and the odd
 // private message, so the bar is never empty.
+import { renderReportTokens } from './mail';
 import type { GameState } from '../core/state';
 import * as C from '../core/covenant';
 import { totalPower } from '../core/actions';
@@ -98,7 +99,7 @@ export function privatePeer(s: GameState, ui: UiState): { id: string; name: stri
 
 /** Text with @mentions in purple (brighter when the mention is you), item icons and tappable coordinates. */
 export function chatText(s: GameState, text: string): string {
-  let html = withItemIcons(linkCoords(text));
+  let html = renderReportTokens(withItemIcons(linkCoords(text)));
   const me = esc(s.commander.trim());
   if (me) html = html.replace(new RegExp(`@${me.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'gi'), (m) => `<b class="mention you">${m}</b>`);
   return html.replace(/(^|[^\w>])@([\p{L}\p{N}_]+)/gu, (_all, pre: string, w: string) => `${pre}<b class="mention">@${w}</b>`);

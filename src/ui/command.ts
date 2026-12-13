@@ -2,6 +2,7 @@
  * Fleet command on the Trench Map: the march composer (up to 3 heroes plus a submarine composition),
  * resource node sheets for dredging, and readable combat reports.
  */
+import { reportCard } from './mail';
 import { SURGE_NODE, SURGE_NODE_NAME, isSurgeNode } from '../core/storm';
 import { linkCoords } from './coords';
 import { nameplateHtml } from './profile';
@@ -220,6 +221,7 @@ export function reportView(s: GameState, r: CombatReport): string {
   const watch = watchable(r) ? `<button class="kc-watch" data-act="watchbattle" data-v="${r.id}">▶ Full battle</button>` : '';
   const ledger = kcFolded('ledger');
   return `<div class="rv ${r.won ? 'win' : 'loss'}">
+    ${reportCard(s, r)}
     <div class="rv-herald"><em>Battle Log</em><b>${r.won ? 'VICTORY' : 'DEFEAT'}</b><span>${linkCoords(r.title)}</span>${nameplateHtml(s, 'rv-plate')}<small>${ago(s, r.at)} · ${b.rounds.length} rounds${r.allies ? ` · ${r.allies} Covenant allies` : ''}</small></div>
     ${killCamHtml(r, watch)}
     ${hangarHtml(r)}
@@ -230,5 +232,5 @@ export function reportView(s: GameState, r: CombatReport): string {
       <table class="rv-table"><thead>${r.noLosses ? '<tr><th>Your troops</th><th>Sent</th><th>Downed</th><th>Back</th><th>Lost</th></tr>' : '<tr><th>Your troops</th><th>Sent</th><th>Afloat</th><th>Damaged</th><th>Lost</th></tr>'}</thead><tbody>${r.noLosses ? simRow : fleetRow('Your troops', b.attackerStart, b.attackerEnd, r.damaged, r.lost)}</tbody></table>
       <table class="rv-table enemy"><thead><tr><th>Enemy</th><th>Start</th><th>Left</th><th>Lost</th><th></th></tr></thead><tbody>${fleetRow('Enemy', b.defenderStart, b.defenderEnd)}</tbody></table>`}</section>
     ${r.loot.length ? `<h3>Spoils</h3>${chips(r.loot)}` : ''}
-    <button class="linkbtn mt" data-act="reports">‹ All reports</button></div>`;
+    <button class="linkbtn mt" data-act="mail" data-v="battle">‹ All reports</button></div>`;
 }
