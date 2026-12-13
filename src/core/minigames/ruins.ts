@@ -10,6 +10,7 @@
  */
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
+import { boostGrants } from '../themeweek';
 import { dayIndex, type GameState } from '../state';
 import { eraLock, eraLockText } from '../eras';
 
@@ -125,6 +126,7 @@ export function runRuins(s: GameState, level: number, raw: unknown): RuinsResult
   const record = score > (r.best[level] ?? 0);
   if (record) r.best[level] = score;
   const grants = live.rewarded || firstClear ? ruinsRewards(level, live.rewarded ? e.opened : 0, live.rewarded ? e.hidden : 0, firstClear) : [];
+  boostGrants(s.now, 'ruins', grants, live.rewarded);
   applyGrants(s, grants);
   return { ok: true, done: e.done, opened: e.opened, chambers: e.site.chambers.length, hidden: e.hidden, torches: e.torches, score, rewarded: live.rewarded, firstClear, record, grants };
 }

@@ -11,6 +11,7 @@
  */
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
+import { boostGrants } from '../themeweek';
 import { dayIndex, type GameState } from '../state';
 import { eraLock, eraLockText } from '../eras';
 
@@ -205,6 +206,7 @@ export function runWreck(s: GameState, level: number, raw: unknown): WreckResult
   if (record) w.best[level] = score;
   w.relics += sim.banked.relic;
   const grants = live.rewarded || firstClear ? wreckRewards(level, live.rewarded ? score : 0, live.rewarded ? sim.banked.relic : 0, firstClear) : [];
+  boostGrants(s.now, 'wreck', grants, live.rewarded);
   applyGrants(s, grants);
   return { ok: true, score, done: sim.done, banked: { ...sim.banked }, shattered: sim.shattered, frays: sim.frays, passed, pass, rewarded: live.rewarded, firstClear, record, grants };
 }

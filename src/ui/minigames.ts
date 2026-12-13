@@ -20,8 +20,9 @@ import * as Wh from '../core/wrath';
 import { playMg, type MgCue } from '../platform/sfx';
 import { esc, sprite } from './html';
 import { rIcons } from './compact';
-import { fmtNum } from '../core/format';
+import { fmtNum, fmtTime } from '../core/format';
 import { eraLock, eraOf } from '../core/eras';
+import { THEME_MULT, themeEndsAt, themeOf } from '../core/themeweek';
 
 export type MgGame = 'nav' | 'assault' | 'reactor' | 'wreck' | 'disc' | 'ruins';
 export interface BoardRow { rank: number; name: string; value: number; you: boolean }
@@ -30,10 +31,12 @@ export interface MgDeps { state: () => GameState; exec: (t: string, ...a: unknow
 // ---------------- Depths cards ----------------
 export function pilotDeck(s: GameState): string {
   const nr = Nv.navRunsLeft(s), ar = As.assaultRunsLeft(s), n = Nv.nav(s), a = As.assault(s);
-  const card = (g: MgGame, art: string, title: string, line: string, badge: number) => `<button class="to-card mg-card k-${g}" data-act="mgopen" data-v="${g}"><span class="to-art" style="background-image:url('${sprite(art)}')"></span>
-    <span class="to-txt"><b>${title}</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}</button>`;
+  const th = themeOf(Date.now());
+  const card = (g: MgGame, art: string, title: string, line: string, badge: number) => `<button class="to-card mg-card k-${g}${th.game === g ? ' featured' : ''}" data-act="mgopen" data-v="${g}"><span class="to-art" style="background-image:url('${sprite(art)}')"></span>
+    <span class="to-txt"><b>${title}</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}${th.game === g ? `<i class="mg-feat">${th.icon} ×${THEME_MULT}</i>` : ''}</button>`;
   const era = eraOf(Date.now());
-  return `<h3 class="to-sect">Pilot's Deck <small class="mg-era" title="${esc(era.blurb)}">${esc(era.name)}</small></h3><div class="to-grid mg-deck">
+  return `<h3 class="to-sect">Pilot's Deck <small class="mg-era" title="${esc(era.blurb)}">${esc(era.name)}</small></h3>
+    <div class="mg-theme"><b>${th.icon} ${esc(th.name)}</b><small>${esc(th.blurb)} Ends in ${fmtTime((themeEndsAt(Date.now()) - Date.now()) / 1000)}.</small></div><div class="to-grid mg-deck">
     ${card('nav', 'subs/striker', 'Abyssal Navigator', `Tier ${Math.min(Nv.NAV_TIERS, n.cleared + 1)} · best ${fmtNum(n.best)}`, nr)}
     ${card('assault', 'map/kraken', 'Leviathan Assault', `Encounter ${Math.min(As.AS_LEVELS, a.cleared + 1)} · best ${fmtNum(a.best)}`, ar)}
     ${card('wreck', 'map_sub_salvage', 'Wreck Recovery', `Site ${Math.min(Wk.WR_SITES, Wk.wreck(s).cleared + 1)} · ${Wk.wreck(s).relics} relic${Wk.wreck(s).relics === 1 ? '' : 's'} raised`, Wk.wreckRunsLeft(s))}
@@ -75,7 +78,7 @@ function onClick(e: Event) {
   else if (act === 'lobby') { stopGame?.(); stopGame = null; lobby(v as MgGame); }
 }
 
-const back = (_g: MgGame) => `<button class="mg-x" data-mg="close" aria-label="Close">✕</button>`;
+const back = (g: MgGame) => { const th = themeOf(Date.now()); return `<button class="mg-x" data-mg="close" aria-label="Close">✕</button>${th.game === g ? `<div class="mg-themebar">${th.icon} <b>${esc(th.name)}</b> · rewarded runs pay ×${THEME_MULT} resources and manuals</div>` : ''}`; };
 function lobby(g: MgGame) {
   if (!root || !deps) return;
   const s = deps.state();

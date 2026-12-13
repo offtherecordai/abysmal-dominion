@@ -10,6 +10,7 @@
  */
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
+import { boostGrants } from '../themeweek';
 import { dayIndex, type GameState } from '../state';
 import { eraLock, eraLockText } from '../eras';
 
@@ -152,6 +153,7 @@ export function runReactor(s: GameState, level: number, raw: unknown): ReactorRe
   const record = !r.best[level] || moves < r.best[level];
   if (record) r.best[level] = moves;
   const grants = live.rewarded || firstClear ? reactorRewards(level, live.rewarded ? stars : 0, firstClear, newStars) : [];
+  boostGrants(s.now, 'reactor', grants, live.rewarded);
   applyGrants(s, grants);
   return { ok: true, solved, moves, par: g.par, stars, rewarded: live.rewarded, firstClear, record, grants };
 }

@@ -11,6 +11,7 @@
  */
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
+import { boostGrants } from '../themeweek';
 import { dayIndex, type GameState } from '../state';
 import { stormActive } from '../storm';
 import { eraLock, eraLockText } from '../eras';
@@ -165,6 +166,7 @@ export function runDisc(s: GameState, raw: unknown): DiscResult | { ok: false; r
   if (live.rewarded && stars) grants.push({ type: 'resources', bag: { rations: stars * 1500, ventgas: stars * 900 } });
   const n = catalogued(s), milestones: number[] = [];
   for (const m of MILESTONES) if (n >= m.at && !d.milestones.includes(m.at)) { d.milestones.push(m.at); milestones.push(m.at); grants.push(...m.grants); }
+  boostGrants(s.now, 'disc', grants, live.rewarded);
   applyGrants(s, grants);
   return { ok: true, photos, discoveries, improved, milestones, rewarded: live.rewarded, grants };
 }

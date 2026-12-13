@@ -10,6 +10,7 @@
  */
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
+import { boostGrants } from '../themeweek';
 import { dayIndex, type GameState } from '../state';
 import { eraLock, eraLockText } from '../eras';
 
@@ -256,6 +257,7 @@ export function runAssault(s: GameState, level: number, raw: unknown): AssaultRe
   if (record) a.bestByLevel[level] = score;
   a.best = Math.max(a.best, score);
   const grants = rewarded || firstClear ? assaultRewards(level, rewarded ? score : 0, rewarded && win, firstClear) : [];
+  boostGrants(s.now, 'assault', grants, rewarded);
   applyGrants(s, grants);
   return { ok: true, score, done: sim.done, dealt: sim.dealt, hpMax: sim.hpMax, hull: sim.hull, weakHits: sim.weakHits, fired: sim.fired, landed: sim.landed, seconds: Math.round(sim.tick / AS_HZ), rewarded, firstClear, record, grants };
 }

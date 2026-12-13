@@ -6637,3 +6637,9 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .getres h2 { margin: 0 0 8px; padding-right: 44px; } .gr-row { padding: 10px 12px; margin: 8px 0; border-radius: 12px; background: #051a2ecc; border: 1px solid #1f4d74; }
 .gr-row .row { display: flex; justify-content: space-between; } .gr-miss { color: #fca5a5; font-weight: 900; }
 .gr-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* Themed weeks */
+.mg-theme { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: linear-gradient(90deg, #3b2a05cc, #051a2ecc); border: 1px solid #a16207; }
+.mg-theme b { display: block; color: #fde68a; font-size: 13px; } .mg-theme small { color: #e2e8f0; font-size: 11px; }
+.mg-card.featured { box-shadow: 0 0 0 2px #eab308, 0 0 18px #eab30866; }
+.mg-feat { position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: 999px; background: #a16207; color: #fff7d6; font: 900 10px system-ui; font-style: normal; }
+.mg-themebar { margin: 0 44px 8px 0; padding: 6px 10px; border-radius: 10px; background: #3b2a05e6; border: 1px solid #a16207; color: #fde68a; font-size: 12px; }

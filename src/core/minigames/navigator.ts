@@ -10,6 +10,7 @@
  */
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
+import { boostGrants } from '../themeweek';
 import { dayIndex, type GameState } from '../state';
 import { eraLock, eraLockText } from '../eras';
 
@@ -270,6 +271,7 @@ export function runNav(s: GameState, tier: number, inputs: unknown): NavResult |
   if (sim.wreck) n.wrecks++;
   n.relics += sim.relics;
   const grants = rewarded || firstClear ? navRewards(tier, rewarded ? score : 0, rewarded ? sim.relics : 0, firstClear) : [];
+  boostGrants(s.now, 'nav', grants, rewarded);
   applyGrants(s, grants);
   return { ok: true, score, done: sim.done, distance: Math.round(sim.x), crystals: sim.crystals, relics: sim.relics, wreck: sim.wreck, hull: sim.hull, rewarded, firstClear, record, grants };
 }
