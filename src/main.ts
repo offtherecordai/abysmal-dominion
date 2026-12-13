@@ -2,7 +2,7 @@ import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
 import { GROUND } from './ui/dome';
 import { stormClock } from './ui/stormui';
 import { listenForMoves } from './net/socket';
-import { IS_DEV_BUILD, checkDevKey, enforcerAvailable, lockOwner, secretTapCounter, secretTriggerEnabled, unlockOwner } from './utils/devEnforcer';
+import { IS_DEV_BUILD, checkDevKey, enforcerAvailable, freePacksOn, lockOwner, secretTapCounter, secretTriggerEnabled, unlockOwner } from './utils/devEnforcer';
 import '@fontsource/oswald/latin-500.css';
 import '@fontsource/oswald/latin-600.css';
 import '@fontsource/oswald/latin-700.css';
@@ -311,6 +311,13 @@ async function exec(t: string, ...a: unknown[]): Promise<CommandResult> {
 }
 
 /** Store purchases. Free/crystal SKUs are commands; real-money ones charge the platform, then the server verifies the receipt. */
+/** Free Shop Packs (owner tools): claim through the game server's owner check, then the usual celebration. */
+async function claimFreePack(ref: string) {
+  const r = await exec('enforcerclaim', ref);
+  if (!r.ok) { result(r); return; }
+  if (ui.modal?.kind === 'confirmbuy' || ui.modal?.kind === 'offer') ui.modal = null;
+  toast(`${r.name ?? 'Pack claimed free'} · $0, no payment`);
+}
 async function buy(ref: string): Promise<{ ok: boolean; reason?: string; name?: string }> {
   const skuId = ref.startsWith('sku:') ? ref.slice(4) : ref;
   const sku = SKU_BY_ID[skuId];
@@ -582,6 +589,7 @@ function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
 
 function render() {
   noteQueues(state); // remember which slot each timer on screen sits in (see liveQueue)
+  shop.freeForOwner = freePacksOn(state);
   trackTab();
   const stripX = app.querySelector('.hs-strip')?.scrollLeft;
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => scrollMemo.set(el.dataset.keep!, { l: el.scrollLeft, t: el.scrollTop }));
@@ -1805,8 +1813,12 @@ async function handleClick(ev: MouseEvent) {
     case 'usebattery': { const r = await exec('usebattery', v || 'pack'); result(r, `+${v === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE} Oxygen (O₂)`); break; }
     case 'crystalrefill': result(await exec('crystalrefill'), `+${E.REFILL_CHARGE} Oxygen (O₂)`); break;
     // Every paid pack asks first: the confirmation lists exactly what is bought and for how much. Free claims go straight through.
-    case 'buy': if (SKU_BY_ID[v.startsWith('sku:') ? v.slice(4) : v]?.price.kind === 'free') purchased(await buy(v)); else ui.modal = { kind: 'confirmbuy', ref: v }; break;
-    case 'buyoffer': if (performance.now() - offerPoppedAt < OFFER_TAP_GUARD_MS) break; ui.modal = { kind: 'confirmbuy', ref: v, offer: true }; break;
+    // Owner tools, Free Shop Packs ON: a Shop pack or offer is claimed for $0 straight away, no checkout.
+    case 'buy': if (freePacksOn(state)) { await claimFreePack(v); break; }
+      if (SKU_BY_ID[v.startsWith('sku:') ? v.slice(4) : v]?.price.kind === 'free') purchased(await buy(v)); else ui.modal = { kind: 'confirmbuy', ref: v }; break;
+    case 'buyoffer': if (performance.now() - offerPoppedAt < OFFER_TAP_GUARD_MS) break;
+      if (freePacksOn(state)) { await claimFreePack(v); break; }
+      ui.modal = { kind: 'confirmbuy', ref: v, offer: true }; break;
     case 'confirmbuy': { const c = ui.modal; if (c?.kind !== 'confirmbuy') break; const r = await buy(c.ref); if (purchased(r) && ui.modal === c) ui.modal = null; break; }
     case 'claimcard': { const before = structuredClone(state); const r = await exec('claimcard', v); if (r.ok) celebrate({ title: 'Supply Card', grants: cardDaily(before, v === 'elite' ? 'elite' : 'basic'), chest: 'crate_open' }); else result(r); break; }
     case 'passclaim': { const lv = PASS_TRACK[Number(v) - 1], track = el.dataset.track === 'premium' ? 'premium' : 'free'; const r = await exec('passclaim', Number(v), track); if (r.ok && lv) celebrate({ tag: 'COMPLETE', title: `Pass Level ${v}`, grants: lv[track] }); else result(r); break; }

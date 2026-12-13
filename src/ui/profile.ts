@@ -17,7 +17,7 @@ import type { GameState } from '../core/state';
 import * as Wd from '../core/warden';
 import { BADGE_FRAMES, type BadgeFrame } from '../data/cosmetics';
 import { DOME_SKINS, type DomeSkin } from '../data/dome';
-import { ENFORCER_CRYSTAL_CAP, ENFORCER_RESOURCE_CAP, ENFORCER_VEILS, IS_DEV_BUILD, enforcerAvailable, isOwner, secretTriggerEnabled } from '../utils/devEnforcer';
+import { ENFORCER_CRYSTAL_CAP, ENFORCER_RESOURCE_CAP, ENFORCER_VEILS, IS_DEV_BUILD, enforcerAvailable, freePacksOn, isOwner, secretTriggerEnabled } from '../utils/devEnforcer';
 import { marchComposer, type ComposerUi } from './command';
 import { CRY, esc, sprite } from './html';
 import { crownIcon } from './icons';
@@ -118,7 +118,7 @@ export const secretAvailable = () => IS_DEV_BUILD || secretTriggerEnabled();
 
 export function enforcerModal(s: GameState, account: string | null): string {
   const tests = (s.warden?.domes ?? []).filter((d) => d.test);
-  const od = A.overdriveOn(s);
+  const od = A.overdriveOn(s), fp = freePacksOn(s);
   const row = (v: string, title: string, sub: string, cls = '') => `<button class="enf-row${cls ? ` ${cls}` : ''}" data-act="enforcer" data-v="${v}"><span><b>${title}</b><small>${sub}</small></span><i aria-hidden="true">›</i></button>`;
   return `<div class="enf"><h2 class="enf-title">${wardenIcon}Enforcer tools</h2>
     <p class="meta">Owner only. Nothing here is shown to players.${account ? ` Account id: <code>${esc(account)}</code>` : ''}</p>
@@ -131,6 +131,8 @@ export function enforcerModal(s: GameState, account: string | null): string {
     ${row('resources', 'Grant max resources', `Each resource to ${fmtNum(ENFORCER_RESOURCE_CAP)}, Crystals to ${fmtNum(ENFORCER_CRYSTAL_CAP)}`)}
     ${row('veils', 'Grant Ghost Veil packs', `+${ENFORCER_VEILS} of each tier: 2H, 8H, 24H, 3D, 7D, 30D`)}
     ${row('core', 'Instant Magma Core and dome max', 'Magma Core to its top level, hull 100%, Oxygen full')}
+    ${row('freepacks', `Free Shop Packs: ${fp ? 'ON' : 'OFF'}`, 'Claim any Shop pack for $0 without payment', fp ? 'on' : '')}
+    ${row('marchpacks', 'Unlock all March Packs', 'Permanently unlocks all 3 Shop march queues')}
     <h3 class="sect">Combat</h3>
     ${row('overdrive', `Enforcer Overdrive: ${od ? 'ON' : 'OFF'}`, `Fleets and heroes fight at +${A.OVERDRIVE_PCT}% attack, defense and hull`, od ? 'on' : '')}
     <h3 class="sect">Trench Map tests</h3>

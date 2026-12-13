@@ -138,7 +138,7 @@ export const ownerIds = (ctx: nkruntime.Context) => String((ctx.env ?? {}).OWNER
 export function stampOwner(s: GameState, ctx: nkruntime.Context) {
   const owner = !!ctx.userId && ownerIds(ctx).includes(ctx.userId);
   s.isDeveloperOwner = owner;
-  if (!owner && s.enforcer) s.enforcer.overdrive = false;
+  if (!owner && s.enforcer) { s.enforcer.overdrive = false; s.enforcer.freePacks = false; }
 }
 
 /** What a request needs to know about other commanders' domes before its commands run. */

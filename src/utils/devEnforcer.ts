@@ -17,7 +17,7 @@
  * Nothing here appears on a normal player's HUD: the entry point is drawn only when `enforcerAvailable` is true.
  */
 import type { GameState } from '../core/state';
-export { ENFORCER_ACTIONS, ENFORCER_CRYSTAL_CAP, ENFORCER_RESOURCE_CAP, ENFORCER_VEILS, enforcerGrant, isOwner, type EnforcerAction } from '../core/enforcer';
+export { ENFORCER_ACTIONS, ENFORCER_CRYSTAL_CAP, ENFORCER_RESOURCE_CAP, ENFORCER_VEILS, enforcerGrant, freePacksOn, isOwner, type EnforcerAction } from '../core/enforcer';
 
 /** SHA-256 (hex) of the build's VITE_DEV_KEY, or '' when the build has none. */
 export const DEV_KEY_HASH: string = typeof __DEV_KEY_HASH__ === 'string' ? __DEV_KEY_HASH__ : '';

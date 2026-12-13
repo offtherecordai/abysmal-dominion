@@ -26,6 +26,8 @@ export function purchasesRemaining(s: GameState, sku: Sku): number {
   if (w === 'season' && c.windowStart !== s.seasonPass.season) return sku.limit.count;
   return Math.max(0, sku.limit.count - c.count);
 }
+/** Count one purchase of a limited SKU (owner tools mark March Packs owned with it too). */
+export function markBought(s: GameState, sku: Sku) { bump(s, sku); }
 function bump(s: GameState, sku: Sku) {
   if (!sku.limit) return;
   const fresh = purchasesRemaining(s, sku) === sku.limit.count;
@@ -102,6 +104,28 @@ export function minorSpendCapHit(s: GameState, usd: number) {
   return spent + usd > c.minorMonthlyCapUsd;
 }
 
+/**
+ * Owner tools, Free Shop Packs: hand over everything a Shop pack or personal offer delivers, for nothing. Counts
+ * toward the pack's purchase limit like a buy (so March Packs, one-time packs and offers behave as owned), but
+ * records no payment, no spend and no Prestige points. The owner check is the caller's (core/enforcer.ts).
+ */
+export function claimFree(s: GameState, ref: string): PurchaseOutcome {
+  if (ref.startsWith('sku:')) ref = ref.slice(4);
+  ref = currentSkuRef(ref);
+  const sku = SKU_BY_ID[ref];
+  if (sku) {
+    const block = purchaseBlock(s, sku);
+    if (block) return { ok: false, reason: block };
+    applyGrants(s, skuGrants(s, sku)); bump(s, sku);
+    const o = s.offers.find((x) => x.id === `sku:${sku.sku}`); if (o) o.purchased = true;
+    return { ok: true, name: sku.name };
+  }
+  const plan = planPaid(s, ref);
+  if ('fail' in plan) return { ok: false, reason: plan.fail };
+  applyGrants(s, plan.grants); plan.commit();
+  return { ok: true, name: plan.name };
+}
+
 /** Deliver a verified real-money purchase. Receipts are single-use. */
 export function deliverPaid(s: GameState, plan: PaidPlan, receiptId: string, provider: string): PurchaseOutcome {
   if (s.purchases.some((p) => p.receiptId === receiptId)) return { ok: false, reason: 'invalid_receipt' };
@@ -124,9 +148,11 @@ export class StoreService {
   onEvent(fn: (e: StoreEvent) => void) { this.listeners.push(fn); return () => { this.listeners = this.listeners.filter((l) => l !== fn); }; }
   emit(e: StoreEvent) { for (const l of this.listeners) l(e); }
   get providerId() { return this.provider.id; }
-  displayPrice(sku: Sku) { return sku.price.kind === 'free' ? 'FREE' : this.provider.displayPrice(sku); }
+  /** Owner tools, Free Shop Packs ON: every price reads FREE (the app sets this each render from freePacksOn). */
+  freeForOwner = false;
+  displayPrice(sku: Sku) { return sku.price.kind === 'free' || this.freeForOwner ? 'FREE' : this.provider.displayPrice(sku); }
   /** Price label for a personalised offer: the store's local price for its price tier when there is one. */
-  offerPrice(usd: number) { return this.provider.priceFor?.(storeProductId({ id: 'offer:', usd }), usd) ?? `$${usd.toFixed(2)}`; }
+  offerPrice(usd: number) { return this.freeForOwner ? 'FREE' : this.provider.priceFor?.(storeProductId({ id: 'offer:', usd }), usd) ?? `$${usd.toFixed(2)}`; }
   /** What the game server should check for a payment made by chargeOnly. */
   receiptFor(receiptId: string) { return this.provider.receiptFor?.(receiptId) ?? receiptId; }
   /** Report the server's answer so the platform transaction can be closed. */

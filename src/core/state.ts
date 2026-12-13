@@ -167,7 +167,7 @@ export interface GameState {
    */
   isDeveloperOwner?: boolean;
   /** Owner tools: the Enforcer Overdrive combat preset. */
-  enforcer?: { overdrive: boolean };
+  enforcer?: { overdrive: boolean; /** Free Shop Packs: Shop buys are claimed for $0 (owner only; enforcer.ts). */ freePacks?: boolean };
   /** Anti-bully state: predator strikes, rogue commanders, and the smaller domes and predators on the map (core/warden.ts). */
   warden: WardenState;
   /** Dome teleport items in the inventory (core/citadel.ts). */

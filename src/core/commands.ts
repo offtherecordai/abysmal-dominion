@@ -49,7 +49,7 @@ import { VEIL_TIERS, useVeil } from './veil';
 import * as B from './breach';
 import * as Pf from './profile';
 import * as Wd from './warden';
-import { ENFORCER_ACTIONS, enforcerGrant } from './enforcer';
+import { ENFORCER_ACTIONS, enforcerClaim, enforcerGrant } from './enforcer';
 import type { GameState } from './state';
 import { advance } from './tick';
 import { GRID } from './mapgeo';
@@ -384,6 +384,7 @@ export const COMMANDS: Record<string, Handler> = {
   strike: (s, a) => res(Wd.sendStrike(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
   // Owner tools: refused unless the save carries isDeveloperOwner (which only the server sets, online).
   enforcer: (s, a) => named(enforcerGrant(s, oneOf(a, 0, ENFORCER_ACTIONS))),
+  enforcerclaim: (s, a) => named(enforcerClaim(s, str(a, 0))),
   block: (s, a) => { const id = str(a, 0); const b = (s.blocked ??= []); if (!b.includes(id)) b.push(id); if (b.length > 200) b.shift(); return ok(); },
   unblock: (s, a) => { const id = str(a, 0); s.blocked = (s.blocked ?? []).filter((x) => x !== id); return ok(); },
 };
