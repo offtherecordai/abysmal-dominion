@@ -28,7 +28,7 @@ export const BADGES: readonly BadgeDef[] = [
   { id: 'dredger', name: 'Deep Dredger', stat: 'dredge', pct: 15, label: 'Dredging Speed', color: '#34f5a4', icon: 'M12 3v9M7 8l5 4 5-4M5 14h14l-2 6H7z' },
   { id: 'ironhull', name: 'Iron Hull', stat: 'defense', pct: 15, label: 'Defense', color: '#7dd3fc', icon: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11h6M9 14h6' },
   { id: 'vanguard', name: 'Abyssal Vanguard', stat: 'rally', pct: 15, label: 'Rally Damage', color: '#a78bfa', icon: 'M12 3l2.4 5 5.6.6-4.2 3.8 1.2 5.6L12 15.2 7 18l1.2-5.6L4 8.6 9.6 8z' },
-  { id: 'runner', name: 'Trench Runner', stat: 'charge', pct: 15, label: 'Searchlight Recovery', color: '#38bdf8', icon: 'M13 2L5 13h6l-1 9 8-11h-6z' },
+  { id: 'runner', name: 'Trench Runner', stat: 'charge', pct: 15, label: 'Oxygen Recovery', color: '#38bdf8', icon: 'M13 2L5 13h6l-1 9 8-11h-6z' },
   { id: 'relic', name: 'Relic Keeper', stat: 'yield', pct: 15, label: 'Resource Yield', color: '#5eead4', icon: 'M12 2l7 6-7 14-7-14zM5 8h14M9 8l3 14 3-14' },
   { id: 'silent', name: 'Silent Tide', stat: 'scout', pct: 15, label: 'Scout Speed', color: '#c4b5fd', icon: 'M3 12c3-4 6-4 9 0s6 4 9 0M3 17c3-4 6-4 9 0s6 4 9 0M12 7a2 2 0 1 0 0-.1' },
 ];

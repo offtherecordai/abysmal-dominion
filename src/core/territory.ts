@@ -28,7 +28,7 @@ import { ALLIED_BLOCK, officersOnly, bastionOf, homeCoord, isOfficer, knownCoven
 import { checkFleet, fleetPower, marchCapacity, takeFleet, type ActionResult } from './actions';
 import { landingCheck } from './citadel';
 import { canAttackTile, tileById, travelSeconds } from './world';
-import { covMembers, inCovenant, isMember, rallyJoiners, teamCredit } from './covenant';
+import { covMembers, isMember, rallyJoiners, teamCredit } from './covenant';
 import { addWounded, marchTravel } from './economy';
 import { applyGrants } from './grants';
 import { CENTER, GRID, fromCoord, hash01, toCoord } from './mapgeo';
@@ -308,7 +308,7 @@ export function resolveBehemoth(s: GameState, m: March) {
 // ---------------- Rallies on Hostile strongholds ----------------
 /** One-tap Covenant rally on an outpost held by a Hostile Covenant: musters for five minutes, then sails with the members. */
 export function rallyHostile(s: GameState, tileId: string, squad: Squad, heroIds: string[]): ActionResult {
-  if (!inCovenant(s)) return fail('Join a Covenant to lead rallies');
+  if (!isMember(s)) return fail('Join a Covenant to lead rallies');
   const tile = tileById(s.world, tileId);
   if (!tile) return fail('Unknown location');
   const tag = ownerTag(s, tile.owner);

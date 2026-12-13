@@ -18,7 +18,7 @@ export const SYMBIONTS: Record<SymbiontId, SymbiontDef> = {
   eel: { id: 'eel', name: 'Voltaic Trench Eel', kind: 'Symbiont', rarity: 'rare', unlock: { catalysts: 0, helix: 0 },
     text: 'Every 10 s a bio-electric arc stuns enemy Divers for 2 s; Spearheads attack 10% faster.' },
   nautilus: { id: 'nautilus', name: 'Bathymetric Nautilus Drone', kind: 'Recon Probe', rarity: 'epic', unlock: { catalysts: 40, helix: 0 },
-    text: 'Searchlight scans reach 20% further; its Field Pulse adds 15% harvesting yield for 2 hours.' },
+    text: 'Sonar Scans reach 20% further; its Field Pulse adds 15% harvesting yield for 2 hours.' },
   mantis: { id: 'mantis', name: 'Carapace Mantis Rig', kind: 'Recon Probe', rarity: 'epic', unlock: { catalysts: 80, helix: 0 },
     text: 'Fractures armor on critical hits: Goliaths and Striker escorts gain 12% armor-penetration.' },
   larva: { id: 'larva', name: 'Abyssal Leviathan Larva', kind: 'Symbiont', rarity: 'mythic', unlock: { catalysts: 120, helix: 40 },

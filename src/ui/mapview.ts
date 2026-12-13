@@ -10,7 +10,7 @@ import { armyPower } from '../core/combat';
 import * as E from '../core/economy';
 import { fmtClock, fmtEta, fmtNum, fmtTime } from '../core/format';
 import { unreadReports } from '../core/reports';
-import { inCovenant } from '../core/covenant';
+import { inCovenant, isMember } from '../core/covenant';
 import { nodeById } from '../core/gather';
 import { liveMonsters, spawnById, spawnDef } from '../core/spawns';
 import { type GameState } from '../core/state';
@@ -21,12 +21,13 @@ import { sea as seaGate } from './mapgate';
 import { citadelDrawer, lordTitleHtml, spotCard, teleportCard } from './citadel';
 import { tilePos, toCoord } from '../core/mapgeo';
 import { marchComposer, nodeDetail, nodeList } from './command';
-import { monsterArt } from './art';
+import { monsterArt, nodeArtUrl } from './art';
 import * as G from '../core/veil';
 import { veilHomeCard, veilRivalRow } from './veil';
 import { breachHomeCard } from './breach';
 import * as I from '../core/intel';
-import { CRY, SLC, consIcon, esc, sprite } from './html';
+import { CRY, O2, consIcon, esc, sprite } from './html';
+import { POCKET_KINDS, kindUnlocked, searchKinds, searchMaxLv, tidyQuery, newSearch, type SearchTab } from './sonarsearch';
 import * as Wd from '../core/warden';
 import { nameplateHtml, predatorIcon, wardenDomeCard } from './profile';
 import { chips } from './common';
@@ -35,7 +36,7 @@ import { accordChip, pinCard, placeHerald, spotTerritory, structureCard } from '
 import { ownerTag as pactTag, standing } from '../core/accord';
 import { ALLIED_BLOCK } from '../core/accord';
 
-/** Recharge Searchlight: battery items from inventory, the Instant Crystal Refill, and the supply-pack shortcut. */
+/** Refill Oxygen (O₂): canisters from inventory, the Instant Crystal Refill, and the supply-pack shortcut. */
 export function batteryModal(s: GameState): string {
   const cap = E.chargeCap(s), c = Math.floor(s.charge), tm = E.chargeTimers(s), ref = E.refillInfo(s);
   const pct = Math.min(100, (s.charge / cap) * 100);
@@ -47,16 +48,16 @@ export function batteryModal(s: GameState): string {
     : `<button class="btn glow" data-act="crystalrefill" ${s.crystals >= ref.cost ? '' : 'disabled'}>${CRY}${ref.cost}</button>`;
   return `<div class="batt-prompt charge">
     <div class="cp-head"><div class="bp-cell" aria-hidden="true"><i style="height:${pct.toFixed(0)}%"></i></div>
-      <div><h2>Recharge Searchlight</h2><div class="cp-amount"><b>${c}</b>/${cap} <span>Charge</span></div>
+      <div><h2>Refill Oxygen</h2><div class="cp-amount"><b>${c}</b>/${cap} <span>O₂</span></div>
       <div class="cp-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-      <p class="cp-timer">${s.charge > cap ? `Over the cap · +1 regen resumes below ${cap}` : s.charge >= cap ? 'Fully charged' : `+1 in <b>${fmtClock(tm.next)}</b> · Full in <b>${fmtEta(tm.full)}</b>`}</p></div></div>
-    <p class="cp-costs">Scan <b>${E.SCAN_COST}</b> · SWEEP <b>${E.SWEEP_COST}</b> · +1 Charge every ${E.CHARGE_REGEN_SEC / 60} min</p>
+      <p class="cp-timer">${s.charge > cap ? `Over the cap · +1 regen resumes below ${cap}` : s.charge >= cap ? 'Tanks full' : `+1 in <b>${fmtClock(tm.next)}</b> · Full in <b>${fmtEta(tm.full)}</b>`}</p></div></div>
+    <p class="cp-costs">Hunts and rallies use O₂ · Sonar Scan <b>${E.SCAN_COST}</b> · SWEEP <b>${E.SWEEP_COST}</b> · +1 O₂ every ${E.CHARGE_REGEN_SEC / 60} min</p>
     <div class="cp-list">
-      ${item(consIcon('battery_cell', 'cp-art'), 'Small Battery Cell', `+${E.CELL_CHARGE} Charge`, `Owned ×${s.batteryCells}`, use('cell', s.batteryCells))}
-      ${item(consIcon('battery_pack', 'cp-art'), 'Heavy Battery Pack', `+${E.HEAVY_CHARGE} Charge`, `Owned ×${s.batteryPacks}`, use('pack', s.batteryPacks))}
-      ${item(`<span class="cp-cry">${CRY}</span>`, 'Instant Crystal Refill', `+${E.REFILL_CHARGE} Charge`, `Refills today ${ref.used}/${E.REFILL_COSTS.length}${ref.cost != null && ref.used ? ' · price rises each refill' : ' · resets 00:00 UTC'}`, refillBtn)}
+      ${item(consIcon('battery_cell', 'cp-art'), 'Small Oxygen Canister', `+${E.CELL_CHARGE} O₂`, `Owned ×${s.batteryCells}`, use('cell', s.batteryCells))}
+      ${item(consIcon('battery_pack', 'cp-art'), 'Large Oxygen Canister', `+${E.HEAVY_CHARGE} O₂`, `Owned ×${s.batteryPacks}`, use('pack', s.batteryPacks))}
+      ${item(`<span class="cp-cry">${CRY}</span>`, 'Instant Crystal Refill', `+${E.REFILL_CHARGE} O₂`, `Refills today ${ref.used}/${E.REFILL_COSTS.length}${ref.cost != null && ref.used ? ' · price rises each refill' : ' · resets 00:00 UTC'}`, refillBtn)}
     </div>
-    <button class="btn ghost mt cp-store" data-act="gotostore" data-v="batteries">Battery Supply Packs</button></div>`;
+    <button class="btn ghost mt cp-store" data-act="gotostore" data-v="batteries">Oxygen Supplies</button></div>`;
 }
 
 // ---------------- Sonar Radar (Intel) ----------------
@@ -100,7 +101,7 @@ export function radarModal(s: GameState): string {
       <div class="rm-title"><h2>Sonar Radar</h2><div class="rm-level"><span class="rm-lv">Radar Array Lv. ${it.level}</span>${maxed ? '<small>Max level</small>' : `<small>${it.xp}/${need} dispatches to Lv. ${it.level + 1}</small>`}</div>
         <div class="rm-xp"><i style="width:${maxed ? 100 : (it.xp / need) * 100}%"></i></div></div></div>
     <div class="rm-refresh"><span>Fresh contacts in <b data-until="${I.nextIntelRefresh(s)}">${fmtTime((I.nextIntelRefresh(s) - s.now) / 1000)}</b></span>${refresh}</div>
-    <p class="rm-note">Locating a contact costs no Searchlight Charge: tap one to pan the map to it and dispatch a sub. ${it.contacts.length} contacts on the scope · ${it.done} dispatches completed.</p>
+    <p class="rm-note">Locating a contact costs no Oxygen: tap one to pan the map to it and dispatch a sub. ${it.contacts.length} contacts on the scope · ${it.done} dispatches completed.</p>
     <div class="intel-grid">${cards || '<p class="meta">The scope is quiet. Fresh contacts arrive with the next refresh.</p>'}</div></div>`;
 }
 /** Map side panel for a selected Intel contact. */
@@ -110,20 +111,46 @@ function intelDetail(s: GameState, ui: UiState, c: I.IntelContact): string {
   const head = `<div class="card intel-detail r-${c.rarity}"><div class="ic-top"><span class="ic-rarity">${I.RARITY_NAME[c.rarity]}</span><span class="ic-badge ${st.cls}">${st.badge}</span></div>
     <div class="row-flex"><img src="${sprite(intelArt(c))}" style="width:72px;height:72px;object-fit:contain" alt=""><div><h3>${esc(c.name)}</h3><div class="meta">${INTEL_ICON[c.kind]} ${I.KIND_NAME[c.kind]}${combat ? ` · Lv ${c.level}` : ''}</div></div></div>
     <p class="meta">${esc(c.blurb)}</p>
-    <dl class="kv">${combat ? `<dt>Power</dt><dd>⚔ ${fmtNum(intelPower(c))}</dd>` : '<dt>Battle</dt><dd>None</dd>'}<dt>Travel</dt><dd>${fmtTime(I.intelTravel(s, c))}</dd><dt>Charge</dt><dd>0 · radar fix</dd>${c.kind === 'kraken' ? '<dt>Rally</dt><dd>4 covenant allies join your Rally Vessel</dd>' : ''}</dl>
+    <dl class="kv">${combat ? `<dt>Power</dt><dd>⚔ ${fmtNum(intelPower(c))}</dd>` : '<dt>Battle</dt><dd>None</dd>'}<dt>Travel</dt><dd>${fmtTime(I.intelTravel(s, c))}</dd><dt>O₂</dt><dd>0 · radar fix</dd>${c.kind === 'kraken' ? '<dt>Rally</dt><dd>4 covenant allies join your Rally Vessel</dd>' : ''}</dl>
     ${chips(c.reward)}<div class="ic-act mt">${intelAction(s, c, false)}</div></div>`;
-  return head + (c.status === 'new' ? `<div class="card mt">${marchComposer(s, ui, { act: 'inteldispatch', target: c.id, travel: I.intelBaseTravel(s, c), label: c.kind === 'kraken' ? 'Start Rally · free' : 'Dispatch · free', rally: c.kind === 'kraken', reason: c.kind === 'kraken' && !inCovenant(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>` : '');
+  return head + (c.status === 'new' ? `<div class="card mt">${marchComposer(s, ui, { act: 'inteldispatch', target: c.id, travel: I.intelBaseTravel(s, c), label: c.kind === 'kraken' ? 'Start Rally · free' : 'Dispatch · free', rally: c.kind === 'kraken', reason: c.kind === 'kraken' && !isMember(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>` : '');
+}
+
+/**
+ * The Sonar Search drawer (the magnifier at the bottom left of the map): tabs for Leviathans, Krakens and Strata
+ * Pockets, the kinds (greyed until the State Age brings them), a level with − / +, and SEARCH, which glides the map to
+ * the nearest match (again: the next nearest). No backdrop: the map stays live above it.
+ */
+function searchDrawer(s: GameState, ui: UiState): string {
+  const q = tidyQuery(s, ui.search ?? newSearch()), max = searchMaxLv(s, q.tab);
+  const tab = (t: SearchTab, label: string) => `<button class="srch-tab${q.tab === t ? ' on' : ''}" data-act="srchtab" data-v="${t}" aria-pressed="${q.tab === t}">${label}</button>`;
+  const art = (id: string) => (q.tab === 'pocket' ? nodeArtUrl(id as (typeof POCKET_KINDS)[number]['id']) : sprite(monsterArt(SEA_MONSTERS.find((d) => d.id === id)!)));
+  const kinds = searchKinds(s, q.tab).map((k) => {
+    const ok = kindUnlocked(s, q.tab, k.id);
+    return `<button class="srch-kind${k.id === q.kind ? ' on' : ''}${ok ? '' : ' later'}" data-act="srchkind" data-v="${k.id}" ${ok ? '' : 'disabled title="Rises with the State Age"'} aria-pressed="${k.id === q.kind}"><img src="${art(k.id)}" alt=""><span>${esc(k.name.replace(/^The /, ''))}</span></button>`;
+  }).join('');
+  return `<section class="bsheet map-sheet srch-sheet" aria-label="Sonar Search">
+    <header class="srch-head"><h3>Sonar Search</h3><button class="bs-close" data-act="mappanel" data-v="" aria-label="Close">✕</button></header>
+    <div class="srch-tabs" role="group" aria-label="What to find">${tab('beast', 'Beasts')}${tab('boss', 'Bosses / Kraken')}${tab('pocket', 'Strata Pockets')}</div>
+    <div class="srch-kinds">${kinds}</div>
+    <div class="srch-row"><span class="srch-l">Level</span>
+      <button class="srch-step" data-act="srchlv" data-v="-1" ${q.lv <= 1 ? 'disabled' : ''} aria-label="Lower level">−</button><b class="srch-lv">Lv ${q.lv}</b>
+      <button class="srch-step" data-act="srchlv" data-v="1" ${q.lv >= max ? 'disabled' : ''} aria-label="Higher level">+</button>
+      <small>${q.tab === 'pocket' ? `Lv 1–${max}` : `up to Lv ${max} today`}</small></div>
+    <button class="btn glow srch-go" data-act="srchgo">SEARCH</button>
+    ${q.note ? `<p class="srch-note" role="status">${esc(q.note)}</p>` : `<p class="srch-note meta">${q.tab === 'pocket' ? 'Finds the nearest pocket to your dome. Search again for the next one.' : 'Finds the nearest one to your dome. Search again for the next one.'}</p>`}
+  </section>`;
 }
 
 const monsterPower = (b: (typeof SEA_MONSTERS)[number]) => armyPower(b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: 0 });
-/** Leviathan / Kraken sheet: a hunt costs its Searchlight Charge; a Kraken is a 5-minute covenant rally. */
+/** Leviathan / Kraken sheet: a hunt costs its Oxygen (O₂); a Kraken is a 5-minute covenant rally. */
 function monsterDetail(s: GameState, ui: UiState, b: (typeof SEA_MONSTERS)[number], spawnId?: string): string {
   const travel = b.rally ? 60 + b.level * 5 : 30 + b.level * 8, sb = b.storm;
   const art = `<span class="md-art-wrap"><img class="md-art" src="${sprite(monsterArt(b))}" alt="">${sb ? surgeAura(b) : ''}</span>`;
   return `<div class="card md-head${sb ? ' storm-boss' : ''}"><div class="row-flex">${art}<div><h3>${esc(b.name)}</h3><div class="meta">${sb ? `${esc(sb.title)} · Storm ${b.rally ? 'Kraken · Covenant rally' : 'Leviathan'}` : b.rally ? 'Trench Kraken · Covenant rally' : 'Trench Leviathan'} · Lv ${b.level}</div></div></div>
     ${sb ? `<p class="sb-ability"><b>${esc(sb.ability)}</b> ${esc(sb.note)}</p>` : ''}
-    <dl class="kv"><dt>Power</dt><dd>⚔ ${fmtNum(monsterPower(b))}</dd><dt>Charge</dt><dd>⚡ ${b.stamina}</dd>${b.rally ? '<dt>Rally</dt><dd>Musters 5:00 · members join with Goliaths</dd>' : ''}</dl>${chips(b.reward)}</div>
-    <div class="card mt">${marchComposer(s, ui, { act: 'monster', target: spawnId ? `${b.id}:${spawnId}` : b.id, charge: b.stamina, travel, label: b.rally ? '📯 Start Rally' : '🎯 Hunt', rally: b.rally, enemyPower: b.rally ? undefined : monsterPower(b), reason: b.rally && !inCovenant(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>`;
+    <dl class="kv"><dt>Power</dt><dd>⚔ ${fmtNum(monsterPower(b))}</dd><dt>O₂</dt><dd>${O2}${b.stamina}</dd>${b.rally ? '<dt>Rally</dt><dd>Musters 5:00 · members join with Goliaths</dd>' : ''}</dl>${chips(b.reward)}</div>
+    <div class="card mt">${marchComposer(s, ui, { act: 'monster', target: spawnId ? `${b.id}:${spawnId}` : b.id, charge: b.stamina, travel, label: b.rally ? '📯 Start Rally' : '🎯 Hunt', rally: b.rally, enemyPower: b.rally ? undefined : monsterPower(b), reason: b.rally && !isMember(s) ? 'Join a Covenant to lead Kraken rallies' : undefined })}</div>`;
 }
 
 const RAIL_ICON = {
@@ -167,11 +194,11 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const live = liveMonsters(s);
   const lvOf = (id: string) => { const l = live.filter((x) => x.def === id).map((x) => spawnDef(x).level); return l.length ? [Math.min(...l), Math.max(...l)] as const : null; };
   const lvText = (r: readonly [number, number]) => (r[0] === r[1] ? `Lv ${r[0]}` : `Lv ${r[0]}–${r[1]}`);
-  const stormStrip = storm ? `<div class="hunt-strip">${SEA_MONSTERS.filter((b) => b.storm && lvOf(b.id)).map((b) => { const r = lvOf(b.id)!; return `<button class="hunt-tile" data-act="locatemonster" data-v="${b.id}" title="${esc(b.name)}: ${esc(b.storm!.title)}"><span class="md-art-wrap"><img src="${sprite(monsterArt(b))}" alt="">${surgeAura(b)}</span><b>${esc(b.name.replace(/^The /, ''))}</b><small>${lvText(r)} · ${b.rally ? 'Rally' : `⚡${b.stamina}`}</small></button>`; }).join('')}</div>` : '';
+  const stormStrip = storm ? `<div class="hunt-strip">${SEA_MONSTERS.filter((b) => b.storm && lvOf(b.id)).map((b) => { const r = lvOf(b.id)!; return `<button class="hunt-tile" data-act="locatemonster" data-v="${b.id}" title="${esc(b.name)}: ${esc(b.storm!.title)}"><span class="md-art-wrap"><img src="${sprite(monsterArt(b))}" alt="">${surgeAura(b)}</span><b>${esc(b.name.replace(/^The /, ''))}</b><small>${lvText(r)} · ${b.rally ? 'Rally' : `${O2}${b.stamina}`}</small></button>`; }).join('')}</div>` : '';
   const monsters = stormStrip + SEA_MONSTERS.filter((b) => !b.storm).map((b) => {
     const r = lvOf(b.id), low = r ? spawnDef({ def: b.id, lv: r[0] }) : b;
     return `<button class="hunt-row${b.rally ? ' kraken' : ''}${r ? '' : ' later'}" data-act="locatemonster" data-v="${b.id}"${r ? '' : ' disabled'}><img src="${sprite(monsterArt(b))}" alt="">
-    <span class="grow"><b>${esc(b.name)}</b><small>${b.rally ? 'Kraken rally' : 'Leviathan'} · ${r ? `${lvText(r)} · ⚔ ${fmtNum(monsterPower(low))}${r[0] !== r[1] ? '+' : ''}` : 'Not in the trench yet: rises with the State Age'}</small></span><span class="hunt-cost">⚡${b.stamina}</span></button>`;
+    <span class="grow"><b>${esc(b.name)}</b><small>${b.rally ? 'Kraken rally' : 'Leviathan'} · ${r ? `${lvText(r)} · ⚔ ${fmtNum(monsterPower(low))}${r[0] !== r[1] ? '+' : ''}` : 'Not in the trench yet: rises with the State Age'}</small></span><span class="hunt-cost">${O2}${b.stamina}</span></button>`;
   }).join('');
   const t = ui.selectedTile ? tileById(w, ui.selectedTile) : null;
   const pickedIntel = ui.selectedTile?.startsWith('intel:') ? I.contactById(s, ui.selectedTile.slice(6)) : undefined;
@@ -215,8 +242,9 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const panel = (title: string, sub: string, body: string) => `<div class="sheet-scrim" data-act="mappanel" data-v="" aria-hidden="true"></div>
     <section class="bsheet map-sheet" aria-label="${esc(title)}"><header class="bs-head"><div class="bs-title"><h3>${title}</h3><span class="meta">${sub}</span></div><button class="bs-close" data-act="mappanel" data-v="" aria-label="Close">✕</button></header>
     <div class="bs-body" data-keep="sheet">${body}</div></section>`;
-  const panels = ui.mapPanel === 'hunts' ? panel('Leviathans & Kraken Rallies', `Hunts cost Searchlight Charge · you have ${SLC}${Math.floor(s.charge)}`, `<div class="hunt-list">${monsters}</div>`)
-    : ui.mapPanel === 'gather' ? panel('Strata Pockets', 'Ore, Gas, Alloy, Isotope and Kelp pockets · one squad per pocket · no Charge', nodeList(s)) : '';
+  const panels = ui.mapPanel === 'hunts' ? panel('Leviathans & Kraken Rallies', `Hunts cost Oxygen (O₂) · you have ${O2}${Math.floor(s.charge)}`, `<div class="hunt-list">${monsters}</div>`)
+    : ui.mapPanel === 'search' ? searchDrawer(s, ui)
+    : ui.mapPanel === 'gather' ? panel('Strata Pockets', 'Ore, Gas, Alloy, Isotope and Kelp pockets · one squad per pocket · no O₂', nodeList(s)) : '';
   const unread = unreadReports(s), openContacts = A.activeBounties(s).some((b) => !s.bounties.done.includes(b.id));
   return `<div class="map-screen${storm ? ' storm' : ''}">${sea}${stormGauge(s)}
     <div class="map-float r rail">${railButtons(s, unread, openContacts)}    </div>

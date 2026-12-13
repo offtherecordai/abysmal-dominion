@@ -18,8 +18,8 @@ import type { ExTab, ShopTab, Tab, UiState } from './types';
 export const grantLabel = (g: Grant): string => {
   switch (g.type) {
     case 'crystals': return `${CRY}${fmtNum(g.amount)} Crystals`;
-    case 'batteryPacks': return `${PACK}${g.amount} Heavy Battery Pack${g.amount > 1 ? 's' : ''}`;
-    case 'batteryCells': return `${CELL}${g.amount} Small Battery Cell${g.amount > 1 ? 's' : ''}`;
+    case 'batteryPacks': return `${PACK}${g.amount} Large Oxygen Canister${g.amount > 1 ? 's' : ''}`;
+    case 'batteryCells': return `${CELL}${g.amount} Small Oxygen Canister${g.amount > 1 ? 's' : ''}`;
     case 'resources': return RESOURCE_IDS.filter((r) => g.bag[r]).map((r) => resAmt(r, g.bag[r]!)).join(' · ');
     case 'acceleratorMinutes': return `${HYD}${haTime(g.amount)} Hydro-Accelerators`;
     case 'silverKeys': return `${BCN}${g.amount} ${BEACON_NAME.silver}${g.amount > 1 ? 's' : ''}`;
@@ -29,7 +29,7 @@ export const grantLabel = (g: Grant): string => {
     case 'tagDraw': return `${BTG}${g.amount} ${RARITY_NAME[g.rarity]} BioTag${g.amount === 1 ? '' : 's'}`;
     case 'heroUnlock': return `${RARITY_NAME[HERO_BY_ID[g.heroId].rarity].toUpperCase()} hero ${HERO_BY_ID[g.heroId].name}`;
     case 'gear': return `${GEAR_TIERS[gearTier(g.level) - 1].name} ${GEAR_DEFS[g.slot].label} +${g.level}${g.stars ? ` ${g.stars}★` : ''}`;
-    case 'stamina': return `${SLC}${g.amount} Searchlight Charge`;
+    case 'stamina': return `${SLC}${g.amount} Oxygen (O₂)`;
     case 'skillManuals': return `${SKM}${g.amount} Skill Manual${g.amount === 1 ? '' : 's'}`;
     case 'combatManuals': return `${CBM}${g.amount} Combat Manual${g.amount === 1 ? '' : 's'}`;
     case 'fuelCells': return `${FUEL}${g.amount} Core Fuel Cell${g.amount === 1 ? '' : 's'}`;

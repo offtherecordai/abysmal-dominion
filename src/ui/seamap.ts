@@ -23,6 +23,7 @@ import { youAreLordAbyss } from '../core/reign';
 import { fmtTime } from '../core/format';
 import { liveMonsters, monsterWidth, spawnById, spawnDef } from '../core/spawns';
 import { leveledMonster } from '../core/stateage';
+import { POCKET_KINDS, type SearchQuery } from './sonarsearch';
 import { INTEL_ART, KRAKEN_ART, NODE_COLOR, hasArt, monsterArt, nodeArtUrl, nodeSvg, surgeAura } from './art';
 export { INTEL_ART };
 import { esc, sprite } from './html';
@@ -114,6 +115,43 @@ export function locateMonster(s: GameState, defId: string): string | null {
   pendingFocus = b;
   if (viewport() && cam.ready) { focus(b.x, b.y); pendingFocus = null; }
   return b.key;
+}
+// ---------------- Sonar Search ----------------
+/** The target the last Sonar Search found: its ring pulses cyan for a while (and it stays lit). */
+let foundKey = '', foundAt = 0;
+const FOUND_PULSE_MS = 9000;
+/**
+ * Sonar Search: the nearest target of the kind and level asked for, counted from your Home Dome (`q.n` past the
+ * nearest, so searching again moves on to the next one). No exact match: the nearest level there is. The camera glides
+ * to it, above the drawer, and it is lit with a pulsing cyan ring, ready to tap for Hunt, Rally or Dredge.
+ */
+export function sonarSearch(s: GameState, q: SearchQuery): { note: string; next: number } {
+  const home = tilePos(homeTile(s.world)), dist = (p: { x: number; y: number }) => Math.hypot(p.x - home.x, p.y - home.y);
+  const cands: { key: string; x: number; y: number; lv: number; name: string }[] = q.tab === 'pocket'
+    ? pockets.filter((p) => p.kind === q.kind).map((p) => ({ key: p.key, x: p.x, y: p.y, lv: p.level, name: p.label }))
+    : monsterSpawns(s).filter((b) => b.def.id === q.kind).map((b) => ({ key: b.key, x: b.x, y: b.y, lv: b.def.level, name: b.def.name }));
+  const kindName = q.tab === 'pocket' ? (POCKET_KINDS.find((k) => k.id === q.kind)?.name ?? 'Strata Pocket') : SEA_MONSTERS.find((d) => d.id === q.kind)?.name ?? 'target';
+  if (!cands.length) return { note: `No ${kindName} in the trench right now${q.tab === 'pocket' ? '' : ': one will surface shortly'}.`, next: 0 };
+  let lv = q.lv, pool = cands.filter((c) => c.lv === lv), miss = '';
+  if (!pool.length) {
+    lv = cands.map((c) => c.lv).sort((a, b) => Math.abs(a - q.lv) - Math.abs(b - q.lv) || a - b)[0];
+    pool = cands.filter((c) => c.lv === lv);
+    miss = `No Lv ${q.lv} ${kindName} out there: `;
+  }
+  pool.sort((a, b) => dist(a) - dist(b));
+  const k = q.n % pool.length, t = pool[k];
+  // Light it and mark it found (the ring pulses), dropping the last one's mark.
+  const vp = viewport();
+  if (foundKey && foundKey !== t.key) { vp?.querySelector(`.sea-obj[data-v="${CSS.escape(foundKey)}"]`)?.classList.remove('found'); pocketEls.get(foundKey)?.classList.remove('found'); }
+  foundKey = t.key; foundAt = performance.now();
+  located.add(t.key);
+  const o = objs.find((x) => x.key === t.key); if (o) { o.el.classList.add('located', 'found'); }
+  const el = vp?.querySelector(`.sea-obj[data-v="${CSS.escape(t.key)}"]`); el?.classList.add('located', 'found');
+  pocketEls.get(t.key)?.classList.add('located', 'found');
+  redrawSeabedPins();
+  // Glide there, close enough to tap, with it in the upper part of the view (the drawer covers the bottom).
+  if (vp && cam.ready) camTo(t.x, t.y, cam.z < TACT_Z ? 0.72 : cam.z, 0.3, 650); else pendingFocus = t;
+  return { note: `${miss}Lv ${t.lv} ${t.name} · ${meters(t.x, t.y)} from your dome${pool.length > 1 ? ` · ${k + 1} of ${pool.length} at Lv ${t.lv}` : ''}`, next: q.n + 1 };
 }
 /** From the Strata Pocket list: pan to a node and keep it lit. */
 export function locateNode(s: GameState, id: string) {
@@ -261,7 +299,7 @@ function rewardBits(key: string): string[] {
   return t ? RESOURCE_IDS.filter((r) => t.income[r]).map((r) => `+${fmtNum(t.income[r]!)} ${RESOURCES[r].short}/h`) : [];
 }
 
-const radarButton = () => `<button class="sea-rbtn${radar.open ? ' on' : ''}${radar.fresh ? ' fresh' : ''}" data-radar="toggle" aria-expanded="${radar.open}" title="Radar Contacts: every target your Searchlight found"><span class="rl-ping" aria-hidden="true"></span><b>Radar</b><em>${radar.hits.length}</em></button>`;
+const radarButton = () => `<button class="sea-rbtn${radar.open ? ' on' : ''}${radar.fresh ? ' fresh' : ''}" data-radar="toggle" aria-expanded="${radar.open}" title="Radar Contacts: every target your sonar found"><span class="rl-ping" aria-hidden="true"></span><b>Radar</b><em>${radar.hits.length}</em></button>`;
 function radarHtml(): string {
   if (!radar.open) return '';
   // The Covenant's Tactical Pins ride the drawer too (their own tab, and first under All).
@@ -777,7 +815,7 @@ let hintOff = (() => { try { return globalThis.localStorage?.getItem(HINT_KEY) =
 export const MAP_HINT = { zoom: 'Pinch to zoom; the globe shows the whole trench.', zoomPointer: 'Scroll to zoom; the globe shows the whole trench.' };
 function hintHtml(): string {
   if (hintOff) return '';
-  return `<div class="sea-hint${beam.used ? ' gone' : ''}" role="note"><p>Targets lurk unseen in the murk. <b>SCAN</b> (${SCAN_COST} Charge) lights a wide circle round the view and lists every target in it; <b>SWEEP</b> (${SWEEP_COST}) pings much farther. <span class="sh-touch">${MAP_HINT.zoom}</span><span class="sh-pointer">${MAP_HINT.zoomPointer}</span></p><button class="sh-x" data-sea="hint" aria-label="Close this guide" title="Close">✕</button></div>`;
+  return `<div class="sea-hint${beam.used ? ' gone' : ''}" role="note"><p>Targets lurk unseen in the murk. <b>SEARCH</b> (the magnifier) finds the nearest Leviathan, Kraken or Strata Pocket of the level you want. <b>SONAR SCAN</b> (${SCAN_COST} O₂) lights a wide circle round the view; <b>SWEEP</b> (${SWEEP_COST} O₂) pings much farther. <span class="sh-touch">${MAP_HINT.zoom}</span><span class="sh-pointer">${MAP_HINT.zoomPointer}</span></p><button class="sh-x" data-sea="hint" aria-label="Close this guide" title="Close">✕</button></div>`;
 }
 /** Below this zoom the map switches to the strategic Trench World Map overview. */
 export const STRAT_Z = 0.3;
@@ -1119,6 +1157,12 @@ function paintPockets(ctx: CanvasRenderingContext2D, z: number, r: { x0: number;
     if (ring) {
       ctx.strokeStyle = sel ? '#a5f3fc' : 'rgba(165,243,252,0.55)'; ctx.lineWidth = (sel ? 2 : 1.3) * iz;
       ctx.beginPath(); ctx.arc(p.x, top + 0.52 * h, p.w * 0.56, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (f.contains('found')) {
+      // the Sonar Search's find: a cyan ring that pulses for a while (the animation loop repaints), then holds
+      const t = performance.now() - foundAt, a = t < FOUND_PULSE_MS ? 0.55 + 0.45 * Math.sin(t / 160) : 0.9;
+      ctx.globalAlpha = a; ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3 * iz;
+      ctx.beginPath(); ctx.arc(p.x, top + 0.52 * h, p.w * 0.66, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
     }
     if (im) ctx.drawImage(im, left, top, p.w, h);
     // fill gauge along the foot of the formation
@@ -1592,7 +1636,7 @@ const etaText = (until: number, now: number) => `⏱ ${clock(Math.max(0, (until 
 
 // ---------------- Animation loop ----------------
 // Game time advances in 250 ms ticks; subs are drawn every frame between them.
-let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0, cargoAt = 0, declutterAt = 0, radarAt = 0, snowAt = 0, bgAt = 0;
+let syncNow = 0, syncWall = 0, frame = 0, lastKey = '', contactCheckAt = 0, cargoAt = 0, declutterAt = 0, radarAt = 0, snowAt = 0, bgAt = 0, pulseAt = 0;
 let getState: (() => GameState) | null = null;
 let getScale: () => number = () => 1;
 
@@ -1663,6 +1707,7 @@ function animate(tNow: number) {
   // The sweep and the specks move slowly: 20 and 24 updates a second look the same and cost half as much.
   if (tNow - radarAt >= 50) { radarAt = tNow; drawRadar(vp, tNow / 1000); }
   if (tNow - snowAt >= 41) { snowAt = tNow; drawSnow(vp, tNow / 1000); }
+  if (foundKey.startsWith('node:') && performance.now() - foundAt < FOUND_PULSE_MS + 200 && tNow - pulseAt >= 60) { pulseAt = tNow; redrawSeabedPins(); }
   // The caustics drift about 5 pixels a second, so 12 steps a second (under half a pixel each) look continuous; the
   // camera's moves compose the seabed in their own frame. Not at all under reduced motion.
   // While a finger is on the map (or it glides) only the camera moves: the drifting light and the map's CSS animations
@@ -1939,7 +1984,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const width = monsterWidth(b.def);
     const surge = isSurgeSpawn(s, b.id);
     const name = `Lv ${b.def.level} ${b.def.name}`, boss = b.def.rally || b.def.kind === 'guardian';
-    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${engaged.has(b.id) || spawnById(s, b.id)?.diedAt !== undefined ? ' engaged' : ''}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', surge ? 'Storm Boss' : b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)}">
+    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${engaged.has(b.id) || spawnById(s, b.id)?.diedAt !== undefined ? ' engaged' : ''}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}${b.key === foundKey ? ' found' : ''}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', surge ? 'Storm Boss' : b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)}">
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(b.def))}" alt="" draggable="false">${surge ? surgeAura(b.def) : ''}${boss ? pin(sprite(monsterArt(b.def)), b.x, b.y, `Lv ${b.def.level} ${esc(b.def.name.split(' ').pop()!)}`) : ''}
       <span class="sea-tag"><em class="lv">${b.def.level}</em>${esc(b.def.name)}</span></button>` };
   });
@@ -2055,15 +2100,12 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     <div class="rl-slot">${radarHtml()}</div>
     <div class="sea-hud top">
       <button class="sea-radar hud-panel" data-act="radar" title="Open the Sonar Radar: Sonar Contacts, refreshed every 6 hours"><canvas width="168" height="168" aria-hidden="true"></canvas><div class="sea-charted" title="Sonar Log: targets charted"></div>${o.intelAlerts ? `<span class="rd-badge">${o.intelAlerts}</span>` : ''}</button>
-      <div class="sea-meter hud-panel${beam.on ? ' on' : ''}" title="Searchlight Charge: +1 every 5 minutes. Scan ${SCAN_COST}, SWEEP ${SWEEP_COST}.">
-        <span class="sl-top"><span>Searchlight</span><span class="sl-num"></span></span><span class="sl-bar"><i></i></span><small class="sl-sub"></small></div>
-      <button class="sea-plus hud-panel" data-act="batteryprompt" aria-label="Recharge the Searchlight" title="Recharge the Searchlight: battery items, Crystal Refill or supply packs">
-        <span class="plus" aria-hidden="true">＋</span><b>Recharge</b><em></em></button>
     </div>
     <div class="sea-hud left">
-      <button data-sea="sweep" class="hud-mini sweep" title="SWEEP: ${SWEEP_COST} Charge sends a long-range 360° ping: targets flash up and join the Nearby Radar list" aria-label="Sweep"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg><em>${SWEEP_COST}</em></button>
-      <button data-sea="scan" class="hud-mini scan${beam.on ? ' on' : ''}" title="Scan: ${SCAN_COST} Charge lights a wide circle round the view for ${SCAN_SECONDS} seconds and lists every target in it" aria-label="Scan"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg><em>${SCAN_COST}</em></button>
+      <button data-sea="sweep" class="hud-mini sweep" title="SWEEP: ${SWEEP_COST} O₂ sends a long-range 360° sonar ping: targets flash up and join the Nearby Radar list" aria-label="Sonar Sweep"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg><em>${SWEEP_COST}</em></button>
+      <button data-sea="scan" class="hud-mini scan${beam.on ? ' on' : ''}" title="Sonar Scan: ${SCAN_COST} O₂ lights a wide circle round the view for ${SCAN_SECONDS} seconds and lists every target in it" aria-label="Sonar Scan"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><circle cx="12" cy="12" r="6" stroke-dasharray="3 2.6"/><circle cx="12" cy="12" r="9.6" opacity=".55"/></svg><em>${SCAN_COST}</em></button>
       <button data-sea="globe" class="hud-mini globe" title="The whole trench: see the World Map, or come back in" aria-label="World map"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 3.6 5.4 3.6 8.5s-1 5.9-3.6 8.5M12 3.5C9.4 6.1 8.4 8.9 8.4 12s1 5.9 3.6 8.5"/></svg></button>
+      <button data-act="search" data-v="" class="hud-mini search" title="Sonar Search: find the nearest Leviathan, Kraken or Strata Pocket of the level you want" aria-label="Sonar Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4l5.6 5.6"/></svg></button>
     </div>
   </div>`;
 }

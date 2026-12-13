@@ -26,6 +26,7 @@ import { tileById } from './core/world';
 import { nodeById, occupantAt } from './core/gather';
 import * as E from './core/economy';
 import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SEA_MONSTERS } from './data/content';
+import { newSearch, tidyQuery, type SearchTab } from './ui/sonarsearch';
 import { PASS_TRACK } from './monetization/seasonPass';
 import * as X from './core/sublevel';
 import { depthText, forgeLevel, milestone, stageDef } from './data/sublevel';
@@ -265,7 +266,7 @@ function loadSea(): Promise<Sea> {
       // Scan / SWEEP spend a fixed amount of Charge; no re-render, so the map keeps running smoothly.
       spend: async (kind) => {
         const r = await exec('searchlight', kind);
-        if (!r.ok) { toast(`${r.reason ?? 'Not enough Charge'}. +1 every 5 min, or tap ＋ to recharge.`, true); return false; }
+        if (!r.ok) { toast(`${r.reason ?? 'Not enough Oxygen'}. +1 O₂ every 5 min, or tap ＋ on the O₂ pill to refill.`, true); return false; }
         return true;
       },
     });
@@ -1134,7 +1135,7 @@ const PENDING_TIMEOUT_MS = REQUEST_TIMEOUT_MS + 1000;
 const STORE_SHEET_TIMEOUT_MS = 10 * 60_000;
 /** Set by a map tap that cannot change what is in the world (select, open a panel, edit a fleet): see render(). */
 let softMap = false;
-const SOFT_MAP_ACTS = new Set(['seltile', 'mappanel', 'closesheet', 'marchhero', 'marchauto', 'marchclear', 'marchstep', 'marchequal', 'queues', 'motd']);
+const SOFT_MAP_ACTS = new Set(['seltile', 'mappanel', 'search', 'srchtab', 'srchkind', 'srchlv', 'srchgo', 'closesheet', 'marchhero', 'marchauto', 'marchclear', 'marchstep', 'marchequal', 'queues', 'motd']);
 /**
  * Swap in freshly rendered HTML but leave the live `.sea-world` where it is, still attached: detaching it would
  * make the browser lay the whole map out again, which is most of what a full render costs. So this walks down from
@@ -1644,7 +1645,13 @@ async function handleClick(ev: MouseEvent) {
     case 'startrally': ui.tab = 'map'; ui.mapPanel = 'hunts'; ui.selectedTile = null; break;
     case 'queues': ui.queuesOpen = !ui.queuesOpen; break;
     case 'motd': ui.motdOpen = !ui.motdOpen; break;
-    case 'mappanel': ui.mapPanel = v === 'hunts' || v === 'gather' ? v : null; if (v) ui.selectedTile = null; break;
+    case 'mappanel': ui.mapPanel = v === 'hunts' || v === 'gather' || v === 'search' ? v : null; if (v) ui.selectedTile = null; break;
+    // Sonar Search (the magnifier on the Trench Map): open the drawer; pick a tab, a kind, a level; search.
+    case 'search': ui.mapPanel = ui.mapPanel === 'search' ? null : 'search'; ui.selectedTile = null; ui.search = tidyQuery(state, { ...(ui.search ?? newSearch()), n: 0, note: '' }); break;
+    case 'srchtab': ui.search = tidyQuery(state, { tab: v as SearchTab, kind: '', lv: ui.search?.lv ?? 1, n: 0 }); break;
+    case 'srchkind': ui.search = tidyQuery(state, { ...(ui.search ?? newSearch()), kind: v, n: 0, note: '' }); break;
+    case 'srchlv': ui.search = tidyQuery(state, { ...(ui.search ?? newSearch()), lv: (ui.search?.lv ?? 1) + Number(v), n: 0, note: '' }); break;
+    case 'srchgo': { const q = tidyQuery(state, ui.search ?? newSearch()); ui.search = q; withSea((M) => { const r = M.sonarSearch(state, q); ui.search = { ...q, n: r.next, note: r.note }; }); break; }
     case 'qtab': ui.questTab = v as 'chapter' | 'daily' | 'milestones'; forgetPaneScroll(); break;
     case 'evtab': ui.eventTab = v; forgetPaneScroll(); if (v === 'storm') void loadSurge(); break;
     case 'covtop': ui.covTop = v as NonNullable<UiState['covTop']>; ui.rallyJoin = null; forgetPaneScroll(); if (v === 'chat') void loadChat(); break;
@@ -1739,7 +1746,7 @@ async function handleClick(ev: MouseEvent) {
         if (G.veiled(state) && !G.veilCooldown(state)) { ui.modal = { kind: 'veilconfirm', tier }; break; }
         ui.modal = null; result(await exec('veiluse', tier), `${G.VEILS[tier].name} raised`); break;
       }
-      if (it.use === 'battery') { const kind = it.id as 'cell' | 'pack', n = Math.max(1, Math.min(m.n, it.count)); const r = await exec('usebattery', kind, n); result(r, `+${n * (kind === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE)} Searchlight Charge`); }
+      if (it.use === 'battery') { const kind = it.id as 'cell' | 'pack', n = Math.max(1, Math.min(m.n, it.count)); const r = await exec('usebattery', kind, n); result(r, `+${n * (kind === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE)} Oxygen (O₂)`); }
       else { const q = m.q ?? [...state.queues.build, state.queues.research, state.queues.train, state.queues.repair].find((x) => x && x.endAt > state.now)?.id; if (!q) break; const n = Math.max(1, m.n); result(await exec('accelerator', q, n * it.minutes!), 'Timer shortened'); }
       if (!packItem(state, m.id)) ui.modal = null; else m.n = 1;
       break;
@@ -1758,8 +1765,8 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'intelrefresh': result(await exec('intelrefresh'), '📡 Fresh Sonar Contacts on the scope'); break;
-    case 'usebattery': { const r = await exec('usebattery', v || 'pack'); result(r, `+${v === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE} Searchlight Charge`); break; }
-    case 'crystalrefill': result(await exec('crystalrefill'), `⚡ +${E.REFILL_CHARGE} Searchlight Charge`); break;
+    case 'usebattery': { const r = await exec('usebattery', v || 'pack'); result(r, `+${v === 'cell' ? E.CELL_CHARGE : E.HEAVY_CHARGE} Oxygen (O₂)`); break; }
+    case 'crystalrefill': result(await exec('crystalrefill'), `+${E.REFILL_CHARGE} Oxygen (O₂)`); break;
     // Every paid pack asks first: the confirmation lists exactly what is bought and for how much. Free claims go straight through.
     case 'buy': if (SKU_BY_ID[v.startsWith('sku:') ? v.slice(4) : v]?.price.kind === 'free') purchased(await buy(v)); else ui.modal = { kind: 'confirmbuy', ref: v }; break;
     case 'buyoffer': if (performance.now() - offerPoppedAt < OFFER_TAP_GUARD_MS) break; ui.modal = { kind: 'confirmbuy', ref: v, offer: true }; break;

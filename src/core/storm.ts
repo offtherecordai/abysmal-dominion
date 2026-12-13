@@ -23,7 +23,7 @@ export const STORM_ACTIVE_MS = 24 * HOUR, STORM_FORECAST_MS = 24 * HOUR;
 /** High winds and violent currents: every march sails this much slower while the storm is overhead. */
 export const STORM_MARCH_SLOW_PCT = 10;
 export const OVERDRIVE_MS = 2 * HOUR;
-/** Core Overdrive: +25% march speed, +20% hunt and dredging yield, Searchlight recharges half again as fast. */
+/** Core Overdrive: +25% march speed, +20% hunt and dredging yield, Oxygen regenerates half again as fast. */
 export const OVERDRIVE = { marchPct: 25, yieldPct: 20, chargeMult: 1.5 } as const;
 /** Extra Hydrothermal Gas the Magma Core burns while a storm is overhead. */
 export const STORM_GAS_PCT = 10;
@@ -98,7 +98,7 @@ export function activateOverdrive(s: GameState): { ok: true } | { ok: false; rea
   const st = mut(s);
   if (st.fuelCells < 1) return { ok: false, reason: 'Needs 1 Core Fuel Cell' };
   st.fuelCells--; st.overdriveUntil = s.now + OVERDRIVE_MS;
-  log(s, `Core Overdrive lit for 2 hours: +${OVERDRIVE.marchPct}% march speed, +${OVERDRIVE.yieldPct}% hunt and dredging yield, faster Searchlight recharge.`);
+  log(s, `Core Overdrive lit for 2 hours: +${OVERDRIVE.marchPct}% march speed, +${OVERDRIVE.yieldPct}% hunt and dredging yield, faster Oxygen regeneration.`);
   return { ok: true };
 }
 
@@ -157,7 +157,7 @@ export const COVENANT_CRATE = { ventgas: 300, rations: 300, charge: 10 } as cons
 export function receiveCrate(s: GameState, from: string, pack: string) {
   s.resources.ventgas += COVENANT_CRATE.ventgas; s.resources.rations += COVENANT_CRATE.rations; s.charge += COVENANT_CRATE.charge;
   mut(s).crates++;
-  log(s, `Covenant Supply Crate from ${from} (${pack}): +${COVENANT_CRATE.ventgas} Hydrothermal Gas, +${COVENANT_CRATE.rations} Kelp, +${COVENANT_CRATE.charge} Searchlight Charge.`);
+  log(s, `Covenant Supply Crate from ${from} (${pack}): +${COVENANT_CRATE.ventgas} Hydrothermal Gas, +${COVENANT_CRATE.rations} Kelp, +${COVENANT_CRATE.charge} Oxygen (O₂).`);
 }
 /** SKUs that light the Covenant Supply Beacon. */
 export const SURGE_PACKS = ['surge_overdrive_kit', 'abyssal_fleet_supply'];

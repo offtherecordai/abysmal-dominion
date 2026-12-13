@@ -16,7 +16,7 @@ import { NODE_NAME, NODE_RES, gatherRate, nodeById, nodeMarch, nodeTravel, occup
 import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
 import { CLASS_COLOR, RARITY_COLOR, heroPortrait, nodeSvg, subSvg, surgeNodeArt } from './art';
-import { esc } from './html';
+import { O2, esc } from './html';
 import { chips } from './common';
 import { badgeIcon } from './charter';
 import { BADGE_BY_ID, myBadges, type BadgeStat } from '../core/covorder';
@@ -26,7 +26,7 @@ import { hangarHtml, kcFolded, killCamHtml, timelineHtml } from './killcam';
 export interface ComposerUi { march: Squad; marchHeroes: string[] }
 export interface ComposerOpts {
   act: string; target: string; reason?: string;
-  /** Searchlight Charge the launch costs. */
+  /** Oxygen (O₂) the launch costs. */
   charge?: number;
   /** Raw one-way travel seconds before speed bonuses (omit to hide travel). */
   travel?: number;
@@ -116,7 +116,7 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
   const travel = o.travel != null ? E.marchTravel(s, o.travel, q, heroes) : null;
   const over = n > cap, noRally = o.rally && q.rally < 1;
   const chargeShort = (o.charge ?? 0) > s.charge;
-  const reason = o.reason ?? (n <= 0 ? 'Add some subs' : over ? `Over capacity: ${n}/${cap}` : noRally ? 'Needs at least 1 Goliath' : chargeShort ? `Needs ⚡${o.charge} Searchlight` : '');
+  const reason = o.reason ?? (n <= 0 ? 'Add some subs' : over ? `Over capacity: ${n}/${cap}` : noRally ? 'Needs at least 1 Goliath' : chargeShort ? `Needs ${o.charge} O₂` : '');
   let gather = '';
   if (o.node) {
     const plan = A.gatherPlan(s, o.node.id, q, heroes);
@@ -132,7 +132,7 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
     <div class="mc-subs">${rows}</div>
     <div class="mc-sum"><span><small>Fleet</small><b class="${over ? 'bad' : ''}">${fmtNum(n)}/${fmtNum(cap)}</b></span><span><small>Power</small><b>${fmtNum(power)}</b></span>
       ${o.node ? gather : `<span><small>Cargo</small><b>${fmtNum(squadCargo(q))}</b></span>`}
-      ${o.charge ? `<span><small>Charge</small><b class="${chargeShort ? 'bad' : ''}">⚡${o.charge}</b></span>` : ''}</div>
+      ${o.charge ? `<span><small>O₂</small><b class="${chargeShort ? 'bad' : ''}">${O2}${o.charge}</b></span>` : ''}</div>
     ${fc ? `<div class="mc-fc ${fc.cls}"><small>Forecast</small><span>${fc.text}</span></div>` : ''}
     <div class="mc-acts"><button class="btn mc-go" data-act="${o.act}" data-v="${esc(o.target)}" ${reason ? 'disabled' : ''}><b>${esc(o.label ?? 'Launch')}</b>${travel != null ? `<small>⏱ ${fmtTime(travel)}</small>` : ''}</button>${badgePill(s, o)}</div>
     ${reason ? `<div class="reason">${esc(reason)}</div>` : ''}</div>`;

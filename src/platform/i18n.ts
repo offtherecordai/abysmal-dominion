@@ -9,7 +9,7 @@ const en = {
   'tab.base': 'Dominion', 'tab.quests': 'Quests', 'tab.events': 'Events', 'tab.sublevel': 'Depths', 'dock.sublevel': 'Depths', 'dock.map': 'Trench', 'tab.heroes': 'Heroes', 'tab.barracks': 'Drydock',
   'tab.research': 'Archive', 'tab.map': 'Trench Map', 'tab.raids': 'Raids', 'tab.covenant': 'Covenant & Ranks', 'tab.store': 'Shop',
   'settings.title': 'Settings', 'settings.music': 'Ambient Audio', 'settings.notify': 'Timer notifications',
-  'settings.notifyHelp': 'Builds, commissioning, repairs, a full Searchlight, surges and raids. Fires while the game or installed app is open in the background.',
+  'settings.notifyHelp': 'Builds, commissioning, repairs, full Oxygen, surges and raids. Fires while the game or installed app is open in the background.',
   'settings.lang': 'Language', 'settings.install': 'Install app', 'settings.installed': 'Installable from your browser menu (Add to Home Screen).',
   'intro.begin': 'Light the Magma Core', 'common.close': 'Close',
 };

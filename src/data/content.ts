@@ -195,7 +195,7 @@ export interface DailyDef { id: string; text: string; stat: StatKey; count: numb
  * fill the Directive Progress Bar, whose chests open at 25, 50, 75 and 100.
  */
 export const DAILY_QUESTS: DailyDef[] = [
-  { id: 'd_scan', text: 'Searchlight Scans', stat: 'scans', count: 3, points: 10 },
+  { id: 'd_scan', text: 'Sonar Scans', stat: 'scans', count: 3, points: 10 },
   { id: 'd_monster', text: 'Hunt Sea Monsters', stat: 'monstersKilled', count: 3, points: 15 },
   { id: 'd_dredge', text: 'Dredge Pockets', stat: 'dredges', count: 2, points: 15 },
   { id: 'd_freighter', text: 'Freighter Escort', stat: 'freighters', count: 1, points: 10 },

@@ -81,7 +81,7 @@ function compose(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx, usd: numb
       grants: [keysOrSignatures(budget * 0.3), { type: 'combatManuals', amount: round(budget * 0.25 / CRYSTAL_VALUE.combatManual) }, speed(budget * 0.25), crystals(budget * 0.2)] };
     case 'leviathan_down': return { title: 'Leviathan Spoils', subtitle: 'The gate is open. Gear up for the deeper stratum.',
       grants: [{ type: 'combatManuals', amount: round(budget * 0.3 / CRYSTAL_VALUE.combatManual) }, { type: 'skillManuals', amount: round(budget * 0.25 / CRYSTAL_VALUE.skillManual) }, { type: 'relicEssence', amount: round(budget * 0.2 / CRYSTAL_VALUE.relicEssence) }, crystals(budget * 0.25)] };
-    case 'stamina_empty': return { title: 'Searchlight Surge', subtitle: 'Out of Charge? Keep hunting.', grants: [{ type: 'stamina', amount: round(budget * 0.6 / CRYSTAL_VALUE.stamina) }, crystals(budget * 0.4)] };
+    case 'stamina_empty': return { title: 'Oxygen Surge', subtitle: 'Out of Oxygen? Keep hunting.', grants: [{ type: 'stamina', amount: round(budget * 0.6 / CRYSTAL_VALUE.stamina) }, crystals(budget * 0.4)] };
     default: return { title: 'Special Offer', subtitle: '', grants: [crystals(budget)] };
   }
   void usd;
@@ -103,7 +103,7 @@ function canPopup(s: GameState, trigger: OfferTrigger): boolean {
 
 /**
  * Offers pop up only at happy moments (tutorial done, a new Dome tier, a chapter closed, a Leviathan down). Ones made
- * at a frustrating moment (a defeat, a shortfall, an empty Searchlight, a long wait, a busy builder) never pop up:
+ * at a frustrating moment (a defeat, a shortfall, empty Oxygen, a long wait, a busy builder) never pop up:
  * they wait on the Offer chip. A sale thrown at a setback reads as the game blocking the player to sell the fix.
  */
 export const QUIET_TRIGGERS: readonly OfferTrigger[] = ['battle_lost', 'resource_shortfall', 'stamina_empty', 'long_timer', 'builder_busy'];

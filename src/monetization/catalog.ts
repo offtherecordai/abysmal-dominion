@@ -71,10 +71,10 @@ export interface Sku {
 export const CATALOG: Sku[] = [
   // ---- Surge Supply (Abyssal Pressure Storm): convenience only, never shown after a defeat, no purchase caps or timers. Buying one lights the Covenant Supply Beacon. ----
   { sku: 'surge_overdrive_kit', name: 'Surge Overdrive Kit', category: 'storm', badge: 'STORM',
-    description: 'Core Fuel Cells for Core Overdrive, Searchlight batteries and a march Hydro-Accelerator. Every member of your Covenant gets a free Supply Crate.',
+    description: 'Core Fuel Cells for Core Overdrive, Oxygen Canisters and a march Hydro-Accelerator. Every member of your Covenant gets a free Supply Crate.',
     price: { kind: 'real', usd: 1.99 }, grants: [{ type: 'fuelCells', amount: 2 }, { type: 'batteryCells', amount: 2 }, { type: 'acceleratorMinutes', amount: 60 }] },
   { sku: 'abyssal_fleet_supply', name: 'Abyssal Fleet Supply', category: 'storm', badge: 'STORM',
-    description: 'A storm\'s worth of supplies: Core Fuel Cells, Searchlight batteries and submarine Hydro-Accelerators. Every member of your Covenant gets a free Supply Crate.',
+    description: 'A storm\'s worth of supplies: Core Fuel Cells, Oxygen Canisters and submarine Hydro-Accelerators. Every member of your Covenant gets a free Supply Crate.',
     price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'fuelCells', amount: 5 }, { type: 'batteryPacks', amount: 2 }, { type: 'batteryCells', amount: 3 }, { type: 'acceleratorMinutes', amount: 240 }] },
   // ---- Instant conversion ----
   { sku: 'first_topup', name: 'First Top-Up: Herald\'s Awakening', category: 'featured', badge: 'ONE-TIME',
@@ -101,10 +101,10 @@ export const CATALOG: Sku[] = [
 
   // ---- Recurring ----
   { sku: 'card_basic', name: 'Supply Card', category: 'monthly', badge: '30 DAYS',
-    description: '300 Crystals now, then daily: 100 Crystals + 30 Searchlight Charge + 15m Hydro-Accelerator for 30 days.',
+    description: '300 Crystals now, then daily: 100 Crystals + 30 Oxygen (O₂) + 15m Hydro-Accelerator for 30 days.',
     price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'crystals', amount: 300 }, { type: 'monthlyCard', tier: 'basic', days: 30 }] },
   { sku: 'card_elite', name: 'Elite Supply Card', category: 'monthly', badge: 'BEST VALUE',
-    description: '980 Crystals now, then daily: 300 Crystals + 60 Searchlight Charge + 1h Hydro-Accelerators + 400 Abyssal Alloy for 30 days.',
+    description: '980 Crystals now, then daily: 300 Crystals + 60 Oxygen (O₂) + 1h Hydro-Accelerators + 400 Abyssal Alloy for 30 days.',
     price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'crystals', amount: 980 }, { type: 'monthlyCard', tier: 'elite', days: 30 }] },
   { sku: 'relic_pass', name: 'Season Relic Pass', category: 'pass', badge: 'EXCLUSIVE SKINS',
     description: '30-day premium track: Deep-Pulse Relay Beacons, Apex BioTags, and the exclusive Magma Core Eclipse + Sovereign Pearl Crown dome skins.',
@@ -129,7 +129,7 @@ export const CATALOG: Sku[] = [
     price: { kind: 'real', usd: 49.99 }, grants: [{ type: 'acceleratorMinutes', amount: 7200 }, { type: 'crystals', amount: 2500 }] },
   { sku: 'accelerator_60m', name: '60-min Hydro-Accelerator', category: 'accelerators', description: 'One hour of universal Hydro-Accelerators.',
     price: { kind: 'crystals', amount: 180 }, grants: [{ type: 'acceleratorMinutes', amount: 60 }] },
-  { sku: 'stamina_crystals', name: 'Charge Flask', category: 'accelerators', description: '+60 Searchlight Charge.',
+  { sku: 'stamina_crystals', name: 'Oxygen Flask', category: 'accelerators', description: '+60 Oxygen (O₂).',
     price: { kind: 'crystals', amount: 100 }, grants: [{ type: 'stamina', amount: 60 }], limit: { count: 5, window: 'daily' } },
 
   // ---- Ghost Veil (PvP protection): six duration tiers, delivered to the inventory and raised from there ----
@@ -146,16 +146,16 @@ export const CATALOG: Sku[] = [
   { sku: 'veil_30d', name: 'Monthly Sovereign Pack', category: 'veils', badge: '30D', description: 'A 30-Day Ghost Veil, 6,500 Crystals and 24 hours of Hydro-Accelerators: a month of untouchable growth.',
     price: { kind: 'real', usd: 29.99 }, grants: [{ type: 'veil', tier: '30d', amount: 1 }, { type: 'crystals', amount: 6500 }, { type: 'acceleratorMinutes', amount: 1440 }], limit: { count: 1, window: 'weekly' } },
 
-  // ---- Battery Supply Packs: Searchlight Charge (Scan 10, SWEEP 20; +1 Charge every 5 minutes) ----
-  { sku: 'battery_cell', name: 'Small Battery Cell', category: 'batteries', description: '+30 Searchlight Charge: three more Scans of the dark.',
+  // ---- Oxygen Supplies: Oxygen (O₂) for hunts, rallies and sonar (+1 every 5 minutes); saves call them batteries ----
+  { sku: 'battery_cell', name: 'Small Oxygen Canister', category: 'batteries', description: '+30 Oxygen (O₂): a few more hunts.',
     price: { kind: 'crystals', amount: 30 }, grants: [{ type: 'batteryCells', amount: 1 }], limit: { count: 20, window: 'daily' } },
-  { sku: 'battery_pack', name: 'Heavy Battery Pack', category: 'batteries', description: '+100 Searchlight Charge, so you can keep hunting the trench for Leviathans, Trench Krakens and rival domes.',
+  { sku: 'battery_pack', name: 'Large Oxygen Canister', category: 'batteries', description: '+100 Oxygen (O₂), so you can keep hunting the trench for Leviathans, Trench Krakens and rival domes.',
     price: { kind: 'crystals', amount: 100 }, grants: [{ type: 'batteryPacks', amount: 1 }], limit: { count: 10, window: 'daily' } },
-  { sku: 'battery_crate', name: 'Heavy Battery Crate', category: 'batteries', description: '5 Heavy Battery Packs (+500 Charge) for long hunts.',
+  { sku: 'battery_crate', name: 'Oxygen Canister Crate', category: 'batteries', description: '5 Large Oxygen Canisters (+500 O₂) for long hunts.',
     price: { kind: 'crystals', amount: 450 }, grants: [{ type: 'batteryPacks', amount: 5 }] },
-  { sku: 'battery_cells', name: 'Abyssal Power Cells', category: 'batteries', badge: 'POPULAR', description: '10 Small Battery Cells + 3 Heavy Battery Packs + 100 Crystals.',
+  { sku: 'battery_cells', name: 'Abyssal Oxygen Reserve', category: 'batteries', badge: 'POPULAR', description: '10 Small Oxygen Canisters + 3 Large Oxygen Canisters + 100 Crystals.',
     price: { kind: 'real', usd: 1.99 }, grants: [{ type: 'batteryCells', amount: 10 }, { type: 'batteryPacks', amount: 3 }, { type: 'crystals', amount: 100 }] },
-  { sku: 'battery_reactor', name: 'Trench Reactor Core', category: 'batteries', badge: 'BEST VALUE', description: '20 Small Battery Cells + 10 Heavy Battery Packs + 300 Crystals.',
+  { sku: 'battery_reactor', name: 'Trench Oxygen Bank', category: 'batteries', badge: 'BEST VALUE', description: '20 Small Oxygen Canisters + 10 Large Oxygen Canisters + 300 Crystals.',
     price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'batteryCells', amount: 20 }, { type: 'batteryPacks', amount: 10 }, { type: 'crystals', amount: 300 }] },
 
   // ---- Crystals ----
@@ -167,7 +167,7 @@ export const CATALOG: Sku[] = [
   // ---- Prestige exclusive ----
   { sku: 'prestige_daily_free', name: 'Prestige Daily Chest', category: 'prestige', description: 'Free every day. Contents scale with Prestige level.', price: { kind: 'free' }, requires: { prestige: 1 },
     limit: { count: 1, window: 'daily' }, grants: [] },
-  { sku: 'prestige_daily_pack', name: 'Prestige Daily Pack', category: 'prestige', badge: '800% VALUE', description: 'Prestige-only daily bundle: Crystals, Searchlight Charge, Hydro-Accelerators, Abyssal Alloy.', price: { kind: 'real', usd: 0.99 }, requires: { prestige: 1 },
+  { sku: 'prestige_daily_pack', name: 'Prestige Daily Pack', category: 'prestige', badge: '800% VALUE', description: 'Prestige-only daily bundle: Crystals, Oxygen (O₂), Hydro-Accelerators, Abyssal Alloy.', price: { kind: 'real', usd: 0.99 }, requires: { prestige: 1 },
     limit: { count: 1, window: 'daily' }, grants: [{ type: 'crystals', amount: 120 }, { type: 'stamina', amount: 40 }, { type: 'acceleratorMinutes', amount: 60 }, { type: 'resources', bag: { orichalcum: 600 } }] },
   { sku: 'prestige_weekly_pack', name: 'Prestige Weekly Armory', category: 'prestige', description: 'Prestige 3+: Pulse Filaments, skill manuals and a Deep-Pulse Relay Beacon every week.', price: { kind: 'real', usd: 4.99 }, requires: { prestige: 3 },
     limit: { count: 1, window: 'weekly' }, grants: [{ type: 'relicEssence', amount: 40 }, { type: 'skillManuals', amount: 15 }, { type: 'goldKeys', amount: 1 }, { type: 'crystals', amount: 300 }] },

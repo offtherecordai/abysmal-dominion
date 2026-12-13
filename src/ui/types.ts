@@ -60,7 +60,9 @@ export interface UiState {
   /** Locked-viewport overlays: the Queues drawer, the MOTD bubble, the Dominion building sheet and the Trench Map hunts sheet. */
   queuesOpen?: boolean; motdOpen?: boolean; sheet?: boolean;
   /** The building sheet shows the building's interior (stations) instead of its upgrade panel. */
-  interior?: boolean; mapPanel?: 'hunts' | 'gather' | null;
+  interior?: boolean; mapPanel?: 'hunts' | 'gather' | 'search' | null;
+  /** Sonar Search drawer on the Trench Map: what to look for (ui/sonarsearch.ts). */
+  search?: import('./sonarsearch').SearchQuery;
   /** Trench Engineering overlay (the Abyssal Lab's tree): open branch and the node whose drawer is up. */
   eng?: EngUi | null;
   /** Submarine Drydock / Trench Medbay overlay, and the Medbay batch slider. */

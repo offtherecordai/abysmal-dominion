@@ -52,7 +52,7 @@ export function upcoming(s: GameState): Reminder[] {
   if (s.queues.train) out.push({ at: s.queues.train.endAt, title: 'Troops ready', body: `${s.queues.train.amount} troops reported from the Drydock.`, tag: 'train' });
   if (s.queues.repair) out.push({ at: s.queues.repair.endAt, title: 'Repairs complete', body: `${s.queues.repair.amount} subs are back in service.`, tag: 'repair' });
   const missing = chargeCap(s) - s.charge;
-  if (missing > 0) out.push({ at: s.now + missing * CHARGE_REGEN_SEC * 1000, title: 'Searchlight charged', body: 'Your Searchlight is full. Leviathans await.', tag: 'stamina' });
+  if (missing > 0) out.push({ at: s.now + missing * CHARGE_REGEN_SEC * 1000, title: 'Oxygen full', body: 'Your Oxygen tanks are full. Leviathans await.', tag: 'stamina' });
   out.push({ at: nextSurgeStart(s) - 20 * 60_000, title: 'Abyssal Surge incoming', body: 'A cold current hits in 20 minutes. Check your heat.', tag: 'surge' });
   const pod = salvage(s);
   if (exp(s).stage > 0 && !pod.full && pod.fullAt > s.now) out.push({ at: pod.fullAt, title: 'Salvage Pod full', body: 'Your Idle Salvage Pod is full. Collect it before it stops filling.', tag: 'pod' });

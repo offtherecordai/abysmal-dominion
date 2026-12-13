@@ -45,7 +45,7 @@ export function enforcerGrant(s: GameState, action: EnforcerAction): EnforcerRes
       s.thermal.integrity = 100;
       s.breach.startedAt = 0; s.breach.until = 0; s.breach.attacker = '';
       s.charge = Math.max(s.charge, chargeCap(s));
-      return done(`Magma Core Lv ${core.level}, hull 100%, Searchlight ${Math.floor(s.charge)}/${chargeCap(s)}`);
+      return done(`Magma Core Lv ${core.level}, hull 100%, Oxygen ${Math.floor(s.charge)}/${chargeCap(s)}`);
     }
     case 'overdrive': {
       const on = !(s.enforcer?.overdrive);

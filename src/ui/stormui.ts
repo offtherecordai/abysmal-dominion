@@ -48,7 +48,7 @@ function statusLine(s: GameState, i: StormInfo): string {
 function packs(store: StoreService): string {
   return `<div class="sm-packs">${SURGE_PACKS.map((id) => { const k = SKU_BY_ID[id];
     return `<div class="sm-pack"><img class="sm-pack-art" src="${sprite(`storm/${k.sku}.webp`)}" alt="" draggable="false"><b>${esc(k.name)}</b>${chips(k.grants)}<button class="btn sm" data-act="buy" data-v="${k.sku}">${priceHtml(store.displayPrice(k))}</button></div>`; }).join('')}</div>
-    <p class="meta">Optional, with no purchase limits. Buying either pack lights the <b>Covenant Supply Beacon</b>: every other member of your Covenant gets a ${itemIcon('supply_crate')}Covenant Supply Crate (+${COVENANT_CRATE.ventgas} GAS, +${COVENANT_CRATE.rations} KELP, +${COVENANT_CRATE.charge} Searchlight Charge). Crates only come from purchased packs.</p>`;
+    <p class="meta">Optional, with no purchase limits. Buying either pack lights the <b>Covenant Supply Beacon</b>: every other member of your Covenant gets a ${itemIcon('supply_crate')}Covenant Supply Crate (+${COVENANT_CRATE.ventgas} GAS, +${COVENANT_CRATE.rations} KELP, +${COVENANT_CRATE.charge} O₂). Crates only come from purchased packs.</p>`;
 }
 const bossList = () => `<div class="sm-bosses">${SEA_MONSTERS.filter((b) => b.storm).map((b) => `<div class="sm-boss"><span class="md-art-wrap"><img src="${sprite(monsterArt(b))}" alt="" draggable="false">${surgeAura(b)}</span><div><b>${esc(b.name)}</b><small>${esc(b.storm!.title)} · Lv ${b.level} · ${b.rally ? 'Covenant rally' : 'solo hunt'}</small><small class="sb-lore">${esc(b.storm!.lore)}</small><small><em>${esc(b.storm!.ability)}:</em> ${esc(b.storm!.note)}</small></div></div>`).join('')}</div>`;
 
@@ -69,7 +69,7 @@ export function stormModal(s: GameState, store: StoreService, dev: boolean): str
     <h4>Storm bosses</h4>${bossList()}
     <h4>Prepare for free</h4>
     <p class="meta">Keep ${LOW_FUEL}+ Gas and Kelp in store, and have a fleet home. Each forecast issues one free Core Fuel Cell (while you hold fewer than ${MAX_FREE_CELLS}), and surge targets drop more.</p>
-    <div class="sm-od-box${od ? ' on' : ''}"><div class="grow"><b>Core Overdrive</b><small>2 hours: +${OVERDRIVE.marchPct}% march speed · +${OVERDRIVE.yieldPct}% hunt and dredging yield · Searchlight recharges ${Math.round((OVERDRIVE.chargeMult - 1) * 100)}% faster</small><small>${itemIcon('fuel_cell')}Core Fuel Cells: <b>${st.fuelCells}</b></small></div>${odBtn}</div>
+    <div class="sm-od-box${od ? ' on' : ''}"><div class="grow"><b>Core Overdrive</b><small>2 hours: +${OVERDRIVE.marchPct}% march speed · +${OVERDRIVE.yieldPct}% hunt and dredging yield · Oxygen regenerates ${Math.round((OVERDRIVE.chargeMult - 1) * 100)}% faster</small><small>${itemIcon('fuel_cell')}Core Fuel Cells: <b>${st.fuelCells}</b></small></div>${odBtn}</div>
     <h4>Surge Supply</h4>${packs(store)}
     ${dev ? `<div class="sm-dev"><small>Playtest: jump to</small>${(['forecast', 'active', 'cooldown'] as const).map((p) => `<button class="btn sm ghost" data-act="stormdebug" data-v="${p}">${p === 'cooldown' ? 'Recovery' : p === 'active' ? 'Active storm' : 'Forecast'}</button>`).join('')}<button class="btn sm ghost" data-act="stormdebug" data-v="cell">+1 Fuel Cell</button></div>` : ''}</div>`;
 }

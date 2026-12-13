@@ -43,8 +43,8 @@ export function packItems(s: GameState): Record<PackTab, PackItem[]> {
   ];
   const accel: PackItem[] = accelStacks(s.acceleratorMinutes).map(({ unit, count }) => ({ id: `acc:${unit}`, name: `Hydro-Accelerator ${accelUnitLabel(unit)}`, grant: { type: 'acceleratorMinutes', amount: unit }, unit: accelUnitLabel(unit), count, use: 'accel', minutes: unit }));
   const boosts: PackItem[] = [
-    { id: 'cell', name: 'Small Battery Cell', grant: { type: 'batteryCells', amount: 1 }, unit: `+${CELL_CHARGE}`, count: s.batteryCells, use: 'battery' },
-    { id: 'pack', name: 'Heavy Battery Pack', grant: { type: 'batteryPacks', amount: 1 }, unit: `+${HEAVY_CHARGE}`, count: s.batteryPacks, use: 'battery' },
+    { id: 'cell', name: 'Small Oxygen Canister', grant: { type: 'batteryCells', amount: 1 }, unit: `+${CELL_CHARGE}`, count: s.batteryCells, use: 'battery' },
+    { id: 'pack', name: 'Large Oxygen Canister', grant: { type: 'batteryPacks', amount: 1 }, unit: `+${HEAVY_CHARGE}`, count: s.batteryPacks, use: 'battery' },
     ...VEIL_TIERS.map((t): PackItem => ({ id: `veil:${t}`, name: VEILS[t].name, grant: { type: 'veil', tier: t, amount: 1 }, unit: t, count: veilCount(s, t), use: 'veil' })),
     { id: 'fuel', name: 'Core Fuel Cell', grant: { type: 'fuelCells', amount: 1 }, count: s.storm?.fuelCells ?? 0, go: 'events' },
   ];

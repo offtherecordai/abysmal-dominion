@@ -314,7 +314,8 @@ const KRAKEN_TRAVEL = (s: GameState, level: number, squad: Squad, heroIds: strin
  * Needs a Covenant and at least one Goliath. The fleet waits 5 minutes for members, then launches.
  */
 export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id: string }, squad: Squad, heroIds: string[], spawnId?: string): ActionResult {
-  if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant to lead rallies' };
+  // Any member leads rallies: of the real Covenant on the game server (s.pact) or the offline one (membership()).
+  if (!isMember(s)) return { ok: false, reason: 'Join a Covenant to lead rallies' };
   const locked = covLockCheck(s, 'notices'); if (locked) return { ok: false, reason: locked };
   if ((squad.rally ?? 0) < 1) return { ok: false, reason: 'A Trench Kraken rally needs at least 1 Goliath' };
   const chk = checkFleet(s, squad, heroIds, 'rally');
@@ -325,7 +326,7 @@ export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id
     if (!b || !b.rally) return { ok: false, reason: 'Only Trench Krakens are rallied' };
     spawn = huntTarget(s, b.id, spawnId)?.id;
     if (!spawn) return { ok: false, reason: `No ${b.name} on the map right now: one will surface shortly` };
-    if (s.charge < b.stamina) return { ok: false, reason: `Need ${b.stamina} Searchlight Charge` };
+    if (s.charge < b.stamina) return { ok: false, reason: `Need ${b.stamina} O₂` };
     s.charge -= b.stamina; s.stats.staminaSpent += b.stamina;
     const sp = spawnById(s, spawn);
     level = sp ? spawnDef(sp).level : b.level; name = b.name; lv = sp?.lv;
@@ -351,7 +352,7 @@ export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id
 
 /** Join a member's rally while it gathers. Needs at least one Goliath in your contingent. */
 export function joinRally(s: GameState, rallyId: string, squad: Squad, heroIds: string[]): ActionResult {
-  if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant first' };
+  if (!isMember(s)) return { ok: false, reason: 'Join a Covenant first' };
   const r = openRallies(s, fleetPower(s, squad, heroIds)).find((x) => x.id === rallyId);
   if (!r) return { ok: false, reason: 'That rally has already launched' };
   if (r.joined) return { ok: false, reason: 'You already joined this rally' };

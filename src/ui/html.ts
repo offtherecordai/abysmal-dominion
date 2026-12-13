@@ -68,7 +68,9 @@ export type ConsKey = 'battery_cell' | 'battery_pack' | 'skill_manual' | 'combat
 export const consIcon = (key: ConsKey, cls = 'ic-mat') =>
   `<img class="${cls}" src="${uiSprite(`cons_${key}`)}" alt="" draggable="false">`;
 export const CELL = consIcon('battery_cell'), PACK = consIcon('battery_pack'), SKM = consIcon('skill_manual'), CBM = consIcon('combat_manual');
-export const PFL = consIcon('pulse_filament'), GVL = consIcon('ghost_veil'), SLC = consIcon('searchlight_charge');
+export const PFL = consIcon('pulse_filament'), GVL = consIcon('ghost_veil');
+/** Oxygen (O₂): the energy hunts, rallies and sonar use (GameState.charge), shown as a small oxygen tank (styles.css .o2-ico). */
+export const O2 = '<i class="o2-ico" aria-hidden="true"></i>', SLC = O2;
 export const FUEL = consIcon('core_fuel_cell'), SRM = consIcon('sortie_manual'), BPR = consIcon('gear_blueprint'), TPX = consIcon('teleport_exact'), TPR = consIcon('teleport_random');
 /** Batch 9 store art (public/sprites/ui/prem_*). */
 export const premIcon = (key: string, cls = 'ic-mat') => `<img class="${cls}" src="${uiSprite(`prem_${key}`)}" alt="" draggable="false">`;

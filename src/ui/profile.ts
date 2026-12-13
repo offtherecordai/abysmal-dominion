@@ -130,7 +130,7 @@ export function enforcerModal(s: GameState, account: string | null): string {
     ${row('cosmetics', 'Unlock all badges and dome skins', 'Every frame and skin, Enforcer exclusives included')}
     ${row('resources', 'Grant max resources', `Each resource to ${fmtNum(ENFORCER_RESOURCE_CAP)}, Crystals to ${fmtNum(ENFORCER_CRYSTAL_CAP)}`)}
     ${row('veils', 'Grant Ghost Veil packs', `+${ENFORCER_VEILS} of each tier: 2H, 8H, 24H, 3D, 7D, 30D`)}
-    ${row('core', 'Instant Magma Core and dome max', 'Magma Core to its top level, hull 100%, Searchlight full')}
+    ${row('core', 'Instant Magma Core and dome max', 'Magma Core to its top level, hull 100%, Oxygen full')}
     <h3 class="sect">Combat</h3>
     ${row('overdrive', `Enforcer Overdrive: ${od ? 'ON' : 'OFF'}`, `Fleets and heroes fight at +${A.OVERDRIVE_PCT}% attack, defense and hull`, od ? 'on' : '')}
     <h3 class="sect">Trench Map tests</h3>

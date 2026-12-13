@@ -5728,3 +5728,43 @@ body:has(.map-screen .sea-jump) .quest-pill { visibility: hidden; }
 /* Nothing on or over the Trench Map draws a soft shadow, glow or frosted blur: each one is redrawn whenever the map's
    layers are, which on a phone held up the drag. Colour filters (rival tints, drained pockets) stay. */
 .seamap *, .seamap *::before, .seamap *::after, .map-tab .hud-top, .map-tab .hud-top * { box-shadow: none !important; text-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ---- Oxygen (O₂): the energy hunts, rallies and sonar use. A small cyan oxygen tank with two bubbles. ---- */
+.o2-ico { display: inline-block; flex: 0 0 auto; width: 1em; height: 1.15em; vertical-align: -0.2em; margin-right: .12em;
+  background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%230e7490'/%3E%3Cstop offset='.45' stop-color='%2367e8f9'/%3E%3Cstop offset='1' stop-color='%230e7490'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='7.2' y='1' width='5.6' height='3.2' rx='1' fill='%23cbd5e1'/%3E%3Crect x='4' y='4' width='12' height='19' rx='5.5' fill='url(%23g)' stroke='%23ecfeff' stroke-width='1.1'/%3E%3Ctext x='10' y='16.6' font-family='Arial' font-weight='700' font-size='6.4' text-anchor='middle' fill='%23083344'%3EO%E2%82%82%3C/text%3E%3Ccircle cx='17.4' cy='6' r='1.5' fill='none' stroke='%23a5f3fc' stroke-width='.9'/%3E%3Ccircle cx='18.6' cy='2.3' r='1' fill='none' stroke='%23a5f3fc' stroke-width='.8'/%3E%3C/svg%3E"); }
+/* The O₂ pill in the top HUD: tank, 99/130, and a small + to refill. */
+.o2-hr { gap: 3px; padding-right: 3px; border-color: #22d3eeaa; background: linear-gradient(180deg, #07354a, #04202f); }
+.o2-hr .o2-ico { font-size: 15px; }
+.o2-hr small { opacity: .8; }
+.o2-plus { display: grid; place-items: center; width: 17px; height: 17px; margin-left: 2px; border-radius: 50%; background: #10b981; color: #fff; font: 800 14px/1 var(--font-display, sans-serif); }
+
+/* ---- Sonar Search: the magnifier at the bottom of the map's left column, and its drawer ---- */
+.map-screen .seamap .hud-mini.search { width: 58px; height: 58px; margin-top: 4px; color: #ecfeff; border-color: #67e8f9; background: radial-gradient(circle at 40% 30%, #0e7490, #083344 70%); }
+.map-screen .seamap .hud-mini.search svg { width: 28px; height: 28px; stroke-width: 2.4; }
+.srch-sheet { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; max-height: min(330px, 52%); }
+.srch-head { display: flex; align-items: center; justify-content: space-between; padding-right: 36px; }
+.srch-head h3 { margin: 0; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; }
+.srch-tabs { display: flex; gap: 6px; }
+.srch-tab { flex: 1 1 0; padding: 7px 4px; border-radius: 10px; border: 1px solid #1f5a8a; background: #061a33; color: #9fc3dd; font: 700 12.5px var(--font-display, sans-serif); cursor: pointer; }
+.srch-tab.on { background: #0e4f74; border-color: #67e8f9; color: #fff; }
+.srch-kinds { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.srch-kind { flex: 0 0 auto; width: 70px; padding: 4px 3px 5px; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 10px; border: 1px solid #1f5a8a; background: #061a33; color: #cfe7f7; cursor: pointer; }
+.srch-kind img { width: 44px; height: 36px; object-fit: contain; }
+.srch-kind span { font-size: 10.5px; line-height: 1.15; text-align: center; }
+.srch-kind.on { border-color: #67e8f9; background: #0b3b5a; color: #fff; }
+.srch-kind.later { opacity: .4; cursor: default; } .srch-kind.later img { filter: grayscale(.85); }
+.srch-row { display: flex; align-items: center; gap: 10px; }
+.srch-l { color: #9fc3dd; font-size: 13px; }
+.srch-step { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #67e8f9; background: #083344; color: #ecfeff; font: 800 20px/1 var(--font-display, sans-serif); cursor: pointer; }
+.srch-step:disabled { opacity: .35; cursor: default; }
+.srch-lv { min-width: 52px; text-align: center; font-size: 17px; color: #fff; }
+.srch-row small { margin-left: auto; color: #7fa7c2; font-size: 11.5px; }
+.srch-go { width: 100%; padding: 10px; font-size: 15px; letter-spacing: .1em; }
+.srch-note { margin: 0; font-size: 12.5px; color: #cfe7f7; min-height: 1.3em; }
+.srch-note.meta { color: #7fa7c2; }
+/* A target the Sonar Search found: its ring stays lit and pulses cyan. */
+.sea-obj.found { opacity: 1; visibility: visible; pointer-events: auto; }
+.sea-obj.found .sea-target { opacity: 1; scale: 1; border-color: #22d3ee; border-width: calc(2.5px * var(--iz, 1)); animation: seaTarget 1s ease-in-out infinite; }
+.sea-obj.found .sea-tag { opacity: 1; visibility: visible; }
+/* The O₂ pill always shows its cap (99/130), even on phones where other pills hide theirs. */
+.hud .o2-hr small, .o2-hr small { display: inline; font-size: 9.5px; margin-left: -2px; }

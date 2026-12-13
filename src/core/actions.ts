@@ -199,17 +199,17 @@ export function instantRepair(s: GameState, squad: Squad): ActionResult {
 /** Spend Charge on the Searchlight: a Scan (a lit circle round the view) or a SWEEP (long-range 360° ping). Fixed cost, no drain. */
 export function useSearchlight(s: GameState, kind: 'scan' | 'sweep'): ActionResult {
   const cost = kind === 'scan' ? SCAN_COST : SWEEP_COST;
-  if (s.charge < cost) return fail(`Not enough Charge (${kind === 'scan' ? 'Scan' : 'SWEEP'} needs ${cost})`);
+  if (s.charge < cost) return fail(`Not enough Oxygen (${kind === 'scan' ? 'Sonar Scan' : 'SWEEP'} needs ${cost} O₂)`);
   s.charge -= cost; s.stats.scans = (s.stats.scans ?? 0) + 1;
   return { ok: true };
 }
 /** Snap in a Small Battery Cell (+30) or a Heavy Battery Pack (+100). Charge from items may go past the cap. */
 export function useBattery(s: GameState, kind: 'cell' | 'pack'): ActionResult {
   if (kind === 'cell') {
-    if (s.batteryCells <= 0) return fail('No Small Battery Cells left');
+    if (s.batteryCells <= 0) return fail('No Small Oxygen Canisters left');
     s.batteryCells--; s.charge += CELL_CHARGE;
   } else {
-    if (s.batteryPacks <= 0) return fail('No Heavy Battery Packs left');
+    if (s.batteryPacks <= 0) return fail('No Large Oxygen Canisters left');
     s.batteryPacks--; s.charge += HEAVY_CHARGE;
   }
   return { ok: true };
@@ -317,7 +317,7 @@ export const heroBusy = (s: GameState, id: string) => s.marches.some((m) => (m.h
 
 /** Searchlight Charge for attacks and sweeps (the old stamina pool now runs on the Searchlight). */
 export function spendStamina(s: GameState, n: number): ActionResult {
-  if (s.charge < n) { maybeTrigger(s, 'stamina_empty', {}); return fail(`Need ${n} Searchlight Charge (+1 every 5 min)`); }
+  if (s.charge < n) { maybeTrigger(s, 'stamina_empty', {}); return fail(`Need ${n} O₂ (+1 every 5 min)`); }
   s.charge -= n; s.stats.staminaSpent += n;
   return OK;
 }
