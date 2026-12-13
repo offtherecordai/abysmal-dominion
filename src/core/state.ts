@@ -304,6 +304,8 @@ export interface GameState {
   formations?: ({ heroes: string[]; squad: Squad } | null)[];
   /** Favourite heroes (pinned first in the roster and the fleet composer). */
   favHeroes?: string[];
+  /** Shared hero training (core/sparring.ts). */
+  sparring?: { heroes: string[]; since: number };
   /** A server Covenant member's tier (5 = Warlord), mirrored by the game server; offline tiers live in `covenant`. */
   covTierReal?: number;
   /** Pickets other Covenant members have stationed in this dome (core/picket.ts), and the ones this dome sent out. */

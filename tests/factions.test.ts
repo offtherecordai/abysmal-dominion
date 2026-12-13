@@ -73,3 +73,23 @@ describe('Favourite heroes and kit swap', () => {
     expect(runCommand(s, { t: 'gearswap', a: ['vex', 'vex'] }).ok).toBe(false);
   });
 });
+
+describe('Sparring Deck (shared hero training)', () => {
+  it('banks XP for up to three heroes, faster together, capped three levels below the best commander', async () => {
+    const { runCommand } = await import('../src/core/commands');
+    const Sp = await import('../src/core/sparring');
+    const s = newGame(1_700_000_000_000, 9);
+    s.heroes.vex = { ...hero('vex'), level: 30, stars: 3 } as HeroState;
+    s.heroes.mara = { ...hero('mara'), level: 5, stars: 3 } as HeroState;
+    s.heroes.cassia = { ...hero('cassia'), level: 26, stars: 3 } as HeroState;
+    expect(runCommand(s, { t: 'sparset', a: [['mara', 'cassia', 'vex', 'nobody']] }).ok).toBe(false);
+    expect(runCommand(s, { t: 'sparset', a: [['mara', 'cassia']] }).ok).toBe(true);
+    s.now += 20 * 3_600_000; // banking stops at 12 h
+    expect(Sp.sparBanked(s)).toBe(Math.floor(12 * 400 * 1.25));
+    expect(runCommand(s, { t: 'sparclaim', a: [] }).ok).toBe(true);
+    expect(s.heroes.mara.level).toBeGreaterThan(5);
+    expect(s.heroes.cassia.level).toBeLessThanOrEqual(27); // the mentor (Lv 30) caps sparring at 27
+    expect(Sp.sparBanked(s)).toBe(0);
+    expect(runCommand(s, { t: 'sparclaim', a: [] }).ok).toBe(false);
+  });
+});

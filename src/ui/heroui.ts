@@ -18,6 +18,7 @@ import { CLASS_COLOR, RARITY_COLOR, classIcon, gearArt, heroPortrait, heroShort 
 import { CBM, PFL, SKM, costHtml, esc, uiSprite } from './html';
 import { COUNTER_PCT, FACTIONS, FACTION_BY_ID, FACTION_OF, type FactionBonus } from '../data/factions';
 import { factionProgress } from '../core/factions';
+import * as Sp from '../core/sparring';
 
 type HeroSave = NonNullable<GameState['heroes'][string]>;
 const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
@@ -76,7 +77,22 @@ function rosterGrid(s: GameState, tutTarget: boolean): string {
     <div class="hr-wallet"><span title="Combat Manuals: hero XP">${CBM}<b>${fmtNum(s.combatManuals)}</b> Manuals</span><span title="Skill Manuals">${SKM}<b>${fmtNum(s.skillManuals)}</b> Skill</span><span title="Pulse Filaments: gear Mastery">${PFL}<b>${fmtNum(s.relicEssence)}</b> Pulse Filament</span></div>
     <div class="hr-blanks" title="Blank BioTags: each becomes one BioTag of any hero of the same grade">${(['rare', 'epic', 'mythic'] as const).map((r) => `<span class="bt-${r}"><i aria-hidden="true"></i><b>${fmtNum(s.blankTags[r])}</b> ${RARITY_NAME[r]} Blank</span>`).join('')}</div>
     ${factionsPanel(s)}
+    ${sparringPanel(s)}
     <div class="hr-grid" data-keep="heroes">${ids.map((id) => rosterCard(s, id, '')).join('')}</div></section>`;
+}
+/** The Sparring Deck: up to three heroes train together, catching up toward your best commander. */
+function sparringPanel(s: GameState): string {
+  const rec = HEROES.map((h) => h.id).filter((id) => isRecruited(s.heroes[id]));
+  if (rec.length < 2) return '';
+  const sp = Sp.sparring(s), banked = Sp.sparBanked(s), cap = Sp.sparCap(s);
+  const chips = rec.sort((a, b) => Number(sp.heroes.includes(b)) - Number(sp.heroes.includes(a)) || s.heroes[a]!.level - s.heroes[b]!.level).map((id) => {
+    const on = sp.heroes.includes(id), h = s.heroes[id]!, capped = h.level >= Math.min(cap, heroLevelCap(h));
+    return `<button class="sp-chip${on ? ' on' : ''}" data-act="spartoggle" data-v="${id}" aria-pressed="${on}" ${!on && sp.heroes.length >= Sp.SPAR_SLOTS ? 'disabled' : ''}>${esc(heroShort(id))}<small>Lv ${h.level}${capped ? ' · at cap' : ''}</small></button>`;
+  }).join('');
+  return `<details class="sp-panel"${sp.heroes.length ? ' open' : ''}><summary>⚔ Sparring Deck · ${sp.heroes.length}/${Sp.SPAR_SLOTS} training${banked ? ` · ${fmtNum(banked)} XP ready` : ''}</summary>
+    <p class="meta">Heroes spar together for ${fmtNum(Sp.SPAR_XP_PER_HOUR)} XP an hour each (+${Sp.SPAR_PARTNER_BONUS * 100}% per extra partner), banked up to ${Sp.SPAR_BANK_HOURS} h, up to Lv ${cap} (three below your best commander, never below ${Sp.SPAR_MIN_CAP}).</p>
+    <div class="sp-chips">${chips}</div>
+    <button class="btn sm glow" data-act="sparclaim" ${banked > 0 && sp.heroes.length ? '' : 'disabled'}>Claim ${fmtNum(banked)} XP each</button></details>`;
 }
 /** A hero's faction crest (data/factions.ts). */
 export const factionMark = (id: string) => { const f = FACTION_OF[id] ? FACTION_BY_ID[FACTION_OF[id]] : null; return f ? `<span class="hr-fac" style="--fc:${f.color}" title="${esc(f.name)}">${f.icon}</span>` : ''; };

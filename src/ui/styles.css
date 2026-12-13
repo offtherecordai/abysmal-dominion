@@ -6675,3 +6675,8 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .hw-h summary { display: flex; gap: 8px; align-items: center; cursor: pointer; list-style: none; } .hw-h summary small { display: block; font-size: 10px; color: #94a3b8; }
 .hw-top3 { display: grid; gap: 4px; margin-top: 6px; } .hw-top3 span { display: flex; gap: 8px; align-items: baseline; font-size: 12px; } .hw-top3 b { color: #fde68a; width: 14px; } .hw-top3 small { margin-left: auto; color: #94a3b8; }
 .hw-hist h3 small { color: #94a3b8; font-weight: 600; }
+/* Sparring Deck */
+.sp-panel { margin: 8px 0; padding: 6px 12px; border-radius: 12px; background: #051a2ecc; border: 1px solid #1f4d74; }
+.sp-panel summary { cursor: pointer; font-weight: 800; font-size: 13px; color: #bae6fd; min-height: 32px; line-height: 32px; }
+.sp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; } .sp-chip { padding: 6px 10px; border-radius: 10px; border: 1px solid #1f4d74; background: #071f36; color: #e2e8f0; font-weight: 700; font-size: 12px; }
+.sp-chip small { display: block; font-size: 10px; color: #94a3b8; font-weight: 600; } .sp-chip.on { border-color: #2dd4bf; background: #0f3a3a; } .sp-chip:disabled { opacity: .45; }

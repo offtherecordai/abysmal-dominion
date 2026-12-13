@@ -71,6 +71,7 @@ import * as Cw from './crew';
 import * as Wh from './wrath';
 import { CHAPTER_GATE } from './chapters';
 import * as Bk from './blackcurrent';
+import * as Sp from './sparring';
 
 export interface Command { t: string; a?: unknown[] }
 export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number; /** Abyssal Roulette: the wedges the spin landed on. */ picks?: number[]; /** Harvest: resources gained. */ gained?: number; /** A mini-game run as the rules scored it. */ run?: object }
@@ -209,6 +210,8 @@ export const COMMANDS: Record<string, Handler> = {
   skillup: (s, a) => bool(skillUp(s, str(a, 0), int(a, 1, 0, 2) as 0 | 1 | 2), 'Cannot upgrade skill'),
   gearunequip: (s, a) => { const r = unequipGear(s, str(a, 0), gearSlot(a, 1)); return r ? no(r) : ok(); },
   gearequip: (s, a) => { const r = equipGear(s, str(a, 0), str(a, 1)); return r ? no(r) : ok(); },
+  sparset: (s, a) => { const ids = Array.isArray(a[0]) ? (a[0] as unknown[]).slice(0, 5).map((x) => String(x).slice(0, 32)) : []; const r = Sp.setSparring(s, ids); return r.ok ? ok() : no(r.reason); },
+  sparclaim: (s) => { const r = Sp.claimSparring(s); return r.ok ? ok(`+${r.levels}`) : no(r.reason); },
   gearswap: (s, a) => { const r = swapGear(s, str(a, 0), str(a, 1)); return r ? no(r) : ok(); },
   herofav: (s, a) => { const id = str(a, 0); if (!HERO_BY_ID[id]) return no('Unknown hero'); return ok(toggleFav(s, id) ? 'Pinned' : 'Unpinned'); },
   // Enhancement: +1 level per step (an empty slot is forged first), up to 10 steps per command.

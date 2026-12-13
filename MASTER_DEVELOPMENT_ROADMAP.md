@@ -162,7 +162,7 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 | Team synergies, collection milestones | ✅ | via faction sets and standings |
 | Equipment / formation presets | ✅ | saved fleet formations F1–F3, whole-kit gear swap, favourite heroes |
 | Scheduled hero generations, new backstories, recruitment intros, cosmetics | ❌ | need new hero portraits and animation art (brief below) |
-| Shared hero training | ❌ | |
+| Shared hero training | ✅ | **Sparring Deck** (`core/sparring.ts`): up to 3 heroes train together, 400 XP/h each +25% per extra partner, banked 12 h, claimed by the player; capped 3 levels below your best commander (never below Lv 5) so it is catch-up, not a Combat Manual replacement. Card on the Heroes roster. Test in `factions.test.ts` |
 
 ## Phase 7 — Combat 🟡
 | Requirement | Status | Notes |
@@ -292,9 +292,9 @@ start-up, `bc_<week>` on first write; new storage collections `covhelp`, `covral
 
 Continue in this order:
 1. **Shared territory** is fully real online (structures, reserves, pins, Lure, Hunts, contested beacons).
-2. **Synchronized Citadel** and **Trench-vs-Trench real totals** (needs per-Trench worlds split server-side first).
+2. **Synchronized Citadel** (a session of its own: a server board per Battle Of The Abyss with the holder, hold totals, the four Relay Towers and beams, real assaults resolved on the server, Lord Abyss from the real winner; the simulated rivals stay offline) and **Trench-vs-Trench real totals** (needs per-Trench worlds split server-side first).
 3. **The Hadal War** — built, with War Night and war record. Next: a live test on the Hetzner server with two real Covenants.
-4. Phase 2 per-building power grid; Phase 6 shared hero training; Phase 7 submarine abilities (needs VFX art).
+4. Phase 2 per-building power grid; Phase 7 submarine abilities (needs VFX art).
 5. Localisation: full string extraction into `i18n.ts`; chat translation needs a paid translation API (owner decision).
 6. Owner decisions pending: season pass price ($19.99 vs suggested $9.99).
 7. Art briefs in *Required artwork* (biomes, interiors, hero generation 2, cinematic intro, combat music track).
