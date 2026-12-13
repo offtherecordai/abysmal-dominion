@@ -25,7 +25,7 @@ import {
   type Accord, type PinKind, type StructureKind,
 } from '../data/territory';
 import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops';
-import { ALLIED_BLOCK, huntSite, officersOnly, bastionOf, homeCoord, isOfficer, knownCovenants, lureOf, ownerTag, standing, terr } from './accord';
+import { ALLIED_BLOCK, terrKey, huntSite, officersOnly, bastionOf, homeCoord, isOfficer, knownCovenants, lureOf, ownerTag, standing, terr } from './accord';
 import { checkFleet, fleetPower, marchCapacity, takeFleet, type ActionResult } from './actions';
 import { landingCheck } from './citadel';
 import { canAttackTile, tileById, travelSeconds } from './world';
@@ -33,8 +33,8 @@ import { covMembers, isMember, rallyJoiners, teamCredit } from './covenant';
 import { addWounded, marchTravel } from './economy';
 import { applyGrants } from './grants';
 import { CENTER, GRID, fromCoord, hash01, toCoord } from './mapgeo';
-import { newTerritory, type TerritoryState, type TerrStructure } from './fresh';
-import { DAY, HOUR, MIN, dayIndex, log, type GameState, type March } from './state';
+import { newTerritory, type TerrOp, type TerritoryState, type TerrStructure } from './fresh';
+import { DAY, HOUR, MIN, dayIndex, log, uid, type GameState, type March } from './state';
 import { tileVeil } from './veil';
 
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
@@ -46,13 +46,17 @@ const memberCount = (s: GameState) => { const d = s.covenant?.id ? COVENANT_BY_I
 // ---------------- Set-up and the passage of time ----------------
 /** Make the territory follow your Covenant: a fresh one when you join, found or leave. */
 export function syncTerritory(s: GameState): TerritoryState | null {
-  const id = s.covenant?.id ?? null;
+  const id = terrKey(s);
   if (!s.territory || s.territory.covId !== id) {
     s.territory = newTerritory(id, s.now);
-    if (id) seedTerritory(s, s.territory);
+    // A server Covenant's territory is the real shared board (mirrored by the server); nothing is simulated.
+    if (s.pact?.id) s.territory.real = true;
+    else if (id) seedTerritory(s, s.territory);
   }
   return terr(s);
 }
+const queue = (t: TerritoryState, op: TerrOp) => { if (t.real) (t.out ??= []).push(op); };
+const REAL_ONLY_STRUCTURES = 'The Leviathan Lure and Abyssal Hunts are not open to server Covenants yet';
 
 /** A Covenant you joined arrives with its leadership's work on the seabed; one you founded with its charter reserves. */
 function seedTerritory(s: GameState, t: TerritoryState) {
@@ -94,6 +98,8 @@ export function tickTerritory(s: GameState) {
   if (!t) return;
   const hours = Math.max(0, Math.min(72, (s.now - t.tickAt) / HOUR));
   t.tickAt = s.now;
+  // A server Covenant's reserves grow only from real contributions; no simulated rivals, Lure or Hunt run here.
+  if (t.real) return;
   if (hours > 0) {
     const n = memberCount(s);
     t.reserves.orichalcum = Math.min(RESERVE_CAP.orichalcum, Math.max(t.reserves.orichalcum, t.reserves.orichalcum + RESERVE_PER_MEMBER_HOUR.orichalcum * n * hours));
@@ -148,8 +154,8 @@ function endHunt(s: GameState, t: TerritoryState) {
 
 // ---------------- Structures ----------------
 /** Can a structure of this kind stand at (X, Y)? Clear seabed, and the grid rules for each kind. */
-export function spotCheck(s: GameState, kind: StructureKind, X: number, Y: number, t: TerritoryState | null = terr(s)): ActionResult {
-  if (!t) return fail('Join a Covenant first');
+/** The structure rules alone (no map): used by the game server to apply a member's build to the shared board. */
+export function boardCheck(t: Pick<TerritoryState, 'structures'>, kind: StructureKind, X: number, Y: number): ActionResult {
   if (!Number.isInteger(X) || !Number.isInteger(Y) || X < 0 || Y < 0 || X >= GRID || Y >= GRID) return fail(`Coordinates run from 0 to ${GRID - 1}`);
   const has = (k: StructureKind) => t.structures.filter((x) => x.kind === k);
   if (kind === 'bastion' && has('bastion').length) return fail('Your Covenant already has an Abyssal Bastion');
@@ -162,6 +168,13 @@ export function spotCheck(s: GameState, kind: StructureKind, X: number, Y: numbe
     if (!chained) return fail('A Sonar Pylon must stand next to the Bastion or another Pylon');
   }
   if (kind === 'lure' && !t.structures.some((x) => STRUCTURE_RADIUS[x.kind] > 0 && dist(x, { X, Y }) <= STRUCTURE_RADIUS[x.kind] - 4 * TERR_SCALE)) return fail('The Leviathan Lure must stand inside your grid');
+  return OK;
+}
+export function spotCheck(s: GameState, kind: StructureKind, X: number, Y: number, t: TerritoryState | null = terr(s)): ActionResult {
+  if (!t) return fail('Join a Covenant first');
+  if (t.real && kind === 'lure') return fail(REAL_ONLY_STRUCTURES);
+  const b = boardCheck(t, kind, X, Y);
+  if (!b.ok) return b;
   const h = homeCoord(s);
   if (dist(h, { X, Y }) < 14 * TERR_SCALE) return fail('Your Home Dome stands there');
   const land = landingCheck(s, X, Y, kind);
@@ -179,6 +192,7 @@ export function buildStructure(s: GameState, kind: StructureKind, X: number, Y: 
   if (t.reserves.orichalcum < c.orichalcum || t.reserves.isotope < c.isotope) return fail(`The reserves need ${c.orichalcum.toLocaleString('en-US')} Alloy and ${c.isotope.toLocaleString('en-US')} Isotope`);
   t.reserves.orichalcum -= c.orichalcum; t.reserves.isotope -= c.isotope;
   t.structures.push({ id: `st${t.serial++}`, kind, X, Y, builtAt: s.now, by: s.commander });
+  if (kind !== 'lure') queue(t, { id: uid('to'), op: 'build', kind, X, Y });
   log(s, `${STRUCTURE_NAME[kind]} raised at (${X}, ${Y}).${kind === 'bastion' ? ' The Territory Perimeter glows on the seabed.' : kind === 'pylon' ? ' The grid widens.' : ' Feed it Bio-Cores to call an Abyssal Hunt.'}`);
   return OK;
 }
@@ -198,6 +212,7 @@ export function dismantle(s: GameState, id: string): ActionResult {
   t.reserves.orichalcum = Math.min(RESERVE_CAP.orichalcum, t.reserves.orichalcum + Math.floor(c.orichalcum / 2));
   t.reserves.isotope = Math.min(RESERVE_CAP.isotope, t.reserves.isotope + Math.floor(c.isotope / 2));
   if (st.kind === 'lure') t.lure.charge = 0;
+  queue(t, { id: uid('to'), op: 'dismantle', sid: st.id });
   log(s, `${STRUCTURE_NAME[st.kind]} at (${st.X}, ${st.Y}) dismantled: half its cost returned to the reserves.`);
   return OK;
 }
@@ -227,6 +242,7 @@ export function contribute(s: GameState, packetId: string): ActionResult {
   if (s.resources[p.res] < p.amount) return fail(`Needs ${p.amount} ${p.res === 'isotope' ? 'Abyssal Isotope' : 'Abyssal Alloy'}`);
   if (t.reserves[p.res] + p.amount > RESERVE_CAP[p.res]) return fail('The reserves are full');
   s.resources[p.res] -= p.amount; t.reserves[p.res] += p.amount;
+  queue(t, { id: uid('to'), op: 'contribute', res: p.res as 'orichalcum' | 'isotope', amount: p.amount });
   if (t.contrib.day !== day(s)) t.contrib = { day: day(s), count: 0 };
   t.contrib.count++;
   s.covenant.honor += p.honor; teamCredit(s, 'honor', p.honor);
@@ -256,6 +272,7 @@ export function dropPin(s: GameState, kind: PinKind, X: number, Y: number, label
   if (t.pins.length >= PIN_MAX) return fail(`At most ${PIN_MAX} Tactical Pins: remove one first`);
   const text = label.replace(/[<>]/g, '').trim().slice(0, 24);
   t.pins.push({ id: `pn${t.serial++}`, kind, X, Y, label: text, by: s.commander, at: s.now });
+  queue(t, { id: uid('to'), op: 'pin', kind, X, Y, label: text });
   log(s, `${PIN_NAME[kind]} pinned at (${X}, ${Y})${text ? `: ${text}` : ''}.`);
   return OK;
 }
@@ -265,6 +282,7 @@ export function clearPin(s: GameState, id: string): ActionResult {
   if (!isOfficer(s)) return fail(officersOnly(s));
   if (!t.pins.some((p) => p.id === id)) return fail('That pin is gone');
   t.pins = t.pins.filter((p) => p.id !== id);
+  queue(t, { id: uid('to'), op: 'unpin', pid: id });
   return OK;
 }
 
@@ -291,6 +309,7 @@ export function feedLure(s: GameState, n: number): ActionResult {
 export function startHunt(s: GameState): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
+  if (t.real) return fail(REAL_ONLY_STRUCTURES);
   if (!isOfficer(s)) return fail(officersOnly(s));
   if (!lureOf(s)) return fail('Your Covenant has no Leviathan Lure yet');
   if (t.lure.hunt && !t.lure.hunt.over) return fail('An Abyssal Hunt is already running');

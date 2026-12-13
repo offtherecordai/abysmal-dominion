@@ -187,7 +187,7 @@ export function spotTerritory(s: GameState, X: number, Y: number, place: TerrPla
     ? `<p class="tr-in ${inside ? 'on' : ''}">${inside ? `Inside your Sonar Pylon grid: a Home Dome here forms a <b>Dome Cluster</b> (+${CLUSTER.dredgePct}% dredging, +${CLUSTER.garrisonPct}% reinforcement speed, +${CLUSTER.defensePct}% dome defense).` : 'Outside your Covenant grid.'}</p>`
     : '<p class="meta">Your Covenant has no Abyssal Bastion yet.</p>';
   if (!officer) return `<div class="tr-spot">${status}</div>`;
-  const kinds: StructureKind[] = place && !place.startsWith('pin:') ? [place as StructureKind] : ['bastion', 'pylon', 'lure'];
+  const kinds: StructureKind[] = place && !place.startsWith('pin:') ? [place as StructureKind] : t.real ? ['bastion', 'pylon'] : ['bastion', 'pylon', 'lure'];
   const builds = kinds.map((k) => {
     const chk = Te.spotCheck(s, k, X, Y, t), c = STRUCTURE_COST[k];
     const pay = t.reserves.orichalcum >= c.orichalcum && t.reserves.isotope >= c.isotope;
@@ -248,23 +248,24 @@ export function territoryTab(s: GameState, ui: ComposerUi): string {
     <p class="meta">${cluster ? `Your Home Dome stands inside the grid: <b>+${CLUSTER.dredgePct}% dredging speed</b>, <b>+${CLUSTER.garrisonPct}% reinforcement speed</b>, <b>+${CLUSTER.defensePct}% Home Dome defense</b>.`
       : b ? `Relocate your Home Dome inside the Sonar Pylon grid for +${CLUSTER.dredgePct}% dredging speed, +${CLUSTER.garrisonPct}% reinforcement speed and +${CLUSTER.defensePct}% Home Dome defense.` : `Your Covenant has no Abyssal Bastion yet: its ${esc(leaders(s))} raise it from the reserves.`}</p>
     ${!cluster && (anchor || b) ? `<div class="row-flex"><button class="btn sm" data-act="gocoord" data-v="${(anchor ?? b)!.X},${(anchor ?? b)!.Y}">Show the ${anchor ? 'Cluster Anchor' : 'Bastion'}</button><button class="btn sm ghost" data-act="seltile" data-v="spot:${(anchor ?? b)!.X},${(anchor ?? b)!.Y}">Relocate there</button></div>` : ''}
-    ${officer ? '' : `<p class="meta">Building, Accords and pins are for the ${esc(leaders(s))}. Earn Honor to rise: ${esc(titleOf(s.covenant.order, 3))} at 150, ${esc(titleOf(s.covenant.order, OFFICER_TIER))} at 600 (you have ${num(s.covenant.honor)}).</p>`}</div>`;
+    ${officer ? '' : t.real ? `<p class="meta">Building and pins are for your Covenant's officers and its Warlord, who sets each member's tier.</p>` : `<p class="meta">Building, Accords and pins are for the ${esc(leaders(s))}. Earn Honor to rise: ${esc(titleOf(s.covenant.order, 3))} at 150, ${esc(titleOf(s.covenant.order, OFFICER_TIER))} at 600 (you have ${num(s.covenant.honor)}).</p>`}
+    ${t.real ? '<p class="meta">Shared territory: every member sees the same Bastion, Pylons, reserves and pins. Changes reach the others on their next sync.</p>' : ''}</div>`;
   const resBar = (k: 'orichalcum' | 'isotope', label: string) => `<div class="tr-res-row"><span class="grow"><b>${label}</b><small>${num(t.reserves[k])} / ${num(RESERVE_CAP[k])}</small></span></div><div class="tr-bar ${k}"><i style="width:${Math.min(100, (t.reserves[k] / RESERVE_CAP[k]) * 100).toFixed(0)}%"></i></div>`;
   const left = Te.contributionsLeft(s);
   const packs = RESERVE_PACKETS.map((p) => `<button class="btn sm cv-don" data-act="tcontrib" data-v="${p.id}" ${left > 0 && s.resources[p.res] >= p.amount ? '' : 'disabled'}><span>${num(p.amount)} ${p.res === 'isotope' ? 'ISO' : 'ALLOY'}</span><small>+${p.honor} Honor</small></button>`).join('');
   const resCard = `<div class="card tr-resv"><h3>Covenant Alloy & Isotope Reserves</h3>${resBar('orichalcum', 'Abyssal Alloy')}${resBar('isotope', 'Abyssal Isotope')}
-    ${terrIncome(s)}<p class="meta">Members pour stores in every hour. Isotope comes only from Isotope Strata Pockets. ${left}/${CONTRIBUTIONS_PER_DAY} contributions left today.</p><div class="cv-packs">${packs}</div></div>`;
+    ${t.real ? `<p class="meta">The reserves grow from members' contributions. ${left}/${CONTRIBUTIONS_PER_DAY} contributions left today.${(t.out?.length ?? 0) ? ' Sending your latest changes to the Covenant…' : ''}</p>` : `${terrIncome(s)}<p class="meta">Members pour stores in every hour. Isotope comes only from Isotope Strata Pockets. ${left}/${CONTRIBUTIONS_PER_DAY} contributions left today.</p>`}<div class="cv-packs">${packs}</div></div>`;
   const row = (kind: StructureKind, list: TerrStructure[], cap: number) => {
     const c = STRUCTURE_COST[kind], can = officer && list.length < cap && (kind === 'bastion' || !!b);
     return `<div class="tr-srow"><span class="ts-thumb sm">${STRUCTURE_SVG[kind]}</span><span class="grow"><b>${STRUCTURE_NAME[kind]}${kind === 'pylon' ? ` <small>${list.length}/${PYLON_MAX}</small>` : ''}</b><small>${list.length ? list.map((x) => coord(x.X, x.Y)).join(' ') : kind === 'bastion' ? 'Not raised' : 'None yet'}</small><small class="tr-cost">${num(c.orichalcum)} Alloy · ${num(c.isotope)} Isotope</small></span>
       ${can ? `<button class="btn sm" data-act="terrplace" data-v="${kind}">${kind === 'bastion' ? 'Raise' : 'Place'}</button>` : ''}</div>`;
   };
   const by = (k: StructureKind) => t.structures.filter((x) => x.kind === k);
-  const structCard = `<div class="card tr-structs"><h3>Structures</h3>${row('bastion', by('bastion'), 1)}${row('pylon', by('pylon'), PYLON_MAX)}${row('lure', by('lure'), 1)}
-    <p class="meta">Pylons must stand within reach of the Bastion or another Pylon; the Lure inside the grid. Officers pick the spot on the Trench Map.</p></div>`;
+  const structCard = `<div class="card tr-structs"><h3>Structures</h3>${row('bastion', by('bastion'), 1)}${row('pylon', by('pylon'), PYLON_MAX)}${t.real ? '' : row('lure', by('lure'), 1)}
+    <p class="meta">Pylons must stand within reach of the Bastion or another Pylon${t.real ? '' : '; the Lure inside the grid'}. Officers pick the spot on the Trench Map.</p></div>`;
   // Kraken Hunt: a Covenant without a Lure still gets the 48-hour hunt (it surfaces at the Bastion).
   const hk = Ac.terr(s)?.lure.hunt;
-  const lureCard = Ac.lureOf(s) ? `<div class="card"><h3>Leviathan Lure</h3>${lurePanel(s, ui)}</div>`
+  const lureCard = t.real ? '' : Ac.lureOf(s) ? `<div class="card"><h3>Leviathan Lure</h3>${lurePanel(s, ui)}</div>`
     : hk && (!hk.over || s.now < hk.endAt + 3_600_000) ? `<div class="card k-hunt"><h3>Kraken Hunt</h3>${huntPanel(s, ui, false)}</div>` : '';
   return `<div class="tr-wrap">${statusCard}${lureCard}${resCard}${structCard}${pinsCard(s)}</div>`;
 }

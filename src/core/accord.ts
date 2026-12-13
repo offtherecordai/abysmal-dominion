@@ -12,8 +12,10 @@ import type { TerrStructure, TerritoryState } from './fresh';
 import { homeTile } from './world';
 
 /** Your Covenant's territory, or null outside a Covenant (or before the next tick has set it up). Offline play only. */
+/** Whose territory this save follows: a server Covenant (`pact:<group id>`) or the offline Covenant. */
+export const terrKey = (s: GameState): string | null => (s.pact?.id ? `pact:${s.pact.id}` : s.covenant?.id ?? null);
 export function terr(s: GameState): TerritoryState | null {
-  const t = s.territory, id = s.covenant?.id;
+  const t = s.territory, id = terrKey(s);
   return id && t && t.covId === id ? t : null;
 }
 
@@ -22,6 +24,8 @@ export function terr(s: GameState): TerritoryState | null {
  * a time up to Admiral, unless the Warlord has placed you higher. Shown by its title, never by number.
  */
 export function covTier(s: GameState): TierLevel | null {
+  // A server Covenant: the game server mirrors this member's tier onto the save (server/src/social.ts).
+  if (s.pact?.id) return (s.covTierReal ?? 1) as TierLevel;
   const c = s.covenant;
   if (!c?.id) return null;
   if (c.founded) return WARLORD;

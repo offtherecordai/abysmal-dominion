@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { handleAct, handleLoad, setupLeaderboards, transact } from '../server/src/game';
+import { handleDev, handlePactCreate, handlePactJoin, handlePacts } from '../server/src/social';
+import { sharedTerritory } from '../server/src/covterritory';
+import { FakeNakama, ctxFor } from './fakeNakama';
+import * as Te from '../src/core/territory';
+import { homeCoord } from '../src/core/accord';
+import type { GameState } from '../src/core/state';
+
+const T0 = 1_700_000_000_000;
+const logger = { info() {}, warn() {}, error() {}, debug() {} };
+const A = 'aaaaaaaa-0000-4000-8000-000000000001', B = 'bbbbbbbb-0000-4000-8000-000000000002';
+const SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
+
+function setup() {
+  const nk = new FakeNakama(); setupLeaderboards(nk, logger);
+  const now = () => T0;
+  const dev = { ALLOW_DEV_RESET: 'true', OWNER_USER_IDS: `${A};${B}` };
+  for (const id of [A, B]) handleLoad(ctxFor(id, dev), nk, now);
+  handleDev(ctxFor(A, dev), nk, JSON.stringify({ crystals: 1000 }), now);
+  handlePactCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now);
+  const gid = handlePacts(ctxFor(B), nk, now).open[0].id;
+  handlePactJoin(ctxFor(B), nk, JSON.stringify({ id: gid }), now);
+  for (const u of [A, B]) transact(nk, ctxFor(u), now, (s: GameState) => { s.tutorial = { ...s.tutorial, done: true }; s.resources.orichalcum = 50_000; s.resources.isotope = 50_000; }, logger);
+  return { nk, now, gid };
+}
+
+describe('Shared Covenant territory (server board)', () => {
+  it('a server Covenant gets a real, unseeded territory; members mirror the shared board', () => {
+    const { nk, now } = setup();
+    const a = handleLoad(ctxFor(A), nk, now).state, b = handleLoad(ctxFor(B), nk, now).state;
+    expect(a.territory?.real).toBe(true);
+    expect(a.territory?.structures).toEqual([]);
+    expect(a.covTierReal).toBe(5);
+    expect(b.covTierReal).toBe(1);
+  });
+  it('contributions fill the shared reserves; only officers build; a member sees the leader\'s Bastion', () => {
+    const { nk, now, gid } = setup();
+    handleLoad(ctxFor(A), nk, now); handleLoad(ctxFor(B), nk, now);
+    // B pours Alloy in: the board's reserves grow, and A sees them.
+    const r = handleAct(ctxFor(B), nk, JSON.stringify({ cmds: [{ t: 'tcontrib', a: ['alloy'] }, { t: 'tcontrib', a: ['isotope'] }] }), now);
+    expect(r.results?.every((x) => x.ok)).toBe(true);
+    const board = sharedTerritory(nk, gid);
+    expect(board.reserves.orichalcum).toBeGreaterThan(0);
+    expect(handleLoad(ctxFor(A), nk, now).state.territory?.reserves).toEqual(board.reserves);
+    // Top the board up for a Bastion (as many contributions would).
+    nk.storageWrite([{ collection: 'covterritory', key: gid, userId: SYSTEM_USER, value: { ...board, reserves: { orichalcum: 20_000, isotope: 5_000 } } as never, permissionRead: 0, permissionWrite: 0 }]);
+    const sa = handleLoad(ctxFor(A), nk, now).state;
+    expect(sa.territory?.reserves.orichalcum).toBe(20_000);
+    // B (a member) cannot build; A (the Warlord) can.
+    const h = homeCoord(sa);
+    let spot: { X: number; Y: number } | null = null;
+    for (let d = 20; d < 60 && !spot; d += 2) for (let k = 0; k < 24 && !spot; k++) { const X = Math.round(h.X + Math.cos(k / 24 * Math.PI * 2) * d), Y = Math.round(h.Y + Math.sin(k / 24 * Math.PI * 2) * d); if (Te.spotCheck(sa, 'bastion', X, Y).ok) spot = { X, Y }; }
+    expect(spot).toBeTruthy();
+    expect(handleAct(ctxFor(B), nk, JSON.stringify({ cmds: [{ t: 'tbuild', a: ['bastion', spot!.X, spot!.Y] }] }), now).results?.[0].ok).toBe(false);
+    expect(handleAct(ctxFor(A), nk, JSON.stringify({ cmds: [{ t: 'tbuild', a: ['bastion', spot!.X, spot!.Y] }] }), now).results?.[0].ok).toBe(true);
+    const after = sharedTerritory(nk, gid);
+    expect(after.structures.map((x) => x.kind)).toEqual(['bastion']);
+    expect(after.reserves.orichalcum).toBe(20_000 - 12_000);
+    const sb = handleLoad(ctxFor(B), nk, now).state;
+    expect(sb.territory?.structures).toHaveLength(1);
+    expect(sb.territory?.structures[0]).toMatchObject({ kind: 'bastion', X: spot!.X, Y: spot!.Y });
+    expect(sb.territory?.out ?? []).toEqual([]);
+  });
+});

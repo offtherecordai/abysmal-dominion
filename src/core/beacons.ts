@@ -32,7 +32,8 @@ export interface RivalBeacon { id: string; kind: 'bastion' | 'pylon'; X: number;
 /** Every Hostile Covenant's beacons, round its stronghold. */
 export function rivalBeacons(s: GameState): RivalBeacon[] {
   const t = terr(s);
-  if (!t) return [];
+  // A server Covenant sees only real structures: the simulated rival beacons belong to the offline sandbox.
+  if (!t || t.real) return [];
   const out: RivalBeacon[] = [];
   for (const [tag, acc] of Object.entries(t.accords)) {
     if (acc !== 'hostile') continue;

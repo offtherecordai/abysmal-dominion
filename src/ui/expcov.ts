@@ -186,10 +186,10 @@ function membersTab(s: GameState, ui: CovUi): string {
 /** My Covenant: its header, then Territory, Accords, Assist, Hullworks and Members behind a row of pills. */
 export function covenantHub(s: GameState, ui: CovUi): string {
   const c = s.covenant, online = !!ui.net, ch = charterOf(s, { net: ui.net ?? null });
-  // Online (a real Covenant) the shared systems are real: Assist, Tech, Accords, Reports. Territory is still
-  // offline-only (see MASTER_DEVELOPMENT_ROADMAP.md), so its tab is not shown online.
+  // Online (a real Covenant) the shared systems are real: Assist, Tech, Accords, Picket, Reports and the Territory
+  // board (structures, reserves, pins: server/src/covterritory.ts).
   const tabs: [CovTab, string][] = online
-    ? [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['assist', 'Assist'], ['doctrines', 'Tech'], ['accords', 'Accords'], ['picket', 'Picket'], ['reports', 'Reports']]
+    ? [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['territory', 'Territory'], ['assist', 'Assist'], ['doctrines', 'Tech'], ['accords', 'Accords'], ['picket', 'Picket'], ['reports', 'Reports']]
     : [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['territory', 'Territory'], ['accords', 'Accords'], ['assist', 'Assist'], ['doctrines', 'Tech']];
   const cur: CovTab = tabs.some(([t]) => t === ui.covTab) ? ui.covTab : 'members';
   const openReq = realHelp(s) ? realHelpCount(s) > 0 : C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length && C.assistsLeft(s) > 0;

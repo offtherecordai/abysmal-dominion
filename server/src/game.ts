@@ -30,6 +30,7 @@ import { noteActiveDay } from '../../src/core/metrics';
 import { HELP_CMDS, postHelp } from './covhelp';
 import { postRally, settleRallies } from './covrally';
 import { syncDoctrines } from './covdoctrine';
+import { syncTerritoryReal } from './covterritory';
 import { syncCvc } from './covwar';
 import { syncWrath } from './wrath';
 import { syncBc } from './blackcurrent';
@@ -230,7 +231,7 @@ export function handleLoad(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: ()
   if (out != null) recordVisit(nk, state.createdAt, out, logger);
   if (ctx.userId) postReports(nk, ctx.userId, shared, logger);
   // A real Covenant's shared Doctrines, mirrored onto the save (and any donations still pending, added).
-  const synced = syncBc(nk, ctx, now, syncWrath(nk, ctx, now, syncCvc(nk, ctx, now, syncDoctrines(nk, ctx, now, state, logger), logger), logger), logger);
+  const synced = syncTerritoryReal(nk, ctx, now, syncBc(nk, ctx, now, syncWrath(nk, ctx, now, syncCvc(nk, ctx, now, syncDoctrines(nk, ctx, now, state, logger), logger), logger), logger), logger);
   return { state: synced, serverNow: synced.now };
 }
 
@@ -288,7 +289,7 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
   // Battles that matter to the Covenant go onto its shared report archive.
   if (ctx.userId) postReports(nk, ctx.userId, shared, logger);
   // Donations to a real Covenant's Doctrines: added to the shared table, which is mirrored back onto the save.
-  const synced = syncBc(nk, ctx, now, syncWrath(nk, ctx, now, syncCvc(nk, ctx, now, syncDoctrines(nk, ctx, now, state, logger), logger), logger), logger);
+  const synced = syncTerritoryReal(nk, ctx, now, syncBc(nk, ctx, now, syncWrath(nk, ctx, now, syncCvc(nk, ctx, now, syncDoctrines(nk, ctx, now, state, logger), logger), logger), logger), logger);
   return { state: synced, serverNow: synced.now, results: out };
 }
 

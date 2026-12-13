@@ -68,7 +68,16 @@ export interface TerritoryState {
   serial: number;
   /** Contested territory (core/beacons.ts): rival beacons you burned (until when), your Pylons a rival burned (until when), the last raid slot, and when this territory began. */
   burned?: Record<string, number>; scorched?: Record<string, number>; raidSlot?: number; since?: number;
+  /** A server Covenant's territory (core/territory.ts, server/src/covterritory.ts): structures, reserves and pins are
+   *  shared by every member; changes made in this save wait in `out` until the server applies them to the board. */
+  real?: boolean; out?: TerrOp[];
 }
+export type TerrOp =
+  | { id: string; op: 'build'; kind: 'bastion' | 'pylon'; X: number; Y: number }
+  | { id: string; op: 'dismantle'; sid: string }
+  | { id: string; op: 'contribute'; res: 'orichalcum' | 'isotope'; amount: number }
+  | { id: string; op: 'pin'; kind: string; X: number; Y: number; label: string }
+  | { id: string; op: 'unpin'; pid: string };
 export const newTerritory = (covId: string | null = null, now = 0): TerritoryState => ({
   covId, structures: [], reserves: { orichalcum: 0, isotope: 0 }, tickAt: now, accords: {}, pins: [],
   lure: { charge: 0, hunt: null, fed: { day: -1, count: 0 } }, contrib: { day: -1, count: 0 }, merit: { spent: 0, day: -1, bought: {} }, serial: 0, since: now,
