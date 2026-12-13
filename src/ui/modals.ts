@@ -36,6 +36,7 @@ import { batteryModal, radarModal } from './mapview';
 import { previewModal } from './baseview';
 import { lazyHtml } from './lazy';
 import type { UiState } from './types';
+import { crewModal } from './crew';
 
 // ---------------- Modals ----------------
 /** Everything on the Settings page: audio and haptics, the commander's name, language, the account and the legal links. */
@@ -145,6 +146,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'metrics') body = metricsModal(m.report, m.error);
   else if (m.kind === 'enforcerkey') body = enforcerKeyModal(ui);
   else if (m.kind === 'storm') body = stormModal(s, store, !!ui.dev);
+  else if (m.kind === 'crew') body = crewModal(s);
   else if (m.kind === 'odds') body = `<h2>Published Odds · Sonar Relay</h2><h3>Standard Relay Beacon</h3>${oddsTable('silver')}<h3>Deep-Pulse Relay Beacon</h3>${oddsTable('gold')}`;
   // The Battle Log keeps its scroll position when the app re-renders under it.
   const keep = m.kind === 'reportview' ? ` data-keep="log-${esc(m.id)}"` : m.kind === 'report' ? ' data-keep="log-latest"' : '';

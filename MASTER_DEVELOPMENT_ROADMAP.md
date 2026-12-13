@@ -110,10 +110,18 @@ Principle (decision, 13 Dec): **online, no simulated person may act as a teammat
 | Anti-cheat / validation of every command | 🟢 | per-commander rate limit (60 requests / 10 s, `RATE_MAX`), anomaly log lines for floods, mass-refused requests and Crystal jumps. Test `tests/ratelimit.test.ts` |
 | NPCs clearly identified | ✅ | NPC tags on: offline chat, Crucible simulated rivals, offline leaderboards (+ note), simulated rival domes, warden ally/raider domes, field crews, simulated incoming raids, offline rally list |
 
-## Phase 2 — Living Dominion ❌
-Crew roles (engineers, scientists, divers, medics, security, sub crews), assignments, housing, oxygen, food, power,
-morale, settlement events, workers walking to their jobs, interiors. Painted walkers exist (decorative) — reuse them as
-the crew. Interiors need art 🎨.
+## Phase 2 — Living Dominion 🟡
+| Requirement | Status | Notes |
+|---|---|---|
+| Population, roles, assignments | ✅ | `core/crew.ts` + `core/crewstate.ts`: engineers (+1% output each), scientists (+1.5% research), divers (+2% Dredging), medics (+3 morale), security (+1% training), sub crews (+1% march), workers (+0.5% build); each capped by its building's level + 4; train a worker (alloy + rations) or reassign free |
+| Housing, life support (oxygen), food, morale | ✅ | housing from Crew Quarters + Magma Core; life support from the Dome; hourly ration upkeep (Mess Hall trims it); morale (food, medics, air, crises handled) scales every crew bonus ×0.6–1.2 |
+| Population growth, rescuable castaways | ✅ | +1 worker/hour with room and morale ≥55; Distress Beacon rescues add 2–4 castaways |
+| Settlement events | ✅ | hull breach, sonar failure, distress beacon, damaged scout sub, reactor instability (hand-solved conduit grid, server-replayed), pressure sickness; every 3 h, max 3, never expire, never punish; dispatched crew are away from their posts meanwhile |
+| Workers visibly travel | ✅ | Dome walkers now come from the crew (count ∝ crew, roles in proportion, living at their role's buildings) |
+| Medical treatment | 🟡 | medics lift morale; no injured-crew state yet |
+| Power distribution | 🟡 | expressed through the Reactor Technician game and reactor events; no per-building power grid |
+| Interactive building interiors | ❌ | needs interior paintings per building (brief below); only the Dome interior exists |
+| Crew panel | ✅ | `ui/crew.ts` (Dome chip 👥 → panel: population, life support, morale reasons, upkeep, events, roles). Tests `tests/crew.test.ts` |
 
 ## Phase 3 — No boring downtime 🟡
 Five ops exist (Sonar Salvage, Deep-Core Dive, Crucible, Leviathan Trial, Freighter Escort) + Depths + Roulette +
@@ -201,6 +209,7 @@ Needs licensed/original music & SFX; separate music/ambience/effects volumes.
 - No per-user server rate limiting.
 
 ## Required artwork (briefs to hand to the art team)
+- **Building interiors (Phase 2):** for Magma Core, Naval Academy (Archive), Sickbay, Sub Dock, Mess Hall: portrait 1080×1920 paintings matching each exterior's palette, with 3–4 empty floor spots where crew sprites can stand.
 - **Abyssal Discovery species (for catalogue growth beyond 13):** transparent PNG/WebP, 560 px wide, side view facing right, same painted style as `beast_angler` — e.g. glass squid, bioluminescent jelly bloom, gulper eel, vent tube-worm colony, ghost shark, sea-angel swarm. Each with a one-line lore note.
 - **Forgotten Civilizations:** ruin chamber backgrounds (portrait 1080×1920): flooded antechamber, glyph hall, sealed vault; plus glyph tiles (8 symbols, 256 px) and an ancient mechanism prop.
 - Building interiors (one per key building), 1600×1000, same painted style and lighting as `sprites/dome_interior.jpg`.

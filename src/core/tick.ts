@@ -32,6 +32,7 @@ import { settleSurge } from './systems/covenantSurge';
 import { syncDirective } from './systems/trenchDirective';
 import { BATTLE_NAME, CITADEL_NAME, occupyCitadel, reinforceCitadel, tickCitadel } from './citadel';
 import { RALLY_WAIT_MS } from './covrally';
+import { tickCrew } from './crew';
 
 type TimedEvent = { at: number; run: () => void };
 
@@ -70,6 +71,7 @@ export function advance(state: GameState, now: number): number {
   syncDirective(state);
   tickWarden(state);
   tickCovenant(state);
+  tickCrew(state);
   tickTerritory(state);
   tickWars(state);
   const stormEvents = tickStorm(state) ? 1 : 0;

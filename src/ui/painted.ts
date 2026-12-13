@@ -4,7 +4,7 @@ import type { GameState } from '../core/state';
 import { esc, sprite } from './html';
 import { ACCENT, buildingArt, roleIcon } from './dome';
 import type { View3DOpts } from './dome3d';
-import { DomeLife, type LifePlot } from './paintedlife';
+import { DomeLife, crewMix, type LifePlot } from './paintedlife';
 import { PaintedFX, type FxPlot } from './paintedfx';
 
 /**
@@ -271,7 +271,7 @@ class PaintedDominion {
     // Bubbles have a layer of their own: popping one never redraws the buildings under it.
     const bub = bubblesHtml(o);
     if (bub !== this.bubHtml) { this.bubHtml = bub; this.bubbles.innerHTML = bub; }
-    this.life.update(lifePlots(s, o));
+    this.life.update(lifePlots(s, o), crewMix(s));
     this.fx.update(fxPlots(s, o));
   }
 

@@ -70,7 +70,7 @@ export function covenantBonus(state: GameState, id: DoctrineId): number {
  */
 export function marchTravel(state: GameState, seconds: number, squad?: Partial<Squad>, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'march') * (i === 0 ? 1 : 0.5), 0);
-  const pct = researchBonus(state, 'marchSpeed') + outpostPct(state, 'marchPct') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + sysMarchPct(state) + (overdriveOn(state) ? OVERDRIVE.marchPct : 0) + badgePct(state, 'march');
+  const pct = researchBonus(state, 'marchSpeed') + outpostPct(state, 'marchPct') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + sysMarchPct(state) + (overdriveOn(state) ? OVERDRIVE.marchPct : 0) + badgePct(state, 'march') + crewPct(state, 'subcrew');
   const hull = squad && squadSize(squad) > 0 ? squadSpeed(squad) : 1;
   // High winds and violent currents: an Abyssal Pressure Storm slows every march.
   const storm = stormActive(state) ? 1 - STORM_MARCH_SLOW_PCT / 100 : 1;
@@ -104,14 +104,14 @@ export function buildingCost(id: BuildingId, toLevel: number) { return scaled(BU
 
 export function buildingTime(state: GameState, id: BuildingId, toLevel: number): number {
   const raw = magmaCoreSeconds(toLevel) * BUILDINGS[id].timeScale;
-  const speed = researchBonus(state, 'buildSpeed') + prestigePerks(state).buildSpeedPct + reignPct(state, 'build') + buildingBonus(state, 'quarters');
+  const speed = researchBonus(state, 'buildSpeed') + prestigePerks(state).buildSpeedPct + reignPct(state, 'build') + buildingBonus(state, 'quarters') + crewPct(state, 'worker');
   return Math.max(3, Math.round((raw / (1 + speed / 100)) * conservationMult(state)));
 }
 
 export function researchCost(id: string, toLevel: number) { return scaled(RESEARCH_BY_ID[id].baseCost, toLevel + 2); }
 export function researchTime(state: GameState, id: string, toLevel: number): number {
   const raw = RESEARCH_BY_ID[id].baseTime * Math.pow(1.7, toLevel - 1);
-  const speed = researchBonus(state, 'researchSpeed') + outpostPct(state, 'researchPct') + prestigePerks(state).researchSpeedPct + (state.skins.equipped === 'magmacore_eclipse' ? 2 : 0) + reignPct(state, 'research');
+  const speed = researchBonus(state, 'researchSpeed') + outpostPct(state, 'researchPct') + prestigePerks(state).researchSpeedPct + (state.skins.equipped === 'magmacore_eclipse' ? 2 : 0) + reignPct(state, 'research') + crewPct(state, 'scientist');
   return Math.max(3, Math.round(raw / (1 + speed / 100)));
 }
 
@@ -157,6 +157,7 @@ export interface ThermalStatus { heat: number; demand: number; gasBurn: number; 
 export interface SurgeInfo { name: string; startAt: number; endAt: number; active: boolean; intensity: number }
 
 import { SURGE, SURGE_NAMES } from '../data/content';
+import { crewPct } from './crewstate';
 
 /** Deterministic surge schedule: first ~25 min after start, then every 6h, 45 min long. */
 export function surgeAt(state: GameState, t = state.now): SurgeInfo | null {
@@ -208,7 +209,7 @@ export const integrityMult = (integrity: number) => (integrity >= 70 ? 1 : 0.35 
 // ---------------- Production ----------------
 /** The multipliers every producer shares (research, Prestige, the Reign, systems, badges, Mess Hall, dome integrity). */
 function producerMults(state: GameState) {
-  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state) + badgePct(state, 'yield') + buildingBonus(state, 'messhall') + catalogueBonus(state)) / 100) * integrityMult(Math.min(100, state.thermal.integrity + buildingBonus(state, 'sickbay')));
+  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state) + badgePct(state, 'yield') + buildingBonus(state, 'messhall') + catalogueBonus(state) + crewPct(state, 'engineer')) / 100) * integrityMult(Math.min(100, state.thermal.integrity + buildingBonus(state, 'sickbay')));
   const templeBonus = 1 + level(state, 'temple') * 0.03;
   const resMult = Object.fromEntries(RESOURCE_IDS.map((r) => [r, 1 + researchBonus(state, 'resProduction', r) / 100])) as Record<ResourceId, number>;
   return { mult, templeBonus, resMult };
@@ -328,7 +329,7 @@ export function trainCost(state: GameState, cls: TroopClass, count: number): Ful
   return out;
 }
 export function trainTime(state: GameState, cls: TroopClass, count: number): number {
-  const speed = researchBonus(state, 'trainSpeed') + outpostPct(state, 'trainPct') + prestigePerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train') + bayTrainPct(state, cls);
+  const speed = researchBonus(state, 'trainSpeed') + outpostPct(state, 'trainPct') + prestigePerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train') + bayTrainPct(state, cls) + crewPct(state, 'guard');
   return Math.max(2, Math.round(((TROOPS[cls].trainTime * troopTier(state).costMult * count) / (1 + speed / 100)) * conservationMult(state)));
 }
 export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
@@ -336,5 +337,5 @@ export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
 /** Dredging speed bonus (%): Deep Harvest doctrine, Abyssal Dredge Hydraulics, and the fleet's heroes' gather skills. */
 export function gatherBonus(state: GameState, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'gather') * (i === 0 ? 1 : 0.5), 0);
-  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + reignPct(state, 'gather') + heroPct + sysGatherPct(state) + clusterPct(state, 'dredgePct') + outpostPct(state, 'dredgePct') + badgePct(state, 'dredge');
+  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + reignPct(state, 'gather') + heroPct + sysGatherPct(state) + clusterPct(state, 'dredgePct') + outpostPct(state, 'dredgePct') + badgePct(state, 'dredge') + crewPct(state, 'diver');
 }

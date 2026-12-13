@@ -9,6 +9,7 @@
  */
 import type { CommandResult } from '../core/commands';
 import type { GameState } from '../core/state';
+import type { Grant } from '../monetization/catalog';
 import * as Nv from '../core/minigames/navigator';
 import * as As from '../core/minigames/assault';
 import * as Rx from '../core/minigames/reactor';
@@ -974,7 +975,13 @@ function conduitSvg(c: Rx.Cell, on: boolean): string {
     : c.cracked ? '<path d="M38 30l10 14-6 8 12 18" stroke="#fff" stroke-width="3" fill="none"/>' : c.locked ? '<circle cx="22" cy="22" r="5" fill="#94a3b8"/><circle cx="78" cy="22" r="5" fill="#94a3b8"/><circle cx="22" cy="78" r="5" fill="#94a3b8"/><circle cx="78" cy="78" r="5" fill="#94a3b8"/>' : '';
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${body}${extra}</svg>`;
 }
-function runReactor(seed: number, level: number) {
+/** A settlement event's reactor fault: the same conduit puzzle, filed as a crew repair. */
+export function openReactorFix(eventId: string, seed: number, level: number, d: MgDeps) {
+  closeMinigame(); deps = d;
+  root = document.createElement('div'); root.className = 'mg-root'; document.body.appendChild(root); document.documentElement.classList.add('mg-on'); root.addEventListener('click', onClick);
+  runReactor(seed, level, eventId);
+}
+function runReactor(seed: number, level: number, fixId?: string) {
   const g = Rx.buildGrid(seed, level), moves: [number, number][] = [];
   let done = false;
   root!.innerHTML = `<div class="mg-game mg-g-rx"><div class="rx-head"><div><b>GRID ${level}</b><small>${g.w}×${g.h} · par ${g.par}</small></div><div class="rx-moves"><small>MOVES</small><b>0</b></div><button class="mg-pause rx-q" aria-label="Abandon">✕</button></div>
@@ -1000,9 +1007,16 @@ function runReactor(seed: number, level: number) {
     playMg(kind ? 'patch' : 'count');
     if (paint()) { done = true; playMg('win'); window.setTimeout(() => void finish(), 700); }
   };
-  root!.querySelector<HTMLButtonElement>('.rx-q')!.onclick = () => { if (!done) { done = true; void finish(true); } };
+  root!.querySelector<HTMLButtonElement>('.rx-q')!.onclick = () => { if (fixId) { closeMinigame(); return; } if (!done) { done = true; void finish(true); } };
   const finish = async (abandon = false) => {
     if (!deps || !root) return;
+    if (fixId) {
+      // A crew repair: the server replays the moves on the event's grid and pays the event's reward.
+      const fr = await deps.exec('crewreactor', fixId, moves);
+      const fg = (fr.run as { grants?: Grant[] } | undefined)?.grants ?? [];
+      results('reactor', fr.ok ? `<h2 class="won">POWER STABILISED</h2><p class="meta">The Magma Core hums steady again. The crew’s spirits lift.</p>${fg.length ? `<div class="mg-grants">${rIcons(fg, 8)}</div>` : ''}` : `<h2 class="lost">STILL UNSTABLE</h2><p class="meta">${esc(fr.reason ?? 'The conduits are not all live.')}</p>`, true);
+      return;
+    }
     const r = await deps.exec('reactorrun', level, moves);
     const run = r.run as Rx.ReactorResult | undefined;
     if (!r.ok || !run) { results('reactor', `<h2>RUN NOT FILED</h2><p>${esc(r.reason ?? 'The server could not confirm this run.')}</p>`); return; }
@@ -1016,10 +1030,10 @@ function runReactor(seed: number, level: number) {
   stopGame = () => { done = true; };
 }
 
-function results(g: MgGame, body: string) {
+function results(g: MgGame, body: string, closeOnly = false) {
   const ov = root?.querySelector<HTMLDivElement>('.mg-overlay');
   if (!ov) return;
   root!.querySelector('.mg-pause')?.remove();
   ov.hidden = false;
-  ov.innerHTML = `<div class="mg-panel mg-result">${body}<div class="mg-btns"><button class="btn glow" data-mg="lobby" data-v="${g}">CONTINUE</button></div></div>`;
+  ov.innerHTML = `<div class="mg-panel mg-result">${body}<div class="mg-btns"><button class="btn glow" data-mg="${closeOnly ? 'close' : 'lobby'}" data-v="${g}">CONTINUE</button></div></div>`;
 }

@@ -2,6 +2,7 @@ import type { BuildingId } from '../data/buildings';
 import { sprite } from './html';
 import { SeaSwimmers } from './paintedswim';
 import FOOT from './paintedfoot.json';
+import type { GameState } from '../core/state';
 
 /**
  * Life in the painted Dominion (art pack 02): crew walking about the deck between the buildings, and sea life swimming
@@ -34,6 +35,20 @@ const FISH: Record<FishKind, { cell: [number, number]; len: number; speed: numbe
 };
 
 /** Which crew a building sends out. */
+/** The walkers the crew sends out: one per three crew at their posts (2–12), in proportion to the roles (sub crews
+ *  walk in diver's gear). Without a crew yet, the Dome's buildings decide as before. */
+export function crewMix(s: GameState): CrewRole[] | null {
+  const c = s.crew; if (!c) return null;
+  const counts: [CrewRole, number][] = [['engineer', c.roles.engineer - c.busy.engineer], ['scientist', c.roles.scientist - c.busy.scientist], ['diver', c.roles.diver - c.busy.diver + c.roles.subcrew - c.busy.subcrew], ['medic', c.roles.medic - c.busy.medic], ['guard', c.roles.guard - c.busy.guard], ['worker', c.roles.worker - c.busy.worker]];
+  const total = counts.reduce((a, [, n]) => a + Math.max(0, n), 0); if (!total) return [];
+  const want = Math.max(2, Math.min(12, Math.round(total / 3)));
+  const out: CrewRole[] = [];
+  // Largest-remainder split, so a role with any crew at all tends to show.
+  const shares = counts.map(([r, n]) => ({ r, q: (Math.max(0, n) / total) * want }));
+  for (const sh of shares) for (let i = 0; i < Math.floor(sh.q); i++) out.push(sh.r);
+  for (const sh of shares.sort((a, b) => (b.q % 1) - (a.q % 1))) if (out.length < want && sh.q > 0) out.push(sh.r);
+  return out.slice(0, want);
+}
 export const ROLE_OF: Record<BuildingId, CrewRole> = {
   magmacore: 'engineer', exchanger: 'engineer', mirror: 'engineer', quarters: 'engineer', messhall: 'worker',
   sickbay: 'medic', dome: 'medic',
@@ -269,8 +284,8 @@ export class DomeLife {
   }
 
   /** Bring the crew in line with the dome: more buildings, more crew; a new layout, a new walk graph. */
-  update(plots: LifePlot[]) {
-    const key = plots.map((p) => `${p.id}:${p.built ? p.b : ''}`).join('|');
+  update(plots: LifePlot[], mix: CrewRole[] | null = null) {
+    const key = `${plots.map((p) => `${p.id}:${p.built ? p.b : ''}`).join('|')}#${mix?.join(',') ?? ''}`;
     if (key === this.key) return;
     this.key = key;
     this.graph = new DeckGraph(plots); this.plots = plots;
@@ -280,13 +295,17 @@ export class DomeLife {
     // The door: the middle of the base's front edge, a step in from the doorsteps.
     this.doorOf = new Map();
     for (const p of built) for (const [x, y] of doorsteps(p)) { const i = this.graph.nearest(x, y); if (i >= 0) this.doorOf.set(i, { x: p.x + (x - p.x) * 0.35, y: p.y + p.w * 0.1 }); }
-    const want = Math.min(10, 2 + Math.floor(built.length / 3));
+    const want = mix ? mix.length : Math.min(10, 2 + Math.floor(built.length / 3));
     const homes = built.filter((p) => p.id !== 'p_magmacore').sort(() => Math.random() - 0.5);
+    // A changed crew mix: walkers whose role is no longer wanted go inside (are replaced).
+    if (mix) { const left = [...mix]; this.walkers = this.walkers.filter((w) => { const i = left.indexOf(w.role); if (i >= 0) { left.splice(i, 1); return true; } w.el.remove(); w.sh.remove(); return false; }); }
     while (this.walkers.length > want) { const w = this.walkers.pop()!; w.el.remove(); w.sh.remove(); }
     this.walkers.forEach((w) => { w.path = []; w.door = undefined; w.alpha = 1; w.wait = rnd(0, 1.5); const s = this.graph!.pts[this.graph!.nearest(w.x, w.y)]; if (s) { w.x = s[0]; w.y = s[1]; } });
     for (let i = this.walkers.length; i < want && homes.length; i++) {
-      const home = homes[i % homes.length];
-      const role = ROLE_OF[home.b!] ?? 'worker';
+      // With a crew, the role comes first and the walker lives at a building of that role.
+      const need = mix ? (() => { const left = [...mix]; for (const w of this.walkers) { const k = left.indexOf(w.role); if (k >= 0) left.splice(k, 1); } return left[0]; })() : undefined;
+      const home = (need && homes.find((p) => ROLE_OF[p.b!] === need)) || homes[i % homes.length];
+      const role = need ?? ROLE_OF[home.b!] ?? 'worker';
       const d = doorsteps(home)[i % 2];
       const at = this.graph.nearest(d[0], d[1]);
       if (at < 0) continue;

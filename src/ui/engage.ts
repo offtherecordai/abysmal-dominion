@@ -23,6 +23,7 @@ import { rIcons } from './compact';
 import { esc, resIcon, uiSprite } from './html';
 import { dealChips, foldChip, railFolded } from './loopsui';
 import { realHelp, realHelpCount } from '../net/helpboard';
+import { crewChip } from './crew';
 
 /** The pod is worth a tap after an hour of filling (and when full). */
 const SALVAGE_READY_MIN = 60;
@@ -43,6 +44,7 @@ const bang = (on: boolean) => (on ? '<i class="al-bang" aria-label="Ready">!</i>
 
 /** The Dome's rail: the Salvage Chest fills toward 12 hours; the 7-Day and Sonar Intel buttons carry red badges. */
 export function engageChips(s: GameState): string[] {
+  const crewC = crewChip(s);
   // The deals lead (First Purchase, Abyssal Roulette, a waiting haul), then the sign-in, the Pass and Covenant Help;
   // the fold chip tucks the rest away so the dome stays clean.
   const deals = dealChips(s), lead: string[] = [], rest: string[] = [];
@@ -66,7 +68,7 @@ export function engageChips(s: GameState): string[] {
   if (rg) out.push(`<button class="al-chip rig-chip" data-act="xmode" data-v="rig" title="Pressure Rig: ${rg} slot${rg === 1 ? '' : 's'} can be upgraded" aria-label="Pressure Rig: ${rg} upgrades ready"><span class="al-ico">${RIG_SVG}</span><b>Rig</b><i class="al-bang">!</i></button>`);
   const n = I.intelAvailable(s);
   out.push(`<button class="al-chip intel-chip" data-act="radar" title="Sonar Intel: ${n} mission${n === 1 ? '' : 's'} near your dome" aria-label="Sonar Intel: ${n} missions"><span class="al-ico">${RADAR_SVG}</span><b>Intel</b>${n ? `<i class="al-count">${n}</i>` : ''}</button>`);
-  return [...deals, ...lead, ...(railFolded() ? [] : rest), foldChip()];
+  return [...deals, ...(crewC ? [crewC] : []), ...lead, ...(railFolded() ? [] : rest), foldChip()];
 }
 
 /** 7-Day sign-in: the week's daily rewards, today's "Earn It" bonus, and one CLAIM ALL. */

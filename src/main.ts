@@ -146,7 +146,8 @@ import { barTarget, flyBurst, plus } from './ui/flyfx';
 import { helpBoard, realHelp, setCovReports, setHelpBoard, setRallyBoard, type CovReportView } from './net/helpboard';
 import type { RallyView } from './core/covrally';
 import type { HelpView } from './core/covhelp';
-import { openMinigame, type BoardRow, type MgGame } from './ui/minigames';
+import { openMinigame, openReactorFix, type BoardRow, type MgGame } from './ui/minigames';
+import { reactorGridLevel } from './core/crew';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
@@ -1603,6 +1604,12 @@ async function handleClick(ev: MouseEvent) {
     case 'xskill': result(await exec('xskill', v), 'Sortie Skill trained'); break;
     case 'xforge': { const lvl = forgeLevel(X.exp(state).stage); result(await exec('xforge', v), `Forged a +${lvl} piece into the Armory`); break; }
     // ---- Trench Ops ----
+    case 'crew': ui.modal = { kind: 'crew' }; break;
+    case 'crewtrain': result(await exec('crewtrain', v), 'Specialist trained'); break;
+    case 'crewdemote': result(await exec('crewdemote', v), 'Reassigned to general work'); break;
+    case 'crewsend': result(await exec('crewsend', v), 'Crew dispatched'); break;
+    case 'crewclaim': { const r = await exec('crewclaim', v); const run = r.run as { castaways?: number } | undefined; result(r, run?.castaways ? `Handled · ${run.castaways} castaways joined the crew` : 'Crisis handled'); break; }
+    case 'crewreactor': { const e = state.crew?.events.find((x) => x.id === v); if (e) openReactorFix(e.id, e.seed, reactorGridLevel(e), { state: () => state, exec, toast: (m, bad) => toast(m, bad), onClose: () => render() }); break; }
     case 'mgopen': openMinigame(v as MgGame, { state: () => state, exec, toast: (m, bad) => toast(m, bad), onClose: () => render(), ...(gameServer ? { board: (id: string) => net<{ rows: BoardRow[]; you: BoardRow | null }>('ad_leaderboard', { board: id }) } : {}) }); break;
     case 'xmode': {
       // The Pressure Rig lives under the Commander (POWER badge) now.
