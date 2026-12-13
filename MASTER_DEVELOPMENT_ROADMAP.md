@@ -200,8 +200,14 @@ Claim-all on most screens 🟢, graphics + Battery Saver ✅, notifications by c
 overview, saved formations/equipment presets, searchable inventory, favourites, chat translation, full localisation,
 accessibility settings.
 
-## Phase 14 — Audio ❌
-Needs licensed/original music & SFX; separate music/ambience/effects volumes.
+## Phase 14 — Audio 🟡
+| Requirement | Status | Notes |
+|---|---|---|
+| Atmospheric underwater ambience | ✅ | `platform/sfx.ts` ambience engine (all synthesised, original): brown-noise water bed with a breathing low-pass, the Dome's hum, bubbles, hull creaks, distant creature calls with echo; per-screen mixes (Dome / Trench / Depths) cross-fade |
+| Separate music, ambience and effects volumes | ✅ | three sliders in Settings (stored per device); ambience on/off toggle; effects routed through one bus |
+| Construction, reward, mini-game, sonar, combat cues | ✅ | build start clanks, upgrade-complete chime, existing claim/sonar/battle cues, mini-game cues |
+| Original ambient music | 🟡 | existing licensed-original `theme.mp3`; a second, dramatic combat/event track is still needed (composer brief below) |
+| Submarine engine effects, distinctive per-building sounds | ❌ | next: engine drone on march launch, per-building tap sounds |
 
 ## Phase 15 — Testing & launch 🟡
 85 automated test files 🟢. Real-device, load and server-restart testing 🧪 not available in this environment.
@@ -222,6 +228,7 @@ Needs licensed/original music & SFX; separate music/ambience/effects volumes.
 - No per-user server rate limiting.
 
 ## Required artwork (briefs to hand to the art team)
+- **Music (Phase 14):** one 2–3 minute loopable dramatic track for battles and major events (orchestral-synth, 90–100 BPM, deep brass and low strings, no vocals), delivered as 128 kbps MP3 + OGG, with full rights.
 - **Hero generation 2 (Phase 6):** 4 heroes (one per faction), portrait 1024×1024 matching `hero_caspian_mako.jpg`, plus a 3-frame idle loop each for the recruitment introduction; faction crests (4, 256 px, transparent).
 - **Building interiors (Phase 2):** for Magma Core, Naval Academy (Archive), Sickbay, Sub Dock, Mess Hall: portrait 1080×1920 paintings matching each exterior's palette, with 3–4 empty floor spots where crew sprites can stand.
 - **Abyssal Discovery species (for catalogue growth beyond 13):** transparent PNG/WebP, 560 px wide, side view facing right, same painted style as `beast_angler` — e.g. glass squid, bioluminescent jelly bloom, gulper eel, vent tube-worm colony, ghost shark, sea-angel swarm. Each with a one-line lore note.

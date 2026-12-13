@@ -150,14 +150,14 @@ function noiseHit(dur: number, freq: number, level: number, q = 0.8) {
   const src = c.createBufferSource(); src.buffer = buf;
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.25), t + dur); f.Q.value = q;
   const g = c.createGain(); g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f).connect(g).connect(c.destination); src.start(t); src.stop(t + dur);
+  src.connect(f).connect(g).connect(bus()); src.start(t); src.stop(t + dur);
 }
 /** A sine or triangle blip with a pitch glide. */
 function blip(f0: number, f1: number, dur: number, level: number, type: OscillatorType = 'sine', delay = 0) {
   const c = ctx!, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g).connect(bus()); o.start(t); o.stop(t + dur + 0.02);
 }
 export type MgCue = 'pickup' | 'relic' | 'patch' | 'hit' | 'crash' | 'torpedo' | 'weak' | 'armor' | 'warn' | 'slam' | 'roar' | 'win' | 'lose' | 'count' | 'go';
 /** One mini-game sound; silent when Combat & Sonar SFX is off. */
@@ -180,4 +180,98 @@ export function playMg(cue: MgCue) {
     case 'count': blip(660, 660, 0.1, 0.08, 'sine'); break;
     case 'go': blip(990, 990, 0.25, 0.1, 'sine'); break;
   }
+}
+
+// ---------------- Volumes: effects and ambience (music has its own in platform/audio.ts) ----------------
+const vol = (k: string, d: number) => { try { const v = localStorage.getItem(`abysmal-dominion.${k}`); return v == null ? d : Math.max(0, Math.min(1, Number(v) || 0)); } catch { return d; } };
+let fxVol = vol('fxvol', 1), ambVol = vol('ambvol', 0.7);
+export const effectsVolume = () => fxVol, ambienceVolume = () => ambVol;
+export function setEffectsVolume(v: number) { fxVol = Math.max(0, Math.min(1, v)); try { localStorage.setItem('abysmal-dominion.fxvol', String(fxVol)); } catch { /* ignore */ } if (fxBus) fxBus.gain.value = fxVol; }
+export function setAmbienceVolume(v: number) { ambVol = Math.max(0, Math.min(1, v)); try { localStorage.setItem('abysmal-dominion.ambvol', String(ambVol)); } catch { /* ignore */ } if (ambBus && ctx) ambBus.gain.setTargetAtTime(ambOn ? ambVol * 0.5 : 0, ctx.currentTime, 0.5); }
+let fxBus: GainNode | null = null;
+/** Effects route through one bus at the effects volume. */
+function bus(): AudioNode { const c = ctx!; if (!fxBus) { fxBus = c.createGain(); fxBus.gain.value = fxVol; fxBus.connect(c.destination); } return fxBus; }
+
+// ---------------- Construction and reward cues ----------------
+export type UiCue = 'build' | 'built' | 'reward' | 'tap' | 'levelup';
+export function playUi(cue: UiCue) {
+  if (!ready()) return;
+  const c = ctx!, t = c.currentTime, out = bus();
+  const tone = (f: number, d: number, at: number, lvl: number, type: OscillatorType = 'triangle') => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(lvl, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + d); o.connect(g).connect(out); o.start(t + at); o.stop(t + at + d + 0.02); };
+  const clank = (at: number, f: number) => { const len = Math.floor(c.sampleRate * 0.25), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.12)); const s = c.createBufferSource(); s.buffer = b; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 6; const g = c.createGain(); g.gain.value = 0.5; s.connect(bp).connect(g).connect(out); s.start(t + at); };
+  if (cue === 'build') { clank(0, 900); clank(0.14, 1300); clank(0.3, 700); }
+  if (cue === 'built') { clank(0, 1100); [392, 523, 659].forEach((f, i) => tone(f, 0.45, 0.08 + i * 0.09, 0.09)); }
+  if (cue === 'reward') { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.35, i * 0.06, 0.07, 'sine')); }
+  if (cue === 'levelup') { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.5, i * 0.08, 0.08)); }
+  if (cue === 'tap') tone(1400, 0.05, 0, 0.03, 'sine');
+}
+
+// ---------------- The ambience: an original underwater soundscape, synthesised ----------------
+/**
+ * Layers: a deep water bed (brown noise through a slowly breathing low-pass), the Dome's hum (two detuned low sines),
+ * bubbles (short rising blips at random), hull creaks (resonant noise sweeps), and distant creature calls (slow,
+ * gliding sines through an echo) every half a minute or so. Each screen sets its own mix: the Dome is warm and
+ * mechanical, the Trench is open water and creatures, the Depths are darker and heavier. Calm, for long sessions.
+ */
+export type AmbScene = 'dome' | 'trench' | 'depths' | 'quiet';
+let ambOn = vol('ambon', 1) > 0, ambBus: GainNode | null = null, bedF: BiquadFilterNode | null = null, humG: GainNode | null = null, scene: AmbScene = 'quiet', timers: number[] = [];
+export const ambienceOn = () => ambOn;
+export function setAmbience(v: boolean) { ambOn = v; try { localStorage.setItem('abysmal-dominion.ambon', v ? '1' : '0'); } catch { /* ignore */ } if (v) unlock(); startAmbience(); if (ambBus && ctx) ambBus.gain.setTargetAtTime(v ? ambVol * 0.5 : 0, ctx.currentTime, 0.6); }
+function startAmbience() {
+  if (!ctx || ctx.state !== 'running' || ambBus || !ambOn) return;
+  const c = ctx;
+  ambBus = c.createGain(); ambBus.gain.value = 0; ambBus.connect(c.destination);
+  ambBus.gain.setTargetAtTime(ambVol * 0.5, c.currentTime, 2);
+  // Water bed: brown noise.
+  const len = c.sampleRate * 4, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  let last = 0; for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+  const bed = c.createBufferSource(); bed.buffer = buf; bed.loop = true;
+  bedF = c.createBiquadFilter(); bedF.type = 'lowpass'; bedF.frequency.value = 260; bedF.Q.value = 0.4;
+  const bedG = c.createGain(); bedG.gain.value = 0.55;
+  const lfo = c.createOscillator(), lfoG = c.createGain(); lfo.frequency.value = 0.05; lfoG.gain.value = 90; lfo.connect(lfoG).connect(bedF.frequency); lfo.start();
+  bed.connect(bedF).connect(bedG).connect(ambBus); bed.start();
+  // The Dome's hum.
+  humG = c.createGain(); humG.gain.value = 0; humG.connect(ambBus);
+  for (const f of [55, 55.7, 110.3]) { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = c.createGain(); g.gain.value = f > 100 ? 0.04 : 0.09; o.connect(g).connect(humG); o.start(); }
+  applyScene();
+  const loop = (fn: () => void, min: number, max: number) => { const go = () => { if (!ambBus) return; if (ambOn) fn(); timers.push(window.setTimeout(go, (min + Math.random() * (max - min)) * 1000)); }; timers.push(window.setTimeout(go, (min / 2 + Math.random() * min) * 1000)); };
+  loop(() => { if (scene !== 'quiet') bubbles(); }, 3, 9);
+  loop(() => { if (scene === 'dome' || scene === 'depths') creak(); }, 14, 32);
+  loop(() => { if (scene === 'trench' || scene === 'depths') creature(); }, 22, 55);
+}
+function applyScene() {
+  if (!ctx || !bedF || !humG) return;
+  const t = ctx.currentTime;
+  bedF.frequency.setTargetAtTime(scene === 'depths' ? 160 : scene === 'trench' ? 320 : 240, t, 1.5);
+  humG.gain.setTargetAtTime(scene === 'dome' ? 1 : scene === 'depths' ? 0.3 : 0, t, 1.5);
+}
+/** The screen changed: cross-fade the ambience to its mix. */
+export function setAmbienceScene(s: AmbScene) { if (s === scene) return; scene = s; if (ctx?.state === 'running') startAmbience(); applyScene(); }
+function bubbles() {
+  const c = ctx!, t = c.currentTime, n = 2 + Math.floor(Math.random() * 5);
+  for (let i = 0; i < n; i++) { const o = c.createOscillator(), g = c.createGain(), at = t + i * (0.05 + Math.random() * 0.12), f = 500 + Math.random() * 900; o.type = 'sine'; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 1.8, at + 0.06); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.05, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.07); o.connect(g).connect(ambBus!); o.start(at); o.stop(at + 0.08); }
+}
+function creak() {
+  const c = ctx!, t = c.currentTime, dur = 0.8 + Math.random() * 0.8, len = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+  const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 18; const f0 = 180 + Math.random() * 160;
+  f.frequency.setValueAtTime(f0, t); f.frequency.linearRampToValueAtTime(f0 * (0.7 + Math.random() * 0.6), t + dur);
+  const g = c.createGain(); g.gain.value = 0.35; s.connect(f).connect(g).connect(ambBus!); s.start(t);
+}
+function creature() {
+  const c = ctx!, t = c.currentTime, dur = 2.5 + Math.random() * 2.5, f0 = 140 + Math.random() * 220;
+  const delay = c.createDelay(3); delay.delayTime.value = 0.9; const fb = c.createGain(); fb.gain.value = 0.35; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+  delay.connect(fb).connect(lp).connect(delay); lp.connect(ambBus!);
+  for (const [m, lvl] of [[1, 0.06], [1.5, 0.02]] as const) {
+    const o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(f0 * m, t); o.frequency.linearRampToValueAtTime(f0 * m * (1.3 + Math.random() * 0.5), t + dur * 0.45); o.frequency.linearRampToValueAtTime(f0 * m * 0.8, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(lvl, t + dur * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(ambBus!); g.connect(delay); o.start(t); o.stop(t + dur + 0.05);
+  }
+}
+if (typeof window !== 'undefined') {
+  // Start once audio may play (first tap), and pause with the page.
+  const tryStart = () => { if (ambOn) { unlock(); window.setTimeout(startAmbience, 50); } };
+  window.addEventListener('pointerdown', tryStart, { once: true });
+  document.addEventListener('visibilitychange', () => { if (ambBus && ctx) ambBus.gain.setTargetAtTime(document.hidden || !ambOn ? 0 : ambVol * 0.5, ctx.currentTime, 0.3); });
 }

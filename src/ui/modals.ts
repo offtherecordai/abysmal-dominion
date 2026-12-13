@@ -5,7 +5,7 @@ import { mailModal } from './mail';
 import { passModal } from './abyssalpass';
 import { avatarModal, avatarQueueModal, cropModal } from './avatarpick';
 import { resupplyModal } from './catchup';
-import { sfxOn } from '../platform/sfx';
+import { sfxOn, ambienceOn, ambienceVolume, effectsVolume } from '../platform/sfx';
 import { hapticsOn, hapticsSupported } from '../platform/haptics';
 import { truceModal } from './territory';
 import { isNativeApp } from '../platform/native';
@@ -26,7 +26,7 @@ import { breachModal, breachNoticeModal } from './breach';
 import { foeFleetModal } from './foefleet';
 import { cmdRankModal, signinModal, welcomeModal } from './engage';
 import { LANGS, READY_LANGS, getLang, t } from '../platform/i18n';
-import { musicOn } from '../platform/audio';
+import { musicOn, musicVolume } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
 import { esc } from './html';
 import * as Pf from '../core/profile';
@@ -42,9 +42,11 @@ import { crewModal } from './crew';
 /** Everything on the Settings page: audio and haptics, the commander's name, language, the account and the legal links. */
 /** `bare`: without the commander card and the name field, for the Commander screen, which shows both itself. */
 export function settingsBody(s: GameState, ui: UiState, canInstall: boolean, bare = false): string {
+  const slider = (act: string, v: number, label: string) => `<label class="set-vol"><span>${esc(label)}</span><input type="range" min="0" max="100" step="5" value="${Math.round(v * 100)}" data-input="${act}" aria-label="${esc(label)} volume"><b>${Math.round(v * 100)}</b></label>`;
   const tog = (act: string, on: boolean, label: string, help = '') => `<label class="toggle"><input type="checkbox" data-input="${act}" ${on ? 'checked' : ''}><span><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ''}</span></label>`;
   return `${bare ? '' : profileCard(s)}
-      <h3 class="set-h">Audio &amp; Haptics</h3>${tog('music', musicOn(), t('settings.music'), 'Slow, beatless theme for the Home Dome and the Trench Map; it ducks under battles and sonar alerts')}${tog('sfx', sfxOn(), 'Combat & Sonar SFX', 'Sonar pings when a hostile fleet locks on, and the dive boom as a fight opens')}${tog('haptics', hapticsOn(), 'Haptic Vibration', hapticsSupported() ? 'Short buzzes for a sonar lock and a fight opening' : 'This device or browser cannot vibrate: the setting is kept for when it can')}${isNativeApp() ? '' : tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
+      <h3 class="set-h">Audio &amp; Haptics</h3>${tog('music', musicOn(), t('settings.music'), 'Slow, beatless theme for the Home Dome and the Trench Map; it ducks under battles and sonar alerts')}${tog('sfx', sfxOn(), 'Combat & Sonar SFX', 'Sonar pings when a hostile fleet locks on, and the dive boom as a fight opens')}${tog('ambience', ambienceOn(), 'Underwater ambience', 'The deep around you: water, the Dome’s hum, bubbles, hull creaks and distant creatures')}
+      <div class="set-vols">${slider('musicvol', musicVolume(), 'Music')}${slider('ambvol', ambienceVolume(), 'Ambience')}${slider('fxvol', effectsVolume(), 'Effects')}</div>${tog('haptics', hapticsOn(), 'Haptic Vibration', hapticsSupported() ? 'Short buzzes for a sonar lock and a fight opening' : 'This device or browser cannot vibrate: the setting is kept for when it can')}${isNativeApp() ? '' : tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
       ${bare ? '' : `<label class="toggle"><span><b>Commander name</b><small>${Pf.NAME_RULE}</small></span><input class="txt" data-input="f-rename" maxlength="${Pf.NAME_MAX}" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>`}
       ${((langs) => langs.length > 1 ? `<label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${langs.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>` : '')(ui.dev ? LANGS : LANGS.filter((l) => READY_LANGS.includes(l.id)))}
       <h3 class="set-h">Trench &amp; Account</h3>

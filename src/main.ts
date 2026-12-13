@@ -148,6 +148,8 @@ import type { RallyView } from './core/covrally';
 import type { HelpView } from './core/covhelp';
 import { openMinigame, openReactorFix, openWrathSortie, type BoardRow, type MgGame } from './ui/minigames';
 import { reactorGridLevel } from './core/crew';
+import { playUi, setAmbience, setAmbienceScene, setAmbienceVolume, setEffectsVolume } from './platform/sfx';
+import { setMusicVolume } from './platform/audio';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
@@ -655,7 +657,13 @@ function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
   city.scrollTo({ left, top, behavior: smooth ? 'smooth' : 'auto' });
 }
 
+let heardBuilds = -1;
 function render() {
+  // Atmosphere: the ambience follows the screen; a finished upgrade rings out once.
+  setAmbienceScene(ui.tab === 'map' ? 'trench' : ui.tab === 'sublevel' ? 'depths' : 'dome');
+  const builds = state.stats.buildsCompleted ?? 0;
+  if (heardBuilds >= 0 && builds > heardBuilds) playUi('built');
+  heardBuilds = builds;
   noteCompletions(state); // finished training / research / upgrades leave a bubble over their building (ui/loopsui.ts)
   noteQueues(state); // remember which slot each timer on screen sits in (see liveQueue)
   shop.freeForOwner = freePacksOn(state);
@@ -1909,7 +1917,7 @@ async function handleClick(ev: MouseEvent) {
       state = next; save(store, state, SAVE_KEY); toast('Save restored'); location.reload(); return;
     }
     case 'tutskip': if ((await exec('tutskip')).ok) toast('Tutorial skipped: follow the Next Objective pill'); break;
-    case 'build': result(await exec('build', v)); break;
+    case 'build': { const r = await exec('build', v); if (r.ok) playUi('build'); result(r); break; }
     case 'buildnew': result(await exec('buildnew', v, el.dataset.b)); break;
     case 'preview': ui.modal = { kind: 'preview' }; break;
     // Settings live on the Commander screen; the pop-up remains for the steps that return to it (account deletion).
@@ -2429,6 +2437,10 @@ app.addEventListener('input', (ev) => {
   if (kind === 'packn' && ui.modal?.kind === 'packitem') ui.modal.n = Number(el.value);
   if (kind === 'music') setMusic((el as HTMLInputElement).checked);
   if (kind === 'sfx') setSfx((el as HTMLInputElement).checked);
+  if (kind === 'ambience') setAmbience((el as HTMLInputElement).checked);
+  if (kind === 'musicvol') setMusicVolume(Number((el as HTMLInputElement).value) / 100);
+  if (kind === 'ambvol') setAmbienceVolume(Number((el as HTMLInputElement).value) / 100);
+  if (kind === 'fxvol') { setEffectsVolume(Number((el as HTMLInputElement).value) / 100); playUi('tap'); }
   if (kind.startsWith('push-')) setPushPref(kind.slice(5) as PushCategory, (el as HTMLInputElement).checked);
   if (kind === 'haptics') { setHaptics((el as HTMLInputElement).checked); vibrate(HAPTIC.tap); }
   if (kind === 'notify') void enableNotifications((el as HTMLInputElement).checked).then((on) => { (el as HTMLInputElement).checked = on; if (!on) toast('Notifications are blocked in this browser', true); });

@@ -42,7 +42,12 @@ let inBattle = false;
 let pauseTimer: ReturnType<typeof setTimeout> | undefined;
 
 const wanted = () => on && (typeof document === 'undefined' || !document.hidden);
-const level = () => (inBattle || ducks.size ? VOLUME * DUCK_LEVEL : VOLUME);
+/** The player's music volume (0–1, Settings), on top of the mix level. */
+let userVol = 1;
+try { const v = Number(localStorage.getItem('abysmal-dominion.musicvol')); if (Number.isFinite(v) && localStorage.getItem('abysmal-dominion.musicvol') != null) userVol = Math.max(0, Math.min(1, v)); } catch { /* private mode */ }
+export const musicVolume = () => userVol;
+export function setMusicVolume(v: number) { userVol = Math.max(0, Math.min(1, v)); try { localStorage.setItem('abysmal-dominion.musicvol', String(userVol)); } catch { /* ignore */ } apply(); }
+const level = () => (inBattle || ducks.size ? VOLUME * DUCK_LEVEL : VOLUME) * userVol;
 const curve = (from: number, to: number) => Float32Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * (Math.PI / 2); return from < to ? Math.sin(a) : Math.cos(a); });
 /** Equal-power fade of one deck's gain over `sec` seconds. */
 function fade(d: Deck, from: number, to: number, sec: number) {
