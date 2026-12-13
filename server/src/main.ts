@@ -18,7 +18,7 @@ import { handleAvatarQueue, handleAvatarReport, handleAvatarReview, handleAvatar
 import { GameError, ownerIds, handleAct, handleLeaderboard, handleLoad, handleReset, setupLeaderboards } from './game';
 import {
   handlePactCreate, handlePactJoin, handlePactLeave, handlePactOrder, handlePacts, handleChatList, handleChatPeek, handleChatReport, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
-  handlePurchaseWithBeacon, handleDeleteAccount,
+  handlePurchaseWithBeacon, handleDeleteAccount, handlePicketSend, handlePicketEnd,
 } from './social';
 
 const now = () => Date.now();
@@ -57,6 +57,12 @@ function rpcScout(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
 }
 function rpcRaid(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handleRaid(ctx, nk, payload, now, logger));
+}
+function rpcPicketSend(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handlePicketSend(ctx, nk, payload, now, logger));
+}
+function rpcPicketEnd(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handlePicketEnd(ctx, nk, payload, now, logger));
 }
 function rpcPacts(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
   return wrap(logger, () => handlePacts(ctx, nk, now, logger));
@@ -189,6 +195,8 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_targets', rpcTargets);
   initializer.registerRpc('ad_scout', rpcScout);
   initializer.registerRpc('ad_raid', rpcRaid);
+  initializer.registerRpc('ad_picket_send', rpcPicketSend);
+  initializer.registerRpc('ad_picket_end', rpcPicketEnd);
   initializer.registerRpc('ad_pacts', rpcPacts);
   initializer.registerRpc('ad_pact_create', rpcPactCreate);
   initializer.registerRpc('ad_pact_join', rpcPactJoin);

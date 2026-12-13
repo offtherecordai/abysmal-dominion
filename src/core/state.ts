@@ -304,6 +304,9 @@ export interface GameState {
   formations?: ({ heroes: string[]; squad: Squad } | null)[];
   /** Favourite heroes (pinned first in the roster and the fleet composer). */
   favHeroes?: string[];
+  /** Pickets other Covenant members have stationed in this dome (core/picket.ts), and the ones this dome sent out. */
+  picket?: { from: string; name: string; squad: Squad; at: number }[];
+  picketOut?: { to: string; name: string; squad: Squad; at: number }[];
   /** Wrath of the Kraken: sorties, the outbox to the Covenant's board, and the board as last mirrored (core/wrath.ts). */
   wrath?: import('./wrath').WrathSave;
   /** The Dominion's crew: roles, morale, settlement events (core/crew.ts). Created at Magma Core 2. */

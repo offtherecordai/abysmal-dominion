@@ -22,6 +22,7 @@ import { accordsTab, territoryTab } from './territory';
 import { charterHead, charterOf, flagsPage, membersPage, warlordPage } from './charter';
 import type { UiState } from './types';
 import { covReports, helpBoard, rallyBoard, realHelp, realHelpCount } from '../net/helpboard';
+import * as G from '../core/picket';
 
 /** Fast-forward battle playback: round-by-round fleet strength for both sides, hero bursts, then the verdict. */
 export function playbackModal(_s: GameState, r: CombatReport, round: number, speed: number): string {
@@ -45,7 +46,7 @@ export function playbackModal(_s: GameState, r: CombatReport, round: number, spe
 }
 
 // ---------------- Covenant ----------------
-export type CovTab = 'flags' | 'charter' | 'territory' | 'accords' | 'assist' | 'doctrines' | 'vault' | 'rallies' | 'members' | 'rankings' | 'crucible' | 'reports';
+export type CovTab = 'picket' | 'flags' | 'charter' | 'territory' | 'accords' | 'assist' | 'doctrines' | 'vault' | 'rallies' | 'members' | 'rankings' | 'crucible' | 'reports';
 export interface CovUi extends ComposerUi { net?: UiState['net']; covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null; forms: { covName: string; covTag: string }; covPage?: UiState['covPage']; covMember?: string | null; covDraft?: UiState['covDraft'] }
 /** A doctrine's icon inside the card's medallion: the painted icon once delivered, else the line icon. */
 const docIcon = (d: { id: string; icon: string }) => {
@@ -152,6 +153,20 @@ function realRallies(s: GameState, ui: CovUi, mineHtml: string): string {
     <p class="meta">Rallies muster for 5 minutes, then launch together. The battle is fought once with every commander's fleet and each of you gets the same result. Every contingent needs at least one ${esc(TROOPS.rally.name)}.</p></div>`;
 }
 
+/** Pickets (core/picket.ts): subs stationed in fellow members' domes, which fight beside the host when raided. */
+function picketTab(s: GameState, roster: { id: string; name: string; you: boolean; power: number }[]): string {
+  const here = G.pickets(s), out = G.picketsOut(s), home = squadSize(s.troops);
+  const hereRows = here.map((g) => `<div class="cv-gar"><span class="grow"><b>${esc(g.name)}</b><small>${fmtNum(squadSize(g.squad))} subs stationed here</small></span><button class="btn sm ghost" data-act="picketend" data-v="from:${g.from}">Send home</button></div>`).join('');
+  const outRows = out.map((g) => `<div class="cv-gar"><span class="grow"><b>${esc(g.name)}</b><small>${fmtNum(squadSize(g.squad))} subs sent · what is left returns when recalled</small></span><button class="btn sm" data-act="picketend" data-v="to:${g.to}">Recall</button></div>`).join('');
+  const members = roster.filter((m) => !m.you).map((m) => `<div class="cv-gar"><span class="grow"><b>${esc(m.name)}</b><small>${fmtNum(m.power)} power</small></span>
+    ${[10, 25].map((p) => `<button class="btn sm${p === 25 ? '' : ' ghost'}" data-act="picketsend" data-v="${m.id}" data-p="${p}" ${home > 0 ? '' : 'disabled'}>Send ${p}%</button>`).join('')}</div>`).join('');
+  return `<div class="cv-picket">
+    <p class="meta">Station subs in a fellow member's dome: they fight beside that commander's own fleet when a raid lands and share its losses. Up to ${G.PICKET_SLOTS} Picket fleets per dome; yours can house ${fmtNum(G.picketCap(s) - G.picketSize(s))} more subs.</p>
+    <h3>Stationed in your dome</h3>${hereRows || '<p class="meta">No Picket fleets here.</p>'}
+    <h3>Your Picket fleets abroad</h3>${outRows || '<p class="meta">None sent.</p>'}
+    <h3>Reinforce a member <small>${fmtNum(home)} subs in port</small></h3>${members || '<p class="meta">No other members yet.</p>'}</div>`;
+}
+
 const REPORT_ICON: Record<string, string> = { rally: '🐙', assault: '⚔', raid: '⚔', defense: '🛡', contest: '⛏' };
 /** The real Covenant's shared battle archive: every member's rallies, assaults, raids, defences and pocket fights. */
 function reportsTab(s: GameState): string {
@@ -174,13 +189,13 @@ export function covenantHub(s: GameState, ui: CovUi): string {
   // Online (a real Covenant) the shared systems are real: Assist, Tech, Accords, Reports. Territory is still
   // offline-only (see MASTER_DEVELOPMENT_ROADMAP.md), so its tab is not shown online.
   const tabs: [CovTab, string][] = online
-    ? [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['assist', 'Assist'], ['doctrines', 'Tech'], ['accords', 'Accords'], ['reports', 'Reports']]
+    ? [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['assist', 'Assist'], ['doctrines', 'Tech'], ['accords', 'Accords'], ['picket', 'Picket'], ['reports', 'Reports']]
     : [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['territory', 'Territory'], ['accords', 'Accords'], ['assist', 'Assist'], ['doctrines', 'Tech']];
   const cur: CovTab = tabs.some(([t]) => t === ui.covTab) ? ui.covTab : 'members';
   const openReq = realHelp(s) ? realHelpCount(s) > 0 : C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length && C.assistsLeft(s) > 0;
   // A pip marks a claimable reward or a member asking for help, never an action that is merely available.
   const badge = (t: CovTab) => ((t === 'assist' && openReq) || (t === 'flags' && ch?.warlord && ch.order.picks > 0) ? '<i class="pip"></i>' : '');
-  const body = cur === 'territory' ? territoryTab(s, ui) : cur === 'accords' ? accordsTab(s, !!ch?.warlord) : cur === 'assist' ? assistTab(s) : cur === 'doctrines' ? doctrineTab(s, ui) : cur === 'reports' ? reportsTab(s) : membersTab(s, { ...ui, covTab: cur });
+  const body = cur === 'territory' ? territoryTab(s, ui) : cur === 'accords' ? accordsTab(s, !!ch?.warlord) : cur === 'assist' ? assistTab(s) : cur === 'doctrines' ? doctrineTab(s, ui) : cur === 'reports' ? reportsTab(s) : cur === 'picket' ? picketTab(s, ch?.roster ?? []) : membersTab(s, { ...ui, covTab: cur });
   const extra = `<div class="ch-side"><span title="${C.donationsLeft(s)} donations and ${C.assistsLeft(s)} assists left today">${stat('<span class="st-g">✦</span>', fmtNum(c.honor))}</span>${online ? '' : '<button class="btn sm ghost" data-act="covleave">Leave</button>'}</div>`;
   return `${ch ? charterHead(ch, extra) : ''}
     ${reignStrip(s)}<nav class="cv-tabs">${tabs.map(([t, l]) => `<button class="${cur === t ? 'on' : ''}" data-act="covtab" data-v="${t}">${l}${badge(t)}</button>`).join('')}</nav>

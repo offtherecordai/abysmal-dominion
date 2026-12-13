@@ -30,6 +30,7 @@ export const REAL_RAID_MAX_SEC = 300;
 export const REAL_RAIDS_PER_DAY = 6;
 
 import { ALLIED_BLOCK, standing } from './accord';
+import { defendingSquad, pickets, shareLosses } from './picket';
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
 
 export interface RealTargetInfo {
@@ -143,7 +144,8 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
     def.pvp.history.length = Math.min(def.pvp.history.length, 20);
     return { attackerWon: false, bounced: true, loot };
   }
-  const home = { ...def.troops };
+  // Pickets from fellow Covenant members fight beside the host's own fleet (core/picket.ts).
+  const ownStart = { ...def.troops }, home = defendingSquad(def), helpers = pickets(def).map((g) => g.name);
   const rep = simulateBattle(att, m.squad, armyMods(att, m.heroId), squadSize(home) ? home : emptySquad(), defenseMods(def));
   const won = rep.winner === 'attacker';
   att.lastReport = { ...rep, title: `Raid: ${defName}` };
@@ -154,9 +156,11 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
   if (won) damageHull(def, 'sentinel', 'heavy', `Home Dome defense vs ${attName}`);
   m.squad = { ...rep.attackerEnd };
   let defDead = 0;
+  const ownEnd = shareLosses(def, home, rep.defenderEnd);
+  if (helpers.length) log(def, `🛡 Pickets from ${helpers.join(', ')} fought beside your fleet.`);
   for (const c of TROOP_CLASSES) {
-    const lost = home[c] - rep.defenderEnd[c];
-    def.troops[c] = rep.defenderEnd[c];
+    const lost = Math.max(0, ownStart[c] - ownEnd[c]);
+    def.troops[c] = ownEnd[c];
     defDead += addWounded(def, c, lost * 0.8) + Math.ceil(lost * 0.2);
   }
   award(att, 'kill', squadSize(home) - squadSize(rep.defenderEnd));

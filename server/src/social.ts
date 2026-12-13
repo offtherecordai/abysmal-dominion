@@ -9,6 +9,7 @@ import { cleanChat, validName } from '../../src/core/moderation';
 import { canRaidReal, launchRealRaid, realTargetInfo, scoutReal, type RealTargetInfo, type ScoutIntel } from '../../src/core/realpvp';
 import { uid, type GameState } from '../../src/core/state';
 import { isRecruited } from '../../src/core/heroes';
+import * as G from '../../src/core/picket';
 import { BOARDS, GameError, boardName, devHelperAllowed, handlePurchase, loadState, transact, type SyncResponse } from './game';
 import { readRegistry, registryWrite } from './sectors';
 import { LIVE, covenantCheer, notifyCovenant, notifyUser } from './live';
@@ -112,6 +113,42 @@ export function handleRaid(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload
   // The defender hears it at once: a red alert in the game, and a high-priority phone push if they opted in.
   if (out.ok) notifyUser(nk, target, LIVE.RAID_INCOMING, 'raid_incoming', { from: out.from, tag: out.tag }, { cat: 'hostile', title: 'Incoming hostile fleet!', body: `${out.tag ? `[${out.tag}] ` : ''}${out.from} is sailing at your dome. Raise a Ghost Veil or reinforce.` }, logger);
   return { state, serverNow: state.now, result: out.ok ? { ok: true } : { ok: false, reason: out.reason } };
+}
+
+// ---------------------------------------------------------------- Pickets (core/picket.ts)
+/** Station subs in a fellow member's dome. Both saves change in one atomic write. */
+export function handlePicketSend(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse & { result: { ok: boolean; reason?: string } } {
+  const me = requireUser(ctx);
+  const req = parse<{ to?: unknown; squad?: unknown }>(payload);
+  if (!isUserId(req.to) || req.to === me) throw new GameError('Pick a Covenant member');
+  const to = req.to, squad = parseSquad(req.squad);
+  const myG = myGroup(nk, me)?.group.id, theirG = myGroup(nk, to)?.group.id;
+  const { state, out } = transact(nk, ctx, now, (s, tx) => {
+    const def = tx.other(to);
+    if (!def) return { ok: false as const, reason: 'Commander not found' };
+    const r = G.sendPicket(s, me, boardName(s, me), def, to, boardName(def, to), squad, !!myG && myG === theirG);
+    return r.ok ? { ok: true as const, from: boardName(s, me), n: TROOP_CLASSES.reduce((a, c) => a + squad[c], 0) } : r;
+  }, logger);
+  if (out.ok) notifyUser(nk, to, LIVE.COV_EVENT, 'picket', { from: out.from, n: out.n }, { cat: 'events', title: 'Picket arrived', body: `${out.from} stationed ${out.n.toLocaleString('en-US')} subs in your dome.` }, logger);
+  return { state, serverNow: state.now, result: out.ok ? { ok: true } : { ok: false, reason: out.reason } };
+}
+/** End a picket: the sender recalls it ({to}), or the host sends it home ({from}). Whatever is left returns to the sender. */
+export function handlePicketEnd(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse & { result: { ok: boolean; reason?: string; returned?: number } } {
+  const me = requireUser(ctx);
+  const req = parse<{ to?: unknown; from?: unknown }>(payload);
+  const to = isUserId(req.to) ? req.to : null, from = isUserId(req.from) ? req.from : null;
+  if ((!to && !from) || to === me || from === me) throw new GameError('Pick a picket');
+  const { state, out } = transact(nk, ctx, now, (s, tx) => {
+    const other = tx.other((to ?? from)!);
+    if (!other) {
+      // The other commander is gone: drop the record on this side (a sender gets nothing back; the host keeps nothing).
+      if (to) s.picketOut = (s.picketOut ?? []).filter((g) => g.to !== to); else s.picket = (s.picket ?? []).filter((g) => g.from !== from);
+      return { ok: true as const, returned: 0 };
+    }
+    return to ? G.endPicket(s, me, other, to) : G.endPicket(other, from!, s, me);
+  }, logger);
+  if (out.ok && from) notifyUser(nk, from, LIVE.COV_EVENT, 'picket_home', { n: out.returned }, undefined, logger);
+  return { state, serverNow: state.now, result: out.ok ? { ok: true, returned: out.returned } : { ok: false, reason: out.reason } };
 }
 
 // ---------------------------------------------------------------- Covenants

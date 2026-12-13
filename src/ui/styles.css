@@ -6643,3 +6643,7 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .mg-card.featured { box-shadow: 0 0 0 2px #eab308, 0 0 18px #eab30866; }
 .mg-feat { position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: 999px; background: #a16207; color: #fff7d6; font: 900 10px system-ui; font-style: normal; }
 .mg-themebar { margin: 0 44px 8px 0; padding: 6px 10px; border-radius: 10px; background: #3b2a05e6; border: 1px solid #a16207; color: #fde68a; font-size: 12px; }
+/* Pickets */
+.cv-picket h3 { margin: 12px 0 6px; font-size: 13px; letter-spacing: .06em; color: #7fb6d9; } .cv-picket h3 small { color: #94a3b8; font-weight: 600; }
+.cv-gar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; margin: 6px 0; border-radius: 12px; background: #051a2ecc; border: 1px solid #1f4d74; }
+.cv-gar small { display: block; font-size: 11px; color: #94a3b8; }

@@ -19,7 +19,7 @@ import '@fontsource/inter/latin-700.css';
 import '@fontsource/inter/latin-800.css';
 import './ui/styles.css';
 import { PLOTS, PLOT_BY_ID } from './data/dome';
-import { TROOP_CLASSES, type TroopClass } from './data/troops';
+import { TROOP_CLASSES, squadSize, type TroopClass } from './data/troops';
 import { RANDOM_COMMANDS, runCommand, sanitizeSquad, type CommandResult } from './core/commands';
 import { GameServer, REQUEST_TIMEOUT_MS, forgetDevice, serverConfig } from './net/server';
 import { nativeStore } from './monetization/native-payments';
@@ -1834,6 +1834,23 @@ async function handleClick(ev: MouseEvent) {
     case 'rallyhostile': { const r = await exec('rallyhostile', v, ...fleetArgs()); result(r, '📯 Rally mustering: members have 5 minutes to join'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
     case 'qmbuy': { const it = QM_ITEMS.find((x) => x.id === v); const r = await exec('qmbuy', v); if (r.ok && it) celebrate({ title: 'Covenant Shop', grants: [it.grant] }); else result(r); break; }
     case 'rallypick': ui.rallyJoin = v || null; break;
+    case 'picketsend': {
+      // A real Covenant only: station a share of every sub class in port in a fellow member's dome.
+      if (!gameServer) break;
+      const p = Math.max(1, Math.min(100, Number(el.dataset.p) || 10)), squad = { ironclad: 0, rifleman: 0, sapper: 0, rally: 0 };
+      for (const c of TROOP_CLASSES) squad[c] = Math.floor((state.troops[c] ?? 0) * p / 100);
+      if (!squadSize(squad)) { toast('No subs in port to send', true); break; }
+      const res = await net<{ result: { ok: boolean; reason?: string } }>('ad_picket_send', { to: v, squad });
+      if (res) { if (res.result.ok) toast(`🛡 ${squadSize(squad).toLocaleString('en-US')} subs stationed as a Picket fleet`); else toast(res.result.reason ?? 'Could not send', true); }
+      break;
+    }
+    case 'picketend': {
+      if (!gameServer) break;
+      const [k, id] = v.split(':');
+      const res = await net<{ result: { ok: boolean; reason?: string; returned?: number } }>('ad_picket_end', k === 'to' ? { to: id } : { from: id });
+      if (res) { if (res.result.ok) toast(k === 'to' ? `🛡 Picket recalled: ${(res.result.returned ?? 0).toLocaleString('en-US')} subs back in port` : '🛡 Picket sent home'); else toast(res.result.reason ?? 'Not possible', true); }
+      break;
+    }
     case 'rallyjoin': {
       // A real Covenant's rally: joined through the server's rally board with your own fleet.
       if (gameServer && realHelp(state)) {

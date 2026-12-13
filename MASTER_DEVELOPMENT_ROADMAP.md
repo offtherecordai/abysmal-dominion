@@ -92,7 +92,7 @@ Principle (decision, 13 Dec): **online, no simulated person may act as a teammat
 | Real Covenant memberships | 🟢 | |
 | Real construction & research assistance | ✅ | server help board: timers auto-posted, Help All shaves real timers, Honor, live notify. Two-account test `tests/covhelp.test.ts` |
 | Real cooperative rallies + preparation countdown | ✅ | `server/src/covrally.ts` + `src/core/covrally.ts`: rally board per Covenant, 5-min muster, members join with their own fleets (`ad_rally_join`), battle fought once at launch with every contingent (seeded by rally id), identical outcome written into every save, live notify. No simulated joiners online. Tests `tests/covrally.test.ts` (3 accounts) |
-| Reinforcements | 🟡 | Surge reinforcements real; dome garrison reinforcement missing |
+| Reinforcements | ✅ | Surge reinforcements real; **Picket fleets** (`core/picket.ts`, RPCs `ad_picket_send` / `ad_picket_end`): Covenant members station subs in each other's domes (3 per dome, size cap 1000 + 200 × Magma Core level); they fight beside the host in real raids and share losses by class; the sender recalls what is left or the host sends them home. Both saves change in one atomic write. Online Covenant tab *Picket*. Tests `tests/picket.test.ts` (core + server) |
 | Coordinated fleet attacks | 🟡 | Kraken rallies real; rallies on rival domes / Citadel still offline-only |
 | Shared territory ownership & construction | 🔵 | move beacons/pylons into group storage |
 | Covenant resource contributions & research | ✅ | `server/src/covdoctrine.ts`: donations queue XP in the save outbox, server adds it once to the Covenant's shared table and mirrors it onto every member's save (`pactDoctrines`, read by `covenantBonus`). Tests `tests/covdoctrine.test.ts` |
@@ -280,7 +280,7 @@ stages, construction/expansion animations, caustics pass.
 Work on `dev/master-directive`; do not deploy until the user says "push it now". Before deploying, the user must
 update the Hetzner server (new RPCs: `ad_help_list`, `ad_help_all`, `ad_rally_list`, `ad_rally_join`,
 `ad_cov_reports`; new leaderboards `mg_nav`, `mg_assault`, `mg_wreck` are created at start-up; new storage
-collections `covhelp`, `covrally`, `covdoctrine`, `covreports`, `covwar`, `covwrath`).
+collections `covhelp`, `covrally`, `covdoctrine`, `covreports`, `covwar`, `covwrath`; RPCs `ad_picket_send`, `ad_picket_end`).
 1. Phase 12 monetisation review against the directive (lines 419–456 of the directive attachment).
 2. Phase 13 QoL (lines 457–490), Phase 11 new-player arc (392–418), Phase 7 combat (261–288).
 3. Phase 8 biomes and Phase 9 progression (art-dependent parts → briefs).
