@@ -287,6 +287,7 @@ export function handleLeaderboard(ctx: nkruntime.Context, nk: nkruntime.Nakama, 
 export function handleReset(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number): SyncResponse {
   if ((ctx.env ?? {}).ALLOW_DEV_RESET !== 'true') throw new GameError('Reset is disabled on this server', PERMISSION);
   if (!ctx.userId) throw new GameError('Sign in first', PERMISSION);
+  if (!ownerIds(ctx).includes(ctx.userId)) throw new GameError('Owner only', PERMISSION);
   const [obj] = nk.storageRead([{ collection: COLLECTION, key: KEY, userId: ctx.userId }]);
   const state = newGame(now(), seedFor(ctx.userId));
   applyLiveOps(state, LIVEOPS);

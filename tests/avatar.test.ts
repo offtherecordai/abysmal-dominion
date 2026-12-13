@@ -71,7 +71,7 @@ describe('avatar bytes', () => {
 describe('avatar review on the server', () => {
   const setup = () => {
     const nk = new FakeNakama(); setupLeaderboards(nk, logger);
-    const now = () => T0, dev = { ALLOW_DEV_RESET: 'true' };
+    const now = () => T0, dev = { ALLOW_DEV_RESET: 'true', OWNER_USER_IDS: `${A};${B};${C}` };
     for (const id of [A, B, C, OWNER]) handleLoad(ctxFor(id, dev), nk, now);
     handleDev(ctxFor(A, dev), nk, JSON.stringify({ crystals: 1000 }), now);
     handlePactCreate(ctxFor(A), nk, JSON.stringify({ name: 'Founding Fathers', tag: 'USA' }), now);

@@ -121,7 +121,7 @@ describe('multiplayer server handlers', () => {
   const setup = () => {
     const nk = new FakeNakama(); setupLeaderboards(nk, logger);
     let t = T0; const now = () => t;
-    const dev = { ALLOW_DEV_RESET: 'true' };
+    const dev = { ALLOW_DEV_RESET: 'true', OWNER_USER_IDS: `${A};${B};${C}` };
     for (const id of [A, B, C]) handleLoad(ctxFor(id, dev), nk, now);
     return { nk, now, dev, advance: (ms: number) => { t += ms; } };
   };

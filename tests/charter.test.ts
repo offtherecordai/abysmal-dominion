@@ -99,7 +99,7 @@ describe('charter offline: the founder is the Warlord', () => {
 describe('charter on the server', () => {
   const setup = () => {
     const nk = new FakeNakama(); setupLeaderboards(nk, logger);
-    const t = T0, now = () => t, dev = { ALLOW_DEV_RESET: 'true' };
+    const t = T0, now = () => t, dev = { ALLOW_DEV_RESET: 'true', OWNER_USER_IDS: `${A};${B};${D}` };
     for (const id of [A, B, D]) handleLoad(ctxFor(id, dev), nk, now);
     handleDev(ctxFor(A, dev), nk, JSON.stringify({ crystals: 1000 }), now);
     handlePactCreate(ctxFor(A), nk, JSON.stringify({ name: 'Founding Fathers', tag: 'USA' }), now);

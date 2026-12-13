@@ -19,7 +19,7 @@ const A = 'aaaaaaaa-0000-4000-8000-000000000001', B = 'bbbbbbbb-0000-4000-8000-0
 describe('account deletion', () => {
   const setup = () => {
     const nk = new FakeNakama(); setupLeaderboards(nk, logger);
-    const now = () => T0, dev = { ALLOW_DEV_RESET: 'true' };
+    const now = () => T0, dev = { ALLOW_DEV_RESET: 'true', OWNER_USER_IDS: `${A};${B}` };
     for (const id of [A, B]) handleLoad(ctxFor(id, dev), nk, now);
     return { nk, now, dev };
   };
@@ -64,7 +64,7 @@ describe('account deletion', () => {
 describe('store receipts', () => {
   it('a real-sized Apple receipt for a Surge pack is delivered and lights the beacon', () => {
     const nk = new FakeNakama(); setupLeaderboards(nk, logger);
-    const now = () => T0, dev = { ALLOW_DEV_RESET: 'true' };
+    const now = () => T0, dev = { ALLOW_DEV_RESET: 'true', OWNER_USER_IDS: `${A};${B}` };
     for (const id of [A, B]) handleLoad(ctxFor(id, dev), nk, now);
     handleDev(ctxFor(A, dev), nk, JSON.stringify({ crystals: 1000 }), now);
     handlePactCreate(ctxFor(A), nk, JSON.stringify({ name: 'Brine Wardens', tag: 'bw' }), now);

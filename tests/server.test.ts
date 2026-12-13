@@ -141,7 +141,7 @@ describe('server module', () => {
     const nk = setup();
     expect(() => handleReset(ctxFor('r1'), nk, () => T0)).toThrow(/disabled/);
     handleAct(ctxFor('r1'), nk, JSON.stringify({ cmds: [{ t: 'build', a: ['p_magmacore'] }] }), () => T0);
-    expect(handleReset(ctxFor('r1', { ALLOW_DEV_RESET: 'true' }), nk, () => T0).state.queues.build).toHaveLength(0);
+    expect(handleReset(ctxFor('r1', { ALLOW_DEV_RESET: 'true', OWNER_USER_IDS: 'r1' }), nk, () => T0).state.queues.build).toHaveLength(0);
   });
 });
 

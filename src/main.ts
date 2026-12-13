@@ -2191,7 +2191,8 @@ async function handleClick(ev: MouseEvent) {
     case 'badgeunlock': result(await exec('badgeunlock', v), 'Nameplate frame unlocked'); break;
     case 'skinunlock': result(await exec('skinunlock', v), 'Dome skin unlocked'); break;
     // Seven quick taps on the crest ask for the owner key. Nothing happens in a build made without one.
-    case 'profcrest': if (!enforcerAvailable(state) && secretTriggerEnabled() && crestTaps(Date.now())) { ui.forms.devKey = ''; ui.modal = { kind: 'enforcerkey' }; } else return; break;
+    // Online the owner flag comes only from the game server (OWNER_USER_IDS): there is no secret trigger to find.
+    case 'profcrest': if (!ui.net && !enforcerAvailable(state) && secretTriggerEnabled() && crestTaps(Date.now())) { ui.forms.devKey = ''; ui.modal = { kind: 'enforcerkey' }; } else return; break;
     case 'enforcerkey': {
       const good = await checkDevKey(ui.forms.devKey);
       ui.forms.devKey = '';
