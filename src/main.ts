@@ -242,6 +242,17 @@ function notice(msg: string, label: string, run: () => void) {
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el.remove(), 7000);
 }
+/** Each timer id seen on screen → its queue slot (actions.ts queueKey), so a tap on a stale button finds the live timer. */
+const queueSlots = new Map<string, string>();
+const allQueues = (s: GameState) => [...s.queues.build, s.queues.research, s.queues.train, s.queues.repair].filter((q): q is NonNullable<typeof q> => !!q);
+const queueIds = (s: GameState) => allQueues(s).map((q) => q.id).join(',');
+function noteQueues(s: GameState) {
+  for (const q of allQueues(s)) queueSlots.set(q.id, A.queueKey(q));
+  if (queueSlots.size > 120) for (const k of [...queueSlots.keys()].slice(0, 60)) queueSlots.delete(k);
+}
+/** The live timer a queue button means: by its id, or by the slot that id was in. */
+const liveQueue = (id: string) => A.findQueue(state, id) ?? (queueSlots.has(id) ? A.findQueueByKey(state, queueSlots.get(id)!) : null);
+const QUEUE_ACTS = new Set(['freefinish', 'crystalfinish', 'accelerator', 'help']);
 const result = (r: { ok: boolean; reason?: string }, okMsg?: string) => { if (!r.ok) toast(r.reason ?? 'Not possible', true); else if (okMsg) toast(okMsg); };
 
 if (loadFailed && !netCfg) toast('Your saved game could not be read, so a new one was started. A backup copy of the old save was kept on this device.', true);
@@ -249,7 +260,8 @@ if (loadFailed && !netCfg) toast('Your saved game could not be read, so a new on
 const gameServer = netCfg ? new GameServer(netCfg) : null;
 const sync = gameServer ? new SyncEngine(gameServer, {
   getState: () => state,
-  setState: (s) => { state = s; },
+  // The server's copy replaces ours. When it re-issued a timer's id, redraw so no button still carries the old one.
+  setState: (s) => { const before = queueIds(state); noteQueues(state); state = s; if (queueIds(s) !== before) queueMicrotask(render); },
   onStatus: (st, detail) => { if (ui.net) { const was = ui.net.status; ui.net.status = st; if (st === 'offline' && was !== 'offline') toast(`Offline — ${detail ?? 'retrying'}. Progress will sync when the server is back.`, true); else if (st === 'online' && was === 'offline') toast('Reconnected'); render(); } },
   onRejected: (_c, reason) => toast(`Server: ${reason}`, true),
 }) : null;
@@ -506,6 +518,8 @@ function noteBuilds() {
 }
 /** The Relay reveal: a ping as the sweep starts, a bigger cue for an Apex or a direct recruit, and a re-render when it ends. */
 let revealTimer = 0;
+/** The hero OPEN THE ROSTER points at: their card glows until `until` and is scrolled into view once. */
+let heroFlash: { id: string; until: number; scrolled: boolean } | null = null;
 function startReveal(key: 'silver' | 'gold', results: ScanResult[]) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   ui.modal = { kind: 'recruit', key, results, at: reduced ? 0 : performance.now() };
@@ -567,6 +581,7 @@ function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
 }
 
 function render() {
+  noteQueues(state); // remember which slot each timer on screen sits in (see liveQueue)
   trackTab();
   const stripX = app.querySelector('.hs-strip')?.scrollLeft;
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => scrollMemo.set(el.dataset.keep!, { l: el.scrollLeft, t: el.scrollTop }));
@@ -644,6 +659,12 @@ function render() {
   if ((city || city3d) && sheetEl) {
     if (sheetFitFor !== ui.selectedPlot) { sheetFitFor = ui.selectedPlot; if (city3d) focusPainted(ui.selectedPlot, true, sheetEl.offsetHeight); else if (city) centerCity(city, ui.selectedPlot, true); }
   } else sheetFitFor = null;
+  // The hero just pulled from the Relay: glow their roster card and bring it into view (once).
+  if (heroFlash) {
+    const card = ui.tab === 'heroes' && Date.now() < heroFlash.until ? app.querySelector<HTMLElement>(`.hr-card[data-v="${CSS.escape(heroFlash.id)}"]`) : null;
+    if (!card) { if (Date.now() >= heroFlash.until || ui.tab !== 'heroes') heroFlash = null; }
+    else { card.classList.add('hr-flash'); if (!heroFlash.scrolled) { heroFlash.scrolled = true; card.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+  }
   const strip = app.querySelector<HTMLElement>('.hs-strip');
   if (strip) {
     if (stripX != null) strip.scrollLeft = stripX;
@@ -1326,9 +1347,11 @@ async function handleClick(ev: MouseEvent) {
   const el = target.closest<HTMLElement>('[data-act]');
   if (!el || ((el as HTMLButtonElement).disabled && !el.classList.contains('is-pending'))) return;
   if (el.classList.contains('modal-back') && target.closest('[data-stop]')) return;
-  const v = el.dataset.v ?? '';
+  let v = el.dataset.v ?? '';
   unlockAudio();
   const act = el.dataset.act!;
+  // Timer buttons: point at the live timer (its id may have been re-issued since the button was drawn).
+  if (QUEUE_ACTS.has(act)) { const q = liveQueue(v); if (q) v = q.id; }
   if (ui.tab === 'map' && SOFT_MAP_ACTS.has(act)) softMap = true;
   switch (act) {
     case 'tab': if (v !== 'map') { ui.relocating = false; ui.terrPlace = null; } if (v === 'research') { openEngineering(); break; } if (v === 'barracks') { openFleet('drydock'); break; } ui.eng = null; ui.fleet = null; if (v === 'heroes') ui.heroDetail = false; ui.tab = v as Tab; if (v === 'base' || v === 'map') ui.place = v; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll(); if (v === 'covenant') { void refreshBoard(); void loadCovenants().then(loadChat); } if (v === 'raids') void loadTargets(); break;
@@ -1721,7 +1744,14 @@ async function handleClick(ev: MouseEvent) {
     case 'heal': result(await exec('heal')); break;
     case 'accelerator': result(await exec('accelerator', v, Math.floor(Number(el.dataset.min)))); break;
     case 'crystalfinish': result(await exec('crystalfinish', v)); break;
-    case 'freefinish': result(await exec('freefinish', v)); break;
+    case 'freefinish': {
+      // The same check the button was drawn with, on the live timer and the live clock.
+      const q = A.findQueue(state, v);
+      if (!q) { toast('That timer has already finished'); break; }
+      if (!A.canFreeFinish(state, q)) { toast(`Free Finish opens with ${Math.round(A.freeFinishLimitMs(state) / 60000)} min left`, true); break; }
+      result(await exec('freefinish', v));
+      break;
+    }
     case 'help': result(await exec('help', v), 'Covenant help requested'); break;
     case 'gotostore': { const r = shopRoute(v); ui.modal = null; ui.tab = 'store'; ui.shopTab = r.tab; if (r.ex) ui.exTab = r.ex; forgetPaneScroll(); break; }
     case 'shoptab': ui.shopTab = v as ShopTab; forgetPaneScroll(); break;
@@ -1775,6 +1805,14 @@ async function handleClick(ev: MouseEvent) {
     case 'passclaim': { const lv = PASS_TRACK[Number(v) - 1], track = el.dataset.track === 'premium' ? 'premium' : 'free'; const r = await exec('passclaim', Number(v), track); if (r.ok && lv) celebrate({ tag: 'COMPLETE', title: `Pass Level ${v}`, grants: lv[track] }); else result(r); break; }
     case 'equipskin': result(await exec('equipskin', v), 'Dome skin equipped'); break;
     case 'selhero': ui.selectedHero = v; ui.heroDetail = true; break;
+    // OPEN THE ROSTER (Relay contacts): close the reveal (it replaced the Relay pop-up, so both go), show the Heroes
+    // roster and glow the hero who just came up so they can be opened and upgraded at once.
+    case 'openroster': {
+      clearTimeout(revealTimer); ui.modal = null; ui.relocating = false; ui.terrPlace = null; ui.eng = null; ui.fleet = null;
+      ui.tab = 'heroes'; ui.heroDetail = false; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll();
+      if (v && HERO_BY_ID[v]) { ui.selectedHero = v; heroFlash = { id: v, until: Date.now() + 2600, scrolled: false }; }
+      break;
+    }
     case 'recruit': {
       const key = v === 'gold' ? 'gold' : 'silver';
       const r = await exec('recruit', key, Number(el.dataset.n ?? 1));

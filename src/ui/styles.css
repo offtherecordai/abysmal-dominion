@@ -5829,3 +5829,6 @@ img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none;
 .sea-obj.fdome .sea-target { border-color: #f43f5e; }
 .sea-obj.fdome .sea-pred { border-color: #f43f5e !important; animation: none; background: #4c0519e6; color: #fecdd3; }
 .sea-obj.fdome .sea-pred svg { color: #fb7185; }
+/* The hero just pulled from the Relay, after OPEN THE ROSTER. */
+.hr-card.hr-flash { outline: 2px solid #67e8f9; outline-offset: 2px; box-shadow: 0 0 0 4px #22d3ee44, 0 0 22px #22d3eeaa; animation: hrFlash 1s ease-in-out 3; }
+@keyframes hrFlash { 50% { box-shadow: 0 0 0 7px #22d3ee22, 0 0 34px #67e8f9; } }

@@ -60,6 +60,12 @@ export function bestOf(results: ScanResult[]): 'recruit' | 'mythic' | 'epic' | '
   const top = Math.max(0, ...results.filter((r) => r.heroId || r.kind === 'blank').map((r) => RANK[r.rarity ?? 'rare'] ?? 1));
   return top >= 3 ? 'mythic' : top === 2 ? 'epic' : 'rare';
 }
+/** The hero to show first in the roster after a scan: a fresh recruit, else the rarest hero whose BioTags came up. */
+export function newestHero(results: ScanResult[]): string | null {
+  const heroes = results.filter((r) => (r.kind === 'hero' || r.kind === 'tags') && r.heroId);
+  const pick = heroes.find((r) => r.kind === 'hero' && !r.converted) ?? [...heroes].sort((a, b) => (RANK[b.rarity ?? 'rare'] ?? 1) - (RANK[a.rarity ?? 'rare'] ?? 1))[0];
+  return pick?.heroId ?? null;
+}
 export const bigPull = (results: ScanResult[]) => { const b = bestOf(results); return b === 'recruit' || b === 'mythic'; };
 
 export function scanResultsModal(s: GameState, key: KeyType, results: ScanResult[], at = 0): string {
@@ -83,7 +89,7 @@ export function scanResultsModal(s: GameState, key: KeyType, results: ScanResult
   return `<div class="rv rv-${best}${playing ? ' playing' : ''}"${playing ? ' data-act="rvskip" role="button" aria-label="Tap to skip"' : ''}>
     ${playing ? `<div class="rv-sonar" aria-hidden="true"><i></i><i></i><i></i><b class="rv-blip"></b></div><small class="rv-skip">Tap to skip</small>` : ''}
     <h2>${best === 'recruit' ? 'New hero!' : 'Relay contacts'}</h2><div class="recruit-results">${cards}</div>
-    <div class="row-flex mt rv-acts">${left ? `<button class="btn" data-act="recruit" data-v="${key}" data-n="1">Scan again · ${left} left</button>` : ''}<button class="btn ghost" data-act="tab" data-v="heroes">Open the Roster</button></div></div>`;
+    <div class="row-flex mt rv-acts">${left ? `<button class="btn" data-act="recruit" data-v="${key}" data-n="1">Scan again · ${left} left</button>` : ''}<button class="btn ghost" data-act="openroster" data-v="${esc(newestHero(results) ?? '')}">Open the Roster</button></div></div>`;
 }
 
 /** Where a hero's BioTags come from, with a button to each. */

@@ -147,6 +147,15 @@ export function startTraining(s: GameState, cls: TroopClass, count: number): Act
 }
 
 // ---------------- Hydro-Accelerators & help ----------------
+/**
+ * A queue slot's lasting name: the plot a build stands on, or the research / training / repair bench. The id of the
+ * timer in it can change (the game server re-issues it when its copy of the save replaces the browser's), the slot
+ * does not, so a button drawn before the swap still reaches the same timer.
+ */
+export const queueKey = (q: QueueItem) => (q.kind === 'build' ? `build:${q.target}` : q.kind);
+export function findQueueByKey(s: GameState, key: string): QueueItem | null {
+  return [...s.queues.build, s.queues.research, s.queues.train, s.queues.repair].find((q): q is QueueItem => !!q && queueKey(q) === key) ?? null;
+}
 export function findQueue(s: GameState, id: string): QueueItem | null {
   return s.queues.build.find((q) => q.id === id) ?? (s.queues.research?.id === id ? s.queues.research : null) ?? (s.queues.train?.id === id ? s.queues.train : null)
     ?? (s.queues.repair?.id === id ? s.queues.repair : null);
@@ -241,10 +250,18 @@ export function finishWithCrystals(s: GameState, qid: string): ActionResult {
   s.crystals -= cost; q.endAt = s.now;
   return OK;
 }
-export const canFreeFinish = (s: GameState, q: QueueItem) => q.endAt - s.now <= prestigePerks(s).freeFinishMinutes * 60000;
+/**
+ * Free Finish, in one place for the buttons and the command: a timer may be finished free once no more than the
+ * Prestige allowance is left (5 minutes at Prestige 0, more at higher levels). Time is the save's own clock, the
+ * same one every countdown on screen is drawn from.
+ */
+export const freeFinishLimitMs = (s: GameState) => prestigePerks(s).freeFinishMinutes * 60000;
+export const freeFinishLeftMs = (s: GameState, q: QueueItem) => Math.max(0, q.endAt - s.now);
+export const canFreeFinish = (s: GameState, q: QueueItem) => freeFinishLeftMs(s, q) <= freeFinishLimitMs(s);
 export function freeFinish(s: GameState, qid: string): ActionResult {
   const q = findQueue(s, qid);
-  if (!q || !canFreeFinish(s, q)) return fail('Too much time left');
+  if (!q) return fail('That timer has already finished');
+  if (!canFreeFinish(s, q)) return fail(`Free Finish opens with ${Math.round(freeFinishLimitMs(s) / 60000)} min left`);
   q.endAt = s.now;
   return OK;
 }
