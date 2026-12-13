@@ -16,6 +16,8 @@ import { fmtNum } from '../core/format';
 import type { GameState } from '../core/state';
 import { CLASS_COLOR, RARITY_COLOR, classIcon, gearArt, heroPortrait, heroShort } from './art';
 import { CBM, PFL, SKM, costHtml, esc, uiSprite } from './html';
+import { COUNTER_PCT, FACTIONS, FACTION_BY_ID, FACTION_OF, type FactionBonus } from '../data/factions';
+import { factionProgress } from '../core/factions';
 
 type HeroSave = NonNullable<GameState['heroes'][string]>;
 const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
@@ -40,7 +42,7 @@ function rosterCard(s: GameState, id: string, tut: string): string {
   const have = st?.signatures ?? 0, need = UNLOCK_TAGS[h.rarity], ready = !rec && have >= need;
   const foot = rec ? rankBadge(st!) : `${tagBar(have, need)}${ready ? `<button class="btn sm glow hr-recruit" data-act="herorecruit" data-v="${id}">RECRUIT</button>` : `<button class="btn sm ghost hr-find" data-act="findtags" data-v="${id}">Find BioTags</button>`}`;
   return `<div class="hr-card rar-${h.rarity}${rec ? '' : ' locked'}${ready ? ' ready' : ''}${tut}" role="button" tabindex="0" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="selhero" data-v="${id}" title="${esc(h.name)}">
-    <span class="hr-frame">${heroPortrait(id, 'hr-img')}<span class="hr-cls">${classIcon(h.specialty)}</span>${rec ? `<span class="hr-lv">Lv ${st!.level}</span>` : '<span class="hr-lock" aria-hidden="true">🔒</span>'}</span>
+    <span class="hr-frame">${heroPortrait(id, 'hr-img')}<span class="hr-cls">${classIcon(h.specialty)}</span>${factionMark(id)}${rec ? `<span class="hr-lv">Lv ${st!.level}</span>` : '<span class="hr-lock" aria-hidden="true">🔒</span>'}</span>
     <span class="hr-name">${esc(heroShort(id))}</span><span class="hr-grade">${RARITY_NAME[h.rarity]}</span>
     ${foot}${heroAction(s, id, st) ? '<i class="dot bang" aria-label="Can level up, ascend or upgrade a skill">!</i>' : ''}</div>`;
 }
@@ -71,7 +73,21 @@ function rosterGrid(s: GameState, tutTarget: boolean): string {
       <button class="hs2-beacon${tutTarget ? ' tut-target' : ''}" data-act="beacon" title="Sonar Relay: scan for BioTags"><span aria-hidden="true">📡</span><b>Relay</b>${beaconReady(s) ? dot(1) : ''}</button></header>
     <div class="hr-wallet"><span title="Combat Manuals: hero XP">${CBM}<b>${fmtNum(s.combatManuals)}</b> Manuals</span><span title="Skill Manuals">${SKM}<b>${fmtNum(s.skillManuals)}</b> Skill</span><span title="Pulse Filaments: gear Mastery">${PFL}<b>${fmtNum(s.relicEssence)}</b> Pulse Filament</span></div>
     <div class="hr-blanks" title="Blank BioTags: each becomes one BioTag of any hero of the same grade">${(['rare', 'epic', 'mythic'] as const).map((r) => `<span class="bt-${r}"><i aria-hidden="true"></i><b>${fmtNum(s.blankTags[r])}</b> ${RARITY_NAME[r]} Blank</span>`).join('')}</div>
+    ${factionsPanel(s)}
     <div class="hr-grid" data-keep="heroes">${ids.map((id) => rosterCard(s, id, '')).join('')}</div></section>`;
+}
+/** A hero's faction crest (data/factions.ts). */
+export const factionMark = (id: string) => { const f = FACTION_OF[id] ? FACTION_BY_ID[FACTION_OF[id]] : null; return f ? `<span class="hr-fac" style="--fc:${f.color}" title="${esc(f.name)}">${f.icon}</span>` : ''; };
+const bonusText = (b: FactionBonus) => [b.attack && `+${b.attack}% attack`, b.defense && `+${b.defense}% defence`, b.hp && `+${b.hp}% hull`, b.march && `+${b.march}% march`, b.dredge && `+${b.dredge}% Dredging`].filter(Boolean).join(' · ');
+/** The four factions: what each does, its fleet sets, whom it counters, and how much of it you have collected. */
+function factionsPanel(s: GameState): string {
+  const rows = FACTIONS.map((f) => {
+    const p = factionProgress(s, f.id), done = p.have === p.of;
+    return `<div class="fc-row${done ? ' done' : ''}" style="--fc:${f.color}"><span class="fc-ic">${f.icon}</span><div class="grow"><b>${esc(f.name)}</b><small>${esc(f.role)} · counters ${esc(FACTION_BY_ID[f.counters].name.replace('The ', ''))}</small>
+      <small>Two in a fleet: ${bonusText(f.set.two)} · three: ${bonusText(f.set.three)}</small>
+      <small class="fc-col">${p.ids.map((id) => `<i class="${(s.heroes[id]?.stars ?? 0) > 0 ? 'on' : ''}" title="${esc(HERO_BY_ID[id].name)}"></i>`).join('')} ${p.have}/${p.of}${done ? ` · standing bonus: ${bonusText(f.standing)}` : ` · collect all for ${bonusText(f.standing)} to every fleet`}</small></div></div>`;
+  }).join('');
+  return `<details class="fc-panel"><summary>⚑ Factions · sets, counters and collection</summary>${rows}<p class="meta">A hero-led fleet whose leading faction counters the enemy's gains +${COUNTER_PCT}% attack.</p></details>`;
 }
 
 /** One of the four tier-framed gear boxes. */

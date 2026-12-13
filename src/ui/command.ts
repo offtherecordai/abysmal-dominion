@@ -23,6 +23,8 @@ import { badgeIcon } from './charter';
 import { BADGE_BY_ID, myBadges, type BadgeStat } from '../core/covorder';
 import { watchable } from './battlestate';
 import { hangarHtml, kcFolded, killCamHtml, timelineHtml } from './killcam';
+import { setBonus } from '../core/factions';
+import { FACTION_BY_ID } from '../data/factions';
 
 export interface ComposerUi { march: Squad; marchHeroes: string[] }
 export interface ComposerOpts {
@@ -128,8 +130,10 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
   const power = A.fleetPower(s, q, heroes);
   const fc = o.enemyPower != null && n > 0 ? forecast(power, o.enemyPower) : null;
   const rally = o.rally ? 'rally' : '';
+  const fs = setBonus(heroes), fsd = fs.faction ? FACTION_BY_ID[fs.faction] : null;
+  const setLine = fsd ? `<div class="mc-set" style="--fc:${fsd.color}">${fsd.icon} <b>${esc(fsd.name.replace('The ', ''))} ${fs.size >= 3 ? 'full set' : 'set'}</b> ${[fs.attack && `+${fs.attack}% attack`, fs.defense && `+${fs.defense}% defence`, fs.hp && `+${fs.hp}% hull`, fs.march && `+${fs.march}% march`, fs.dredge && `+${fs.dredge}% Dredging`].filter(Boolean).join(' · ')}</div>` : '';
   return `<div class="mc">
-    <div class="mc-slots">${slots}</div>
+    <div class="mc-slots">${slots}</div>${setLine}
     ${bench ? `<div class="mc-hlist">${bench}</div>` : roster.length ? '' : '<span class="meta">No heroes recruited yet</span>'}
     <div class="mc-presets"><button class="btn sm ghost" data-act="marchclear">Clear</button><button class="btn sm ghost" data-act="marchauto" data-v="${rally}">Auto-Fill</button><button class="btn sm ghost" data-act="marchequal" data-v="${rally}">Equalize</button></div>
     <div class="mc-subs">${rows}</div>

@@ -155,8 +155,14 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 | Calendar, countdowns, contribution tracking, reward previews, history | 🟡 | Events hub calendar includes Kraken weekends; Kraken has contribution + previews + history; registration step not needed for Kraken (all members) |
 
 ## Phase 6 — Heroes 🟡
-Existing progression 🟢. Missing: generations, factions (Brass Dominion, Drowned Order, Tideborn, Rift Legion),
-synergies, presets, shared training, collection milestones, cosmetics, recruitment intros.
+| Requirement | Status | Notes |
+|---|---|---|
+| Preserve existing heroes & progression | ✅ | untouched: BioTags, Clearance Ranks, skills, gear, enhancement, mastery |
+| Four factions (Brass Dominion, Drowned Order, Tideborn, Rift Legion) | ✅ | `data/factions.ts`, `core/factions.ts`: all 20 heroes assigned by their existing titles (5 each); fleet sets (2 / 3 of a faction), counter cycle +6% attack in hero-vs-hero battles (Rift → Drowned → Brass → Tideborn → Rift), collection standing bonus for a complete faction; crests on hero cards, Factions panel, set line in the march composer. Tests `tests/factions.test.ts` |
+| Team synergies, collection milestones | ✅ | via faction sets and standings |
+| Equipment / formation presets | 🟡 | march composer has Auto-Fill; saved presets not yet |
+| Scheduled hero generations, new backstories, recruitment intros, cosmetics | ❌ | need new hero portraits and animation art (brief below) |
+| Shared hero training | ❌ | |
 
 ## Phase 7 — Combat 🟡
 Dec 2026 battle overhaul (frontline clash, escorts, Ultimate VFX, hit flash, damage numbers) ✅. Missing: positioning
@@ -216,6 +222,7 @@ Needs licensed/original music & SFX; separate music/ambience/effects volumes.
 - No per-user server rate limiting.
 
 ## Required artwork (briefs to hand to the art team)
+- **Hero generation 2 (Phase 6):** 4 heroes (one per faction), portrait 1024×1024 matching `hero_caspian_mako.jpg`, plus a 3-frame idle loop each for the recruitment introduction; faction crests (4, 256 px, transparent).
 - **Building interiors (Phase 2):** for Magma Core, Naval Academy (Archive), Sickbay, Sub Dock, Mess Hall: portrait 1080×1920 paintings matching each exterior's palette, with 3–4 empty floor spots where crew sprites can stand.
 - **Abyssal Discovery species (for catalogue growth beyond 13):** transparent PNG/WebP, 560 px wide, side view facing right, same painted style as `beast_angler` — e.g. glass squid, bioluminescent jelly bloom, gulper eel, vent tube-worm colony, ghost shark, sea-angel swarm. Each with a one-line lore note.
 - **Forgotten Civilizations:** ruin chamber backgrounds (portrait 1080×1920): flooded antechamber, glyph hall, sealed vault; plus glyph tiles (8 symbols, 256 px) and an ancient mechanism prop.

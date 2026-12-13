@@ -1,6 +1,7 @@
 import { HERO_BY_ID } from '../data/heroes';
 import { COUNTER_BONUS, TROOPS, TROOP_CLASSES, TROOP_TIERS, fullSquad, type Squad, type TroopClass } from '../data/troops';
 import { heroStats } from './heroes';
+import { counterEdge, setBonusOfHeroes } from './factions';
 import { randRange } from './rng';
 import type { HeroState } from './state';
 
@@ -42,6 +43,9 @@ export function unitStats(cls: TroopClass, mods: ArmyModifiers): UnitStats {
     atkPct += hs.gear.attack * w; defPct += hs.gear.armor * w; hpPct += hs.gear.armor * 0.5 * w;
     if (HERO_BY_ID[h.id].specialty === cls) { atkPct += hs.specialty.attack * w; defPct += hs.specialty.defense * w; hpPct += hs.specialty.hp * w; }
   }
+  // Faction sets: two or three heroes of one faction sailing together (data/factions.ts).
+  const fs = setBonusOfHeroes(fleetHeroes(mods).map((x) => x.h));
+  atkPct += fs.attack; defPct += fs.defense; hpPct += fs.hp;
   return {
     attack: base.attack * tier.statMult * (1 + atkPct / 100),
     defense: base.defense * tier.statMult * (1 + defPct / 100),
@@ -131,8 +135,12 @@ export function fleetBursts(mods: ArmyModifiers): { hero: string; skill: string;
 
 /** Deterministic (seeded) simultaneous-volley battle. */
 export function simulateBattle(
-  rng: { rngSeed: number }, attacker: Partial<Squad>, attackerMods: ArmyModifiers, defender: Partial<Squad>, defenderMods: ArmyModifiers,
+  rng: { rngSeed: number }, attacker: Partial<Squad>, attackerMods0: ArmyModifiers, defender: Partial<Squad>, defenderMods0: ArmyModifiers,
 ): BattleReport {
+  // Hero fleets against hero fleets: the faction that counters the other's gets an edge (data/factions.ts).
+  const edge = counterEdge(fleetHeroes(attackerMods0).map((x) => x.h), fleetHeroes(defenderMods0).map((x) => x.h));
+  const attackerMods = edge.a ? { ...attackerMods0, attackPct: attackerMods0.attackPct + edge.a } : attackerMods0;
+  const defenderMods = edge.d ? { ...defenderMods0, attackPct: defenderMods0.attackPct + edge.d } : defenderMods0;
   const A = fullSquad(attacker), D = fullSquad(defender);
   const startA = { ...A }, startD = { ...D };
   const rounds: RoundLog[] = [];

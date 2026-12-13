@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { HEROES } from '../src/data/heroes';
+import { FACTIONS, FACTION_OF } from '../src/data/factions';
+import { counterEdge, setBonus, standing } from '../src/core/factions';
+import { newGame, type HeroState } from '../src/core/state';
+import { armyMods } from '../src/core/actions';
+import { armyPower } from '../src/core/combat';
+
+const hero = (id: string): HeroState => ({ id, stars: 1, step: 0, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} });
+
+describe('Hero factions', () => {
+  it('every existing hero belongs to exactly one faction, five apiece', () => {
+    for (const h of HEROES) expect(FACTION_OF[h.id], h.id).toBeTruthy();
+    for (const f of FACTIONS) expect(Object.values(FACTION_OF).filter((x) => x === f.id)).toHaveLength(5);
+  });
+  it('two of a faction give its set, three the full set; mixed fleets give none', () => {
+    expect(setBonus(['vex', 'mara']).attack).toBe(5);
+    expect(setBonus(['vex', 'mara', 'cassia']).attack).toBe(10);
+    expect(setBonus(['vex', 'gideon', 'caspian'])).toMatchObject({ attack: 0, defense: 0, faction: null });
+    expect(setBonus(['caspian', 'orin']).march).toBeGreaterThan(0);
+  });
+  it('counters run Rift → Drowned → Brass → Tideborn → Rift, and only between hero fleets of different factions', () => {
+    expect(counterEdge([hero('vex'), hero('mara')], [hero('gideon'), hero('silas')])).toEqual({ a: 6, d: 0 });
+    expect(counterEdge([hero('gideon')], [hero('hadrian')])).toEqual({ a: 6, d: 0 });
+    expect(counterEdge([hero('hadrian')], [hero('caspian')])).toEqual({ a: 6, d: 0 });
+    expect(counterEdge([hero('caspian')], [hero('vex')])).toEqual({ a: 6, d: 0 });
+    expect(counterEdge([hero('vex')], [hero('caspian')])).toEqual({ a: 0, d: 6 });
+    expect(counterEdge([hero('vex')], [])).toEqual({ a: 0, d: 0 });
+  });
+  it('a full Rift set makes a fleet hit harder; collecting a whole faction gives its standing bonus to every fleet', () => {
+    const s = newGame(1_700_000_000_000, 7);
+    for (const id of ['vex', 'mara', 'cassia', 'rory', 'dagny']) s.heroes[id] = hero(id);
+    const squad = { ironclad: 100, rifleman: 100, sapper: 100, rally: 0 };
+    const set = armyPower(squad, armyMods(s, ['vex', 'mara', 'cassia'])), mixed = armyPower(squad, armyMods(s, ['vex', 'mara']));
+    expect(set).toBeGreaterThan(mixed);
+    expect(standing(s).complete).toEqual(['rift']);
+    expect(armyMods(s, []).attackPct).toBeGreaterThanOrEqual(2);
+  });
+});

@@ -70,7 +70,7 @@ export function covenantBonus(state: GameState, id: DoctrineId): number {
  */
 export function marchTravel(state: GameState, seconds: number, squad?: Partial<Squad>, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'march') * (i === 0 ? 1 : 0.5), 0);
-  const pct = researchBonus(state, 'marchSpeed') + outpostPct(state, 'marchPct') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + sysMarchPct(state) + (overdriveOn(state) ? OVERDRIVE.marchPct : 0) + badgePct(state, 'march') + crewPct(state, 'subcrew');
+  const pct = researchBonus(state, 'marchSpeed') + outpostPct(state, 'marchPct') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + sysMarchPct(state) + (overdriveOn(state) ? OVERDRIVE.marchPct : 0) + badgePct(state, 'march') + crewPct(state, 'subcrew') + setBonus(heroIds).march + factionStanding(state).march;
   const hull = squad && squadSize(squad) > 0 ? squadSpeed(squad) : 1;
   // High winds and violent currents: an Abyssal Pressure Storm slows every march.
   const storm = stormActive(state) ? 1 - STORM_MARCH_SLOW_PCT / 100 : 1;
@@ -158,6 +158,7 @@ export interface SurgeInfo { name: string; startAt: number; endAt: number; activ
 
 import { SURGE, SURGE_NAMES } from '../data/content';
 import { crewPct } from './crewstate';
+import { setBonus, standing as factionStanding } from './factions';
 
 /** Deterministic surge schedule: first ~25 min after start, then every 6h, 45 min long. */
 export function surgeAt(state: GameState, t = state.now): SurgeInfo | null {
@@ -337,5 +338,5 @@ export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
 /** Dredging speed bonus (%): Deep Harvest doctrine, Abyssal Dredge Hydraulics, and the fleet's heroes' gather skills. */
 export function gatherBonus(state: GameState, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'gather') * (i === 0 ? 1 : 0.5), 0);
-  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + reignPct(state, 'gather') + heroPct + sysGatherPct(state) + clusterPct(state, 'dredgePct') + outpostPct(state, 'dredgePct') + badgePct(state, 'dredge') + crewPct(state, 'diver');
+  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + reignPct(state, 'gather') + heroPct + sysGatherPct(state) + clusterPct(state, 'dredgePct') + outpostPct(state, 'dredgePct') + badgePct(state, 'dredge') + crewPct(state, 'diver') + setBonus(heroIds).dredge + factionStanding(state).dredge;
 }
