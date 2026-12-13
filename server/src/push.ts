@@ -63,4 +63,29 @@ export function sendPush(nk: nkruntime.Nakama, userId: string, cat: PushCategory
   } catch (e) { logger?.warn('push failed: %v', String(e)); return false; }
 }
 /** Called once from InitModule with the runtime env (RPC contexts carry it too, but sends can come from anywhere). */
-export function configurePush(env: Record<string, string> | undefined) { (globalThis as { __fcmEnv?: string }).__fcmEnv = env?.FCM_SERVICE_ACCOUNT ?? ''; }
+export function configurePush(env: Record<string, string> | undefined) {
+  // The service account JSON has commas and newlines, which a Nakama --runtime.env value can split: it travels base64.
+  const b64 = env?.FCM_SERVICE_ACCOUNT_B64 ?? '';
+  (globalThis as { __fcmEnv?: string }).__fcmEnv = env?.FCM_SERVICE_ACCOUNT || (b64 ? b64decode(b64) : '');
+}
+/** Plain base64 → text (the JavaScript runtime has no atob). */
+export function b64decode(b64: string): string {
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = b64.replace(/[^A-Za-z0-9+/]/g, '');
+  const bytes: number[] = [];
+  for (let i = 0; i < clean.length; i += 4) {
+    const n = (abc.indexOf(clean[i]) << 18) | (abc.indexOf(clean[i + 1]) << 12) | ((abc.indexOf(clean[i + 2] ?? 'A') & 63) << 6) | (abc.indexOf(clean[i + 3] ?? 'A') & 63);
+    bytes.push((n >> 16) & 255);
+    if (clean[i + 2] !== undefined) bytes.push((n >> 8) & 255);
+    if (clean[i + 3] !== undefined) bytes.push(n & 255);
+  }
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i];
+    if (c < 128) out += String.fromCharCode(c);
+    else if (c < 224) out += String.fromCharCode(((c & 31) << 6) | (bytes[++i] & 63));
+    else if (c < 240) out += String.fromCharCode(((c & 15) << 12) | ((bytes[++i] & 63) << 6) | (bytes[++i] & 63));
+    else { const cp = ((c & 7) << 18) | ((bytes[++i] & 63) << 12) | ((bytes[++i] & 63) << 6) | (bytes[++i] & 63); out += String.fromCodePoint(cp); }
+  }
+  return out;
+}

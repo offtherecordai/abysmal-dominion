@@ -6,7 +6,7 @@ inside an iOS app (`ios/`) and an Android app (`android/`). Both talk to the liv
 
 What is already done in this repository:
 
-- The iOS and Android projects, with app id **`com.tunnelight.abysmaldominion`**, app icons and launch screens.
+- The iOS and Android projects, app icons and launch screens. Android app id: **`com.tunnelightholdings.abysmaldominion`** (Tunnelight Holdings LLC). The iOS project still uses `com.tunnelight.abysmaldominion` until you choose its bundle id.
 - Real purchases: App Store (StoreKit) and Google Play Billing through `cordova-plugin-purchase`
   (`src/monetization/native-payments.ts`). Prices show in the player's own currency. The server checks every
   receipt with Apple or Google before it delivers anything, and a purchase interrupted by a crash or a lost
@@ -17,7 +17,7 @@ What is already done in this repository:
 
 What needs you, in order. Steps 1 to 3 can start today; review usually takes a few days.
 
-> The app id `com.tunnelight.abysmaldominion` becomes permanent the moment you create the app in either store.
+> The Android app id `com.tunnelightholdings.abysmaldominion` becomes permanent the moment you create the app in Play Console.
 > If you want a different one, change `appId` in `capacitor.config.json` **before** step 3 and tell Claude to
 > regenerate the projects.
 
@@ -169,3 +169,43 @@ Keep server changes backward compatible: players do not all update their apps on
 - **Personalised offers after a crash.** Offers sell as one product per price. If the app is killed between payment
   and delivery of an offer and its details are lost, the payment cannot be matched to the offer: Google refunds it
   automatically after three days; on Apple it stays pending.
+
+
+## Live launch setup (Phase 5)
+
+### 1. Native plugins (once, on the computer that builds the app)
+
+The game already calls these if the app was built with them; without them the features quietly switch off.
+
+```
+npm install @capacitor/app @capacitor/push-notifications @capacitor/local-notifications
+npx cap sync android
+```
+
+- `@capacitor/app`: the hardware **Back** button (closes the top pop-up or drawer, steps back to the Dome, double-tap exits).
+- `@capacitor/push-notifications`: Incoming Hostile Fleet and Covenant Rally pushes from the game server.
+- `@capacitor/local-notifications`: building / Naval Academy complete, Oxygen (O₂) full, Kraken Hunt and Citadel reminders, fired by the phone.
+
+### 2. Firebase (push)
+
+1. console.firebase.google.com → Add project (or use the Play Console's Google Cloud project) → Add app → Android, package `com.tunnelightholdings.abysmaldominion`.
+2. Download `google-services.json` into `android/app/`.
+3. Project settings → Service accounts → Generate new private key. On the server, put it in `server/.env` as one base64 line:
+   `FCM_SERVICE_ACCOUNT_B64=$(base64 -w0 service-account.json)`
+
+### 3. Stripe (card payments in the web game)
+
+1. dashboard.stripe.com → Developers → API keys → the secret key. In `server/.env`: `STRIPE_SECRET_KEY=sk_live_…` and `SITE_URL=https://<your game address>`.
+2. Developers → Webhooks → Add endpoint: `https://<server>/v2/rpc/ad_stripe_webhook?http_key=<NAKAMA_HTTP_KEY>&unwrap`, event `checkout.session.completed`.
+   The server reads every paid session back from Stripe before it delivers, and pays each session out once.
+
+### 4. Store products
+
+Every product id now starts with `ad_` (for example `ad_march_pack_1`, `ad_abyssal_pass`). `npm run store:ids` prints the list.
+Receipts for products created under the old ids are still honoured, so nothing already sold breaks.
+
+### 5. Release build (.aab) for Play Console
+
+1. Android Studio → Build → Generate Signed Bundle / APK → Android App Bundle, with your upload key (keep the keystore safe; Play App Signing holds the real key).
+2. Raise `versionCode` in `android/app/build.gradle` for every upload.
+3. Play Console → Testing → Closed testing → upload the `.aab`.

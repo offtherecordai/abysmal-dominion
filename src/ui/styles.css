@@ -6152,3 +6152,4 @@ img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none;
 .alert-rail { right: max(6px, env(safe-area-inset-right)); }
 .city-hud.tl { left: max(6px, env(safe-area-inset-left)); }
 .xb-result { padding-bottom: env(safe-area-inset-bottom); }
+.relink { white-space: nowrap; top: calc(env(safe-area-inset-top) + 46px); padding: 4px 12px; font-size: 11px; }

@@ -43,6 +43,11 @@ services:
       AVATAR_MODERATION_URL: ${AVATAR_MODERATION_URL:-}
       # App Store "App-Specific Shared Secret" (App Store Connect > the app > App Information). Empty = Apple purchases off.
       APPLE_SHARED_SECRET: ${APPLE_SHARED_SECRET:-}
+      # Web card payments (Stripe Checkout): secret key (sk_live_… / sk_test_…) and the game's public address. Empty = card payments off.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      SITE_URL: ${SITE_URL:-}
+      # Phone push (Firebase Cloud Messaging): the service account JSON, base64 on one line. Empty = push off.
+      FCM_SERVICE_ACCOUNT_B64: ${FCM_SERVICE_ACCOUNT_B64:-}
     volumes:
       - ./build:/nakama/data/modules:ro
       - ./local.yml:/nakama/data/local.yml:ro
