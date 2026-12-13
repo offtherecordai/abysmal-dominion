@@ -1642,7 +1642,7 @@ function crewHtml(s: GameState, n: ResourceNode, p: { x: number; y: number }, ho
     side,
     tether: berthed ? { x1: p.x, y1: p.y, x2: b.x, y2: b.y, k: side === 'you' ? 'crew-you' : side === 'ally' ? 'crew-ally' : 'crew-rival' } : null,
     html: `<div class="sea-crew s-${side}${berthed ? ' berthed' : ' docked-in'}${accordClass(s, tag)}" data-v="node:${esc(n.id)}" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;z-index:${Math.round(p.y) + (berthed ? 1 : -1)};--rw:${(w * 1.18).toFixed(0)}px"><i class="crew-ring" aria-hidden="true"></i>${sub}
-      <span class="crew-plate" style="${plate}"><b>${tag ? `[${esc(tag)}] ` : ''}${esc(name)}</b>${cargo}${eta}${tag ? accordChip(s, tag) : ''}</span></div>`,
+      <span class="crew-plate" style="${plate}"><b>${mine ? '' : '<i class="npc-tag">NPC</i>'}${tag ? `[${esc(tag)}] ` : ''}${esc(name)}</b>${cargo}${eta}${tag ? accordChip(s, tag) : ''}</span></div>`,
   };
 }
 /** Time left on a dredge, for the pocket's plate. */
@@ -1971,7 +1971,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const op = outpostOf(s, t);
     const pinned = t.kind === 'rival' || t.kind === 'home' || (t.kind === 'vent' && !!oc) || !!op;
     const grp: RGroup = t.kind === 'rival' ? 'city' : 'node';
-    const sub = op ? 'Trench Outpost' : t.kind === 'rival' ? 'Rival Dome' : t.kind === 'vent' ? (oc ? 'Held Vent' : 'Vent') : 'Ruin';
+    const sub = op ? 'Trench Outpost' : t.kind === 'rival' ? 'NPC Rival Dome' : t.kind === 'vent' ? (oc ? 'Held Vent' : 'Vent') : 'Ruin';
     const opChip = op ? `<span class="sea-op${t.owner === 'player' ? ' held' : ''}" title="${esc(op.name)}"><i aria-hidden="true">⛯</i><b>+${op.pct}%</b><em>${esc(OUTPOST_BUFF_NAME[op.buff])}</em></span>` : '';
     // DOME SIEGE: rival domes under attack vent violet / cyan plasma, harder the worse the siege.
     // Ghost Veil: a veiled dome (yours or a rival's) wears the hexagonal energy dome, and nobody is besieging it.
@@ -1984,7 +1984,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const sg = t.kind === 'rival' && !tv ? domeSiege(s, t) : { level: 0 as const, label: '' as const };
     const sgTag = sg.level ? `<span class="sea-siege l${sg.level}">${plumeIcon}<b>${sg.label}</b></span>` : '';
     const crown = lord ? `<i class="pin-crown" title="${LORD_TITLE}">${crownIcon}</i>` : '';
-    const badge0 = t.kind === 'home' ? `${crown}${label ? `<b>${esc(label)}</b>` : ''}Home` : `${crown}${label ? `<b>${esc(label)}</b>` : ''}${t.level ? `Lv ${t.level}` : t.kind === 'rival' ? 'Dome' : 'Vent'}`;
+    const badge0 = t.kind === 'home' ? `${crown}${label ? `<b>${esc(label)}</b>` : ''}Home` : `${crown}${t.kind === 'rival' ? '<i class="npc-tag">NPC</i>' : ''}${label ? `<b>${esc(label)}</b>` : ''}${t.level ? `Lv ${t.level}` : t.kind === 'rival' ? 'Dome' : 'Vent'}`;
     const badge1 = sg.level ? `${badge0}<i class="pin-siege l${sg.level}">${plumeIcon}${sg.label === 'DOME SIEGE' ? 'SIEGE' : sg.label}</i>` : badge0;
     const badge2 = tb ? `${badge1}${breachPin(s, tb)}` : badge1;
     const badge3 = rogue ? `${badge2}${predPin}` : badge2;
@@ -2039,10 +2039,10 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const guarded = small && !!Wd.guardOn(s, d.id), artKey = small ? 'map_dome_home' : 'map_dome_rival';
     const name = `[${d.tag}] ${d.name}`;
     const chip = guarded ? `<span class="sea-guard" title="Guarded / Reinforced">${guardIcon}<b>Guarded</b></span>` : !small ? predChip(flagged ? Wd.PREDATOR_TITLE : 'Raider') : '';
-    const badge = `<b>[${esc(d.tag)}]</b>${small ? 'Ally' : 'Raider'}${guarded ? `<i class="pin-guard">${guardIcon}Guarded</i>` : flagged ? predPin : ''}`;
+    const badge = `<i class="npc-tag">NPC</i><b>[${esc(d.tag)}]</b>${small ? 'Ally' : 'Raider'}${guarded ? `<i class="pin-guard">${guardIcon}Guarded</i>` : flagged ? predPin : ''}`;
     return { y: p.y, html: `<button class="sea-obj wdome ${d.role}${accordClass(s, d.tag)} pinned known${guarded ? ' guarded' : ''}${small ? '' : ' rogue'}${flagged ? ' flagged' : ''}${o.selectedTile === key ? ' sel' : ''}${loc(key)}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('city', small ? 'Allied Dome' : flagged ? Wd.PREDATOR_TITLE : 'Raider', name, 0)}${at(p.x, p.y, name)}width:${small ? 104 : 150}px;z-index:${Math.round(p.y)}">
       <span class="sea-ring owned"></span><span class="sea-target" aria-hidden="true"></span>${guarded ? '<span class="wd-shield" aria-hidden="true"></span>' : ''}<img src="${sprite(artKey)}" alt="" draggable="false">${chip}${pin(sprite(artKey), p.x, p.y, badge)}
-      <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span>${accordChip(s, d.tag)}</button>` };
+      <span class="sea-tag"><i class="npc-tag">NPC</i>${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span>${accordChip(s, d.tag)}</button>` };
   });
   // Other commanders' domes in this sector (online): the server publishes them, and moves them when they teleport.
   const sector = (s.sector?.domes ?? []).map((d) => {

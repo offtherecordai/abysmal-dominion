@@ -147,6 +147,12 @@ export interface GameState {
   surgeLogKey?: string;
   /** Server mode: the real Covenant this commander belongs to (the field name is part of the save format). */
   pact?: { id: string; name: string; tag: string } | null;
+  /** Server mode: the real Covenant's shared Doctrine levels, mirrored by the game server (server/src/covdoctrine.ts). */
+  pactDoctrines?: Partial<Record<import('../data/covenant').DoctrineId, { level: number; xp: number }>>;
+  /** Server mode: this commander's action-request rate window (server/src/game.ts). */
+  rate?: { at: number; n: number };
+  /** Server mode: donations made here and not yet added to the Covenant's shared Doctrines (the server drains it). */
+  pactDonated?: { id: string; doctrine: import('../data/covenant').DoctrineId; xp: number }[];
   /** Server mode: the badges the Warlord gave you, the lock switches and tier titles of your real Covenant (copied by the server). */
   covBadges?: BadgeId[]; covOrder?: CovOrder | null;
   /** Your lifetime share of the Covenant team scores, and (server mode) how much of it the server has credited. */

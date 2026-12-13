@@ -94,7 +94,7 @@ export function alertRail(s: GameState, ui: UiState): string {
   // On the Trench Map the storm has its own gauge under the coordinates, clear of the map buttons.
   if (s.tutorial.done && ui.tab === 'base') out.push(stormRailChip(s));
   const inc = s.pvp.incoming;
-  if (inc && inc.arriveAt > s.now) out.push(`<button class="al-chip danger" data-act="tab" data-v="raids" title="Incoming raid: ${esc(inc.attacker)} [${esc(inc.pact)}] · est. power ${fmtNum(armyPower(inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))} vs home fleet ${fmtNum(A.homePower(s))}"><span class="al-ico" aria-hidden="true">⚔</span><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b><small>Raid</small></button>`);
+  if (inc && inc.arriveAt > s.now) out.push(`<button class="al-chip danger" data-act="tab" data-v="raids" title="NPC raid: ${esc(inc.attacker)} [${esc(inc.pact)}] · est. power ${fmtNum(armyPower(inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }))} vs home fleet ${fmtNum(A.homePower(s))}"><span class="al-ico" aria-hidden="true">⚔</span><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b><small>NPC Raid</small></button>`);
   for (const r of s.pvp.realIncoming ?? []) {
     if (r.arriveAt <= s.now) continue;
     out.push(`<button class="al-chip danger" data-act="tab" data-v="raids" title="Player raid: ${esc(r.attackerName)} · ${fmtNum(r.troops)} troops"><span class="al-ico" aria-hidden="true">⚔</span><b data-until="${r.arriveAt}">${fmtTime((r.arriveAt - s.now) / 1000)}</b><small>Raid</small></button>`);
@@ -114,7 +114,7 @@ export function alertBar(s: GameState, ui: UiState): string {
   if (ui.tab === 'base' || ui.tab === 'map') return '';
   const out: string[] = [];
   const inc = s.pvp.incoming;
-  if (inc && inc.arriveAt > s.now) out.push(`<button class="ab-chip danger" data-act="tab" data-v="raids" title="Incoming raid: ${esc(inc.attacker)} [${esc(inc.pact)}]"><span aria-hidden="true">⚔</span><small>Raid</small><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b></button>`);
+  if (inc && inc.arriveAt > s.now) out.push(`<button class="ab-chip danger" data-act="tab" data-v="raids" title="NPC raid: ${esc(inc.attacker)} [${esc(inc.pact)}]"><span aria-hidden="true">⚔</span><small>NPC Raid</small><b data-until="${inc.arriveAt}">${fmtTime((inc.arriveAt - s.now) / 1000)}</b></button>`);
   for (const r of s.pvp.realIncoming ?? []) {
     if (r.arriveAt <= s.now) continue;
     out.push(`<button class="ab-chip danger" data-act="tab" data-v="raids" title="Player raid: ${esc(r.attackerName)}"><span aria-hidden="true">⚔</span><small>Raid</small><b data-until="${r.arriveAt}">${fmtTime((r.arriveAt - s.now) / 1000)}</b></button>`);

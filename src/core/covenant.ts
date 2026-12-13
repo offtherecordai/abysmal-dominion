@@ -234,7 +234,19 @@ export function assistAll(s: GameState, yourPower = 1000): ActionResult & { help
 }
 
 // ---------------- Doctrines ----------------
-export const focusDoctrine = (s: GameState): DoctrineId => DOCTRINES[(today(s) + hash(s.covenant?.id ?? '')) % DOCTRINES.length].id;
+export const focusDoctrine = (s: GameState): DoctrineId => DOCTRINES[(today(s) + hash(membership(s)?.id ?? '')) % DOCTRINES.length].id;
+/** The Doctrines in force: the real Covenant's shared ones (server mode) or the offline Covenant's. */
+export const doctrinesOf = (s: GameState): Partial<Record<DoctrineId, { level: number; xp: number }>> => (s.pact?.id ? (s.pactDoctrines ??= {}) : s.covenant.doctrines);
+/** Doctrine XP onto a Doctrine table; returns how many levels it gained. Shared by the server's Covenant board. */
+export function addXpTo(table: Partial<Record<DoctrineId, { level: number; xp: number }>>, id: DoctrineId, xp: number): number {
+  const d = (table[id] ??= { level: 0, xp: 0 });
+  let ups = 0;
+  if (d.level >= DOCTRINE_MAX) return 0;
+  d.xp += xp;
+  while (d.level < DOCTRINE_MAX && d.xp >= doctrineXpNeed(d.level)) { d.xp -= doctrineXpNeed(d.level); d.level++; ups++; }
+  if (d.level >= DOCTRINE_MAX) d.xp = 0;
+  return ups;
+}
 function addDoctrineXp(s: GameState, id: DoctrineId, xp: number): number {
   const d = (s.covenant.doctrines[id] ??= { level: 0, xp: 0 });
   let ups = 0;
@@ -259,10 +271,10 @@ export function donationCharges(s: GameState): { n: number; nextAt: number } {
 }
 export function donationsLeft(s: GameState) { return donationCharges(s).n; }
 export function donate(s: GameState, doctrine: string, packet: string): ActionResult {
-  if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant first' };
+  if (!isMember(s)) return { ok: false, reason: 'Join a Covenant first' };
   const d = DOCTRINE_BY_ID[doctrine as DoctrineId], p = DONATIONS.find((x) => x.id === packet);
   if (!d || !p) return { ok: false, reason: 'Unknown donation' };
-  if ((s.covenant.doctrines[d.id]?.level ?? 0) >= DOCTRINE_MAX) return { ok: false, reason: 'Doctrine is maxed' };
+  if ((doctrinesOf(s)[d.id]?.level ?? 0) >= DOCTRINE_MAX) return { ok: false, reason: 'Doctrine is maxed' };
   if (donationsLeft(s) <= 0) return { ok: false, reason: `No donation charges: one returns every ${DONATION_CHARGE_MS / 60_000} minutes` };
   const bill = { [p.res]: p.amount };
   if (!canAfford(s, bill)) return { ok: false, reason: 'Not enough resources' };
@@ -277,12 +289,17 @@ export function donate(s: GameState, doctrine: string, packet: string): ActionRe
   if (s.territory?.covId) { s.territory.reserves.orichalcum += 40; s.territory.reserves.isotope += 10; }
   const focus = focusDoctrine(s) === d.id ? 2 : 1;
   c.honor += p.honor * focus; teamCredit(s, 'honor', p.honor * focus);
-  addDoctrineXp(s, d.id, p.xp * focus);
+  if (s.pact?.id) {
+    // A real Covenant: the XP goes to the shared Doctrines on the server (drained from this outbox after the
+    // request); the mirror moves now so the bar fills at once, and the server's board replaces it after.
+    (s.pactDonated ??= []).push({ id: uid('dn'), doctrine: d.id, xp: p.xp * focus });
+    if (addXpTo(doctrinesOf(s), d.id, p.xp * focus)) log(s, `Covenant Doctrine upgraded: ${d.name} Lv ${doctrinesOf(s)[d.id]!.level}.`);
+  } else addDoctrineXp(s, d.id, p.xp * focus);
   return { ok: true };
 }
 /** Fellow members donate too: each online-ish member adds Doctrine XP to today's focus doctrine every hour. */
 export function tickCovenant(s: GameState) {
-  const c = s.covenant; if (!c?.id) return;
+  const c = s.covenant; if (!c?.id || s.pact?.id) return; // a real Covenant's Doctrines grow from real donations only
   if (!c.lastTick) c.lastTick = s.now;
   const hours = Math.floor((s.now - c.lastTick) / HOUR);
   if (hours <= 0) return;

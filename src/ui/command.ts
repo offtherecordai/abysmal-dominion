@@ -170,7 +170,7 @@ export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
       <button class="btn nd-blocked" disabled>Occupied by Covenant ally</button>
       <div class="nd-note">Frees up in <b data-until="${occ.until}">${fmtTime((occ.until - s.now) / 1000)}</b></div></div>`;
   } else if (occ) {
-    action = `<div class="nd-run s-rival"><div class="row"><span class="nd-owner"><i class="nd-dot"></i>${tag(occ.tag)}${esc(occ.name)} · Rival occupant</span><span>⚔ ${fmtNum(occ.power)}</span></div>
+    action = `<div class="nd-run s-rival"><div class="row"><span class="nd-owner"><i class="nd-dot"></i><i class="npc-tag">NPC</i>${tag(occ.tag)}${esc(occ.name)} · Rival occupant</span><span>⚔ ${fmtNum(occ.power)}</span></div>
       <small>${liveCargo(occ.from, occ.rate / 1000, Math.min(n.amount, Math.floor(squadCargo(occ.squad))), s.now)}</small>
       <div class="nd-note">Win the fight on arrival to take the pocket.</div></div>
       ${n.amount > 0 ? marchComposer(s, ui, { act: 'gather', target: n.id, travel: nodeTravel(s, n), label: 'Contest / Attack', node: n, enemyPower: occ.power }) : ''}`;

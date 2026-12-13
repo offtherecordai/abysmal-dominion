@@ -29,6 +29,7 @@ import { recordPurchase, recordVisit } from './metrics';
 import { noteActiveDay } from '../../src/core/metrics';
 import { HELP_CMDS, postHelp } from './covhelp';
 import { postRally, settleRallies } from './covrally';
+import { syncDoctrines } from './covdoctrine';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
@@ -42,6 +43,8 @@ const LIVEOPS = validate(liveopsJson);
 setLiveOpsGlobals(LIVEOPS);
 
 /** Errors the client can show. Codes follow gRPC status numbers, which Nakama maps to HTTP statuses. */
+/** Per-commander action rate limit (handleAct) and the Crystal gain in one request that gets logged. */
+export const RATE_WINDOW_MS = 10_000, RATE_MAX = 60, ANOMALY_CRYSTALS = 20_000;
 export class GameError extends Error {
   constructor(message: string, readonly code: number = 3) { super(message); }
 }
@@ -218,7 +221,9 @@ export function handleLoad(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: ()
   // The first visit of a day counts toward the sign-up day's retention (aggregate only).
   const { state, out } = transact(nk, ctx, now, (s) => noteActiveDay(s), logger);
   if (out != null) recordVisit(nk, state.createdAt, out, logger);
-  return { state, serverNow: state.now };
+  // A real Covenant's shared Doctrines, mirrored onto the save (and any donations still pending, added).
+  const synced = syncDoctrines(nk, ctx, now, state, logger);
+  return { state: synced, serverNow: synced.now };
 }
 
 export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse {
@@ -235,9 +240,18 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
   }
   let newSkins: string[] = [];
   const { state, out } = transact(nk, ctx, now, (s) => {
-    const had = new Set(s.skins.owned);
+    // Rate limit: at most RATE_MAX action requests per commander in any RATE_WINDOW_MS (the client batches, so
+    // a real player stays far below it). A flood is refused, and logged as an anomaly.
+    const t = now(), rl = (s.rate ??= { at: t, n: 0 });
+    if (t - rl.at >= RATE_WINDOW_MS || t < rl.at) { rl.at = t; rl.n = 0; }
+    if (++rl.n > RATE_MAX) { logger?.warn('anomaly: rate limit user=%s requests=%d window_ms=%d', ctx.userId ?? '?', rl.n, t - rl.at); throw new GameError('Too many actions at once: wait a few seconds'); }
+    const had = new Set(s.skins.owned), crystals = s.crystals;
     const r = req.cmds!.map((c) => (c && ONLINE_BLOCKED.has(c.t) ? { ok: false, reason: 'Not available online' } : runCommand(s, c)));
     newSkins = s.skins.owned.filter((id) => !had.has(id));
+    // Anomaly log: a request that was mostly refused (tampered or scripted commands), or a Crystal jump from play.
+    const refused = r.filter((x) => !x.ok).length;
+    if (refused >= 10) logger?.warn('anomaly: %d of %d commands refused user=%s first=%s', refused, r.length, ctx.userId ?? '?', String(r.find((x) => !x.ok)?.reason ?? ''));
+    if (s.crystals - crystals > ANOMALY_CRYSTALS) logger?.warn('anomaly: +%d Crystals in one request user=%s cmds=%s', s.crystals - crystals, ctx.userId ?? '?', req.cmds!.map((c) => c?.t).join(','));
     return r;
   }, logger, want);
   // Covenant rallies: a rally led (march on a Kraken) goes on the board; one called off comes down.
@@ -254,7 +268,9 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     const g = groupOf(nk, ctx.userId), who = state.commander || ctx.username;
     if (g) notifyCovenant(nk, g, ctx.userId, LIVE.RALLY, 'rally', { text: `${who} launched a Covenant rally: 5 minutes to join` }, { cat: 'rally', title: 'Covenant rally launched', body: `${who} is mustering a rally. Join within 5 minutes.` }, logger);
   }
-  return { state, serverNow: state.now, results: out };
+  // Donations to a real Covenant's Doctrines: added to the shared table, which is mirrored back onto the save.
+  const synced = syncDoctrines(nk, ctx, now, state, logger);
+  return { state: synced, serverNow: synced.now, results: out };
 }
 
 /** Store product id the platform must sell for a plan: SKUs map 1:1, dynamic offers map to a price tier. */

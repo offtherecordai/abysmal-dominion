@@ -58,6 +58,7 @@ export function researchBonus(state: GameState, kind: EffectKind, res?: Resource
 }
 /** % from a Covenant Doctrine (0 outside a Covenant). */
 export function covenantBonus(state: GameState, id: DoctrineId): number {
+  if (state.pact?.id) return (state.pactDoctrines?.[id]?.level ?? 0) * DOCTRINE_BY_ID[id].pctPerLevel;
   if (!state.covenant?.id) return 0;
   return (state.covenant.doctrines[id]?.level ?? 0) * DOCTRINE_BY_ID[id].pctPerLevel;
 }

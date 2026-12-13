@@ -91,11 +91,11 @@ Principle (decision, 13 Dec): **online, no simulated person may act as a teammat
 | Real settlements on the map | 🟢 | |
 | Real Covenant memberships | 🟢 | |
 | Real construction & research assistance | ✅ | server help board: timers auto-posted, Help All shaves real timers, Honor, live notify. Two-account test `tests/covhelp.test.ts` |
-| Real cooperative rallies + preparation countdown | ❌ | next: rally board per Covenant (`covrally` storage), join from any member, launch at countdown end, server resolves |
+| Real cooperative rallies + preparation countdown | ✅ | `server/src/covrally.ts` + `src/core/covrally.ts`: rally board per Covenant, 5-min muster, members join with their own fleets (`ad_rally_join`), battle fought once at launch with every contingent (seeded by rally id), identical outcome written into every save, live notify. No simulated joiners online. Tests `tests/covrally.test.ts` (3 accounts) |
 | Reinforcements | 🟡 | Surge reinforcements real; dome garrison reinforcement missing |
-| Coordinated fleet attacks | ❌ | depends on rallies |
+| Coordinated fleet attacks | 🟡 | Kraken rallies real; rallies on rival domes / Citadel still offline-only |
 | Shared territory ownership & construction | 🔵 | move beacons/pylons into group storage |
-| Covenant resource contributions & research | 🔵 | move Doctrine XP into group storage |
+| Covenant resource contributions & research | ✅ | `server/src/covdoctrine.ts`: donations queue XP in the save outbox, server adds it once to the Covenant's shared table and mirrors it onto every member's save (`pactDoctrines`, read by `covenantBonus`). Tests `tests/covdoctrine.test.ts` |
 | Permissions & leadership roles | 🟡 | Warlord + tier titles + locks real; per-action permissions partial |
 | Diplomacy (Accords) | 🔵 | per-save |
 | Announcements | 🟡 | chat cheers (packs, skins, top-3 ranks) real; pinned announcement missing |
@@ -105,8 +105,8 @@ Principle (decision, 13 Dec): **online, no simulated person may act as a teammat
 | Cross-Trench matchmaking | ❌ | |
 | Connection recovery & state sync | 🟢 | "Reconnecting" strip, retrying sync engine, server-authoritative state |
 | Server-authoritative combat & rewards | 🟢 | commands re-run on the server; RNG seeded in save |
-| Anti-cheat / validation of every command | 🟡 | add per-user rate limits + anomaly logging |
-| NPCs clearly identified | 🟡 | offline chat labelled NPC (this session); Crucible/raid NPC labels next |
+| Anti-cheat / validation of every command | 🟢 | per-commander rate limit (60 requests / 10 s, `RATE_MAX`), anomaly log lines for floods, mass-refused requests and Crystal jumps. Test `tests/ratelimit.test.ts` |
+| NPCs clearly identified | ✅ | NPC tags on: offline chat, Crucible simulated rivals, offline leaderboards (+ note), simulated rival domes, warden ally/raider domes, field crews, simulated incoming raids, offline rally list |
 
 ## Phase 2 — Living Dominion ❌
 Crew roles (engineers, scientists, divers, medics, security, sub crews), assignments, housing, oxygen, food, power,

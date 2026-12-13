@@ -481,7 +481,7 @@ export function rankingsTab(s: GameState, ui: UiState): string {
   const you = { power: A.totalPower(s), magmacore: E.magmaCoreLevel(s), crucible: s.crucible.rating };
   const fmtV = (v: number) => (ui.board === 'magmacore' ? `Lv ${v}` : fmtNum(v));
   const pills = `<div class="rk-pills">${(['power', 'magmacore', 'crucible'] as Board[]).map((b) => `<button data-act="board" data-v="${b}" class="${ui.board === b ? 'on' : ''}">${b === 'power' ? 'Global Power' : b === 'magmacore' ? 'Magma Core' : 'Crucible'}</button>`).join('')}</div>`;
-  const row = (r: { rank: number; name: string; tag?: string; value: number; you?: boolean }) => `<div class="rk-row${r.you ? ' you' : ''}${r.rank <= 3 ? ` top${r.rank}` : ''}"><b class="rk-n">${r.rank}</b><span class="rk-name">${esc(r.name)}${r.tag ? ` <em>[${esc(r.tag)}]</em>` : ''}</span><span class="rk-v">${fmtV(r.value)}</span></div>`;
+  const row = (r: { rank: number; name: string; tag?: string; value: number; you?: boolean; npc?: boolean }) => `<div class="rk-row${r.you ? ' you' : ''}${r.rank <= 3 ? ` top${r.rank}` : ''}"><b class="rk-n">${r.rank}</b><span class="rk-name">${r.npc ? '<i class="npc-tag">NPC</i>' : ''}${esc(r.name)}${r.tag ? ` <em>[${esc(r.tag)}]</em>` : ''}</span><span class="rk-v">${fmtV(r.value)}</span></div>`;
   const live = ui.net?.boards[ui.board];
   if (live) {
     const rows = live.rows.slice(0, 12).map((r) => row({ rank: r.rank, name: r.name, value: r.value, you: r.you })).join('') || '<p class="meta">—</p>';
@@ -489,7 +489,8 @@ export function rankingsTab(s: GameState, ui: UiState): string {
   }
   const lb = leaderboard(s, ui.board, you);
   const yr = lb.rows[lb.yourRank - 1];
-  return `${pills}<div class="rk-list">${lb.rows.slice(0, 12).map((r) => row({ rank: r.rank, name: r.name, tag: r.covenant, value: r.value, you: (r as { you?: boolean }).you })).join('')}</div>${yr ? `<div class="rk-you">${row({ rank: lb.yourRank, name: yr.name, tag: yr.covenant, value: yr.value, you: true })}</div>` : ''}`;
+  // Offline: the ladder is your save against simulated commanders, every one of them labelled NPC.
+  return `${pills}<p class="meta rk-note">Offline ladder: other commanders here are NPCs. Sign in to see the real Trench.</p><div class="rk-list">${lb.rows.slice(0, 12).map((r) => { const you = (r as { you?: boolean }).you; return row({ rank: r.rank, name: r.name, tag: r.covenant, value: r.value, you, npc: !you }); }).join('')}</div>${yr ? `<div class="rk-you">${row({ rank: lb.yourRank, name: yr.name, tag: yr.covenant, value: yr.value, you: true })}</div>` : ''}`;
 }
 
 /** Crucible: tier, rating, challenges left and the way in, then the last battle report as one row. */

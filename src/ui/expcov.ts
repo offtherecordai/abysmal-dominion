@@ -88,12 +88,12 @@ function assistTab(s: GameState): string {
 function doctrineTab(s: GameState, ui: CovUi): string {
   const focus = C.focusDoctrine(s), sel = DOCTRINE_BY_ID[ui.covDoctrine] ?? DOCTRINES[0];
   const cards = DOCTRINES.map((d) => {
-    const st = s.covenant.doctrines[d.id] ?? { level: 0, xp: 0 }, need = doctrineXpNeed(st.level), max = st.level >= DOCTRINE_MAX;
+    const st = C.doctrinesOf(s)[d.id] ?? { level: 0, xp: 0 }, need = doctrineXpNeed(st.level), max = st.level >= DOCTRINE_MAX;
     return `<button class="cv-doc${d.id === sel.id ? ' on' : ''}${d.id === focus ? ' focus' : ''}" data-act="covdoc" data-v="${d.id}">
       ${docIcon(d)}<b>${esc(d.name)}</b><small>+${(st.level * d.pctPerLevel).toFixed(1).replace(/\.0$/, '')}% ${esc(d.effect)}</small>
       <span class="cv-dlv">Lv ${st.level}/${DOCTRINE_MAX}</span><span class="cv-dbar"><i style="width:${max ? 100 : ((st.xp / need) * 100).toFixed(0)}%"></i></span>${d.id === focus ? '<em class="cv-focus">×2 today</em>' : ''}</button>`;
   }).join('');
-  const st = s.covenant.doctrines[sel.id] ?? { level: 0, xp: 0 }, max = st.level >= DOCTRINE_MAX;
+  const st = C.doctrinesOf(s)[sel.id] ?? { level: 0, xp: 0 }, max = st.level >= DOCTRINE_MAX;
   const left = C.donationsLeft(s), mult = sel.id === focus ? 2 : 1;
   const packs = DONATIONS.map((p) => `<button class="btn cv-don" data-act="donate" data-v="${sel.id}" data-p="${p.id}" ${!max && left > 0 && s.resources[p.res] >= p.amount ? '' : 'disabled'}><span>${fmtNum(p.amount)} ${esc(RESOURCES[p.res].short)}</span><small>+${p.xp * mult} XP · +${p.honor * mult} Honor</small></button>`).join('');
   return `<div class="cv-docs"><div class="cv-dgrid">${cards}</div>

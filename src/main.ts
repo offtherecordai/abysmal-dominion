@@ -2614,6 +2614,7 @@ if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.
   if (h.code === LIVE.RALLY) { toast(`📯 ${String(h.content.text ?? 'A Covenant rally is mustering')}`); void loadChat(); void loadRallies(); if (h.content.kind === 'rallydone') sync.poke(); return; }
   // Covenant Help: a member asked (refresh the board), or someone helped you (your timer moved: sync).
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'help') { void loadHelp(); return; }
+  if (h.code === LIVE.COV_EVENT && h.content.kind === 'doctrine') { toast(`📜 ${String(h.content.text ?? 'A Covenant Doctrine was upgraded')}`); sync.poke(); return; }
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'helped') { toast(`🤝 ${String(h.content.text ?? 'A Covenant member helped you')}`); sync.poke(); return; }
   sync.poke();
 }, (open) => setLink(open));
