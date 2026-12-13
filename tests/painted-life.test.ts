@@ -122,15 +122,16 @@ describe('painted Dominion crew walks', () => {
     expect(walkPose('engineer', { phase: 0.3, k: 1, flip: false, away: true, walking: true, t: 0 })).toMatchObject({ frame: 7, mirror: true });
   });
 
-  it('plants the feet: a step bounce and sway while walking, none standing', () => {
+  it('plants the feet: a 1.8 px step-bob and a ±0.03 rad stride lean while walking, none standing (frame 0, level)', () => {
     const stand = walkPose('medic', { phase: 0.4, k: 0, flip: false, away: false, walking: false, t: 3 });
-    expect(stand).toMatchObject({ frame: 0, bob: 0, lean: 0 });
+    expect(stand).toMatchObject({ frame: 0, bob: 0, lean: 0, sx: 1, sy: 1 });
+    expect(walkPose('medic', { phase: 0.4, k: 0, flip: false, away: true, walking: false, t: 3 }).frame).toBe(0);
     const plant = walkPose('medic', { phase: 0, k: 1, flip: false, away: false, walking: true, t: 0 });
     const mid = walkPose('medic', { phase: 0.25, k: 1, flip: false, away: false, walking: true, t: 0 });
     expect(plant.bob).toBeCloseTo(0, 5);
-    expect(mid.bob).toBeGreaterThan(2); expect(mid.bob).toBeLessThan(3);
+    expect(mid.bob).toBeCloseTo(1.8, 5);
     expect(plant.sy).toBeLessThan(1); expect(mid.sy).toBeGreaterThan(1);
-    for (let ph = 0; ph < 1; ph += 0.05) expect(Math.abs(walkPose('medic', { phase: ph, k: 1, flip: false, away: false, walking: true, t: 0 }).lean)).toBeLessThanOrEqual(5.5);
+    for (let ph = 0; ph < 1; ph += 0.05) expect(Math.abs(walkPose('medic', { phase: ph, k: 1, flip: false, away: false, walking: true, t: 0 }).lean)).toBeLessThanOrEqual(0.03 * 180 / Math.PI + 1e-9);
   });
 });
 

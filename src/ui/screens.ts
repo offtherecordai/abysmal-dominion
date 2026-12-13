@@ -321,7 +321,7 @@ function cvcView(s: GameState): { body: string; footer: string } {
     <div class="wr-sect"><b>${battle ? 'BATTLE DAY' : 'PREP DAYS'}</b><small>${battle ? 'Raids, rallies and strongholds score big; prep actions count half.' : 'Every upgrade, research, sub, Dredging run and Sea Monster scores.'}</small></div>
     ${ruleChips(battle ? Wr.BATTLE_RULES : Wr.PREP_RULES)}${battle ? ruleChips(Wr.PREP_RULES, true) : ''}
     <div class="crows">${rows}</div>${last}${flags}`;
-  const go = battle ? '<button class="btn glow" data-act="tab" data-v="map">TO THE TRENCH →</button>' : '<button class="btn glow" data-act="tab" data-v="base">GO →</button>';
+  const go = battle ? '<button class="btn glow" data-act="evgo" data-v="trench">TO THE TRENCH →</button>' : '<button class="btn glow" data-act="evgo" data-v="mobilize">GO →</button>';
   return { body, footer: ready ? `<button class="btn glow claim-all" data-act="cvcclaimall">CLAIM ALL · ${ready}</button>` : go };
 }
 function svsView(s: GameState): { body: string; footer: string } {
@@ -342,7 +342,7 @@ function svsView(s: GameState): { body: string; footer: string } {
     ${ruleChips(Wr.PREP_RULES)}
     <div class="wr-sect"><b>TODAY · YOU</b><small>${fmtNum(today)} points today</small></div><div class="crows">${dayRows}</div>
     <div class="wr-sect"><b>TRENCH #${my}</b><small>Server milestones: every commander shares them</small></div><div class="crows">${srvRows}</div>${battleBox}${last}`;
-  return { body, footer: ready ? `<button class="btn glow claim-all" data-act="svsclaimall">CLAIM ALL · ${ready}</button>` : '' };
+  return { body, footer: ready ? `<button class="btn glow claim-all" data-act="svsclaimall">CLAIM ALL · ${ready}</button>` : n.phase === 'battle' ? '<button class="btn glow" data-act="gocitadel">TO THE CITADEL →</button>' : '<button class="btn glow" data-act="evgo" data-v="mobilize">GO →</button>' };
 }
 
 /** An always-live points event: the round's countdown, points, milestones and where to earn more. */

@@ -2021,6 +2021,20 @@ async function handleClick(ev: MouseEvent) {
       const got = Lv.LIVE_EVENTS.filter((e) => !id || e.id === id).flatMap((e) => e.tiers.filter((t, i) => Lv.livePoints(state, e.id) >= t.points && !(Lv.live(state).got[e.id] ?? []).includes(i)).flatMap((t) => t.reward));
       const r = await exec('liveclaimall', v); if (r.ok) celebrate({ tag: 'MILESTONES', title: id ? Lv.LIVE_BY_ID[id].name : 'Live Events', grants: got }); else result(r); break;
     }
+    // Events → GO: leave the Events tab for the screen where the points are earned, with the right drawer already open.
+    case 'evgo': {
+      ui.modal = null; ui.sheet = false; ui.eng = null; ui.fleet = null; ui.selectedTile = null; forgetPaneScroll();
+      if (v === 'mobilize') { ui.tab = 'base'; ui.mapPanel = null; ui.queuesOpen = true; break; }
+      if (v === 'hunt' || v === 'dredge') {
+        ui.queuesOpen = false; ui.tab = 'map'; ui.mapPanel = 'search';
+        const q = ui.search ?? newSearch();
+        ui.search = tidyQuery(state, { ...q, tab: v === 'hunt' ? 'beast' : 'pocket', n: 0, note: '' });
+        break;
+      }
+      if (v === 'covenant') { ui.tab = 'covenant'; ui.covTop = 'mine'; ui.covTab = 'territory'; break; }
+      if (v === 'trench') { ui.tab = 'map'; ui.mapPanel = null; break; }
+      break;
+    }
     case 'livego': if (v === 'trial') { ui.modal = null; pressAct('tab', 'sublevel'); xpUi().mode = 'trial'; forgetPaneScroll(); void loadTrialBoard(); } break;
     case 'intelchest': { const i = Number(v), c = I.INTEL_DAILY[i]; const r = await exec('intelchest', i); if (r.ok && c) celebrate({ tag: `${c.at} MISSIONS`, title: 'Sonar Intel Chest', grants: c.grants, chest: 'chest_75_open' }); else result(r); break; }
     case 'welcomeclaim': { const m = ui.modal; if (m?.kind === 'welcomeback') celebrate({ tag: 'OFFLINE', title: 'Welcome Back!', grants: [{ type: 'resources', bag: m.w.gains as Partial<Record<ResourceId, number>> }], note: 'Produced while you were away' }); else ui.modal = null; break; }

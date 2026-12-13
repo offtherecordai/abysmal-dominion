@@ -26,7 +26,7 @@ export interface LiveEventDef {
 export const LIVE_CYCLE_DAYS = 3;
 export const LIVE_EVENTS: LiveEventDef[] = [
   { id: 'mobilize', name: 'Trench Mobilization', short: 'Mobilize', blurb: 'Build, research and train to mobilize the trench.',
-    scoring: '20 per upgrade · 25 per research · 1 per 5 subs trained', go: { act: 'queues', v: '', label: 'Queues' },
+    scoring: '20 per upgrade · 25 per research · 1 per 5 subs trained', go: { act: 'evgo', v: 'mobilize', label: 'Queues' },
     tiers: [
       { points: 60, reward: [{ type: 'acceleratorMinutes', amount: 30 }] },
       { points: 180, reward: [{ type: 'batteryCells', amount: 3 }, { type: 'resources', bag: { obsidian: 4000, ventgas: 3000 } }] },
@@ -36,7 +36,7 @@ export const LIVE_EVENTS: LiveEventDef[] = [
       { points: 2500, reward: [{ type: 'goldKeys', amount: 1 }, { type: 'crystals', amount: 200 }] },
     ] },
   { id: 'hunt', name: 'Abyssal Hunt', short: 'Hunt', blurb: 'Hunt Sea Monsters and lead Kraken rallies on the Trench Map.',
-    scoring: '10 per Sea Monster · 40 per Kraken rally', go: { act: 'tab', v: 'map', label: 'Trench Map' },
+    scoring: '10 per Sea Monster · 40 per Kraken rally', go: { act: 'evgo', v: 'hunt', label: 'Sea Monsters' },
     tiers: [
       { points: 30, reward: [{ type: 'batteryCells', amount: 2 }] },
       { points: 100, reward: [{ type: 'combatManuals', amount: 10 }, { type: 'acceleratorMinutes', amount: 30 }] },
@@ -46,7 +46,7 @@ export const LIVE_EVENTS: LiveEventDef[] = [
       { points: 1500, reward: [{ type: 'goldKeys', amount: 1 }, { type: 'crystals', amount: 200 }] },
     ] },
   { id: 'dredge', name: 'Deep Dredge Rush', short: 'Dredge', blurb: 'Dredge Strata Pockets on the Trench Map: every pocket and every haul scores.',
-    scoring: '20 per Strata Pocket reached · 1 per 1,000 dredged', go: { act: 'mappanel', v: 'gather', label: 'Strata Pockets' },
+    scoring: '20 per Strata Pocket reached · 1 per 1,000 dredged', go: { act: 'evgo', v: 'dredge', label: 'Strata Pockets' },
     tiers: [
       { points: 40, reward: [{ type: 'resources', bag: { rations: 3000, ventgas: 3000 } }] },
       { points: 120, reward: [{ type: 'batteryCells', amount: 3 }, { type: 'acceleratorMinutes', amount: 30 }] },
