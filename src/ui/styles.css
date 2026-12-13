@@ -6047,3 +6047,5 @@ img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none;
 @keyframes celPop { from { transform: scale(.6); opacity: 0; } }
 .cel .ricons img, .cel .rw-ico img { filter: drop-shadow(0 0 8px #67e8f9aa); }
 @media (prefers-reduced-motion: reduce) { .ap-cell.ready, .pw-flare.on, .cel-congrats { animation: none; } .pw-flare.on { opacity: 1; transform: none; } }
+/* Trench Outposts are landmarks: lit like the Citadel, never lost in the dark. */
+.sea-obj.outpost { opacity: 1; visibility: visible; pointer-events: auto; }

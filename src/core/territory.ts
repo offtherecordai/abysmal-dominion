@@ -298,7 +298,7 @@ export const behemothBound = (s: GameState) => s.marches.find((m) => m.target.ty
 export function rallyBehemoth(s: GameState, squad: Squad, heroIds: string[]): ActionResult {
   const t = terr(s), lure = huntSite(s), h = huntLive(s);
   if (!t || !lure) return fail('Your Covenant has no Leviathan Lure');
-  if (!h) return fail('No Abyssal Hunt is running');
+  if (!h) return fail('No Kraken Hunt is running');
   if (behemothBound(s)) return fail('One of your rallies is already on its way to the Behemoth');
   const chk = checkFleet(s, squad, heroIds, 'rally');
   if (!chk.ok) return chk;

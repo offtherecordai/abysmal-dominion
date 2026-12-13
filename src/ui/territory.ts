@@ -199,16 +199,16 @@ function huntMiles(h: { hp: number; maxHp: number; strikes: number; paid?: { cov
 }
 function huntPanel(s: GameState, ui: ComposerUi, onMap: boolean): string {
   const t = Ac.terr(s)!, h = t.lure.hunt, lure = Ac.huntSite(s);
-  if (!h || !lure) return '<div class="card"><p class="meta">No Abyssal Hunt is running.</p></div>';
+  if (!h || !lure) return '<div class="card"><p class="meta">No Kraken Hunt is running.</p></div>';
   const pct = Math.round((h.hp / h.maxHp) * 100), live = !h.over && s.now < h.endAt;
   const bound = Te.behemothBound(s);
   const travel = 20 + Math.hypot(Ac.homeCoord(s).X - lure.X, Ac.homeCoord(s).Y - lure.Y) * 0.5;
   const body = !live ? `<p class="meta">The Hunt is over: the ${BEHEMOTH_NAME} ${h.hp <= 0 ? 'was felled' : 'escaped'}.</p>`
     : bound ? `<p class="meta">Your rally is ${s.now < bound.departAt ? `mustering: launch in <b data-until="${bound.departAt}">${fmtTime((bound.departAt - s.now) / 1000)}</b>` : s.now < bound.arriveAt ? `on its way: strikes in <b data-until="${bound.arriveAt}">${fmtTime((bound.arriveAt - s.now) / 1000)}</b>` : 'heading home'}.</p>`
     : marchComposer(s, ui, { act: 'behemoth', target: lure.id, travel, label: 'Launch Kraken Rally (5:00 muster)' });
-  const inner = `<div class="tr-hunt"><div class="tr-meter"><span class="grow"><b>${BEHEMOTH_NAME}</b><small>${live ? `Abyssal Hunt ends in <b data-until="${h.endAt}">${fmtTime((h.endAt - s.now) / 1000)}</b>` : 'Hunt over'} · ${h.strikes} strike${h.strikes === 1 ? '' : 's'} by you</small></span><b class="tr-pct">${pct}%</b></div>
+  const inner = `<div class="tr-hunt"><div class="tr-meter"><span class="grow"><b>${BEHEMOTH_NAME}</b><small>${live ? `Kraken Hunt ends in <b data-until="${h.endAt}">${fmtTime((h.endAt - s.now) / 1000)}</b>` : 'Hunt over'} · ${h.strikes} strike${h.strikes === 1 ? '' : 's'} by you</small></span><b class="tr-pct">${pct}%</b></div>
     <div class="tr-bar hunt"><i style="width:${pct}%"></i></div>
-    ${huntMiles(h)}<p class="meta">Each rally musters 5 minutes with the members, then strikes. Every milestone below pays the moment the 30 minutes end.</p>${body}</div>`;
+    ${huntMiles(h)}<p class="meta">Each rally musters 5 minutes with the members, then strikes. Every milestone pays out the moment the 30 minutes end.</p>${body}</div>`;
   return onMap ? `<div class="card ts-card k-hunt">${inner}</div>` : inner;
 }
 export function territoryTab(s: GameState, ui: ComposerUi): string {
@@ -234,7 +234,10 @@ export function territoryTab(s: GameState, ui: ComposerUi): string {
   const by = (k: StructureKind) => t.structures.filter((x) => x.kind === k);
   const structCard = `<div class="card tr-structs"><h3>Structures</h3>${row('bastion', by('bastion'), 1)}${row('pylon', by('pylon'), PYLON_MAX)}${row('lure', by('lure'), 1)}
     <p class="meta">Pylons must stand within reach of the Bastion or another Pylon; the Lure inside the grid. Officers pick the spot on the Trench Map.</p></div>`;
-  const lureCard = Ac.lureOf(s) ? `<div class="card"><h3>Leviathan Lure</h3>${lurePanel(s, ui)}</div>` : '';
+  // Kraken Hunt: a Covenant without a Lure still gets the 48-hour hunt (it surfaces at the Bastion).
+  const hk = Ac.terr(s)?.lure.hunt;
+  const lureCard = Ac.lureOf(s) ? `<div class="card"><h3>Leviathan Lure</h3>${lurePanel(s, ui)}</div>`
+    : hk && (!hk.over || s.now < hk.endAt + 3_600_000) ? `<div class="card k-hunt"><h3>Kraken Hunt</h3>${huntPanel(s, ui, false)}</div>` : '';
   return `<div class="tr-wrap">${statusCard}${lureCard}${resCard}${structCard}${pinsCard(s)}</div>`;
 }
 /** Tactical Pins and the comms feed: every pin as a dispatch, with its coordinates as a button that pans the map. */
