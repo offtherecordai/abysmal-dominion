@@ -132,7 +132,7 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 | Wreck Recovery | ✅ | `core/minigames/wreck.ts`: salvage sub + claw on a Verlet pendulum cable, drop/grab/haul, crates/equipment/artifacts/relics, fragile amphorae (side or hard strikes shatter), urchins fray the cable (3 = snapped), currents, chain bonus, clear bonus; 15 sites, pass mark 35%→70%; `mg_wreck` board |
 | Forgotten Civilizations | ❌ | puzzle rooms; needs ruin art brief |
 | Reactor Technician | ✅ | `core/minigames/reactor.ts`: rotate-the-conduit power puzzles from seeded spanning trees, cracked (repair) and shielded (fixed) conduits, 30 grids 4×4→7×7, par-based stars, 6 rewarded runs/day; server replays the move list. Every grid verified solvable at par by a backtracking solver |
-| Abyssal Discovery | ❌ | creature catalogue; needs creature art brief |
+| Abyssal Discovery | ✅ | `core/minigames/discovery.ts`: flashlight-camera photography in 4 zones (unlock by species count), 13 species using existing painted creatures, rarity + conditions (night 00–06 UTC, Pressure Storm; computed server-side), photo quality (centre/fill/stillness → stars), Observation Catalogue with silhouettes, +0.5% production per species (permanent, `catalogueBonus` in economy), milestone chests at 3/6/9/13. More species need new creature art (brief below) |
 | Sound | 🟡 | synthesised cues (`playMg` in platform/sfx.ts): pickups, hits, torpedoes, weak hits, warnings, slams, roars, win/lose, countdown |
 
 ## Phase 5 — Competitive events ❌
@@ -201,6 +201,8 @@ Needs licensed/original music & SFX; separate music/ambience/effects volumes.
 - No per-user server rate limiting.
 
 ## Required artwork (briefs to hand to the art team)
+- **Abyssal Discovery species (for catalogue growth beyond 13):** transparent PNG/WebP, 560 px wide, side view facing right, same painted style as `beast_angler` — e.g. glass squid, bioluminescent jelly bloom, gulper eel, vent tube-worm colony, ghost shark, sea-angel swarm. Each with a one-line lore note.
+- **Forgotten Civilizations:** ruin chamber backgrounds (portrait 1080×1920): flooded antechamber, glyph hall, sealed vault; plus glyph tiles (8 symbols, 256 px) and an ancient mechanism prop.
 - Building interiors (one per key building), 1600×1000, same painted style and lighting as `sprites/dome_interior.jpg`.
 - Mini-game kits (Navigator sub sprite sheet 8 directions, cave wall pieces, hazards; Leviathan body parts with
   weak-point overlays), transparent PNG, painted, top-down 3/4 like the Trench Map.

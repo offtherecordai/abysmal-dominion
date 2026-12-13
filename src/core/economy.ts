@@ -56,6 +56,8 @@ export function researchBonus(state: GameState, kind: EffectKind, res?: Resource
   }
   return pct;
 }
+/** % from the Observation Catalogue: +0.5% production per species photographed (core/minigames/discovery.ts). */
+export const catalogueBonus = (state: GameState) => (state.mini?.disc ? Object.values(state.mini.disc.best).filter((v) => v > 0).length * 0.5 : 0);
 /** % from a Covenant Doctrine (0 outside a Covenant). */
 export function covenantBonus(state: GameState, id: DoctrineId): number {
   if (state.pact?.id) return (state.pactDoctrines?.[id]?.level ?? 0) * DOCTRINE_BY_ID[id].pctPerLevel;
@@ -206,7 +208,7 @@ export const integrityMult = (integrity: number) => (integrity >= 70 ? 1 : 0.35 
 // ---------------- Production ----------------
 /** The multipliers every producer shares (research, Prestige, the Reign, systems, badges, Mess Hall, dome integrity). */
 function producerMults(state: GameState) {
-  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state) + badgePct(state, 'yield') + buildingBonus(state, 'messhall')) / 100) * integrityMult(Math.min(100, state.thermal.integrity + buildingBonus(state, 'sickbay')));
+  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state) + badgePct(state, 'yield') + buildingBonus(state, 'messhall') + catalogueBonus(state)) / 100) * integrityMult(Math.min(100, state.thermal.integrity + buildingBonus(state, 'sickbay')));
   const templeBonus = 1 + level(state, 'temple') * 0.03;
   const resMult = Object.fromEntries(RESOURCE_IDS.map((r) => [r, 1 + researchBonus(state, 'resProduction', r) / 100])) as Record<ResourceId, number>;
   return { mult, templeBonus, resMult };

@@ -5,6 +5,8 @@ import * as Nv from '../src/core/minigames/navigator';
 import * as As from '../src/core/minigames/assault';
 import * as Rx from '../src/core/minigames/reactor';
 import * as Wk from '../src/core/minigames/wreck';
+import * as Dc from '../src/core/minigames/discovery';
+import { catalogueBonus } from '../src/core/economy';
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 const A = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -206,5 +208,41 @@ describe('Wreck Recovery (server replays the dive)', () => {
     act('wreckstart', 1);
     expect(act('wreckrun', 1, { move: [[3, 1], [1, 1]], drop: [] }).results![0]).toMatchObject({ ok: false, reason: 'Invalid run' });
     expect(act('wreckrun', 1, { move: [], drop: [5, 2] }).results![0]).toMatchObject({ ok: false });
+  });
+});
+
+/** A steady photographer: follows the visitor nearest the centre and snaps once it is well framed. */
+function photographer(seed: number, zone: Dc.Zone, cond: Dc.Conditions): { inp: Dc.DiscInputs; local: Dc.Photo[] } {
+  const passes = Dc.buildDive(seed, zone, cond), inp: Dc.DiscInputs = { aim: [], snap: [] }, local: Dc.Photo[] = [];
+  const shot = new Set<number>();
+  for (let t = 1; t <= Dc.DC_SECONDS * Dc.DC_HZ && local.length < Dc.DC_SHOTS; t++) {
+    const on = passes.filter((p) => !shot.has(p.id)).map((p) => ({ p, at: Dc.posOf(p, t) })).filter((x) => x.at && x.at.x > 15 && x.at.x < 85);
+    if (!on.length) continue;
+    const { p, at } = on[0];
+    const qx = Math.round(at!.x * 4), qy = Math.round(at!.y * 4);
+    inp.aim.push([t, qx, qy]);
+    if (Math.abs(at!.x - 50) < 12) { inp.snap.push(t); local.push(Dc.judge(passes, t, qx / 4, qy / 4)); shot.add(p.id); }
+  }
+  return { inp, local };
+}
+describe('Abyssal Discovery (server judges the photos)', () => {
+  it('photos are judged the same on the server; discoveries grow the Catalogue and the production bonus', () => {
+    const { act } = setup();
+    const st = act('discstart', 'shelf').results![0].run as { seed: number; cond: Dc.Conditions };
+    const { inp, local } = photographer(st.seed, 'shelf', st.cond);
+    expect(local.length).toBeGreaterThan(0);
+    const r = act('discrun', inp);
+    const run = r.results![0].run as Dc.DiscResult;
+    expect(run.photos.map((p) => [p.species, p.stars])).toEqual(local.map((p) => [p.species, p.stars]));
+    expect(run.discoveries.length).toBeGreaterThan(0);
+    expect(catalogueBonus(r.state)).toBe(Dc.catalogued(r.state) * Dc.BONUS_PER_SPECIES);
+    // Deep zones stay shut until enough species are catalogued.
+    if (Dc.catalogued(r.state) < 8) expect(act('discstart', 'hadal').results![0]).toMatchObject({ ok: false });
+  });
+  it('more than eight snaps, or snaps out of order, are refused', () => {
+    const { act } = setup();
+    act('discstart', 'shelf');
+    expect(act('discrun', { aim: [], snap: [1, 2, 3, 4, 5, 6, 7, 8, 9] }).results![0]).toMatchObject({ ok: false });
+    expect(act('discrun', { aim: [], snap: [9, 3] }).results![0]).toMatchObject({ ok: false });
   });
 });

@@ -13,12 +13,13 @@ import * as Nv from '../core/minigames/navigator';
 import * as As from '../core/minigames/assault';
 import * as Rx from '../core/minigames/reactor';
 import * as Wk from '../core/minigames/wreck';
+import * as Dc from '../core/minigames/discovery';
 import { playMg, type MgCue } from '../platform/sfx';
 import { esc, sprite } from './html';
 import { rIcons } from './compact';
 import { fmtNum } from '../core/format';
 
-export type MgGame = 'nav' | 'assault' | 'reactor' | 'wreck';
+export type MgGame = 'nav' | 'assault' | 'reactor' | 'wreck' | 'disc';
 export interface BoardRow { rank: number; name: string; value: number; you: boolean }
 export interface MgDeps { state: () => GameState; exec: (t: string, ...a: unknown[]) => Promise<CommandResult>; toast: (m: string, bad?: boolean) => void; onClose: () => void; /** Online: a leaderboard's top rows and your own. */ board?: (id: string) => Promise<{ rows: BoardRow[]; you: BoardRow | null } | null> }
 
@@ -31,6 +32,7 @@ export function pilotDeck(s: GameState): string {
     ${card('nav', 'subs/striker', 'Abyssal Navigator', `Tier ${Math.min(Nv.NAV_TIERS, n.cleared + 1)} · best ${fmtNum(n.best)}`, nr)}
     ${card('assault', 'map/kraken', 'Leviathan Assault', `Encounter ${Math.min(As.AS_LEVELS, a.cleared + 1)} · best ${fmtNum(a.best)}`, ar)}
     ${card('wreck', 'map_sub_salvage', 'Wreck Recovery', `Site ${Math.min(Wk.WR_SITES, Wk.wreck(s).cleared + 1)} · ${Wk.wreck(s).relics} relic${Wk.wreck(s).relics === 1 ? '' : 's'} raised`, Wk.wreckRunsLeft(s))}
+    ${card('disc', 'beast_angler', 'Abyssal Discovery', `${Dc.catalogued(s)}/${Dc.SPECIES.length} species · +${fmtNum(Dc.discoveryBonus(s))}% production`, Dc.discRunsLeft(s))}
     ${card('reactor', 'magmacore', 'Reactor Technician', `Grid ${Math.min(Rx.RX_LEVELS, Rx.reactor(s).cleared + 1)} · ${Rx.totalStars(s)}/${Rx.RX_LEVELS * 3} stars`, Rx.reactorRunsLeft(s))}</div>`;
 }
 
@@ -38,7 +40,7 @@ export function pilotDeck(s: GameState): string {
 let root: HTMLDivElement | null = null;
 let stopGame: (() => void) | null = null;
 let deps: MgDeps | null = null;
-let pick: Record<MgGame, number> = { nav: 0, assault: 0, reactor: 0, wreck: 0 };
+let pick: Record<MgGame, number> = { nav: 0, assault: 0, reactor: 0, wreck: 0, disc: 0 };
 
 export const minigameOpen = () => !!root;
 export function closeMinigame() {
@@ -73,6 +75,7 @@ function lobby(g: MgGame) {
   const s = deps.state();
   if (g === 'reactor') { reactorLobby(s); return; }
   if (g === 'wreck') { wreckLobby(s); return; }
+  if (g === 'disc') { discLobby(s); return; }
   if (g === 'nav') {
     const n = Nv.nav(s), left = Nv.navRunsLeft(s), open = Math.min(Nv.NAV_TIERS, n.cleared + 1);
     const t = pick.nav >= 1 && pick.nav <= open ? pick.nav : open; pick.nav = t;
@@ -126,10 +129,10 @@ async function loadBoard(id: string) {
 async function play(g: MgGame) {
   if (!root || !deps) return;
   const tier = pick[g];
-  const r = await deps.exec(g === 'nav' ? 'navstart' : 'assaultstart', tier);
+  const r = await deps.exec(g === 'disc' ? 'discstart' : `${g === 'nav' ? 'nav' : g === 'assault' ? 'assault' : g}start`, g === 'disc' ? Dc.ZONES[Math.max(0, tier - 1)].id : tier);
   if (!r.ok || !r.run) { deps.toast(r.reason ?? 'Could not start', true); return; }
   const { seed } = r.run as { seed: number };
-  if (g === 'nav') runNav(seed, tier); else if (g === 'assault') runAssault(seed, tier); else if (g === 'wreck') runWreck(seed, tier); else runReactor(seed, tier);
+  if (g === 'nav') runNav(seed, tier); else if (g === 'assault') runAssault(seed, tier); else if (g === 'wreck') runWreck(seed, tier); else if (g === 'disc') runDisc(seed, Dc.ZONES[Math.max(0, tier - 1)].id, (r.run as { cond: Dc.Conditions }).cond); else runReactor(seed, tier);
 }
 
 // ---------------- the game frame (canvas, HUD, pause, loop) ----------------
@@ -721,6 +724,119 @@ function runWreck(seed: number, level: number) {
       ${run.grants.length ? `<div class="mg-grants">${rIcons(run.grants, 8)}</div>` : '<p class="meta">Practice run: records kept, no rewards.</p>'}`);
   };
   stopGame = loop(f, 'wreck', step, draw, () => void end());
+}
+
+// ---------------- Abyssal Discovery ----------------
+const RARITY_COL: Record<Dc.Rarity, string> = { common: '#94a3b8', uncommon: '#34d399', rare: '#60a5fa', legendary: '#f59e0b' };
+function discLobby(s: GameState) {
+  const d = Dc.disc(s), left = Dc.discRunsLeft(s), n = Dc.catalogued(s), cond = Dc.conditionsOf(s);
+  const open = Dc.ZONES.filter((z) => Dc.zoneOpen(s, z.id)).length;
+  const zi = pick.disc >= 1 && pick.disc <= open ? pick.disc : open; pick.disc = zi;
+  const zones = Dc.ZONES.map((z, i) => { const ok = Dc.zoneOpen(s, z.id); return `<button class="mg-zone${i + 1 === zi ? ' on' : ''}${ok ? '' : ' locked'}" ${ok ? `data-mg="tier" data-v="disc:${i + 1}"` : 'disabled'}><b>${esc(z.name)}</b><small>${ok ? `${fmtNum(z.depth)} m` : `🔒 ${z.open} species`}</small></button>`; }).join('');
+  const cat = Dc.SPECIES.map((x) => { const st = d.best[x.id] ?? 0, seen = (d.seen[x.id] ?? 0) > 0;
+    return `<div class="dc-entry${st ? ' got' : ''}" title="${esc(st ? x.lore : seen ? 'Glimpsed, but no good photo yet' : 'Undiscovered')}"><span class="dc-ph"><img src="${sprite(x.sprite)}" alt="" draggable="false" class="${st ? '' : 'sil'}"></span>
+      <b>${st || seen ? esc(x.name) : '???'}</b><small style="color:${RARITY_COL[x.rarity]}">${x.rarity}${x.when !== 'any' ? ` · ${x.when === 'night' ? '🌙 night' : '🌀 storm'}` : ''}</small><em>${st ? '★'.repeat(st) : ''}</em></div>`; }).join('');
+  const next = Dc.MILESTONES.find((m) => !d.milestones.includes(m.at));
+  root!.innerHTML = `<div class="mg-lobby mg-l-dc">${back('disc')}
+    <div class="mg-hero"><img src="${sprite('beast_angler')}" alt="" draggable="false"><div><h2>ABYSSAL DISCOVERY</h2><p>Photograph the deep. Fill the Observation Catalogue.</p></div></div>
+    <div class="mg-stats"><span><small>RUNS TODAY</small><b>${left}/${Dc.DC_RUNS_PER_DAY}</b></span><span><small>CATALOGUED</small><b>${n}/${Dc.SPECIES.length}</b></span><span><small>PRODUCTION</small><b>+${fmtNum(Dc.discoveryBonus(s))}%</b></span></div>
+    <div class="dc-cond"><span class="${cond.night ? 'on' : ''}">🌙 ${cond.night ? 'Night: night species are out' : 'Day (night is 00:00–06:00 UTC)'}</span><span class="${cond.storm ? 'on' : ''}">🌀 ${cond.storm ? 'Pressure Storm: storm species stir' : 'No storm'}</span></div>
+    <h3>DIVE ZONE</h3><div class="mg-zones">${zones}</div>
+    <ul class="mg-how"><li><b>Drag</b> to aim the flashlight camera; <b>SNAP</b> to take a photo. ${Dc.DC_SHOTS} shots, ${Dc.DC_SECONDS} seconds.</li>
+      <li>Centre the creature, fill the frame, and catch it still for ★★★. Each species photographed adds <b>+${Dc.BONUS_PER_SPECIES}% production</b> for good.</li></ul>
+    ${next ? `<div class="mg-reward"><span>Next milestone at ${next.at} species:</span>${rIcons(next.grants)}</div>` : ''}
+    <button class="btn glow mg-play" data-mg="play" data-v="disc">DIVE · ${esc(Dc.ZONES[zi - 1].name.toUpperCase())}</button>
+    <h3>OBSERVATION CATALOGUE</h3><div class="dc-cat">${cat}</div></div>`;
+}
+function runDisc(seed: number, zone: Dc.Zone, cond: Dc.Conditions) {
+  const f = makeFrame('mg-g-dc');
+  const passes = Dc.buildDive(seed, zone, cond), inp: Dc.DiscInputs = { aim: [], snap: [] }, photos: Dc.Photo[] = [];
+  let tick = 0, vx = Dc.DC_W / 2, vy = Dc.DC_H / 2, tx = vx, ty = vy, lastAim = '', snapQ = false, flash = 0, toast2: { text: string; at: number } | null = null;
+  const dark = document.createElement('canvas');
+  const geo = () => { const k = Math.min(f.w / Dc.DC_W, (f.h - 60) / Dc.DC_H); return { k, ox: (f.w - Dc.DC_W * k) / 2, oy: (f.h - Dc.DC_H * k) / 2 + 10 }; };
+  const aimAt = (e: PointerEvent) => { if (f.paused || f.ended) return; const r = f.cv.getBoundingClientRect(), g = geo(); tx = (e.clientX - r.left - g.ox) / g.k; ty = (e.clientY - r.top - g.oy) / g.k - 12; };
+  f.cv.addEventListener('pointerdown', (e) => { f.cv.setPointerCapture(e.pointerId); aimAt(e); });
+  f.cv.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') aimAt(e); });
+  const snapBtn = document.createElement('button'); snapBtn.className = 'dc-snap'; snapBtn.innerHTML = '<span>SNAP</span>'; snapBtn.onclick = () => { if (!f.paused && !f.ended) snapQ = true; };
+  root!.querySelector('.mg-game')!.appendChild(snapBtn);
+  const keys = (e: KeyboardEvent) => { if (e.key === ' ') snapQ = true; if (e.key === 'Escape' || e.key === 'p') pauseMenu(f, 'disc', !f.paused); };
+  window.addEventListener('keydown', keys);
+  const step = () => {
+    tick++;
+    // The camera eases toward the finger (inputs are the eased position, so the server judges what was shown).
+    vx += (Math.max(0, Math.min(Dc.DC_W, tx)) - vx) * 0.35; vy += (Math.max(0, Math.min(Dc.DC_H, ty)) - vy) * 0.35;
+    const qx = Math.round(vx * 4), qy = Math.round(vy * 4), key = `${qx},${qy}`;
+    if (key !== lastAim) { inp.aim.push([tick, qx, qy]); lastAim = key; }
+    if (snapQ && photos.length < Dc.DC_SHOTS) {
+      snapQ = false; inp.snap.push(tick);
+      const ph = Dc.judge(passes, tick, qx / 4, qy / 4); photos.push(ph); flash = 1;
+      playMg(ph.stars >= 3 ? 'relic' : ph.stars ? 'pickup' : 'armor');
+      toast2 = { text: ph.species ? `${Dc.SPECIES_BY_ID[ph.species].name} ${'★'.repeat(ph.stars) || '· blurry'}` : 'Nothing in frame', at: performance.now() };
+    }
+    snapQ = false;
+    return tick >= Dc.DC_SECONDS * Dc.DC_HZ || photos.length >= Dc.DC_SHOTS;
+  };
+  const draw = (alpha: number, now: number) => {
+    const c = f.cx, { k, ox, oy } = geo(), t = now / 1000, W = f.w, Hh = f.h;
+    const X = (x: number) => ox + x * k, Y = (y: number) => oy + y * k;
+    c.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
+    const zd = Dc.ZONES.findIndex((z) => z.id === zone) / 3;
+    const bg = c.createLinearGradient(0, 0, 0, Hh); bg.addColorStop(0, `rgb(${8 - zd * 6},${40 - zd * 30},${62 - zd * 44})`); bg.addColorStop(1, '#010509'); c.fillStyle = bg; c.fillRect(0, 0, W, Hh);
+    // Visitors.
+    const tt = tick + alpha;
+    for (const p of passes) {
+      const at = Dc.posOf(p, Math.floor(tt)); if (!at) continue;
+      const sp = Dc.SPECIES_BY_ID[p.species], im = img(sp.sprite);
+      if (!im.complete || !im.naturalWidth) continue;
+      const w2 = at.r * 2 * k, h2 = w2 * (im.naturalHeight / im.naturalWidth);
+      c.save(); c.translate(X(at.x), Y(at.y)); if (p.dir === -1) c.scale(-1, 1); c.drawImage(im, -w2 / 2, -h2 / 2, w2, h2); c.restore();
+    }
+    // Darkness with the flashlight's hole.
+    if (dark.width !== Math.round(W) || dark.height !== Math.round(Hh)) { dark.width = Math.round(W); dark.height = Math.round(Hh); }
+    const dc = dark.getContext('2d')!;
+    dc.globalCompositeOperation = 'source-over'; dc.clearRect(0, 0, W, Hh); dc.fillStyle = `rgba(0,4,10,${0.9 + zd * 0.06})`; dc.fillRect(0, 0, W, Hh);
+    dc.globalCompositeOperation = 'destination-out';
+    const R = Dc.VF_R * k, hole = dc.createRadialGradient(X(vx), Y(vy), R * 0.6, X(vx), Y(vy), R * 1.9); hole.addColorStop(0, 'rgba(0,0,0,1)'); hole.addColorStop(1, 'rgba(0,0,0,0)');
+    dc.fillStyle = hole; dc.beginPath(); dc.arc(X(vx), Y(vy), R * 1.9, 0, Math.PI * 2); dc.fill();
+    // A faint glimmer of bioluminescence elsewhere.
+    for (const p of passes) { const at = Dc.posOf(p, Math.floor(tt)); if (!at) continue; const g2 = dc.createRadialGradient(X(at.x), Y(at.y), 0, X(at.x), Y(at.y), at.r * k * 0.5); g2.addColorStop(0, 'rgba(0,0,0,.35)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); dc.fillStyle = g2; dc.beginPath(); dc.arc(X(at.x), Y(at.y), at.r * k * 0.5, 0, Math.PI * 2); dc.fill(); }
+    c.drawImage(dark, 0, 0, W, Hh);
+    // The flashlight's own glow in the water.
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const beam = c.createRadialGradient(X(vx), Y(vy), 0, X(vx), Y(vy), R * 1.7); beam.addColorStop(0, 'rgba(170,220,255,.16)'); beam.addColorStop(0.6, 'rgba(120,190,255,.06)'); beam.addColorStop(1, 'rgba(120,190,255,0)');
+    c.fillStyle = beam; c.beginPath(); c.arc(X(vx), Y(vy), R * 1.7, 0, Math.PI * 2); c.fill(); c.restore();
+    // Viewfinder.
+    c.strokeStyle = 'rgba(230,247,255,.85)'; c.lineWidth = 1.5;
+    const vxs = X(vx), vys = Y(vy);
+    for (const [ax, ay] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { c.beginPath(); c.moveTo(vxs + ax * R, vys + ay * R * 0.55); c.lineTo(vxs + ax * R, vys + ay * R); c.lineTo(vxs + ax * R * 0.55, vys + ay * R); c.stroke(); }
+    c.beginPath(); c.moveTo(vxs - 5, vys); c.lineTo(vxs + 5, vys); c.moveTo(vxs, vys - 5); c.lineTo(vxs, vys + 5); c.stroke();
+    // Snow.
+    c.fillStyle = 'rgba(200,230,255,.35)'; for (let i = 0; i < 40; i++) { const sx = (i * 73.3 + t * 6) % W, sy = (i * 131.7 + t * (10 + i % 7)) % Hh; c.fillRect(sx, sy, 1.4, 1.4); }
+    if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash * 0.7})`; c.fillRect(0, 0, W, Hh); flash = Math.max(0, flash - 0.08); }
+    if (toast2 && now - toast2.at < 1400) { c.globalAlpha = 1 - (now - toast2.at) / 1400; c.fillStyle = '#e6f7ff'; c.font = '900 15px system-ui'; c.textAlign = 'center'; c.shadowColor = '#000'; c.shadowBlur = 6; c.fillText(toast2.text, W / 2, Hh * 0.2); c.shadowBlur = 0; c.globalAlpha = 1; }
+    hudDc();
+  };
+  let hudKey = '';
+  const hudDc = () => {
+    const left = Math.max(0, Dc.DC_SECONDS - tick / Dc.DC_HZ), key = `${photos.length}|${Math.ceil(left)}`;
+    if (key === hudKey) return; hudKey = key;
+    f.hud.innerHTML = `<div class="mg-score"><b>${Math.ceil(left)}s</b><small>${esc(Dc.ZONES.find((z) => z.id === zone)!.name.toUpperCase())}${cond.night ? ' · 🌙' : ''}${cond.storm ? ' · 🌀' : ''}</small></div>
+      <div class="dc-film">${Array.from({ length: Dc.DC_SHOTS }, (_, i) => `<i class="${i < photos.length ? 'used' : ''}"></i>`).join('')}</div>`;
+  };
+  const end = async () => {
+    window.removeEventListener('keydown', keys);
+    if (!deps || !root) return;
+    const r = await deps.exec('discrun', inp);
+    const run = r.run as Dc.DiscResult | undefined;
+    if (!r.ok || !run) { results('disc', `<h2>DIVE NOT FILED</h2><p>${esc(r.reason ?? 'The server could not confirm this dive.')}</p>`); return; }
+    const roll = run.photos.map((p) => { const sp = p.species ? Dc.SPECIES_BY_ID[p.species] : null; return `<div class="dc-shot${sp && run.discoveries.includes(sp.id) ? ' new' : ''}">${sp ? `<img src="${sprite(sp.sprite)}" alt="" draggable="false">` : '<span>—</span>'}<small>${sp ? esc(sp.name) : 'Empty water'}</small><em>${'★'.repeat(p.stars) || (sp ? 'blurry' : '')}</em></div>`; }).join('');
+    results('disc', `<h2 class="won">DIVE LOGGED</h2>
+      <div class="dc-roll">${roll || '<p class="meta">No photos taken.</p>'}</div>
+      ${run.discoveries.length ? `<p class="mg-first">New species: ${run.discoveries.map((id) => esc(Dc.SPECIES_BY_ID[id].name)).join(', ')} · +${fmtNum(run.discoveries.length * Dc.BONUS_PER_SPECIES)}% production for good</p>` : ''}
+      ${run.milestones.length ? `<p class="mg-first">Catalogue milestone: ${run.milestones.join(', ')} species</p>` : ''}
+      ${run.grants.length ? `<div class="mg-grants">${rIcons(run.grants, 8)}</div>` : ''}`);
+  };
+  stopGame = loop(f, 'disc', step, draw, () => void end());
 }
 
 // ---------------- Reactor Technician ----------------
