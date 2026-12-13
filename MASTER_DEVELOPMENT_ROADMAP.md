@@ -119,7 +119,7 @@ the crew. Interiors need art 🎨.
 Five ops exist (Sonar Salvage, Deep-Core Dive, Crucible, Leviathan Trial, Freighter Escort) + Depths + Roulette +
 Harvest Caches. To do: audit attempt limits/energy/resets; repeatable no-premium-reward modes; 30 s–3 min activities.
 
-## Phase 4 — Mini-games 🟡
+## Phase 4 — Mini-games ✅
 Both priority games are built, playable and server-checked (13 Dec). Pattern for every future mini-game: a deterministic
 fixed-step simulation in `src/core/minigames/*` (30 Hz, integer seeds, basic arithmetic + `Math.sqrt` only, so the
 Nakama JS engine replays identically), the client records only inputs, `<game>start` counts the run and fixes the
@@ -130,7 +130,7 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 | Abyssal Navigator | ✅ | `core/minigames/navigator.ts`, `ui/minigames.ts`. Hand-piloted vertical dive: walls, stalactites, mines, vent currents, pressure pockets, branching channels (deep side richer), wreck discovery, crystals/relics/hull patches; 10 tiers; 5 rewarded runs/day + practice; first-clear chests; records; `mg_nav` board; pause/resume (button + app hidden). Bot-balanced: tier 1 6/6, tier 4 3/6 for a careful bot. Tests `tests/minigames.test.ts` |
 | Leviathan Assault | ✅ | `core/minigames/assault.ts`. Steer + tap/hold to fire aimed-detonation torpedoes; armour ×0.2, flanks ×1, glowing eyes ×2.5, heart/maw ×5 after each slam; telegraphed slam / ink volley / tail sweep; 3 phases with roars; 12 encounters rotating Kraken, Leviathan, Angler (per-beast weak points matched to the art); `mg_assault` board. Aimbot wins 1–4, loses 8+ |
 | Wreck Recovery | ✅ | `core/minigames/wreck.ts`: salvage sub + claw on a Verlet pendulum cable, drop/grab/haul, crates/equipment/artifacts/relics, fragile amphorae (side or hard strikes shatter), urchins fray the cable (3 = snapped), currents, chain bonus, clear bonus; 15 sites, pass mark 35%→70%; `mg_wreck` board |
-| Forgotten Civilizations | ❌ | puzzle rooms; needs ruin art brief |
+| Forgotten Civilizations | ✅ | `core/minigames/ruins.ts`: delves of 3–5 chambers alternating Glyph Rings locks (concentric rings, geared links at depth, par → hidden chamber + ancient tech) and Glyph Memory seals (sequence recall, wrong stone costs a torch, 3 torches); 12 sites; 8 designed SVG glyphs over the temple-arch painting; server replays all actions; every site verified solvable |
 | Reactor Technician | ✅ | `core/minigames/reactor.ts`: rotate-the-conduit power puzzles from seeded spanning trees, cracked (repair) and shielded (fixed) conduits, 30 grids 4×4→7×7, par-based stars, 6 rewarded runs/day; server replays the move list. Every grid verified solvable at par by a backtracking solver |
 | Abyssal Discovery | ✅ | `core/minigames/discovery.ts`: flashlight-camera photography in 4 zones (unlock by species count), 13 species using existing painted creatures, rarity + conditions (night 00–06 UTC, Pressure Storm; computed server-side), photo quality (centre/fill/stillness → stars), Observation Catalogue with silhouettes, +0.5% production per species (permanent, `catalogueBonus` in economy), milestone chests at 3/6/9/13. More species need new creature art (brief below) |
 | Sound | 🟡 | synthesised cues (`playMg` in platform/sfx.ts): pickups, hits, torpedoes, weak hits, warnings, slams, roars, win/lose, countdown |

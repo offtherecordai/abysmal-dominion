@@ -299,7 +299,7 @@ export interface GameState {
   /** The Dome's engagement loops: Harvest Caches, Abyssal Roulette, the Auto-Dredge Pass, Covenant Pack Gifts (core/loopstate.ts). */
   loops?: LoopsState;
   /** Mini-game progress, records and daily runs (core/minigames/*). */
-  mini?: { nav?: import('./minigames/navigator').NavState; assault?: import('./minigames/assault').AssaultState; reactor?: import('./minigames/reactor').ReactorState; wreck?: import('./minigames/wreck').WreckState; disc?: import('./minigames/discovery').DiscState };
+  mini?: { nav?: import('./minigames/navigator').NavState; assault?: import('./minigames/assault').AssaultState; reactor?: import('./minigames/reactor').ReactorState; wreck?: import('./minigames/wreck').WreckState; disc?: import('./minigames/discovery').DiscState; ruins?: import('./minigames/ruins').RuinsState };
   /** Readable combat reports, newest first. */
   reports: CombatReport[];
   pvp: PvpState;

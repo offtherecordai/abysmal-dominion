@@ -14,12 +14,13 @@ import * as As from '../core/minigames/assault';
 import * as Rx from '../core/minigames/reactor';
 import * as Wk from '../core/minigames/wreck';
 import * as Dc from '../core/minigames/discovery';
+import * as Ru from '../core/minigames/ruins';
 import { playMg, type MgCue } from '../platform/sfx';
 import { esc, sprite } from './html';
 import { rIcons } from './compact';
 import { fmtNum } from '../core/format';
 
-export type MgGame = 'nav' | 'assault' | 'reactor' | 'wreck' | 'disc';
+export type MgGame = 'nav' | 'assault' | 'reactor' | 'wreck' | 'disc' | 'ruins';
 export interface BoardRow { rank: number; name: string; value: number; you: boolean }
 export interface MgDeps { state: () => GameState; exec: (t: string, ...a: unknown[]) => Promise<CommandResult>; toast: (m: string, bad?: boolean) => void; onClose: () => void; /** Online: a leaderboard's top rows and your own. */ board?: (id: string) => Promise<{ rows: BoardRow[]; you: BoardRow | null } | null> }
 
@@ -33,6 +34,7 @@ export function pilotDeck(s: GameState): string {
     ${card('assault', 'map/kraken', 'Leviathan Assault', `Encounter ${Math.min(As.AS_LEVELS, a.cleared + 1)} · best ${fmtNum(a.best)}`, ar)}
     ${card('wreck', 'map_sub_salvage', 'Wreck Recovery', `Site ${Math.min(Wk.WR_SITES, Wk.wreck(s).cleared + 1)} · ${Wk.wreck(s).relics} relic${Wk.wreck(s).relics === 1 ? '' : 's'} raised`, Wk.wreckRunsLeft(s))}
     ${card('disc', 'beast_angler', 'Abyssal Discovery', `${Dc.catalogued(s)}/${Dc.SPECIES.length} species · +${fmtNum(Dc.discoveryBonus(s))}% production`, Dc.discRunsLeft(s))}
+    ${card('ruins', 'temple_arch', 'Forgotten Civilizations', `Site ${Math.min(Ru.RU_SITES, Ru.ruins(s).cleared + 1)} · ${Ru.ruins(s).tech} ancient tech`, Ru.ruinsRunsLeft(s))}
     ${card('reactor', 'magmacore', 'Reactor Technician', `Grid ${Math.min(Rx.RX_LEVELS, Rx.reactor(s).cleared + 1)} · ${Rx.totalStars(s)}/${Rx.RX_LEVELS * 3} stars`, Rx.reactorRunsLeft(s))}</div>`;
 }
 
@@ -40,7 +42,7 @@ export function pilotDeck(s: GameState): string {
 let root: HTMLDivElement | null = null;
 let stopGame: (() => void) | null = null;
 let deps: MgDeps | null = null;
-let pick: Record<MgGame, number> = { nav: 0, assault: 0, reactor: 0, wreck: 0, disc: 0 };
+let pick: Record<MgGame, number> = { nav: 0, assault: 0, reactor: 0, wreck: 0, disc: 0, ruins: 0 };
 
 export const minigameOpen = () => !!root;
 export function closeMinigame() {
@@ -76,6 +78,7 @@ function lobby(g: MgGame) {
   if (g === 'reactor') { reactorLobby(s); return; }
   if (g === 'wreck') { wreckLobby(s); return; }
   if (g === 'disc') { discLobby(s); return; }
+  if (g === 'ruins') { ruinsLobby(s); return; }
   if (g === 'nav') {
     const n = Nv.nav(s), left = Nv.navRunsLeft(s), open = Math.min(Nv.NAV_TIERS, n.cleared + 1);
     const t = pick.nav >= 1 && pick.nav <= open ? pick.nav : open; pick.nav = t;
@@ -132,7 +135,7 @@ async function play(g: MgGame) {
   const r = await deps.exec(g === 'disc' ? 'discstart' : `${g === 'nav' ? 'nav' : g === 'assault' ? 'assault' : g}start`, g === 'disc' ? Dc.ZONES[Math.max(0, tier - 1)].id : tier);
   if (!r.ok || !r.run) { deps.toast(r.reason ?? 'Could not start', true); return; }
   const { seed } = r.run as { seed: number };
-  if (g === 'nav') runNav(seed, tier); else if (g === 'assault') runAssault(seed, tier); else if (g === 'wreck') runWreck(seed, tier); else if (g === 'disc') runDisc(seed, Dc.ZONES[Math.max(0, tier - 1)].id, (r.run as { cond: Dc.Conditions }).cond); else runReactor(seed, tier);
+  if (g === 'nav') runNav(seed, tier); else if (g === 'assault') runAssault(seed, tier); else if (g === 'wreck') runWreck(seed, tier); else if (g === 'disc') runDisc(seed, Dc.ZONES[Math.max(0, tier - 1)].id, (r.run as { cond: Dc.Conditions }).cond); else if (g === 'ruins') runRuins(seed, tier); else runReactor(seed, tier);
 }
 
 // ---------------- the game frame (canvas, HUD, pause, loop) ----------------
@@ -837,6 +840,107 @@ function runDisc(seed: number, zone: Dc.Zone, cond: Dc.Conditions) {
       ${run.grants.length ? `<div class="mg-grants">${rIcons(run.grants, 8)}</div>` : ''}`);
   };
   stopGame = loop(f, 'disc', step, draw, () => void end());
+}
+
+// ---------------- Forgotten Civilizations ----------------
+/** The eight glyphs of the drowned temples (stroke drawings, 24-unit box). */
+const GLYPH_D = [
+  'M3 12c3-5 15-5 18 0-3 5-15 5-18 0zM12 9.5a2.5 2.5 0 1 0 .01 0',
+  'M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0',
+  'M12 21V6M7 4v5c0 2 2 3 5 3s5-1 5-3V4M12 3v3',
+  'M12 12m-1 0a1 1 0 1 1 2 0a3 3 0 1 1-6 0a5 5 0 1 1 10 0a7 7 0 1 1-14 0',
+  'M12 8a4 4 0 1 0 .01 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+  'M3 12c4-6 11-6 15 0-4 6-11 6-15 0zM18 12l3-3v6zM8 11v.5',
+  'M12 3l9 17H3zM12 14a1.5 1.5 0 1 0 .01 0',
+  'M15 3a9 9 0 1 0 0 18 7 7 0 1 1 0-18z',
+];
+const glyph = (i: number, cls = '') => `<svg class="ru-g ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH_D[i % GLYPH_D.length]}"/></svg>`;
+function ruinsLobby(s: GameState) {
+  const r = Ru.ruins(s), left = Ru.ruinsRunsLeft(s), open = Math.min(Ru.RU_SITES, r.cleared + 1);
+  const l = pick.ruins >= 1 && pick.ruins <= open ? pick.ruins : open; pick.ruins = l;
+  const lv = Array.from({ length: Ru.RU_SITES }, (_, i) => i + 1).map((k) => {
+    const lock = k > open, best = r.best[k] ?? 0, clear = r.firstClears.includes(k);
+    return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="ruins:${k}"`}><b>${k}</b><small>${lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
+  }).join('');
+  root!.innerHTML = `<div class="mg-lobby mg-l-ru">${back('ruins')}
+    <div class="mg-hero"><img src="${sprite('temple_arch')}" alt="" draggable="false"><div><h2>FORGOTTEN CIVILIZATIONS</h2><p>Open the drowned temples. Recover their technology.</p></div></div>
+    <div class="mg-stats"><span><small>RUNS TODAY</small><b>${left}/${Ru.RU_RUNS_PER_DAY}</b></span><span><small>SITES</small><b>${r.cleared}/${Ru.RU_SITES}</b></span><span><small>ANCIENT TECH</small><b>${r.tech}</b></span></div>
+    <div class="ru-glyphs">${Array.from({ length: 8 }, (_, i) => glyph(i)).join('')}</div>
+    <h3>TEMPLE SITE · ${Math.min(5, 3 + Math.floor((l - 1) / 4))} CHAMBERS</h3><div class="mg-tiers">${lv}</div>
+    <ul class="mg-how"><li><b>Glyph Rings:</b> turn the rings until the door's key reads down the lit slot, outermost ring first. ⚙ marks rings geared to the next one. Open it within <b>par</b> to find a <b>hidden chamber</b> with ancient technology.</li>
+      <li><b>Glyph Memory:</b> watch the stones light, then touch them back in order. A wrong stone gutters one of your <b>three torches</b>.</li></ul>
+    <div class="mg-reward"><small>${left ? 'Rewarded run' : 'Practice run (records only): new runs at 00:00 UTC'}</small>${r.firstClears.includes(l) ? '' : `<span>First delve into site ${l}:</span>${rIcons(Ru.ruinsRewards(l, 0, 0, true))}`}</div>
+    <button class="btn glow mg-play" data-mg="play" data-v="ruins">DELVE · SITE ${l}</button></div>`;
+}
+function runRuins(seed: number, level: number) {
+  const e = Ru.newDelve(seed, level), actions: Ru.RuAction[] = [];
+  let busy = false, watching = false;
+  root!.innerHTML = `<div class="mg-game mg-g-ru" style="--bg:url('${sprite('temple_arch')}')"><div class="ru-head"></div><div class="ru-stage"></div><div class="ru-note"></div><div class="mg-overlay" hidden></div></div>`;
+  const head = root!.querySelector<HTMLDivElement>('.ru-head')!, stage = root!.querySelector<HTMLDivElement>('.ru-stage')!, note = root!.querySelector<HTMLDivElement>('.ru-note')!;
+  const header = () => {
+    const c = e.site.chambers[e.at];
+    head.innerHTML = `<div><b>CHAMBER ${Math.min(e.at + 1, e.site.chambers.length)}/${e.site.chambers.length}</b><small>Site ${level}${c?.kind === 'rings' ? ` · moves ${e.moves}/${c.par} par` : ''}</small></div>
+      <div class="ru-torch">${Array.from({ length: Ru.RU_TORCHES }, (_, i) => `<i class="${i < e.torches ? 'lit' : ''}">🔥</i>`).join('')}</div><button class="mg-pause ru-q" aria-label="Retreat">✕</button>`;
+    head.querySelector<HTMLButtonElement>('.ru-q')!.onclick = () => { if (!e.done) void finish(); };
+  };
+  const paintRings = (c: Ru.RingsChamber) => {
+    const n = c.rings.length, R0 = 46, step = 34 / n;
+    const rings = c.rings.map((g, i) => {
+      const rad = R0 - i * step, ok = Ru.slotGlyph(c, i) === c.key[i];
+      const glyphs = g.map((gl, k) => { const a = ((k / Ru.SLOTS) * 360 - 90) * Math.PI / 180, sz = Math.max(6, step * 0.85); return `<g transform="translate(${50 + Math.cos(a) * (rad - step / 2)} ${50 + Math.sin(a) * (rad - step / 2)}) rotate(${(k / Ru.SLOTS) * 360}) translate(${-sz / 2} ${-sz / 2}) scale(${sz / 24})"><path class="ru-gp${ok && ((k + c.offset[i]) % Ru.SLOTS === 0) ? ' ok' : ''}" d="${GLYPH_D[gl]}"/></g>`; }).join('');
+      return `<g class="ru-ring" style="transform:rotate(${c.offset[i] * 45}deg)"><circle cx="50" cy="50" r="${rad - step / 2}" class="ru-band" stroke-width="${step - 1}"/>${glyphs}</g>`;
+    }).join('');
+    stage.innerHTML = `<div class="ru-door">${c.key.map((k, i) => glyph(k, Ru.slotGlyph(c, i) === k ? 'ok' : '')).join('')}<small>THE KEY · outer → inner</small></div>
+      <svg class="ru-lock" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" class="ru-rim"/>${rings}<rect x="44" y="1" width="12" height="46" rx="5" class="ru-slot"/><circle cx="50" cy="50" r="${50 - 46 + 2}" class="ru-hub"/></svg>
+      <div class="ru-ctl">${c.rings.map((_, i) => `<div class="ru-rc"><button data-ru="t" data-i="${i}" data-d="-1" aria-label="Turn ring ${i + 1} left">⟲</button><b>${['I', 'II', 'III', 'IV', 'V'][i]}${c.links[i] ? ' ⚙' : ''}</b><button data-ru="t" data-i="${i}" data-d="1" aria-label="Turn ring ${i + 1} right">⟳</button></div>`).join('')}</div>`;
+    note.textContent = c.links.some(Boolean) ? '⚙ A geared ring turns the next ring the other way.' : 'Turn each ring until its glyph in the slot matches the key.';
+  };
+  const paintMemory = (c: Ru.MemoryChamber, lit = -1) => {
+    stage.innerHTML = `<div class="ru-wall">${Array.from({ length: Ru.STONES }, (_, i) => `<button class="ru-stone${lit === i ? ' lit' : ''}" data-ru="s" data-i="${i}" ${watching ? 'disabled' : ''}>${glyph(i)}</button>`).join('')}</div>
+      <div class="ru-prog">${c.seq.map((_, i) => `<i class="${i < e.recall ? 'on' : ''}"></i>`).join('')}</div>`;
+    note.textContent = watching ? 'Watch the stones…' : 'Touch the stones in the order they lit.';
+  };
+  const show = async () => {
+    header();
+    if (e.done) { void finish(); return; }
+    const c = e.site.chambers[e.at];
+    if (c.kind === 'rings') { paintRings(c); return; }
+    // Memory: play the sequence, then the pilot's turn.
+    watching = true; paintMemory(c);
+    await wait(600);
+    for (const st of c.seq) { if (!root) return; paintMemory(c, st); playMg('count'); await wait(Math.max(320, 620 - level * 25)); paintMemory(c); await wait(140); }
+    watching = false; paintMemory(c);
+  };
+  const wait = (ms: number) => new Promise<void>((res) => window.setTimeout(res, ms));
+  stage.onclick = async (ev) => {
+    const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-ru]'); if (!b || busy || watching || e.done) return;
+    const a: Ru.RuAction = b.dataset.ru === 't' ? ['t', Number(b.dataset.i), Number(b.dataset.d) as 1 | -1] : ['s', Number(b.dataset.i)];
+    const out = Ru.act(e, a); if (out === null) return;
+    actions.push(a);
+    if (out === 'turn') { playMg('armor'); header(); paintRings(e.site.chambers[e.at] as Ru.RingsChamber); return; }
+    if (out === 'good') { playMg('pickup'); b.classList.add('lit'); window.setTimeout(() => b.classList.remove('lit'), 200); header(); stage.querySelectorAll('.ru-prog i').forEach((el, i) => el.classList.toggle('on', i < e.recall)); return; }
+    if (out === 'wrong') { playMg('hit'); header(); busy = true; note.textContent = 'The torch gutters… the stones light again.'; await wait(900); busy = false; void show(); return; }
+    busy = true;
+    if (out === 'hidden') { playMg('relic'); flashLine('HIDDEN CHAMBER · ANCIENT TECHNOLOGY RECOVERED'); }
+    else if (out === 'open' || out === 'sealed') { playMg('win'); flashLine('THE DOOR GRINDS OPEN'); }
+    else if (out === 'retreat') { playMg('lose'); flashLine('THE LAST TORCH GOES OUT'); }
+    await wait(1300); busy = false; void show();
+  };
+  const flashLine = (t: string) => { const d = document.createElement('div'); d.className = 'ru-flash'; d.textContent = t; root!.querySelector('.mg-game')!.appendChild(d); window.setTimeout(() => d.remove(), 1300); };
+  let filed = false;
+  const finish = async () => {
+    if (filed || !deps || !root) return; filed = true;
+    const r = await deps.exec('ruinsrun', level, actions);
+    const run = r.run as Ru.RuinsResult | undefined;
+    if (!r.ok || !run) { results('ruins', `<h2>DELVE NOT FILED</h2><p>${esc(r.reason ?? 'The server could not confirm this delve.')}</p>`); return; }
+    results('ruins', `<h2 class="${run.done === 'cleared' ? 'won' : 'lost'}">${run.done === 'cleared' ? 'TEMPLE OPENED' : 'THE DELVE RETREATS'}</h2>${run.record ? '<em class="mg-rec">NEW RECORD</em>' : ''}
+      <div class="mg-big">${fmtNum(run.score)}</div>
+      <div class="mg-rows"><span>Chambers opened<b>${run.opened}/${run.chambers}</b></span><span>Hidden chambers<b>${run.hidden}</b></span><span>Torches left<b>${run.torches}/${Ru.RU_TORCHES}</b></span></div>
+      ${run.firstClear ? `<p class="mg-first">Site ${level} opened for the first time${level < Ru.RU_SITES ? ` · Site ${level + 1} unlocked` : ''}</p>` : ''}
+      ${run.grants.length ? `<div class="mg-grants">${rIcons(run.grants, 8)}</div>` : '<p class="meta">No rewards this time.</p>'}`);
+  };
+  stopGame = () => { e.done = e.done ?? 'retreat'; };
+  void show();
 }
 
 // ---------------- Reactor Technician ----------------

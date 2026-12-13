@@ -66,6 +66,7 @@ import * as As from './minigames/assault';
 import * as Rx from './minigames/reactor';
 import * as Wk from './minigames/wreck';
 import * as Dc from './minigames/discovery';
+import * as Ru from './minigames/ruins';
 
 export interface Command { t: string; a?: unknown[] }
 export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number; /** Abyssal Roulette: the wedges the spin landed on. */ picks?: number[]; /** Harvest: resources gained. */ gained?: number; /** A mini-game run as the rules scored it. */ run?: object }
@@ -278,6 +279,8 @@ export const COMMANDS: Record<string, Handler> = {
   wreckrun: (s, a) => { const r = Wk.runWreck(s, int(a, 0, 1, Wk.WR_SITES), a[1]); return r.ok ? { ok: true, run: r } : no(r.reason); },
   discstart: (s, a) => { const r = Dc.startDisc(s, oneOf(a, 0, ['shelf', 'twilight', 'midnight', 'hadal'] as const)); return r.ok ? { ok: true, run: r } : no(r.reason); },
   discrun: (s, a) => { const r = Dc.runDisc(s, a[0]); return r.ok ? { ok: true, run: r } : no(r.reason); },
+  ruinsstart: (s, a) => { const r = Ru.startRuins(s, int(a, 0, 1, Ru.RU_SITES)); return r.ok ? { ok: true, run: r } : no(r.reason); },
+  ruinsrun: (s, a) => { const r = Ru.runRuins(s, int(a, 0, 1, Ru.RU_SITES), a[1]); return r.ok ? { ok: true, run: r } : no(r.reason); },
   assaultrun: (s, a) => { const r = As.runAssault(s, int(a, 0, 1, As.AS_LEVELS), a[1]); return r.ok ? { ok: true, run: r } : no(r.reason); },
   navrun: (s, a) => { const r = Nv.runNav(s, int(a, 0, 1, Nv.NAV_TIERS), a[1]); return r.ok ? { ok: true, run: r } : no(r.reason); },
   otrial: (s, a) => { const r = Tr.fightTrial(s, taps(a, 0)); return r.ok ? { ok: true, won: true, name: String(r.damage) } : no(r.reason); },

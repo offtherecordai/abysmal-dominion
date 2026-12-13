@@ -6,6 +6,7 @@ import * as As from '../src/core/minigames/assault';
 import * as Rx from '../src/core/minigames/reactor';
 import * as Wk from '../src/core/minigames/wreck';
 import * as Dc from '../src/core/minigames/discovery';
+import * as Ru from '../src/core/minigames/ruins';
 import { catalogueBonus } from '../src/core/economy';
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
@@ -244,5 +245,51 @@ describe('Abyssal Discovery (server judges the photos)', () => {
     act('discstart', 'shelf');
     expect(act('discrun', { aim: [], snap: [1, 2, 3, 4, 5, 6, 7, 8, 9] }).results![0]).toMatchObject({ ok: false });
     expect(act('discrun', { aim: [], snap: [9, 3] }).results![0]).toMatchObject({ ok: false });
+  });
+});
+
+/** A methodical delver: aligns each ring from the outside in (the shorter way round), repeats every sequence. */
+function delver(seed: number, level: number, mistakes = 0): Ru.RuAction[] {
+  const e = Ru.newDelve(seed, level), out: Ru.RuAction[] = [];
+  const doIt = (a: Ru.RuAction) => { Ru.act(e, a); out.push(a); };
+  while (!e.done) {
+    const c = e.site.chambers[e.at];
+    if (c.kind === 'rings') {
+      for (let i = 0; i < c.rings.length && !e.done && e.site.chambers[e.at] === c; i++) {
+        const want = c.rings[i].indexOf(c.key[i]), cw = ((-want - c.offset[i]) % Ru.SLOTS + Ru.SLOTS) % Ru.SLOTS;
+        const dir: 1 | -1 = cw <= Ru.SLOTS / 2 ? 1 : -1, n = dir === 1 ? cw : Ru.SLOTS - cw;
+        for (let k = 0; k < n && e.site.chambers[e.at] === c; k++) doIt(['t', i, dir]);
+      }
+    } else {
+      if (mistakes > 0) { mistakes--; doIt(['s', (c.seq[0] + 1) % Ru.STONES]); continue; }
+      for (const st of c.seq) if (!e.done) doIt(['s', st]);
+    }
+  }
+  return out;
+}
+describe('Forgotten Civilizations (server replays the delve)', () => {
+  it('a methodical delver opens every chamber of site 1; the server confirms and unlocks site 2', () => {
+    const { act } = setup();
+    const seed = (act('ruinsstart', 1).results![0].run as { seed: number }).seed;
+    const run = act('ruinsrun', 1, delver(seed, 1)).results![0].run as Ru.RuinsResult;
+    expect(run).toMatchObject({ done: 'cleared', torches: Ru.RU_TORCHES, firstClear: true });
+    expect(run.opened).toBe(run.chambers);
+    expect(act('ruinsstart', 2).results![0].ok).toBe(true);
+  });
+  it('wrong stones cost torches; three mistakes end the delve; impossible actions are refused', () => {
+    const { act } = setup();
+    const seed = (act('ruinsstart', 1).results![0].run as { seed: number }).seed;
+    const run = act('ruinsrun', 1, delver(seed, 1, 3)).results![0].run as Ru.RuinsResult;
+    expect(run).toMatchObject({ done: 'retreat', torches: 0, firstClear: false });
+    act('ruinsstart', 1);
+    expect(act('ruinsrun', 1, [['s', 0]]).results![0]).toMatchObject({ ok: false, reason: 'Invalid run' }); // the first chamber is a lock, not a seal
+    expect(act('ruinsrun', 1, [['t', 9, 1]]).results![0]).toMatchObject({ ok: false });
+  });
+  it('every site from 1 to 12 can be opened (the locks are always solvable)', () => {
+    for (let lv = 1; lv <= Ru.RU_SITES; lv++) for (const seed of [11, 222, 3333]) {
+      const e = Ru.newDelve(seed, lv);
+      for (const a of delver(seed, lv)) Ru.act(e, a);
+      expect(e.done, `site ${lv} seed ${seed}`).toBe('cleared');
+    }
   });
 });
