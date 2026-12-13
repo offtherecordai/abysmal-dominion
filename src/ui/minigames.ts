@@ -12,12 +12,13 @@ import type { GameState } from '../core/state';
 import * as Nv from '../core/minigames/navigator';
 import * as As from '../core/minigames/assault';
 import * as Rx from '../core/minigames/reactor';
+import * as Wk from '../core/minigames/wreck';
 import { playMg, type MgCue } from '../platform/sfx';
 import { esc, sprite } from './html';
 import { rIcons } from './compact';
 import { fmtNum } from '../core/format';
 
-export type MgGame = 'nav' | 'assault' | 'reactor';
+export type MgGame = 'nav' | 'assault' | 'reactor' | 'wreck';
 export interface BoardRow { rank: number; name: string; value: number; you: boolean }
 export interface MgDeps { state: () => GameState; exec: (t: string, ...a: unknown[]) => Promise<CommandResult>; toast: (m: string, bad?: boolean) => void; onClose: () => void; /** Online: a leaderboard's top rows and your own. */ board?: (id: string) => Promise<{ rows: BoardRow[]; you: BoardRow | null } | null> }
 
@@ -29,6 +30,7 @@ export function pilotDeck(s: GameState): string {
   return `<h3 class="to-sect">Pilot's Deck</h3><div class="to-grid mg-deck">
     ${card('nav', 'subs/striker', 'Abyssal Navigator', `Tier ${Math.min(Nv.NAV_TIERS, n.cleared + 1)} · best ${fmtNum(n.best)}`, nr)}
     ${card('assault', 'map/kraken', 'Leviathan Assault', `Encounter ${Math.min(As.AS_LEVELS, a.cleared + 1)} · best ${fmtNum(a.best)}`, ar)}
+    ${card('wreck', 'map_sub_salvage', 'Wreck Recovery', `Site ${Math.min(Wk.WR_SITES, Wk.wreck(s).cleared + 1)} · ${Wk.wreck(s).relics} relic${Wk.wreck(s).relics === 1 ? '' : 's'} raised`, Wk.wreckRunsLeft(s))}
     ${card('reactor', 'magmacore', 'Reactor Technician', `Grid ${Math.min(Rx.RX_LEVELS, Rx.reactor(s).cleared + 1)} · ${Rx.totalStars(s)}/${Rx.RX_LEVELS * 3} stars`, Rx.reactorRunsLeft(s))}</div>`;
 }
 
@@ -36,7 +38,7 @@ export function pilotDeck(s: GameState): string {
 let root: HTMLDivElement | null = null;
 let stopGame: (() => void) | null = null;
 let deps: MgDeps | null = null;
-let pick: Record<MgGame, number> = { nav: 0, assault: 0, reactor: 0 };
+let pick: Record<MgGame, number> = { nav: 0, assault: 0, reactor: 0, wreck: 0 };
 
 export const minigameOpen = () => !!root;
 export function closeMinigame() {
@@ -70,6 +72,7 @@ function lobby(g: MgGame) {
   if (!root || !deps) return;
   const s = deps.state();
   if (g === 'reactor') { reactorLobby(s); return; }
+  if (g === 'wreck') { wreckLobby(s); return; }
   if (g === 'nav') {
     const n = Nv.nav(s), left = Nv.navRunsLeft(s), open = Math.min(Nv.NAV_TIERS, n.cleared + 1);
     const t = pick.nav >= 1 && pick.nav <= open ? pick.nav : open; pick.nav = t;
@@ -126,7 +129,7 @@ async function play(g: MgGame) {
   const r = await deps.exec(g === 'nav' ? 'navstart' : 'assaultstart', tier);
   if (!r.ok || !r.run) { deps.toast(r.reason ?? 'Could not start', true); return; }
   const { seed } = r.run as { seed: number };
-  if (g === 'nav') runNav(seed, tier); else if (g === 'assault') runAssault(seed, tier); else runReactor(seed, tier);
+  if (g === 'nav') runNav(seed, tier); else if (g === 'assault') runAssault(seed, tier); else if (g === 'wreck') runWreck(seed, tier); else runReactor(seed, tier);
 }
 
 // ---------------- the game frame (canvas, HUD, pause, loop) ----------------
@@ -566,6 +569,158 @@ function runAssault(seed: number, level: number) {
       ${run.grants.length ? `<div class="mg-grants">${rIcons(run.grants, 8)}</div>` : '<p class="meta">Practice run: records kept, no rewards.</p>'}`);
   };
   stopGame = loop(f, 'assault', step, draw, () => void end());
+}
+
+// ---------------- Wreck Recovery ----------------
+function wreckLobby(s: GameState) {
+  const w = Wk.wreck(s), left = Wk.wreckRunsLeft(s), open = Math.min(Wk.WR_SITES, w.cleared + 1);
+  const l = pick.wreck >= 1 && pick.wreck <= open ? pick.wreck : open; pick.wreck = l;
+  const lv = Array.from({ length: Wk.WR_SITES }, (_, i) => i + 1).map((k) => {
+    const lock = k > open, best = w.best[k] ?? 0, clear = w.firstClears.includes(k);
+    return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="wreck:${k}"`}><b>${k}</b><small>${lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
+  }).join('');
+  root!.innerHTML = `<div class="mg-lobby mg-l-wr">${back('wreck')}
+    <div class="mg-hero"><img src="${sprite('map_sub_salvage')}" alt="" draggable="false"><div><h2>WRECK RECOVERY</h2><p>Work the claw. Raise the cargo. Mind the urns.</p></div></div>
+    <div class="mg-stats"><span><small>RUNS TODAY</small><b>${left}/${Wk.WR_RUNS_PER_DAY}</b></span><span><small>SITES</small><b>${w.cleared}/${Wk.WR_SITES}</b></span><span><small>RELICS RAISED</small><b>${w.relics}</b></span></div>
+    <h3>WRECK SITE</h3><div class="mg-tiers">${lv}</div>
+    <ul class="mg-how"><li><b>Drag</b> left and right to move the salvage sub. <b>Tap</b> (or press DROP) to lower the claw: it closes on whatever it lands on and hauls it up.</li>
+      <li>The claw <b>swings</b> on its cable: stop smoothly, let it settle, then drop. Currents sway the line at deeper sites.</li>
+      <li><b>Amphorae</b> shatter if the claw strikes them hard or from the side (−${Wk.AMPHORA_PENALTY}); land gently on top to raise one. <b>Urchins</b> fray the cable: three frays end the dive.</li>
+      <li>Raise finds back to back for a <b>chain bonus</b>. Clear the site for a time bonus.</li></ul>
+    <div class="mg-reward"><small>${left ? 'Rewarded run' : 'Practice run (records only): new runs at 00:00 UTC'}</small>${w.firstClears.includes(l) ? '' : `<span>First recovery of site ${l}:</span>${rIcons(Wk.wreckRewards(l, 0, 0, true).slice(1))}`}</div>
+    <button class="btn glow mg-play" data-mg="play" data-v="wreck">DIVE · SITE ${l}</button>${boardBox('mg_wreck')}</div>`;
+  void loadBoard('mg_wreck');
+}
+function drawItem(c: CanvasRenderingContext2D, o: Wk.Item, x: number, y: number, k: number, t: number) {
+  const r = o.r * k;
+  if (o.kind === 'crate') {
+    c.save(); c.translate(x, y); c.rotate(((o.id % 5) - 2) * 0.06);
+    const g = c.createLinearGradient(-r, -r, r, r); g.addColorStop(0, '#6b4a2b'); g.addColorStop(1, '#3b2614'); c.fillStyle = g; c.fillRect(-r, -r * 0.85, r * 2, r * 1.7);
+    c.strokeStyle = '#1f1309'; c.lineWidth = 2; c.strokeRect(-r, -r * 0.85, r * 2, r * 1.7);
+    c.fillStyle = '#4b6b86'; c.fillRect(-r, -r * 0.2, r * 2, r * 0.4); c.fillRect(-r * 0.2, -r * 0.85, r * 0.4, r * 1.7);
+    c.restore();
+  } else if (o.kind === 'gear' || o.kind === 'artifact' || o.kind === 'relic') {
+    const key = o.kind === 'gear' ? `gear/${['harpoon', 'helm', 'rebreather', 'exosuit'][o.id % 4]}` : 'relicbeacon', im = img(key), sz = r * (o.kind === 'gear' ? 2.6 : 2.8);
+    c.shadowColor = o.kind === 'relic' ? '#fbbf24' : o.kind === 'artifact' ? '#a78bfa' : '#38bdf8'; c.shadowBlur = o.kind === 'relic' ? 18 + 6 * Math.sin(t * 4) : 10;
+    if (im.complete && im.naturalWidth) { if (o.kind === 'artifact') c.filter = 'hue-rotate(200deg) saturate(1.4)'; c.drawImage(im, x - sz / 2, y - sz / 2, sz, sz * (im.naturalHeight / im.naturalWidth)); c.filter = 'none'; }
+    c.shadowBlur = 0;
+  } else if (o.kind === 'amphora') {
+    c.save(); c.translate(x, y);
+    const g = c.createLinearGradient(-r, 0, r, 0); g.addColorStop(0, '#7c3a1d'); g.addColorStop(0.5, '#c2703d'); g.addColorStop(1, '#6b2f15'); c.fillStyle = g;
+    c.beginPath(); c.moveTo(-r * 0.25, -r * 1.1); c.lineTo(r * 0.25, -r * 1.1); c.quadraticCurveTo(r * 0.3, -r * 0.6, r * 0.9, -r * 0.2); c.quadraticCurveTo(r * 1.05, r * 0.7, r * 0.2, r * 1.05); c.lineTo(-r * 0.2, r * 1.05); c.quadraticCurveTo(-r * 1.05, r * 0.7, -r * 0.9, -r * 0.2); c.quadraticCurveTo(-r * 0.3, -r * 0.6, -r * 0.25, -r * 1.1); c.fill();
+    c.strokeStyle = 'rgba(30,10,4,.7)'; c.lineWidth = 1.2; c.stroke(); c.strokeStyle = 'rgba(250,210,160,.5)'; c.beginPath(); c.moveTo(-r * 0.7, 0); c.quadraticCurveTo(0, r * 0.2, r * 0.7, 0); c.stroke();
+    c.restore();
+  } else {
+    c.save(); c.translate(x, y); c.strokeStyle = '#1e1b2e'; c.lineWidth = 1.6;
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; c.beginPath(); c.moveTo(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5); c.lineTo(Math.cos(a) * r * 1.5, Math.sin(a) * r * 1.5); c.stroke(); }
+    const g = c.createRadialGradient(-r * 0.2, -r * 0.2, 0, 0, 0, r * 0.75); g.addColorStop(0, '#6d28d9'); g.addColorStop(1, '#140a24'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 0.75, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+}
+function runWreck(seed: number, level: number) {
+  const f = makeFrame('mg-g-wr');
+  const sim = new Wk.WreckSim(seed, level), inp: Wk.WreckInputs = { move: [], drop: [] };
+  let target = sim.subX, lastQ = -1, dropQueued = false, psx = sim.subX, pcx = sim.cx, pcy = sim.cy, shake = 0;
+  const ps: Particle[] = [], pass = Wk.passMark(sim.site);
+  const geo = () => { const k = Math.min(f.w / Wk.WR_W, (f.h - 120) / Wk.WR_H); return { k, ox: (f.w - Wk.WR_W * k) / 2, oy: 64 }; };
+  let downAt = 0, downX = 0, moved = false;
+  f.cv.addEventListener('pointerdown', (e) => { f.cv.setPointerCapture(e.pointerId); downAt = performance.now(); downX = e.clientX; moved = false; });
+  f.cv.addEventListener('pointermove', (e) => {
+    if (!(e.buttons || e.pointerType === 'touch') || f.paused || f.ended) return;
+    if (Math.abs(e.clientX - downX) > 8) moved = true;
+    if (moved) { const r = f.cv.getBoundingClientRect(), g = geo(); target = (e.clientX - r.left - g.ox) / g.k; }
+  });
+  f.cv.addEventListener('pointerup', () => { if (!moved && performance.now() - downAt < 350 && !f.paused && !f.ended) dropQueued = true; });
+  const dropBtn = document.createElement('button'); dropBtn.className = 'wr-drop'; dropBtn.textContent = 'DROP'; dropBtn.onclick = () => { if (!f.paused && !f.ended) dropQueued = true; };
+  root!.querySelector('.mg-game')!.appendChild(dropBtn);
+  const keys = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') target = Math.max(6, target - 5); if (e.key === 'ArrowRight') target = Math.min(94, target + 5); if (e.key === ' ' || e.key === 'ArrowDown') dropQueued = true; if (e.key === 'Escape' || e.key === 'p') pauseMenu(f, 'wreck', !f.paused); };
+  window.addEventListener('keydown', keys);
+  const step = () => {
+    psx = sim.subX; pcx = sim.cx; pcy = sim.cy;
+    const t = sim.tick + 1, q = Math.round(Math.max(6, Math.min(94, target)) * 4);
+    if (q !== lastQ) { inp.move.push([t, q]); lastQ = q; }
+    const drop = dropQueued && sim.mode === 'idle';
+    if (drop) inp.drop.push(t);
+    if (sim.mode === 'idle') dropQueued = false;
+    for (const e of sim.step(q / 4, drop)) {
+      if (e.kind === 'drop') playMg('count');
+      if (e.kind === 'grab') playMg('armor');
+      if (e.kind === 'miss') floatText(ps, e.x, e.y, 'EMPTY', '#94a3b8');
+      if (e.kind === 'bank') { playMg(e.item === 'relic' ? 'relic' : 'pickup'); floatText(ps, e.x, e.y + 10, `+${e.value} ${Wk.ITEM[e.item!].label}`, e.item === 'relic' ? '#ffd27a' : '#7df9ff'); burst(ps, e.x, e.y + 4, 12, '#7df9ff', 25, 1); }
+      if (e.kind === 'shatter') { playMg('hit'); shake = 8; burst(ps, e.x, e.y, 22, '#c2703d', 30, 1.4); floatText(ps, e.x, e.y, `SHATTERED −${Wk.AMPHORA_PENALTY}`, '#fca5a5'); }
+      if (e.kind === 'fray') { playMg('hit'); shake = 10; burst(ps, e.x, e.y, 16, '#a78bfa', 28, 1.2); floatText(ps, e.x, e.y, 'CABLE FRAYED', '#fca5a5'); if (navigator.vibrate) navigator.vibrate(60); }
+      if (e.kind === 'snap') playMg('crash');
+      if (e.kind === 'end') playMg(sim.done === 'cleared' ? 'win' : sim.score >= pass ? 'win' : 'lose');
+    }
+    return !!sim.done;
+  };
+  const draw = (alpha: number, now: number) => {
+    const c = f.cx, { k, ox, oy } = geo(), t = now / 1000, W = f.w, Hh = f.h, s = sim.site;
+    const X = (x: number) => ox + x * k, Y = (y: number) => oy + y * k;
+    c.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
+    const bg = c.createLinearGradient(0, 0, 0, Hh); bg.addColorStop(0, '#0b4a6e'); bg.addColorStop(0.25, '#06304d'); bg.addColorStop(1, '#010c18');
+    c.fillStyle = bg; c.fillRect(0, 0, W, Hh);
+    c.save(); const sh = shake; shake *= 0.85; c.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+    // Light shafts from the surface.
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) { const x0 = W * (0.1 + i * 0.2) + Math.sin(t * 0.3 + i) * 20; const g = c.createLinearGradient(0, Y(Wk.TOP_Y), 0, Hh * 0.8); g.addColorStop(0, 'rgba(140,210,255,.10)'); g.addColorStop(1, 'rgba(140,210,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(x0 - 12, Y(Wk.TOP_Y)); c.lineTo(x0 + 12, Y(Wk.TOP_Y)); c.lineTo(x0 + 60, Hh * 0.8); c.lineTo(x0 - 30, Hh * 0.8); c.closePath(); c.fill(); }
+    c.restore();
+    // The wreck behind the finds.
+    const hull = img('map_ruin'); if (hull.complete && hull.naturalWidth) { c.globalAlpha = 0.35; const hw = Wk.WR_W * k * 0.95; c.drawImage(hull, X(Wk.WR_W * 0.03), Y(s.floor[0] - 46), hw, hw * (hull.naturalHeight / hull.naturalWidth)); c.globalAlpha = 1; }
+    // Seabed.
+    c.beginPath(); c.moveTo(X(0), Hh); for (let i = 0; i < s.floor.length; i++) c.lineTo(X(i * 2), Y(s.floor[i])); c.lineTo(X(Wk.WR_W), Hh); c.closePath();
+    const pat = rockPattern(c); if (pat) { pat.setTransform(new DOMMatrix()); c.fillStyle = pat; c.fill(); }
+    const sg = c.createLinearGradient(0, Y(s.floor[0] - 10), 0, Hh); sg.addColorStop(0, 'rgba(194,160,110,.35)'); sg.addColorStop(1, 'rgba(0,0,0,.6)'); c.fillStyle = sg; c.fill();
+    // Surface line.
+    c.strokeStyle = 'rgba(180,230,255,.5)'; c.lineWidth = 2; c.beginPath(); for (let x = 0; x <= Wk.WR_W; x += 2) c.lineTo(X(x), Y(Wk.TOP_Y - 6) + Math.sin(x * 0.4 + t * 2) * 1.5); c.stroke();
+    // Finds.
+    for (const o of s.items) { if (o.gone && o !== sim.held) continue; if (o === sim.held) continue; drawItem(c, o, X(o.x), Y(o.y), k, t); }
+    // Cable, claw and what it carries.
+    const sx = psx + (sim.subX - psx) * alpha, cx = pcx + (sim.cx - pcx) * alpha, cy = pcy + (sim.cy - pcy) * alpha;
+    c.strokeStyle = sim.frays ? `rgba(255,${200 - sim.frays * 50},${200 - sim.frays * 60},.9)` : 'rgba(210,230,240,.9)'; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(X(sx), Y(Wk.TOP_Y)); c.quadraticCurveTo(X((sx + cx) / 2 + (cx - sx) * 0.1), Y((Wk.TOP_Y + cy) / 2), X(cx), Y(cy)); c.stroke();
+    if (sim.held) drawItem(c, sim.held, X(cx), Y(cy + Wk.CLAW_R + sim.held.r * 0.6), k, t);
+    const open = sim.mode === 'grab' ? sim.grabT / 8 : sim.held ? 0 : 1, cr = Wk.CLAW_R * k * 1.5;
+    c.save(); c.translate(X(cx), Y(cy)); c.strokeStyle = '#cbd5e1'; c.lineWidth = 2.6; c.lineCap = 'round';
+    c.fillStyle = '#64748b'; c.beginPath(); c.arc(0, 0, cr * 0.45, 0, Math.PI * 2); c.fill();
+    for (const side of [-1, 0, 1]) { const a = side * (0.35 + open * 0.55); c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.sin(a) * cr * 1.1, Math.cos(a) * cr * 0.9); c.lineTo(Math.sin(a * 0.4) * cr * 0.7, Math.cos(a) * cr * 1.5); c.stroke(); }
+    c.restore();
+    if (sim.mode === 'idle') { c.strokeStyle = 'rgba(253,230,138,.35)'; c.setLineDash([3, 5]); c.beginPath(); c.moveTo(X(cx), Y(cy + 4)); c.lineTo(X(cx), Y(Wk.floorAt(s, cx))); c.stroke(); c.setLineDash([]); }
+    // The salvage sub on the surface line.
+    const sub = img('subs/scout'); if (sub.complete && sub.naturalWidth) { const L = 20 * k, Wd = L * (sub.naturalHeight / sub.naturalWidth); c.save(); c.translate(X(sx), Y(Wk.TOP_Y - 3)); if (sim.subV < -1) c.scale(-1, 1); c.drawImage(sub, -L / 2, -Wd / 2, L, Wd); c.restore(); }
+    // Particles.
+    const dt = 1 / 60;
+    for (let i = ps.length - 1; i >= 0; i--) {
+      const p = ps[i]; p.life -= dt; if (p.life <= 0) { ps.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; const a = p.life / p.max; c.globalAlpha = a;
+      if (p.text) { c.fillStyle = p.color; c.font = '900 13px system-ui'; c.textAlign = 'center'; c.shadowColor = '#000'; c.shadowBlur = 4; c.fillText(p.text, X(p.x), Y(p.y) - (1 - a) * 24); c.shadowBlur = 0; continue; }
+      c.fillStyle = p.color; c.beginPath(); c.arc(X(p.x), Y(p.y), p.size * k * 0.5, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1; c.restore();
+    hudWr();
+  };
+  let hudKey = '';
+  const hudWr = () => {
+    const key = `${sim.score}|${Math.ceil(sim.timeLeft)}|${sim.frays}|${sim.combo}`;
+    if (key === hudKey) return; hudKey = key;
+    f.hud.innerHTML = `<div class="mg-score"><b>${fmtNum(sim.score)}</b><small>SITE ${level} · ${Math.floor(sim.timeLeft / 60)}:${String(Math.ceil(sim.timeLeft % 60) % 60).padStart(2, '0')}${sim.combo > 1 ? ` · CHAIN ×${sim.combo}` : ''}</small></div>
+      <div class="wr-cable">${Array.from({ length: Wk.FRAYS }, (_, i) => `<i class="${i < Wk.FRAYS - sim.frays ? 'on' : ''}"></i>`).join('')}<small>CABLE</small></div>
+      <div class="wr-pass"><small>RECOVERY TARGET ${fmtNum(pass)}</small><i style="width:${Math.min(100, (sim.score / pass) * 100)}%"></i></div>`;
+  };
+  const end = async () => {
+    window.removeEventListener('keydown', keys);
+    if (!deps || !root) return;
+    const r = await deps.exec('wreckrun', level, inp);
+    const run = r.run as Wk.WreckResult | undefined;
+    if (!r.ok || !run) { results('wreck', `<h2>RUN NOT FILED</h2><p>${esc(r.reason ?? 'The server could not confirm this run.')}</p>`); return; }
+    const b = run.banked;
+    results('wreck', `<h2 class="${run.passed ? 'won' : 'lost'}">${run.done === 'snap' ? 'CABLE SNAPPED' : run.passed ? (run.done === 'cleared' ? 'SITE CLEARED' : 'SITE RECOVERED') : 'TARGET MISSED'}</h2>${run.record ? '<em class="mg-rec">NEW RECORD</em>' : ''}
+      <div class="mg-big">${fmtNum(run.score)}</div>
+      <div class="mg-rows"><span>Crates · equipment<b>${b.crate} · ${b.gear}</b></span><span>Artifacts · relics<b>${b.artifact} · ${b.relic}</b></span><span>Amphorae raised · shattered<b>${b.amphora} · ${run.shattered}</b></span><span>Recovery target<b>${fmtNum(run.pass)}</b></span></div>
+      ${run.firstClear ? `<p class="mg-first">Site ${level} recovered for the first time${level < Wk.WR_SITES ? ` · Site ${level + 1} unlocked` : ''}</p>` : ''}
+      ${run.grants.length ? `<div class="mg-grants">${rIcons(run.grants, 8)}</div>` : '<p class="meta">Practice run: records kept, no rewards.</p>'}`);
+  };
+  stopGame = loop(f, 'wreck', step, draw, () => void end());
 }
 
 // ---------------- Reactor Technician ----------------

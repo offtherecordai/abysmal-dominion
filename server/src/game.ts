@@ -39,7 +39,7 @@ export const MAX_COMMANDS = 40;
 export const MAX_PAYLOAD = 32 * 1024;
 export const BOARDS = ['power', 'magmacore'] as const;
 /** Pilot-game personal bests (best score kept): Abyssal Navigator and Leviathan Assault. */
-export const MG_BOARDS = ['mg_nav', 'mg_assault'] as const;
+export const MG_BOARDS = ['mg_nav', 'mg_assault', 'mg_wreck'] as const;
 export type BoardId = (typeof BOARDS)[number] | 'crucible' | (typeof MG_BOARDS)[number];
 
 const LIVEOPS = validate(liveopsJson);
@@ -278,8 +278,9 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
   // Pilot games: a run the server replayed goes onto that game's leaderboard (the board keeps each pilot's best).
   req.cmds.forEach((c, i) => {
     const run = out[i]?.ok ? (out[i].run as { score?: number } | undefined) : undefined;
-    if (!run || typeof run.score !== 'number' || (c?.t !== 'navrun' && c?.t !== 'assaultrun')) return;
-    try { nk.leaderboardRecordWrite(c.t === 'navrun' ? 'mg_nav' : 'mg_assault', ctx.userId!, boardName(state, ctx.userId!), Math.round(run.score), 0, null); }
+    const board = c?.t === 'navrun' ? 'mg_nav' : c?.t === 'assaultrun' ? 'mg_assault' : c?.t === 'wreckrun' ? 'mg_wreck' : null;
+    if (!run || typeof run.score !== 'number' || !board) return;
+    try { nk.leaderboardRecordWrite(board, ctx.userId!, boardName(state, ctx.userId!), Math.round(run.score), 0, null); }
     catch (e) { logger?.warn('pilot board write failed: %v', String(e)); }
   });
   // Battles that matter to the Covenant go onto its shared report archive.

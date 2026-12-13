@@ -4,6 +4,7 @@ import { FakeNakama, ctxFor } from './fakeNakama';
 import * as Nv from '../src/core/minigames/navigator';
 import * as As from '../src/core/minigames/assault';
 import * as Rx from '../src/core/minigames/reactor';
+import * as Wk from '../src/core/minigames/wreck';
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 const A = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -164,5 +165,46 @@ describe('Reactor Technician (server replays the moves)', () => {
     const locked = g.cells.findIndex((c) => c.locked);
     expect(locked).toBeGreaterThanOrEqual(0);
     expect(act('reactorrun', 6, [[locked, 0]]).results![0]).toMatchObject({ ok: false, reason: 'Invalid run' });
+  });
+});
+
+/** A steady salvager: parks over the best unblocked find, waits for the swing to settle, drops. */
+function salvager(seed: number, level: number): { inp: Wk.WreckInputs; sim: Wk.WreckSim } {
+  const sim = new Wk.WreckSim(seed, level), inp: Wk.WreckInputs = { move: [], drop: [] };
+  let last = -1;
+  while (!sim.done) {
+    const t = sim.tick + 1;
+    let target = sim.subX, drop = false;
+    if (sim.mode === 'idle') {
+      const finds = sim.site.items.filter((o) => !o.gone && o.kind !== 'urchin');
+      const blocked = (o: Wk.Item) => sim.site.items.some((u) => !u.gone && u !== o && Math.abs(u.x - o.x) < u.r + Wk.CLAW_R && u.y < o.y && (u.kind === 'urchin' || u.kind === 'amphora'));
+      const o = finds.filter((x) => !blocked(x)).sort((a, b) => Wk.ITEM[b.kind].value - Wk.ITEM[a.kind].value)[0] ?? finds[0];
+      if (o) { target = o.x; drop = Math.abs(sim.subX - o.x) < 1 && Math.abs(sim.cx - sim.subX) < 1.2 && Math.abs(sim.subV) < 3; }
+    }
+    const q = Math.round(target * 4); if (q !== last) { inp.move.push([t, q]); last = q; }
+    if (drop) inp.drop.push(t);
+    sim.step(q / 4, drop);
+  }
+  return { inp, sim };
+}
+describe('Wreck Recovery (server replays the dive)', () => {
+  it('a steady salvager recovers site 1; the server agrees on the score and unlocks site 2', () => {
+    const { act, nk } = setup();
+    const seed = (act('wreckstart', 1).results![0].run as { seed: number }).seed;
+    const { inp, sim } = salvager(seed, 1);
+    const run = act('wreckrun', 1, inp).results![0].run as Wk.WreckResult;
+    expect(run.score).toBe(sim.final);
+    expect(run.passed).toBe(true);
+    expect(run.firstClear).toBe(true);
+    expect(act('wreckstart', 2).results![0].ok).toBe(true);
+    expect(handleLeaderboard(ctxFor(A), nk, JSON.stringify({ board: 'mg_wreck' })).rows[0]).toMatchObject({ value: run.score });
+  });
+  it('the same inputs replay to the same dive; tampered inputs are refused', () => {
+    const { act } = setup();
+    const a = salvager(777, 6), b = Wk.replayWreck(777, 6, a.inp);
+    expect(b.final).toBe(a.sim.final);
+    act('wreckstart', 1);
+    expect(act('wreckrun', 1, { move: [[3, 1], [1, 1]], drop: [] }).results![0]).toMatchObject({ ok: false, reason: 'Invalid run' });
+    expect(act('wreckrun', 1, { move: [], drop: [5, 2] }).results![0]).toMatchObject({ ok: false });
   });
 });
