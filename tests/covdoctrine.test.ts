@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { handleAct, handleLoad, setupLeaderboards, transact } from '../server/src/game';
-import { handleDev, handlePactCreate, handlePactJoin, handlePacts } from '../server/src/social';
+import { handleDev, handlePactCreate, handlePactJoin, handlePactOrder, handlePacts } from '../server/src/social';
 import { FakeNakama, ctxFor } from './fakeNakama';
 import { covenantBonus } from '../src/core/economy';
 import { doctrineXpNeed } from '../src/data/covenant';
@@ -51,5 +51,20 @@ describe('Real Covenant Doctrines (shared between real members)', () => {
     // Loading again does not re-add anything.
     expect(JSON.stringify(handleLoad(ctxFor(A), nk, now).state.pactDoctrines)).toBe(once);
     expect(JSON.stringify(handleLoad(ctxFor(B), nk, now).state.pactDoctrines)).toBe(once);
+  });
+});
+
+describe('Covenant announcement (Warlord only, shared by every member)', () => {
+  it('the Warlord pins a filtered announcement; members see it and are notified; members cannot post', () => {
+    const { nk, now } = setup();
+    nk.notifications = [];
+    const r = handlePactOrder(ctxFor(A), nk, JSON.stringify({ op: 'notice', text: 'Rally on the Kraken at 20:00' }), now);
+    expect(r.result).toMatchObject({ ok: true });
+    expect(handlePacts(ctxFor(B), nk, now).mine?.order.notice?.text).toBe('Rally on the Kraken at 20:00');
+    expect(nk.notifications.some((n) => n.userId === B && (n.content as { kind?: string }).kind === 'notice')).toBe(true);
+    expect(handlePactOrder(ctxFor(B), nk, JSON.stringify({ op: 'notice', text: 'hi' }), now).result.ok).toBe(false);
+    expect(handlePactOrder(ctxFor(A), nk, JSON.stringify({ op: 'notice', text: 'x'.repeat(250) }), now).result.ok).toBe(false);
+    handlePactOrder(ctxFor(A), nk, JSON.stringify({ op: 'notice', text: '' }), now);
+    expect(handlePacts(ctxFor(B), nk, now).mine?.order.notice).toBeUndefined();
   });
 });

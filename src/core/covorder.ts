@@ -6,7 +6,7 @@
  *
  * Player-facing copy never shows the internal level numbers: a tier is always shown by its title.
  */
-import { validName } from './moderation';
+import { cleanChat, validName } from './moderation';
 import type { GameState } from './state';
 
 export type TierLevel = 1 | 2 | 3 | 4 | 5;
@@ -84,6 +84,8 @@ export interface CovOrder {
   wins: string[];
   /** Team score toward the tier-2 flags. */
   team: Partial<Record<TeamKey, number>>;
+  /** The Warlord's pinned announcement, shown at the top of the Covenant screen (empty when none). */
+  notice?: { text: string; at: number };
 }
 export const newOrder = (): CovOrder => ({ titles: DEFAULT_TITLES.map((t) => [t[0], t[1]] as [string, string]), locks: {}, tiers: {}, badges: {}, flag: 1, prestige: [], picks: 0, wins: [], team: {} });
 
@@ -101,7 +103,19 @@ export function normalizeOrder(raw: unknown): CovOrder {
   o.wins = (r.wins ?? []).filter((x) => typeof x === 'string').slice(-20);
   for (const k of ['gifts', 'surge', 'rallies', 'honor', 'directive'] as TeamKey[]) { const n = Number(r.team?.[k]); if (n > 0 && Number.isFinite(n)) o.team[k] = Math.floor(n); }
   o.flag = typeof r.flag === 'number' && flagUnlocked({ ...o, flag: 1 }, r.flag) ? r.flag : 1;
+  if (r.notice && typeof r.notice.text === 'string' && r.notice.text.trim()) { const t = cleanChat(r.notice.text.slice(0, NOTICE_MAX)); if (t) o.notice = { text: t, at: Number(r.notice.at) || 0 }; }
   return o;
+}
+/** The pinned announcement: at most NOTICE_MAX characters, filtered like chat; empty text takes it down. */
+export const NOTICE_MAX = 200;
+export function setNotice(o: CovOrder, raw: unknown, now: number): Res {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) { delete o.notice; return { ok: true }; }
+  if (text.length > NOTICE_MAX) return no(`Keep it under ${NOTICE_MAX} characters`);
+  const t = cleanChat(text);
+  if (!t) return no('That announcement cannot be posted');
+  o.notice = { text: t, at: now };
+  return { ok: true };
 }
 
 export type Res = { ok: true } | { ok: false; reason: string };

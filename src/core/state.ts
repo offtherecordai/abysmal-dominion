@@ -149,6 +149,8 @@ export interface GameState {
   pact?: { id: string; name: string; tag: string } | null;
   /** Server mode: the real Covenant's shared Doctrine levels, mirrored by the game server (server/src/covdoctrine.ts). */
   pactDoctrines?: Partial<Record<import('../data/covenant').DoctrineId, { level: number; xp: number }>>;
+  /** Server mode: battle reports up to this time have gone to the Covenant's shared archive (server/src/covreports.ts). */
+  covReportAt?: number;
   /** Server mode: this commander's action-request rate window (server/src/game.ts). */
   rate?: { at: number; n: number };
   /** Server mode: donations made here and not yet added to the Covenant's shared Doctrines (the server drains it). */

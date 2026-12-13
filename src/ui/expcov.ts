@@ -21,7 +21,7 @@ import { chips } from './common';
 import { accordsTab, territoryTab } from './territory';
 import { charterHead, charterOf, flagsPage, membersPage, warlordPage } from './charter';
 import type { UiState } from './types';
-import { helpBoard, rallyBoard, realHelp, realHelpCount } from '../net/helpboard';
+import { covReports, helpBoard, rallyBoard, realHelp, realHelpCount } from '../net/helpboard';
 
 /** Fast-forward battle playback: round-by-round fleet strength for both sides, hero bursts, then the verdict. */
 export function playbackModal(_s: GameState, r: CombatReport, round: number, speed: number): string {
@@ -45,7 +45,7 @@ export function playbackModal(_s: GameState, r: CombatReport, round: number, spe
 }
 
 // ---------------- Covenant ----------------
-export type CovTab = 'flags' | 'charter' | 'territory' | 'accords' | 'assist' | 'doctrines' | 'vault' | 'rallies' | 'members' | 'rankings' | 'crucible';
+export type CovTab = 'flags' | 'charter' | 'territory' | 'accords' | 'assist' | 'doctrines' | 'vault' | 'rallies' | 'members' | 'rankings' | 'crucible' | 'reports';
 export interface CovUi extends ComposerUi { covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null; forms: { covName: string; covTag: string }; covPage?: UiState['covPage']; covMember?: string | null; covDraft?: UiState['covDraft'] }
 /** A doctrine's icon inside the card's medallion: the painted icon once delivered, else the line icon. */
 const docIcon = (d: { id: string; icon: string }) => {
@@ -152,6 +152,15 @@ function realRallies(s: GameState, ui: CovUi, mineHtml: string): string {
     <p class="meta">Rallies muster for 5 minutes, then launch together. The battle is fought once with every commander's fleet and each of you gets the same result. Every contingent needs at least one ${esc(TROOPS.rally.name)}.</p></div>`;
 }
 
+const REPORT_ICON: Record<string, string> = { rally: '🐙', assault: '⚔', raid: '⚔', defense: '🛡', contest: '⛏' };
+/** The real Covenant's shared battle archive: every member's rallies, assaults, raids, defences and pocket fights. */
+function reportsTab(s: GameState): string {
+  const list = covReports().reports;
+  const ago = (t: number) => { const m = Math.max(0, Math.round((s.now - t) / 60_000)); return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
+  const rows = list.map((r) => `<div class="cv-rep ${r.won ? 'won' : 'lost'}"><span class="cv-rk">${REPORT_ICON[r.kind] ?? '⚔'}</span><span class="grow"><b>${esc(r.name)}</b><small>${esc(r.title)}${r.allies ? ` · ${r.allies + 1} commanders` : ''}</small><small>${fmtNum(r.power)} vs ${fmtNum(r.enemy)} power · ${fmtNum(r.lost)} subs lost · ${ago(r.at)}</small></span><span class="tag ${r.won ? 'ok' : 'bad'}">${r.won ? 'Victory' : 'Defeat'}</span></div>`).join('');
+  return `<div class="cv-reps"><p class="meta">Every member's rallies, assaults, raids, defences and Strata Pocket fights, newest first.</p>${rows || '<p class="meta">No shared battles yet.</p>'}</div>`;
+}
+
 /** Members, flags and the Warlord's controls: the charter screen shared with server play (ui/charter.ts). */
 function membersTab(s: GameState, ui: CovUi): string {
   const c = charterOf(s, { net: null });
@@ -162,12 +171,12 @@ function membersTab(s: GameState, ui: CovUi): string {
 /** My Covenant: its header, then Territory, Accords, Assist, Hullworks and Members behind a row of pills. */
 export function covenantHub(s: GameState, ui: CovUi): string {
   const c = s.covenant, ch = charterOf(s, { net: null });
-  const tabs: [CovTab, string][] = [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['territory', 'Territory'], ['accords', 'Accords'], ['assist', 'Assist'], ['doctrines', 'Tech']];
+  const tabs: [CovTab, string][] = [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['territory', 'Territory'], ['accords', 'Accords'], ['assist', 'Assist'], ['doctrines', 'Tech'], ...(realHelp(s) ? [['reports', 'Reports'] as [CovTab, string]] : [])];
   const cur: CovTab = tabs.some(([t]) => t === ui.covTab) ? ui.covTab : 'members';
   const openReq = realHelp(s) ? realHelpCount(s) > 0 : C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length && C.assistsLeft(s) > 0;
   // A pip marks a claimable reward or a member asking for help, never an action that is merely available.
   const badge = (t: CovTab) => ((t === 'assist' && openReq) || (t === 'flags' && ch?.warlord && ch.order.picks > 0) ? '<i class="pip"></i>' : '');
-  const body = cur === 'territory' ? territoryTab(s, ui) : cur === 'accords' ? accordsTab(s) : cur === 'assist' ? assistTab(s) : cur === 'doctrines' ? doctrineTab(s, ui) : membersTab(s, { ...ui, covTab: cur });
+  const body = cur === 'territory' ? territoryTab(s, ui) : cur === 'accords' ? accordsTab(s) : cur === 'assist' ? assistTab(s) : cur === 'doctrines' ? doctrineTab(s, ui) : cur === 'reports' ? reportsTab(s) : membersTab(s, { ...ui, covTab: cur });
   const extra = `<div class="ch-side"><span title="${C.donationsLeft(s)} donations and ${C.assistsLeft(s)} assists left today">${stat('<span class="st-g">✦</span>', fmtNum(c.honor))}</span><button class="btn sm ghost" data-act="covleave">Leave</button></div>`;
   return `${ch ? charterHead(ch, extra) : ''}
     ${reignStrip(s)}<nav class="cv-tabs">${tabs.map(([t, l]) => `<button class="${cur === t ? 'on' : ''}" data-act="covtab" data-v="${t}">${l}${badge(t)}</button>`).join('')}</nav>

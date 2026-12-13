@@ -30,6 +30,7 @@ import { noteActiveDay } from '../../src/core/metrics';
 import { HELP_CMDS, postHelp } from './covhelp';
 import { postRally, settleRallies } from './covrally';
 import { syncDoctrines } from './covdoctrine';
+import { postReports, takeFresh, type CovReport } from './covreports';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
@@ -219,8 +220,10 @@ export function handleLoad(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: ()
   // Covenant rallies whose muster ended are fought first, so this load already carries the shared battle.
   if (ctx.userId) settleRallies(nk, ctx, now, logger);
   // The first visit of a day counts toward the sign-up day's retention (aggregate only).
-  const { state, out } = transact(nk, ctx, now, (s) => noteActiveDay(s), logger);
+  let shared: CovReport[] = [];
+  const { state, out } = transact(nk, ctx, now, (s) => { shared = takeFresh(s, ctx.userId ?? '', boardName(s, ctx.userId ?? '')); return noteActiveDay(s); }, logger);
   if (out != null) recordVisit(nk, state.createdAt, out, logger);
+  if (ctx.userId) postReports(nk, ctx.userId, shared, logger);
   // A real Covenant's shared Doctrines, mirrored onto the save (and any donations still pending, added).
   const synced = syncDoctrines(nk, ctx, now, state, logger);
   return { state: synced, serverNow: synced.now };
@@ -238,7 +241,7 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     if (c?.t === 'rename') want.names = true;
     if (c?.t === 'teleport' && Array.isArray(c.a) && Number.isInteger(c.a[0]) && Number.isInteger(c.a[1])) want.points!.push({ X: c.a[0] as number, Y: c.a[1] as number });
   }
-  let newSkins: string[] = [];
+  let newSkins: string[] = [], shared: CovReport[] = [];
   const { state, out } = transact(nk, ctx, now, (s) => {
     // Rate limit: at most RATE_MAX action requests per commander in any RATE_WINDOW_MS (the client batches, so
     // a real player stays far below it). A flood is refused, and logged as an anomaly.
@@ -248,6 +251,7 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     const had = new Set(s.skins.owned), crystals = s.crystals;
     const r = req.cmds!.map((c) => (c && ONLINE_BLOCKED.has(c.t) ? { ok: false, reason: 'Not available online' } : runCommand(s, c)));
     newSkins = s.skins.owned.filter((id) => !had.has(id));
+    shared = takeFresh(s, ctx.userId ?? '', boardName(s, ctx.userId ?? ''));
     // Anomaly log: a request that was mostly refused (tampered or scripted commands), or a Crystal jump from play.
     const refused = r.filter((x) => !x.ok).length;
     if (refused >= 10) logger?.warn('anomaly: %d of %d commands refused user=%s first=%s', refused, r.length, ctx.userId ?? '?', String(r.find((x) => !x.ok)?.reason ?? ''));
@@ -268,6 +272,8 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     const g = groupOf(nk, ctx.userId), who = state.commander || ctx.username;
     if (g) notifyCovenant(nk, g, ctx.userId, LIVE.RALLY, 'rally', { text: `${who} launched a Covenant rally: 5 minutes to join` }, { cat: 'rally', title: 'Covenant rally launched', body: `${who} is mustering a rally. Join within 5 minutes.` }, logger);
   }
+  // Battles that matter to the Covenant go onto its shared report archive.
+  if (ctx.userId) postReports(nk, ctx.userId, shared, logger);
   // Donations to a real Covenant's Doctrines: added to the shared table, which is mirrored back onto the save.
   const synced = syncDoctrines(nk, ctx, now, state, logger);
   return { state: synced, serverNow: synced.now, results: out };

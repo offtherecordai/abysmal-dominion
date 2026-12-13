@@ -294,6 +294,7 @@ export const COMMANDS: Record<string, Handler> = {
   // The Warlord's controls for the offline Covenant (server mode runs the same rules in server/src/social.ts).
   avatar: (s, a) => res(Av.setPortrait(s, str(a, 0))),
   covtitles: (s, a) => res(C.covSetTitles(s, titlesArg(a))),
+  covnotice: (s, a) => res(C.covSetNotice(s, typeof a[0] === 'string' ? a[0].slice(0, 400) : '')),
   covlock: (s, a) => res(C.covSetLock(s, oneOf(a, 0, LOCK_IDS), a[1] === true)),
   covtier: (s, a) => res(C.covSetTier(s, str(a, 0), int(a, 1, 1, 4))),
   covbadge: (s, a) => res(C.covSetBadge(s, str(a, 0), oneOf(a, 1, BADGE_IDS), a[2] === true)),

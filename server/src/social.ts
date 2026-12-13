@@ -198,7 +198,7 @@ export function handlePacts(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: (
 /** The Warlord's controls. Every op is re-checked here: only the Covenant's leader (Nakama superadmin) may run them. */
 export function handlePactOrder(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): PactsResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
-  const req = parse<{ op?: unknown; member?: unknown; tier?: unknown; badge?: unknown; on?: unknown; lock?: unknown; flag?: unknown; titles?: unknown; name?: unknown; tag?: unknown }>(payload);
+  const req = parse<{ op?: unknown; text?: unknown; member?: unknown; tier?: unknown; badge?: unknown; on?: unknown; lock?: unknown; flag?: unknown; titles?: unknown; name?: unknown; tag?: unknown }>(payload);
   const done = (reason: string | null) => ({ ...handlePacts(ctx, nk, now, logger), result: reason ? { ok: false, reason } : { ok: true } });
   const g = myGroup(nk, me);
   if (!g) return done('Join a Covenant first');
@@ -209,6 +209,11 @@ export function handlePactOrder(ctx: nkruntime.Context, nk: nkruntime.Nakama, pa
   const r2s = (r: O.Res) => (r.ok ? null : r.reason);
   switch (req.op) {
     case 'titles': return done(editOrder(nk, gid, (o) => r2s(O.setTitles(o, Array.isArray(req.titles) ? (req.titles as unknown[]).slice(0, 5).map((p) => (Array.isArray(p) ? [String(p[0] ?? '').slice(0, 40), String(p[1] ?? '').slice(0, 40)] : ['', ''])) as [string, string][] : []))).reason);
+    case 'notice': {
+      const out = editOrder(nk, gid, (o) => r2s(O.setNotice(o, typeof req.text === 'string' ? req.text.slice(0, 400) : '', now())));
+      if (!out.reason && out.order.notice) notifyCovenant(nk, gid, me, LIVE.COV_EVENT, 'notice', { kind: 'notice', text: `📌 Warlord: ${out.order.notice.text}` }, { cat: 'events', title: 'Covenant announcement', body: out.order.notice.text }, logger);
+      return done(out.reason);
+    }
     case 'lock': return done(editOrder(nk, gid, (o) => r2s(O.setLock(o, req.lock as O.LockId, req.on === true))).reason);
     case 'flag': return done(editOrder(nk, gid, (o) => r2s(O.equipFlag(o, Number(req.flag)))).reason);
     case 'pick': return done(editOrder(nk, gid, (o) => r2s(O.pickFlag(o, Number(req.flag)))).reason);

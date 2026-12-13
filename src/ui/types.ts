@@ -80,7 +80,7 @@ export interface UiState {
   /** My Covenant: its inner page (members, flags, the Warlord's controls) and the member whose card is open. */
   covPage?: 'members' | 'flags' | 'warlord'; covMember?: string | null;
   /** The Warlord's drafts: tier titles being edited, and the new name and tag. */
-  covDraft?: { titles: [string, string][]; name: string; tag: string } | null; covSolo?: 'create' | 'join' | 'invites'; covInv?: 'invite' | 'apply'; covWar?: 'rallies' | 'crucible';
+  covDraft?: { titles: [string, string][]; name: string; tag: string; notice?: string } | null; covSolo?: 'create' | 'join' | 'invites'; covInv?: 'invite' | 'apply'; covWar?: 'rallies' | 'crucible';
   /** Sub-Level Push: open panel, chapter in view and the selected stage. */
   xp?: ExpUi;
 }

@@ -16,6 +16,12 @@ export const realHelp = (s: GameState) => !!s.pact?.id;
 /** Open requests still answerable today, for the chip and the tab pip. */
 export const realHelpCount = (s: GameState) => (realHelp(s) ? Math.min(board.assistsLeft, board.requests.filter((r) => r.endAt > s.now && r.helps < r.maxHelps).length) : 0);
 
+/** The real Covenant's shared battle-report archive (server/src/covreports.ts), newest first. */
+export interface CovReportView { id: string; name: string; kind: string; title: string; won: boolean; at: number; power: number; enemy: number; lost: number; allies?: number }
+let archive: { reports: CovReportView[]; at: number } = { reports: [], at: 0 };
+export function setCovReports(r: { reports?: CovReportView[] }, at = Date.now()) { archive = { reports: r.reports ?? [], at }; }
+export const covReports = () => archive;
+
 /** The real Covenant's rally board as this client last saw it (server/src/covrally.ts). */
 import type { RallyView } from '../core/covrally';
 let rallies: { open: RallyView[]; recent: RallyView[]; at: number } = { open: [], recent: [], at: 0 };

@@ -101,6 +101,7 @@ const wrap = (r: O.Res): ActionResult => (r.ok ? { ok: true } : { ok: false, rea
 function warlordOnly(s: GameState): ActionResult | null { if (!s.covenant?.id) return { ok: false, reason: 'Join a Covenant first' }; return isWarlordOffline(s) ? null : notWarlord; }
 const memberIds = (s: GameState) => new Set(['you', ...covMembers(s, 1000).map((m) => m.id)]);
 export function covSetTitles(s: GameState, titles: [string, string][]): ActionResult { return warlordOnly(s) ?? wrap(O.setTitles(orderOf(s), titles)); }
+export function covSetNotice(s: GameState, text: string): ActionResult { return warlordOnly(s) ?? wrap(O.setNotice(orderOf(s), text, s.now)); }
 export function covSetLock(s: GameState, id: LockId, on: boolean): ActionResult { return warlordOnly(s) ?? wrap(O.setLock(orderOf(s), id, on)); }
 export function covSetTier(s: GameState, member: string, tier: number): ActionResult {
   const no = warlordOnly(s); if (no) return no;

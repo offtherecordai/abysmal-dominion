@@ -9,6 +9,7 @@ import { handleDirectiveBoard } from './directive';
 import { handleSurgeHelp, handleSurgeStart, handleSurgeStatus } from './surge';
 import { handleHelpAll, handleHelpList } from './covhelp';
 import { handleRallyJoin, handleRallyList } from './covrally';
+import { handleCovReports } from './covreports';
 import { carryOverBoards } from './retired';
 import { handleFreighterBackup, handleFreighterRaid, handleFreighterTargets, setupFreighterBoard } from './freighter';
 import { handleMetrics } from './metrics';
@@ -143,6 +144,9 @@ function rpcHelpList(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrun
 function rpcHelpAll(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
   return wrap(logger, () => handleHelpAll(ctx, nk, now, logger));
 }
+function rpcCovReports(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleCovReports(ctx, nk));
+}
 function rpcRallyList(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
   return wrap(logger, () => handleRallyList(ctx, nk, now, logger));
 }
@@ -219,6 +223,7 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_help_all', rpcHelpAll);
   initializer.registerRpc('ad_rally_list', rpcRallyList);
   initializer.registerRpc('ad_rally_join', rpcRallyJoin);
+  initializer.registerRpc('ad_cov_reports', rpcCovReports);
   initializer.registerRpc('ad_surge_status', rpcSurgeStatus);
   initializer.registerRpc('ad_directive_board', rpcDirectiveBoard);
   initializer.registerRpc('ad_vault_view', rpcVaultView);

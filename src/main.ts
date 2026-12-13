@@ -143,7 +143,7 @@ import * as Lp from './core/loops';
 import { loops } from './core/loopstate';
 import { burstDone, noteCompletions, playSpin, takeDone, toggleRailFold } from './ui/loopsui';
 import { barTarget, flyBurst, plus } from './ui/flyfx';
-import { helpBoard, realHelp, setHelpBoard, setRallyBoard } from './net/helpboard';
+import { helpBoard, realHelp, setCovReports, setHelpBoard, setRallyBoard, type CovReportView } from './net/helpboard';
 import type { RallyView } from './core/covrally';
 import type { HelpView } from './core/covhelp';
 
@@ -412,6 +412,11 @@ async function loadRallies() {
   if (r) { setRallyBoard(r); render(); }
 }
 let ralliesPolledAt = 0;
+async function loadCovReports() {
+  if (!gameServer || !realHelp(state)) return;
+  const r = await net<{ reports: CovReportView[] }>('ad_cov_reports');
+  if (r) { setCovReports(r); render(); }
+}
 async function loadTargets() { const r = await net<{ targets: RealTarget[] }>('ad_targets'); if (r && ui.net) { ui.net.targets = r.targets; render(); } }
 /** When the newest line of a chat channel was posted (0 for an empty one). */
 const latestAt = (ch: ChatChan) => feed(state, ui, ch).at(-1)?.at ?? 0;
@@ -1764,7 +1769,7 @@ async function handleClick(ev: MouseEvent) {
     case 'covjoin': result(await exec('covjoin', v), `Welcome to the Covenant!`); break;
     case 'covfound': { const r = await exec('covfound', ui.forms.covName, ui.forms.covTag); result(r, 'Covenant founded!'); if (r.ok) { ui.forms.covName = ''; ui.forms.covTag = ''; } break; }
     case 'covleave': if (confirm('Leave your Covenant? Doctrine bonuses stop applying.')) result(await exec('covleave'), 'You left the Covenant'); break;
-    case 'covtab': ui.covTab = v as CovTab; ui.rallyJoin = null; ui.covMember = null; ui.covDraft = null; forgetPaneScroll(); break;
+    case 'covtab': ui.covTab = v as CovTab; ui.rallyJoin = null; ui.covMember = null; ui.covDraft = null; forgetPaneScroll(); if (v === 'reports') void loadCovReports(); if (v === 'rallies') void loadRallies(); break;
     case 'covdoc': ui.covDoctrine = v as DoctrineId; break;
     case 'assistall': {
       // A real Covenant: the server's help board shaves real members' timers.
@@ -2256,6 +2261,8 @@ async function handleClick(ev: MouseEvent) {
     case 'covpick': if (confirm(`Unlock ${O.FLAG_BY_ID[Number(v)]?.name ?? 'this flag'} for good with your prestige pick?`)) await charterOp('pick', { flag: Number(v) }, ['covpick', Number(v)], 'Prestige flag unlocked'); break;
     case 'covlock': { const on = (el as HTMLInputElement).checked; await charterOp('lock', { lock: v, on }, ['covlock', v, on], on ? 'Locked' : 'Unlocked'); break; }
     case 'covtitles': { const d = charterDraft(); await charterOp('titles', { titles: d.titles }, ['covtitles', d.titles], 'Tier titles saved'); ui.covDraft = null; break; }
+    case 'covnotice': { const t = charterDraft().notice ?? charterOf(state, ui)?.order.notice?.text ?? ''; await charterOp('notice', { text: t }, ['covnotice', t], t.trim() ? 'Announcement pinned' : 'Announcement taken down'); ui.covDraft = null; break; }
+    case 'covnoticeclear': await charterOp('notice', { text: '' }, ['covnotice', ''], 'Announcement taken down'); ui.covDraft = null; break;
     case 'covtitlesreset': charterDraft().titles = O.DEFAULT_TITLES.map((t) => [t[0], t[1]] as [string, string]); break;
     case 'covrename': { const d = charterDraft(); await charterOp('rename', { name: d.name, tag: d.tag }, ['covrename', d.name, d.tag], 'Covenant renamed'); ui.covDraft = null; break; }
     case 'covdisband': if (confirm('Disband the Covenant? Every member is released and its name is freed.') && confirm('This cannot be undone. Disband now?')) await charterOp('disband', {}, ['covdisband'], 'Covenant disbanded'); break;
@@ -2427,6 +2434,7 @@ app.addEventListener('input', (ev) => {
   if (kind === 'avatarzoom') { setZoom(Number(el.value), app); return; }
   if (kind === 'f-ctitle') { const d = charterDraft(), i = Number(el.dataset.i), k = Number(el.dataset.k); if (d.titles[i]) d.titles[i][k] = el.value.slice(0, O.TITLE_MAX); }
   if (kind === 'f-cname') charterDraft().name = el.value.slice(0, 24);
+  if (kind === 'f-cnotice') charterDraft().notice = el.value.slice(0, O.NOTICE_MAX);
   if (kind === 'f-ctag') charterDraft().tag = el.value.toUpperCase().slice(0, 4);
   if (kind === 'f-pinlabel') ui.forms.pinLabel = el.value.slice(0, 24);
   if (kind === 'sv-import' && ui.modal?.kind === 'savecode') ui.modal.code = el.value;
@@ -2614,6 +2622,7 @@ if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.
   if (h.code === LIVE.RALLY) { toast(`📯 ${String(h.content.text ?? 'A Covenant rally is mustering')}`); void loadChat(); void loadRallies(); if (h.content.kind === 'rallydone') sync.poke(); return; }
   // Covenant Help: a member asked (refresh the board), or someone helped you (your timer moved: sync).
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'help') { void loadHelp(); return; }
+  if (h.code === LIVE.COV_EVENT && h.content.kind === 'notice') { toast(String(h.content.text ?? '📌 New Covenant announcement')); void loadCovenants(); return; }
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'doctrine') { toast(`📜 ${String(h.content.text ?? 'A Covenant Doctrine was upgraded')}`); sync.poke(); return; }
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'helped') { toast(`🤝 ${String(h.content.text ?? 'A Covenant member helped you')}`); sync.poke(); return; }
   sync.poke();

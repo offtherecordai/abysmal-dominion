@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { handleAct, handleLoad, setupLeaderboards, transact } from '../server/src/game';
 import { handleDev, handlePactCreate, handlePactJoin, handlePacts } from '../server/src/social';
 import { handleRallyJoin, handleRallyList } from '../server/src/covrally';
+import { handleCovReports } from '../server/src/covreports';
 import { FakeNakama, ctxFor } from './fakeNakama';
 import { huntTarget } from '../src/core/spawns';
 import type { GameState } from '../src/core/state';
@@ -90,6 +91,13 @@ describe('Real Covenant rallies (three real accounts)', () => {
     // Everyone started from the same troops and sent the same squad: the same share came back to each.
     expect(new Set(homecoming).size).toBe(1);
     expect(typeof won).toBe('boolean');
+    // All three battles went onto the Covenant's shared archive, once each, and any member can read it.
+    const archive = handleCovReports(ctxFor(B), nk).reports.filter((r) => r.kind === 'rally');
+    expect(archive.map((r) => r.userId).sort()).toEqual([A, B, C].sort());
+    expect(archive.every((r) => r.won === won && r.allies === 2)).toBe(true);
+    for (const u of [A, B, C]) handleLoad(ctxFor(u), nk, now);
+    expect(handleCovReports(ctxFor(A), nk).reports.filter((r) => r.kind === 'rally')).toHaveLength(3);
+    expect(handleCovReports(ctxFor(D), nk).reports).toHaveLength(0);
   });
 
   it('a rally called off before launch leaves the board', () => {

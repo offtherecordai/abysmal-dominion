@@ -98,8 +98,8 @@ Principle (decision, 13 Dec): **online, no simulated person may act as a teammat
 | Covenant resource contributions & research | ✅ | `server/src/covdoctrine.ts`: donations queue XP in the save outbox, server adds it once to the Covenant's shared table and mirrors it onto every member's save (`pactDoctrines`, read by `covenantBonus`). Tests `tests/covdoctrine.test.ts` |
 | Permissions & leadership roles | 🟡 | Warlord + tier titles + locks real; per-action permissions partial |
 | Diplomacy (Accords) | 🔵 | per-save |
-| Announcements | 🟡 | chat cheers (packs, skins, top-3 ranks) real; pinned announcement missing |
-| Shared battle reports | 🟡 | share-to-chat tokens real; group report archive missing |
+| Announcements | ✅ | chat cheers real + Warlord's pinned announcement (charter `notice`, filtered, group storage, push/live notify to members; offline command `covnotice`) |
+| Shared battle reports | ✅ | share-to-chat tokens + Covenant archive (`server/src/covreports.ts`, `ad_cov_reports`, Reports tab): rallies, assaults, raids, defences, pocket fights; save cursor moves in the same transaction so nothing posts twice |
 | Synchronized Citadel battles | 🔵 | |
 | Real competitive leaderboards | 🟢 | |
 | Cross-Trench matchmaking | ❌ | |
