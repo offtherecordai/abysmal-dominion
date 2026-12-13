@@ -6596,3 +6596,18 @@ html.mg-on, html.mg-on body { overflow: hidden; overscroll-behavior: none; }
 .set-vols { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
 .set-vol { display: grid; grid-template-columns: 80px 1fr 34px; gap: 8px; align-items: center; font-size: 13px; color: #cdeeff; }
 .set-vol input { width: 100%; accent-color: #38bdf8; } .set-vol b { text-align: right; font-size: 12px; color: #7fb6d9; }
+.mc-forms { display: flex; gap: 6px; margin: 4px 0; flex-wrap: wrap; }
+.mc-form { display: inline-flex; align-items: center; border-radius: 10px; border: 1px solid #1f4d74; background: #051a2e; }
+.mc-form.set { border-color: #2c6b8f; } .mc-form .btn { border: 0; }
+.mc-fsave { width: 30px; height: 30px; border: 0; border-left: 1px solid #1f4d74; background: transparent; font-size: 13px; border-radius: 0 10px 10px 0; }
+.bp-search { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 10px; border-radius: 12px; border: 1px solid #1f4d74; background: #051a2e; }
+.bp-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: #e6f7ff; font: inherit; outline: none; }
+.bp-clear { border: 0; background: transparent; color: #7fb6d9; font-size: 14px; }
+/* Accessibility */
+/* Larger text scales the content (screens, panels, lobbies); the HUD bar and dock keep their size so nothing overflows. */
+html.a11y-zoom .screen:not(.screen-base):not(.screen-map), html.a11y-zoom .bulkhead, html.a11y-zoom .mg-lobby, html.a11y-zoom .mg-panel, html.a11y-zoom .chat-drawer { zoom: var(--ui-zoom); }
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+html.hi-contrast { --hc: 1; }
+html.hi-contrast .meta, html.hi-contrast small, html.hi-contrast .sub { color: #e2f3ff !important; }
+html.hi-contrast .btn, html.hi-contrast button { outline: 1px solid rgba(230, 247, 255, .35); outline-offset: -1px; }
+html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }

@@ -150,6 +150,7 @@ import { openMinigame, openReactorFix, openWrathSortie, type BoardRow, type MgGa
 import { reactorGridLevel } from './core/crew';
 import { playUi, setAmbience, setAmbienceScene, setAmbienceVolume, setEffectsVolume } from './platform/sfx';
 import { setMusicVolume } from './platform/audio';
+import { setA11y, type TextSize } from './platform/a11y';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
@@ -2411,6 +2412,17 @@ async function handleClick(ev: MouseEvent) {
       Object.assign(ui.march, equalSquad(state, A.marchCapacity(state, heroes, { ironclad: 0, rifleman: 0, sapper: 0, rally: need }), need));
       break;
     }
+    case 'a11ytext': setA11y({ text: v as TextSize }); break;
+    case 'packclear': ui.packQuery = ''; break;
+    case 'formsave': { const r = await exec('formsave', Number(v), [...ui.marchHeroes], { ...clampSquad(state, ui.march) }); result(r, `Saved as formation F${Number(v) + 1}`); break; }
+    case 'formload': {
+      // Load a saved formation, clamped to the subs in port and the heroes not at sea.
+      const f = state.formations?.[Number(v)]; if (!f) break;
+      ui.marchHeroes = f.heroes.filter((h) => (state.heroes[h]?.stars ?? 0) > 0);
+      ui.march = { ...clampSquad(state, f.squad) };
+      toast(`Formation F${Number(v) + 1} loaded`);
+      break;
+    }
     case 'marchauto': {
       ui.marchHeroes = A.bestHeroes(state, 3);
       const rallyNeed = v === 'rally' && state.troops.rally > 0 ? 1 : 0;
@@ -2438,6 +2450,8 @@ app.addEventListener('input', (ev) => {
   if (kind === 'music') setMusic((el as HTMLInputElement).checked);
   if (kind === 'sfx') setSfx((el as HTMLInputElement).checked);
   if (kind === 'ambience') setAmbience((el as HTMLInputElement).checked);
+  if (kind === 'a11ymotion') setA11y({ motion: (el as HTMLInputElement).checked });
+  if (kind === 'a11ycontrast') setA11y({ contrast: (el as HTMLInputElement).checked });
   if (kind === 'musicvol') setMusicVolume(Number((el as HTMLInputElement).value) / 100);
   if (kind === 'ambvol') setAmbienceVolume(Number((el as HTMLInputElement).value) / 100);
   if (kind === 'fxvol') { setEffectsVolume(Number((el as HTMLInputElement).value) / 100); playUi('tap'); }
@@ -2453,6 +2467,7 @@ app.addEventListener('input', (ev) => {
   if (kind === 'f-covname') ui.forms.covName = el.value;
   if (kind === 'f-covtag') ui.forms.covTag = el.value.toUpperCase();
   if (kind === 'f-chat') ui.forms.chat = el.value;
+  if (kind === 'f-packq') { ui.packQuery = el.value.slice(0, 40); render(); return; }
   if (kind === 'avatarzoom') { setZoom(Number(el.value), app); return; }
   if (kind === 'f-ctitle') { const d = charterDraft(), i = Number(el.dataset.i), k = Number(el.dataset.k); if (d.titles[i]) d.titles[i][k] = el.value.slice(0, O.TITLE_MAX); }
   if (kind === 'f-cname') charterDraft().name = el.value.slice(0, 24);

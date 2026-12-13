@@ -136,6 +136,7 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
     <div class="mc-slots">${slots}</div>${setLine}
     ${bench ? `<div class="mc-hlist">${bench}</div>` : roster.length ? '' : '<span class="meta">No heroes recruited yet</span>'}
     <div class="mc-presets"><button class="btn sm ghost" data-act="marchclear">Clear</button><button class="btn sm ghost" data-act="marchauto" data-v="${rally}">Auto-Fill</button><button class="btn sm ghost" data-act="marchequal" data-v="${rally}">Equalize</button></div>
+    <div class="mc-forms">${[0, 1, 2].map((i) => { const f = s.formations?.[i]; return `<span class="mc-form${f ? ' set' : ''}"><button class="btn sm ghost" data-act="formload" data-v="${i}" ${f ? '' : 'disabled'} title="${f ? `${f.heroes.length} heroes · ${fmtNum(squadSize(f.squad))} subs` : 'Empty'}">F${i + 1}${f ? ` · ${fmtNum(squadSize(f.squad))}` : ''}</button><button class="mc-fsave" data-act="formsave" data-v="${i}" aria-label="Save this fleet as formation ${i + 1}">💾</button></span>`; }).join('')}</div>
     <div class="mc-subs">${rows}</div>
     <div class="mc-sum"><span><small>Queues</small><b class="${qFull ? 'bad' : ''}">${mOut}/${mSlots}</b></span><span><small>Fleet</small><b class="${over ? 'bad' : ''}">${fmtNum(n)}/${fmtNum(cap)}</b></span><span><small>Power</small><b>${fmtNum(power)}</b></span>
       ${o.node ? gather : `<span><small>Cargo</small><b>${fmtNum(squadCargo(q))}</b></span>`}

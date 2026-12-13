@@ -50,7 +50,7 @@ export interface UiState {
   terrPlace: TerrPlace | null;
   tab: Tab; selectedPlot: string; selectedTile: string | null; selectedHero: string;
   /** The Shop: which shop is open, and the Exchange's own section. */
-  shopTab?: ShopTab; exTab?: ExTab; /** The Packs tab's deal filter. */ dealTab?: 'daily' | 'march' | 'o2'; packTab?: PackTab; cmdTab?: 'rig' | 'skins' | 'fleet' | 'boards' | 'settings';
+  shopTab?: ShopTab; exTab?: ExTab; /** The Packs tab's deal filter. */ dealTab?: 'daily' | 'march' | 'o2'; packTab?: PackTab; /** Backpack search (across every tab). */ packQuery?: string; cmdTab?: 'rig' | 'skins' | 'fleet' | 'boards' | 'settings';
   /** The place (Dominion or Trench) the commander was in last: where the dock's place button returns to. */
   place?: 'base' | 'map';
   march: Squad; marchHero: string;

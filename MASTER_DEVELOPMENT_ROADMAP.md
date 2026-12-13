@@ -196,9 +196,17 @@ server-authoritative chapter gates (audit).
 | Price review vs suggested ranges | ❌ (Starter $0.99 ✅, monthly $4.99 ✅, pass $19.99 vs suggested $9.99 — owner decision) |
 
 ## Phase 13 — UI / QoL 🟡
-Claim-all on most screens 🟢, graphics + Battery Saver ✅, notifications by category 🟢, push 🟢. Missing: activity
-overview, saved formations/equipment presets, searchable inventory, favourites, chat translation, full localisation,
-accessibility settings.
+| Requirement | Status | Notes |
+|---|---|---|
+| Saved fleet formations | ✅ | three slots in the save (F1–F3, 💾 to save, tap to load, clamped to subs in port) |
+| Searchable inventories | ✅ | Backpack search across every tab |
+| Accessibility settings | ✅ | `platform/a11y.ts`: text size (A / A+ / A++, content areas only), reduce motion (also honours the OS setting on first run), high contrast |
+| Adjustable graphics / low-power mode | ✅ | existing: Battery Saver / Balanced / High |
+| Claim-all, Covenant assistance | ✅ | existing Claim All buttons; real Covenant Help (Phase 1) |
+| Event dashboard & calendar, reminders | 🟡 | Events hub + calendar exist; per-event reminders via push categories exist; Kraken added |
+| Equipment presets, favourite heroes | ❌ | next |
+| Chat translation, complete localisation | ❌ | i18n scaffold exists (`t()`); full string extraction + languages still to do |
+| Construction prerequisites / jump to missing resources | 🟡 | to audit |
 
 ## Phase 14 — Audio 🟡
 | Requirement | Status | Notes |

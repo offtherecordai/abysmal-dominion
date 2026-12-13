@@ -37,6 +37,7 @@ import { previewModal } from './baseview';
 import { lazyHtml } from './lazy';
 import type { UiState } from './types';
 import { crewModal } from './crew';
+import { a11y } from '../platform/a11y';
 
 // ---------------- Modals ----------------
 /** Everything on the Settings page: audio and haptics, the commander's name, language, the account and the legal links. */
@@ -55,6 +56,10 @@ export function settingsBody(s: GameState, ui: UiState, canInstall: boolean, bar
       <label class="toggle"><span><b>Restore Purchases</b><small>Bring back packs bought on this account (App Store, Google Play or card)</small></span><button class="btn sm" data-act="restore">Restore</button></label>
       <h3 class="set-h">Notifications</h3>
       ${PUSH_CATEGORIES.map((c) => tog(`push-${c.id}`, pushPrefs()[c.id], c.name, c.help)).join('')}
+      <h3 class="set-h">Accessibility</h3>
+      <div class="set-seg" role="radiogroup" aria-label="Text size">${(['normal', 'large', 'larger'] as const).map((m) => `<button class="${a11y().text === m ? 'on' : ''}" data-act="a11ytext" data-v="${m}" role="radio" aria-checked="${a11y().text === m}"><b>${m === 'normal' ? 'Text A' : m === 'large' ? 'Text A+' : 'Text A++'}</b><small>${m === 'normal' ? 'Standard' : m === 'large' ? '12% larger' : '25% larger'}</small></button>`).join('')}</div>
+      <label class="toggle"><input type="checkbox" data-input="a11ymotion" ${a11y().motion ? 'checked' : ''}><span><b>Reduce motion</b><small>Turns off decorative animation and screen transitions</small></span></label>
+      <label class="toggle"><input type="checkbox" data-input="a11ycontrast" ${a11y().contrast ? 'checked' : ''}><span><b>High contrast</b><small>Brighter secondary text and stronger outlines</small></span></label>
       <h3 class="set-h">Graphics &amp; Performance</h3>
       <div class="set-seg" role="radiogroup" aria-label="Graphics">${(['saver', 'balanced', 'high'] as const).map((m) => `<button class="${gfxMode() === m ? 'on' : ''}" data-act="gfx" data-v="${m}" role="radio" aria-checked="${gfxMode() === m}"><b>${m === 'balanced' ? 'Balanced' : m === 'high' ? 'High' : 'Battery Saver'}</b><small>${m === 'balanced' ? 'Cooler, smoother · 1.5× sharpness' : m === 'high' ? 'Sharpest · 2× sharpness' : 'Coolest · still dome skins'}</small></button>`).join('')}</div>
       ${ui.net ? `<label class="toggle"><span><b>Account recovery</b><small>Save a code so you can get this account back on a new phone or browser</small></span><button class="btn sm" data-act="recovery">Open</button></label>` : ''}

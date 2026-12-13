@@ -19,8 +19,11 @@ function square(it: PackItem): string {
 }
 
 export function backpackView(s: GameState, ui: UiState): string {
-  const tab = ui.packTab ?? 'resources', all = packItems(s), items = all[tab];
-  const body = items.length ? `<div class="bp-grid">${items.map(square).join('')}</div>` : `<div class="shop-empty"><b>Nothing here yet</b><button class="btn glow" data-act="gotostore" data-v="stock">SHOP</button></div>`;
+  const tab = ui.packTab ?? 'resources', all = packItems(s), q = (ui.packQuery ?? '').trim().toLowerCase();
+  // A search looks through every tab at once.
+  const items = q ? Object.values(all).flat().filter((it) => it.name.toLowerCase().includes(q)) : all[tab];
+  const search = `<label class="bp-search"><span aria-hidden="true">🔍</span><input type="text" data-input="f-packq" value="${esc(ui.packQuery ?? '')}" placeholder="Search the Backpack" aria-label="Search the Backpack" autocomplete="off">${q ? '<button class="bp-clear" data-act="packclear" aria-label="Clear search">✕</button>' : ''}</label>`;
+  const body = search + (items.length ? `${q ? `<p class="meta">${items.length} match${items.length === 1 ? '' : 'es'} in every tab</p>` : ''}<div class="bp-grid">${items.map(square).join('')}</div>` : q ? '<p class="meta">Nothing matches that search.</p>' : `<div class="shop-empty"><b>Nothing here yet</b><button class="btn glow" data-act="gotostore" data-v="stock">SHOP</button></div>`);
   return tabPane('Backpack', subTabs('packtab', tab, PACK_TABS.map((t) => [t, TAB_NAME[t]] as [string, string])), body, { back: true, cls: 'backpack' });
 }
 

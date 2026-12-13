@@ -37,3 +37,15 @@ describe('Hero factions', () => {
     expect(armyMods(s, []).attackPct).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('Saved fleet formations', () => {
+  it('saves heroes (recruited only) and sub counts into three slots', async () => {
+    const { runCommand } = await import('../src/core/commands');
+    const s = newGame(1_700_000_000_000, 9);
+    s.heroes.vex = hero('vex');
+    expect(runCommand(s, { t: 'formsave', a: [1, ['vex', 'nobody'], { ironclad: 20, rifleman: 10, sapper: 0, rally: 0 }] }).ok).toBe(true);
+    expect(s.formations?.[1]).toEqual({ heroes: ['vex'], squad: { ironclad: 20, rifleman: 10, sapper: 0, rally: 0 } });
+    expect(s.formations?.[0]).toBeNull();
+    expect(runCommand(s, { t: 'formsave', a: [5, [], {}] }).ok).toBe(false);
+  });
+});

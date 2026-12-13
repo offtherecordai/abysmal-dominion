@@ -280,6 +280,13 @@ export const COMMANDS: Record<string, Handler> = {
   crewreactor: (s, a) => { const r = Cw.fixReactor(s, str(a, 0), a[1]); return r.ok ? { ok: true, run: r } : no(r.reason); },
   wrathstart: (s, a) => { const r = Wh.startSortie(s, oneOf(a, 0, ['striker', 'warden'] as const)); return r.ok ? { ok: true, run: r } : no(r.reason); },
   wrathrun: (s, a) => { const r = Wh.runSortie(s, a[0]); return r.ok ? { ok: true, run: r } : no(r.reason); },
+  // Saved fleet formations: heroes must be recruited; sub counts are whole and sane (the composer clamps them to what is in port).
+  formsave: (s, a) => {
+    const slot = int(a, 0, 0, 2), heroes = Array.isArray(a[1]) ? (a[1] as unknown[]).filter((h): h is string => typeof h === 'string' && (s.heroes[h]?.stars ?? 0) > 0).slice(0, 3) : [];
+    const q = squad(a, 2);
+    (s.formations ??= [null, null, null])[slot] = { heroes, squad: q };
+    return ok();
+  },
   navstart: (s, a) => { const r = Nv.startNav(s, int(a, 0, 1, Nv.NAV_TIERS)); return r.ok ? { ok: true, run: r } : no(r.reason); },
   assaultstart: (s, a) => { const r = As.startAssault(s, int(a, 0, 1, As.AS_LEVELS)); return r.ok ? { ok: true, run: r } : no(r.reason); },
   reactorstart: (s, a) => { const r = Rx.startReactor(s, int(a, 0, 1, Rx.RX_LEVELS)); return r.ok ? { ok: true, run: r } : no(r.reason); },
