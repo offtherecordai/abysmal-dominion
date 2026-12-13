@@ -79,7 +79,7 @@ export function cellsInView(cam: { x: number; y: number; z: number }, vw: number
  * HUD blinked out while zooming. Composing everything into one canvas every frame was tried and measured: repainting
  * the full-resolution floor on every frame of a drag cost more than the layers it saved (half the frame rate).
  */
-export const seabedHtml = () => '<canvas class="sea-bg" aria-hidden="true"></canvas><canvas class="sea-fx" aria-hidden="true"></canvas>';
+export const seabedHtml = () => '<canvas class="sea-bg" aria-hidden="true"></canvas><canvas class="sea-fx" aria-hidden="true"></canvas><canvas class="sea-pk" aria-hidden="true"></canvas>';
 /** The floor canvas reaches this share of the view past each edge, so ordinary panning never repaints it. */
 export const BED_MARGIN = 0.3;
 /** Mid-zoom, the floor is shown stretched until the zoom has moved this far from the one it was painted at. */
@@ -128,6 +128,31 @@ export function setSeabedDark(p: Painter | null) { darkPainter = p; }
  * the phone redrew them for every tile of the map it showed, and froze for seconds while dragging.
  */
 export function setSeabedMarks(p: ZoomPainter | null) { marksPainter = p; }
+/**
+ * The Strata Pockets: hundreds on the map, so they are drawn, not built as page elements. On `.sea-pk`, over the light
+ * canvas and under the world layer's pins, painted for the same world rectangle as the floor and slid with it (a drag
+ * costs nothing); painted again when a pocket changes (lit, picked, drained) or the view outruns the floor.
+ * The painter gets the zoom and the world rectangle to paint.
+ */
+export type PinPainter = (ctx: CanvasRenderingContext2D, z: number, r: { x0: number; y0: number; x1: number; y1: number }) => void;
+let pinPainter: PinPainter | null = null, pinFrame = 0;
+export function setSeabedPins(p: PinPainter | null) { pinPainter = p; }
+/** A pocket changed: paint the pocket canvas again in the coming frame. */
+export function redrawSeabedPins() {
+  if (pinFrame || typeof requestAnimationFrame === 'undefined') return;
+  pinFrame = requestAnimationFrame(() => { pinFrame = 0; if (last?.vp.isConnected) paintPins(last.vp); });
+}
+function paintPins(vp: HTMLElement) {
+  const cv = vp.querySelector<HTMLCanvasElement>('canvas.sea-pk'), b = bed; if (!cv || !b) return;
+  const W = Math.round(b.vw * (1 + 2 * BED_MARGIN) * b.k), H = Math.round(b.vh * (1 + 2 * BED_MARGIN) * b.k);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = `${b.vw * (1 + 2 * BED_MARGIN)}px`; cv.style.height = `${b.vh * (1 + 2 * BED_MARGIN)}px`; }
+  const ctx = cv.getContext('2d'); if (!ctx) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (!pinPainter) return;
+  ctx.setTransform(b.k * b.z, 0, 0, b.k * b.z, -b.k * b.z * b.wx0, -b.k * b.z * b.wy0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
+  ctx.save(); pinPainter(ctx, b.z, { x0: b.wx0, y0: b.wy0, x1: b.wx0 + b.ww, y1: b.wy0 + b.wh }); ctx.restore();
+}
 
 /** Text painted on the floor at a steady screen size (the "Edge of the charted trench" labels). */
 export function setSeabedLabels(p: ((ctx: CanvasRenderingContext2D, z: number) => void) | null) { labelPainter = p; }
@@ -190,8 +215,10 @@ export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: numb
   const vw = viewW(vp), vh = viewH(vp); if (!vw || !vh) return;
   const k = Math.min(RES_CAP, globalThis.devicePixelRatio || 1);
   // A new canvas (the map was built afresh) or a view the painting no longer covers: paint the floor again.
-  if (cv !== bedEl || !bed || bed.vw !== vw || bed.vh !== vh || bed.size !== size || bed.k !== k || !bedFits(bed, cam, vw, vh)) paintBed(cv, cam, size, vw, vh, k);
+  const pk = vp.querySelector<HTMLCanvasElement>('canvas.sea-pk');
+  if (cv !== bedEl || !bed || bed.vw !== vw || bed.vh !== vh || bed.size !== size || bed.k !== k || !bedFits(bed, cam, vw, vh)) { paintBed(cv, cam, size, vw, vh, k); paintPins(vp); }
   placeBed(cv, cam);
+  if (pk) placeBed(pk, cam);
   clearTimeout(settle);
   // Shown stretched mid-zoom: once the zoom rests, paint it sharp at the new zoom.
   if (bed && Math.abs(cam.z / bed.z - 1) > 1e-4) settle = setTimeout(() => { if (last?.vp.isConnected && last.cam.z === cam.z) refreshSeabed(); }, BED_SETTLE_MS);

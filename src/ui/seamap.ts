@@ -9,12 +9,12 @@ import type { GameState, March } from '../core/state';
 import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '../core/economy';
 import { dredgeLine, fmtClock, fmtNum } from '../core/format';
 import { homeTile, tileById, type Tile, type WorldState } from '../core/world';
-import { NODE_NAME, NODE_RES, nodeAnchor, occupantAt, type PocketOccupant, type ResourceNode } from '../core/gather';
+import { NODE_NAME, NODE_RES, nodeAnchor, occupantAt, type NodeKind, type PocketOccupant, type ResourceNode } from '../core/gather';
 import { squadCargo } from '../data/troops';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { grantText } from './common';
 import type { Grant } from '../monetization/catalog';
-import { composeSeabed, drawSeabed, redrawSeabed, refreshSeabedMarks, seabedHtml, setCaustics, setSeabedMarks, setSeabedStrategic, viewH, viewW, setSeabedDark, setSeabedLabels, setSeabedOverlay } from './terrain';
+import { composeSeabed, drawSeabed, redrawSeabed, redrawSeabedPins, refreshSeabedMarks, seabedHtml, setCaustics, setSeabedMarks, setSeabedPins, setSeabedStrategic, viewH, viewW, setSeabedDark, setSeabedLabels, setSeabedOverlay } from './terrain';
 import { CENTER, GRID, MAP_SCALE, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, UNIT, worldSize } from '../core/mapgeo';
 import { BATTLE_NAME, CITADEL_NAME, LORD_TITLE, citadelStatus, citadelTile, landingCheck, stagedDomes } from '../core/citadel';
 import { tileVeil, veilClock } from '../core/veil';
@@ -23,7 +23,7 @@ import { youAreLordAbyss } from '../core/reign';
 import { fmtTime } from '../core/format';
 import { liveMonsters, monsterWidth, spawnById, spawnDef } from '../core/spawns';
 import { leveledMonster } from '../core/stateage';
-import { INTEL_ART, KRAKEN_ART, hasArt, monsterArt, nodeSvg, surgeAura, surgeNodeArt } from './art';
+import { INTEL_ART, KRAKEN_ART, NODE_COLOR, hasArt, monsterArt, nodeArtUrl, nodeSvg, surgeAura } from './art';
 export { INTEL_ART };
 import { esc, sprite } from './html';
 import { coordText, inGrid, parseCoords, parseSpot } from './coords';
@@ -478,8 +478,23 @@ function buildBase() {
 }
 
 // ---------------- Objects on the map: found by the beam or sonar, marked only by a cyan target ring ----------------
+/**
+ * The few element features the map's object code uses (its state classes and its width), for pins that are drawn
+ * rather than built as page elements: the Strata Pockets. A change to a state class repaints the pocket canvas.
+ */
+class PinFlags {
+  private on = new Set<string>();
+  contains(c: string) { return this.on.has(c); }
+  add(...cs: string[]) { let ch = false; for (const c of cs) if (!this.on.has(c)) { this.on.add(c); ch ||= c !== 'culled'; } if (ch) redrawSeabedPins(); }
+  remove(...cs: string[]) { let ch = false; for (const c of cs) if (this.on.delete(c)) ch ||= c !== 'culled'; if (ch) redrawSeabedPins(); }
+  toggle(c: string, force?: boolean) { const want = force ?? !this.on.has(c); if (want) this.add(c); else this.remove(c); return want; }
+  replace(a: string, b: string) { if (!this.on.has(a)) return false; this.remove(a); this.add(b); return true; }
+}
+class VirtualPin { readonly classList = new PinFlags(); constructor(public offsetWidth: number) {} }
+type PinEl = HTMLElement | VirtualPin;
+
 interface Obj {
-  el: HTMLElement; x: number; y: number; cell: number; name: string; target: boolean; hostile: boolean; known: boolean; lit: boolean; on: boolean; sonarUntil: number; intel: boolean;
+  el: PinEl; x: number; y: number; cell: number; name: string; target: boolean; hostile: boolean; known: boolean; lit: boolean; on: boolean; sonarUntil: number; intel: boolean;
   /** For the radar list: selection key, group, small heading, plain name, level and icon markup. */
   key: string; grp: RGroup; sub: string; label: string; lv: number; icon: string;
 }
@@ -499,6 +514,17 @@ function indexObjects(vp: HTMLElement) {
       el, x, y, cell, name: el.dataset.name ?? '', target, hostile, known: el.classList.contains('known') || lit || intel, lit, on: false, sonarUntil: 0, intel,
       key: el.dataset.v ?? '', grp: (el.dataset.grp as RGroup) ?? 'node', sub: el.dataset.sub ?? '', label: el.dataset.label ?? el.dataset.name ?? '', lv: Number(el.dataset.lv) || 0,
       icon: pic ? `<img src="${pic}" alt="" draggable="false">` : svg ?? '',
+    };
+    if (lit && !f.bits[cell]) { f.bits[cell] = 1; f.dirty = true; }
+    el.classList.toggle('lit', lit); el.classList.toggle('known', o.known);
+    objs.push(o);
+  }
+  // The Strata Pockets: drawn, not page elements; indexed the same way (radar list, Scan, sonar, culling).
+  for (const pk of pockets) {
+    const cell = fogCell(f, pk.x, pk.y), lit = f.light[cell] > 0.5, el = pk.el;
+    const o: Obj = {
+      el, x: pk.x, y: pk.y, cell, name: pk.name, target: true, hostile: false, known: el.classList.contains('known') || lit, lit, on: false, sonarUntil: 0, intel: false,
+      key: pk.key, grp: 'node', sub: pk.sub, label: pk.label, lv: pk.level, icon: `<img src="${nodeArtUrl(pk.kind, pk.surge)}" alt="" draggable="false">`,
     };
     if (lit && !f.bits[cell]) { f.bits[cell] = 1; f.dirty = true; }
     el.classList.toggle('lit', lit); el.classList.toggle('known', o.known);
@@ -532,12 +558,12 @@ export function chunksInView(cam: { x: number; y: number; z: number }, vw: numbe
   const a = chunkOf(x0, y0), b = chunkOf(x0 + vw / z, y0 + vh / z);
   return { cx0: a.cx - margin, cy0: a.cy - margin, cx1: b.cx + margin, cy1: b.cy + margin };
 }
-const chunks = new Map<number, HTMLElement[]>();
+const chunks = new Map<number, PinEl[]>();
 let shownChunks = new Set<number>();
 /** File the world layer's pinned entities by chunk, all culled until the camera shows them. The Citadel always stands. */
 function indexChunks(vp: HTMLElement) {
   chunks.clear(); shownChunks = new Set();
-  const file = (el: HTMLElement, x: number, y: number) => {
+  const file = (el: PinEl, x: number, y: number) => {
     if (!Number.isFinite(x) || !Number.isFinite(y) || el.classList.contains('citadel')) return;
     const { cx, cy } = chunkOf(x, y), k = chunkKey(cx, cy);
     (chunks.get(k) ?? chunks.set(k, []).get(k)!).push(el);
@@ -1022,6 +1048,121 @@ function standOff(m: March, home: { x: number; y: number }, target: { x: number;
 }
 /** Drawn width of a Strata Pocket's formation. */
 let pocketLevels = new Map<string, number>();
+
+// ---------------- Strata Pockets, drawn on the pocket canvas ----------------
+interface PocketPin { key: string; kind: NodeKind; level: number; x: number; y: number; w: number; surge: boolean; fill: number; name: string; label: string; sub: string; el: VirtualPin }
+let pockets: PocketPin[] = [];
+/** Each pocket's state flags, kept across renders (the Scan and the sonar set them as they find pockets). */
+const pocketEls = new Map<string, VirtualPin>();
+/** Pocket paintings, and a dimmed grey copy of each for a drained pocket (made once, when it loads). */
+const pocketArt = new Map<string, { im: HTMLImageElement; grey?: HTMLCanvasElement }>();
+function pocketPic(src: string, grey: boolean): CanvasImageSource | null {
+  let a = pocketArt.get(src);
+  if (!a) { const im = new Image(); im.decoding = 'async'; im.onload = () => redrawSeabedPins(); im.src = src; a = { im }; pocketArt.set(src, a); }
+  if (!a.im.complete || !a.im.naturalWidth) return null;
+  if (!grey) return a.im;
+  if (!a.grey) {
+    const c = document.createElement('canvas'); c.width = a.im.naturalWidth; c.height = a.im.naturalHeight;
+    const g = c.getContext('2d'); if (!g) return a.im;
+    g.drawImage(a.im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+    for (let i = 0; i < px.length; i += 4) { const l = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; for (let k = 0; k < 3; k++) px[i + k] = (px[i + k] * 0.3 + l * 0.7) * 0.6; }
+    g.putImageData(d, 0, 0); a.grey = c;
+  }
+  return a.grey;
+}
+/**
+ * A pocket painting shrunk once to the size it is drawn at (in canvas pixels, in steps of 8), so a repaint (the Scan
+ * repaints as its light reaches pocket after pocket) copies small pictures instead of shrinking 512-pixel ones.
+ */
+const pocketSmall = new Map<string, HTMLCanvasElement>();
+function pocketScaled(src: string, grey: boolean, px: number): CanvasImageSource | null {
+  const im = pocketPic(src, grey); if (!im) return null;
+  const base = pocketArt.get(src)!.im, w = Math.max(8, Math.ceil(px / 8) * 8), key = `${src}|${grey ? 1 : 0}|${w}`;
+  let c = pocketSmall.get(key);
+  if (!c) {
+    if (pocketSmall.size > 120) pocketSmall.clear(); // zoom levels come and go
+    c = document.createElement('canvas'); c.width = w; c.height = Math.max(1, Math.round((w * base.naturalHeight) / base.naturalWidth));
+    const g = c.getContext('2d'); if (!g) return im;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+    pocketSmall.set(key, c);
+  }
+  return c;
+}
+/** Whether a pocket shows on the tactical view (as the page elements did: lit, in the Searchlight, picked, or at work). */
+const pocketShown = (f: PinFlags) => f.contains('lit') || f.contains('inbeam') || f.contains('located') || f.contains('sel');
+/** A pocket's drawn box at this size: the painting stands on its point, 78% of the way down (as the pins do). */
+function pocketBox(p: PocketPin) {
+  const a = pocketArt.get(nodeArtUrl(p.kind, p.surge))?.im, h = a?.naturalWidth ? (p.w * a.naturalHeight) / a.naturalWidth : p.w;
+  return { left: p.x - p.w / 2, top: p.y - 0.78 * h, h };
+}
+let pocketFont = '';
+/**
+ * Paint the pockets in a world rectangle (the pocket canvas's), back to front: on the World Map a coloured dot for
+ * each charted one; close in the painting (greyed when drained), its fill gauge, the ring and name plate when it is
+ * lit by the Searchlight, picked or at work, and a pick for your squad's. Text and rings keep their size on screen.
+ */
+function paintPockets(ctx: CanvasRenderingContext2D, z: number, r: { x0: number; y0: number; x1: number; y1: number }) {
+  const strat = z < STRAT_Z, iz = 1 / Math.max(0.05, z), dpk = ctx.getTransform().a / Math.max(0.05, z); // canvas pixels per CSS pixel
+  pocketFont ||= getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim() || 'sans-serif';
+  const inView = pockets.filter((p) => p.x > r.x0 - 120 && p.x < r.x1 + 120 && p.y > r.y0 - 80 && p.y < r.y1 + 160).sort((a, b) => a.y - b.y);
+  for (const p of inView) {
+    const f = p.el.classList, sel = f.contains('sel'), located = f.contains('located');
+    if (strat) {
+      if (!f.contains('known') && !located) continue;
+      ctx.fillStyle = NODE_COLOR[p.kind]; ctx.beginPath(); ctx.arc(p.x, p.y, 6 * iz, 0, Math.PI * 2); ctx.fill();
+      continue;
+    }
+    if (!pocketShown(f)) continue;
+    const im = pocketScaled(nodeArtUrl(p.kind, p.surge), f.contains('drained'), p.w * z * dpk), { left, top, h } = pocketBox(p);
+    const ring = sel || located || f.contains('inbeam') || f.contains('sonar');
+    if (ring) {
+      ctx.strokeStyle = sel ? '#a5f3fc' : 'rgba(165,243,252,0.55)'; ctx.lineWidth = (sel ? 2 : 1.3) * iz;
+      ctx.beginPath(); ctx.arc(p.x, top + 0.52 * h, p.w * 0.56, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (im) ctx.drawImage(im, left, top, p.w, h);
+    // fill gauge along the foot of the formation
+    const gx = left + p.w * 0.22, gw = p.w * 0.56, gy = top + h - 6;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(gx, gy, gw, 4);
+    ctx.fillStyle = NODE_COLOR[p.kind]; ctx.fillRect(gx, gy, gw * Math.max(0, Math.min(1, p.fill)), 4);
+    if (f.contains('working')) { ctx.font = '14px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('⛏', left + p.w - 4, top - 6); }
+    if (!ring) continue;
+    // Lit by the Searchlight or the sonar: just its level, in a badge at its foot (hundreds of name plates would
+    // bury the map); the picked pocket and one at work get the full plate.
+    if (!sel && !located) {
+      ctx.save(); ctx.translate(p.x, top + h + 1 * iz); ctx.scale(iz, iz);
+      ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(0, 9, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(219,234,254,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 10px ${pocketFont}`; ctx.fillText(String(p.level), 0, 9.5);
+      ctx.restore();
+      continue;
+    }
+    // the name plate under it: a level badge and the pocket's name, 11 screen pixels high
+    ctx.save(); ctx.translate(p.x, top + h + 2 * iz); ctx.scale(iz, iz);
+    ctx.font = `700 11px ${pocketFont}`; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(p.label).width, badge = 19, pw = badge + 5 + tw + 10, ph = 20;
+    ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-pw / 2, 0, pw, ph, ph / 2); else ctx.rect(-pw / 2, 0, pw, ph); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(-pw / 2 + 1 + badge / 2, ph / 2, badge / 2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(219,234,254,0.6)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `800 10px ${pocketFont}`; ctx.fillText(String(p.level), -pw / 2 + 1 + badge / 2, ph / 2 + 0.5);
+    ctx.textAlign = 'left'; ctx.font = `700 11px ${pocketFont}`; ctx.fillStyle = '#e6f7ff'; ctx.fillText(p.label, -pw / 2 + badge + 6, ph / 2 + 0.5);
+    ctx.restore();
+  }
+}
+/** The pocket under a world point, if one is showing there (the front one where they overlap). */
+function pocketAt(wx: number, wy: number): PocketPin | null {
+  const strat = cam.z < STRAT_Z;
+  let hit: PocketPin | null = null;
+  for (const p of pockets) {
+    const f = p.el.classList;
+    if (strat) { if ((f.contains('known') || f.contains('located')) && Math.hypot(p.x - wx, p.y - wy) < 16 / cam.z && (!hit || p.y > hit.y)) hit = p; continue; }
+    if (!pocketShown(f)) continue;
+    const { left, top, h } = pocketBox(p);
+    if (wx >= left && wx <= left + p.w && wy >= top && wy <= top + h && (!hit || p.y > hit.y)) hit = p;
+  }
+  return hit;
+}
 const pocketWidth = (id: string) => 74 + (pocketLevels.get(id) ?? 1) * 4;
 /** Drawn width of a submarine docked on a pocket, yours or another captain's (styles.css .crew-sub, .sea-sub.anchored). */
 const DOCKED_SUB_W = 92;
@@ -1746,6 +1887,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
 
   // A soft render (see SeaMapOpts.soft) skips everything inside the world: the caller keeps the live one.
   const crews: Crew[] = [];
+  if (o.soft) for (const p of pockets) p.el.classList.toggle('sel', p.key === o.selectedTile); // the pick moved; the pockets stay
   const objects = o.soft ? '' : (() => {
   const reign = s.citadel?.reign ?? null;
   // Commander & Dome customization: your nameplate frame and dome skin; the anti-bully flags on you and on rivals.
@@ -1810,18 +1952,25 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <span class="sea-tag">${c.kind === 'hunt' || c.kind === 'kraken' ? `<em class="lv">${c.level}</em>` : '<em>Contact</em>'}${esc(c.name)}</span></button>` }];
   });
   pocketLevels = new Map((s.gather?.nodes ?? []).map((n) => [n.id, n.level]));
-  const nodes = (s.gather?.nodes ?? []).flatMap((n) => {
-    const p = nodePos(w, n); if (!p) return [];
+  // The Strata Pockets are drawn on the pocket canvas (paintPockets), not built here: hundreds of page elements cost
+  // the phone style, layout and pictures on every pan. Each keeps its state (lit, known, picked) across renders.
+  const nextPockets: PocketPin[] = [];
+  for (const n of s.gather?.nodes ?? []) {
+    const p = nodePos(w, n); if (!p) continue;
     const key = `node:${n.id}`, working = s.marches.some((m) => m.gather?.nodeId === n.id && m.returnAt > s.now);
     const crew = pocketCrew(s, n, p, homeAt);
     if (crew) crews.push(crew);
-    const lit = located.has(key) || working || crew ? ' located' : known(p.x, p.y);
-    const surge = isSurgeNode(s, n);
-    const name = `Lv ${n.level} ${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind]}`;
-    return [{ y: p.y, html: `<button class="sea-obj node k-${n.kind}${surge ? ' surge' : ''}${n.amount <= 0 ? ' drained' : ''}${working ? ' working' : ''}${o.selectedTile === key ? ' sel' : ''}${lit}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('node', crew ? (crew.side === 'you' ? 'Dredging' : crew.side === 'ally' ? 'Covenant ally' : 'Rival occupant') : 'Strata Pocket', NODE_NAME[n.kind], n.level)}${at(p.x, p.y, name)}width:${74 + n.level * 4}px;z-index:${Math.round(p.y)}">
-      <span class="sea-target" aria-hidden="true"></span>${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}<span class="node-fill"><i style="width:${Math.round((n.amount / Math.max(1, n.max)) * 100)}%"></i></span>
-      <span class="sea-tag"><em class="lv">${n.level}</em>${esc(surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind])}</span></button>` }];
-  });
+    const surge = isSurgeNode(s, n), wd = 74 + n.level * 4, label = surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind];
+    const el = pocketEls.get(key) ?? new VirtualPin(wd);
+    el.offsetWidth = wd; pocketEls.set(key, el);
+    const f = el.classList;
+    f.toggle('located', located.has(key) || working || !!crew); f.toggle('known', f.contains('known') || !!known(p.x, p.y));
+    f.toggle('sel', o.selectedTile === key); f.toggle('drained', n.amount <= 0); f.toggle('working', working);
+    nextPockets.push({ key, kind: n.kind, level: n.level, x: p.x, y: p.y, w: wd, surge, fill: n.amount / Math.max(1, n.max), name: `Lv ${n.level} ${label}`, label,
+      sub: crew ? (crew.side === 'you' ? 'Dredging' : crew.side === 'ally' ? 'Covenant ally' : 'Rival occupant') : 'Strata Pocket', el });
+  }
+  pockets = nextPockets;
+  redrawSeabedPins(); // fills and kinds may have changed too
   // Anti-bully: smaller allied domes (guard them) and high-power raiders (strike them). Always on the map.
   const wardens = (s.warden?.domes ?? []).map((d) => {
     const p = Wd.domePos(d), key = `wd:${d.id}`, small = d.role === 'small', flagged = !small && Wd.domeIsPredator(d);
@@ -1840,7 +1989,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(ART.home!.key)}" alt="" draggable="false">${pin(sprite(ART.home!.key), p.x, p.y, `${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}`)}
       <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span>${accordChip(s, d.tag)}</button>` };
   });
-  return [...locations, ...monsters, ...intel, ...nodes, ...wardens, ...sector, ...territoryObjs(s, o.selectedTile, at, info)].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
+  return [...locations, ...monsters, ...intel, ...wardens, ...sector, ...territoryObjs(s, o.selectedTile, at, info)].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
   })();
 
   // Covenant domes that have teleported onto the Dead Zone to stage for the battle.
@@ -1921,7 +2070,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
 
 /** Call after every render: positions the camera (first visit: your dome), lights the map and starts the animation. */
 export function mountSeaMap(s: GameState, soft = false) {
-  setSeabedDark(paintDark); setSeabedLabels(edgeLabels); setSeabedMarks(paintMarks); setCaustics(sprite('map/caustics')); // registered here, not at load: terrain.ts and this module import each other
+  setSeabedDark(paintDark); setSeabedLabels(edgeLabels); setSeabedMarks(paintMarks); setSeabedPins(paintPockets); setCaustics(sprite('map/caustics')); // registered here, not at load: terrain.ts and this module import each other
   const vp = viewport(); if (!vp) return;
   // Soft: the world layer was kept as it stood (SeaMapOpts.soft), so its fog, lights and object index still hold.
   if (!soft) { ensureFog(s); computeLights(s); indexObjects(vp); }
@@ -2193,6 +2342,16 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
     // Relocation preview: a tap on a dome, monster, node or vent places the footprint on it (it will show red).
     if (placing && ob && cam.z >= STRAT_Z) { const c = toCoord(Number(ob.dataset.x), Number(ob.dataset.y)); ob.dataset.act = 'seltile'; ob.dataset.v = `spot:${c.X},${c.Y}`; }
     const floor = el.closest<HTMLElement>('[data-act="seafloor"]');
+    // A Strata Pocket (drawn on the pocket canvas, under the pins): a tap on one picks it, as a tap on a pin does.
+    if (floor && !ob && !el.closest('[data-act="seltile"]')) {
+      const r = floor.getBoundingClientRect(), pk = pocketAt((e.clientX - r.left - cam.x) / cam.z, (e.clientY - r.top - cam.y) / cam.z);
+      if (pk) {
+        if (cam.z < STRAT_Z) camTo(pk.x, pk.y, TACT_Z, 0.32, 700);
+        const c = toCoord(pk.x, pk.y);
+        floor.dataset.act = 'seltile'; floor.dataset.v = placing ? `spot:${c.X},${c.Y}` : pk.key;
+        return;
+      }
+    }
     if (floor && !el.closest('[data-act="seltile"]')) {
       const r = floor.getBoundingClientRect();
       const wx = (e.clientX - r.left - cam.x) / cam.z, wy = (e.clientY - r.top - cam.y) / cam.z;

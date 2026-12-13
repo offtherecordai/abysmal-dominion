@@ -17,6 +17,9 @@ describe('Trench Map camera: one layer, no seams', () => {
     const world = map.slice(map.indexOf('class="sea-world"'));
     // the pins sit inside that one container; the depth rings are painted on the seabed canvas, not as SVG in it
     expect(world).toContain('sea-obj');
+    // the Strata Pockets are drawn on their own canvas, not built as elements in the world layer
+    expect(map).toContain('class="sea-pk"');
+    expect(world).not.toContain('sea-obj node');
     for (const svg of ['sea-rings', 'sea-terr', 'sea-routes', 'sea-tethers']) expect(map, svg).not.toContain(svg);
     // Layers cost a phone graphics memory. Under the world: the floor canvas (slid by the camera, repainted rarely) and
     // one half-resolution light canvas (caustics, darkness, haze). Nothing of them sits inside the world layer, and

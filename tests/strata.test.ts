@@ -36,8 +36,9 @@ describe('Strata Pockets', () => {
   it('the layout has plenty of Ore, Gas, Alloy, Isotope and Kelp pockets', () => {
     const s = game();
     const by = (k: string) => s.gather.nodes.filter((n) => n.kind === k).length;
-    expect(s.gather.nodes.length).toBeGreaterThanOrEqual(230);
-    for (const k of ['ore', 'gas', 'alloy', 'kelp', 'isotope']) expect(by(k), k).toBeGreaterThanOrEqual(30);
+    expect(s.gather.nodes.length).toBeGreaterThanOrEqual(350);
+    // an even mix: every kind within a few of a fifth of the map
+    for (const k of ['ore', 'gas', 'alloy', 'kelp', 'isotope']) expect(by(k) / s.gather.nodes.length, k).toBeGreaterThan(0.17);
     expect(NODE_NAME.isotope).toBe('Isotope Strata Pocket');
     expect(NODE_NAME.ore).toBe('Ore Strata Pocket');
     expect(NODE_NAME.gas).toBe('Gas Strata Pocket');
@@ -48,7 +49,7 @@ describe('Strata Pockets', () => {
     it(`seed ${seed}: pockets fill every sector of the map, closely spaced but never touching`, () => {
       const s = newGame(T0, seed); advance(s, T0);
       const ps = s.gather.nodes.map((n) => ({ n, ...nodePos(s.world, n)! }));
-      expect(ps.length).toBeGreaterThanOrEqual(230);
+      expect(ps.length).toBeGreaterThanOrEqual(350);
       // Spacing: no two formations overlap, and no pocket is left far out on its own.
       const nearest = ps.map((a) => Math.min(...ps.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
       expect(Math.min(...nearest)).toBeGreaterThanOrEqual(NODE_GAP);
@@ -60,7 +61,16 @@ describe('Strata Pockets', () => {
       // Several on any screen: a phone at the default zoom shows about 570 x 1040 world units; anywhere on the open
       // seabed, two screens' worth round a point holds pockets.
       const h0 = tilePos(homeTile(s.world));
-      expect(ps.filter((p) => Math.abs(p.x - h0.x) < 570 && Math.abs(p.y - h0.y) < 1040).length).toBeGreaterThanOrEqual(8);
+      expect(ps.filter((p) => Math.abs(p.x - h0.x) < 286 && Math.abs(p.y - h0.y) < 520).length).toBeGreaterThanOrEqual(6);
+      // A phone screen anywhere on the open seabed (570 x 1040 world units at the default zoom): 6 to 10 pockets on
+      // most, and only rarely fewer than 5 (by the map's edge, domes, vents or the abyss).
+      const counts: number[] = [];
+      for (let cy = 700; cy < 6000 - 700; cy += 220) for (let cx = 400; cx < 6000 - 400; cx += 160) {
+        if (centerDist(cx, cy) < R_DEAD + 700) continue;
+        counts.push(ps.filter((p) => Math.abs(p.x - cx) < 285 && Math.abs(p.y - cy) < 520).length);
+      }
+      expect(counts.filter((c) => c >= 6 && c <= 10).length / counts.length).toBeGreaterThan(0.8);
+      expect(counts.filter((c) => c < 5).length / counts.length).toBeLessThan(0.05);
       // Every ring has plenty, every level of its odds, and is richer the deeper in.
       const ring = (z: string) => ps.filter((p) => zoneAt(p.x, p.y) === z);
       expect(ring('outer').length).toBeGreaterThan(ring('mid').length);
@@ -98,12 +108,18 @@ describe('Strata Pockets', () => {
     s.gather = { nodes: old, v: 4 };
     expect(run(s, 'gather', 'node_3', squadOf(60), []).ok).toBe(true);
     ensureNodes(s);
-    expect(s.gather.nodes).toHaveLength(15); // a squad is on its way: the old layout stays until it is home
+    // The new layout is in at once; the pocket the squad is on stays among the new ones until the squad is home.
+    expect(s.gather.nodes.length).toBeGreaterThanOrEqual(350);
+    expect(s.gather.nodes.some((x) => x.id === 'node_3')).toBe(true);
+    expect(s.gather.nodes.filter((x) => x.id.startsWith('node_'))).toHaveLength(1);
+    const kept = s.gather.nodes.find((x) => x.id.startsWith('p'))!; kept.amount = 1; // a new pocket's reserves are its own from here on
+    ensureNodes(s);
+    expect(s.gather.nodes.find((x) => x.id === kept.id)!.amount).toBe(1);
     advance(s, s.now + 6 * 3600_000);
     expect(s.marches.some((m) => m.gather)).toBe(false);
     ensureNodes(s);
+    expect(s.gather.nodes.some((x) => x.id === 'node_3')).toBe(false);
     // Monsters, allied domes and sonar contacts are already on the map: the new pockets fit round them.
-    expect(s.gather.nodes.length).toBeGreaterThanOrEqual(200);
     expect(s.gather.nodes.every((x) => x.at)).toBe(true);
   });
 

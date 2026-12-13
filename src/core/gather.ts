@@ -36,7 +36,7 @@ export const nodeMax = (kind: NodeKind, level: number) => Math.round((kind === '
 /** Deep Ore Veins (Lv 4+) also yield Abyssal Alloy: 8% of the ore hauled. */
 export const ALLOY_SHARE = 0.08;
 
-const NODES_VERSION = 6; // 3: Alloy; 4: Isotope; 5: a dense scatter across every sector; 6: seeded per chunk, several on every screen
+const NODES_VERSION = 7; // 3: Alloy; 4: Isotope; 5: a dense scatter; 6: seeded per chunk; 7: an even lattice, 6-10 on every screen
 /**
  * Pocket levels by depth ring, as [level, share in percent]: starter pockets on the Outer Shelf (Lv 1–3, the most of
  * them), richer ones in the Mid-Trench (Lv 3–6) and the richest in the Abysmal Core (Lv 6–8).
@@ -49,15 +49,17 @@ export const RING_NODE_ODDS: Record<Zone, [number, number][]> = {
 /** Lowest and highest pocket level of each ring. */
 export const RING_NODE_LEVEL = Object.fromEntries((Object.keys(RING_NODE_ODDS) as Zone[]).map((z) => [z, [RING_NODE_ODDS[z][0][0], RING_NODE_ODDS[z][RING_NODE_ODDS[z].length - 1][0]]])) as Record<Zone, [number, number]>;
 /**
- * The map is laid out in chunks of 20 × 20 coordinates (200 world units, the Trench Map's own culling chunks). Each
- * chunk rolls its own pockets from its own seed, so the layout is the same on the client and the game server and
- * does not depend on the order anything else was placed in. Pockets per chunk, on average, by ring: the Outer Shelf
- * is abundant, the deep rings sparser (their pockets are richer).
+ * Pockets sit on an even lattice, one per POCKET_CELL × POCKET_CELL square of seabed (jittered inside it, from that
+ * square's own seed, so the layout is the same on the client and the game server and never lines up in rows). A phone
+ * at the default zoom shows about 570 × 1040 world units: some eight squares, so 6 to 10 pockets wherever it looks.
+ * A few squares in the deep rings stay empty (POCKET_SKIP): their pockets are fewer but richer.
  */
+export const POCKET_CELL = 265;
+export const POCKET_SKIP: Record<Zone, number> = { outer: 0, mid: 0.06, core: 0.12 };
+/** Spatial buckets for the spacing check (the Trench Map's own 20 × 20 culling chunks). */
 export const POCKET_CHUNK = 200;
-export const CHUNK_DENSITY: Record<Zone, number> = { outer: 0.42, mid: 0.36, core: 0.3 };
 /** The closest two Strata Pockets may sit, centre to centre, in world units (a formation is 78 to 106 wide). */
-export const NODE_GAP = 150;
+export const NODE_GAP = 125;
 /**
  * Starter pockets round your Home Dome, all within this reach: a Lv 1 pocket of every kind and a Lv 2 Kelp Strata Pocket.
  * The rest of the water by the dome stays open for allied domes, raiders, the home monsters and Covenant structures.
@@ -80,16 +82,25 @@ function pocketOverAbyss(x: number, y: number): boolean {
 }
 
 /**
- * Strata Pockets over the whole seabed, stable per world: several on every screen of the Trench Map. Six starter
- * pockets ring your Home Dome; then every 20 × 20 chunk rolls its own (more on the Outer Shelf, fewer but richer in
+ * Strata Pockets over the whole seabed, stable per world: 6 to 10 on every screen of the Trench Map. Six starter
+ * pockets ring your Home Dome; then every square of an even lattice takes one (a few deep squares stay empty: fewer but richer in
  * the deep rings). Every pocket keeps `NODE_GAP` from the next one and stays clear of the Dead Zone, the abyss
  * drop-off, domes, vents, ruins, Covenant structures, monsters and sonar contacts.
  */
 export function ensureNodes(s: GameState) {
   s.gather ??= newGather();
   if (s.gather.nodes.length && s.gather.v === NODES_VERSION) return;
-  // An older layout is laid out afresh once no squad is out on a pocket (sailing to it, anchored, or on its way home).
-  if (s.gather.nodes.length && s.marches.some((m) => (m.gather || m.target.type === 'node') && m.returnAt > s.now)) return;
+  // An older layout is laid out afresh at once. A pocket a squad is still out on (sailing to it, anchored, or on its
+  // way home) stays as it is, among the new ones, until that squad is home (then the next layout check drops it).
+  const out = new Set(s.marches.filter((m) => m.returnAt > s.now).map((m) => m.gather?.nodeId ?? (m.target.type === 'node' ? m.target.id : '')));
+  // The new layout is in, with older pockets still carried for squads out on them: drop each as its squad comes home.
+  if (s.gather.v === -NODES_VERSION) {
+    const fresh = (n: ResourceNode) => n.id.startsWith(`p${NODES_VERSION}_`);
+    s.gather.nodes = s.gather.nodes.filter((n) => fresh(n) || out.has(n.id));
+    if (s.gather.nodes.every(fresh)) s.gather.v = NODES_VERSION;
+    return;
+  }
+  const busy = s.gather.nodes.filter((n) => out.has(n.id));
   const home = tilePos(homeTile(s.world)), size = worldSize(s.world), edge = 120;
   // Everything a pocket keeps clear of, with the gap each one needs (centre to centre).
   const keep: { x: number; y: number; r: number }[] = [];
@@ -99,6 +110,7 @@ export function ensureNodes(s: GameState) {
   // Monsters already on the map (an older layout being replaced): only their sprites are kept clear; they roam off in time.
   for (const m of liveMonsters(s)) keep.push({ x: m.x, y: m.y, r: monsterWidth(spawnDef(m)) / 2 + 50 });
   for (const c of s.intel?.contacts ?? []) { const p = intelPos(s.world, c); if (p) keep.push({ ...p, r: 110 }); }
+  for (const n of busy) { const p = nodePos(s.world, n); if (p) keep.push({ ...p, r: NODE_GAP }); }
 
   // Placed pockets, bucketed by chunk so the spacing check looks only at the neighbours.
   const spots: { x: number; y: number; zone: Zone; starter: number }[] = [];
@@ -115,7 +127,8 @@ export function ensureNodes(s: GameState) {
     for (const o of keep) if (Math.abs(o.x - x) < o.r && Math.abs(o.y - y) < o.r && Math.hypot(o.x - x, o.y - y) < o.r) return false;
     return room(x, y) >= NODE_GAP + 1; // +1: positions are stored rounded
   };
-  const add = (x: number, y: number, starter = 0) => { const k = spots.length; spots.push({ x, y, zone: zoneAt(x, y), starter }); const b = bucket(x, y); (buckets.get(b) ?? buckets.set(b, []).get(b)!).push(k); };
+  // Stored rounded: its ring (and so its level) goes by where it is stored.
+  const add = (x0: number, y0: number, starter = 0) => { const x = Math.round(x0), y = Math.round(y0), k = spots.length; spots.push({ x, y, zone: zoneAt(x, y), starter }); const b = bucket(x, y); (buckets.get(b) ?? buckets.set(b, []).get(b)!).push(k); };
 
   // Starters first, so they get the room beside the dome (a dome that has moved off the Outer Shelf gets none): each
   // takes the roomiest of a handful of valid spots, so they spread round the dome.
@@ -133,15 +146,19 @@ export function ensureNodes(s: GameState) {
       if (best) add(best.x, best.y, n + 1);
     }
   }
-  // Then every chunk, in a fixed order, from its own seed.
-  const chunks = Math.ceil(size / POCKET_CHUNK);
-  for (let cy = 0; cy < chunks; cy++) for (let cx = 0; cx < chunks; cx++) {
-    const x0 = cx * POCKET_CHUNK, y0 = cy * POCKET_CHUNK, mid = zoneAt(x0 + POCKET_CHUNK / 2, y0 + POCKET_CHUNK / 2);
-    const rnd = seededStream(`pockets:${s.rngSeed}:${NODES_VERSION}:${cx}:${cy}`);
-    const want = Math.floor(CHUNK_DENSITY[mid] + rnd());
-    for (let n = 0; n < want; n++) for (let tries = 0; tries < 8; tries++) {
-      const x = x0 + rnd() * POCKET_CHUNK, y = y0 + rnd() * POCKET_CHUNK;
-      if (fits(x, y)) { add(x, y); break; }
+  // Then every lattice square, in a fixed order, from its own seed: one pocket near its middle (later tries may
+  // wander further, round a dome or the abyss edge). The kinds follow a fixed pattern across the lattice, so every
+  // five neighbouring squares hold all five kinds.
+  const cellKind = new Map<number, NodeKind>();
+  const cells0 = Math.floor(size / POCKET_CELL), off = (size - cells0 * POCKET_CELL) / 2;
+  for (let j = 0; j < cells0; j++) for (let i = 0; i < cells0; i++) {
+    const x0 = off + i * POCKET_CELL, y0 = off + j * POCKET_CELL, ring = zoneAt(x0 + POCKET_CELL / 2, y0 + POCKET_CELL / 2);
+    const rnd = seededStream(`pockets:${s.rngSeed}:${NODES_VERSION}:${i}:${j}`);
+    if (rnd() < POCKET_SKIP[ring]) continue;
+    for (let tries = 0; tries < 10; tries++) {
+      const spread = tries < 4 ? 0.6 : 0.95; // the middle of the square first, so neighbours keep apart
+      const x = x0 + POCKET_CELL * (0.5 + (rnd() - 0.5) * spread), y = y0 + POCKET_CELL * (0.5 + (rnd() - 0.5) * spread);
+      if (fits(x, y)) { cellKind.set(spots.length, KINDS[(i + 2 * j) % KINDS.length]); add(x, y); break; }
     }
   }
 
@@ -150,13 +167,13 @@ export function ensureNodes(s: GameState) {
   const cells = s.world.cells.map((t) => ({ id: t.id, ...tilePos(t) }));
   const nodes: ResourceNode[] = spots.map((at, k) => {
     const h = (tag: string) => hash01(`pocket:${s.rngSeed}:${Math.round(at.x)}:${Math.round(at.y)}:${tag}`, NODES_VERSION);
-    const kind = at.starter ? KINDS[(at.starter - 1) % KINDS.length] : KINDS[Math.floor(h('kind') * KINDS.length)];
+    const kind = at.starter ? KINDS[(at.starter - 1) % KINDS.length] : cellKind.get(k) ?? KINDS[Math.floor(h('kind') * KINDS.length)];
     const level = at.starter ? (at.starter <= KINDS.length ? 1 : 2) : rollLevel(at.zone, h('lv'));
     const cell = cells.reduce((a, b) => (Math.hypot(b.x - at.x, b.y - at.y) < Math.hypot(a.x - at.x, a.y - at.y) ? b : a));
     const max = nodeMax(kind, level);
-    return { id: `node_${k}`, kind, level, tileId: cell.id, amount: max, max, respawnAt: 0, at: { x: Math.round(at.x), y: Math.round(at.y) } };
+    return { id: `p${NODES_VERSION}_${k}`, kind, level, tileId: cell.id, amount: max, max, respawnAt: 0, at: { x: Math.round(at.x), y: Math.round(at.y) } };
   });
-  s.gather = { nodes, v: NODES_VERSION };
+  s.gather = { nodes: [...nodes, ...busy], v: busy.length ? -NODES_VERSION : NODES_VERSION, cleared: s.gather.cleared };
 }
 
 export const nodeById = (s: GameState, id: string) => s.gather?.nodes.find((n) => n.id === id);
@@ -171,7 +188,11 @@ export const nodeAnchor = (s: GameState, n: ResourceNode, at = s.now) => s.march
 // ---------------- Other captains on the pockets ----------------
 /** Occupant windows: each pocket rolls once per window whether a captain anchors there, when, and for how long. */
 export const OCCUPY_SLOT = 2 * HOUR;
-const OCCUPY_CHANCE = 0.4;
+/**
+ * The share of pockets a captain anchors on in each window: sized so about the same number of pockets are held as
+ * when the map had 65 (some 25 across the trench), however many the map now has.
+ */
+const OCCUPY_CHANCE = 0.06;
 const CAPTAIN_FIRST = ['Vesna', 'Harrow', 'Ilse', 'Corvin', 'Maren', 'Dagny', 'Oskar', 'Thessaly', 'Bram', 'Quill', 'Selka', 'Ruan', 'Ysolde', 'Kade'];
 const CAPTAIN_LAST = ['Saltmarsh', 'Ironkeel', 'Deepcoil', 'Holloway', 'Brack', 'Varn', 'Nettle', 'Grieve', 'Ostrander', 'Pike', 'Mournwater', 'Coldry'];
 export interface PocketOccupant {

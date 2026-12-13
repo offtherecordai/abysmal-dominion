@@ -324,6 +324,8 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
    size), and over them one half-resolution light canvas fixed to the view: caustics, darkness and haze. */
 .sea-bg { position: absolute; left: 0; top: 0; display: block; pointer-events: none; transform-origin: 0 0; backface-visibility: hidden; }
 .sea-fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+/* The Strata Pockets, drawn (ui/terrain.ts, seamap.ts paintPockets): over the light canvas, slid with the floor. */
+.sea-pk { position: absolute; left: 0; top: 0; display: block; pointer-events: none; transform-origin: 0 0; backface-visibility: hidden; }
 /* The depth darkness and the Scan's glow are painted into the seabed canvas, under every pin (seamap.ts). */
 
 .sea-obj { position: absolute; transform: translate(-50%, -78%); padding: 0; border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; }

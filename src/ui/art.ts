@@ -191,6 +191,8 @@ const NODE_PARTS: Record<NodeKind, string> = {
     <circle class="bulb" cx="54" cy="24" r="2.6"/><circle class="bulb" cx="46" cy="44" r="1.8"/><circle class="bulb" cx="67" cy="48" r="1.8"/>
     <path class="glint" d="M54 24L56 46"/>`,
 };
+/** A pocket's painting (drawn on the Trench Map's pocket canvas): the kind's, or a storm's surge pocket. */
+export const nodeArtUrl = (kind: NodeKind, surge = false) => sprite(surge && (kind === 'gas' || kind === 'kelp') ? SURGE_NODE_FILE[kind] : `map/${NODE_FILE[kind]}.png`);
 export function nodeSvg(kind: NodeKind): string {
   const art = `map/${NODE_FILE[kind]}.png`;
   if (artFound.has(art)) return `<img class="node-svg node-art k-${kind}" src="${sprite(art)}" style="--nc:${NODE_COLOR[kind]}" alt="" draggable="false">`;
