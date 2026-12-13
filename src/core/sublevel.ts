@@ -167,6 +167,14 @@ export function fightStage(s: GameState, g: number, opts: { manual?: boolean; ta
   return { ok: true, won: r.won, g, first, grants, ticks: r.ticks, timeout: r.timeout };
 }
 /** Lost the next boss node twice in a row: show ways to grow stronger (never a lock). */
+/** Heroes fielded in the Depths squad, and recruited heroes left on the bench (for the guard-stage hint). */
+export function squadGap(s: GameState): { fielded: number; bench: number } {
+  const f = formation(s).filter(Boolean), fielded = f.length;
+  const recruited = Object.values(s.heroes).filter((h) => h && h.stars > 0).length;
+  return { fielded, bench: Math.max(0, Math.min(5, recruited) - fielded) };
+}
+/** Before a guard or boss with fewer than three heroes fielded: the wall is a squad-size wall, not a level wall. */
+export const showSquadHint = (s: GameState) => { const g = exp(s).stage + 1; return (isBossStage(g) || stageDef(g).kind !== 'normal') && squadGap(s).fielded < 3; };
 export const showUpgradeHint = (s: GameState) => { const e = exp(s); return isBossStage(e.stage + 1) && e.lost.g === e.stage + 1 && e.lost.n >= UPGRADE_HINT_LOSSES; };
 
 // ---------------- Idle Salvage Pod ----------------

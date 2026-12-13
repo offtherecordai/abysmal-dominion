@@ -141,6 +141,14 @@ function stageCard(s: GameState, g: number): string {
 }
 
 function upgradeHint(s: GameState): string {
+  if (X.showSquadHint(s)) {
+    const g = X.squadGap(s), ch1 = s.quests.chapter <= 1;
+    const how = g.bench > 0 ? `You have ${g.bench} more hero${g.bench === 1 ? '' : 'es'} on the bench: Quick Deploy fields every one.`
+      : ch1 ? 'Finish Chapter 1: its chest recruits a third commander.' : 'Scan the Sonar Relay for BioTags to recruit another commander.';
+    const btn = g.bench > 0 ? '<button class="btn sm glow" data-act="xqdeploy">Quick Deploy</button>' : ch1 ? '<button class="btn sm glow" data-act="tab" data-v="quests">Chapter 1</button>' : '<button class="btn sm glow" data-act="beacon">Sonar Relay</button>';
+    return `<section class="ex-card xc-hint"><div class="row"><h3>A guard holds the next stage</h3></div>
+    <p class="meta">Guards are built for a squad of three or more; you are fielding ${g.fielded}. ${how}</p><div class="xc-acts">${btn}</div></section>`;
+  }
   if (!X.showUpgradeHint(s)) return '';
   return `<section class="ex-card xc-hint"><div class="row"><h3>Upgrade your squad</h3></div>
     <p class="meta">This Leviathan has held twice. A stronger squad gets through: every stage stays open, and retries are free.</p>

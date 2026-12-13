@@ -287,3 +287,20 @@ describe('Sub-Level Push rename', () => {
     expect(D.gateName(5)).toBe('Pressure Bulkhead'); expect(D.gateName(10)).toBe('Leviathan Gate'); expect(D.gateName(3)).toBe('');
   });
 });
+
+describe('Guard-stage squad hint (early difficulty audit)', () => {
+  it('shows before a guard when fewer than three heroes are fielded, and clears with three', async () => {
+    const { newGame } = await import('../src/core/state');
+    const X = await import('../src/core/sublevel');
+    const s = newGame(1_700_000_000_000, 4);
+    X.exp(s).stage = 4; // next is 1-5, the Kelp Shelf Bulkhead guard
+    X.setFormation(s, X.autoFormation(s));
+    expect(X.showSquadHint(s)).toBe(true);
+    s.heroes.orin = { id: 'orin', stars: 1, step: 0, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} };
+    expect(X.squadGap(s).bench).toBe(1);
+    X.setFormation(s, X.autoFormation(s));
+    expect(X.showSquadHint(s)).toBe(false);
+    X.exp(s).stage = 5; // next is a normal stage
+    expect(X.showSquadHint(s)).toBe(false);
+  });
+});
