@@ -98,3 +98,39 @@ describe('Shared Leviathan Lure and Abyssal Hunt (server board)', () => {
     expect(n).toBeGreaterThan(0);
   });
 });
+
+describe('Contested beacons between real Covenants', () => {
+  it('a Hostile Covenant\'s real beacons show up, a burn lands on their board, and their officer repairs it', () => {
+    const { nk, now, gid } = setup();
+    const C = 'cccccccc-0000-4000-8000-000000000003';
+    handleLoad(ctxFor(C, { ALLOW_DEV_RESET: 'true', OWNER_USER_IDS: C }), nk, now);
+    handleDev(ctxFor(C, { ALLOW_DEV_RESET: 'true', OWNER_USER_IDS: C }), nk, JSON.stringify({ crystals: 1000 }), now);
+    handlePactCreate(ctxFor(C), nk, JSON.stringify({ name: 'Ash Tide', tag: 'at' }), now);
+    const cg = nk.userGroupsList(C).userGroups![0].group.id;
+    nk.storageWrite([{ collection: 'covterritory', key: cg, userId: SYSTEM_USER, value: { structures: [{ id: 'rs1', kind: 'bastion', X: 400, Y: 400, builtAt: T0, by: 'C' }, { id: 'rs2', kind: 'pylon', X: 420, Y: 400, builtAt: T0, by: 'C' }], reserves: { orichalcum: 2000, isotope: 0 }, pins: [], serial: 3, applied: [], lure: { charge: 0, hunt: null }, scorched: {} } as never, permissionRead: 0, permissionWrite: 0 }]);
+    // A's Warlord marks Ash Tide Hostile.
+    const [o] = nk.storageRead([{ collection: 'covorder', key: gid, userId: SYSTEM_USER }]);
+    nk.storageWrite([{ collection: 'covorder', key: gid, userId: SYSTEM_USER, value: { ...(o?.value ?? {}), accords: { at: 'hostile' } } as never, permissionRead: 0, permissionWrite: 0 }]);
+    const a = handleLoad(ctxFor(A), nk, now).state;
+    const rivals = a.territory?.rivals ?? [];
+    expect(rivals.map((r) => r.kind).sort()).toEqual(['bastion', 'pylon']);
+    const py = rivals.find((r) => r.kind === 'pylon')!;
+    expect(py).toMatchObject({ tag: 'AT', name: 'Ash Tide', burnedUntil: 0 });
+    // A's fleet burns it (as a landing fleet queues it).
+    transact(nk, ctxFor(A), now, (s: GameState) => { (s.territory!.out ??= []).push({ id: 'burn1', op: 'burn', target: py.id }); }, logger);
+    const a2 = handleLoad(ctxFor(A), nk, now).state;
+    expect(sharedTerritory(nk, cg).scorched.rs2).toBeGreaterThan(T0);
+    expect(sharedTerritory(nk, gid).reserves.orichalcum).toBe(600);
+    expect(a2.territory?.rivals?.find((r) => r.id === py.id)?.burnedUntil).toBeGreaterThan(T0);
+    // A Covenant not marked Hostile cannot be burned.
+    transact(nk, ctxFor(C), now, (s: GameState) => { (s.territory!.out ??= []).push({ id: 'burn2', op: 'burn', target: `rb:${gid}:rs1` }); }, logger);
+    handleLoad(ctxFor(C), nk, now);
+    expect(sharedTerritory(nk, gid).scorched).toEqual({});
+    // Ash Tide sees its Pylon burning and its Warlord repairs it from the reserves.
+    const c = handleLoad(ctxFor(C), nk, now).state;
+    expect(c.territory?.scorched?.rs2).toBeGreaterThan(T0);
+    expect(handleAct(ctxFor(C), nk, JSON.stringify({ cmds: [{ t: 'trepair', a: ['rs2'] }] }), now).results?.[0].ok).toBe(true);
+    expect(sharedTerritory(nk, cg).scorched).toEqual({});
+    expect(sharedTerritory(nk, cg).reserves.orichalcum).toBe(500);
+  });
+});

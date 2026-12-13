@@ -7,6 +7,7 @@
  * refunded to the member. Every member's save is mirrored on their next load or action.
  */
 import { boardCheck, huntPayout, krakenStart } from '../../src/core/territory';
+import { REPAIR_ALLOY, RIVAL_BURN_MS } from '../../src/core/beacons';
 import { applyGrants } from '../../src/core/grants';
 import { log } from '../../src/core/state';
 import { CONTRIBUTIONS_PER_DAY, LURE, PIN_KINDS, PIN_MAX, PYLON_OVERLAP, RESERVE_CAP, STRUCTURE_COST, STRUCTURE_RADIUS, type PinKind } from '../../src/data/territory';
@@ -19,8 +20,8 @@ import { LIVE, groupOf, notifyCovenant } from './live';
 const COLLECTION = 'covterritory', SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
 /** A Hunt on the shared board: who struck it (by user id) and who has been paid since it ended. */
 export interface BoardHunt { startAt: number; endAt: number; maxHp: number; hp: number; over: boolean; auto: boolean; hits: Record<string, number>; paid: string[] }
-export interface Board { structures: TerrStructure[]; reserves: { orichalcum: number; isotope: number }; pins: TacticalPin[]; serial: number; applied: string[]; lure: { charge: number; hunt: BoardHunt | null } }
-const empty = (): Board => ({ structures: [], reserves: { orichalcum: 0, isotope: 0 }, pins: [], serial: 0, applied: [], lure: { charge: 0, hunt: null } });
+export interface Board { structures: TerrStructure[]; reserves: { orichalcum: number; isotope: number }; pins: TacticalPin[]; serial: number; applied: string[]; lure: { charge: number; hunt: BoardHunt | null }; scorched: Record<string, number> }
+const empty = (): Board => ({ structures: [], reserves: { orichalcum: 0, isotope: 0 }, pins: [], serial: 0, applied: [], lure: { charge: 0, hunt: null }, scorched: {} });
 
 function read(nk: nkruntime.Nakama, groupId: string): { board: Board; version: string } {
   const [o] = nk.storageRead([{ collection: COLLECTION, key: groupId, userId: SYSTEM_USER }]);
@@ -31,6 +32,7 @@ function read(nk: nkruntime.Nakama, groupId: string): { board: Board; version: s
     if (Array.isArray(v.pins)) b.pins = v.pins as TacticalPin[];
     b.serial = Number(v.serial) || 0;
     if (Array.isArray(v.applied)) b.applied = v.applied as string[];
+    if (v.scorched && typeof v.scorched === 'object') b.scorched = v.scorched as Record<string, number>;
     if (v.lure && typeof v.lure === 'object') b.lure = { charge: Number(v.lure.charge) || 0, hunt: (v.lure.hunt as BoardHunt | null) ?? null };
   }
   return { board: b, version: o?.version ?? '*' };
@@ -112,6 +114,11 @@ function apply(b: Board, op: TerrOp, tier: number, by: string, now: number, me =
       b.pins.push({ id: `rp${b.serial++}`, kind: op.kind as PinKind, X: op.X | 0, Y: op.Y | 0, label: String(op.label ?? '').replace(/[<>]/g, '').slice(0, 24), by, at: now });
       return {};
     }
+    case 'repair': {
+      if (!officer || !(b.scorched[op.sid] > now) || b.reserves.orichalcum < REPAIR_ALLOY) return null;
+      b.reserves.orichalcum -= REPAIR_ALLOY; delete b.scorched[op.sid];
+      return {};
+    }
     case 'unpin': {
       if (!officer) return null;
       b.pins = b.pins.filter((p) => p.id !== op.pid);
@@ -133,8 +140,8 @@ function tickBoard(b: Board, now: number): boolean {
 }
 /** The save's view of the board's Hunt: its strikes are this member's own. */
 const huntView = (h: BoardHunt | null, me: string, now: number) => (h ? { startAt: h.startAt, endAt: h.endAt, maxHp: h.maxHp, hp: h.hp, tickAt: now, strikes: h.hits[me] ?? 0, over: h.over || undefined, auto: h.auto || undefined, paid: h.paid.includes(me) ? { cov: 0, mine: 0 } : undefined } : null);
-const mirrorOf = (b: Board, me: string) => JSON.stringify({ s: b.structures, r: b.reserves, p: b.pins, c: b.lure.charge, h: b.lure.hunt ? { ...huntView(b.lure.hunt, me, 0), tickAt: 0 } : null });
-const saveMirror = (s: GameState) => { const t = s.territory; return JSON.stringify({ s: t?.structures ?? [], r: t?.reserves ?? {}, p: t?.pins ?? [], c: t?.lure.charge ?? 0, h: t?.lure.hunt ? { ...t.lure.hunt, tickAt: 0 } : null }); };
+const mirrorOf = (b: Board, me: string) => JSON.stringify({ s: b.structures, r: b.reserves, p: b.pins, x: Object.keys(b.scorched).length, c: b.lure.charge, h: b.lure.hunt ? { ...huntView(b.lure.hunt, me, 0), tickAt: 0 } : null });
+const saveMirror = (s: GameState) => { const t = s.territory; return JSON.stringify({ s: t?.structures ?? [], r: t?.reserves ?? {}, p: t?.pins ?? [], x: Object.keys(t?.scorched ?? {}).length, c: t?.lure.charge ?? 0, h: t?.lure.hunt ? { ...t.lure.hunt, tickAt: 0 } : null }); };
 
 /**
  * After a request: apply the save's pending territory changes to the Covenant's board and mirror the board onto the
@@ -148,6 +155,7 @@ export function syncTerritoryReal(nk: nkruntime.Nakama, ctx: nkruntime.Context, 
   const pending = state.territory.out ?? [];
   let board = read(nk, g).board;
   const refunds: { res: 'orichalcum' | 'isotope'; amount: number }[] = [], news: string[] = [];
+  const burns = new Map<string, boolean>();
   let cores = 0, pay: { grants: ReturnType<typeof huntPayout>['grants']; text: string } | null = null;
   const peek = read(nk, g).board, t0 = now();
   const huntDue = (b: Board) => { const h = b.lure.hunt; return !!h && (h.over || h.hp <= 0 || t0 >= h.endAt) && !h.paid.includes(me); };
@@ -158,6 +166,7 @@ export function syncTerritoryReal(nk: nkruntime.Nakama, ctx: nkruntime.Context, 
       tickBoard(b, t0);
       for (const op of pending.slice(0, 40)) {
         if (b.applied.includes(op.id)) continue;
+        if (op.op === 'burn') { const ok = burns.has(op.id) ? burns.get(op.id)! : burnRival(nk, g, op.target, t0, by, logger); burns.set(op.id, ok); if (ok) { b.reserves.orichalcum = Math.min(RESERVE_CAP.orichalcum, b.reserves.orichalcum + 600); b.reserves.isotope = Math.min(RESERVE_CAP.isotope, b.reserves.isotope + 150); } b.applied.push(op.id); continue; }
         const r = apply(b, op, tier, by, t0, me);
         if (r?.refund) refunds.push(r.refund);
         if (r?.cores) cores += r.cores;
@@ -176,7 +185,11 @@ export function syncTerritoryReal(nk: nkruntime.Nakama, ctx: nkruntime.Context, 
       catch (e) { if (attempt === 3) { logger?.warn('territory board write failed: %v', String(e)); return state; } }
     }
   }
-  if (!pending.length && !pay && saveMirror(state) === mirrorOf(board, me) && state.covTierReal === tier) return state;
+  const rivalsDue = t0 - (state.territory.rivalsAt ?? 0) > 5 * 60_000 || burns.size > 0;
+  let rivals = rivalsDue ? rivalsOf(nk, g, state, t0) : null;
+  // Nothing new among the rivals: no write (the cheap check runs again on the next request).
+  if (rivals && !burns.size && JSON.stringify(rivals) === JSON.stringify(state.territory.rivals ?? [])) rivals = null;
+  if (!pending.length && !pay && !rivals && saveMirror(state) === mirrorOf(board, me) && state.covTierReal === tier) return state;
   const done = new Set(pending.map((o) => o.id));
   const { state: next } = transact(nk, ctx, now, (s) => {
     const t = s.territory;
@@ -185,6 +198,8 @@ export function syncTerritoryReal(nk: nkruntime.Nakama, ctx: nkruntime.Context, 
     if (!t.out.length) delete t.out;
     t.structures = JSON.parse(JSON.stringify(board.structures)); t.reserves = { ...board.reserves }; t.pins = JSON.parse(JSON.stringify(board.pins));
     t.lure.charge = board.lure.charge; t.lure.hunt = huntView(board.lure.hunt, me, s.now);
+    t.scorched = Object.fromEntries(Object.entries(board.scorched).filter(([, until]) => until > s.now));
+    if (rivals) { t.rivals = rivals; t.rivalsAt = t0; }
     if (cores) s.materials.bioCores = (s.materials.bioCores ?? 0) + cores;
     if (pay) { applyGrants(s, pay.grants); log(s, pay.text); }
     for (const r of refunds) { s.resources[r.res] += r.amount; if (t.contrib.count > 0 && t.contrib.count <= CONTRIBUTIONS_PER_DAY) t.contrib.count--; }
@@ -192,4 +207,47 @@ export function syncTerritoryReal(nk: nkruntime.Nakama, ctx: nkruntime.Context, 
   }, logger);
   for (const text of news) notifyCovenant(nk, g, me, LIVE.COV_EVENT, 'territory', { kind: 'territory', text }, undefined, logger);
   return next;
+}
+
+// ---------------- Contested beacons between real Covenants ----------------
+/** Built-in batteries defend a beacon (no simulated defenders): a fleet must out-power them to burn it. */
+export const BEACON_DEFENSE = { bastion: 90_000, pylon: 45_000 } as const;
+const tagOf = (g: nkruntime.Group | undefined) => String(g?.metadata?.tag ?? '').slice(0, 4);
+function accordsOf(nk: nkruntime.Nakama, g: string): Record<string, string> {
+  const [o] = nk.storageRead([{ collection: 'covorder', key: g, userId: SYSTEM_USER }]);
+  return O.normalizeOrder(o?.value).accords ?? {};
+}
+/** Every Covenant this one marked Hostile, by group id (looked up by tag among the server's Covenants). */
+function hostileGroups(nk: nkruntime.Nakama, g: string): nkruntime.Group[] {
+  const tags = Object.entries(accordsOf(nk, g)).filter(([, a]) => a === 'hostile').map(([t]) => t.toLowerCase());
+  if (!tags.length) return [];
+  const all = nk.groupsList(undefined, undefined, undefined, undefined, 100).groups ?? [];
+  return all.filter((x) => x.id !== g && tags.includes(tagOf(x).toLowerCase()));
+}
+/** The beacons of every Hostile Covenant, from their boards. */
+export function rivalsOf(nk: nkruntime.Nakama, g: string, _s: GameState, now: number): NonNullable<NonNullable<GameState['territory']>['rivals']> {
+  const out: NonNullable<NonNullable<GameState['territory']>['rivals']> = [];
+  for (const h of hostileGroups(nk, g)) {
+    const b = read(nk, h.id).board;
+    for (const st of b.structures) if (st.kind === 'bastion' || st.kind === 'pylon') out.push({ id: `rb:${h.id}:${st.id}`, kind: st.kind, X: st.X, Y: st.Y, tag: tagOf(h), name: h.name, color: String(h.metadata?.color ?? '#ef4444'), level: 5, burnedUntil: (b.scorched[st.id] ?? 0) > now ? b.scorched[st.id] : 0, power: BEACON_DEFENSE[st.kind] });
+  }
+  return out;
+}
+/** A member's fleet burned a Hostile Covenant's beacon: mark it on their board for 24 hours and tell them. */
+function burnRival(nk: nkruntime.Nakama, g: string, target: string, now: number, by: string, logger?: nkruntime.Logger): boolean {
+  const m = /^rb:([0-9a-f-]{36}):([a-z0-9]+)$/i.exec(target); if (!m) return false;
+  const [, hid, sid] = m;
+  if (!hostileGroups(nk, g).some((x) => x.id === hid)) return false;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { board: b, version } = read(nk, hid);
+    const st = b.structures.find((x) => x.id === sid);
+    if (!st || (b.scorched[sid] ?? 0) > now) return false;
+    b.scorched[sid] = now + RIVAL_BURN_MS;
+    try { nk.storageWrite([{ collection: COLLECTION, key: hid, userId: SYSTEM_USER, value: b as unknown as Record<string, unknown>, version, permissionRead: 0, permissionWrite: 0 }]); }
+    catch { continue; }
+    const mine = nk.groupsGetId([g])[0];
+    notifyCovenant(nk, hid, '', LIVE.COV_EVENT, 'territory', { kind: 'territory', text: `[${tagOf(mine)}] ${by} burned your ${st.kind === 'bastion' ? 'Abyssal Bastion' : 'Sonar Pylon'} at (${st.X}, ${st.Y}): it is out of your perimeter for 24 hours. Officers can repair it from the reserves.` }, undefined, logger);
+    return true;
+  }
+  return false;
 }

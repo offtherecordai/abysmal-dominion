@@ -15,7 +15,7 @@ import { checkFleet, fleetPower, takeFleet, type ActionResult } from './actions'
 import { inTerritory, isOfficer, officersOnly, terr } from './accord';
 import { addWounded, marchTravel } from './economy';
 import { hash01, nodePos, tilePos, toCoord } from './mapgeo';
-import { DAY, HOUR, log, type GameState, type March } from './state';
+import { DAY, HOUR, log, uid, type GameState, type March } from './state';
 
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
 export const RIVAL_BURN_MS = 24 * HOUR;
@@ -32,8 +32,9 @@ export interface RivalBeacon { id: string; kind: 'bastion' | 'pylon'; X: number;
 /** Every Hostile Covenant's beacons, round its stronghold. */
 export function rivalBeacons(s: GameState): RivalBeacon[] {
   const t = terr(s);
-  // A server Covenant sees only real structures: the simulated rival beacons belong to the offline sandbox.
-  if (!t || t.real) return [];
+  if (!t) return [];
+  // A server Covenant sees real Hostile Covenants' beacons, mirrored from their boards (server/src/covterritory.ts).
+  if (t.real) return (t.rivals ?? []).map((b) => ({ ...b }));
   const out: RivalBeacon[] = [];
   for (const [tag, acc] of Object.entries(t.accords)) {
     if (acc !== 'hostile') continue;
@@ -81,7 +82,13 @@ export function resolveBeaconBurn(s: GameState, m: March) {
   const won = mine >= theirs;
   const hit = won ? 0.05 : 0.15;
   for (const c of TROOP_CLASSES) { const n = Math.floor((m.squad[c] ?? 0) * hit); m.squad[c] -= n; addWounded(s, c, n); }
-  if (won) {
+  if (won && t.real) {
+    // The burn lands on the Hostile Covenant's own board (the server applies it and pays the salvage to yours).
+    const r = t.rivals?.find((x) => x.id === b.id); if (r) r.burnedUntil = s.now + RIVAL_BURN_MS;
+    (t.out ??= []).push({ id: uid('to'), op: 'burn', target: b.id });
+    s.stats.raidsWon = (s.stats.raidsWon ?? 0) + 1;
+    log(s, `[${b.tag}]'s ${b.kind === 'bastion' ? 'Abyssal Bastion' : 'Sonar Pylon'} is burning! Their perimeter shrinks for 24 hours; salvage goes to your Covenant Reserves.`);
+  } else if (won) {
     t.burned = { ...(t.burned ?? {}), [b.id]: s.now + RIVAL_BURN_MS };
     t.reserves.orichalcum += 600; t.reserves.isotope += 150;
     s.covenant.honor = (s.covenant.honor ?? 0) + 40;
@@ -117,6 +124,7 @@ export function repairPylon(s: GameState, id: string): ActionResult {
   if (t.reserves.orichalcum < REPAIR_ALLOY) return fail(`The Covenant Reserves need ${REPAIR_ALLOY.toLocaleString('en-US')} Abyssal Alloy`);
   t.reserves.orichalcum -= REPAIR_ALLOY;
   delete t.scorched![id];
+  if (t.real) (t.out ??= []).push({ id: uid('to'), op: 'repair', sid: id });
   log(s, 'Sonar Pylon repaired: the perimeter is whole again.');
   return { ok: true };
 }

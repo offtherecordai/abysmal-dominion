@@ -71,6 +71,9 @@ export interface TerritoryState {
   /** A server Covenant's territory (core/territory.ts, server/src/covterritory.ts): structures, reserves and pins are
    *  shared by every member; changes made in this save wait in `out` until the server applies them to the board. */
   real?: boolean; out?: TerrOp[];
+  /** A server Covenant: Hostile Covenants' real beacons, mirrored by the server from their boards. */
+  rivalsAt?: number;
+  rivals?: { id: string; kind: 'bastion' | 'pylon'; X: number; Y: number; tag: string; name: string; color: string; level: number; burnedUntil: number; power: number }[];
 }
 export type TerrOp =
   | { id: string; op: 'build'; kind: 'bastion' | 'pylon' | 'lure'; X: number; Y: number }
@@ -80,7 +83,9 @@ export type TerrOp =
   | { id: string; op: 'unpin'; pid: string }
   | { id: string; op: 'feed'; n: number }
   | { id: string; op: 'hunt' }
-  | { id: string; op: 'strike'; dmg: number; hunt: number };
+  | { id: string; op: 'strike'; dmg: number; hunt: number }
+  | { id: string; op: 'burn'; target: string }
+  | { id: string; op: 'repair'; sid: string };
 export const newTerritory = (covId: string | null = null, now = 0): TerritoryState => ({
   covId, structures: [], reserves: { orichalcum: 0, isotope: 0 }, tickAt: now, accords: {}, pins: [],
   lure: { charge: 0, hunt: null, fed: { day: -1, count: 0 } }, contrib: { day: -1, count: 0 }, merit: { spent: 0, day: -1, bought: {} }, serial: 0, since: now,
