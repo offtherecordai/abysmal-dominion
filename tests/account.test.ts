@@ -4,7 +4,7 @@ import { handleLeaderboard, handleLoad, setupLeaderboards } from '../server/src/
 import { readRegistry } from '../server/src/sectors';
 import { DELETE_CONFIRM, handlePactCreate, handlePactJoin, handlePacts, handleDeleteAccount, handleDev, handlePurchaseWithBeacon } from '../server/src/social';
 import { CATALOG } from '../src/monetization/catalog';
-import { PRICE_LADDER } from '../src/monetization/offers';
+import { EXTRA_OFFER_PRICES, PRICE_LADDER } from '../src/monetization/offers';
 import { STORE_PRODUCT_IDS, currentSkuRef, offerTierId, storeProductId } from '../src/monetization/storeids';
 import { BANNED, BANNED_WORDS } from './banned';
 import { deserialize, serialize } from '../src/core/save';
@@ -120,7 +120,7 @@ describe('store product ids', () => {
     const doc = readFileSync(new URL('../docs/store-products-checklist.md', import.meta.url), 'utf8');
     const listed = [...doc.matchAll(/^\| `([a-z0-9_]+)` \|/gm)].map((m) => m[1]);
     const usdOf = (s: (typeof CATALOG)[number]) => (s.price.kind === 'real' ? s.price.usd : 0);
-    const inGame = [...CATALOG.filter((s) => s.price.kind === 'real').map((s) => storeProductId({ id: s.sku, usd: usdOf(s) })), ...PRICE_LADDER.map(offerTierId)];
+    const inGame = [...CATALOG.filter((s) => s.price.kind === 'real').map((s) => storeProductId({ id: s.sku, usd: usdOf(s) })), ...[...PRICE_LADDER, ...EXTRA_OFFER_PRICES].map(offerTierId)];
     expect([...listed].sort()).toEqual([...inGame].sort());
     for (const s of CATALOG.filter((k) => k.price.kind === 'real')) {
       expect(doc).toMatch(new RegExp(`\\| \`${storeProductId({ id: s.sku, usd: usdOf(s) })}\` \\| ${usdOf(s).toFixed(2)} \\|`));
