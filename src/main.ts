@@ -23,7 +23,7 @@ import { TROOP_CLASSES, type TroopClass } from './data/troops';
 import { RANDOM_COMMANDS, runCommand, sanitizeSquad, type CommandResult } from './core/commands';
 import { GameServer, REQUEST_TIMEOUT_MS, forgetDevice, serverConfig } from './net/server';
 import { nativeStore } from './monetization/native-payments';
-import { isNativeApp } from './platform/native';
+import { handleBackButton, isNativeApp } from './platform/native';
 import { DELETE_WORD } from './ui/modals';
 import { OFFLINE_REASON, SyncEngine } from './net/sync';
 import * as A from './core/actions';
@@ -2532,6 +2532,17 @@ if (sync) void sync.start().then((ok) => {
   if (ok && !state.introSeen) ui.modal = { kind: 'intro' };
   render();
 }).finally(gameLoaded);
+/** Android Back: close the top layer (pop-up, drawer, sheet, panel), else step back to the Dome; at the Dome, double-tap exits. */
+handleBackButton(() => {
+  if (ui.modal) { pressAct('closemodal', ''); return true; }
+  if (ui.chat.open) { ui.chat.open = false; render(); return true; }
+  if (ui.queuesOpen || ui.sheet || ui.motdOpen || ui.mapPanel) { ui.queuesOpen = false; ui.sheet = false; ui.motdOpen = false; ui.mapPanel = null; render(); return true; }
+  if (ui.eng || ui.fleet) { ui.eng = null; ui.fleet = null; render(); return true; }
+  if (ui.tab === 'map' && ui.selectedTile) { ui.selectedTile = null; render(); return true; }
+  if (ui.heroDetail) { ui.heroDetail = false; render(); return true; }
+  if (ui.tab !== 'base') { pressAct('tab', 'base'); return true; }
+  return false;
+}, (t) => toast(t));
 if (sync && isNativeApp()) startNativeStore();
 // The web game sells through Stripe Checkout; coming back from it, the server checks the session and delivers.
 else if (sync) {

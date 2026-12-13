@@ -6146,3 +6146,9 @@ img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none;
 .relink.on { opacity: 1; transform: translate(-50%, 0); }
 .relink i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fde68a; border-top-color: transparent; animation: relinkSpin 1s linear infinite; }
 @keyframes relinkSpin { to { transform: rotate(360deg); } }
+/* Android edge-to-edge (MainActivity enables it): pop-ups and side rails stay clear of the status bar, the camera cut-out and the gesture bar */
+.modal-back { padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+.modal { max-height: calc(100vh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.alert-rail { right: max(6px, env(safe-area-inset-right)); }
+.city-hud.tl { left: max(6px, env(safe-area-inset-left)); }
+.xb-result { padding-bottom: env(safe-area-inset-bottom); }
