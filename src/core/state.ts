@@ -191,6 +191,8 @@ export interface GameState {
   troops: Squad; wounded: Squad;
   queues: { build: QueueItem[]; research: QueueItem | null; train: QueueItem | null; repair: QueueItem | null };
   builderDroneUntil: number;
+  /** March Packs bought from the Shop: each is one permanent extra march queue (0 to 3; core/actions.ts marchSlots). */
+  marchPacks?: number;
   heroes: Record<string, HeroState>;
   silverKeys: number; goldKeys: number; /** Retired: moved into Standard Blank BioTags on load. */ universalSignatures: number; blankTags: BlankTags; skillManuals: number; relicEssence: number;
   /** Hero XP items (100 XP each). */
@@ -332,4 +334,6 @@ export function log(state: GameState, text: string) {
 }
 
 /** Unique-enough id for queue items and marches. No module counter: the game server freezes module globals between requests. */
+/** March Packs a commander can own (each is one permanent march queue). */
+export const MARCH_PACK_MAX = 3;
 export const uid = (prefix: string) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;

@@ -5,7 +5,7 @@ import { TROOP_CLASSES } from '../data/troops';
 import type { Grant } from '../monetization/catalog';
 import { grantResources } from './economy';
 import { blankHero, drawTags, heroTagName } from './heroes';
-import { CARD_UPFRONT, PERMANENT, log, type GameState } from './state';
+import { CARD_UPFRONT, MARCH_PACK_MAX, PERMANENT, log, type GameState } from './state';
 import { addFuelCells } from './storm';
 import { exp, openGearChest } from './expstate';
 
@@ -56,6 +56,7 @@ export function applyGrant(state: GameState, g: Grant) {
     case 'fuelCells': addFuelCells(state, g.amount); break;
     case 'troops': for (const c of TROOP_CLASSES) state.troops[c] = (state.troops[c] ?? 0) + (g.squad[c] ?? 0); break;
     case 'prestigePoints': state.prestigePoints += g.amount; break;
+    case 'marchQueue': state.marchPacks = Math.min(MARCH_PACK_MAX, (state.marchPacks ?? 0) + g.amount); break;
     case 'builderDrone':
       if (g.days === 'permanent') state.builderDroneUntil = PERMANENT;
       else if (state.builderDroneUntil !== PERMANENT) state.builderDroneUntil = Math.max(state.builderDroneUntil, state.now) + g.days * 86_400_000;

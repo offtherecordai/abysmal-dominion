@@ -219,7 +219,10 @@ function buildingSheet(s: GameState, ui: UiState): string {
       const boost = busy ? (s.acceleratorMinutes ? `<button class="btn big sapphire up-boost" data-act="accelerator" data-v="${busy.id}" data-min="60"><b>BOOST</b><small>−1h</small></button>` : `<button class="btn big sapphire up-boost" data-act="crystalfinish" data-v="${busy.id}"><b>BOOST</b><small><i class="cry" aria-hidden="true"></i> ${A.crystalsToFinish((busy.endAt - s.now) / 1000)}</small></button>`)
         : `<button class="btn big sapphire up-boost" disabled title="Boost speeds up an upgrade in progress"><b>BOOST</b><small>—</small></button>`;
       const sta = st.level ? stations(s, b, st.level) : '';
-      body = `${sta}<div class="up-card"><div class="up-cap">${st.level ? `UPGRADE · Lv ${st.level} → ${next}` : 'CONSTRUCT · Lv 1'}</div><div class="up-grid">${rows}</div>
+      // The Abyssal Lab houses Trench Engineering: the Research / Skill Tree is the first thing on its panel.
+      const tree = b !== 'archive' ? '' : st.level ? `<button class="btn big glow bs-research" data-act="tab" data-v="research"><b>RESEARCH / SKILL TREE</b><small>Growth · Economy &amp; Dredging · Battle &amp; Fleet${s.queues.research ? ' · project running' : ''}</small></button>`
+        : `<button class="btn big ghost bs-research" data-act="tab" data-v="research"><b>RESEARCH / SKILL TREE</b><small>Construct the Abyssal Lab to start projects · preview the tree</small></button>`;
+      body = `${tree}${sta}<div class="up-card"><div class="up-cap">${st.level ? `UPGRADE · Lv ${st.level} → ${next}` : 'CONSTRUCT · Lv 1'}</div><div class="up-grid">${rows}</div>
         ${busy ? `<div class="bs-busy">${queueBox(s, busy, st.level ? `Upgrading to Lv ${busy.amount}` : 'Under construction')}</div>` : canUp ? `<div class="bs-cost">${costHtml(s, E.buildingCost(b, next))}</div>` : ''}
         <div class="up-acts">${upBtn}${boost}<button class="btn big ghost up-inspect" data-act="interior"><b>INSPECT</b><small>Interior</small></button></div></div>
         ${scr && st.level && !sta ? `<div class="bs-acts"><button class="btn sapphire" data-act="${scr.act}" data-v="${scr.v}">${scr.label}</button></div>` : ''}

@@ -9,12 +9,14 @@ import * as A from '../core/actions';
 import { fmtNum, fmtTime } from '../core/format';
 import * as P from '../core/progress';
 import { inCovenant } from '../core/covenant';
-import { type GameState, type QueueItem } from '../core/state';
+import { MARCH_PACK_MAX, type GameState, type QueueItem } from '../core/state';
 import { type Grant } from '../monetization/catalog';
 import * as G from '../core/veil';
 import { BCD, BCN, BPR, GCH, PRS, DRN, RLP, DSP, SUPC, SUPE, FUEL, SRM, TPR, TPX, resAmt, BTG, CBM, CELL, CRY, GVL, HYD, PACK, PFL, PRL, SKM, SLC, esc, haTime, itemIcon, matIcon } from './html';
 import type { ExTab, ShopTab, Tab, UiState } from './types';
 
+/** A sub with a plus: a permanent extra march queue. */
+export const MQ_ICON = '<svg class="ic-mq" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14c2-3 6-4 10-4h3l3-2v8l-3-2h-3c-4 0-8-1-10-4z"/><path d="M18 3v5M15.5 5.5h5"/></svg>';
 export const grantLabel = (g: Grant): string => {
   switch (g.type) {
     case 'crystals': return `${CRY}${fmtNum(g.amount)} Crystals`;
@@ -36,6 +38,7 @@ export const grantLabel = (g: Grant): string => {
     case 'relicEssence': return `${PFL}${g.amount} Pulse Filament${g.amount === 1 ? '' : 's'}`;
     case 'troops': return `${fmtNum(Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0))} rescued subs`;
     case 'prestigePoints': return `${PRS}${g.amount} Prestige pts`;
+    case 'marchQueue': return `${MQ_ICON}+${g.amount} March Queue${g.amount === 1 ? '' : 's'} (permanent)`;
     case 'builderDrone': return `${DRN}${g.days === 'permanent' ? 'Permanent Builder Drone' : `Builder Drone ${g.days}d`}`;
     case 'monthlyCard': return `${g.tier === 'elite' ? SUPE : SUPC}${g.days}-day ${g.tier === 'elite' ? 'Elite ' : ''}Supply Card`;
     case 'seasonPass': return `${RLP}Season Relic Pass`;
@@ -60,7 +63,7 @@ export function grantTier(g: Grant): TileTier {
   switch (g.type) {
     case 'frame': return 'legendary';
     case 'pearls': return 'epic';
-    case 'heroUnlock': case 'goldKeys': case 'depthPass': case 'skin': case 'seasonPass': case 'builderDrone': case 'monthlyCard': return 'legendary';
+    case 'heroUnlock': case 'goldKeys': case 'depthPass': case 'skin': case 'seasonPass': case 'builderDrone': case 'marchQueue': case 'monthlyCard': return 'legendary';
     case 'blankTags': case 'tagDraw': return g.rarity === 'mythic' ? 'legendary' : g.rarity === 'epic' ? 'epic' : 'rare';
     case 'crystals': case 'bioSignatures': case 'gear': case 'gearChest': case 'blueprints': case 'relicEssence': return 'epic';
     case 'skillManuals': case 'combatManuals': case 'expManuals': case 'material': case 'silverKeys': case 'fuelCells': case 'acceleratorMinutes': return 'rare';
@@ -95,6 +98,17 @@ export function shopRoute(cat: string): { tab: ShopTab; ex?: ExTab } {
 export const DOCK_TABS: Tab[] = ['base', 'map', 'heroes', 'sublevel', 'quests', 'covenant', 'events', 'store'];
 /** The six tab icons on the dock, left to right. The seventh button swaps between the Dominion and the Trench. */
 export const DOCK_ROW: Tab[] = ['heroes', 'sublevel', 'quests', 'covenant', 'events', 'store'];
+
+/**
+ * When every march queue is busy (and fewer than 8 are open): where more come from, one tap away. Fleet
+ * Coordination I and II in the Research tree, and the March Packs in the Shop.
+ */
+export function marchUnlock(s: GameState, out: number, slots: number, cls = 'slot-locked'): string {
+  if (out < slots || slots >= A.MARCH_MAX) return '';
+  const next = !(s.research.fleet_coord_1 ?? 0) ? 'fleet_coord_1' : !(s.research.fleet_coord_2 ?? 0) ? 'fleet_coord_2' : '';
+  const packs = (s.marchPacks ?? 0) < MARCH_PACK_MAX;
+  return `<div class="${cls} m-unlock"><span>All ${slots} march queues busy · unlock more (up to ${A.MARCH_MAX})</span><span class="m-unlock-acts">${next ? `<button class="btn sm sapphire" data-act="researchnode" data-v="${next}">+ Research</button>` : ''}${packs ? `<button class="btn sm glow" data-act="marchpacks">+ March Packs</button>` : ''}</span></div>`;
+}
 
 export function queueBox(s: GameState, q: QueueItem, label: string) {
   const total = q.endAt - q.startAt, left = Math.max(0, q.endAt - s.now);

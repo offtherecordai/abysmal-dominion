@@ -27,7 +27,7 @@ import { applyGrants } from './grants';
 import { heroPower, isRecruited } from './heroes';
 import { award, passXp } from './progress';
 import { maybeTrigger } from '../monetization/offers';
-import { DAY, HOUR, PERMANENT, dayIndex, log, uid, type GameState, type March, type QueueItem } from './state';
+import { DAY, HOUR, MARCH_PACK_MAX, PERMANENT, dayIndex, log, uid, type GameState, type March, type QueueItem } from './state';
 import { canAttackTile, tileById, travelSeconds } from './world';
 import { VEIL_BOUNCE, hostileTile, shatterVeil, tileVeil, veilGate } from './veil';
 import { citadelAllies, citadelGate } from './citadel';
@@ -326,7 +326,18 @@ export function totalPower(s: GameState): number {
   for (const lv of Object.values(s.research)) p += lv * 250;
   return Math.round(p);
 }
-export const marchSlots = (s: GameState) => 1 + (level(s, 'subdock') > 0 ? 1 + Math.floor(level(s, 'subdock') / 6) : 0) + prestigePerks(s).extraMarches;
+/**
+ * March queues: 3 for everyone, +1 each for Fleet Coordination I and II (research), +1 each for up to three March
+ * Packs (Shop): 8 at most. Queues a commander already had from the Sub Dock and Prestige (the old count) are kept: they
+ * stand in for base queues first, and anything past 3 still counts, within the 8.
+ */
+export const MARCH_BASE = 3, MARCH_MAX = 8, MARCH_RESEARCH_MAX = 2;
+export const legacyMarchSlots = (s: GameState) => 1 + (level(s, 'subdock') > 0 ? 1 + Math.floor(level(s, 'subdock') / 6) : 0) + prestigePerks(s).extraMarches;
+export const researchMarchSlots = (s: GameState) => Math.min(MARCH_RESEARCH_MAX, researchBonus(s, 'marchQueue'));
+export const packMarchSlots = (s: GameState) => Math.min(MARCH_PACK_MAX, s.marchPacks ?? 0);
+export const marchSlots = (s: GameState) => Math.min(MARCH_MAX, Math.max(MARCH_BASE, legacyMarchSlots(s)) + researchMarchSlots(s) + packMarchSlots(s));
+/** Squads out now (each holds a march queue until it is home). */
+export const marchesOut = (s: GameState) => s.marches.filter((m) => m.returnAt > s.now).length;
 /** Troops one fleet can carry: Drydock and Tactical Bridge levels and Leviathan Strike Protocols. */
 export const marchCapacity = (s: GameState, _heroIds?: HeroArg, _squad?: Partial<Squad>) =>
   Math.round((120 + level(s, 'barracks') * 40 + level(s, 'subdock') * 60) * (1 + researchBonus(s, 'marchCapacity') / 100));

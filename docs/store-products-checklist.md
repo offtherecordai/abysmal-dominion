@@ -4,7 +4,7 @@ Create these once in **App Store Connect** (In-App Purchases) and **Google Play 
 The **Product ID must match exactly**: the game server checks each receipt against these IDs.
 
 Every pack sells under its own in-game id, and none of the ids uses a retired word. `npm run store:ids` prints
-the full list of 34, one per line, ready to copy into the consoles.
+the full list of 37, one per line, ready to copy into the consoles.
 
 Create every product below as:
 
@@ -13,7 +13,7 @@ Create every product below as:
 
 The game tracks its own purchase limits (one per lifetime, per week and so on), so none of them need to be subscriptions or non-consumables.
 
-## Fixed packs (29)
+## Fixed packs (32)
 
 | Product ID | Price (USD) | Name | Limit in game |
 |---|---|---|---|
@@ -24,6 +24,9 @@ The game tracks its own purchase limits (one per lifetime, per week and so on), 
 | `trench_strike_bundle` | 4.99 | Trench Strike Bundle | 2 per week |
 | `builder_drone` | 4.99 | Second Builder Drone · Permanent | 1 lifetime |
 | `builder_drone_intro` | 2.99 | Builder Drone · Intro Price | 1 lifetime |
+| `march_pack_1` | 4.99 | March Pack I (+1 March Queue) | 1 lifetime |
+| `march_pack_2` | 9.99 | March Pack II (+1 March Queue) | 1 lifetime |
+| `march_pack_3` | 19.99 | March Pack III (+1 March Queue) | 1 lifetime |
 | `card_basic` | 4.99 | Supply Card | — |
 | `card_elite` | 9.99 | Elite Supply Card | — |
 | `relic_pass` | 19.99 | Season Relic Pass | 1 per season |

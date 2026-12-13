@@ -5832,3 +5832,28 @@ img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none;
 /* The hero just pulled from the Relay, after OPEN THE ROSTER. */
 .hr-card.hr-flash { outline: 2px solid #67e8f9; outline-offset: 2px; box-shadow: 0 0 0 4px #22d3ee44, 0 0 22px #22d3eeaa; animation: hrFlash 1s ease-in-out 3; }
 @keyframes hrFlash { 50% { box-shadow: 0 0 0 7px #22d3ee22, 0 0 34px #67e8f9; } }
+/* Floor light and floor decals lie UNDER the crew: the Magma Core's screen-blended glow and an open plot's pad used to
+   sort with the buildings by depth, so a walker crossing the plaza behind them was washed out as if fading away. */
+.pd-core-glow { z-index: 2; }
+.pd-plot .pd-pad { z-index: 2; }
+
+/* ---- Research / Skill Tree entry points and march queues ---- */
+.bs-research { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 2px 0 10px; padding: 12px 10px; font-size: 16px; letter-spacing: .08em; }
+.bs-research small { font-size: 11px; font-weight: 500; letter-spacing: 0; opacity: .85; }
+.q-h-go button { all: unset; display: flex; align-items: baseline; justify-content: space-between; width: 100%; cursor: pointer; }
+.q-h-go button b { font-size: 11px; color: #67e8f9; letter-spacing: .04em; }
+.slot-go { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; font: inherit; font-size: 14px; color: var(--muted); text-align: left; background: #ffffff08; -webkit-appearance: none; appearance: none; }
+.slot-go:hover, .slot-go:focus-visible { border-color: #67e8f988; background: #67e8f912; }
+.slot-go b { color: #67e8f9; font-size: 12px; }
+.q-h-m { display: flex; align-items: center; gap: 8px; }
+.q-mcount { padding: 1px 8px; border-radius: 999px; background: #0b3b5a; color: #cfe7f7; font-size: 12px; font-variant-numeric: tabular-nums; }
+.q-mcount.full { background: #5b1023; color: #fecdd3; }
+.q-plus { margin-left: auto; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #67e8f9; background: #083344; color: #ecfeff; font: 800 16px/1 var(--font-display, sans-serif); cursor: pointer; }
+.m-unlock { flex-wrap: wrap; gap: 6px; }
+.m-unlock > span:first-child { flex: 1 1 100%; font-size: 12px; }
+.m-unlock-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.mc-unlock { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; border: 1px dashed #f43f5e88; background: #2a071644; }
+.mc-unlock > span:first-child { font-size: 12px; color: #fecdd3; }
+.ic-mq { width: 1.2em; height: 1.2em; vertical-align: -0.25em; fill: none; stroke: #67e8f9; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sc-ico .ic-mq { width: 46px; height: 46px; }
+.sc.hr-flash { outline: 2px solid #67e8f9; outline-offset: 2px; box-shadow: 0 0 22px #22d3eeaa; animation: hrFlash 1s ease-in-out 3; }

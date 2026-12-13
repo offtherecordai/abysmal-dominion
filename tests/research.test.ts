@@ -13,11 +13,11 @@ const withArchive = (lv: number) => { const s = newGame(T0); rich(s); s.plots.p_
 
 describe('Trench Engineering tree', () => {
   it('has three branches of 6–8 nodes over four tiers, with the named projects', () => {
-    expect(BRANCHES.map((b) => b.name)).toEqual(['Vent Extraction', 'Dome Integrity', 'Trench Ballistics']);
+    expect(BRANCHES.map((b) => b.name)).toEqual(['Growth', 'Economy & Dredging', 'Battle & Fleet']);
     for (const b of BRANCHES) {
       const nodes = RESEARCH.filter((r) => r.branch === b.id);
       expect(nodes.length).toBeGreaterThanOrEqual(6);
-      expect(nodes.length).toBeLessThanOrEqual(8);
+      expect(nodes.length).toBeLessThanOrEqual(9); // Battle & Fleet carries Fleet Coordination I and II as well
       expect(new Set(nodes.map((r) => r.tier))).toEqual(new Set([1, 2, 3, 4]));
     }
     const names = RESEARCH.map((r) => r.name);

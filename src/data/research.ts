@@ -15,15 +15,18 @@ export type ResearchEffect =
   | { kind: 'hospitalCap'; pct: number } | { kind: 'healCost'; pct: number } // Trench Medbay triage
   | { kind: 'integrity'; pct: number } | { kind: 'heat'; pct: number } // hull resilience and heat retention
   | { kind: 'marchSpeed'; pct: number } | { kind: 'marchCapacity'; pct: number }
-  | { kind: 'troopAttack'; pct: number } | { kind: 'troopDefense'; pct: number } | { kind: 'troopHp'; pct: number };
+  | { kind: 'troopAttack'; pct: number } | { kind: 'troopDefense'; pct: number } | { kind: 'troopHp'; pct: number }
+  /** Permanent extra march queues (`pct` is a count here: +1 per level). */
+  | { kind: 'marchQueue'; pct: number };
 export type EffectKind = ResearchEffect['kind'];
 
 export type BranchId = 'vent' | 'dome' | 'ballistics';
 export interface BranchDef { id: BranchId; name: string; tagline: string; icon: string }
+/** The tree's three tabs, in the order they show: Growth, Economy & Dredging, Battle & Fleet. (The ids are saved; the names are not.) */
 export const BRANCHES: BranchDef[] = [
-  { id: 'vent', name: 'Vent Extraction', tagline: 'Hourly Kelp, Gas and Ore output, Supply Vault capacity and held-outpost income.', icon: '⛽' },
-  { id: 'dome', name: 'Dome Integrity', tagline: 'Construction and Trench Engineering speed, Medbay triage, heat retention and hull resilience.', icon: '🔩' },
-  { id: 'ballistics', name: 'Trench Ballistics', tagline: 'Torpedo yield, harpoon velocity, submarine hull armor and rally / sweep capacity.', icon: '🎯' },
+  { id: 'dome', name: 'Growth', tagline: 'Construction and Trench Engineering speed, Medbay triage, heat retention and hull resilience.', icon: '🔩' },
+  { id: 'vent', name: 'Economy & Dredging', tagline: 'Hourly Kelp, Gas and Ore output, Supply Vault capacity, Dredging hydraulics and held-outpost income.', icon: '⛽' },
+  { id: 'ballistics', name: 'Battle & Fleet', tagline: 'Extra march queues (Fleet Coordination), torpedo yield, harpoon velocity, hull armor and rally capacity.', icon: '🎯' },
 ];
 export const BRANCH_BY_ID = Object.fromEntries(BRANCHES.map((b) => [b.id, b])) as Record<BranchId, BranchDef>;
 
@@ -91,6 +94,13 @@ export const RESEARCH: ResearchDef[] = [
   { id: 'harpoon_reels', name: 'Magnetic Harpoon Reels', branch: 'ballistics', tier: 1, col: 2, maxLevel: 10, archiveLevel: TIER_ARCHIVE[1],
     description: 'Electromagnetic reels fire harpoons at much higher velocity.', baseCost: { ventgas: 300, rations: 220 }, baseTime: 270,
     effects: [{ kind: 'troopAttack', pct: 3 }] },
+  // Fleet Coordination I and II: one more march queue each (the 4th and 5th of the 8; core/actions.ts marchSlots).
+  { id: 'fleet_coord_1', name: 'Fleet Coordination I', branch: 'ballistics', tier: 2, col: 1, maxLevel: 1, archiveLevel: TIER_ARCHIVE[2],
+    description: 'A tactical relay net lets the Sub Dock run one more squad at once: +1 March Queue, permanently.', baseCost: { ventgas: 1800, obsidian: 1400, orichalcum: 120 }, baseTime: 1800,
+    effects: [{ kind: 'marchQueue', pct: 1 }], requires: [{ id: 'cavitation_props', level: 3 }] },
+  { id: 'fleet_coord_2', name: 'Fleet Coordination II', branch: 'ballistics', tier: 3, col: 1, maxLevel: 1, archiveLevel: TIER_ARCHIVE[3],
+    description: 'Deep-band command links coordinate a further squad: +1 March Queue, permanently.', baseCost: { ventgas: 5200, rations: 3600, obsidian: 3200, orichalcum: 420 }, baseTime: 5400,
+    effects: [{ kind: 'marchQueue', pct: 1 }], requires: [{ id: 'fleet_coord_1', level: 1 }, { id: 'decoy_flares', level: 3 }] },
   { id: 'decoy_flares', name: 'Acoustic Decoy Flares', branch: 'ballistics', tier: 2, col: 0, maxLevel: 10, archiveLevel: TIER_ARCHIVE[2],
     description: 'Noise-maker flares pull enemy torpedoes off your crews.', baseCost: { ventgas: 900, obsidian: 600, orichalcum: 60 }, baseTime: 660,
     effects: [{ kind: 'troopDefense', pct: 3 }], requires: [{ id: 'cavitation_props', level: 3 }] },
@@ -131,5 +141,6 @@ export function effectLabel(e: ResearchEffect, pct = e.pct): string {
     case 'troopAttack': return `+${p} attack`;
     case 'troopDefense': return `+${p} defense`;
     case 'troopHp': return `+${p} crew HP`;
+    case 'marchQueue': return `+${+pct.toFixed(0)} March Queue${pct === 1 ? '' : 's'}`;
   }
 }

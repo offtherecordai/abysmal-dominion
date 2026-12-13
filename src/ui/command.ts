@@ -17,7 +17,7 @@ import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
 import { CLASS_COLOR, RARITY_COLOR, heroPortrait, nodeSvg, subSvg, surgeNodeArt } from './art';
 import { O2, esc } from './html';
-import { chips } from './common';
+import { chips, marchUnlock } from './common';
 import { badgeIcon } from './charter';
 import { BADGE_BY_ID, myBadges, type BadgeStat } from '../core/covorder';
 import { watchable } from './battlestate';
@@ -116,7 +116,9 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
   const travel = o.travel != null ? E.marchTravel(s, o.travel, q, heroes) : null;
   const over = n > cap, noRally = o.rally && q.rally < 1;
   const chargeShort = (o.charge ?? 0) > s.charge;
-  const reason = o.reason ?? (n <= 0 ? 'Add some subs' : over ? `Over capacity: ${n}/${cap}` : noRally ? 'Needs at least 1 Goliath' : chargeShort ? `Needs ${o.charge} O₂` : '');
+  // March queues: active / open, and where to unlock more once they are all busy.
+  const mSlots = A.marchSlots(s), mOut = A.marchesOut(s), qFull = mOut >= mSlots;
+  const reason = o.reason ?? (qFull ? `All ${mSlots} march queues are busy` : n <= 0 ? 'Add some subs' : over ? `Over capacity: ${n}/${cap}` : noRally ? 'Needs at least 1 Goliath' : chargeShort ? `Needs ${o.charge} O₂` : '');
   let gather = '';
   if (o.node) {
     const plan = A.gatherPlan(s, o.node.id, q, heroes);
@@ -130,12 +132,12 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
     ${bench ? `<div class="mc-hlist">${bench}</div>` : roster.length ? '' : '<span class="meta">No heroes recruited yet</span>'}
     <div class="mc-presets"><button class="btn sm ghost" data-act="marchclear">Clear</button><button class="btn sm ghost" data-act="marchauto" data-v="${rally}">Auto-Fill</button><button class="btn sm ghost" data-act="marchequal" data-v="${rally}">Equalize</button></div>
     <div class="mc-subs">${rows}</div>
-    <div class="mc-sum"><span><small>Fleet</small><b class="${over ? 'bad' : ''}">${fmtNum(n)}/${fmtNum(cap)}</b></span><span><small>Power</small><b>${fmtNum(power)}</b></span>
+    <div class="mc-sum"><span><small>Queues</small><b class="${qFull ? 'bad' : ''}">${mOut}/${mSlots}</b></span><span><small>Fleet</small><b class="${over ? 'bad' : ''}">${fmtNum(n)}/${fmtNum(cap)}</b></span><span><small>Power</small><b>${fmtNum(power)}</b></span>
       ${o.node ? gather : `<span><small>Cargo</small><b>${fmtNum(squadCargo(q))}</b></span>`}
       ${o.charge ? `<span><small>O₂</small><b class="${chargeShort ? 'bad' : ''}">${O2}${o.charge}</b></span>` : ''}</div>
     ${fc ? `<div class="mc-fc ${fc.cls}"><small>Forecast</small><span>${fc.text}</span></div>` : ''}
     <div class="mc-acts"><button class="btn mc-go" data-act="${o.act}" data-v="${esc(o.target)}" ${reason ? 'disabled' : ''}><b>${esc(o.label ?? 'Launch')}</b>${travel != null ? `<small>⏱ ${fmtTime(travel)}</small>` : ''}</button>${badgePill(s, o)}</div>
-    ${reason ? `<div class="reason">${esc(reason)}</div>` : ''}</div>`;
+    ${reason ? `<div class="reason">${esc(reason)}</div>` : ''}${qFull ? marchUnlock(s, mOut, mSlots, 'mc-unlock') : ''}</div>`;
 }
 
 // ---------------- Strata Pockets (saves call them nodes) ----------------

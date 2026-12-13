@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PLOTS } from '../src/data/dome';
 import { BUILDINGS, type BuildingId } from '../src/data/buildings';
 import { SLOTS, STAGE_ART, paintedStage, stageOf, buildingPicture } from '../src/ui/painted';
-import { DECK_EDGE, DeckGraph, ROLE_OF, doorsteps, onBase, walkPose, walkable, type CrewRole, type LifePlot } from '../src/ui/paintedlife';
+import { DECK_EDGE, DeckGraph, ROLE_OF, STRIDE, doorsteps, faceLeft, onBase, stepPhase, walkPose, walkable, type CrewRole, type LifePlot } from '../src/ui/paintedlife';
 import FOOT from '../src/ui/paintedfoot.json';
 
 const allPlots = (): LifePlot[] => PLOTS.map((p) => ({ id: p.id, x: SLOTS[p.id][0], y: SLOTS[p.id][1], w: SLOTS[p.id][2], b: (p.fixed ?? null) as BuildingId | null, built: true }));
@@ -131,5 +131,20 @@ describe('painted Dominion crew walks', () => {
     expect(mid.bob).toBeGreaterThan(2); expect(mid.bob).toBeLessThan(3);
     expect(plant.sy).toBeLessThan(1); expect(mid.sy).toBeGreaterThan(1);
     for (let ph = 0; ph < 1; ph += 0.05) expect(Math.abs(walkPose('medic', { phase: ph, k: 1, flip: false, away: false, walking: true, t: 0 }).lean)).toBeLessThanOrEqual(5.5);
+  });
+});
+
+describe('crew feet stay planted and face the way they walk', () => {
+  it('one walk frame per STRIDE (8-12) px moved on screen, whichever way they go', () => {
+    expect(STRIDE).toBeGreaterThanOrEqual(8); expect(STRIDE).toBeLessThanOrEqual(12);
+    expect(stepPhase(0, STRIDE, 0)).toBeCloseTo(0.25, 6);  // across
+    expect(stepPhase(0, 0, STRIDE)).toBeCloseTo(0.25, 6);  // straight down the screen: the same, not faster
+    expect(stepPhase(0, 0.5, 0.5)).toBeLessThan(0.02);     // barely moving: the legs barely move
+  });
+  it('mirrors when moving left, un-mirrors when moving right, keeps facing when going straight up or down', () => {
+    expect(faceLeft(false, -0.06)).toBe(true);
+    expect(faceLeft(true, 0.06)).toBe(false);
+    expect(faceLeft(true, 0.01)).toBe(true);
+    expect(faceLeft(false, -0.01)).toBe(false);
   });
 });

@@ -42,6 +42,7 @@ export function grantValue(g: Grant): number {
     case 'troops': return Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0) * CRYSTAL_VALUE.troop;
     case 'resources': return Object.entries(g.bag).reduce((a, [r, n]) => a + (n ?? 0) * CRYSTAL_VALUE.resource[r as keyof typeof CRYSTAL_VALUE.resource], 0);
     case 'builderDrone': return g.days === 'permanent' ? CRYSTAL_VALUE.builderDronePermanent : g.days * CRYSTAL_VALUE.builderDroneDay;
+    case 'marchQueue': return g.amount * 1200; // a permanent march queue, priced a little under a permanent Builder Drone
     case 'monthlyCard': return g.tier === 'elite' ? g.days * (300 + 120 + 60 + 48) : g.days * (100 + 60 + 15);
     case 'seasonPass': return CRYSTAL_VALUE.seasonPass;
     case 'skin': return CRYSTAL_VALUE.skin;

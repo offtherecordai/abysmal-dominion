@@ -31,7 +31,7 @@ import { activeMotd } from '../platform/liveops';
 import { O2, RES_ART, esc, sprite, uiSprite, withItemIcons } from './html';
 import * as Wd from '../core/warden';
 import { refits } from '../core/drydock';
-import { DOCK_ROW, dot, queueBox } from './common';
+import { DOCK_ROW, dot, marchUnlock, queueBox } from './common';
 import type { Tab, UiState } from './types';
 
 // ---------------- Chrome: locked mobile viewport ----------------
@@ -214,7 +214,8 @@ export function queuesDrawer(s: GameState, ui: UiState): string {
   const slots = A.builderSlots(s);
   for (let i = builds.length; i < slots; i++) builds.push(`<div class="slot-empty">Builder ${i + 1} idle</div>`);
   if (slots < 2) builds.push(`<div class="slot-locked"><span>🔒 Builder Drone</span><button class="btn sm" data-act="gotostore" data-v="builder">Unlock</button></div>`);
-  const rq = s.queues.research ? queueBox(s, s.queues.research, `⚙ ${RESEARCH_BY_ID[s.queues.research.target]?.name ?? 'Project'} → Lv ${s.queues.research.amount}`) : `<div class="slot-empty">Engineering bay idle</div>`;
+  // Trench Engineering opens the Research tree: its heading, and the idle bay, are buttons straight to it.
+  const rq = s.queues.research ? queueBox(s, s.queues.research, `⚙ ${RESEARCH_BY_ID[s.queues.research.target]?.name ?? 'Project'} → Lv ${s.queues.research.amount}`) : `<button class="slot-empty slot-go" data-act="tab" data-v="research">Engineering bay idle<b>Open Research Tree ›</b></button>`;
   const tq = s.queues.train ? queueBox(s, s.queues.train, `⚓ ${s.queues.train.amount}× ${TROOPS[s.queues.train.target as TroopClass]?.name ?? 'troops'}`) : `<div class="slot-empty">Drydock idle</div>`;
   const repairBox = s.queues.repair ? queueBox(s, s.queues.repair, `✚ Repairing ${fmtNum(s.queues.repair.amount)} troops`) : `<div class="slot-empty">Medbay idle${squadSize(s.wounded) ? ` · ${fmtNum(squadSize(s.wounded))} damaged` : ''}</div>`;
   const marches = s.marches.map((m) => {
@@ -225,15 +226,21 @@ export function queuesDrawer(s: GameState, ui: UiState): string {
     const sub = !out ? 'map_sub_salvage' : m.target.type === 'monster' ? 'map_sub_recon' : 'map_sub_breach';
     return `<div class="queue"><div class="row"><span class="march-name"><img class="march-sub" src="${sprite(sub)}" alt="">${waiting ? '⏳ ' : holding ? '⛏ ' : out ? '' : '⟲ '}${esc(name)}</span><b data-until="${at}">${fmtTime((at - s.now) / 1000)}</b></div><div class="bar"><div data-bar="${m.departAt},${m.returnAt}" style="width:0%"></div></div></div>`;
   }).join('') || `<div class="slot-empty">No marches (${A.marchSlots(s)} queues)</div>`;
+  const mSlots = A.marchSlots(s), mOut = A.marchesOut(s);
+  return drawerHtml(s, { fab, enter, busy, total, builds, slots, rq, tq, repairBox, marches: marches + marchUnlock(s, mOut, mSlots), mOut, mSlots });
+}
+
+function drawerHtml(s: GameState, d: { fab: string; enter: string; busy: number; total: number; builds: string[]; slots: number; rq: string; tq: string; repairBox: string; marches: string; mOut: number; mSlots: number }): string {
+  const { fab, enter, busy, total, builds, slots, rq, tq, repairBox, marches, mOut, mSlots } = d;
   return `${fab}<div class="q-scrim" data-act="queues" aria-hidden="true"></div>
   <aside class="q-drawer${enter}" aria-label="Queues">
     <header class="q-head"><b>Queues</b><span class="meta">${busy}/${total} busy</span><button class="q-close" data-act="queues" aria-label="Close">✕</button></header>
     <div class="q-body" data-keep="queues">
       <section><h4>Builders ${s.queues.build.length}/${slots}</h4>${builds.join('')}</section>
-      <section><h4>Trench Engineering</h4>${rq}</section>
+      <section><h4 class="q-h-go"><button data-act="tab" data-v="research" title="Open the Research tree">Trench Engineering<b>Research Tree ›</b></button></h4>${rq}</section>
       <section><h4>Submarine Drydock</h4>${tq}</section>
       <section><h4>Trench Medbay</h4>${repairBox}</section>
-      <section><h4>Marches</h4>${marches}</section>
+      <section><h4 class="q-h-m">Marches <span class="q-mcount${mOut >= mSlots ? ' full' : ''}">${mOut}/${mSlots}</span>${mSlots < A.MARCH_MAX ? (() => { const nx = !(s.research.fleet_coord_1 ?? 0) ? 'fleet_coord_1' : !(s.research.fleet_coord_2 ?? 0) ? 'fleet_coord_2' : ''; return `<button class="q-plus" data-act="${nx ? 'researchnode' : 'marchpacks'}" data-v="${nx}" title="Unlock more march queues (up to ${A.MARCH_MAX}): Fleet Coordination research or March Packs" aria-label="Unlock more march queues">+</button>`; })() : ''}</h4>${marches}</section>
       <section><h4>Dispatches</h4><div class="log">${s.log.slice(0, 12).map((l) => `<div>${withItemIcons(linkCoords(l.text))}</div>`).join('')}</div></section>
     </div>
   </aside>`;

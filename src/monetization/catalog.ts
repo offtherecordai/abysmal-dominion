@@ -29,6 +29,8 @@ export type Grant =
   | { type: 'troops'; squad: Partial<Squad> }
   | { type: 'prestigePoints'; amount: number }
   | { type: 'builderDrone'; days: number | 'permanent' }
+  /** Permanent extra march queues (March Packs): +amount, up to three in all. */
+  | { type: 'marchQueue'; amount: number }
   | { type: 'monthlyCard'; tier: 'basic' | 'elite'; days: number }
   | { type: 'seasonPass' }
   /** Sub-Level Push: Sortie Manuals (level Sortie Skills), Gear Blueprints (forge gear), a Gear Chest (an Armory piece) and the Deep-Sea Pass. */
@@ -87,6 +89,13 @@ export const CATALOG: Sku[] = [
   { sku: 'builder_drone_intro', name: 'Builder Drone · Intro Price', category: 'builder', badge: '40% OFF',
     description: 'Permanent second builder at a one-time introductory price.',
     price: { kind: 'real', usd: 2.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'builderDrone', days: 'permanent' }] },
+  // ---- March Packs: each opens one more march queue for good (3 base + 2 Fleet Coordination research + 3 packs = 8) ----
+  { sku: 'march_pack_1', name: 'March Pack I', category: 'builder', badge: '+1 MARCH', description: 'Permanently unlock +1 March Queue, plus 2 Large Oxygen Canisters and a 1h Hydro-Accelerator.',
+    price: { kind: 'real', usd: 4.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'marchQueue', amount: 1 }, { type: 'batteryPacks', amount: 2 }, { type: 'acceleratorMinutes', amount: 60 }] },
+  { sku: 'march_pack_2', name: 'March Pack II', category: 'builder', badge: '+1 MARCH', description: 'Permanently unlock +1 March Queue, plus 4 Large Oxygen Canisters, 3h of Hydro-Accelerators and 300 Crystals.',
+    price: { kind: 'real', usd: 9.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'marchQueue', amount: 1 }, { type: 'batteryPacks', amount: 4 }, { type: 'acceleratorMinutes', amount: 180 }, { type: 'crystals', amount: 300 }] },
+  { sku: 'march_pack_3', name: 'March Pack III', category: 'builder', badge: '+1 MARCH', description: 'Permanently unlock +1 March Queue, plus 8 Large Oxygen Canisters, 8h of Hydro-Accelerators and 900 Crystals.',
+    price: { kind: 'real', usd: 19.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'marchQueue', amount: 1 }, { type: 'batteryPacks', amount: 8 }, { type: 'acceleratorMinutes', amount: 480 }, { type: 'crystals', amount: 900 }] },
   { sku: 'builder_drone_rent', name: 'Builder Drone · 2 days', category: 'builder', description: 'Short rental paid with Crystals.',
     price: { kind: 'crystals', amount: 300 }, grants: [{ type: 'builderDrone', days: 2 }] },
 

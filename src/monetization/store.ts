@@ -7,6 +7,7 @@ import { paidRandomAllowed } from './compliance';
 import { AcceptAllValidator, MockPaymentProvider, type PaymentProvider, type ReceiptValidator } from './payments';
 import { PRESTIGE_POINTS_PER_USD, prestigeLevel } from './prestige';
 import { currentSkuRef, storeProductId } from './storeids';
+import { MARCH_MAX, marchSlots } from '../core/actions';
 
 export type StoreEvent =
   | { type: 'purchase_start'; sku: string } | { type: 'purchase_success'; sku: string; usd: number; receiptId: string }
@@ -33,6 +34,8 @@ function bump(s: GameState, sku: Sku) {
   s.purchaseCounters[sku.sku] = fresh || !prev ? { count: 1, windowStart: ws } : { count: prev.count + 1, windowStart: prev.windowStart };
 }
 
+/** A March Pack is not sold once every march queue (8) is open: it would buy nothing. */
+const marchPackUseless = (s: GameState, sku: Sku) => sku.grants.some((g) => g.type === 'marchQueue') && marchSlots(s) >= MARCH_MAX;
 export function skuVisible(s: GameState, sku: Sku): boolean {
   if (sku.random && sku.price.kind === 'real' && !paidRandomAllowed(s.compliance)) return false;
   if (sku.requires?.prestige && prestigeLevel(s.prestigePoints) < sku.requires.prestige) return false;
@@ -42,6 +45,7 @@ export function skuVisible(s: GameState, sku: Sku): boolean {
   if (sku.category === 'pass' && s.seasonPass.premium) return false;
   if (sku.category === 'skins' && sku.grants.every((g) => g.type === 'skin' && s.skins.owned.includes(g.skinId))) return false;
   if (sku.limit?.window === 'lifetime' && purchasesRemaining(s, sku) === 0) return false;
+  if (marchPackUseless(s, sku)) return false;
   return true;
 }
 
@@ -52,6 +56,7 @@ export function purchaseBlock(s: GameState, sku: Sku): FailReason | null {
   if (sku.random && sku.price.kind === 'real' && !paidRandomAllowed(s.compliance)) return 'region_restricted';
   if ((sku.requires?.prestige && prestigeLevel(s.prestigePoints) < sku.requires.prestige) || (sku.requires?.tutorialDone && !s.tutorial.done)) return 'locked';
   if (purchasesRemaining(s, sku) <= 0) return 'limit_reached';
+  if (marchPackUseless(s, sku)) return 'limit_reached';
   return null;
 }
 

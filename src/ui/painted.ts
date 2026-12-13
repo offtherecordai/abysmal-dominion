@@ -166,7 +166,7 @@ export function paintedSceneHtml(s: GameState, o: View3DOpts, mini = false): str
   const set = mini ? '' : ` srcset="${floor} 1199w, ${sprite('dome/painted/floor@2x.webp')} 2398w" sizes="1199px"`;
   return `<img class="pd-floor" src="${floor}"${set} alt="" draggable="false" decoding="async">
     <i class="pd-rays" aria-hidden="true"></i>
-    <i class="pd-core-glow" aria-hidden="true" style="left:${pct(core[0], FLOOR.w)};top:${pct(core[1] - core[2] * 0.42, FLOOR.h)};z-index:${core[1] + 1}"></i>
+    <i class="pd-core-glow" aria-hidden="true" style="left:${pct(core[0], FLOOR.w)};top:${pct(core[1] - core[2] * 0.42, FLOOR.h)}"></i>
     ${plots.map((p) => p.html).join('')}
     <i class="pd-vignette" aria-hidden="true"></i>`;
 }

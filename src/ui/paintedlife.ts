@@ -50,12 +50,24 @@ export const ROLE_OF: Record<BuildingId, CrewRole> = {
 export interface LifePlot { id: string; x: number; y: number; w: number; b: BuildingId | null; built: boolean; art?: string }
 
 const CREW_H = 44;            // a crew member's height on the painting
-const WALK = 25;              // walking speed over the ground, painting px a second
+const WALK = 32;              // walking speed over the ground, painting px a second (a natural pace across the deck)
 const STEP = 18;              // walk grid spacing
 /** The deck is seen at an angle: a step up or down the screen covers this much less of the painting than one across. */
 const DEPTH = 0.6;
-/** Ground covered by one full walk cycle (two steps), painting px: the feet stay planted as the walker moves. */
-const CYCLE = 30;
+/**
+ * Feet planted: the walk cycle moves on by distance travelled ON SCREEN, one frame of the four every STRIDE px, so a
+ * walker never cycles its legs faster than it moves (counted on the ground, a walk down the screen raced the legs).
+ */
+export const STRIDE = 10;
+const CYCLE = STRIDE * 4;
+/** The walk-cycle phase after moving (dx, dy) painting px on screen. */
+export const stepPhase = (phase: number, dx: number, dy: number) => (phase + Math.hypot(dx, dy) / CYCLE) % 1;
+/**
+ * Facing: the crew sheets face right, so moving left (smoothed sideways speed under -0.05 px a frame) mirrors the
+ * walker and moving right (over 0.05) un-mirrors it. In between (straight up or down the screen) it keeps its facing.
+ */
+export const FLIP_EPS = 0.05;
+export const faceLeft = (flip: boolean, vx: number) => (vx < -FLIP_EPS ? true : vx > FLIP_EPS ? false : flip);
 /** How far walkers keep from a building's base: across (half a body width and a little) and in front / behind. */
 const BUF_X = 13, BUF_FRONT = 7, BUF_BACK = 5;
 /** Walkers steer apart inside this distance. */
@@ -178,8 +190,8 @@ interface Walker {
   dest: number;
   /** Facing: left (mirrored), and seen from behind (walking up the screen). */
   flip: boolean; away: boolean;
-  /** Walk-cycle phase, 0–1 per two steps, advanced by ground covered. */
-  phase: number;
+  /** Walk-cycle phase, 0–1 per two steps, advanced by distance moved on screen; smoothed sideways speed (px a frame). */
+  phase: number; vx: number;
   /** For getting unstuck: where it was a moment ago. */
   stuck: number; lx: number; ly: number; blocked: number;
   z: number;
@@ -275,7 +287,7 @@ export class DomeLife {
       const sh = document.createElement('i'); sh.className = 'pd-crew-sh';
       this.crewLayer.append(sh, el);
       const [x, y] = this.graph.pts[at];
-      this.walkers.push({ el, sh, role, home: at, x, y, path: [], wait: rnd(0.3, 3), t: Math.random() * 2, v: 0, dir: 0, dest: at, flip: Math.random() < 0.5, away: false, phase: Math.random(), stuck: 0, lx: x, ly: y, blocked: 0, z: 0 });
+      this.walkers.push({ el, sh, role, home: at, x, y, path: [], wait: rnd(0.3, 3), t: Math.random() * 2, v: 0, dir: 0, dest: at, flip: Math.random() < 0.5, away: false, phase: Math.random(), vx: 0, stuck: 0, lx: x, ly: y, blocked: 0, z: 0 });
     }
     if (!this.fish.length) {
       const kinds: FishKind[] = ['school', 'school', 'reef', 'jelly', 'jelly'];
@@ -341,7 +353,7 @@ export class DomeLife {
    */
   private walk(w: Walker, g: DeckGraph, dt: number) {
     w.t += dt;
-    if (w.wait > 0) { w.wait -= dt; w.v = 0; return; }
+    if (w.wait > 0) { w.wait -= dt; w.v = 0; w.vx = 0; return; }
     if (!w.path.length) {
       // next trip: mostly to another building's doorstep, sometimes back home
       // the nearest of three doorsteps picked at random: short errands, so there are pauses rather than endless pacing
@@ -398,15 +410,16 @@ export class DomeLife {
       }
     }
     w.blocked = 0;
-    const mx = nx - w.x, my = (ny - w.y) / DEPTH;
+    const dx = nx - w.x, dy = ny - w.y, my = dy / DEPTH;
     w.x = nx; w.y = ny;
-    w.phase = (w.phase + Math.hypot(mx, my) / CYCLE) % 1;
-    // Facing follows where it actually moves: left mirrors the walk, up the screen shows its back (with some
-    // hysteresis, so a walker going nearly straight never flickers between the two).
-    const sp = Math.hypot(mx, my);
+    w.phase = stepPhase(w.phase, dx, dy);
+    // Facing follows where it actually moves on screen: left mirrors the sheet (it faces right), right does not;
+    // up the screen shows its back. The sideways speed is smoothed over a few frames so a sidestep never flickers it.
+    w.vx = w.vx * 0.55 + (dx / Math.max(dt * 30, 0.01)) * 0.45;
+    w.flip = faceLeft(w.flip, w.vx);
+    const sp = Math.hypot(dx, my);
     if (sp > 0.05) {
-      const ux = mx / sp, uy = my / sp;
-      if (ux < -0.15) w.flip = true; else if (ux > 0.15) w.flip = false;
+      const uy = my / sp;
       if (uy < -0.25) w.away = true; else if (uy > -0.1) w.away = false;
     }
     // Not getting anywhere (squeezed by others): find the way again.

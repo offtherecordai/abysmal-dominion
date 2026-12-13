@@ -168,7 +168,7 @@ if (!state.introSeen && !netCfg) { ui.modal = { kind: 'intro' }; state.introSeen
 function openEngineering(branch?: BranchId) {
   const running = state.queues.research ? RESEARCH_BY_ID[state.queues.research.target]?.branch : undefined;
   ui.tab = 'base'; ui.sheet = false; ui.queuesOpen = false;
-  ui.eng = { branch: branch ?? ui.eng?.branch ?? running ?? 'vent', node: null };
+  ui.eng = { branch: branch ?? ui.eng?.branch ?? running ?? 'dome', node: null };
 }
 /** Open the Submarine Drydock or Trench Medbay overlay over the Dominion. */
 function openFleet(view: 'drydock' | 'medbay') {
@@ -519,7 +519,7 @@ function noteBuilds() {
 /** The Relay reveal: a ping as the sweep starts, a bigger cue for an Apex or a direct recruit, and a re-render when it ends. */
 let revealTimer = 0;
 /** The hero OPEN THE ROSTER points at: their card glows until `until` and is scrolled into view once. */
-let heroFlash: { id: string; until: number; scrolled: boolean } | null = null;
+let heroFlash: { sel: string; tab: Tab; until: number; scrolled: boolean } | null = null;
 function startReveal(key: 'silver' | 'gold', results: ScanResult[]) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   ui.modal = { kind: 'recruit', key, results, at: reduced ? 0 : performance.now() };
@@ -661,8 +661,8 @@ function render() {
   } else sheetFitFor = null;
   // The hero just pulled from the Relay: glow their roster card and bring it into view (once).
   if (heroFlash) {
-    const card = ui.tab === 'heroes' && Date.now() < heroFlash.until ? app.querySelector<HTMLElement>(`.hr-card[data-v="${CSS.escape(heroFlash.id)}"]`) : null;
-    if (!card) { if (Date.now() >= heroFlash.until || ui.tab !== 'heroes') heroFlash = null; }
+    const card = ui.tab === heroFlash.tab && Date.now() < heroFlash.until ? app.querySelector<HTMLElement>(heroFlash.sel) : null;
+    if (!card) { if (Date.now() >= heroFlash.until || ui.tab !== heroFlash.tab) heroFlash = null; }
     else { card.classList.add('hr-flash'); if (!heroFlash.scrolled) { heroFlash.scrolled = true; card.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
   }
   const strip = app.querySelector<HTMLElement>('.hs-strip');
@@ -1753,6 +1753,13 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'help': result(await exec('help', v), 'Covenant help requested'); break;
+    // More march queues: Fleet Coordination in the Research tree, or the March Packs in the Shop (glowing).
+    case 'researchnode': { const r = RESEARCH_BY_ID[v]; ui.modal = null; ui.mapPanel = null; openEngineering(r?.branch); if (r && ui.eng) ui.eng.node = v; break; }
+    case 'marchpacks': {
+      ui.modal = null; ui.queuesOpen = false; ui.mapPanel = null; const r = shopRoute('builder'); ui.tab = 'store'; ui.shopTab = r.tab; if (r.ex) ui.exTab = r.ex; forgetPaneScroll();
+      heroFlash = { sel: `.sc:has(.sc-buy[data-v^="march_pack"])`, tab: 'store', until: Date.now() + 2600, scrolled: false };
+      break;
+    }
     case 'gotostore': { const r = shopRoute(v); ui.modal = null; ui.tab = 'store'; ui.shopTab = r.tab; if (r.ex) ui.exTab = r.ex; forgetPaneScroll(); break; }
     case 'shoptab': ui.shopTab = v as ShopTab; forgetPaneScroll(); break;
     case 'packtab': ui.packTab = v as PackTab; forgetPaneScroll(); break;
@@ -1810,7 +1817,7 @@ async function handleClick(ev: MouseEvent) {
     case 'openroster': {
       clearTimeout(revealTimer); ui.modal = null; ui.relocating = false; ui.terrPlace = null; ui.eng = null; ui.fleet = null;
       ui.tab = 'heroes'; ui.heroDetail = false; ui.queuesOpen = false; ui.sheet = false; ui.mapPanel = null; forgetPaneScroll();
-      if (v && HERO_BY_ID[v]) { ui.selectedHero = v; heroFlash = { id: v, until: Date.now() + 2600, scrolled: false }; }
+      if (v && HERO_BY_ID[v]) { ui.selectedHero = v; heroFlash = { sel: `.hr-card[data-v="${CSS.escape(v)}"]`, tab: 'heroes', until: Date.now() + 2600, scrolled: false }; }
       break;
     }
     case 'recruit': {

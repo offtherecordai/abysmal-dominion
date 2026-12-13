@@ -39,6 +39,9 @@ const ICON: Record<string, string> = {
   ore_warheads: '<path d="M4 12h11l5-3v6l-5-3"/><path d="M4 9v6"/><path d="M8 10v4"/>',
   pressure_hulls: '<path d="M3 13c3-4 15-4 18 0-3 4-15 4-18 0z"/><path d="M10 9V6h3l1 3"/><path d="M8 13h8"/>',
   torpedo_lathes: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  // Fleet Coordination: two subs in formation with a plus (each is one more march queue).
+  fleet_coord_1: '<path d="M2 15c2-2 5-3 8-3h2l2-1.5v6L12 15h-2c-3 0-6-1-8-3z"/><path d="M18 4v6M15 7h6"/>',
+  fleet_coord_2: '<path d="M2 11c2-2 5-3 8-3h2l2-1.5v6L12 11h-2c-3 0-6-1-8-3z"/><path d="M4 19c2-2 5-3 8-3h2l2-1.5v6L14 19h-2c-3 0-6-1-8-3z"/><path d="M19 2v5M16.5 4.5h5"/>',
   leviathan_protocols: '<path d="M3 14c3-3 6-4 9-2s6 3 9 0"/><path d="M3 18c3-3 6-4 9-2s6 3 9 0"/><path d="M12 4l2 4h-4z"/><path d="M12 8v4"/>',
 };
 const HELP_ICO = '<svg class="en-hi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="3"/><circle cx="16" cy="7" r="3"/><path d="M2 20c0-4 3-6 6-6s4 1 4 1 1-1 4-1 6 2 6 6"/></svg>';
