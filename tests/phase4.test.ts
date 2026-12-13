@@ -53,7 +53,7 @@ describe('Contested territory', () => {
     if (burning.length) {
       expect(reaches(s).length).toBe(before - 1);
       // Leadership repairs it from the Covenant Reserves.
-      s.covenant.tier = 5 as never;
+      (s.covenant as unknown as { tier: number }).tier = 5;
       t.reserves.orichalcum = 10_000;
       const r = run(s, 'trepair', burning[0].id);
       if (r.ok) expect(reaches(s).length).toBe(before);

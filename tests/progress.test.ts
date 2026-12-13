@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame, HOUR, DAY } from '../src/core/state';
 import * as P from '../src/core/progress';
 import { advance } from '../src/core/tick';
-import { startBuild, startTraining, sublevelBattle, totalPower, activeBounties } from '../src/core/actions';
-import { relayScan } from '../src/core/heroes';
+import { startBuild, sublevelBattle, totalPower, activeBounties } from '../src/core/actions';
 import { LOGIN_REWARDS } from '../src/data/content';
 
 const T0 = 1_700_000_000_000;
