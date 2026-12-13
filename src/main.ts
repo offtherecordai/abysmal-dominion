@@ -1,4 +1,5 @@
 import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
+import { powerTick } from './ui/juice';
 import { GROUND } from './ui/dome';
 import { stormClock } from './ui/stormui';
 import { listenForMoves } from './net/socket';
@@ -27,7 +28,7 @@ import { nodeById, occupantAt } from './core/gather';
 import * as E from './core/economy';
 import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SEA_MONSTERS } from './data/content';
 import { newSearch, tidyQuery, type SearchTab } from './ui/sonarsearch';
-import { PASS_TRACK } from './monetization/seasonPass';
+import { PASS_TRACK, passLevel } from './monetization/seasonPass';
 import * as X from './core/sublevel';
 import { depthText, forgeLevel, milestone, stageDef } from './data/sublevel';
 import { newExpUi, type ExpPanel, type SquadTarget } from './ui/sublevel';
@@ -60,7 +61,7 @@ import * as So from './core/ops/sonarSalvage';
 import * as Tr from './core/ops/leviathanTrial';
 import { fmtCompact, fmtNum, fmtTime } from './core/format';
 import { RESOURCES, type ResourceId } from './data/resources';
-import { canRecruit, isRecruited, promoteCost, type ScanResult } from './core/heroes';
+import { canRecruit, freeScansReady, isRecruited, promoteCost, type ScanResult } from './core/heroes';
 import { BUILDINGS } from './data/buildings';
 import * as P from './core/progress';
 import * as I from './core/intel';
@@ -69,7 +70,7 @@ import * as Cr from './core/cmdrank';
 import * as G from './core/veil';
 import { mergeGrants } from './core/grants';
 import { musicDebug, preloadMusic, setMusic, unlockAudio } from './platform/audio';
-import { playSonarPing, setSfx } from './platform/sfx';
+import { playClaim, playSonarPing, playTap, setSfx } from './platform/sfx';
 import { REVEAL_SWEEP_MS, bigPull, revealLength } from './ui/relay';
 import { setHaptics, vibrate, HAPTIC } from './platform/haptics';
 import { SonarAlertOverlay } from './ui/sonar';
@@ -435,6 +436,7 @@ function lossTip(g: number): string {
  * came in. Several claims made in one go arrive folded into a single card.
  */
 function celebrate(o: { title: string; grants: Grant[]; tag?: string; chest?: string; pts?: number; note?: string }) {
+  if (o.grants.length) playClaim();
   ui.modal = { kind: 'xreward', title: o.title, grants: mergeGrants(o.grants), tag: o.tag, chest: o.chest, pts: o.pts, note: o.note };
 }
 /** HUD counters to pulse on the next draw: the currencies the dismissed reward card paid into. */
@@ -473,7 +475,7 @@ function noteEventSeen() {
 
 /** Dock badges: only finished rewards waiting to be claimed (core/progress.ts badges). */
 function badgeCounts() {
-  const heroActions = Object.entries(state.heroes).filter(([id, h]) => (isRecruited(h) ? promoteCost(h!) != null && h!.signatures >= promoteCost(h!)! : canRecruit(state, id))).length;
+  const heroActions = Object.entries(state.heroes).filter(([id, h]) => (isRecruited(h) ? promoteCost(h!) != null && h!.signatures >= promoteCost(h!)! : canRecruit(state, id))).length + freeScansReady(state); // a free Relay Signal lights the Heroes tab too
   const freeDaily = prestigeLevel(state.prestigePoints) >= 1 && !state.purchases.some((p) => p.sku === FREE_DAILY_SKU && dayIndex(p.at) === dayIndex(state.now)) ? 1 : 0;
   const gift = SKU_BY_ID.daily_free_gift, freeGift = gift && purchasesRemaining(state, gift) > 0 ? 1 : 0;
   const shopClaims = (A.canClaimCard(state, 'basic') ? 1 : 0) + (A.canClaimCard(state, 'elite') ? 1 : 0) + freeDaily + freeGift;
@@ -708,6 +710,7 @@ function render() {
   document.body.classList.toggle('map-tab', ui.tab === 'map'); // the HUD bar over the map drops its shadows (styles.css)
   if (ui.tab === 'map' && !sea.mod) void loadSea(); else sea.mod?.mountSeaMap(state, softNow);
   mountKillCam(state);
+  powerTick(A.totalPower(state));
 }
 
 // ---- Dominion city zoom: pinch or wheel. The deck's size follows --cz (styles.css): one ground unit is 0.5px × --cz. ----
@@ -1396,6 +1399,8 @@ async function handleClick(ev: MouseEvent) {
   let v = el.dataset.v ?? '';
   unlockAudio();
   const act = el.dataset.act!;
+  // A soft underwater tap for real buttons (not the map's picks or a backdrop close).
+  if (el.tagName === 'BUTTON' && act !== 'seltile') playTap();
   // Timer buttons: point at the live timer (its id may have been re-issued since the button was drawn).
   if (QUEUE_ACTS.has(act)) { const q = liveQueue(v); if (q) v = q.id; }
   if (ui.tab === 'map' && SOFT_MAP_ACTS.has(act)) softMap = true;
@@ -1869,7 +1874,7 @@ async function handleClick(ev: MouseEvent) {
       ui.modal = { kind: 'confirmbuy', ref: v, offer: true }; break;
     case 'confirmbuy': { const c = ui.modal; if (c?.kind !== 'confirmbuy') break; const r = await buy(c.ref); if (purchased(r) && ui.modal === c) ui.modal = null; break; }
     case 'claimcard': { const before = structuredClone(state); const r = await exec('claimcard', v); if (r.ok) celebrate({ title: 'Supply Card', grants: cardDaily(before, v === 'elite' ? 'elite' : 'basic'), chest: 'crate_open' }); else result(r); break; }
-    case 'passclaim': { const lv = PASS_TRACK[Number(v) - 1], track = el.dataset.track === 'premium' ? 'premium' : 'free'; const r = await exec('passclaim', Number(v), track); if (r.ok && lv) celebrate({ tag: 'COMPLETE', title: `Pass Level ${v}`, grants: lv[track] }); else result(r); break; }
+    case 'passclaim': { const lv = PASS_TRACK[Number(v) - 1], track = el.dataset.track === 'premium' ? 'premium' : 'free'; const r = await exec('passclaim', Number(v), track); if (r.ok && lv) celebrate({ tag: 'COMPLETE', title: `Abyssal Pass · Tier ${v}`, grants: lv[track] }); else result(r); break; }
     case 'equipskin': result(await exec('equipskin', v), 'Dome skin equipped'); break;
     case 'selhero': ui.selectedHero = v; ui.heroDetail = true; break;
     // OPEN THE ROSTER (Relay contacts): close the reveal (it replaced the Relay pop-up, so both go), show the Heroes
@@ -1889,6 +1894,12 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'relayfree': ui.modal = null; ui.heroDetail = false; ui.tab = 'quests'; ui.questTab = 'daily'; forgetPaneScroll(); break;
     case 'rvskip': if (ui.modal?.kind === 'recruit') { ui.modal.at = 0; clearTimeout(revealTimer); } break;
+    case 'recruitfree': {
+      const key = v === 'gold' ? 'gold' : 'silver';
+      const r = await exec('recruitfree', key);
+      if (r.scans?.length) startReveal(key, r.scans); else result(r);
+      break;
+    }
     case 'beaconfree': if ((await exec('beaconfree')).ok) toast('Free Standard Relay Beacon claimed'); break;
     case 'herostar': result(await exec('herostar', v)); break;
     case 'herorecruit': { const r = await exec('herorecruit', v); if (r.ok) { ui.modal = null; toast(`${HERO_BY_ID[v]?.name ?? 'Hero'} joins your command!`); } else toast(r.reason ?? 'Not yet', true); break; }
@@ -1924,6 +1935,9 @@ async function handleClick(ev: MouseEvent) {
     case 'salvagechest': { const g = X.salvageGrants(X.salvage(state).loot); const r = await exec('claimidle'); if (r.ok && g.length) celebrate({ tag: 'AFK SALVAGE', title: 'Salvage Chest', grants: g, chest: 'crate_open' }); else if (r.ok) toast('The Salvage Chest is still filling'); else result(r); break; }
     case 'signin': ui.modal = { kind: 'signin' }; break;
     case 'cmdrank': ui.modal = { kind: 'cmdrank' }; break;
+    case 'passopen': ui.modal = { kind: 'abyssalpass' }; break;
+    case 'passclaimall': { const g: Grant[] = []; const lv = passLevel(state.seasonPass.xp); for (const t of PASS_TRACK) { if (t.level > lv) break; if (!state.seasonPass.claimedFree.includes(t.level)) g.push(...t.free); if (state.seasonPass.premium && !state.seasonPass.claimedPremium.includes(t.level)) g.push(...t.premium); }
+      const r = await exec('passclaimall'); if (r.ok) celebrate({ tag: 'COMPLETE', title: 'Abyssal Pass', grants: g }); else result(r); break; }
     case 'cmdpoints': { const pts = Cr.cmdPointsFor(Cr.cmdStreakNext(state)); const r = await exec('cmdpoints'); if (r.ok) toast(`+${pts} Commander Points`); else result(r); break; }
     case 'cmdchest': { const g = Cr.cmdChestGrants(state); const r = await exec('cmdchest'); if (r.ok) celebrate({ tag: 'COMMANDER RANK', title: 'Daily Free Chest', grants: g, chest: 'chest_50_open' }); else result(r); break; }
     case 'signinall': {

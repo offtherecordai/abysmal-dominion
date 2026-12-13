@@ -1,4 +1,7 @@
 import type { Grant } from './catalog';
+import type { GameState } from '../core/state';
+import { applyGrants } from '../core/grants';
+
 
 export const PASS_LEVELS = 30;
 export const XP_PER_LEVEL = 100;
@@ -19,3 +22,47 @@ export const PASS_TRACK: PassLevel[] = Array.from({ length: PASS_LEVELS }, (_, i
 });
 
 export const passLevel = (xp: number) => Math.min(PASS_LEVELS, Math.floor(xp / XP_PER_LEVEL));
+
+/**
+ * The Abyssal Pass (the 30-day, 30-tier pass; its SKU is still relic_pass). Tiers fill on their own from Daily Activity
+ * (core/progress.ts claimDaily: half of each task's activity points), chapters and quests: no separate grind.
+ */
+export const PASS_NAME = 'Abyssal Pass';
+const DAY_MS = 86_400_000;
+/** When this season ends. A save from before the season clock gets a fresh 30 days, so nobody's pass is cut short. */
+export function passEndsAt(s: GameState): number {
+  const p = s.seasonPass;
+  p.endsAt ??= Math.max(p.startedAt + PASS_DAYS * DAY_MS, s.now + PASS_DAYS * DAY_MS);
+  return p.endsAt;
+}
+/** Tier rewards reached and not yet claimed (the Premium track only counts once it is unlocked). */
+export function passReady(s: GameState): number {
+  const p = s.seasonPass, lv = passLevel(p.xp);
+  let n = 0;
+  for (const t of PASS_TRACK) {
+    if (t.level > lv) break;
+    if (!p.claimedFree.includes(t.level)) n++;
+    if (p.premium && !p.claimedPremium.includes(t.level)) n++;
+  }
+  return n;
+}
+/** CLAIM ALL: every reached tier on both tracks. Returns what was granted. */
+export function claimAllPass(s: GameState): Grant[] {
+  const p = s.seasonPass, lv = passLevel(p.xp), out: Grant[] = [];
+  for (const t of PASS_TRACK) {
+    if (t.level > lv) break;
+    if (!p.claimedFree.includes(t.level)) { p.claimedFree.push(t.level); out.push(...t.free); }
+    if (p.premium && !p.claimedPremium.includes(t.level)) { p.claimedPremium.push(t.level); out.push(...t.premium); }
+  }
+  applyGrants(s, out);
+  return out;
+}
+/** The season turns over: anything reached but unclaimed is paid first, so nothing earned is lost. */
+export function rollPassSeason(s: GameState): boolean {
+  const end = passEndsAt(s);
+  if (s.now < end) return false;
+  claimAllPass(s);
+  const p = s.seasonPass, seasons = 1 + Math.floor((s.now - end) / (PASS_DAYS * DAY_MS));
+  s.seasonPass = { season: p.season + seasons, startedAt: end + (seasons - 1) * PASS_DAYS * DAY_MS, endsAt: end + seasons * PASS_DAYS * DAY_MS, xp: 0, premium: false, claimedFree: [], claimedPremium: [] };
+  return true;
+}

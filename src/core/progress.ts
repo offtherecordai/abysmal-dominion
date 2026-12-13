@@ -5,6 +5,7 @@ import { HEROES } from '../data/heroes';
 import type { Grant } from '../monetization/catalog';
 import { maybeTrigger } from '../monetization/offers';
 import { prestigePerks } from '../monetization/prestige';
+import { rollPassSeason } from '../monetization/seasonPass';
 import { level, magmaCoreLevel } from './economy';
 import { applyGrants } from './grants';
 import { DAY, HOUR, STAT_KEYS, dayIndex, log, type GameState } from './state';
@@ -87,6 +88,7 @@ export function rolloverDaily(s: GameState) {
   const d = dayIndex(s.now);
   // A save from before a task's stat existed: today's count for it starts now.
   for (const k of STAT_KEYS) { s.stats[k] ??= 0; if (s.daily.base[k] == null) s.daily.base[k] = s.stats[k]; }
+  rollPassSeason(s);
   if (s.daily.day === d) return;
   s.daily = { day: d, base: Object.fromEntries(STAT_KEYS.map((k) => [k, s.stats[k]])) as GameState['stats'], claimed: [], milestonesClaimed: [] };
 }
@@ -98,7 +100,7 @@ export const dailyProgress = (s: GameState, id: string) => {
 export function claimDaily(s: GameState, id: string): boolean {
   const q = DAILY_QUESTS.find((x) => x.id === id);
   if (!q || s.daily.claimed.includes(id) || dailyProgress(s, id) < q.count) return false;
-  s.daily.claimed.push(id); passXp(s, 10);
+  s.daily.claimed.push(id); passXp(s, Math.max(5, Math.ceil(q.points / 2))); // Abyssal Pass: tiers fill from Daily Activity
   return true;
 }
 export const dailyPoints = (s: GameState) => DAILY_QUESTS.filter((q) => s.daily.claimed.includes(q.id)).reduce((a, q) => a + q.points, 0);

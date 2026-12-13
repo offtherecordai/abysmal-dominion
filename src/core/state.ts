@@ -235,7 +235,9 @@ export interface GameState {
   /** Personal mail from the game server (leaderboard payouts), claimed like live-ops mail. */
   inbox?: { id: string; title: string; body: string; grants: Grant[]; until: string }[];
   monthlyCards: Record<'basic' | 'elite', { until: number; lastClaimDay: number; /** Crystals this card has paid out so far (the store's running total). */ collected?: number }>;
-  seasonPass: { season: number; startedAt: number; xp: number; premium: boolean; claimedFree: number[]; claimedPremium: number[] };
+  /** Timed free Relay scans: when the last free Standard (silver) and Elite (gold) Signal was used. */
+  relayFree?: { silver: number; gold: number };
+  seasonPass: { season: number; startedAt: number; /** The Abyssal Pass season's end (set on first look for older saves). */ endsAt?: number; xp: number; premium: boolean; claimedFree: number[]; claimedPremium: number[] };
   skins: { owned: string[]; equipped: string };
   offers: ActiveOffer[];
   offerLog: Partial<Record<OfferTrigger, number>>;

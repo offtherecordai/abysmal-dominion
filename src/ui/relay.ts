@@ -3,6 +3,8 @@
  * Combat Manuals, Rig Plating, Blank BioTags or a rare direct recruit. Also the scan results, the published odds,
  * and the Find BioTags sheet. Rules in core/heroes.ts (relayScan) and data/heroes.ts (SCAN_TABLE).
  */
+import { fmtTime } from '../core/format';
+import { freeScanAt, freeScanReady } from '../core/heroes';
 import { BEACON_NAME, HERO_BY_ID, PITY, RARITY_NAME, SCAN_TABLE, UNLOCK_TAGS, type KeyType, type ScanEntry } from '../data/heroes';
 import { MATERIALS } from '../data/materials';
 import { blankName, heroTagName, isRecruited, type ScanResult } from '../core/heroes';
@@ -31,12 +33,20 @@ export function oddsTable(key: KeyType): string {
 
 const BEACON_ICON = (key: KeyType) => `<svg class="relay-ico ${key}" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="30" r="5"/><path d="M14 20a14 14 0 0 1 20 0M9 14a21 21 0 0 1 30 0"/>${key === 'gold' ? '<path d="M4 8a28 28 0 0 1 40 0"/>' : ''}<path d="M24 35v9"/></svg>`;
 
+/** The timed free Signal: a glowing FREE button when ready, else the live countdown to the next one. */
+function freeRow(s: GameState, key: KeyType): string {
+  const name = key === 'silver' ? 'Standard Signal' : 'Elite Signal', every = key === 'silver' ? '8h' : '48h';
+  if (freeScanReady(s, key)) return `<button class="btn glow big rl-free" data-act="recruitfree" data-v="${key}"><i class="rl-bang">!</i>FREE ${name}</button>`;
+  const at = freeScanAt(s, key);
+  return `<div class="rl-free wait"><small>Free ${name} · every ${every}</small><b data-until="${at}">${fmtTime((at - s.now) / 1000)}</b></div>`;
+}
 export function relayModal(s: GameState, ui: UiState): string {
   const card = (key: KeyType) => {
     const have = key === 'silver' ? s.silverKeys : s.goldKeys, p = key === 'silver' ? s.pity.silverEpic : s.pity.goldMythic, cap = key === 'silver' ? PITY.silverEpic : PITY.goldMythic;
     return `<div class="card relay-card ${key}">${BEACON_ICON(key)}<h3>${BEACON_NAME[key]}<span class="relay-have">${have}</span></h3>
       <p class="meta">${key === 'silver' ? 'Mostly Standard BioTags, manuals and plating; a sliver of Apex.' : 'Veteran and Apex BioTags, Blank BioTags and the best chance of a direct recruit.'}</p>
       <div class="relay-pity"><i style="width:${Math.min(100, (p / cap) * 100)}%"></i><small>${key === 'silver' ? 'Veteran guarantee' : 'Apex recruit guarantee'} · ${p}/${cap}</small></div>
+      ${freeRow(s, key)}
       <div class="row-flex mt"><button class="btn big${key === 'gold' ? ' glow' : ''}${key === 'silver' ? tutClass(ui, s, 'recruit-silver') : ''}" data-act="recruit" data-v="${key}" data-n="1" ${have ? '' : 'disabled'}>Scan ×1</button>
         <button class="btn big${key === 'gold' ? ' glow' : ''}" data-act="recruit" data-v="${key}" data-n="10" ${have >= 10 ? '' : 'disabled'}>Scan ×10</button>
         ${key === 'silver' && P.beaconFreeReady(s) ? '<button class="btn glow big" data-act="beaconfree">Free daily Beacon</button>' : ''}
@@ -50,9 +60,9 @@ export function relayModal(s: GameState, ui: UiState): string {
 }
 
 /** The scan results pop-up: one tile per scan. */
-/** How long the full reveal runs (ms): the sweep, then one card every 120 ms; a big pull holds a moment longer. */
-export const REVEAL_SWEEP_MS = 1100;
-export const revealLength = (results: ScanResult[]) => REVEAL_SWEEP_MS + results.length * 120 + (bigPull(results) ? 900 : 300);
+/** How long the full reveal runs (ms): the sweep, then one card every 85 ms; a big pull holds a moment longer. */
+export const REVEAL_SWEEP_MS = 750;
+export const revealLength = (results: ScanResult[]) => REVEAL_SWEEP_MS + results.length * 85 + (bigPull(results) ? 700 : 250);
 const RANK: Record<string, number> = { rare: 1, epic: 2, mythic: 3 };
 /** The best thing in a scan, for the blip's colour and the size of the moment: a direct recruit, then Apex, Veteran, Standard. */
 export function bestOf(results: ScanResult[]): 'recruit' | 'mythic' | 'epic' | 'rare' {

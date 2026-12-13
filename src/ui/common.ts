@@ -41,7 +41,7 @@ export const grantLabel = (g: Grant): string => {
     case 'marchQueue': return `${MQ_ICON}+${g.amount} March Queue${g.amount === 1 ? '' : 's'} (permanent)`;
     case 'builderDrone': return `${DRN}${g.days === 'permanent' ? 'Permanent Builder Drone' : `Builder Drone ${g.days}d`}`;
     case 'monthlyCard': return `${g.tier === 'elite' ? SUPE : SUPC}${g.days}-day ${g.tier === 'elite' ? 'Elite ' : ''}Supply Card`;
-    case 'seasonPass': return `${RLP}Season Relic Pass`;
+    case 'seasonPass': return `${RLP}Abyssal Pass Premium`;
     case 'expManuals': return `${SRM}${fmtNum(g.amount)} Sortie Manual${g.amount === 1 ? '' : 's'}`;
     case 'blueprints': return `${BPR}${fmtNum(g.amount)} Gear Blueprint${g.amount === 1 ? '' : 's'}`;
     case 'gearChest': return `${GCH}Gear Chest (+${g.level})`;

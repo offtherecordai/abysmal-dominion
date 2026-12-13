@@ -3,6 +3,7 @@
  * Combat Manual levelling, BioTag recruiting and Clearance Rank promotion, the three fleet / Sortie Skills and the four gear slots.
  * The gear modal forges, enhances, masters, unequips and equips pieces from the Armory.
  */
+import { freeScansReady } from '../core/heroes';
 import { GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, GEAR_SLOTS, GEAR_STAT_KEYS, GEAR_STAT_LABEL, GEAR_TIERS, HEROES, HERO_BY_ID, MANUAL_XP, MASTERY_PCT_PER_STAR,
   MAX_SKILL_LEVEL, MAX_STEP, RANK_NAMES, RARITY_NAME, SKILL_KIND_TEXT, SKILL_MANUAL_COST, SKILL_SLOT_NAME, STEP_SORTIE_PCT, STEP_STAT_PCT, TIERS_PER_RANK, UNLOCK_TAGS,
   gearTier, heroXpNeed, rankOf, type GearSlot, type GearStatKey, type SkillKind } from '../data/heroes';
@@ -18,7 +19,7 @@ import { CBM, PFL, SKM, costHtml, esc, uiSprite } from './html';
 
 type HeroSave = NonNullable<GameState['heroes'][string]>;
 const dot = (n: number) => (n > 0 ? `<i class="dot">${n > 9 ? '9+' : n}</i>` : '');
-export const beaconReady = (s: GameState) => P.beaconFreeReady(s) || s.silverKeys > 0 || s.goldKeys > 0;
+export const beaconReady = (s: GameState) => P.beaconFreeReady(s) || freeScansReady(s) > 0 || s.silverKeys > 0 || s.goldKeys > 0;
 const pct = (v: number) => `+${v.toFixed(1)}%`;
 const gearStarsHtml = (n: number) => `<span class="g-stars" aria-label="${n} of ${GEAR_MAX_STARS} mastery stars">${Array.from({ length: GEAR_MAX_STARS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 /** Clearance Rank badge: the Roman numeral and five sub-tier pips. */

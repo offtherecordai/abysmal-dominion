@@ -3,6 +3,8 @@
  * the 7-Day sign-in sheet with its "Earn It" bonus row, and the Welcome Back summary of what the dome produced
  * while the commander was away.
  */
+import { PASS_NAME, passLevel, passReady } from '../monetization/seasonPass';
+import { PASS_SVG } from './abyssalpass';
 import { LOGIN_REWARDS } from '../data/content';
 import { RESOURCES } from '../data/resources';
 import { SALVAGE_CAP_HOURS } from '../data/sublevel';
@@ -48,6 +50,8 @@ export function engageChips(s: GameState): string[] {
     out.push(`<button class="al-chip salv-chip" data-act="tab" data-v="sublevel" title="AFK Salvage Chest: clear Depths stage 1-1 to start it filling" aria-label="AFK Salvage Chest: clear the first Depths stage"><span class="al-ico"><img class="chip-ico" src="${uiSprite('crate_closed')}" alt="" draggable="false"></span><b>1-1</b></button>`);
   }
   out.push(`<button class="al-chip si-chip" data-act="signin" title="7-Day sign-in: free rewards every day" aria-label="7-Day sign-in"><span class="al-ico">${CAL_SVG}</span><b>7-Day</b>${bang(signinReady(s))}</button>`);
+  // The Abyssal Pass: a red ! the moment a tier is ready to claim.
+  out.push(`<button class="al-chip pass-chip" data-act="passopen" title="${PASS_NAME}: tier ${passLevel(s.seasonPass.xp)}/30" aria-label="${PASS_NAME}"><span class="al-ico">${PASS_SVG}</span><b>Pass</b>${bang(passReady(s) > 0)}</button>`);
   // Covenant Help: mates upgrading, researching or healing. One tap helps them all (+Honor, the Covenant token).
   const help = covHelpCount(s);
   if (help) out.push(`<button class="al-chip help-chip" data-act="assistall" title="Covenant Help: ${help} member${help === 1 ? '' : 's'} asking · one tap helps all (+Honor)" aria-label="Help all ${help} Covenant members"><span class="al-ico">${HELP_SVG}</span><b>Help</b><i class="al-count">${help}</i></button>`);

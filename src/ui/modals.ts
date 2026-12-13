@@ -1,4 +1,5 @@
 /** Every pop-up: picks the body for the open modal and wraps it in the shared frame. */
+import { passModal } from './abyssalpass';
 import { avatarModal, avatarQueueModal, cropModal } from './avatarpick';
 import { resupplyModal } from './catchup';
 import { sfxOn } from '../platform/sfx';
@@ -115,6 +116,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'foefleet') body = foeFleetModal(s, m.id);
   else if (m.kind === 'signin') body = signinModal(s);
   else if (m.kind === 'cmdrank') body = cmdRankModal(s);
+  else if (m.kind === 'abyssalpass') body = passModal(s);
   else if (m.kind === 'welcomeback') body = welcomeModal(m.w);
   else if (m.kind === 'breach') body = breachModal(s);
   else if (m.kind === 'breachnotice') body = breachNoticeModal(s);

@@ -1,4 +1,5 @@
 /** The Abyssal Exchange and its purchase pop-ups, loaded on first use (ui/lazy.ts). */
+import { passPanel } from './abyssalpass';
 import { DOME_SKINS } from '../data/dome';
 import * as A from '../core/actions';
 import { fmtCompact, fmtNum, fmtTime } from '../core/format';
@@ -15,12 +16,11 @@ import { SKU_BY_ID, type Grant, type Sku, type StoreCategory } from '../monetiza
 import * as E from '../core/economy';
 import { paidRandomAllowed } from '../monetization/compliance';
 import { activeOffers } from '../monetization/offers';
-import { PASS_LEVELS, PASS_TRACK, XP_PER_LEVEL, passLevel } from '../monetization/seasonPass';
 import { purchasesRemaining, skuGrants, type StoreService } from '../monetization/store';
 import { grantValue, valuePct } from '../monetization/valuation';
 import { PRESTIGE_TIERS, nextPrestigeTier, prestigeLevel, prestigePerks } from '../monetization/prestige';
 import { veilStore } from './veil';
-import { CRY, PRL, PRS, RLP, SUPC, SUPE, esc, priceHtml, resIcon, sprite, uiSprite } from './html';
+import { CRY, PRL, PRS, SUPC, SUPE, esc, priceHtml, resIcon, sprite, uiSprite } from './html';
 import { grantFace, rIcons } from './compact';
 import { chips, grantLabel, legalLinks } from './common';
 import type { ExTab, ShopTab, UiState } from './types';
@@ -47,7 +47,7 @@ export function offerCard(s: GameState, o: ActiveOffer, store: StoreService) {
 
 // ---------------- Shop ----------------
 const SHOP_TABS: [ShopTab, string][] = [['stock', 'Quartermaster'], ['exchange', 'Exchange'], ['crucible', 'Crucible Shop'], ['covenant', 'Covenant Shop'], ['depths', 'Depths Shop'], ['skins', 'Skins'], ['crystals', 'Crystal Packs']];
-const EX_TABS: [ExTab, string][] = [['packs', 'Packs'], ['cards', 'Supply Cards'], ['pass', 'Relic Pass'], ['prestige', 'Prestige'], ['veil', 'Ghost Veil']];
+const EX_TABS: [ExTab, string][] = [['packs', 'Packs'], ['cards', 'Supply Cards'], ['pass', 'Abyssal Pass'], ['prestige', 'Prestige'], ['veil', 'Ghost Veil']];
 
 type Face = { icon: string; amount: string; tier: string; name: string };
 interface Card { badge?: string; hot?: boolean; face: Face; name?: string; limit?: string; sold?: boolean; btn: string; act: string; v: string; attrs?: string; off?: boolean }
@@ -112,14 +112,7 @@ function exchangeTab(s: GameState, ui: UiState, store: StoreService): string {
       ${A.canClaimCard(s, t) ? `<button class="btn sm glow cr-btn" data-act="claimcard" data-v="${t}">CLAIM</button>` : '<span class="cr-done" aria-label="Claimed today">✓</span>'}</div>` : '').join('');
     body = `${live ? `<div class="crows">${live}</div>` : ''}${grid(all.filter((x) => x.category === 'monthly').map(skuCardOf))}`;
   } else if (ex === 'pass') {
-    const pl = passLevel(s.seasonPass.xp);
-    const waiting = s.seasonPass.premium ? 0 : PASS_TRACK.filter((p) => pl >= p.level && !s.seasonPass.claimedPremium.includes(p.level)).length;
-    body = `<div class="crow sc-row"><span class="sc-rowico">${RLP}</span><b class="cr-t">S${s.seasonPass.season} · Lv ${pl}/${PASS_LEVELS}</b><div class="bar grow"><div style="width:${pl >= PASS_LEVELS ? 100 : s.seasonPass.xp % XP_PER_LEVEL}%"></div></div><span class="cr-n" title="Season ends in"><b data-until="${s.seasonPass.startedAt + 30 * 86400000}">${fmtTime((s.seasonPass.startedAt + 30 * 86400000 - s.now) / 1000)}</b></span></div>
-      ${waiting ? `<p class="pass-wait"><b>${waiting}</b> Premium reward${waiting === 1 ? '' : 's'} already earned</p>` : ''}
-      ${s.seasonPass.premium ? '' : grid(all.filter((x) => x.category === 'pass').map(skuCardOf))}
-      <div class="pass-track">${PASS_TRACK.map((p) => { const r = pl >= p.level, cf = s.seasonPass.claimedFree.includes(p.level), cp = s.seasonPass.claimedPremium.includes(p.level);
-        return `<div class="pass-lv ${r ? 'reached' : ''} ${p.premium.some((g) => g.type === 'skin') ? 'skin' : ''}"><b>Lv ${p.level}</b>${rIcons(p.free, 2)}<button class="btn sm ghost" data-act="passclaim" data-v="${p.level}" data-track="free" ${r && !cf ? '' : 'disabled'}>${cf ? '✓' : 'FREE'}</button>
-          ${rIcons(p.premium, 2)}<button class="btn sm" data-act="passclaim" data-v="${p.level}" data-track="premium" ${r && !cp && s.seasonPass.premium ? '' : 'disabled'}>${cp ? '✓' : s.seasonPass.premium ? 'CLAIM' : '🔒'}</button></div>`; }).join('')}</div>`;
+    body = passPanel(s);
   } else if (ex === 'prestige') {
     const perk = [perks.buildSpeedPct ? `Build +${perks.buildSpeedPct}%` : '', perks.researchSpeedPct ? `Research +${perks.researchSpeedPct}%` : '', perks.trainSpeedPct ? `Training +${perks.trainSpeedPct}%` : '', perks.productionPct ? `Production +${perks.productionPct}%` : '', perks.troopAttackPct ? `ATK +${perks.troopAttackPct}%` : '', perks.freeFinishMinutes ? `Free finish ≤${perks.freeFinishMinutes}m` : '', perks.extraMarches ? `+${perks.extraMarches} fleet slot${perks.extraMarches > 1 ? 's' : ''}` : '', perks.staminaCapBonus ? `+${perks.staminaCapBonus} O₂ cap` : '', perks.autoGatherPerHour ? `Auto-dredge ${fmtNum(perks.autoGatherPerHour)}/h` : '', perks.autoClaimIdle ? 'Auto-collect' : ''].filter(Boolean);
     body = `<div class="crow sc-row"><span class="sc-rowico">${PRS}</span><b class="cr-t">Prestige ${lvl}${lvl < 12 ? ` → ${lvl + 1}` : ' · MAX'}</b><div class="bar grow"><div style="width:${nxt ? Math.min(100, ((s.prestigePoints - PRESTIGE_TIERS[lvl].pointsRequired) / (nxt.pointsRequired - PRESTIGE_TIERS[lvl].pointsRequired)) * 100) : 100}%"></div></div><span class="cr-n">${fmtNum(s.prestigePoints)}${nxt ? `/${fmtNum(nxt.pointsRequired)}` : ''}</span></div>

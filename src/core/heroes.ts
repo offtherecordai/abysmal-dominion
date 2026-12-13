@@ -72,6 +72,20 @@ function rollEntry(s: GameState, key: KeyType): ScanEntry {
   for (const e of t) { r -= e.pct; if (r < 0) return e; }
   return t[0];
 }
+/**
+ * Timed free scans: a Standard Signal every 8 hours and an Elite (Deep-Pulse) Signal every 48 hours, on the house.
+ * The clock starts at the last free scan, so a new commander has both ready at once.
+ */
+export const FREE_SCAN_MS: Record<KeyType, number> = { silver: 8 * 3_600_000, gold: 48 * 3_600_000 };
+export const freeScanAt = (s: GameState, key: KeyType) => (s.relayFree?.[key] ?? 0) + FREE_SCAN_MS[key];
+export const freeScanReady = (s: GameState, key: KeyType) => s.now >= freeScanAt(s, key);
+export const freeScansReady = (s: GameState) => (freeScanReady(s, 'silver') ? 1 : 0) + (freeScanReady(s, 'gold') ? 1 : 0);
+export function freeScan(s: GameState, key: KeyType): ScanResult | null {
+  if (!freeScanReady(s, key)) return null;
+  s.relayFree = { silver: s.relayFree?.silver ?? 0, gold: s.relayFree?.gold ?? 0, [key]: s.now };
+  if (key === 'silver') s.silverKeys++; else s.goldKeys++;
+  return relayScan(s, key);
+}
 /** Spend one Relay Beacon on a Sonar Relay scan. */
 export function relayScan(s: GameState, key: KeyType): ScanResult | null {
   if (key === 'silver' ? s.silverKeys <= 0 : s.goldKeys <= 0) return null;

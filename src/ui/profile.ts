@@ -94,7 +94,7 @@ export function skinCards(s: GameState): string {
     const owned = s.skins.owned.includes(k.id), on = skin.id === k.id;
     const cta = owned ? `<button class="btn sm ${on ? 'ghost' : 'glow'}" data-act="equipskin" data-v="${k.id}" ${on ? 'disabled' : ''}>${on ? 'Equipped' : 'Equip'}</button>`
       : k.source === 'crystals' && k.crystals ? `<button class="btn sm" data-act="skinunlock" data-v="${k.id}" ${s.crystals < k.crystals ? 'disabled' : ''}>${CRY}${fmtNum(k.crystals)}</button>`
-      : `<button class="btn sm ghost" data-act="gotostore" data-v="${k.source === 'pass' ? 'pass' : 'skins'}">${k.source === 'pass' ? 'Relic Pass' : 'Shop'}</button>`;
+      : `<button class="btn sm ghost" data-act="gotostore" data-v="${k.source === 'pass' ? 'pass' : 'skins'}">${k.source === 'pass' ? 'Abyssal Pass' : 'Shop'}</button>`;
     return `<div class="pf-card skin${on ? ' on' : ''}${owned ? '' : ' locked'}">${skinPreview(k)}<h4>${esc(k.name)}</h4>${cta}</div>`;
   }).join('');
 }

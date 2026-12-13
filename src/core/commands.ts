@@ -3,6 +3,8 @@
  * feedback; the game server runs the *same* functions authoritatively. Arguments arrive as untrusted JSON,
  * so every handler validates types and ranges before touching state.
  */
+import { claimAllPass } from '../monetization/seasonPass';
+import { freeScan } from './heroes';
 import * as Av from './avatar';
 import { BADGES, LOCKS, type LockId } from './covorder';
 import * as Fr from './ops/freighterEscort';
@@ -167,6 +169,7 @@ export const COMMANDS: Record<string, Handler> = {
   buy: (s, a) => { const r = purchaseSoft(s, str(a, 0)); return r.ok ? ok(r.name) : no(r.reason); },
   claimcard: (s, a) => res(A.claimCard(s, oneOf(a, 0, ['basic', 'elite'] as const))),
   passclaim: (s, a) => res(A.claimPassReward(s, int(a, 0, 1, 1000), oneOf(a, 1, ['free', 'premium'] as const))),
+  passclaimall: (s) => { const g = claimAllPass(s); return g.length ? { ok: true } : { ok: false, reason: 'No Abyssal Pass tiers to claim yet' }; },
   equipskin: (s, a) => res(A.equipSkin(s, str(a, 0))),
   // Sonar Relay: spend Relay Beacons on scans (`recruit` is the name older apps still send).
   recruit: (s, a) => {
@@ -176,6 +179,7 @@ export const COMMANDS: Record<string, Handler> = {
     return scans.length ? { ok: true, scans } : no('No Relay Beacons of that kind');
   },
   beaconfree: (s) => bool(P.claimBeaconFree(s), 'Nothing to claim'),
+  recruitfree: (s, a) => { const r = freeScan(s, oneOf(a, 0, ['silver', 'gold'] as const)); return r ? { ok: true, scans: [r] } : no('The free Signal is still recharging'); },
   // Teleport the Home Dome to map coordinates (X, Y); the Citadel's core ring refuses.
   teleport: (s, a) => { const r = Cit.teleportDome(s, int(a, 0, 0, GRID - 1), int(a, 1, 0, GRID - 1)); return r.ok ? ok(r.name) : no(r.reason ?? 'Cannot teleport there'); },
   // The reigning Covenant's daily Citadel Tribute.

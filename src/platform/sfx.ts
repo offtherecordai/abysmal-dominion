@@ -89,3 +89,55 @@ export function playBattleCue() {
   k.connect(kg).connect(out); k.start(t + 0.55); k.stop(t + 1.3);
   setTimeout(() => { try { out.disconnect(); } catch { /* gone */ } }, 2500);
 }
+
+// ---------------- UI sounds (Phase 3 game feel) ----------------
+// Soft, underwater and glassy: sine partials through a low-pass, never a square-wave beep. The same toggle silences them.
+let lastTap = 0;
+/** A button tap: a tiny muffled bubble. Throttled so a fast run of taps never stacks up. */
+export function playTap() {
+  if (!ready()) return;
+  const c = ctx!, t = c.currentTime;
+  if (t - lastTap < 0.07) return;
+  lastTap = t;
+  const out = c.createGain(); out.gain.value = 0.16; out.connect(c.destination);
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.connect(out);
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(760, t + 0.06);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+  o.connect(g).connect(lp); o.start(t); o.stop(t + 0.13);
+  setTimeout(() => { try { out.disconnect(); } catch { /* gone */ } }, 400);
+}
+/** A chest or reward claim: a rising glassy shimmer with a soft echo. */
+export function playClaim() {
+  if (!ready()) return;
+  const c = ctx!, t = c.currentTime;
+  const out = c.createGain(); out.gain.value = 0.22; out.connect(c.destination);
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.connect(out);
+  const delay = c.createDelay(1); delay.delayTime.value = 0.18;
+  const fb = c.createGain(); fb.gain.value = 0.3; delay.connect(fb).connect(delay); delay.connect(lp);
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+    const o = c.createOscillator(), g = c.createGain(), at = t + i * 0.055;
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
+    o.connect(g); g.connect(lp); g.connect(delay); o.start(at); o.stop(at + 0.55);
+  });
+  setTimeout(() => { try { out.disconnect(); } catch { /* gone */ } }, 2000);
+}
+/** Power went up: a short warm swell that lifts a fifth, with a faint sparkle on top. */
+export function playPowerUp() {
+  if (!ready()) return;
+  const c = ctx!, t = c.currentTime;
+  const out = c.createGain(); out.gain.value = 0.2; out.connect(c.destination);
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(600, t); lp.frequency.exponentialRampToValueAtTime(2400, t + 0.4); lp.connect(out);
+  for (const [f0, f1, lvl] of [[196, 293.66, 0.4], [392, 587.33, 0.18]] as const) {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + 0.35);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(lvl, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    o.connect(g).connect(lp); o.start(t); o.stop(t + 0.75);
+  }
+  const sp = c.createOscillator(), sg = c.createGain();
+  sp.type = 'sine'; sp.frequency.value = 1760;
+  sg.gain.setValueAtTime(0.0001, t + 0.3); sg.gain.exponentialRampToValueAtTime(0.08, t + 0.32); sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+  sp.connect(sg).connect(out); sp.start(t + 0.3); sp.stop(t + 0.75);
+  setTimeout(() => { try { out.disconnect(); } catch { /* gone */ } }, 1200);
+}

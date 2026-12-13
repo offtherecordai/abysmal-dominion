@@ -118,7 +118,7 @@ export const CATALOG: Sku[] = [
   { sku: 'card_elite', name: 'Elite Supply Card', category: 'monthly', badge: 'BEST VALUE',
     description: '980 Crystals now, then daily: 300 Crystals + 60 Oxygen (O₂) + 1h Hydro-Accelerators + 400 Abyssal Alloy for 30 days.',
     price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'crystals', amount: 980 }, { type: 'monthlyCard', tier: 'elite', days: 30 }] },
-  { sku: 'relic_pass', name: 'Season Relic Pass', category: 'pass', badge: 'EXCLUSIVE SKINS',
+  { sku: 'relic_pass', name: 'Abyssal Pass Premium', category: 'pass', badge: 'EXCLUSIVE SKINS',
     description: '30-day premium track: Deep-Pulse Relay Beacons, Apex BioTags, and the exclusive Magma Core Eclipse + Sovereign Pearl Crown dome skins.',
     price: { kind: 'real', usd: 19.99 }, limit: { count: 1, window: 'season' }, grants: [{ type: 'seasonPass' }] },
 

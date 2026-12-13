@@ -319,8 +319,10 @@ export function squadModal(s: GameState, draft: string[], pick: number | null, g
  */
 export function rewardModal(title: string, grants: Grant[], note = '', tag = '', chest = '', pts = 0): string {
   const icons = grants.length || pts ? rewardIcons(grants, pts) : '';
-  const head = chest ? `<span class="cel-chest"><img src="${uiSprite(chest)}" alt="" draggable="false"></span>${tag ? `<span class="cel-tag">${esc(tag)}</span>` : ''}`
-    : `${tag ? `<span class="cel-tag">${esc(tag)}</span>` : ''}<h2>${esc(title)}</h2>`;
+  // CONGRATULATIONS! over glowing item icons; a tap anywhere closes it at once.
+  const congrats = icons ? '<b class="cel-congrats">CONGRATULATIONS!</b>' : '';
+  const head = chest ? `${congrats}<span class="cel-chest"><img src="${uiSprite(chest)}" alt="" draggable="false"></span>${tag ? `<span class="cel-tag">${esc(tag)}</span>` : ''}`
+    : `${congrats}${tag ? `<span class="cel-tag">${esc(tag)}</span>` : ''}<h2>${esc(title)}</h2>`;
   return `<div class="cel${chest ? ' is-chest' : ''}" data-act="closemodal" role="button" aria-label="${esc(title)}"><i class="cel-burst" aria-hidden="true"></i><i class="cel-rays" aria-hidden="true"></i>${head}
     ${icons || `<p class="meta">${esc(note || 'Nothing yet.')}</p>`}<button class="btn big glow cel-claim" data-act="closemodal">${icons ? 'CLAIM' : 'OK'}</button></div>`;
 }
