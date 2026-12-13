@@ -1,4 +1,7 @@
 /** The Trench Map screen round the map itself: target sheets, hunt and gather panels, Sonar Radar and recharge. */
+import { outpostOf } from '../core/outposts';
+import type { Tile } from '../core/world';
+import { OUTPOST_BUFF_NAME } from '../data/territory';
 import { stormActive } from '../core/storm';
 import { stormGauge } from './stormui';
 import { SEA_MONSTERS } from '../data/content';
@@ -237,7 +240,7 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
     const htag = t.owner !== 'neutral' && t.owner !== 'player' ? pactTag(s, t.owner) : undefined, acc = htag ? standing(s, htag) : 'neutral';
     const block = acc === 'allied' ? ALLIED_BLOCK(htag!) : undefined;
     const rallyBox = acc === 'hostile' && chk.ok && (t.kind === 'vent' || t.kind === 'ruin') ? `<div class="card mt tr-rally"><h3>Hostile: rally on it <small>${accordChip(s, htag)}</small></h3><p class="meta">A Covenant rally: musters 5:00 while members join, then sails with them.</p>${marchComposer(s, ui, { act: 'rallyhostile', target: t.id, travel: travelSeconds(w, t), label: '📯 Rally on target' })}</div>` : '';
-    detail = `<div class="card">${t.kind === 'home' ? `<h3 class="home-h">${nameplateHtml(s)}<button class="btn sm ghost" data-act="profile">Customize</button></h3>${Wd.isPredator(s) ? `<p class="wd-state pred">${predatorIcon}<span><b>${Wd.PREDATOR_TITLE}</b><small>You raided far weaker domes three times in 72 hours. Wardens hunt you harder until the flag fades.</small></span></p>` : ''}` : `<h3>${esc(t.name)}${t.level ? ` · Lv ${t.level}` : ''}</h3>`}${t.kind === 'home' ? lordTitleHtml(s) : ''}<dl class="kv"><dt>Coordinates</dt><dd>(${at.X}, ${at.Y})</dd><dt>Holder</dt><dd>${esc(owner)}</dd>
+    detail = `<div class="card">${t.kind === 'home' ? `<h3 class="home-h">${nameplateHtml(s)}<button class="btn sm ghost" data-act="profile">Customize</button></h3>${Wd.isPredator(s) ? `<p class="wd-state pred">${predatorIcon}<span><b>${Wd.PREDATOR_TITLE}</b><small>You raided far weaker domes three times in 72 hours. Wardens hunt you harder until the flag fades.</small></span></p>` : ''}` : `<h3>${esc(outpostOf(s, t)?.name ?? t.name)}${t.level ? ` · Lv ${t.level}` : ''}</h3>`}${t.kind === 'home' ? lordTitleHtml(s) : ''}${outpostRow(s, t)}<dl class="kv"><dt>Coordinates</dt><dd>(${at.X}, ${at.Y})</dd><dt>Holder</dt><dd>${esc(owner)}</dd>
       ${t.kind === 'home' ? `<dt>Commander</dt><dd>${esc(s.commander)}</dd><dt>Dome</dt><dd>${esc(E.domeTier(s).name)}</dd><dt>Skin</dt><dd>${esc(skin?.name ?? 'Standard')}</dd>` : `<dt>Defenders</dt><dd>${squadSize(t.garrison)} · ⚔ ${fmtNum(armyPower(t.garrison, { tier: t.garrisonTier, attackPct: 0, defensePct: 0, hpPct: 0 }))}</dd>`}
       ${RESOURCE_IDS.filter((r) => t.income[r]).map((r) => `<dt>${RESOURCES[r].short}</dt><dd>+${fmtNum(t.income[r]!)}/h</dd>`).join('')}</dl>${tv ? veilRivalRow(s, tv.until) : ''}</div>
       ${t.kind === 'home' ? breachHomeCard(s) : ''}${t.kind === 'home' ? veilHomeCard(s) : ''}
@@ -258,4 +261,12 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
     <div class="map-float r rail">${railButtons(s, unread, openContacts)}    </div>
     ${placeBar}${tileAtlas}${panels}
   </div>`;
+}
+
+/** A Trench Outpost's Covenant buff, and whether you hold it. */
+function outpostRow(s: GameState, t: Tile): string {
+  const op = outpostOf(s, t);
+  if (!op) return '';
+  const held = t.owner === 'player';
+  return `<p class="op-row${held ? ' held' : ''}"><i aria-hidden="true">⛯</i><span class="grow"><b>Trench Outpost</b><small>${held ? 'Held: every member gets' : 'Hold it and every member gets'}</small></span><b class="op-buff">+${op.pct}% ${esc(OUTPOST_BUFF_NAME[op.buff])}</b></p>`;
 }

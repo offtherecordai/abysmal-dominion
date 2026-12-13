@@ -5,10 +5,15 @@ import { DAILY_MILESTONES, DAILY_POINTS_MAX, DAILY_QUESTS, LOGIN_REWARDS, SERVER
 import * as Cu from '../core/catchup';
 import * as C from '../core/covenant';
 import { stormInfo } from '../core/storm';
-import { fortnight, nextSlot, slotAt, weekIdxOf, weekLetter, type CalKind, type CalSlot } from '../core/calendar';
+import { fortnight, nextSlot, slotAt, weekIdxOf, weekLetter, weekSlots, weekStart, type CalKind, type CalSlot } from '../core/calendar';
+import * as Te from '../core/territory';
+import { outpostList } from '../core/outposts';
+import { tilePos, toCoord } from '../core/mapgeo';
+import { KRAKEN_COV_MILES, KRAKEN_EVERY, LURE, OUTPOST_BUFF_NAME } from '../data/territory';
+import type { Grant } from '../monetization/catalog';
 import * as Su from '../core/systems/covenantSurge';
 import { STORM_ICON, stormDefenseView, stormHelpModal, stormSchedModal } from './surgeui';
-import { BATTLE_NAME, citadelStatus } from '../core/citadel';
+import { BATTLE_DURATION, BATTLE_NAME, BATTLE_OFFSET, RANK_REWARDS, citadelStatus } from '../core/citadel';
 import { plumeIcon } from './thermal';
 import { POW, PPL, evHead, infoBtn, stat, subTabs, tabPane, tierRow, rIcons } from './compact';
 import { relayModal } from './relay';
@@ -175,11 +180,23 @@ function serverEvent(s: GameState, id: EventId): { body: string; ready: number }
 
 function citadelView(s: GameState): string {
   const st = citadelStatus(s), w = st.window, r = st.reign, live = st.phase === 'battle';
-  // Later on battle day, once it is over: say so, rather than counting down to next month's.
+  // Later on battle day, once it is over: say so, rather than counting down to next week's.
   const over = !live && slotAt(s.now)?.kind === 'citadel' && w.startAt > s.now + 2 * DAY;
-  return `${evHead({ title: BATTLE_NAME, live, tag: live ? 'LIVE' : over ? 'ENDED' : st.phase === 'muster' ? 'MUSTER' : 'MONTHLY', until: live ? w.endAt : w.startAt, now: s.now, label: live ? 'Ends in' : over ? 'Next in' : 'Starts in', info: 'citadel', icon: crownIcon, bg: sprite('ev/throne_clash') })}
+  return `${evHead({ title: BATTLE_NAME, live, tag: live ? 'LIVE' : over ? 'ENDED' : st.phase === 'muster' ? 'MUSTER' : 'WEEKLY', until: live ? w.endAt : w.startAt, now: s.now, label: live ? 'Ends in' : over ? 'Next in' : 'Starts in', info: 'citadel', icon: crownIcon, bg: sprite('ev/throne_clash') })}
     <div class="ev-lord">${crownIcon}<b>${r ? esc(r.lord) : '—'}</b>${r ? `<span class="meta">[${esc(r.tag)}]</span>` : ''}</div>
-    <div class="ev-acts"><button class="btn${live ? ' glow' : ' ghost'}" data-act="gocitadel">${live ? 'ENTER CITADEL' : 'VIEW CITADEL'}</button></div>`;
+    <div class="ev-acts"><button class="btn${live ? ' glow' : ' ghost'}" data-act="gocitadel">${live ? 'ENTER CITADEL' : 'VIEW CITADEL'}</button></div>
+    ${outpostsCard(s)}`;
+}
+/** Trench Outposts: six strongholds round the Citadel, each a Covenant-wide buff while you hold it. */
+function outpostsCard(s: GameState): string {
+  const list = outpostList(s);
+  if (!list.length) return '';
+  const rows = list.map(({ def, tile }) => {
+    const p = tilePos(tile), c = toCoord(p.x, p.y), held = tile.owner === 'player', rival = tile.owner !== 'player' && tile.owner !== 'neutral' ? s.world.pacts.find((a) => a.id === tile.owner)?.tag : '';
+    return `<div class="op-li${held ? ' held' : ''}"><i class="op-i" aria-hidden="true">⛯</i><span class="grow"><b>+${def.pct}% ${esc(OUTPOST_BUFF_NAME[def.buff])}</b><small>${esc(def.name)} · ${held ? 'HELD' : rival ? `[${esc(rival)}]` : 'Unclaimed'} · Lv ${tile.level}</small></span><button class="btn sm${held ? ' ghost' : ' glow'}" data-act="gocoord" data-v="${c.X},${c.Y}">GO →</button></div>`;
+  }).join('');
+  const n = list.filter((x) => x.tile.owner === 'player').length;
+  return `<div class="op-card"><div class="row"><b>Trench Outposts</b><span class="meta">${n}/${list.length} held</span></div>${rows}</div>`;
 }
 
 /** Rest days: the next event and its countdown. */
@@ -194,21 +211,22 @@ function restCard(s: GameState): string {
  * the daily Leviathan Trial, core/liveops.ts), then the calendar's event of the day (Brass Tide, Kill Event, Storm,
  * Conquest, Battle) when one is on or coming up. Never a lone countdown.
  */
-type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind;
+type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind | 'cal';
 const LIVE_ART: Record<L.LiveId | 'trial', { icon: string; bg: string }> = {
   mobilize: { icon: 'act_build', bg: 'ev/mobilization' }, hunt: { icon: 'act_hunt', bg: 'ev/trench_kill' }, dredge: { icon: 'act_dredge', bg: 'ev/throne_clash' }, trial: { icon: 'act_behemoth', bg: 'ev/storm' },
 };
 export function eventsView(s: GameState, ui: UiState): string {
   const shown = eventSlots(s.now);
   const liveTabs: HubTab[] = [...L.LIVE_EVENTS.map((e) => `live:${e.id}` as HubTab), 'live:trial'];
-  const keys: HubTab[] = [...liveTabs, ...shown.map((x) => x.slot.kind)];
+  const keys: HubTab[] = ['cal', ...liveTabs, ...shown.map((x) => x.slot.kind)];
   const pick: HubTab = ui.eventTab && keys.includes(ui.eventTab as HubTab) ? ui.eventTab as HubTab : liveTabs[0];
   const trialDots = Tr.trial(s).attempts < Tr.TRIAL_ATTEMPTS ? 1 : 0;
   const liveBtn = (k: HubTab, name: string, art: { icon: string }, n: number) => `<button class="${pick === k ? 'on' : ''}" data-act="evtab" data-v="${k}"><span class="es-i">${img(art.icon)}</span><small>${esc(name)}</small><i class="es-live" aria-label="Live"></i>${dot(n)}</button>`;
-  const strip = `<nav class="ev-strip ev-hub">${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
+  const strip = `<nav class="ev-strip ev-hub"><button class="es-cal${pick === 'cal' ? ' on' : ''}" data-act="evtab" data-v="cal"><span class="es-i">${CAL_BTN}</span><small>Calendar</small></button>${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
     ${shown.map(({ slot, active }) => `<button class="${pick === slot.kind ? 'on' : ''}" data-act="evtab" data-v="${slot.kind}"><span class="es-i">${calIcon(slot.kind)}</span><small>${CAL_SHORT[slot.kind]}</small>${active ? '<i class="es-live" aria-label="Live"></i>' : ''}</button>`).join('')}</nav>`;
   let body = '', footer = '';
-  if (pick.startsWith('live:')) {
+  if (pick === 'cal') body = calendarTab(s);
+  else if (pick.startsWith('live:')) {
     const id = pick.slice(5);
     if (id === 'trial') body = trialEvent(s);
     else { const r = liveEvent(s, id as L.LiveId); body = r.body; if (r.ready > 0) footer = `<button class="btn glow claim-all" data-act="liveclaimall" data-v="${id}">CLAIM ALL · ${r.ready}</button>`; }
@@ -223,6 +241,47 @@ export function eventsView(s: GameState, ui: UiState): string {
   const wk = weekLetter(weekIdxOf(s.now));
   const right = `<span class="ph-wk" title="Weeks A and B alternate">WEEK ${wk}</span><button class="ph-cal" data-act="calendar" aria-label="Event calendar" title="Event calendar">${CAL_BTN}</button>`;
   return tabPane('Events', strip, body, { footer, right });
+}
+
+/**
+ * The 7-Day Event Calendar tab: what is live right now, then a seven-day timeline of what comes next (UTC), each with
+ * its countdown, a peek at the top reward and a GO button. One icon per event, almost no reading.
+ */
+interface CalItem { at: number; end: number; icon: string; name: string; act: string; v: string; reward: Grant[] }
+function calItems(s: GameState, from: number, to: number): CalItem[] {
+  const out: CalItem[] = [];
+  const slotReward = (k: CalKind): Grant[] => (isPointsEvent(k) ? SERVER_EVENTS.find((e) => e.id === k)?.tiers.at(-1)?.reward ?? [] : k === 'storm' ? Su.milestoneReward('p', 2) : k === 'citadel' ? RANK_REWARDS[0] : []);
+  for (let w = weekIdxOf(from); weekStart(w) < to; w++) for (const sl of weekSlots(w)) {
+    if (sl.endAt <= from || sl.startAt >= to) continue;
+    if (sl.kind === 'citadel') { const b = sl.startAt + BATTLE_OFFSET; out.push({ at: b, end: b + BATTLE_DURATION, icon: crownIcon, name: 'Sunken Citadel', act: 'evtab', v: 'citadel', reward: RANK_REWARDS[0] }); continue; }
+    out.push({ at: sl.startAt, end: sl.endAt, icon: calIcon(sl.kind), name: CAL_SHORT[sl.kind], act: 'evtab', v: sl.kind, reward: slotReward(sl.kind) });
+  }
+  for (let k = Te.krakenStart(from); k < to; k += KRAKEN_EVERY) if (k + LURE.huntMs > from) out.push({ at: k, end: k + LURE.huntMs, icon: img('act_behemoth'), name: 'Kraken Hunt', act: 'gokraken', v: '', reward: KRAKEN_COV_MILES.at(-1)!.reward });
+  const tier = Ar.TIERS[Ar.tierOf(s.crucible.rating)];
+  for (let wk = Math.floor((from + 3 * DAY) / (7 * DAY)) + 1; wk * 7 * DAY - 3 * DAY < to; wk++) out.push({ at: wk * 7 * DAY - 3 * DAY, end: wk * 7 * DAY - 3 * DAY, icon: CRUCIBLE_ICON, name: 'Crucible Season', act: 'xmode', v: 'crucible', reward: tier.week });
+  return out.sort((a, b) => a.at - b.at);
+}
+const CRUCIBLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l9 9M3 4l1-1h3l9 9-3 3-9-9zM20 3l-9 9M21 4l-1-1h-3l-4 4M7 17l-3 3M17 17l3 3M13.5 14.5l3 3 3-3-3-3"/></svg>';
+function calendarTab(s: GameState): string {
+  const now = s.now, today = Math.floor(now / DAY) * DAY;
+  const items = calItems(s, today, today + 7 * DAY);
+  const liveNow = [
+    ...L.LIVE_EVENTS.map((e) => ({ icon: img(LIVE_ART[e.id].icon), name: e.short, end: L.liveEndsAt(now), act: 'evtab', v: `live:${e.id}` })),
+    { icon: img(LIVE_ART.trial.icon), name: 'Trial', end: (dayIndex(now) + 1) * DAY, act: 'evtab', v: 'live:trial' },
+    ...items.filter((x) => x.at <= now && now < x.end).map((x) => ({ icon: x.icon, name: x.name, end: x.end, act: x.act, v: x.v })),
+  ];
+  const live = `<div class="cl-live"><b class="cl-h"><i class="es-live"></i>LIVE NOW</b><div class="cl-chips">${liveNow.map((x) => `<button class="cl-chip" data-act="${x.act}" data-v="${x.v}"><span class="cl-i">${x.icon}</span><small>${esc(x.name)}</small><u data-until="${x.end}">${fmtTime((x.end - now) / 1000)}</u></button>`).join('')}</div></div>`;
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const at = today + i * DAY, dt = new Date(at);
+    const wd = i === 0 ? 'Today' : dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+    const list = items.filter((x) => x.at >= at && x.at < at + DAY && !(x.at <= now && now < x.end));
+    const rows = list.map((x) => {
+      const done = x.end <= now && x.end > x.at;
+      return `<div class="cl-row${done ? ' done' : ''}"><span class="cl-i">${x.icon}</span><span class="grow"><b>${esc(x.name)}</b><small>${done ? 'Ended' : `in <u data-until="${x.at}">${fmtTime((x.at - now) / 1000)}</u>`} · ${new Date(x.at).toISOString().slice(11, 16)} UTC</small></span>${rIcons(x.reward, 2)}${done ? '' : `<button class="btn sm glow cl-go" data-act="${x.act}" data-v="${x.v}">GO →</button>`}</div>`;
+    }).join('');
+    return `<div class="cl-day${i === 0 ? ' today' : ''}"><span class="cl-dt"><small>${wd}</small><b>${dt.getUTCDate()}</b></span><div class="cl-rows">${rows || '<span class="cl-rest">—</span>'}</div></div>`;
+  }).join('');
+  return `<div class="cl-tab">${live}<div class="cl-days">${days}</div></div>`;
 }
 
 /** An always-live points event: the round's countdown, points, milestones and where to earn more. */
@@ -262,7 +321,7 @@ export function calendarModal(s: GameState): string {
     const k = d.slot && d.slot.startAt <= d.at ? d.slot.kind : d.slot && d.slot.startAt < d.at + DAY ? d.slot.kind : null;
     const cont = d.slot && d.slot.startAt < d.at;
     return `${head}<div class="cal-d${d.today ? ' today' : ''}${k ? '' : ' rest'}"><span class="cal-dt"><small>${wd}</small><b>${md}</b></span>
-      ${k ? `<span class="cal-i">${calIcon(k)}</span><span class="grow"><b>${esc(CAL_NAME[k])}</b><small>${cont ? 'day 2' : k === 'citadel' ? 'replaces the Saturday event' : `${Math.round((d.slot!.endAt - d.slot!.startAt) / 3_600_000)}h`}</small></span>${cont ? '' : rIcons(reward(k), 3)}`
+      ${k ? `<span class="cal-i">${calIcon(k)}</span><span class="grow"><b>${esc(CAL_NAME[k])}</b><small>${cont ? 'day 2' : k === 'citadel' ? 'Sunken Citadel · weekly' : `${Math.round((d.slot!.endAt - d.slot!.startAt) / 3_600_000)}h`}</small></span>${cont ? '' : rIcons(reward(k), 3)}`
         : '<span class="grow cal-rest">Rest</span>'}</div>`;
   }).join('');
   return `<div class="info-sheet cal-sheet"><h2>Event Calendar</h2><p class="meta">UTC · one event a day · Weeks A and B alternate</p><div class="cal-list">${rows}</div></div>`;
@@ -315,7 +374,7 @@ export function infoModal(s: GameState, key: string): string {
   }
   else if (key === 'daily') { title = 'Daily Trench Directives'; body = p('Every directive you finish earns activity points. Chests open at 25, 50, 75 and 100 points: tap a chest to see what is inside.', 'Points, directives and chests reset at 00:00 UTC.', 'Log in every day for the streak reward. Miss a day and the streak resets.', 'A free Supply Drop refills every few hours.'); }
   else if (key === 'thermal') { title = 'Thermal Surges'; body = p('A surge hits every 6 hours and each one is stronger than the last.', 'If the dome\'s heat is below the surge\'s demand, dome integrity drops. Upgrade the Thermal Exchanger and the Magma Core, and research Thermal Weave, to stay ahead.'); }
-  else if (key === 'citadel') { title = BATTLE_NAME; body = p('A monthly, server-wide battle. Covenants rally, attack and defend the Citadel at the centre of the Trench Map.', 'The Covenant that holds it longest wins, and its leader is crowned Lord Abyss.'); }
+  else if (key === 'citadel') { title = BATTLE_NAME; body = p('A weekly, server-wide battle every Sunday. Covenants rally, attack and defend the Citadel at the centre of the Trench Map.', 'The Covenant that holds it longest wins, and its leader is crowned Lord Abyss.'); }
   else if (key === 'bounties') { title = 'Sonar Contacts'; body = p('Each contact can be hunted once per rotation. 8h contacts rotate every 8 hours, 24h contacts once a day.', 'Hunting costs Oxygen (O₂). Contacts score for the Trench Kill Event.'); }
   else if (key === 'storm') { title = 'Abyssal Pressure Storm'; body = p('Week A Saturdays (UTC). Your whole Covenant defends together against 20 waves, one every 2 minutes.', 'The Commander or an officer can lock in the start time inside the storm window once; otherwise it starts at 20:00 UTC.', 'Waves 10 and 20 are Elite Boss Waves: they strike the three strongest Domes and storm the Abyssal Bastion.', 'After two breaches, later waves pass your Dome by. Keep reinforcing teammates with Sentinel or Rally Submarines: each wave they guard earns double points.', 'Heat counts: a Dome whose heat covers its demand fights at +10%, a cold one at 85%.', 'Personal and Covenant milestones pay Core Fuel Cells, Crystals and Hydro-Accelerators.'); }
   else if (key === 'depths') { title = 'Depth Strata'; body = p('Each hero leads an escort of its own class from your Drydock. Hullguards beat Spearheads, Spearheads beat Divers, Divers beat Hullguards; Goliaths break guards and Leviathans.', 'A squad of three or more heroes fights at full strength.', 'Fights cost nothing and no subs are lost: retry as often as you like. A cleared stage can be replayed for free, without rewards.', `Quick Battle (⏭) opens once your squad has ${Math.round(QUICK_RATIO * 100)}% of the recommended power.`); }

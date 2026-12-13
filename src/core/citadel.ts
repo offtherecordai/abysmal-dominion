@@ -2,7 +2,7 @@
  * The Sunken Citadel and the Battle Of The Abyss.
  *
  * The Sunken Citadel stands at (300, 300), the exact centre of the 600 × 600 Trench World Map, on a wide, flat,
- * barren Dead Zone where domes teleport in to stage sieges and rallies. Once a month the Battle Of The Abyss
+ * barren Dead Zone where domes teleport in to stage sieges and rallies. Every Sunday the Battle Of The Abyss
  * opens for six hours: Covenants rally, attack and defend, and every second a Covenant occupies the Citadel is
  * added to its total. When the battle ends, the Covenant with the longest cumulative occupation wins, and its
  * leader is crowned Lord Abyss until the next battle. The whole Covenant gets Citadel perks and a daily tribute,
@@ -38,7 +38,7 @@ import { CITADEL_NAME, homeTile, type Tile } from './world';
 export { CITADEL_NAME } from './world';
 export const BATTLE_NAME = 'Battle Of The Abyss';
 export const LORD_TITLE = 'Lord Abyss';
-/** Once a month, on the fourth Saturday (core/calendar.ts). */
+/** Every Sunday (core/calendar.ts; it was monthly before Dec 2026). */
 /** Hold the Citadel this long with no rival on a Relay Tower and the battle is won outright. */
 export const UNCONTESTED_WIN = 3 * HOUR;
 export const RELAY_TOWERS = 4;
@@ -57,7 +57,7 @@ export const citadelOf = (s: GameState): CitadelState => (s.citadel ??= newCitad
 // ---------------- Schedule ----------------
 export type BattlePhase = 'peace' | 'muster' | 'battle';
 export interface BattleWindow { cycle: number; startAt: number; endAt: number; active: boolean; phase: BattlePhase }
-/** The battle opens at 12:00 UTC on its Saturday (the calendar's monthly slot, core/calendar.ts). */
+/** The battle opens at 12:00 UTC on its Sunday (the calendar's weekly slot, core/calendar.ts). */
 export const BATTLE_OFFSET = 12 * HOUR;
 /** When the first battle starting at or after t opens. */
 export function battleStartAfter(t: number): number {

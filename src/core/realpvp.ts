@@ -2,6 +2,7 @@
  * Raids between real players. The game server loads both saves and calls these functions; they reuse the same
  * battle, loot, Ghost Veil and history rules as raids on simulated rivals (pvp.ts), so balance stays in one place.
  */
+import { outpostPct } from './outposts';
 import { damageHull, hullAfterBattle, hullGate } from './drydock';
 import { clusterPct } from './accord';
 import { garrisonPct } from './sonar';
@@ -56,7 +57,7 @@ export function realTargetInfo(me: GameState, meId: string, other: GameState, ot
 
 const defenseMods = (def: GameState): ArmyModifiers => {
   const mods = armyMods(def, bestHero(def));
-  return { ...mods, defensePct: mods.defensePct + level(def, 'dome') * 1.5 + clusterPct(def, 'defensePct') + garrisonPct(def), hpPct: mods.hpPct + level(def, 'dome'), fortified: true };
+  return { ...mods, defensePct: mods.defensePct + level(def, 'dome') * 1.5 + clusterPct(def, 'defensePct') + outpostPct(def, 'defensePct') + garrisonPct(def), hpPct: mods.hpPct + level(def, 'dome'), fortified: true };
 };
 
 /** What a scout report reveals about a real player's dome. */

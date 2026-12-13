@@ -62,6 +62,8 @@ export interface Reach { X: number; Y: number; r: number; s: TerrStructure }
 export const reaches = (s: GameState): Reach[] => (terr(s)?.structures ?? []).filter((x) => STRUCTURE_RADIUS[x.kind] > 0).map((x) => ({ X: x.X, Y: x.Y, r: STRUCTURE_RADIUS[x.kind], s: x }));
 export const bastionOf = (s: GameState) => terr(s)?.structures.find((x) => x.kind === 'bastion');
 export const lureOf = (s: GameState) => terr(s)?.structures.find((x) => x.kind === 'lure');
+/** Where the Kraken surfaces: at the Leviathan Lure, or at the Bastion for a Covenant without one. */
+export const huntSite = (s: GameState) => lureOf(s) ?? bastionOf(s);
 export const inTerritory = (s: GameState, X: number, Y: number) => reaches(s).some((c) => Math.hypot(c.X - X, c.Y - Y) <= c.r);
 /** Your Home Dome's map coordinate. */
 export const homeCoord = (s: GameState) => { const p = tilePos(homeTile(s.world)); return toCoord(p.x, p.y); };

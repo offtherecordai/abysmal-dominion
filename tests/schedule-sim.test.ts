@@ -12,7 +12,7 @@ import { eventReminders, upcoming } from '../src/platform/notify';
 import { COVENANTS } from '../src/data/covenant';
 
 const HOUR = 3_600_000;
-/** Monday 7 December 2026 (Week A): the run covers a storm Saturday, a Conquest Saturday and the 4th-Saturday battle. */
+/** Monday 7 December 2026 (Week A): the run covers a storm Saturday, a Conquest Saturday and the weekly Sunday battles. */
 const MON = Date.UTC(2026, 11, 7);
 function commander(t: number): GameState {
   const s = newGame(t);
@@ -43,7 +43,7 @@ describe('three weeks of the calendar, played offline', () => {
     expect(stormRan).toBe(true);
     expect(battleSeen).toBe(true);
     expect([...seen['2026-12-09']]).toEqual(['rest']);
-    expect([...seen['2026-12-13']]).toEqual(['rest']);
+    expect([...seen['2026-12-13']].sort()).toEqual(['citadel', 'rest']);
     expect([...seen['2026-12-12']]).toContain('storm');
     expect([...seen['2026-12-19']]).toContain('throne_clash');
     expect(Su.surge(s).history.length + (Su.surge(s).event ? 1 : 0)).toBeGreaterThanOrEqual(1);
@@ -52,11 +52,11 @@ describe('three weeks of the calendar, played offline', () => {
   });
 });
 
-/** Monday 15 February 2027 (Week A). Its Week B Saturday, 27 February, is the 4th Saturday: the battle replaces Conquest. */
+/** Monday 15 February 2027 (Week A): a storm Saturday, a Conquest Saturday, and a Battle of the Abyss each Sunday. */
 const FEB = Date.UTC(2027, 1, 15);
 
-describe('a fortnight whose 4th Saturday falls in Week B', () => {
-  it('Week A keeps its storm, Week B’s Conquest gives way to the Battle of the Abyss, and nothing overlaps', () => {
+describe('a fortnight with the weekly Sunday battle', () => {
+  it('Week A keeps its storm, Week B keeps its Conquest, both Sundays hold the Battle of the Abyss, and nothing overlaps', () => {
     expect(weekLetter(weekIdxOf(Date.UTC(2027, 1, 27)))).toBe('B');
     const s = commander(FEB);
     const byDay: Record<string, Set<string>> = {};
@@ -73,10 +73,11 @@ describe('a fortnight whose 4th Saturday falls in Week B', () => {
     }
     expect(stormDone).toBe(true);
     expect(battle).toBe(true);
-    expect(conquest).toBe(false);
+    expect(conquest).toBe(true);
     expect([...byDay['2027-02-20']]).toEqual(['storm']);
-    expect([...byDay['2027-02-27']].sort()).toEqual(['citadel', 'rest']);
-    for (const d of ['2027-02-17', '2027-02-21', '2027-02-24', '2027-02-28']) expect([...byDay[d]]).toEqual(['rest']);
+    expect([...byDay['2027-02-27']]).toEqual(['throne_clash']);
+    for (const d of ['2027-02-21', '2027-02-28']) expect([...byDay[d]].sort()).toEqual(['citadel', 'rest']);
+    for (const d of ['2027-02-17', '2027-02-24']) expect([...byDay[d]]).toEqual(['rest']);
     // The next storm defense is two weeks after the last one, and appears a day before it.
     advance(s, Date.UTC(2027, 2, 5, 23));
     expect(Su.surge(s).event?.startAt).toBe(Date.UTC(2027, 2, 6, 20));
@@ -97,7 +98,7 @@ describe('a fortnight whose 4th Saturday falls in Week B', () => {
       if (!sl) expect(live).toEqual([]);
       if (bw.active && t === bw.startAt) { battles++; if (weekLetter(weekIdxOf(t)) === 'B') weekB4th++; }
     }
-    expect(battles).toBe(24);
+    expect(battles).toBe(104);
     expect(weekB4th).toBeGreaterThan(6);
     // Every calendar day has at most one slot starting on it.
     const starts = slotsBetween(Date.UTC(2026, 0, 1), Date.UTC(2028, 0, 1)).map((x) => new Date(x.startAt).toISOString().slice(0, 10));

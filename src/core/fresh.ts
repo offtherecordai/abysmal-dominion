@@ -49,7 +49,11 @@ export interface TerrStructure { id: string; kind: StructureKindLite; X: number;
 export type PinKindLite = 'anchor' | 'target' | 'defend';
 export interface TacticalPin { id: string; kind: PinKindLite; X: number; Y: number; label: string; by: string; at: number }
 /** A 30-minute Abyssal Hunt: a Trench Behemoth summoned at the Lure. `hp` is out of `maxHp` hull points. */
-export interface AbyssalHunt { startAt: number; endAt: number; maxHp: number; hp: number; tickAt: number; strikes: number; over?: boolean }
+export interface AbyssalHunt {
+  startAt: number; endAt: number; maxHp: number; hp: number; tickAt: number; strikes: number; over?: boolean;
+  /** Kraken Hunt: started by the 48-hour schedule (not the Lure), and the milestone chests paid when it ended. */
+  auto?: boolean; paid?: { cov: number; mine: number };
+}
 export type AccordLite = 'allied' | 'truce' | 'neutral' | 'hostile';
 export interface TerritoryState {
   /** The Covenant this territory belongs to: it resets when you join, found or leave one. */ covId: string | null;

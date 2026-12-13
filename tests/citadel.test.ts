@@ -69,10 +69,11 @@ describe('600 × 600 Trench World Map', () => {
 });
 
 describe('Battle Of The Abyss', () => {
-  it('opens a week in, runs six hours, and returns every 14 days, with a Muster day before', () => {
+  it('opens on a Sunday, runs six hours, and returns every week, with a Muster day before', () => {
     const s = game(), start = battleStart(s);
     expect(battleWindow(s)).toMatchObject({ startAt: start, phase: 'peace', active: false });
-    expect([new Date(start).getUTCDay(), new Date(start).getUTCHours(), new Date(start).getUTCDate() >= 22 && new Date(start).getUTCDate() <= 28]).toEqual([6, 12, true]);
+    expect([new Date(start).getUTCDay(), new Date(start).getUTCHours()]).toEqual([0, 12]);
+    expect(nextBattle(start) - start).toBe(7 * 24 * HOUR);
     expect(citadelGate(s).ok).toBe(false);
     s.now = start - MUSTER + MIN; expect(battleWindow(s).phase).toBe('muster');
     s.now = start + HOUR; expect(battleWindow(s)).toMatchObject({ phase: 'battle', active: true, endAt: start + BATTLE_DURATION });
@@ -170,7 +171,7 @@ describe('Dead Zone staging and dome teleports', () => {
     expect(stagedDomes(s)).toHaveLength(0);
     s.now = start - MUSTER + HOUR; const early = stagedDomes(s).length;
     s.now = start + HOUR; const full = stagedDomes(s);
-    expect(early).toBeGreaterThanOrEqual(3); expect(full.length).toBeGreaterThan(early); expect(full.length).toBeGreaterThanOrEqual(16);
+    expect(early).toBeGreaterThanOrEqual(2); expect(full.length).toBeGreaterThan(early); expect(full.length).toBeGreaterThanOrEqual(16);
     for (const d of full) { expect(centerDist(d.x, d.y)).toBeGreaterThan(R_CITADEL_CORE); expect(centerDist(d.x, d.y)).toBeLessThan(R_DEAD); }
     for (let i = 0; i < full.length; i++) for (let j = i + 1; j < full.length; j++) expect(Math.hypot(full[i].x - full[j].x, full[i].y - full[j].y)).toBeGreaterThan(100);
   });

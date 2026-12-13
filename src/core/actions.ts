@@ -1,4 +1,5 @@
 import { badgePct } from './covorder';
+import { outpostPct } from './outposts';
 import { classMods } from './systems/bonuses';
 import { hullGate } from './drydock';
 import type { SubClass } from '../data/submarines';
@@ -306,7 +307,7 @@ export function armyMods(s: GameState, heroIds: HeroArg, o: { rally?: boolean } 
     tier: troopTier(s).tier,
     attackPct: researchBonus(s, 'troopAttack') + prestigePerks(s).troopAttackPct + covenantBonus(s, 'torpedo') + reignPct(s, 'attack') + od + badgePct(s, 'attack') + (o.rally ? badgePct(s, 'rally') : 0),
     defensePct: researchBonus(s, 'troopDefense') + od + badgePct(s, 'defense'),
-    hpPct: researchBonus(s, 'troopHp') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull') + reignPct(s, 'hp') + od,
+    hpPct: researchBonus(s, 'troopHp') + outpostPct(s, 'hpPct') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull') + reignPct(s, 'hp') + od,
     heroes: heroList(heroIds).map((id) => s.heroes[id]),
     classPct: classMods(s),
   };

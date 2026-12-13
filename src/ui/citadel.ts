@@ -130,7 +130,7 @@ export function citadelDrawer(s: GameState, ui: ComposerUi): string {
     ${stagingHtml(s)}
     <h4 class="ct-h">Reign buffs <span>until the next battle</span></h4><div class="ct-buffs">${buffRows(s)}${tribute}</div>
     ${commandPanel(s)}
-    <h4 class="ct-h">${BATTLE_NAME} <span>4th Saturday monthly · ${Math.round(BATTLE_DURATION / HOUR)} hours</span></h4>
+    <h4 class="ct-h">${BATTLE_NAME} <span>Every Sunday · ${Math.round(BATTLE_DURATION / HOUR)} hours</span></h4>
     <ol class="ct-rules"><li>Covenants rally on the Citadel. A winning rally occupies it and posts defenders.</li><li>While a Covenant occupies it, its occupation clock runs. Rivals storm the gates to take it back.</li>
       <li>Four Relay Towers beam whoever holds the Citadel without them. Hold it ${Math.round(UNCONTESTED_WIN / HOUR)} hours uncontested to win outright.</li><li>Otherwise, when the battle ends, the Covenant with the longest total occupation wins, and its leader is crowned <b>${LORD_TITLE}</b>.</li><li>Rewards by place: ${RANK_REWARDS.map((g, i) => `<b>#${i + 1}</b> ${grantText(g)}`).join(' · ')}.</li></ol>
     ${hall}</div>`;

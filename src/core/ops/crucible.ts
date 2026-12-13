@@ -19,7 +19,9 @@ import { ops } from './state';
 
 export const CRUCIBLE_DAILY = 5;
 export const PASS_CRYSTALS = [50, 80, 120, 160, 200];
-export const REFRESH_MS = 10_000;
+export const REFRESH_MS = 5_000;
+/** Rivals on the Abyssal Crucible list (real commanders first, simulated rivals fill the rest). */
+export const RIVALS = 4;
 export const TIERS = [
   { name: 'Trench Initiate', from: 0, tokens: 10, daily: [{ type: 'crystals', amount: 20 }] as Grant[], week: [{ type: 'crystals', amount: 100 }, { type: 'combatManuals', amount: 20 }] as Grant[] },
   { name: 'Hadal Vanguard', from: 1200, tokens: 14, daily: [{ type: 'crystals', amount: 40 }] as Grant[], week: [{ type: 'crystals', amount: 200 }, { type: 'expManuals', amount: 30 }] as Grant[] },
@@ -65,12 +67,12 @@ function rng(seed: number) { let s = seed | 0; return () => { s = (s + 0x6d2b79f
 export function botOpponent(s: GameState, idx: number): CrucibleOpponent {
   const o = ops(s).crucible, day = dayIndex(s.now);
   const r = rng(Math.imul(day + 11, 0x9e3779b1) ^ Math.imul(o.seed, 0x85ebca77) ^ idx);
-  const rating = Math.max(800, Math.round(s.crucible.rating + [-140, 0, 160][idx] + (r() - 0.5) * 60));
+  const rating = Math.max(800, Math.round(s.crucible.rating + [-140, 0, 160, 300][idx] + (r() - 0.5) * 60));
   // A challenger mirrors the shape of your own attack squad (one unit per hero you field), scaled easier, even or
   // harder: so the three picks stay an easy win, a coin toss and a stretch at every stage of the game.
   const mine = attackUnits(s);
   const base = mine.length ? mine : [{ maxHp: 900, atk: 60, def: 30 } as UnitSpec];
-  const scale = [1.1, 1.4, 1.75][idx];
+  const scale = [1.1, 1.4, 1.75, 2.05][idx];
   // Fisher-Yates, not sort(): the server's JS engine must pick the same heroes as the browser.
   const deck = HEROES.slice();
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
@@ -92,9 +94,9 @@ export function botOpponent(s: GameState, idx: number): CrucibleOpponent {
   });
   return { id: `bot:${day}:${o.seed}:${idx}`, name: NAMES[Math.floor(r() * NAMES.length)], tag: TAGS[Math.floor(r() * TAGS.length)], rating, power: sidePower(list), front: front.map((h) => h.id), units: list, real: false };
 }
-export const botOpponents = (s: GameState) => [0, 1, 2].map((i) => botOpponent(s, i));
+export const botOpponents = (s: GameState) => Array.from({ length: RIVALS }, (_, i) => botOpponent(s, i));
 
-/** Refresh Targets: free, once every 10 seconds. */
+/** Refresh Rivals: free, once every 5 seconds. */
 export function refreshTargets(s: GameState): { ok: true } | { ok: false; reason: string } {
   const o = ops(s).crucible;
   if (s.now < o.refreshAt) return { ok: false, reason: 'Sonar recharging…' };
@@ -105,7 +107,7 @@ export function buyPass(s: GameState): { ok: true } | { ok: false; reason: strin
   const o = ops(s).crucible, day = dayIndex(s.now);
   if (o.passes.day !== day) o.passes = { day, n: 0 };
   const cost = PASS_CRYSTALS[o.passes.n];
-  if (cost === undefined) return { ok: false, reason: 'No more Crucible Sonar Passes today' };
+  if (cost === undefined) return { ok: false, reason: 'No more extra Crucible battles today' };
   if (s.crystals < cost) return { ok: false, reason: 'Not enough Crystals' };
   s.crystals -= cost; o.passes.n++;
   return { ok: true };
@@ -117,7 +119,7 @@ export const crucibleBattle = (s: GameState, opp: CrucibleOpponent, taps: Tap[] 
 export const ratingDelta = (mine: number, theirs: number, won: boolean) => { const exp = 1 / (1 + Math.pow(10, (theirs - mine) / 400)); return Math.round(32 * ((won ? 1 : 0) - exp)); };
 
 export function crucibleFight(s: GameState, opp: CrucibleOpponent, taps: Tap[]): { ok: true; won: boolean; delta: number; tokens: number } | { ok: false; reason: string } {
-  if (attemptsLeft(s) <= 0) return { ok: false, reason: 'No Crucible challenges left today: they reset at 00:00 UTC' };
+  if (attemptsLeft(s) <= 0) return { ok: false, reason: 'No Crucible battles left today: they reset at 00:00 UTC' };
   if (!attackUnits(s).length) return { ok: false, reason: 'Put at least one hero in your attack squad' };
   payouts(s);
   const day = dayIndex(s.now);
@@ -155,6 +157,11 @@ export const CRUCIBLE_SHOP: { id: string; name: string; cost: number; limit: num
   { id: 'manuals', name: 'Sortie Manuals ×30', cost: 90, limit: 5, grants: [{ type: 'expManuals', amount: 30 }] },
   { id: 'epic_chest', name: 'Epic Gear Chest (+40)', cost: 400, limit: 2, grants: [{ type: 'gearChest', level: 40 }] },
   { id: 'mythic_chest', name: 'Mythic Gear Chest (+70)', cost: 900, limit: 1, grants: [{ type: 'gearChest', level: 70 }] },
+  // Pressure Rig materials and Oxygen (Abyssal Crucible shop).
+  { id: 'rig_plating', name: 'Rig Plating ×20', cost: 120, limit: 5, grants: [{ type: 'material', id: 'rigPlating', amount: 20 }] },
+  { id: 'schematics', name: 'Fabrication Schematics ×2', cost: 260, limit: 3, grants: [{ type: 'material', id: 'schematics', amount: 2 }] },
+  { id: 'o2_small', name: 'Small Oxygen Canister ×3', cost: 60, limit: 10, grants: [{ type: 'batteryCells', amount: 3 }] },
+  { id: 'o2_large', name: 'Large Oxygen Canister', cost: 150, limit: 3, grants: [{ type: 'batteryPacks', amount: 1 }] },
 ];
 export function buyCrucibleShop(s: GameState, id: string): { ok: true; grants: Grant[] } | { ok: false; reason: string } {
   const o = ops(s).crucible, item = CRUCIBLE_SHOP.find((x) => x.id === id);
@@ -177,5 +184,5 @@ export function realOpponent(def: GameState, userId: string, name: string, tag: 
 /** The defender's side of an async fight: half the rating swing, and a line in their log. */
 export function recordDefense(def: GameState, attacker: string, attackerWon: boolean, delta: number) {
   def.crucible.rating = Math.max(0, def.crucible.rating - Math.round(delta / 2));
-  log(def, attackerWon ? `Crucible: ${attacker} broke your defense squad (−${Math.abs(Math.round(delta / 2))} rating).` : `Crucible: your defense squad threw back ${attacker} (+${Math.abs(Math.round(delta / 2))} rating).`);
+  log(def, attackerWon ? `Abyssal Crucible: ${attacker} broke your defense squad (−${Math.abs(Math.round(delta / 2))} rating).` : `Abyssal Crucible: your defense squad threw back ${attacker} (+${Math.abs(Math.round(delta / 2))} rating).`);
 }

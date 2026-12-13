@@ -4,6 +4,7 @@
  * Opponents come from the simulated server population (`rivals`); a live server replaces `pvpTargets`
  * and the incoming-raid scheduler with real players while keeping every rule here.
  */
+import { outpostPct } from './outposts';
 import { damageHull, hullAfterBattle, hullGate } from './drydock';
 import { ALLIED_BLOCK, clusterPct, standing } from './accord';
 import { garrisonPct, isRallyRaid, RALLY_MULT } from './sonar';
@@ -188,7 +189,7 @@ export function processPvp(s: GameState) {
 
 function defend(s: GameState, inc: NonNullable<PvpState['incoming']>) {
   const mods = armyMods(s, bestHero(s));
-  const def: ArmyModifiers = { ...mods, defensePct: mods.defensePct + level(s, 'dome') * 1.5 + buildingBonus(s, 'bulkhead') + clusterPct(s, 'defensePct') + garrisonPct(s), hpPct: mods.hpPct + level(s, 'dome'), fortified: true };
+  const def: ArmyModifiers = { ...mods, defensePct: mods.defensePct + level(s, 'dome') * 1.5 + buildingBonus(s, 'bulkhead') + clusterPct(s, 'defensePct') + outpostPct(s, 'defensePct') + garrisonPct(s), hpPct: mods.hpPct + level(s, 'dome'), fortified: true };
   const home = { ...s.troops };
   const rep = simulateBattle(s, inc.squad, { tier: inc.tier, attackPct: 0, defensePct: 0, hpPct: 0 }, squadSize(home) ? home : emptySquad(), def);
   s.lastReport = { ...rep, title: `Defense vs ${inc.attacker}` };

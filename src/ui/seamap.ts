@@ -1,9 +1,10 @@
 import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
+import { outpostOf } from '../core/outposts';
 import { accordChip, accordClass, paintTerritory, pinGlyph, structureArt, territoryObjs, territoryShapes, type TerrShapes } from './territory';
 import { spotCheck } from '../core/territory';
 import { garrisonsSent, tetherPath, threats, threatPath } from '../core/sonar';
 import { ownerTag as pactTag, ownTag, terr } from '../core/accord';
-import { PIN_NAME } from '../data/territory';
+import { OUTPOST_BUFF_NAME, PIN_NAME } from '../data/territory';
 import { SEA_MONSTERS, type SeaMonsterDef } from '../data/content';
 import type { GameState, March } from '../core/state';
 import { SCAN_COST, SCAN_SECONDS, SWEEP_COST, chargeCap, chargeTimers } from '../core/economy';
@@ -1963,9 +1964,12 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const rogue = home ? youPred : t.kind === 'rival' && rogueTags.has(label);
     const name = `${label ? `${label} ` : ''}${tname}${t.level ? ` · Lv ${t.level}` : ''}`;
     // Rival domes, your dome and Covenant-held vents stay pinned on the world map.
-    const pinned = t.kind === 'rival' || t.kind === 'home' || (t.kind === 'vent' && !!oc);
+    // Trench Outposts stay pinned too, with their Covenant buff on a chip.
+    const op = outpostOf(s, t);
+    const pinned = t.kind === 'rival' || t.kind === 'home' || (t.kind === 'vent' && !!oc) || !!op;
     const grp: RGroup = t.kind === 'rival' ? 'city' : 'node';
-    const sub = t.kind === 'rival' ? 'Rival Dome' : t.kind === 'vent' ? (oc ? 'Held Vent' : 'Vent') : 'Ruin';
+    const sub = op ? 'Trench Outpost' : t.kind === 'rival' ? 'Rival Dome' : t.kind === 'vent' ? (oc ? 'Held Vent' : 'Vent') : 'Ruin';
+    const opChip = op ? `<span class="sea-op${t.owner === 'player' ? ' held' : ''}" title="${esc(op.name)}"><i aria-hidden="true">⛯</i><b>+${op.pct}%</b><em>${esc(OUTPOST_BUFF_NAME[op.buff])}</em></span>` : '';
     // DOME SIEGE: rival domes under attack vent violet / cyan plasma, harder the worse the siege.
     // Ghost Veil: a veiled dome (yours or a rival's) wears the hexagonal energy dome, and nobody is besieging it.
     const tv = t.kind === 'home' || t.kind === 'rival' ? tileVeil(s, t) : null;
@@ -1987,8 +1991,8 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     // Diplomacy: the holder's Covenant tag and your Accord with it, under the nameplate (crimson hull glow for Hostile).
     const atag = home ? ownTag(s) : t.owner !== 'neutral' && t.owner !== 'player' ? pactTag(s, t.owner) : t.owner === 'player' ? ownTag(s) : '';
     return { y: p.y, html: `<button class="sea-obj ${t.kind}${accordClass(s, atag)}${pinned ? ' pinned' : ''}${lord ? ' lord' : ''}${sg.level ? ` sieged sg-l${sg.level}` : ''}${tv ? ' veiled' : ''}${tb ? ` burning${breachSwapped() ? ' swapped' : ''}` : ''}${rogue ? ' rogue' : ''}${home && skin.map ? ` skin-${skin.id}` : ''}${o.selectedTile === t.id ? ' sel' : ''}${t.kind === 'home' ? ' known' : known(p.x, p.y)}${loc(t.id)}" data-act="${tb ? 'breach' : 'seltile'}" data-v="${t.id}" title="${esc(tname)}${tb ? ' · Thermal Breach' : ''}${tv ? ' · Ghost Veil' : ''}" ${info(grp, sub, `${label ? `${label} ` : ''}${tname}`, t.level)}${at(p.x, p.y, name)}width:${width.toFixed(0)}px;z-index:${z}${oc ? `;--oc:${oc}` : ''}">
-      <span class="sea-ring${oc ? ' owned' : ''}"></span><span class="sea-target" aria-hidden="true"></span>${gv?.back ?? ''}<img src="${sprite(art.key)}" alt="" draggable="false"${home && skin.map ? ` style="${skinTint(skin)}"` : ''}>${home && !tb ? skinCrest(skin) : ''}${gv?.front ?? ''}${tb ? breachArt() : thermalBreach(sg.level, 'sea-tb')}${sgTag}${gvTag}${lordChip}${rogue ? predChip(home ? Wd.PREDATOR_TITLE : 'Rogue') : ''}${pinned ? pin(sprite(art.key), p.x, p.y, badge) : ''}
-      ${home ? `<span class="sea-tag ${np.cls}" style="${np.style}"><em class="lv home">${s.plots['p_magmacore']?.level ?? 1}</em>${np.crest}${label ? `<b>${esc(label)}</b>` : ''}${esc(myName)}</span>` : `<span class="sea-tag">${t.level ? `<em class="lv">${t.level}</em>` : ''}${label ? `<b>${esc(label)}</b>` : ''}${esc(t.name)}</span>`}${atag ? accordChip(s, atag) : ''}${tb ? breachPlate(s, tb) : ''}</button>` };
+      <span class="sea-ring${oc ? ' owned' : ''}"></span><span class="sea-target" aria-hidden="true"></span>${gv?.back ?? ''}<img src="${sprite(art.key)}" alt="" draggable="false"${home && skin.map ? ` style="${skinTint(skin)}"` : ''}>${home && !tb ? skinCrest(skin) : ''}${gv?.front ?? ''}${tb ? breachArt() : thermalBreach(sg.level, 'sea-tb')}${sgTag}${gvTag}${lordChip}${opChip}${rogue ? predChip(home ? Wd.PREDATOR_TITLE : 'Rogue') : ''}${pinned ? pin(sprite(art.key), p.x, p.y, badge) : ''}
+      ${home ? `<span class="sea-tag ${np.cls}" style="${np.style}"><em class="lv home">${s.plots['p_magmacore']?.level ?? 1}</em>${np.crest}${label ? `<b>${esc(label)}</b>` : ''}${esc(myName)}</span>` : `<span class="sea-tag">${t.level ? `<em class="lv">${t.level}</em>` : ''}${label ? `<b>${esc(label)}</b>` : ''}${esc(op ? op.name : t.name)}</span>`}${atag ? accordChip(s, atag) : ''}${tb ? breachPlate(s, tb) : ''}</button>` };
   });
   const monsters = [...monsterSpawns(s), ...engagedMonsters(s)].map((b) => {
     const width = monsterWidth(b.def);

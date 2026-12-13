@@ -1,4 +1,5 @@
 import { badgePct } from './covorder';
+import { outpostPct } from './outposts';
 import { gatherPct as sysGatherPct, marchPct as sysMarchPct, productionPct as sysProductionPct, repairPct as sysRepairPct } from './systems/bonuses';
 import { clusterPct } from './accord';
 import { OVERDRIVE, STORM_GAS_PCT, STORM_MARCH_SLOW_PCT, conservationMult, overdriveOn, stormActive } from './storm';
@@ -66,7 +67,7 @@ export function covenantBonus(state: GameState, id: DoctrineId): number {
  */
 export function marchTravel(state: GameState, seconds: number, squad?: Partial<Squad>, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'march') * (i === 0 ? 1 : 0.5), 0);
-  const pct = researchBonus(state, 'marchSpeed') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + sysMarchPct(state) + (overdriveOn(state) ? OVERDRIVE.marchPct : 0) + badgePct(state, 'march');
+  const pct = researchBonus(state, 'marchSpeed') + outpostPct(state, 'marchPct') + covenantBonus(state, 'currents') + reignPct(state, 'march') + heroPct + sysMarchPct(state) + (overdriveOn(state) ? OVERDRIVE.marchPct : 0) + badgePct(state, 'march');
   const hull = squad && squadSize(squad) > 0 ? squadSpeed(squad) : 1;
   // High winds and violent currents: an Abyssal Pressure Storm slows every march.
   const storm = stormActive(state) ? 1 - STORM_MARCH_SLOW_PCT / 100 : 1;
@@ -107,7 +108,7 @@ export function buildingTime(state: GameState, id: BuildingId, toLevel: number):
 export function researchCost(id: string, toLevel: number) { return scaled(RESEARCH_BY_ID[id].baseCost, toLevel + 2); }
 export function researchTime(state: GameState, id: string, toLevel: number): number {
   const raw = RESEARCH_BY_ID[id].baseTime * Math.pow(1.7, toLevel - 1);
-  const speed = researchBonus(state, 'researchSpeed') + prestigePerks(state).researchSpeedPct + (state.skins.equipped === 'magmacore_eclipse' ? 2 : 0) + reignPct(state, 'research');
+  const speed = researchBonus(state, 'researchSpeed') + outpostPct(state, 'researchPct') + prestigePerks(state).researchSpeedPct + (state.skins.equipped === 'magmacore_eclipse' ? 2 : 0) + reignPct(state, 'research');
   return Math.max(3, Math.round(raw / (1 + speed / 100)));
 }
 
@@ -310,7 +311,7 @@ export function trainCost(state: GameState, cls: TroopClass, count: number): Ful
   return out;
 }
 export function trainTime(state: GameState, cls: TroopClass, count: number): number {
-  const speed = researchBonus(state, 'trainSpeed') + prestigePerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train') + bayTrainPct(state, cls);
+  const speed = researchBonus(state, 'trainSpeed') + outpostPct(state, 'trainPct') + prestigePerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train') + bayTrainPct(state, cls);
   return Math.max(2, Math.round(((TROOPS[cls].trainTime * troopTier(state).costMult * count) / (1 + speed / 100)) * conservationMult(state)));
 }
 export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
@@ -318,5 +319,5 @@ export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
 /** Dredging speed bonus (%): Deep Harvest doctrine, Abyssal Dredge Hydraulics, and the fleet's heroes' gather skills. */
 export function gatherBonus(state: GameState, heroIds: (string | null | undefined)[] = []): number {
   const heroPct = heroIds.filter(Boolean).slice(0, 3).reduce((a, id, i) => a + heroBonus(state.heroes[id!], 'gather') * (i === 0 ? 1 : 0.5), 0);
-  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + reignPct(state, 'gather') + heroPct + sysGatherPct(state) + clusterPct(state, 'dredgePct') + badgePct(state, 'dredge');
+  return covenantBonus(state, 'harvest') + researchBonus(state, 'tileYield') + reignPct(state, 'gather') + heroPct + sysGatherPct(state) + clusterPct(state, 'dredgePct') + outpostPct(state, 'dredgePct') + badgePct(state, 'dredge');
 }

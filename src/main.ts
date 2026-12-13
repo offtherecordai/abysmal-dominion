@@ -1604,6 +1604,10 @@ async function handleClick(ev: MouseEvent) {
     case 'stormsched': ui.modal = { kind: 'sheet', key: 'stormsched' }; break;
     case 'stormhelp': ui.modal = { kind: 'sheet', key: 'stormhelp' }; void loadSurge(); break;
     case 'calendar': ui.modal = { kind: 'sheet', key: 'calendar' }; break;
+    case 'gokraken': {
+      if (!state.covenant?.id) { toast('Join a Covenant to hunt the Kraken', true); ui.tab = 'covenant'; break; }
+      ui.tab = 'covenant'; ui.covTop = 'mine'; ui.covTab = 'territory'; forgetPaneScroll(); break;
+    }
     case 'thermal': ui.modal = { kind: 'sheet', key: 'thermal' }; break;
     case 'contacts': ui.modal = { kind: 'sheet', key: 'contacts' }; break;
     case 'surgestart': {
@@ -1643,9 +1647,10 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'ocruciblerefresh': { const r = await exec('ocruciblerefresh'); if (!r.ok) toast(r.reason ?? 'Recharging', true); else void loadCrucibleTargets(); break; }
-    case 'ocruciblepass': result(await exec('ocruciblepass'), 'Crucible Sonar Pass: +1 challenge today'); break;
+    case 'ocruciblepass': result(await exec('ocruciblepass'), '+1 Crucible battle today'); break;
     case 'ocrucibleshop': { const it = Ar.CRUCIBLE_SHOP.find((x) => x.id === v); const r = await exec('ocrucibleshop', v); if (r.ok && it) celebrate({ title: 'Crucible Shop', grants: it.grants }); else result(r); break; }
     case 'ocruciblefight': await openCrucible(Number(v)); return;
+    case 'ocruciblequick': { const r = await exec('ocruciblesquad', 'attack', X.autoFormation(state)); result(r, `Quick Deploy: your five strongest heroes attack`); break; }
     case 'odivestart': result(await exec('odive'), 'The dive begins'); break;
     case 'odivego': {
       const run = Dv.dive(state), node = run && Dv.nodesOf(run).find((n) => n.id === v);

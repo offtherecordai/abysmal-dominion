@@ -35,17 +35,17 @@ describe('Abyssal Crucible', () => {
     expect(Ar.TIERS[Ar.tierOf(1900)].name).toBe('Leviathan Slayer');
     expect(Ar.TIERS[Ar.tierOf(2500)].name).toBe('Lord Abyss Contender');
   });
-  it('three simulated challengers near your rating, the same on every machine, changed by Refresh (10 s cooldown)', () => {
+  it('four simulated rivals near your rating, the same on every machine, changed by Refresh (5 s cooldown)', () => {
     const s = game(); strong(s);
     const a = Ar.botOpponents(s), b = Ar.botOpponents(structuredClone(s));
     expect(a.map((o) => o.id)).toEqual(b.map((o) => o.id));
     expect(a.map((o) => o.units.map((u) => u.id).join())).toEqual(b.map((o) => o.units.map((u) => u.id).join()));
-    expect(a).toHaveLength(3);
-    for (const o of a) { expect(o.units).toHaveLength(5); expect(Math.abs(o.rating - s.crucible.rating)).toBeLessThan(260); }
+    expect(a).toHaveLength(Ar.RIVALS);
+    for (const o of a) { expect(o.units).toHaveLength(5); expect(Math.abs(o.rating - s.crucible.rating)).toBeLessThan(360); }
     expect(runCommand(s, { t: 'ocruciblerefresh' }).ok).toBe(true);
     expect(runCommand(s, { t: 'ocruciblerefresh' }).ok).toBe(false);
     expect(Ar.botOpponents(s)[0].id).not.toBe(a[0].id);
-    s.now += 10_001;
+    s.now += 5_001;
     expect(runCommand(s, { t: 'ocruciblerefresh' }).ok).toBe(true);
   });
   it('five free challenges a day, more with Sonar Passes; wins pay tokens and move the rating; the server replays the taps', () => {
@@ -60,7 +60,7 @@ describe('Abyssal Crucible', () => {
     }
     expect(s.crucible.rating).not.toBe(before);
     expect(Ar.attemptsLeft(s)).toBe(0);
-    expect(runCommand(s, { t: 'ocrucible', a: [0, []] }).reason).toMatch(/No Crucible challenges left/);
+    expect(runCommand(s, { t: 'ocrucible', a: [0, []] }).reason).toMatch(/No Crucible battles left/);
     s.crystals = 1000;
     expect(runCommand(s, { t: 'ocruciblepass' }).ok).toBe(true);
     expect(s.crystals).toBe(1000 - Ar.PASS_CRYSTALS[0]);

@@ -87,7 +87,7 @@ export function handleCrucibleTargets(ctx: nkruntime.Context, nk: nkruntime.Naka
   const picks = records.filter((r) => r.ownerId !== me).sort((a, b) => Math.abs(Number(a.score) - rating) - Math.abs(Number(b.score) - rating)).slice(0, 6);
   const out: Ar.CrucibleOpponent[] = [];
   for (const r of picks) {
-    if (out.length >= 3) break;
+    if (out.length >= 4) break;
     const def = peek(nk, r.ownerId, t);
     if (!def) continue;
     const opp = Ar.realOpponent(def, r.ownerId, boardName(def, r.ownerId), def.pact?.tag ?? '');

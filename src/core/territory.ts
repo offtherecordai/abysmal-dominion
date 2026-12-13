@@ -19,12 +19,12 @@
 import { COVENANT_BY_ID } from '../data/covenant';
 import { SEA_MONSTERS } from '../data/content';
 import {
-  ACCORDS, BEHEMOTH_FELLED, BEHEMOTH_NAME, BEHEMOTH_STRIKE, CHARTER_RESERVES, CONTRIBUTIONS_PER_DAY, LURE, PIN_KINDS, PIN_MAX, PIN_NAME, PYLON_MAX,
+  ACCORDS, BEHEMOTH_FELLED, KRAKEN_ANCHOR, KRAKEN_COV_MILES, KRAKEN_EVERY, KRAKEN_MY_MILES, BEHEMOTH_NAME, BEHEMOTH_STRIKE, CHARTER_RESERVES, CONTRIBUTIONS_PER_DAY, LURE, PIN_KINDS, PIN_MAX, PIN_NAME, PYLON_MAX,
   PYLON_OVERLAP, QM_ITEMS, RESERVE_CAP, RESERVE_PACKETS, RESERVE_PER_MEMBER_HOUR, STRUCTURE_COST, STRUCTURE_GAP, STRUCTURE_NAME, STRUCTURE_RADIUS, TERR_SCALE,
   type Accord, type PinKind, type StructureKind,
 } from '../data/territory';
 import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops';
-import { ALLIED_BLOCK, officersOnly, bastionOf, homeCoord, isOfficer, knownCovenants, lureOf, ownerTag, standing, terr } from './accord';
+import { ALLIED_BLOCK, huntSite, officersOnly, bastionOf, homeCoord, isOfficer, knownCovenants, lureOf, ownerTag, standing, terr } from './accord';
 import { checkFleet, fleetPower, marchCapacity, takeFleet, type ActionResult } from './actions';
 import { landingCheck } from './citadel';
 import { canAttackTile, tileById, travelSeconds } from './world';
@@ -99,6 +99,12 @@ export function tickTerritory(s: GameState) {
     t.reserves.isotope = Math.min(RESERVE_CAP.isotope, Math.max(t.reserves.isotope, t.reserves.isotope + RESERVE_PER_MEMBER_HOUR.isotope * n * hours));
     if (lureOf(s) && !t.lure.hunt) t.lure.charge = Math.min(100, t.lure.charge + LURE.membersPerHour * hours);
   }
+  // Kraken Hunt: the Kraken surfaces on its own every 48 hours for 30 minutes (no back-fill for a missed one).
+  const k = krakenStart(s.now), cur = t.lure.hunt;
+  if (huntSite(s) && s.now >= k && s.now < k + LURE.huntMs && (!cur || (cur.over && cur.startAt < k))) {
+    t.lure.hunt = { startAt: k, endAt: k + LURE.huntMs, maxHp: 1000, hp: 1000, tickAt: k, strikes: 0, auto: true };
+    log(s, `KRAKEN HUNT! The ${BEHEMOTH_NAME} has surfaced. 30 minutes: launch Covenant rallies at it.`);
+  }
   const h = t.lure.hunt;
   if (h && !h.over) {
     // The other members' rallies land every five minutes.
@@ -107,9 +113,25 @@ export function tickTerritory(s: GameState) {
   }
   if (h?.over && s.now >= h.endAt + HOUR) t.lure.hunt = null; // the results stay on the Lure for an hour
 }
+/** The most recent scheduled Kraken surfacing at or before t (every 48 hours from 19:00 UTC). */
+export const krakenStart = (t: number) => Math.floor((t - KRAKEN_ANCHOR) / KRAKEN_EVERY) * KRAKEN_EVERY + KRAKEN_ANCHOR;
+export const nextKraken = (t: number) => krakenStart(t) + KRAKEN_EVERY;
+/** Milestones a Hunt reached: Covenant (hull stripped) and yours (strikes). */
+export function huntMilestones(h: { hp: number; maxHp: number; strikes: number }) {
+  const stripped = 1 - h.hp / h.maxHp;
+  return { stripped, cov: KRAKEN_COV_MILES.filter((m) => stripped >= m.at - 1e-9).length, mine: KRAKEN_MY_MILES.filter((m) => h.strikes >= m.at).length };
+}
 function endHunt(s: GameState, t: TerritoryState) {
   const h = t.lure.hunt!;
   h.over = true; h.endAt = Math.min(h.endAt, s.now);
+  // Kraken Hunt milestone chests pay the moment the Hunt ends.
+  if (!h.paid) {
+    const m = huntMilestones(h);
+    for (const x of KRAKEN_COV_MILES.slice(0, m.cov)) applyGrants(s, x.reward);
+    for (const x of KRAKEN_MY_MILES.slice(0, m.mine)) applyGrants(s, x.reward);
+    h.paid = { cov: m.cov, mine: m.mine };
+    if (m.cov + m.mine) log(s, `Kraken Hunt chests: ${m.cov} Covenant milestone${m.cov === 1 ? '' : 's'} and ${m.mine} personal milestone${m.mine === 1 ? '' : 's'} paid out.`);
+  }
   if (h.hp <= 0) {
     if (h.strikes > 0) { applyGrants(s, BEHEMOTH_FELLED); log(s, `The ${BEHEMOTH_NAME} is down! Every member who struck it shares the spoils: 3 Veteran BioTags, 8 Rig Plating and 15 Abyssal Pearls are yours.`); }
     else log(s, `Your Covenant felled the ${BEHEMOTH_NAME} without you. Join the next Abyssal Hunt to share the spoils.`);
@@ -274,7 +296,7 @@ export const huntLive = (s: GameState) => { const h = terr(s)?.lure.hunt; return
 export const behemothBound = (s: GameState) => s.marches.find((m) => m.target.type === 'lure' && m.returnAt > s.now && !m.resolved);
 /** Launch a 5-minute Covenant rally at the Behemoth. One of yours at a time. */
 export function rallyBehemoth(s: GameState, squad: Squad, heroIds: string[]): ActionResult {
-  const t = terr(s), lure = lureOf(s), h = huntLive(s);
+  const t = terr(s), lure = huntSite(s), h = huntLive(s);
   if (!t || !lure) return fail('Your Covenant has no Leviathan Lure');
   if (!h) return fail('No Abyssal Hunt is running');
   if (behemothBound(s)) return fail('One of your rallies is already on its way to the Behemoth');

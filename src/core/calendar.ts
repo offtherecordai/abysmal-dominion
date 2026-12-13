@@ -1,14 +1,13 @@
 /**
  * The event calendar: one shared two-week rotation on the UTC clock, so every commander on a server sees the same
- * events on the same days. At most one point event runs on any day.
+ * events on the same days. At most one event runs on any day.
  *
  *   Mon-Tue   Brass Tide (48h)                build, research, commission subs
  *   Wed       rest
  *   Thu-Fri   Trench Kill Event (48h)         Leviathans, Krakens, rival subs
  *   Sat       Week A: Abyssal Pressure Storm  Covenant 20-wave defense
  *             Week B: Trench Conquest         vents, ruins, rallies
- *             4th Saturday of the month: the Battle of the Abyss replaces either
- *   Sun       rest
+ *   Sun       the Battle of the Abyss         weekly Sunken Citadel territory battle (since Dec 2026; it was monthly)
  *
  * Weeks count from Monday 5 January 1970; even weeks are Week A.
  */
@@ -25,14 +24,15 @@ export const weekLetter = (idx: number): 'A' | 'B' => (((idx % 2) + 2) % 2 === 0
 /** The fourth Saturday of a month always falls on the 22nd-28th. */
 export const isFourthSaturday = (t: number) => { const d = new Date(t); return d.getUTCDay() === 6 && d.getUTCDate() >= 22 && d.getUTCDate() <= 28; };
 
-/** The three slots of one week, in order. */
+/** The four slots of one week, in order. */
 export function weekSlots(idx: number): CalSlot[] {
   const mon = weekStart(idx), week = weekLetter(idx), sat = mon + 5 * DAY;
-  const satKind: CalKind = isFourthSaturday(sat) ? 'citadel' : week === 'A' ? 'storm' : 'throne_clash';
+  const satKind: CalKind = week === 'A' ? 'storm' : 'throne_clash';
   return [
     { kind: 'mobilization', startAt: mon, endAt: mon + 2 * DAY, week, weekIdx: idx },
     { kind: 'trench_kill', startAt: mon + 3 * DAY, endAt: mon + 5 * DAY, week, weekIdx: idx },
     { kind: satKind, startAt: sat, endAt: sat + DAY, week, weekIdx: idx },
+    { kind: 'citadel', startAt: sat + DAY, endAt: sat + 2 * DAY, week, weekIdx: idx },
   ];
 }
 /** Every slot that overlaps [from, to). */

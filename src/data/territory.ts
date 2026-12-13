@@ -85,7 +85,7 @@ export const LURE = {
   /** Every Behemoth rally musters for five minutes. */ rallyMs: 5 * 60_000,
   /** Share of the Behemoth's hull the other members' rallies strip every five minutes. */ membersShare: 0.07,
 } as const;
-export const BEHEMOTH_NAME = 'Trench Behemoth';
+export const BEHEMOTH_NAME = 'Trench Kraken';
 /** Every Behemoth rally that lands brings these back (BioTags, Rig Plating and Abyssal Pearls). */
 export const BEHEMOTH_STRIKE: Grant[] = [
   { type: 'tagDraw', rarity: 'epic', amount: 1 }, { type: 'material', id: 'rigPlating', amount: 3 }, { type: 'pearls', amount: 4 },
@@ -93,6 +93,47 @@ export const BEHEMOTH_STRIKE: Grant[] = [
 /** Felling the Behemoth before the 30 minutes run out: one chest for every member who struck it. */
 export const BEHEMOTH_FELLED: Grant[] = [
   { type: 'tagDraw', rarity: 'epic', amount: 3 }, { type: 'material', id: 'rigPlating', amount: 8 }, { type: 'pearls', amount: 15 },
+];
+
+/**
+ * Kraken Hunt: besides the Lure's own call, the Kraken surfaces on its own every 48 hours (19:00 UTC on even UTC
+ * days) for a 30-minute frenzy. When the timer ends, every milestone your Covenant (hull stripped) and you (your own
+ * strikes) reached pays out at once.
+ */
+export const KRAKEN_EVERY = 48 * 3_600_000;
+export const KRAKEN_ANCHOR = 19 * 3_600_000;
+export interface HuntMilestone { at: number; label: string; reward: Grant[] }
+/** Covenant milestones: share of the Kraken's hull stripped by everyone. */
+export const KRAKEN_COV_MILES: HuntMilestone[] = [
+  { at: 0.25, label: '25%', reward: [{ type: 'crystals', amount: 50 }, { type: 'acceleratorMinutes', amount: 30 }] },
+  { at: 0.5, label: '50%', reward: [{ type: 'material', id: 'rigPlating', amount: 5 }, { type: 'batteryCells', amount: 2 }] },
+  { at: 0.75, label: '75%', reward: [{ type: 'tagDraw', rarity: 'epic', amount: 1 }, { type: 'pearls', amount: 6 }] },
+  { at: 1, label: 'Felled', reward: [{ type: 'goldKeys', amount: 1 }, { type: 'material', id: 'schematics', amount: 1 }] },
+];
+/** Personal milestones: rallies of yours that struck the Kraken. */
+export const KRAKEN_MY_MILES: HuntMilestone[] = [
+  { at: 1, label: '1 strike', reward: [{ type: 'crystals', amount: 30 }, { type: 'batteryCells', amount: 1 }] },
+  { at: 2, label: '2 strikes', reward: [{ type: 'material', id: 'rigPlating', amount: 4 }] },
+  { at: 3, label: '3 strikes', reward: [{ type: 'tagDraw', rarity: 'epic', amount: 1 }, { type: 'batteryPacks', amount: 1 }] },
+];
+
+// ---------------- Trench Outposts ----------------
+export type OutpostBuff = 'dredgePct' | 'marchPct' | 'defensePct' | 'trainPct' | 'researchPct' | 'hpPct';
+export const OUTPOST_BUFF_NAME: Record<OutpostBuff, string> = {
+  dredgePct: 'Dredging Speed', marchPct: 'March Speed', defensePct: 'Hull Defense', trainPct: 'Training Speed', researchPct: 'Research Speed', hpPct: 'Hull HP',
+};
+/**
+ * Six Trench Outposts ring the Citadel across the 600 × 600 map. Each is the Ruin or Vent nearest its anchor: take it
+ * (or have your Covenant hold it) and every member gets its buff while it is held.
+ */
+export interface OutpostDef { id: string; name: string; X: number; Y: number; buff: OutpostBuff; pct: number }
+export const OUTPOSTS: OutpostDef[] = [
+  { id: 'op_north', name: 'Northern Brine Outpost', X: 300, Y: 130, buff: 'dredgePct', pct: 10 },
+  { id: 'op_east', name: 'Eastern Current Outpost', X: 470, Y: 300, buff: 'marchPct', pct: 5 },
+  { id: 'op_south', name: 'Southern Bulwark Outpost', X: 300, Y: 470, buff: 'defensePct', pct: 8 },
+  { id: 'op_west', name: 'Western Forge Outpost', X: 130, Y: 300, buff: 'trainPct', pct: 6 },
+  { id: 'op_ne', name: 'Hadal Archive Outpost', X: 420, Y: 180, buff: 'researchPct', pct: 5 },
+  { id: 'op_sw', name: 'Kelpwall Outpost', X: 180, Y: 420, buff: 'hpPct', pct: 6 },
 ];
 
 // ---------------- Covenant Shop (personal merit shop) ----------------

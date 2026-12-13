@@ -27,7 +27,8 @@ import { chips, tutClass } from './common';
 import { infoBtn, rIcons, rewardIcons } from './compact';
 import { BPR, CRY, SRM, esc, resIcon, sprite, uiSprite } from './html';
 import type { UiState } from './types';
-import { crucibleScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScreen, type OpsMode, type OpsUi } from './trenchops';
+import { OPENS, crucibleScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScreen, type OpsMode, type OpsUi } from './trenchops';
+import * as Ar from '../core/ops/crucible';
 
 export type ExpPanel = 'road' | 'miles' | 'skills';
 export interface ExpUi { panel: ExpPanel; chapter: number | null; sel: number | null; mode: OpsMode; ops: OpsUi }
@@ -231,6 +232,14 @@ function skillsPanel(s: GameState): string {
       <div class="xc-acts">${GEAR_SLOTS.map((g) => `<button class="btn sm" data-act="xforge" data-v="${g}" ${e.blueprints >= FORGE_BLUEPRINTS ? '' : 'disabled'}>${esc(GEAR_DEFS[g].label)}</button>`).join('')}</div></section>`;
 }
 
+
+/** Abyssal Crucible: a crossed-blades button beside MODES, with a red ! while free daily battles remain. */
+export const crucibleReady = (s: GameState) => s.quests.chapter >= OPENS.crucible && (Ar.attemptsLeft(s) > 0 || Ar.payoutReady(s));
+function crucibleBtn(s: GameState): string {
+  const open = s.quests.chapter >= OPENS.crucible;
+  return `<button class="btn sm ghost xp-crucible${open ? '' : ' off'}" data-act="${open ? 'xmode' : 'tip'}" data-v="${open ? 'crucible' : `The Abyssal Crucible opens in Chapter ${OPENS.crucible}.`}" aria-label="Abyssal Crucible"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l9 9M3 4l1-1 3 0 9 9-3 3-9-9zM20 3l-9 9M21 4l-1-1-3 0-4 4M7 17l-3 3M17 17l3 3M13.5 14.5l3 3 3-3-3-3"/></svg>CRUCIBLE${crucibleReady(s) ? '<i class="dot bang">!</i>' : ''}</button>`;
+}
+
 export function sublevelScreen(s: GameState, ui: UiState, back: string): string {
   const xu = ui.xp ?? newExpUi();
   xu.ops ??= newOpsUi();
@@ -255,7 +264,7 @@ export function sublevelScreen(s: GameState, ui: UiState, back: string): string 
   return `<section class="ex-screen xp-screen">
     <header class="ex-head"><button class="hs2-back" data-act="xmode" data-v="hub" aria-label="All Depths modes">«</button>
       <div class="grow"><h2>Depths</h2><p class="sub">Next: ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))} · ${depthText(next)}</p></div>
-      <button class="btn sm ghost xp-modes" data-act="xmode" data-v="hub" title="Freighter Escort, Sonar Salvage, Crucible, Deep-Core Dive, Leviathan Trial, Citadel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>MODES</button></header>
+      ${crucibleBtn(s)}<button class="btn sm ghost xp-modes" data-act="xmode" data-v="hub" title="Freighter Escort, Sonar Salvage, Crucible, Deep-Core Dive, Leviathan Trial, Citadel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>MODES</button></header>
     <nav class="xt-row">${tabs}</nav>
     <div class="ex-body xp-body">${body}</div>${road ? fightFoot(s, ui, xu) : ''}</section>`;
 }

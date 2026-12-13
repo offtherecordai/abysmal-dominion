@@ -6,7 +6,7 @@
  * Rules live in core/territory.ts and core/accord.ts.
  */
 import {
-  ACCORDS, ACCORD_BLURB, ACCORD_COLOR, ACCORD_NAME, BEHEMOTH_NAME, CLUSTER, CONTRIBUTIONS_PER_DAY, LURE, PIN_BLURB, PIN_COLOR, PIN_KINDS, PIN_MAX, PIN_NAME,
+  ACCORDS, ACCORD_BLURB, ACCORD_COLOR, ACCORD_NAME, BEHEMOTH_NAME, CLUSTER, KRAKEN_COV_MILES, KRAKEN_MY_MILES, CONTRIBUTIONS_PER_DAY, LURE, PIN_BLURB, PIN_COLOR, PIN_KINDS, PIN_MAX, PIN_NAME,
   PYLON_MAX, RESERVE_CAP, RESERVE_PACKETS, STRUCTURE_BLURB, STRUCTURE_COST, STRUCTURE_NAME, type Accord, type PinKind, type StructureKind,
 } from '../data/territory';
 import { MATERIALS } from '../data/materials';
@@ -16,6 +16,8 @@ import { OFFICER_TIER, WARLORD, titleOf } from '../core/covorder';
 /** "Admirals and Warlord", in this Covenant's own tier titles. */
 const leaders = (s: GameState) => `${titleOf(s.covenant?.order, OFFICER_TIER, true)} and ${titleOf(s.covenant?.order, WARLORD)}`;
 import * as Te from '../core/territory';
+import type { Grant } from '../monetization/catalog';
+import { rIcons } from './compact';
 import { fromCoord } from '../core/mapgeo';
 import { fmtNum, fmtTime } from '../core/format';
 import type { GameState } from '../core/state';
@@ -102,14 +104,14 @@ export function territoryObjs(s: GameState, sel: string | null, at: (x: number, 
       <span class="sea-pin2 ts-pin" aria-hidden="true"><span class="ts-mini">${STRUCTURE_SVG[st.kind]}</span></span><span class="sea-badge"><b>[${esc(tag)}]</b>${st.kind === 'bastion' ? 'Bastion' : st.kind === 'pylon' ? 'Pylon' : 'Lure'}</span>
       <span class="sea-tag"><b>[${esc(tag)}]</b>${esc(name)}</span></button>` });
   }
-  const lure = Ac.lureOf(s), h = Te.huntLive(s);
+  const lure = Ac.huntSite(s), h = Te.huntLive(s);
   if (lure && h) {
     const p = fromCoord(lure.X + 7, lure.Y - 3), def = SEA_MONSTERS.find((m) => m.id === 'colossus') ?? SEA_MONSTERS.find((m) => m.rally)!;
     out.push({ y: p.y, html: `<button class="sea-obj behemoth pinned known${sel === 'ts:hunt' ? ' sel' : ''}" data-act="seltile" data-v="ts:hunt" title="${BEHEMOTH_NAME}" ${info('monster', 'Abyssal Hunt', BEHEMOTH_NAME, 0)}${at(p.x, p.y, BEHEMOTH_NAME)}width:250px;z-index:${Math.round(p.y)}">
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(def))}" alt="" draggable="false">
       <span class="bh-hull"><i style="width:${((h.hp / h.maxHp) * 100).toFixed(0)}%"></i></span>
       <span class="sea-pin2" aria-hidden="true"><img src="${sprite(monsterArt(def))}" alt="" draggable="false"></span><span class="sea-badge"><b>HUNT</b><u data-until="${h.endAt}">${fmtTime((h.endAt - s.now) / 1000)}</u></span>
-      <span class="sea-tag"><em>Abyssal Hunt</em>${BEHEMOTH_NAME}</span></button>` });
+      <span class="sea-tag"><em>Kraken Hunt</em>${BEHEMOTH_NAME}</span></button>` });
   }
   for (const pn of t.pins) {
     const p = fromCoord(pn.X, pn.Y), key = `pin:${pn.id}`, name = `${PIN_NAME[pn.kind]}${pn.label ? `: ${pn.label}` : ''}`;
@@ -188,18 +190,25 @@ function lurePanel(s: GameState, ui: ComposerUi): string {
     <div class="tr-bar lure"><i style="width:${Math.min(100, t.lure.charge)}%"></i></div>
     <div class="row-flex">${feed(10)}${feed(50)}${Ac.isOfficer(s) ? `<button class="btn sm${full ? ' glow' : ''}" data-act="huntstart" ${full ? '' : 'disabled'}>Start Abyssal Hunt</button>` : `<span class="meta">${full ? 'Fully charged: leadership can call the Hunt.' : 'Charge it to 100% and leadership calls a 30-minute Hunt.'}</span>`}</div>${last}</div>`;
 }
+/** Kraken Hunt milestones: the Covenant's (hull stripped) and yours (strikes), ticked when reached. */
+function huntMiles(h: { hp: number; maxHp: number; strikes: number; paid?: { cov: number; mine: number } }): string {
+  const m = Te.huntMilestones(h);
+  const pip = (on: boolean, label: string, reward: Grant[]) => `<span class="hm-pip${on ? ' on' : ''}"><b>${esc(label)}</b>${rIcons(reward, 2)}</span>`;
+  return `<div class="hm"><div class="hm-row"><small>COVENANT</small>${KRAKEN_COV_MILES.map((x, i) => pip(i < m.cov, x.label, x.reward)).join('')}</div>
+    <div class="hm-row"><small>YOU</small>${KRAKEN_MY_MILES.map((x, i) => pip(i < m.mine, x.label, x.reward)).join('')}</div>${h.paid ? `<p class="hm-paid">✓ ${h.paid.cov + h.paid.mine} chest${h.paid.cov + h.paid.mine === 1 ? '' : 's'} paid out</p>` : ''}</div>`;
+}
 function huntPanel(s: GameState, ui: ComposerUi, onMap: boolean): string {
-  const t = Ac.terr(s)!, h = t.lure.hunt, lure = Ac.lureOf(s);
+  const t = Ac.terr(s)!, h = t.lure.hunt, lure = Ac.huntSite(s);
   if (!h || !lure) return '<div class="card"><p class="meta">No Abyssal Hunt is running.</p></div>';
   const pct = Math.round((h.hp / h.maxHp) * 100), live = !h.over && s.now < h.endAt;
   const bound = Te.behemothBound(s);
   const travel = 20 + Math.hypot(Ac.homeCoord(s).X - lure.X, Ac.homeCoord(s).Y - lure.Y) * 0.5;
   const body = !live ? `<p class="meta">The Hunt is over: the ${BEHEMOTH_NAME} ${h.hp <= 0 ? 'was felled' : 'escaped'}.</p>`
     : bound ? `<p class="meta">Your rally is ${s.now < bound.departAt ? `mustering: launch in <b data-until="${bound.departAt}">${fmtTime((bound.departAt - s.now) / 1000)}</b>` : s.now < bound.arriveAt ? `on its way: strikes in <b data-until="${bound.arriveAt}">${fmtTime((bound.arriveAt - s.now) / 1000)}</b>` : 'heading home'}.</p>`
-    : marchComposer(s, ui, { act: 'behemoth', target: lure.id, travel, label: 'Launch Behemoth Rally (5:00 muster)' });
+    : marchComposer(s, ui, { act: 'behemoth', target: lure.id, travel, label: 'Launch Kraken Rally (5:00 muster)' });
   const inner = `<div class="tr-hunt"><div class="tr-meter"><span class="grow"><b>${BEHEMOTH_NAME}</b><small>${live ? `Abyssal Hunt ends in <b data-until="${h.endAt}">${fmtTime((h.endAt - s.now) / 1000)}</b>` : 'Hunt over'} · ${h.strikes} strike${h.strikes === 1 ? '' : 's'} by you</small></span><b class="tr-pct">${pct}%</b></div>
     <div class="tr-bar hunt"><i style="width:${pct}%"></i></div>
-    <p class="meta">Each rally musters 5 minutes with the members, then strikes. Spoils per strike: 1 Veteran BioTag, 3 Rig Plating, 4 Abyssal Pearls. Fell it in time for a chest: 3 Veteran BioTags, 8 Rig Plating, 15 Abyssal Pearls.</p>${body}</div>`;
+    ${huntMiles(h)}<p class="meta">Each rally musters 5 minutes with the members, then strikes. Every milestone below pays the moment the 30 minutes end.</p>${body}</div>`;
   return onMap ? `<div class="card ts-card k-hunt">${inner}</div>` : inner;
 }
 export function territoryTab(s: GameState, ui: ComposerUi): string {

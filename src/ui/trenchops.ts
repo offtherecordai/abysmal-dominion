@@ -148,10 +148,12 @@ function freighterCard(s: GameState): string {
 }
 
 // ---------------- Abyssal Crucible ----------------
-/** The three opponents on screen: real commanders first, simulated challengers fill the rest. */
+/** Your place on the server's Crucible ladder: from the rating, on a ladder of about 2,000 simulated commanders (a live server sends the real one). */
+export const crucibleRank = (rating: number) => Math.max(1, Math.round(2000 / (1 + Math.exp((rating - 1150) / 180))));
+/** The four rivals on screen: real commanders first, simulated rivals fill the rest. */
 export function crucibleList(s: GameState, ou: OpsUi): Ar.CrucibleOpponent[] {
-  const real = (ou.real ?? []).slice(0, 3), bots = Ar.botOpponents(s);
-  return [...real, ...bots.slice(0, 3 - real.length)];
+  const real = (ou.real ?? []).slice(0, Ar.RIVALS), bots = Ar.botOpponents(s);
+  return [...real, ...bots.slice(0, Ar.RIVALS - real.length)];
 }
 function opponentRow(o: Ar.CrucibleOpponent, i: number, can: boolean): string {
   const lead = o.front[0] ?? o.units[0]?.id;
@@ -159,25 +161,25 @@ function opponentRow(o: Ar.CrucibleOpponent, i: number, can: boolean): string {
   const front = o.front.map((id) => (HERO_BY_ID[id] ? `<span class="ar-front" style="--rc:${RARITY_COLOR[HERO_BY_ID[id].rarity]}">${heroPortrait(id, 'ar-fimg')}${classIcon(HERO_BY_ID[id].specialty)}</span>` : '')).join('');
   return `<div class="ar-opp${o.real ? ' real' : ''}">${ava}
     <span class="grow"><b>${o.tag ? `<i class="ar-tag">[${esc(o.tag)}]</i> ` : ''}${esc(o.name)}</b><small>${fmtNum(o.rating)} rating · ${esc(Ar.TIERS[Ar.tierOf(o.rating)].name)} · power ${fmtNum(o.power)}${o.real ? '' : ' · sim'}</small><span class="ar-fronts">${front}</span></span>
-    <button class="btn glow sm" data-act="ocruciblefight" data-v="${i}" ${can ? '' : 'disabled'}>🏟 Challenge</button></div>`;
+    <button class="btn glow sm" data-act="ocruciblefight" data-v="${i}" ${can ? '' : 'disabled'}>FIGHT</button></div>`;
 }
 function crucibleBattleTab(s: GameState, ou: OpsUi): string {
   const o = ops(s).crucible, left = Ar.attemptsLeft(s), wait = Math.max(0, o.refreshAt - s.now);
   const passN = o.passes.day === dayIndex(s.now) ? o.passes.n : 0, passCost = Ar.PASS_CRYSTALS[passN];
   const list = crucibleList(s, ou);
   return `<section class="ex-card ar-squads">
-      <div class="row"><h3>Attack squad</h3><button class="btn sm ghost" data-act="osquad" data-v="attack">Edit</button></div>${squadStrip(s, Ar.attackSquad(s), 'osquad" data-v="attack')}
+      <div class="row"><h3>Attack squad</h3><span class="ar-btns"><button class="btn sm ghost xc-qd" data-act="ocruciblequick">QUICK DEPLOY</button><button class="btn sm ghost" data-act="osquad" data-v="attack">Edit</button></span></div>${squadStrip(s, Ar.attackSquad(s), 'osquad" data-v="attack')}
       <div class="row"><h3>Defense squad</h3><button class="btn sm ghost" data-act="osquad" data-v="defense">Edit</button></div>${squadStrip(s, Ar.defenseSquad(s), 'osquad" data-v="defense')}
       <p class="meta">Other commanders fight your defense squad while you are away. An empty attack squad uses your Strike Squad.</p></section>
     <section class="ex-card ar-list">
-      <div class="row"><h3>Opponents</h3><button class="btn sm" data-act="ocruciblerefresh" ${wait ? 'disabled' : ''}>${wait ? `Sonar ${Math.ceil(wait / 1000)}s` : '⟳ Refresh'}</button></div>
+      <div class="row"><h3>Rivals</h3><button class="btn sm" data-act="ocruciblerefresh" ${wait ? 'disabled' : ''}>${wait ? `${Math.ceil(wait / 1000)}s` : '⟳ REFRESH'}</button></div>
       ${list.map((x, i) => opponentRow(x, i, left > 0)).join('')}
-      <div class="row ar-left"><span>Challenges left today <b>${left}</b> <small class="meta">(${Ar.CRUCIBLE_DAILY} free · reset in ${untilUtcMidnight(s.now)})</small></span>
-        ${passCost !== undefined ? `<button class="btn sm ghost" data-act="ocruciblepass">+1 Sonar Pass · ${CRY}${passCost}</button>` : '<small class="meta">No more passes today</small>'}</div></section>`;
+      <div class="row ar-left"><span>Battles left today <b>${left}</b> <small class="meta">(${Ar.CRUCIBLE_DAILY} free · reset in ${untilUtcMidnight(s.now)})</small></span>
+        ${passCost !== undefined ? `<button class="btn sm ghost" data-act="ocruciblepass">+1 Battle · ${CRY}${passCost}</button>` : '<small class="meta">No more passes today</small>'}</div></section>`;
 }
 function crucibleShopTab(s: GameState): string {
   const o = ops(s).crucible, week = Math.floor((s.now + 3 * DAY) / (7 * DAY)), bought = o.shop.week === week ? o.shop.bought : {};
-  return `<section class="ex-card"><div class="row"><h3>Crucible Exchange</h3><span class="meta"><b>${fmtNum(o.tokens)}</b> Crucible Tokens</span></div>
+  return `<section class="ex-card"><div class="row"><h3>Crucible Shop</h3><span class="meta"><b>${fmtNum(o.tokens)}</b> Crucible Tokens</span></div>
     <p class="meta">Stock refills every Monday at 00:00 UTC.</p>
     ${Ar.CRUCIBLE_SHOP.map((it) => { const n = bought[it.id] ?? 0, out = n >= it.limit; return `<div class="ar-shop"><span class="grow"><b>${esc(it.name)}</b><small>${n}/${it.limit} this week</small></span><button class="btn sm" data-act="ocrucibleshop" data-v="${it.id}" ${out || o.tokens < it.cost ? 'disabled' : ''}>${out ? 'Sold out' : `${fmtNum(it.cost)} tokens`}</button></div>`; }).join('')}</section>`;
 }
@@ -193,7 +195,8 @@ export function crucibleScreen(s: GameState, ou: OpsUi): string {
   const body = ou.crucibleTab === 'shop' ? crucibleShopTab(s) : ou.crucibleTab === 'ranks' ? crucibleRanksTab(s) : crucibleBattleTab(s, ou);
   return `<section class="ex-screen to-screen">${head('Abyssal Crucible', `${esc(tier.name)} · ${fmtNum(s.crucible.rating)} rating · ${fmtNum(ops(s).crucible.tokens)} Crucible Tokens`)}
     <div class="ar-rank"><b>${esc(tier.name)}</b><span class="ar-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${nextT ? `${fmtNum(nextT.from - s.crucible.rating)} to ${esc(nextT.name)}` : 'The highest tier'}</small></div>
-    ${tabs('ocrucibletab', ou.crucibleTab, [['battle', 'Battle'], ['shop', 'Shop'], ['ranks', 'Ranks']])}
+    <div class="ar-live"><span class="ar-pos"><small>RANK</small><b>#${fmtNum(crucibleRank(s.crucible.rating))}</b></span><span class="ar-rew"><small>TODAY · ${untilUtcMidnight(s.now)}</small>${chips(tier.daily)}<i class="ar-tok">+${Ar.DAILY_TOKENS(t)} tokens</i></span><span class="ar-rew"><small>WEEK</small>${chips(tier.week)}</span></div>
+    ${tabs('ocrucibletab', ou.crucibleTab, [['battle', 'Battle'], ['shop', 'Crucible Shop'], ['ranks', 'Leaderboard']])}
     <div class="ex-body">${body}</div></section>`;
 }
 
