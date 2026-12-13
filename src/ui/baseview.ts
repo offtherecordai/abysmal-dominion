@@ -21,6 +21,7 @@ import { cmdBadge } from './engage';
 import { queueBox, tutClass } from './common';
 import type { UiState } from './types';
 import { bubblesFor } from './loopsui';
+import { prereqLine } from './getres';
 
 /** Buildings that open their own screen from the building sheet. */
 const BUILDING_SCREEN: Partial<Record<string, { act: string; v: string; label: string }>> = {
@@ -227,7 +228,7 @@ function buildingSheet(s: GameState, ui: UiState): string {
       const tree = b !== 'archive' ? '' : st.level ? `<button class="btn big glow bs-research" data-act="tab" data-v="research"><b>RESEARCH / SKILL TREE</b><small>Growth · Economy &amp; Dredging · Battle &amp; Fleet${s.queues.research ? ' · project running' : ''}</small></button>`
         : `<button class="btn big ghost bs-research" data-act="tab" data-v="research"><b>RESEARCH / SKILL TREE</b><small>Construct the Naval Academy to start projects · preview the tree</small></button>`;
       body = `${tree}${sta}<div class="up-card"><div class="up-cap">${st.level ? `UPGRADE · Lv ${st.level} → ${next}` : 'CONSTRUCT · Lv 1'}</div><div class="up-grid">${rows}</div>
-        ${busy ? `<div class="bs-busy">${queueBox(s, busy, st.level ? `Upgrading to Lv ${busy.amount}` : 'Under construction')}</div>` : canUp ? `<div class="bs-cost">${costHtml(s, E.buildingCost(b, next))}</div>` : ''}
+        ${busy ? `<div class="bs-busy">${queueBox(s, busy, st.level ? `Upgrading to Lv ${busy.amount}` : 'Under construction')}</div>` : canUp ? `<div class="bs-cost">${costHtml(s, E.buildingCost(b, next))}${!chk.ok && chk.short ? `<button class="btn sm ghost bs-getres" data-act="getres" data-v="${pl.id}">Get resources</button>` : ''}</div>${chk.ok ? '' : prereqLine(s, chk.reason)}` : ''}
         <div class="up-acts">${upBtn}${boost}<button class="btn big ghost up-inspect" data-act="interior"><b>INSPECT</b><small>Interior</small></button></div></div>
         ${scr && st.level && !sta ? `<div class="bs-acts"><button class="btn sapphire" data-act="${scr.act}" data-v="${scr.v}">${scr.label}</button></div>` : ''}
         ${canUp && !chk.ok && !busy ? `<div class="reason">${esc(chk.reason)}</div>` : ''}`;

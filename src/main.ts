@@ -1922,7 +1922,19 @@ async function handleClick(ev: MouseEvent) {
       state = next; save(store, state, SAVE_KEY); toast('Save restored'); location.reload(); return;
     }
     case 'tutskip': if ((await exec('tutskip')).ok) toast('Tutorial skipped: follow the Next Objective pill'); break;
-    case 'build': { const r = await exec('build', v); if (r.ok) playUi('build'); result(r); break; }
+    case 'build': {
+      const pre = A.buildCheck(state, v);
+      if (!pre.ok && pre.short) { ui.modal = { kind: 'getres', plot: v }; break; }
+      const r = await exec('build', v); if (r.ok) playUi('build'); result(r); break;
+    }
+    case 'getres': ui.modal = { kind: 'getres', plot: v }; break;
+    case 'resgo': {
+      ui.modal = null;
+      if (v === 'map') { ui.tab = 'map'; ui.place = 'map'; ui.sheet = false; break; }
+      if (v === 'exchange') { ui.tab = 'store'; ui.shopTab = 'exchange'; ui.sheet = false; forgetPaneScroll(); break; }
+      if (v.startsWith('plot:')) { ui.tab = 'base'; ui.place = 'base'; ui.interior = false; ui.selectedPlot = v.slice(5); ui.sheet = true; }
+      break;
+    }
     case 'buildnew': result(await exec('buildnew', v, el.dataset.b)); break;
     case 'preview': ui.modal = { kind: 'preview' }; break;
     // Settings live on the Commander screen; the pop-up remains for the steps that return to it (account deletion).

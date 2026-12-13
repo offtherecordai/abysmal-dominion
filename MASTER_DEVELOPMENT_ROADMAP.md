@@ -223,7 +223,7 @@ stages, construction/expansion animations, caustics pass.
 | Event dashboard & calendar, reminders | 🟡 | Events hub + calendar exist; per-event reminders via push categories exist; Kraken added |
 | Equipment presets, favourite heroes | ✅ | favourites (`herofav`, ★ in roster/detail, pinned first in roster and fleet composer); whole-kit gear swap between heroes (`gearswap`); saved fleet formations F1–F3. Tests in `tests/factions.test.ts` |
 | Chat translation, complete localisation | ❌ | i18n scaffold exists (`t()`); full string extraction + languages still to do |
-| Construction prerequisites / jump to missing resources | 🟡 | to audit |
+| Construction prerequisites / jump to missing resources | ✅ | building sheet shows a 🔒 prerequisite line with a jump to that building (`prereqLine`); Upgrade when short opens *Get resources* (`ui/getres.ts`): per missing resource, the amount, current output, a jump to its producer, Dredge and Exchange |
 
 ## Phase 14 — Audio 🟡
 | Requirement | Status | Notes |
