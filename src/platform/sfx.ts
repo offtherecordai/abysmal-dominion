@@ -193,7 +193,7 @@ let fxBus: GainNode | null = null;
 function bus(): AudioNode { const c = ctx!; if (!fxBus) { fxBus = c.createGain(); fxBus.gain.value = fxVol; fxBus.connect(c.destination); } return fxBus; }
 
 // ---------------- Construction and reward cues ----------------
-export type UiCue = 'build' | 'built' | 'reward' | 'tap' | 'levelup';
+export type UiCue = 'build' | 'built' | 'reward' | 'tap' | 'levelup' | 'launch';
 export function playUi(cue: UiCue) {
   if (!ready()) return;
   const c = ctx!, t = c.currentTime, out = bus();
@@ -204,7 +204,55 @@ export function playUi(cue: UiCue) {
   if (cue === 'reward') { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.35, i * 0.06, 0.07, 'sine')); }
   if (cue === 'levelup') { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.5, i * 0.08, 0.08)); }
   if (cue === 'tap') tone(1400, 0.05, 0, 0.03, 'sine');
+  if (cue === 'launch') engine(c, t, out);
 }
+
+/** A submarine pulling away: a low engine drone that opens up, with the propeller beat quickening, and a wash of bubbles. */
+function engine(c: AudioContext, t: number, out: AudioNode) {
+  const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(), am = c.createGain(), lfo = c.createOscillator(), depth = c.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(42, t); o.frequency.linearRampToValueAtTime(58, t + 1.4);
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(160, t); lp.frequency.exponentialRampToValueAtTime(700, t + 1.1); lp.frequency.exponentialRampToValueAtTime(240, t + 2.2);
+  lfo.frequency.setValueAtTime(6, t); lfo.frequency.linearRampToValueAtTime(15, t + 1.6); depth.gain.value = 0.45; am.gain.value = 0.55;
+  lfo.connect(depth).connect(am.gain);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.3);
+  o.connect(lp).connect(am).connect(g).connect(out); o.start(t); lfo.start(t); o.stop(t + 2.4); lfo.stop(t + 2.4);
+  const len = Math.floor(c.sampleRate * 1.6), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (i < len * 0.1 ? i / (len * 0.1) : Math.exp(-(i - len * 0.1) / (len * 0.35)));
+  const s = c.createBufferSource(), bp = c.createBiquadFilter(), ng = c.createGain(); s.buffer = b; bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 1.2; ng.gain.value = 0.12;
+  s.connect(bp).connect(ng).connect(out); s.start(t + 0.2);
+}
+
+/**
+ * Each building has its own short voice when you open it: the Magma Core thrums, vents hiss, smelters ring like an
+ * anvil, kelp farms bubble, bays answer with a hatch and a pneumatic sigh, research halls ping like sonar, living
+ * quarters chime, the Vault locks with a heavy bolt. Original, synthesised, on the effects bus.
+ */
+let lastBuildingAt = 0;
+export function playBuilding(id: string) {
+  if (!ready()) return;
+  const c = ctx!, t = c.currentTime, out = bus();
+  if (t - lastBuildingAt < 0.25) return; lastBuildingAt = t;
+  const tone = (f: number, d: number, at: number, lvl: number, type: OscillatorType = 'sine', glide = 0) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t + at); if (glide) o.frequency.exponentialRampToValueAtTime(f * glide, t + at + d); g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(lvl, t + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + at + d); o.connect(g).connect(out); o.start(t + at); o.stop(t + at + d + 0.02); };
+  const noise = (at: number, d: number, f: number, q: number, lvl: number, type: BiquadFilterType = 'bandpass') => { const len = Math.floor(c.sampleRate * d), b = c.createBuffer(1, len, c.sampleRate), x = b.getChannelData(0); for (let i = 0; i < len; i++) x[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.3)); const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = lvl; s.connect(fl).connect(g).connect(out); s.start(t + at); };
+  const bubbles = (n: number) => { for (let i = 0; i < n; i++) tone(500 + i * 170, 0.08, i * 0.07, 0.04, 'sine', 1.8); };
+  switch (VOICE[id] ?? 'chime') {
+    case 'core': tone(55, 0.9, 0, 0.2); tone(110, 0.7, 0.02, 0.08, 'triangle'); noise(0, 0.6, 140, 0.8, 0.25, 'lowpass'); break;
+    case 'vent': noise(0, 0.5, 3200, 0.7, 0.18, 'highpass'); bubbles(3); break;
+    case 'anvil': noise(0, 0.25, 2600, 9, 0.35); tone(1870, 0.5, 0, 0.05, 'triangle'); noise(0.16, 0.2, 1900, 9, 0.22); break;
+    case 'kelp': bubbles(5); tone(330, 0.5, 0, 0.03, 'sine', 1.2); break;
+    case 'bay': noise(0, 0.18, 300, 2, 0.45); noise(0.12, 0.45, 2400, 0.6, 0.12, 'highpass'); break;
+    case 'sonar': tone(1250, 0.6, 0, 0.07); tone(1250, 0.5, 0.32, 0.025); break;
+    case 'vault': noise(0, 0.22, 180, 3, 0.55); noise(0.2, 0.06, 3000, 6, 0.25); tone(90, 0.4, 0, 0.1, 'triangle'); break;
+    case 'boom': tone(48, 1, 0, 0.22, 'sine', 0.7); noise(0, 0.5, 220, 1.5, 0.35); break;
+    default: tone(523, 0.35, 0, 0.05, 'triangle'); tone(784, 0.4, 0.07, 0.04, 'triangle');
+  }
+}
+const VOICE: Record<string, 'core' | 'vent' | 'anvil' | 'kelp' | 'bay' | 'sonar' | 'vault' | 'boom' | 'chime'> = {
+  magmacore: 'core', exchanger: 'vent', ventrig: 'vent', quarry: 'anvil', smeltery: 'anvil', kelpfarm: 'kelp',
+  barracks: 'bay', subdock: 'bay', hullbay: 'bay', spearbay: 'bay', diverbay: 'bay', goliathbay: 'bay',
+  archive: 'sonar', temple: 'sonar', mirror: 'sonar', relicbeacon: 'sonar', vault: 'vault', bulkhead: 'boom',
+  dome: 'chime', quarters: 'chime', messhall: 'chime', sickbay: 'chime', hall: 'chime',
+};
 
 // ---------------- The ambience: an original underwater soundscape, synthesised ----------------
 /**

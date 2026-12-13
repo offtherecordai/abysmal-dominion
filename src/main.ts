@@ -148,7 +148,7 @@ import type { RallyView } from './core/covrally';
 import type { HelpView } from './core/covhelp';
 import { openMinigame, openReactorFix, openWrathSortie, type BoardRow, type MgGame } from './ui/minigames';
 import { reactorGridLevel } from './core/crew';
-import { playUi, setAmbience, setAmbienceScene, setAmbienceVolume, setEffectsVolume } from './platform/sfx';
+import { playBuilding, playUi, setAmbience, setAmbienceScene, setAmbienceVolume, setEffectsVolume } from './platform/sfx';
 import { setMusicVolume } from './platform/audio';
 import { setA11y, type TextSize } from './platform/a11y';
 
@@ -919,6 +919,7 @@ async function launch(target: { type: 'monster' | 'tile'; id: string }, shatter 
   const r = await exec('march', target.type, target.id, ...fleetArgs(), shatter);
   if (veilAsk(r, 'attacktile', target.id)) return;
   result(r, rally ? '📯 Rally mustering: members have 5 minutes to join' : 'Fleet launched');
+  if (r.ok) playUi('launch');
   if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; }
 }
 /**
@@ -1482,6 +1483,7 @@ async function handleClick(ev: MouseEvent) {
       if (cityDragged || paintedDragged()) break;
       // A built Naval Academy opens Trench Engineering directly; its upgrade sheet is one tap away (▲ Archive).
       const st = state.plots[v], b = st?.building ?? PLOT_BY_ID[v]?.fixed;
+      if (b && E.level(state, b) > 0) playBuilding(b);
       if (b === 'archive' && E.level(state, 'archive') > 0) { openEngineering(); break; }
       // The Submarine Drydock and Trench Medbay open their fleet overlays (▲ Upgrade in the overlay opens this sheet).
       if (b === 'barracks' && E.level(state, 'barracks') > 0) { openFleet('drydock'); break; }
@@ -1547,7 +1549,7 @@ async function handleClick(ev: MouseEvent) {
     case 'locatemonster': ui.mapPanel = null; ui.selectedTile = `monster:${v}`; withSea((M) => { ui.selectedTile = M.locateMonster(state, v) ?? `monster:${v}`; }); break;
     case 'recall': result(await exec('recall', v), '⟲ Fleet recalled'); break;
     case 'gather': { if (truceAsk('gather', v, attackTag('gather', v))) break; const node = nodeById(state, v), rivalHeld = node && occupantAt(state, node)?.side === 'rival';
-      const r = await exec('gather', v, ...fleetArgs()); result(r, rivalHeld ? '⚔ Contest launched: your squad fights for the pocket on arrival' : '⛏ Dredging squad sent'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
+      const r = await exec('gather', v, ...fleetArgs()); result(r, rivalHeld ? '⚔ Contest launched: your squad fights for the pocket on arrival' : '⛏ Dredging squad sent'); if (r.ok) playUi('launch'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
     case 'herogrid': ui.heroDetail = false; break;
     case 'gearunequip': result(await exec('gearunequip', v, el.dataset.slot), 'Moved to the Armory'); break;
     case 'gearequip': { const r = await exec('gearequip', v, el.dataset.item); result(r, 'Equipped'); if (r.ok) ui.modal = null; break; }

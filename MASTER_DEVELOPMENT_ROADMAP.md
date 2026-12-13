@@ -232,7 +232,7 @@ stages, construction/expansion animations, caustics pass.
 | Separate music, ambience and effects volumes | ✅ | three sliders in Settings (stored per device); ambience on/off toggle; effects routed through one bus |
 | Construction, reward, mini-game, sonar, combat cues | ✅ | build start metal knocks, upgrade-complete chime, existing claim/sonar/battle cues, mini-game cues |
 | Original ambient music | 🟡 | existing licensed-original `theme.mp3`; a second, dramatic combat/event track is still needed (composer brief below) |
-| Submarine engine effects, distinctive per-building sounds | ❌ | next: engine drone on march launch, per-building tap sounds |
+| Submarine engine effects, distinctive per-building sounds | ✅ | `playUi('launch')`: engine drone + propeller beat + bubble wash on every fleet/Dredging launch; `playBuilding(id)`: nine synthesised voices (Magma Core thrum, vent hiss, smelter anvil, kelp bubbles, bay hatch, sonar ping, Vault bolt, Bulkhead boom, quarters chime) when a building is opened. Runs without errors in the browser; the sound itself needs a listen on a real device |
 
 ## Phase 15 — Testing & launch 🟡
 85 automated test files 🟢. Real-device, load and server-restart testing 🧪 not available in this environment.
