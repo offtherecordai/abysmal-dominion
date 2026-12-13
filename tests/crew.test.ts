@@ -44,6 +44,7 @@ describe('The living Dominion: crew', () => {
     advance(s, T0 + 30 * HOUR);
     const c = s.crew!;
     expect(c.events.length).toBe(3); // capped at three; nothing expired or punished meanwhile
+    expect(c.events[0].kind).toBe('rescue'); // the opening rescue
     // Give the crew enough hands for any job.
     for (const r of ['engineer', 'scientist', 'diver', 'medic', 'subcrew'] as const) c.roles[r] += 3;
     s.plots.p_quarters = { building: 'quarters', level: 10 };
@@ -52,10 +53,11 @@ describe('The living Dominion: crew', () => {
       expect(cmd(s, 'crewsend', e.id).ok).toBe(true);
       expect(cmd(s, 'crewclaim', e.id).ok).toBe(false); // not back yet
     }
+    const sentIds = c.events.filter((e) => e.until).map((e) => e.id);
     advance(s, s.now + 20 * MIN);
     const pop = Cw.population(c);
-    for (const e of [...c.events]) { const r = cmd(s, 'crewclaim', e.id); expect(r.ok).toBe(true); if (e.kind === 'rescue') expect(Cw.population(c)).toBeGreaterThan(pop); }
-    expect(c.events.length).toBe(0);
+    for (const e of c.events.filter((x) => sentIds.includes(x.id))) { const r = cmd(s, 'crewclaim', e.id); expect(r.ok).toBe(true); if (e.kind === 'rescue') expect(Cw.population(c)).toBeGreaterThan(pop); }
+    expect(c.events.filter((e) => sentIds.includes(e.id))).toHaveLength(0);
     expect(c.busy.engineer + c.busy.diver + c.busy.medic).toBe(0);
     expect(Cw.morale(s, c).parts.some((p) => p.label === 'Settlement crisis handled')).toBe(true);
   });

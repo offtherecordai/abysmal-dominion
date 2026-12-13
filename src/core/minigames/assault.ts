@@ -249,7 +249,7 @@ export function runAssault(s: GameState, level: number, raw: unknown): AssaultRe
   const score = sim.score, win = sim.done === 'win';
   const firstClear = win && !a.firstClears.includes(level);
   if (firstClear) a.firstClears.push(level);
-  if (win) { a.cleared = Math.max(a.cleared, level); a.kills++; }
+  if (win) { a.cleared = Math.max(a.cleared, level); a.kills++; s.stats.beastsSlain = (s.stats.beastsSlain ?? 0) + 1; }
   const record = score > (a.bestByLevel[level] ?? 0);
   if (record) a.bestByLevel[level] = score;
   a.best = Math.max(a.best, score);

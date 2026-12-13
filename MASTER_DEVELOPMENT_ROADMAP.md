@@ -182,8 +182,13 @@ advanced reactors/subs, relic construction.
 stages, construction/expansion animations, caustics pass.
 
 ## Phase 11 — New-player experience 🟡
-4-step tutorial, 20-minute sale-free grace. Missing: cinematic 30-minute arc, manual sub control (needs Navigator),
-server-authoritative chapter gates (audit).
+| Requirement | Status | Notes |
+|---|---|---|
+| Opening arc (restore → rescue → recruit → pilot → slay → expand → Covenant) | ✅ | Chapters 1–2 rewritten around it: Magma Core Lv 2 (restore), rescue the castaways (the crew's first event is now a guaranteed Distress Beacon; starting crew has the two divers it needs), Chapter 1 chest recruits Orin, pilot a sub by hand (Abyssal Navigator), slay a sea beast (Leviathan Assault), Alloy Smeltery (expand), Covenant Help (co-operation). New stats `rescues`, `pilotRuns`, `beastsSlain` |
+| Server-authoritative chapter gates | ✅ | `core/chapters.ts` + dispatcher check: Sonar Salvage, Crucible, Deep-Core Dive and Leviathan Trial commands refuse below their chapter on the server. Test in `tests/trenchops.test.ts` |
+| Original cinematic narrative | 🟡 | chapter lore lines rewritten; a cinematic intro needs storyboard art (brief) |
+| Early combat difficulty review | 🟡 | to audit first Dive node and Depths 1-1…1-5 with the bot harness |
+| Avoid overwhelming menus | 🟡 | existing 20-minute sale-free grace; the Pilot's Deck sits inside Depths |
 
 ## Phase 12 — Monetisation 🟡
 | Item | Status |

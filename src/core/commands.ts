@@ -69,6 +69,7 @@ import * as Dc from './minigames/discovery';
 import * as Ru from './minigames/ruins';
 import * as Cw from './crew';
 import * as Wh from './wrath';
+import { CHAPTER_GATE } from './chapters';
 
 export interface Command { t: string; a?: unknown[] }
 export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number; /** Abyssal Roulette: the wedges the spin landed on. */ picks?: number[]; /** Harvest: resources gained. */ gained?: number; /** A mini-game run as the rules scored it. */ run?: object }
@@ -473,6 +474,9 @@ export function runCommand(s: GameState, cmd: Command): CommandResult {
     const spent = Dr.spendSnap(s);
     const lock = LOCKED_BY[cmd.t], why = lock ? C.covLockCheck(s, lock) : null;
     if (why) return no(why);
+    // Story gates hold on the server too: a Depths mode opens with its chapter, whatever the client shows.
+    const gate = CHAPTER_GATE[cmd.t];
+    if (gate && (s.quests?.chapter ?? 1) < gate) return no(`Opens in Chapter ${gate}`);
     const r = COMMANDS[cmd.t](s, args);
     advance(s, s.now);
     if (r.ok) Dr.noteSpend(s, spent);

@@ -14,7 +14,7 @@ import { DECREES, reignPct, yourTitle } from '../src/core/reign';
 import { pendingMail, claimMail } from '../src/platform/liveops';
 
 const T0 = Date.UTC(2026, 11, 6, 12);
-function game(): GameState { return newGame(T0); }
+function game(): GameState { const s = newGame(T0); s.quests.chapter = 4; return s; } // the Depths modes are open from Chapter 4
 function hero(s: GameState, id: string, level = 1, stars = 1) { s.heroes[id] = { id, stars, step: (stars - 1) * 5, level, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} }; }
 function strong(s: GameState) {
   for (const id of ['gideon', 'soren', 'mara', 'silas', 'caspian']) hero(s, id, 60, 5);
@@ -295,5 +295,12 @@ describe('Trench Ops save', () => {
     const back = deserialize(JSON.stringify(raw))!;
     expect(ops(back).crucible.defense).toHaveLength(5);
     expect(ops(back).sonar.depth).toBe(1);
+  });
+});
+
+describe('Chapter gates hold in the rules (server-side), not just on screen', () => {
+  it('a Chapter 1 commander cannot start the Crucible, a Dive, the Trial or Sonar Salvage', () => {
+    const s = newGame(T0);
+    for (const t of ['ocrucible', 'odive', 'otrial', 'osonar']) { const r = runCommand(s, { t, a: [] }); expect(r.ok).toBe(false); expect(r.reason).toMatch(/Opens in Chapter/); }
   });
 });

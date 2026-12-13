@@ -61,7 +61,8 @@ const tabs = (act: string, cur: string, list: [string, string][]) => `<nav class
 
 // ---------------- Hub ----------------
 /** The chapter each Depths mode opens in (the Sub-Level Push and the Freighter Escort, which a daily directive uses, are open from the start). */
-export const OPENS = { sonar: 2, crucible: 2, dive: 3, trial: 3, citadel: 4, programs: 4 };
+export { OPENS } from '../core/chapters';
+import { OPENS } from '../core/chapters';
 
 export function hubScreen(s: GameState, back: string): string {
   const e = X.exp(s), next = e.stage + 1, sal = X.salvage(s);

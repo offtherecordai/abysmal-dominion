@@ -313,7 +313,7 @@ export interface GameState {
   lastReport?: BattleReport & { title: string };
 }
 
-export const STAT_KEYS: StatKey[] = ['troopsTrained', 'monstersKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'cellsCaptured', 'crucibleWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon', 'scans', 'dredges', 'freighters', 'promotions', 'salvageClaims', 'depthsWins', 'intelDone', 'researchStarted', 'techDonations'];
+export const STAT_KEYS: StatKey[] = ['troopsTrained', 'monstersKilled', 'recruits', 'buildsCompleted', 'researchCompleted', 'rallies', 'cellsCaptured', 'crucibleWins', 'bountiesDone', 'staminaSpent', 'helpsRequested', 'gearUpgrades', 'raidsWon', 'scans', 'dredges', 'freighters', 'promotions', 'salvageClaims', 'depthsWins', 'intelDone', 'researchStarted', 'techDonations', 'rescues', 'pilotRuns', 'beastsSlain'];
 const zeroStats = () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) as Record<StatKey, number>;
 export const dayIndex = (ms: number) => Math.floor(ms / DAY);
 

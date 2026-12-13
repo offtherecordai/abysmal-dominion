@@ -110,7 +110,9 @@ export type StatKey = 'troopsTrained' | 'monstersKilled' | 'recruits' | 'buildsC
   /** Sonar Scans and SWEEPs, dredging squads sent, Sunken Freighters dispatched, Hero promotions (BioTags spent). */
   | 'scans' | 'dredges' | 'freighters' | 'promotions'
   /** Daily missions: AFK Salvage claims, Depths battles won, Sonar Intel missions done, research started, Covenant Tech donations. */
-  | 'salvageClaims' | 'depthsWins' | 'intelDone' | 'researchStarted' | 'techDonations';
+  | 'salvageClaims' | 'depthsWins' | 'intelDone' | 'researchStarted' | 'techDonations'
+  /** The opening arc: castaways rescued, hand-piloted dives (Abyssal Navigator), beasts slain (Leviathan Assault). */
+  | 'rescues' | 'pilotRuns' | 'beastsSlain';
 export type QuestGoal =
   | { kind: 'magmacore'; level: number } | { kind: 'building'; building: string; level: number } | { kind: 'stat'; stat: StatKey; count: number }
   | { kind: 'stage'; stage: number } | { kind: 'heroStars'; stars: number } | { kind: 'power'; power: number };
@@ -119,17 +121,19 @@ export interface ChapterDef { n: number; title: string; lore?: string; quests: Q
 
 const q = (id: string, text: string, goal: QuestGoal, reward: Grant[]): QuestDef => ({ id, text, goal, reward });
 export const CHAPTERS: ChapterDef[] = [
-  { n: 1, lore: 'The Magma Core wakes. Without its heat the dome will freeze before the next current.', title: 'Ignition', chest: [{ type: 'heroUnlock', heroId: 'orin' }, { type: 'crystals', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
+  { n: 1, lore: 'Deck lights fail one by one. The Magma Core is cold and the crew half-frozen: restore the heat, then bring the lost ones home.', title: 'Ignition', chest: [{ type: 'heroUnlock', heroId: 'orin' }, { type: 'crystals', amount: 200 }, { type: 'goldKeys', amount: 1 }], quests: [
     q('c1a', 'Magma Core Lv. 2', { kind: 'magmacore', level: 2 }, [{ type: 'acceleratorMinutes', amount: 15 }]),
+    q('c1r', 'Rescue the castaways (Crew · Distress beacon)', { kind: 'stat', stat: 'rescues', count: 1 }, [{ type: 'resources', bag: { rations: 2000 } }]),
     q('c1b', 'Thermal Exchanger Lv. 2', { kind: 'building', building: 'exchanger', level: 2 }, [{ type: 'resources', bag: { ventgas: 1500 } }]),
     q('c1c', 'Train Troops', { kind: 'stat', stat: 'troopsTrained', count: 20 }, [{ type: 'resources', bag: { rations: 1500 } }]),
     q('c1d', 'Sub-Level 1-2', { kind: 'stage', stage: 2 }, [{ type: 'silverKeys', amount: 1 }]),
     q('c1e', 'Sonar Relay Scan', { kind: 'stat', stat: 'recruits', count: 1 }, [{ type: 'crystals', amount: 50 }]),
   ] },
-  { n: 2, lore: 'Feral things stir in the trench, drawn by the glow. The dome must hold.', title: 'Holding the Line', chest: [{ type: 'crystals', amount: 300 }, { type: 'goldKeys', amount: 1 }, { type: 'acceleratorMinutes', amount: 120 }], quests: [
+  { n: 2, lore: 'The glow has woken the trench. Learn to pilot by hand, face what hunts in the dark, and find others who hold the deep.', title: 'Holding the Line', chest: [{ type: 'crystals', amount: 300 }, { type: 'goldKeys', amount: 1 }, { type: 'acceleratorMinutes', amount: 120 }], quests: [
     q('c2a', 'Magma Core Lv. 5', { kind: 'magmacore', level: 5 }, [{ type: 'acceleratorMinutes', amount: 60 }]),
     q('c2b', 'Alloy Smeltery', { kind: 'building', building: 'smeltery', level: 1 }, [{ type: 'resources', bag: { orichalcum: 400 } }]),
-    q('c2c', 'Hunt Sea Monsters', { kind: 'stat', stat: 'monstersKilled', count: 3 }, [{ type: 'stamina', amount: 30 }]),
+    q('c2p', 'Pilot a sub by hand (Abyssal Navigator)', { kind: 'stat', stat: 'pilotRuns', count: 1 }, [{ type: 'stamina', amount: 30 }]),
+    q('c2k', 'Slay a sea beast (Leviathan Assault)', { kind: 'stat', stat: 'beastsSlain', count: 1 }, [{ type: 'acceleratorMinutes', amount: 45 }]),
     q('c2d', 'Sub-Level 1-5', { kind: 'stage', stage: 5 }, [{ type: 'crystals', amount: 80 }]),
     q('c2e', 'Covenant Help', { kind: 'stat', stat: 'helpsRequested', count: 2 }, [{ type: 'acceleratorMinutes', amount: 30 }]),
   ] },

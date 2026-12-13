@@ -256,6 +256,7 @@ export function runNav(s: GameState, tier: number, inputs: unknown): NavResult |
   }
   const sim = replayNav(live.seed, tier, list);
   n.live = null;
+  s.stats.pilotRuns = (s.stats.pilotRuns ?? 0) + 1;
   const rewarded = live.rewarded;
   const score = sim.score, fin = sim.done === 'finish';
   const firstClear = fin && !n.firstClears.includes(tier);

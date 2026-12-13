@@ -35,8 +35,9 @@ const mcOf = (s: GameState) => Math.max(1, s.plots.p_magmacore?.level ?? 1);
 export function crew(s: GameState): CrewState {
   if (s.crew) return s.crew;
   const pop = Math.min(housing(s), 6 + mcOf(s));
-  const roles = { engineer: 1, scientist: 1, diver: 1, medic: 1, guard: 0, subcrew: 0, worker: Math.max(0, pop - 4) } as Record<CrewRole, number>;
-  s.crew = { roles, busy: { engineer: 0, scientist: 0, diver: 0, medic: 0, guard: 0, subcrew: 0, worker: 0 }, events: [], nextEventAt: s.now + 30 * MIN, lastTick: s.now, lastGrowth: s.now, fed: true, boostUntil: 0, rescued: 0, resolved: 0 };
+  const roles = { engineer: 1, scientist: 1, diver: 2, medic: 1, guard: 0, subcrew: 0, worker: Math.max(0, pop - 5) } as Record<CrewRole, number>;
+  // The first thing the new crew hears is a distress beacon: the opening rescue.
+  s.crew = { roles, busy: { engineer: 0, scientist: 0, diver: 0, medic: 0, guard: 0, subcrew: 0, worker: 0 }, events: [{ id: uid('ev'), kind: 'rescue', at: s.now, until: 0, done: false, seed: 3 }], nextEventAt: s.now + 3 * HOUR, lastTick: s.now, lastGrowth: s.now, fed: true, boostUntil: 0, rescued: 0, resolved: 0 };
   return s.crew;
 }
 export const upkeep = (s: GameState) => Math.ceil(population(crew(s)) * UPKEEP_PER_HEAD * Math.max(0.5, 1 - ((s.plots.p_messhall?.level ?? 0) * 0.01)));
@@ -113,7 +114,7 @@ export function claimCrew(s: GameState, id: string): (R & { grants?: Grant[]; ca
   const grants = EVENTS[e.kind].reward(mcOf(s));
   applyGrants(s, grants);
   let castaways = 0;
-  if (e.kind === 'rescue') { castaways = Math.max(0, Math.min(2 + (Math.abs(e.seed) % 3), housing(s) - population(c))); c.roles.worker += castaways; c.rescued += castaways; }
+  if (e.kind === 'rescue') { castaways = Math.max(0, Math.min(2 + (Math.abs(e.seed) % 3), housing(s) - population(c))); c.roles.worker += castaways; c.rescued += castaways; s.stats.rescues = (s.stats.rescues ?? 0) + 1; }
   c.events.splice(i, 1); c.resolved++; c.boostUntil = s.now + 6 * HOUR;
   log(s, `${EVENTS[e.kind].title} handled${castaways ? `: ${castaways} castaway${castaways === 1 ? '' : 's'} joined the crew` : ''}.`);
   return { ok: true, grants, castaways };
