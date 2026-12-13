@@ -90,7 +90,7 @@ export function resolveBeaconBurn(s: GameState, m: March) {
     s.covenant.honor = (s.covenant.honor ?? 0) + 40;
     s.stats.raidsWon = (s.stats.raidsWon ?? 0) + 1;
     log(s, `[${b.tag}]'s ${b.kind === 'bastion' ? 'Abyssal Bastion' : 'Sonar Pylon'} is burning! Their perimeter shrinks for 24 hours. +40 Honor, salvage to the Covenant Reserves.`);
-  } else log(s, `Your fleet could not break [${b.tag}]'s beacon defenders (⚔ ${theirs.toLocaleString('en-US')}). The survivors turn for home.`);
+  } else log(s, `Your fleet could not break [${b.tag}]'s beacon defenders (⚔ ${theirs.toLocaleString('en-US')}). The fleet turns for home.`);
   m.loot = [];
 }
 
