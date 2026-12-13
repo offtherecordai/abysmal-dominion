@@ -143,9 +143,16 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 | Abyssal Discovery | ✅ | `core/minigames/discovery.ts`: flashlight-camera photography in 4 zones (unlock by species count), 13 species using existing painted creatures, rarity + conditions (night 00–06 UTC, Pressure Storm; computed server-side), photo quality (centre/fill/stillness → stars), Observation Catalogue with silhouettes, +0.5% production per species (permanent, `catalogueBonus` in economy), milestone chests at 3/6/9/13. More species need new creature art (brief below) |
 | Sound | 🟡 | synthesised cues (`playMg` in platform/sfx.ts): pickups, hits, torpedoes, weak hits, warnings, slams, roars, win/lose, countdown |
 
-## Phase 5 — Competitive events ❌
-Hadal War, Wrath of the Kraken (Kraken Hunt exists 🔵), Black Current, War of the Forgotten Empires; calendar,
-registration, contribution tracking, history, matchmaking. Depends on Phase 1 rallies/territory.
+## Phase 5 — Competitive events 🟡
+| Event | Status | Notes |
+|---|---|---|
+| Wrath of the Kraken (co-op Covenant boss) | ✅ | `core/wrath.ts`, `server/src/wrath.ts`: weekend event; one shared Kraken per Covenant; 90-s sorties (Assault engine, server-replayed) as Striker or Warden; Wrath meter + enrage (strikers half) + wardens draining; phases follow shared hull and change attacks; contribution standings; tiered payout written into every contributor's save once; live notifications; history; calendar entry. Tests `tests/wrath.test.ts` (3 accounts) |
+| Covenant Showdown (existing) | ✅ | now real-Covenant matchmaking (Phase 1) |
+| The Hadal War (30–45 min, two Covenants) | ❌ | **architectural decision needed (AD-4):** real-time play needs a Nakama authoritative match handler (`nk.matchCreate`, `matchLoop` at ~5 Hz) with a separate battlefield (control points, power stations, supply tunnels). Plan: matchmaker pairs two Covenants that registered; server simulates fleets on a node graph; clients send move orders; 40-minute cap; results to both Covenants' saves. Stop for approval before building (new runtime component on Hetzner). |
+| The Black Current (resource race, dynamic currents) | ❌ | async design possible without real-time: a per-Trench current field that shifts hourly (seeded), Dredging on special nodes along the current, server leaderboards. Next candidate. |
+| War of the Forgotten Empires (cross-Trench championship) | ❌ | depends on Hadal War infrastructure + real territory |
+| Rotating original events | 🟡 | existing Live Ops events + mini-game leaderboards; themed rotation (discovery week, salvage week) still to schedule |
+| Calendar, countdowns, contribution tracking, reward previews, history | 🟡 | Events hub calendar includes Kraken weekends; Kraken has contribution + previews + history; registration step not needed for Kraken (all members) |
 
 ## Phase 6 — Heroes 🟡
 Existing progression 🟢. Missing: generations, factions (Brass Dominion, Drowned Order, Tideborn, Rift Legion),

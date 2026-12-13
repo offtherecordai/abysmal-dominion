@@ -16,6 +16,7 @@ import * as Rx from '../core/minigames/reactor';
 import * as Wk from '../core/minigames/wreck';
 import * as Dc from '../core/minigames/discovery';
 import * as Ru from '../core/minigames/ruins';
+import * as Wh from '../core/wrath';
 import { playMg, type MgCue } from '../platform/sfx';
 import { esc, sprite } from './html';
 import { rIcons } from './compact';
@@ -421,9 +422,18 @@ function runNav(seed: number, tier: number) {
 }
 
 // ---------------- Leviathan Assault ----------------
-function runAssault(seed: number, level: number) {
+/** Wrath of the Kraken: a 90-second sortie against the Covenant's shared Kraken, at its current phase. */
+export async function openWrathSortie(role: Wh.WrathRole, d: MgDeps) {
+  closeMinigame(); deps = d;
+  const r = await d.exec('wrathstart', role);
+  if (!r.ok || !r.run) { d.toast(r.reason ?? 'Could not take off', true); deps = null; return; }
+  root = document.createElement('div'); root.className = 'mg-root'; document.body.appendChild(root); document.documentElement.classList.add('mg-on'); root.addEventListener('click', onClick);
+  const { seed, phase } = r.run as { seed: number; phase: number };
+  runAssault(seed, 6, { phase, role });
+}
+function runAssault(seed: number, level: number, sortie?: { phase: number; role: Wh.WrathRole }) {
   const f = makeFrame('mg-g-as');
-  const sim = new As.AssaultSim(seed, level);
+  const sim = new As.AssaultSim(seed, level, sortie ? { phase: sortie.phase, ticks: Wh.SORTIE_TICKS, beast: 'kraken' } : undefined);
   const inp: As.AssaultInputs = { move: [], fire: [] };
   let target = sim.x, lastQ = -1, aim: [number, number] | null = null, tap: [number, number] | null = null, holding = false, prevX = sim.x, prevBx = sim.bx, prevBy = sim.by;
   let shake = 0, flash = 0, hitFlash = 0;
@@ -556,8 +566,10 @@ function runAssault(seed: number, level: number) {
   const hudAs = () => {
     const key = `${sim.hp}|${sim.hull}|${sim.phase}|${Math.floor(sim.tick / 30)}`;
     if (key === hudKey) return; hudKey = key;
-    const left = Math.max(0, As.AS_MAX_TICKS - sim.tick) / 30;
-    f.hud.innerHTML = `<div class="mg-boss"><div class="mg-bn"><b>${esc(sim.beast.name)}</b><small>PHASE ${sim.phase}/3 · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}</small></div>
+    const left = Math.max(0, (sortie ? Wh.SORTIE_TICKS : As.AS_MAX_TICKS) - sim.tick) / 30;
+    f.hud.innerHTML = sortie ? `<div class="mg-boss"><div class="mg-bn"><b>WRATH OF THE KRAKEN · ${sortie.role === 'striker' ? '⚔ STRIKER' : '🛡 WARDEN'}</b><small>PHASE ${sim.phase}/3 · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}</small></div>
+      <div class="mg-sortie">Damage <b>${fmtNum(sim.dealt)}</b>${sortie.role === 'warden' ? ` · keep your hull: each plate drains ${Wh.WARDEN_DRAIN} Wrath` : ''}</div></div>`
+      : `<div class="mg-boss"><div class="mg-bn"><b>${esc(sim.beast.name)}</b><small>PHASE ${sim.phase}/3 · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}</small></div>
       <div class="mg-bhp"><i style="width:${(sim.hp / sim.hpMax) * 100}%"></i><u style="left:33.3%"></u><u style="left:66.6%"></u></div></div>
       <div class="mg-hull as">${Array.from({ length: As.HULL }, (_, i) => `<i class="${i < sim.hull ? 'on' : ''}"></i>`).join('')}</div>
       <div class="mg-score as"><b>${fmtNum(sim.score)}</b><small>ENCOUNTER ${level}</small></div>`;
@@ -565,6 +577,14 @@ function runAssault(seed: number, level: number) {
   const end = async () => {
     window.removeEventListener('keydown', keys);
     if (!deps || !root) return;
+    if (sortie) {
+      const wr = await deps.exec('wrathrun', inp);
+      const out = wr.run as { dmg: number; hull: number; role: Wh.WrathRole; grants: Grant[] } | undefined;
+      results('assault', wr.ok && out ? `<h2 class="won">SORTIE COMPLETE</h2><div class="mg-big">${fmtNum(out.dmg)}</div>
+        <div class="mg-rows"><span>Role<b>${out.role === 'striker' ? '⚔ Striker' : '🛡 Warden'}</b></span><span>Damage on the Kraken<b>${fmtNum(out.role === 'warden' ? Math.round(out.dmg / 2) : out.dmg)}${out.role === 'striker' ? ' (half if it is enraged)' : ''}</b></span><span>${out.role === 'warden' ? 'Wrath drained' : 'Wrath stirred'}<b>${out.role === 'warden' ? `up to ${out.hull * Wh.WARDEN_DRAIN}` : `+${Wh.STRIKE_WRATH}`}</b></span><span>Hull kept<b>${out.hull}/${As.HULL}</b></span></div>
+        <p class="meta">Your sortie goes on your Covenant's Kraken now.</p><div class="mg-grants">${rIcons(out.grants, 6)}</div>` : `<h2>SORTIE NOT FILED</h2><p>${esc(wr.reason ?? 'The server could not confirm this sortie.')}</p>`, true);
+      return;
+    }
     const r = await deps.exec('assaultrun', level, inp);
     const run = r.run as As.AssaultResult | undefined;
     if (!r.ok || !run) { results('assault', `<h2>RUN NOT FILED</h2><p>${esc(r.reason ?? 'The server could not confirm this run.')}</p>`); return; }

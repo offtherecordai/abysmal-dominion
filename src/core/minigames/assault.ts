@@ -65,8 +65,13 @@ export class AssaultSim {
   done: 'win' | 'lose' | 'time' | null = null;
   events: AsEvent[] = [];
   private rng: { s: number }; private nextAttack = 45; private ids = 0;
-  constructor(seed: number, level: number) {
-    this.level = level; this.beast = beastOf(level); this.hpMax = this.hp = maxHp(level);
+  /** A sortie (Wrath of the Kraken): a fixed phase and beast, a time limit, and a hull the run cannot exhaust. */
+  readonly sortie: { phase: number; ticks: number } | null;
+  constructor(seed: number, level: number, sortie?: { phase: number; ticks: number; beast?: BeastId }) {
+    this.level = level; this.beast = sortie?.beast ? BEASTS.find((b) => b.id === sortie.beast)! : beastOf(level);
+    this.sortie = sortie ? { phase: sortie.phase, ticks: sortie.ticks } : null;
+    this.hpMax = this.hp = sortie ? 1e9 : maxHp(level);
+    if (sortie) this.phase = Math.max(1, Math.min(3, sortie.phase));
     this.rng = { s: seed | 0 };
   }
   /** One step: where the pilot steers (0..AS_W) and an optional shot at a point. */
@@ -109,7 +114,7 @@ export class AssaultSim {
     });
     if (this.done) return this.events;
     // Phase changes at 66% and 33%: a roar (no attacks for a moment), then a harder set.
-    const want = this.hp <= this.hpMax / 3 ? 3 : this.hp <= (this.hpMax * 2) / 3 ? 2 : 1;
+    const want = this.sortie ? this.phase : this.hp <= this.hpMax / 3 ? 3 : this.hp <= (this.hpMax * 2) / 3 ? 2 : 1;
     if (want > this.phase) { this.phase = want; this.roarUntil = t + 30; this.attacks = []; this.ink = []; this.nextAttack = t + 45; this.ev('phase', this.bx, this.by); }
     // New attacks.
     if (t >= this.nextAttack && t >= this.roarUntil) this.startAttack();
@@ -138,7 +143,7 @@ export class AssaultSim {
       if (ddx * ddx + ddy * ddy < (SUB_R + 1.4) * (SUB_R + 1.4)) { this.hurt(); return false; }
       return true;
     });
-    if (!this.done && t >= AS_MAX_TICKS) { this.done = 'time'; this.ev('lose', this.x, SUB_Y); }
+    if (!this.done && t >= (this.sortie?.ticks ?? AS_MAX_TICKS)) { this.done = 'time'; this.ev(this.sortie ? 'win' : 'lose', this.x, SUB_Y); }
     return this.events;
   }
   /** Gills always; eyes while they glow; the heart for a moment after a slam. */
@@ -188,8 +193,8 @@ export function assaultScore(r: { dealt: number; done: AssaultSim['done']; tick:
 
 /** Inputs: steering changes [tick, x×4] and shots [tick, aimX×4, aimY×4]. */
 export interface AssaultInputs { move: [number, number][]; fire: [number, number, number][] }
-export function replayAssault(seed: number, level: number, inp: AssaultInputs): AssaultSim {
-  const sim = new AssaultSim(seed, level);
+export function replayAssault(seed: number, level: number, inp: AssaultInputs, sortie?: { phase: number; ticks: number; beast?: BeastId }): AssaultSim {
+  const sim = new AssaultSim(seed, level, sortie);
   let i = 0, j = 0, target = sim.x;
   while (!sim.done) {
     const t = sim.tick + 1;

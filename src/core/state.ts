@@ -298,6 +298,8 @@ export interface GameState {
   resupply?: ResupplyCrate | null;
   /** The Dome's engagement loops: Harvest Caches, Abyssal Roulette, the Auto-Dredge Pass, Covenant Pack Gifts (core/loopstate.ts). */
   loops?: LoopsState;
+  /** Wrath of the Kraken: sorties, the outbox to the Covenant's board, and the board as last mirrored (core/wrath.ts). */
+  wrath?: import('./wrath').WrathSave;
   /** The Dominion's crew: roles, morale, settlement events (core/crew.ts). Created at Magma Core 2. */
   crew?: import('./crewstate').CrewState;
   /** Mini-game progress, records and daily runs (core/minigames/*). */

@@ -146,7 +146,7 @@ import { barTarget, flyBurst, plus } from './ui/flyfx';
 import { helpBoard, realHelp, setCovReports, setHelpBoard, setRallyBoard, type CovReportView } from './net/helpboard';
 import type { RallyView } from './core/covrally';
 import type { HelpView } from './core/covhelp';
-import { openMinigame, openReactorFix, type BoardRow, type MgGame } from './ui/minigames';
+import { openMinigame, openReactorFix, openWrathSortie, type BoardRow, type MgGame } from './ui/minigames';
 import { reactorGridLevel } from './core/crew';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
@@ -1610,6 +1610,7 @@ async function handleClick(ev: MouseEvent) {
     case 'crewsend': result(await exec('crewsend', v), 'Crew dispatched'); break;
     case 'crewclaim': { const r = await exec('crewclaim', v); const run = r.run as { castaways?: number } | undefined; result(r, run?.castaways ? `Handled · ${run.castaways} castaways joined the crew` : 'Crisis handled'); break; }
     case 'crewreactor': { const e = state.crew?.events.find((x) => x.id === v); if (e) openReactorFix(e.id, e.seed, reactorGridLevel(e), { state: () => state, exec, toast: (m, bad) => toast(m, bad), onClose: () => render() }); break; }
+    case 'wrathfly': void openWrathSortie(v as 'striker' | 'warden', { state: () => state, exec, toast: (m, bad) => toast(m, bad), onClose: () => render() }); break;
     case 'mgopen': openMinigame(v as MgGame, { state: () => state, exec, toast: (m, bad) => toast(m, bad), onClose: () => render(), ...(gameServer ? { board: (id: string) => net<{ rows: BoardRow[]; you: BoardRow | null }>('ad_leaderboard', { board: id }) } : {}) }); break;
     case 'xmode': {
       // The Pressure Rig lives under the Commander (POWER badge) now.
@@ -2631,6 +2632,7 @@ if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.
   if (h.code === LIVE.RALLY) { toast(`📯 ${String(h.content.text ?? 'A Covenant rally is mustering')}`); void loadChat(); void loadRallies(); if (h.content.kind === 'rallydone') sync.poke(); return; }
   // Covenant Help: a member asked (refresh the board), or someone helped you (your timer moved: sync).
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'help') { void loadHelp(); return; }
+  if (h.code === LIVE.COV_EVENT && (h.content.kind === 'wrath' || h.content.kind === 'wrathpaid')) { toast(String(h.content.text ?? '🐙 Wrath of the Kraken')); sync.poke(); return; }
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'notice') { toast(String(h.content.text ?? '📌 New Covenant announcement')); void loadCovenants(); return; }
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'doctrine') { toast(`📜 ${String(h.content.text ?? 'A Covenant Doctrine was upgraded')}`); sync.poke(); return; }
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'helped') { toast(`🤝 ${String(h.content.text ?? 'A Covenant member helped you')}`); sync.poke(); return; }

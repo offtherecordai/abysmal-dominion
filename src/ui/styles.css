@@ -6564,3 +6564,21 @@ html.mg-on, html.mg-on body { overflow: hidden; overscroll-behavior: none; }
 .cw-timer { font-size: 11px; color: #fcd9a8; white-space: nowrap; }
 .cw-btns .btn { padding: 5px 10px; font-size: 12px; min-height: 0; line-height: 1.2; }
 .cw-train small { display: block; font-size: 9px; font-weight: 600; opacity: .85; letter-spacing: 0; text-transform: none; }
+/* Wrath of the Kraken */
+.wk-boss { position: relative; margin: 8px 0 10px; padding: 10px; border-radius: 14px; border: 1px solid #5b2a7a; background: radial-gradient(120% 90% at 50% 0%, #2a0f3d, #0a0614); text-align: center; }
+.wk-boss img { width: 70%; max-width: 240px; filter: drop-shadow(0 0 18px #a855f7aa); }
+.wk-hp { position: relative; height: 16px; margin-top: 6px; border-radius: 8px; background: #2a0b12; border: 1px solid #7f1d1d; overflow: hidden; }
+.wk-hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ef4444, #f97316); box-shadow: 0 0 10px #ef4444; }
+.wk-hp u, .wk-wrath u { position: absolute; top: 0; bottom: 0; width: 2px; background: #fde68a99; }
+.wk-hp small { position: absolute; inset: 0; font: 800 10px/16px system-ui; color: #fff; text-shadow: 0 1px 2px #000; }
+.wk-wrath { position: relative; margin-top: 8px; text-align: left; } .wk-wrath small { display: block; font: 800 9px system-ui; letter-spacing: .08em; color: #d8b4fe; margin-bottom: 2px; }
+.wk-wrath i { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #7c3aed, #ef4444); max-width: 100%; }
+.wk-wrath.rage small { color: #fca5a5; } .wk-wrath.rage i { box-shadow: 0 0 12px #ef4444; animation: wk-rage .6s ease-in-out infinite alternate; }
+@keyframes wk-rage { to { filter: brightness(1.4); } }
+.wk-roles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; } .wk-roles div { padding: 8px; border-radius: 10px; background: #0b1c2c; border: 1px solid #1f4d74; } .wk-roles small { display: block; font-size: 10px; color: #a7d3ef; }
+.wk-board { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.wk-row { display: grid; grid-template-columns: 24px 1fr auto; gap: 6px; padding: 5px 8px; border-radius: 8px; background: #051a2e; font-size: 12px; } .wk-row.you { border: 1px solid #67e8f9; } .wk-row em { font-style: normal; font-weight: 800; }
+.wk-tiers { display: flex; flex-direction: column; gap: 4px; } .wk-tier { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; } .wk-tier b { min-width: 110px; color: #fde68a; }
+.wk-hist { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; font-size: 11px; color: #a7d3ef; } .wk-hist b { font-size: 10px; letter-spacing: .1em; color: #7fb6d9; } .wk-hist .won { color: #fde68a; }
+.wk-fly { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+.mg-sortie { margin-top: 3px; font-size: 11px; color: #fecaca; text-shadow: 0 1px 2px #000; } .mg-sortie b { color: #fff; }

@@ -68,6 +68,7 @@ import * as Wk from './minigames/wreck';
 import * as Dc from './minigames/discovery';
 import * as Ru from './minigames/ruins';
 import * as Cw from './crew';
+import * as Wh from './wrath';
 
 export interface Command { t: string; a?: unknown[] }
 export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number; /** Abyssal Roulette: the wedges the spin landed on. */ picks?: number[]; /** Harvest: resources gained. */ gained?: number; /** A mini-game run as the rules scored it. */ run?: object }
@@ -277,6 +278,8 @@ export const COMMANDS: Record<string, Handler> = {
   crewsend: (s, a) => res(Cw.sendCrew(s, str(a, 0))),
   crewclaim: (s, a) => { const r = Cw.claimCrew(s, str(a, 0)); return r.ok ? { ok: true, run: r } : no(r.reason); },
   crewreactor: (s, a) => { const r = Cw.fixReactor(s, str(a, 0), a[1]); return r.ok ? { ok: true, run: r } : no(r.reason); },
+  wrathstart: (s, a) => { const r = Wh.startSortie(s, oneOf(a, 0, ['striker', 'warden'] as const)); return r.ok ? { ok: true, run: r } : no(r.reason); },
+  wrathrun: (s, a) => { const r = Wh.runSortie(s, a[0]); return r.ok ? { ok: true, run: r } : no(r.reason); },
   navstart: (s, a) => { const r = Nv.startNav(s, int(a, 0, 1, Nv.NAV_TIERS)); return r.ok ? { ok: true, run: r } : no(r.reason); },
   assaultstart: (s, a) => { const r = As.startAssault(s, int(a, 0, 1, As.AS_LEVELS)); return r.ok ? { ok: true, run: r } : no(r.reason); },
   reactorstart: (s, a) => { const r = Rx.startReactor(s, int(a, 0, 1, Rx.RX_LEVELS)); return r.ok ? { ok: true, run: r } : no(r.reason); },

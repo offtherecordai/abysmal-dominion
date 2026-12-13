@@ -211,24 +211,25 @@ function restCard(s: GameState): string {
  * the daily Leviathan Trial, core/liveops.ts), then the calendar's event of the day (Brass Tide, Kill Event, Storm,
  * Conquest, Battle) when one is on or coming up. Never a lone countdown.
  */
-type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind | 'cal' | 'cvc' | 'svs' | 'roulette';
+type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind | 'cal' | 'cvc' | 'svs' | 'roulette' | 'wrath';
 const LIVE_ART: Record<L.LiveId | 'trial', { icon: string; bg: string }> = {
   mobilize: { icon: 'act_build', bg: 'ev/mobilization' }, hunt: { icon: 'act_hunt', bg: 'ev/trench_kill' }, dredge: { icon: 'act_dredge', bg: 'ev/throne_clash' }, trial: { icon: 'act_behemoth', bg: 'ev/storm' },
 };
 export function eventsView(s: GameState, ui: UiState): string {
   const shown = eventSlots(s.now);
   const liveTabs: HubTab[] = [...L.LIVE_EVENTS.map((e) => `live:${e.id}` as HubTab), 'live:trial'];
-  const keys: HubTab[] = ['cal', 'roulette', 'cvc', 'svs', ...liveTabs, ...shown.map((x) => x.slot.kind)];
+  const keys: HubTab[] = ['cal', 'roulette', 'cvc', 'svs', 'wrath', ...liveTabs, ...shown.map((x) => x.slot.kind)];
   const pick: HubTab = ui.eventTab && keys.includes(ui.eventTab as HubTab) ? ui.eventTab as HubTab : liveTabs[0];
   const trialDots = Tr.trial(s).attempts < Tr.TRIAL_ATTEMPTS ? 1 : 0;
   const liveBtn = (k: HubTab, name: string, art: { icon: string }, n: number) => `<button class="${pick === k ? 'on' : ''}" data-act="evtab" data-v="${k}"><span class="es-i">${img(art.icon)}</span><small>${esc(name)}</small><i class="es-live" aria-label="Live"></i>${dot(n)}</button>`;
-  const strip = `<nav class="ev-strip ev-hub"><button class="es-cal${pick === 'cal' ? ' on' : ''}" data-act="evtab" data-v="cal"><span class="es-i">${CAL_BTN}</span><small>Calendar</small></button><button class="es-rw${pick === 'roulette' ? ' on' : ''}" data-act="evtab" data-v="roulette"><span class="es-i">${WHEEL_SVG}</span><small>Roulette</small><i class="es-live" aria-label="Live"></i>${dot(Lp.rouletteDot(s))}</button>${warBtn('cvc', 'Showdown', CVC_ICON, Wr.cvcLive(s.now), Wr.cvcReady(s), pick)}${warBtn('svs', 'Trench War', SVS_ICON, Wr.svsNow(s.now).phase === 'prep' || Wr.svsNow(s.now).phase === 'battle', Wr.svsReady(s), pick)}${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
+  const strip = `<nav class="ev-strip ev-hub"><button class="es-cal${pick === 'cal' ? ' on' : ''}" data-act="evtab" data-v="cal"><span class="es-i">${CAL_BTN}</span><small>Calendar</small></button><button class="es-rw${pick === 'roulette' ? ' on' : ''}" data-act="evtab" data-v="roulette"><span class="es-i">${WHEEL_SVG}</span><small>Roulette</small><i class="es-live" aria-label="Live"></i>${dot(Lp.rouletteDot(s))}</button>${warBtn('cvc', 'Showdown', CVC_ICON, Wr.cvcLive(s.now), Wr.cvcReady(s), pick)}${warBtn('svs', 'Trench War', SVS_ICON, Wr.svsNow(s.now).phase === 'prep' || Wr.svsNow(s.now).phase === 'battle', Wr.svsReady(s), pick)}${warBtn('wrath', 'Kraken', WRATH_ICON, Wh.wrathWindow(s.now).live, Wh.wrathWindow(s.now).live && s.pact?.id ? Wh.sortiesLeft(s) : 0, pick)}${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
     ${shown.map(({ slot, active }) => `<button class="${pick === slot.kind ? 'on' : ''}" data-act="evtab" data-v="${slot.kind}"><span class="es-i">${calIcon(slot.kind)}</span><small>${CAL_SHORT[slot.kind]}</small>${active ? '<i class="es-live" aria-label="Live"></i>' : ''}</button>`).join('')}</nav>`;
   let body = '', footer = '';
   if (pick === 'cal') body = calendarTab(s);
   else if (pick === 'roulette') { const r = rouletteView(s); body = r.body; footer = r.footer; }
   else if (pick === 'cvc') { const r = cvcView(s); body = r.body; footer = r.footer; }
   else if (pick === 'svs') { const r = svsView(s); body = r.body; footer = r.footer; }
+  else if (pick === 'wrath') { const r = wrathView(s); body = r.body; footer = r.footer; }
   else if (pick.startsWith('live:')) {
     const id = pick.slice(5);
     if (id === 'trial') body = trialEvent(s);
@@ -265,6 +266,7 @@ function calItems(s: GameState, from: number, to: number): CalItem[] {
     const c = Wr.cvcWindow(weekStart(w));
     if (c.startAt < to && c.startAt >= from - 7 * DAY) out.push({ at: c.startAt, end: c.battleAt, icon: CVC_ICON, name: 'Showdown · Prep', act: 'evtab', v: 'cvc', reward: Wr.CVC_MILES.at(-1)!.reward });
     if (c.battleAt < to && c.battleAt >= from - DAY) out.push({ at: c.battleAt, end: c.endAt, icon: CVC_ICON, name: 'Showdown · Battle', act: 'evtab', v: 'cvc', reward: Wr.CVC_WIN });
+    { const k = Wh.wrathWindow(c.startAt); if (k.startAt < to && k.endAt > from) out.push({ at: k.startAt, end: k.endAt, icon: WRATH_ICON, name: 'Wrath of the Kraken', act: 'evtab', v: 'wrath', reward: Wh.REWARD_TIERS[2].grants }); }
     if (Wr.isSvsWeek(w)) { const v = Wr.svsWindow(w); out.push({ at: v.startAt, end: v.prepEnd, icon: SVS_ICON, name: 'Trench War · Prep', act: 'evtab', v: 'svs', reward: Wr.SVS_SERVER_REWARD[2] }, { at: v.battleAt, end: v.endAt, icon: SVS_ICON, name: 'Trench War · Battle', act: 'evtab', v: 'svs', reward: Wr.SVS_WIN }); }
   }
   const tier = Ar.TIERS[Ar.tierOf(s.crucible.rating)];
@@ -324,6 +326,25 @@ function cvcView(s: GameState): { body: string; footer: string } {
     <div class="crows">${rows}</div>${last}${flags}`;
   const go = battle ? '<button class="btn glow" data-act="evgo" data-v="trench">TO THE TRENCH →</button>' : '<button class="btn glow" data-act="evgo" data-v="mobilize">GO →</button>';
   return { body, footer: ready ? `<button class="btn glow claim-all" data-act="cvcclaimall">CLAIM ALL · ${ready}</button>` : go };
+}
+const WRATH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-4 0-7 3-7 7 0 2 1 3 2 4l-2 6 3-2 1 3 2-3 1 3 1-3 2 3 1-3 3 2-2-6c1-1 2-2 2-4 0-4-3-7-7-7zM9.5 10a1 1 0 1 0 .01 0M14.5 10a1 1 0 1 0 .01 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+/** Wrath of the Kraken: the Covenant's shared boss (core/wrath.ts, server/src/wrath.ts). */
+function wrathView(s: GameState): { body: string; footer: string } {
+  const w = Wh.wrathWindow(s.now), v = Wh.wrathSave(s).view, cur = v && v.week === w.week ? v : null;
+  const head = evHead({ title: 'Wrath of the Kraken', live: w.live, tag: !w.live ? 'WEEKEND' : cur?.defeated ? 'FELLED' : `PHASE ${cur?.phase ?? 1}/3`, until: w.live ? w.endAt : w.startAt, now: s.now, label: w.live ? 'Ends in' : 'Rises in', info: 'wrath', icon: WRATH_ICON, bg: 'ev/storm' });
+  const tiers = Wh.REWARD_TIERS.map((t) => `<div class="wk-tier"><b>${esc(t.label)}</b>${rIcons(t.grants)}</div>`).join('');
+  const hist = (cur?.history ?? v?.history ?? []).map((h) => `<span class="${h.won ? 'won' : ''}">${h.won ? '🏆' : '·'} ${h.members} pilots · top ${esc(h.top)}</span>`).join('');
+  if (!s.pact?.id) return { body: `${head}<p class="meta wr-join">The Kraken is fought by a whole Covenant together. Join one to fly sorties against it.</p><div class="wk-tiers">${tiers}</div>`, footer: '<button class="btn glow" data-act="tab" data-v="covenant">FIND A COVENANT</button>' };
+  const hpPct = cur ? (cur.hp / cur.hpMax) * 100 : 100, left = Wh.sortiesLeft(s);
+  const board = cur?.top.length ? cur.top.map((t, i) => `<div class="wk-row${i === cur.rank - 1 ? ' you' : ''}"><b>${i + 1}</b><span>${esc(t.name)}</span><em>${fmtNum(t.share)}</em></div>`).join('') + (cur.rank > 5 ? `<div class="wk-row you"><b>${cur.rank}</b><span>You</span><em>${fmtNum(cur.mine)}</em></div>` : '') : '<p class="meta">No sorties yet this weekend.</p>';
+  const body = `${head}<div class="wk-boss"><img src="${sprite('map/kraken')}" alt="" draggable="false">
+      <div class="wk-hp"><i style="width:${hpPct.toFixed(1)}%"></i><u style="left:33.3%"></u><u style="left:66.6%"></u><small>${cur ? `${fmtNum(cur.hp)} / ${fmtNum(cur.hpMax)}` : 'A fresh Kraken'}${cur?.defeated ? ' · FELLED' : ''}</small></div>
+      <div class="wk-wrath${cur?.enraged ? ' rage' : ''}"><small>WRATH ${cur?.wrath ?? 0}/${Wh.WRATH_MAX}${cur?.enraged ? ' · ENRAGED: strikers deal half' : ''}</small><i style="width:${cur?.wrath ?? 0}%"></i><u style="left:${Wh.WRATH_CALM}%"></u></div></div>
+    <div class="wk-roles"><div><b>⚔ Striker</b><small>Your damage goes on the Kraken. Each striker sortie raises its Wrath by ${Wh.STRIKE_WRATH}.</small></div><div><b>🛡 Warden</b><small>Every hull plate you keep drains ${Wh.WARDEN_DRAIN} Wrath. Your damage counts half.</small></div></div>
+    <div class="wr-sect"><b>CONTRIBUTION</b><small>Damage + Wrath drained (×400). Paid by rank when it falls.</small></div><div class="wk-board">${board}</div>
+    <div class="wk-tiers">${tiers}</div>${hist ? `<div class="wk-hist"><b>PAST WEEKENDS</b>${hist}</div>` : ''}`;
+  const can = w.live && !cur?.defeated && left > 0;
+  return { body, footer: can ? `<div class="wk-fly"><button class="btn glow" data-act="wrathfly" data-v="striker">⚔ STRIKER · ${left}</button><button class="btn" data-act="wrathfly" data-v="warden">🛡 WARDEN</button></div>` : `<button class="btn ghost" disabled>${!w.live ? 'The Kraken rises on Friday' : cur?.defeated ? 'Felled this weekend' : 'No sorties left today'}</button>` };
 }
 function svsView(s: GameState): { body: string; footer: string } {
   const n = Wr.svsNow(s.now), w = n.w, sc = Wr.svsScores(s), v = Wr.wars(s).svs, my = Wr.trenchOf(s), rv = Wr.rivalTrench(s);
@@ -436,6 +457,7 @@ export function infoModal(s: GameState, key: string): string {
   }
   else if (key === 'daily') { title = 'Daily Trench Directives'; body = p('Every directive you finish earns activity points. Chests open at 25, 50, 75 and 100 points: tap a chest to see what is inside.', 'Points, directives and chests reset at 00:00 UTC.', 'Log in every day for the streak reward. Miss a day and the streak resets.', 'A free Supply Drop refills every few hours.'); }
   else if (key === 'thermal') { title = 'Thermal Surges'; body = p('A surge hits every 6 hours and each one is stronger than the last.', 'If the dome\'s heat is below the surge\'s demand, dome integrity drops. Upgrade the Thermal Exchanger and the Magma Core, and research Thermal Weave, to stay ahead.'); }
+  else if (key === 'wrath') { title = 'Wrath of the Kraken'; body = p('Every weekend (Friday 00:00 to Monday 00:00 UTC) your Covenant shares one Trench Kraken. Each member flies up to three 90-second sorties a day.', 'Strikers strip its hull but stir its Wrath; Wardens keep their hull and drain the Wrath. At 100 Wrath it enrages and strikers deal half until the Wrath is down to 60. Its phase follows the shared hull and changes its attacks. When it falls, everyone who flew is paid by rank.'); }
   else if (key === 'cvc') { title = 'Covenant Showdown'; body = p('Every week your Covenant is matched against one rival Covenant. Monday to Friday are Prep Days: upgrades, Naval Academy research, training, Dredging and Sea Monsters all score.', 'Saturday is Battle Day: raids, rallies and captured strongholds score big. The higher total at Sunday 00:00 UTC wins, and a win gives the Warlord one gold-and-silver Prestige Flag to unlock.'); }
   else if (key === 'svs') { title = 'Trench vs Trench'; body = p('Once a month, in the week of the last Sunday, your Trench races a rival Trench. Monday to Friday is the Prep phase: every commander\'s points add up, with daily personal chests and shared server chests.', 'On Sunday the Battle Of The Abyss opens cross-trench teleports. The winning Trench\'s top leader is crowned Supreme Lord Abyss.'); }
   else if (key === 'citadel') { title = BATTLE_NAME; body = p('A weekly, server-wide battle every Sunday. Covenants rally, attack and defend the Citadel at the centre of the Trench Map.', 'The Covenant that holds it longest wins, and its leader is crowned Lord Abyss.'); }
@@ -454,6 +476,7 @@ export { backpackView, packModal } from './backpack';
 import { commanderView as commanderScreen } from './commanderview';
 import { WHEEL_SVG, packGiftSection, rouletteView } from './loopsui';
 import * as Lp from '../core/loops';
+import * as Wh from '../core/wrath';
 /** The Commander screen, with the Leaderboards drawn by this module. */
 export const commanderView = (s: GameState, ui: UiState, canInstall: boolean) => commanderScreen(s, ui, () => rankingsTab(s, ui), canInstall);
 
