@@ -47,7 +47,7 @@ describe('Crew, bay and bulkhead structures', () => {
 
   it('names every structure without the retired words', () => {
     for (const b of Object.values(BUILDINGS)) expect(`${b.name} ${b.short} ${b.description}`).not.toMatch(/furnace|bathysphere|foundry|garrison/i);
-    expect(BUILDINGS.archive.name).toBe('Abyssal Lab');
+    expect(BUILDINGS.archive.name).toBe('Naval Academy');
     expect(BUILDINGS.relicbeacon.name).toBe('Sonar Array');
     expect(BUILDINGS.subdock.name).toBe('Tactical Bridge');
     expect(BUILDINGS.hall.name).toBe('Covenant Hall');

@@ -194,7 +194,7 @@ function fightFoot(s: GameState, ui: UiState, xu: ExpUi): string {
   // One button per stage of the chapter: cleared, the next one, and the ones still sealed.
   const strip = Array.from({ length: NODES_PER_CHAPTER }, (_, i) => { const g = first + i, st = stageDef(g);
     return `<button class="${g === sel ? 'on ' : ''}${g <= e.stage ? 'done' : g === next ? 'next' : 'sealed'}${st.kind !== 'normal' ? ` k-${st.kind}` : ''}" data-act="xsel" data-v="${g}" ${g > next ? 'disabled' : ''}>${st.label}</button>`; }).join('');
-  return `<div class="xp-foot"><nav class="xs-strip" data-keep="xstrip" aria-label="Stages">${strip}</nav><button class="btn ghost xc-qd" data-act="xqdeploy" title="Quick Deploy: your five strongest heroes, tanks in front">QUICK<br>DEPLOY</button><button class="btn glow big-cta xc-go${tutClass(ui, s, 'exp-fight')}" data-act="xfight" data-v="${sel}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${sel <= X.exp(s).stage ? 'REPLAY' : 'FIGHT'} ${stageDef(sel).label}</button></div>`;
+  return `<div class="xp-foot"><nav class="xs-strip" data-keep="xstrip" aria-label="Stages">${strip}</nav><button class="btn ghost xc-qd${X.squadUnits(s).length < 2 ? tutClass(ui, s, 'exp-fight') : ''}" data-act="xqdeploy" title="Quick Deploy: your five strongest heroes, tanks in front">QUICK<br>DEPLOY</button><button class="btn glow big-cta xc-go${X.squadUnits(s).length >= 2 ? tutClass(ui, s, 'exp-fight') : ''}" data-act="xfight" data-v="${sel}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${sel <= X.exp(s).stage ? 'REPLAY' : 'FIGHT'} ${stageDef(sel).label}</button></div>`;
 }
 
 function milesPanel(s: GameState): string {

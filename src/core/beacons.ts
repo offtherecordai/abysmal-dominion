@@ -9,7 +9,8 @@
  * - Strata Pockets inside your perimeter add to the Covenant Reserves every hour, and so do Tech donations.
  */
 import { STRUCTURE_RADIUS, PYLON_OVERLAP } from '../data/territory';
-import { emptySquad, squadSize, TROOP_CLASSES, type Squad } from '../data/troops';
+import { TROOP_CLASSES, type Squad } from '../data/troops';
+import { armyPower } from './combat';
 import { checkFleet, fleetPower, takeFleet, type ActionResult } from './actions';
 import { inTerritory, isOfficer, officersOnly, terr } from './accord';
 import { addWounded, marchTravel } from './economy';
@@ -26,7 +27,7 @@ export const POCKET_RESERVES = { orichalcum: 25, isotope: 6 } as const;
 /** Covenant Reserves one Tech donation adds. */
 export const DONATION_RESERVES = { orichalcum: 40, isotope: 10 } as const;
 
-export interface RivalBeacon { id: string; kind: 'bastion' | 'pylon'; X: number; Y: number; tag: string; name: string; color: string; level: number; burnedUntil: number }
+export interface RivalBeacon { id: string; kind: 'bastion' | 'pylon'; X: number; Y: number; tag: string; name: string; color: string; level: number; burnedUntil: number; /** Defenders' strength: a share of the stronghold's own garrison. */ power: number }
 
 /** Every Hostile Covenant's beacons, round its stronghold. */
 export function rivalBeacons(s: GameState): RivalBeacon[] {
@@ -44,7 +45,8 @@ export function rivalBeacons(s: GameState): RivalBeacon[] {
     const bX = Math.round(c.X + Math.cos(a0) * rb), bY = Math.round(c.Y + Math.sin(a0) * rb);
     const put = (kind: 'bastion' | 'pylon', i: number, X: number, Y: number) => {
       const id = `rb:${tag}:${i}`;
-      out.push({ id, kind, X: Math.max(0, Math.min(599, X)), Y: Math.max(0, Math.min(599, Y)), tag, name: pact.name, color: pact.color, level: Math.max(3, home.level), burnedUntil: t.burned?.[id] ?? 0 });
+      const power = Math.round(armyPower(home.garrison, { tier: home.garrisonTier, attackPct: 0, defensePct: 0, hpPct: 0 }) * (kind === 'bastion' ? 0.35 : 0.2));
+      out.push({ id, kind, X: Math.max(0, Math.min(599, X)), Y: Math.max(0, Math.min(599, Y)), tag, name: pact.name, color: pact.color, level: Math.max(3, home.level), burnedUntil: t.burned?.[id] ?? 0, power });
     };
     put('bastion', 0, bX, bY);
     for (let i = 0; i < 2; i++) { const a = a0 + (i ? 2.2 : -2.2); put('pylon', i + 1, Math.round(bX + Math.cos(a) * rp), Math.round(bY + Math.sin(a) * rp)); }
@@ -52,13 +54,7 @@ export function rivalBeacons(s: GameState): RivalBeacon[] {
   return out;
 }
 export const beaconBurning = (s: GameState, b: { burnedUntil: number }) => s.now < b.burnedUntil;
-/** A rival beacon's defenders: stronger with the stronghold, a little stronger for the Bastion. */
-export function beaconGarrison(b: RivalBeacon): Squad {
-  const n = Math.round(60 * b.level * (b.kind === 'bastion' ? 1.5 : 1));
-  return { ...emptySquad(), ironclad: Math.round(n * 0.4), rifleman: Math.round(n * 0.3), sapper: Math.round(n * 0.2), rally: Math.round(n * 0.1) };
-}
-export const beaconPower = (b: RivalBeacon) => fleetPowerOf(beaconGarrison(b), b.level);
-function fleetPowerOf(sq: Squad, level: number) { return Math.round(squadSize(sq) * (40 + level * 12)); }
+export const beaconPower = (b: RivalBeacon) => b.power;
 
 /** Send a fleet to burn a Hostile Covenant's beacon. */
 export function burnBeacon(s: GameState, id: string, squad: Squad, heroIds: string[]): ActionResult {

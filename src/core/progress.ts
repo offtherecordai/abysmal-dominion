@@ -168,15 +168,24 @@ export function prestigeChestGrants(s: GameState): Grant[] {
 // ---------------- Tutorial ----------------
 /** `short` is the one-line label the floating Quest Tracker pill shows; `text` is the full hint. */
 export interface TutorialStep { text: string; short: string; tab: string; target: string; done: (s: GameState) => boolean }
+/**
+ * The 90-second opening (new saves): one pulsing pointer at a time, four steps, then the Next Objective pill takes
+ * over. Any step already done is skipped, and returning players can Skip Tutorial from the pill.
+ */
 export const TUTORIAL: TutorialStep[] = [
-  { text: 'The cold is creeping in. Tap the Magma Core and upgrade it — it only takes 10 seconds.', short: 'Upgrade the Magma Core', tab: 'base', target: 'build-p_magmacore', done: (s) => magmaCoreLevel(s) >= 2 },
-  { text: 'Quest complete! Open Quests and claim your reward.', short: 'Claim your first quest reward', tab: 'quests', target: 'quest-c1a', done: (s) => s.quests.claimed.includes('c1a') },
-  { text: 'Train Hullguards, Spearheads or Divers in the Submarine Drydock to defend the dome.', short: 'Train Troops', tab: 'barracks', target: 'train', done: (s) => !!s.queues.train || s.stats.troopsTrained > 0 },
-  { text: 'Launch your first Sub-Level Push battle.', short: 'Clear Sub-Level 1-1', tab: 'sublevel', target: 'exp-fight', done: (s) => s.sublevel.stage >= 1 },
-  { text: 'Use your free Standard Relay Beacon to scan the Sonar Relay for BioTags.', short: 'Scan the Sonar Relay', tab: 'heroes', target: 'recruit-silver', done: (s) => s.stats.recruits >= 1 },
+  { text: 'The cold is creeping in. Tap the Magma Core and upgrade it: the first upgrade finishes free.', short: 'Upgrade the Magma Core', tab: 'base', target: 'build-p_magmacore', done: (s) => magmaCoreLevel(s) >= 2 },
+  { text: 'More heat, more power: upgrade the Thermal Exchanger (or raise the Naval Academy).', short: 'Upgrade the Thermal Exchanger', tab: 'base', target: 'build-p_exchanger', done: (s) => level(s, 'exchanger') >= 2 || level(s, 'archive') >= 1 },
+  { text: 'Into the Depths: QUICK DEPLOY your heroes and win Stage 1-1.', short: 'Win Depths Stage 1-1', tab: 'sublevel', target: 'exp-fight', done: (s) => s.sublevel.stage >= 1 },
+  { text: 'Open Sonar Search and send your first fleet at a nearby Sea Monster. It only costs a little Oxygen (O₂).', short: 'Hunt your first Sea Monster', tab: 'map', target: 'sonar-search', done: (s) => s.stats.monstersKilled > 0 || s.marches.some((m) => m.target.type === 'monster') },
 ];
 /** Paid once when the last step is done: enough ALLOY to forge a first piece of hero gear, plus a little to spend. */
 export const TUTORIAL_REWARD: Grant[] = [{ type: 'crystals', amount: 100 }, { type: 'resources', bag: { orichalcum: 200 } }, { type: 'acceleratorMinutes', amount: 15 }];
+/** Skip Tutorial (returning players, testing): straight to the Next Objective pill. The stipend is kept for finishing. */
+export function skipTutorial(s: GameState): boolean {
+  if (s.tutorial.done) return false;
+  s.tutorial.done = true; s.tutorial.step = TUTORIAL.length;
+  return true;
+}
 export function advanceTutorial(s: GameState): boolean {
   if (s.tutorial.done) return false;
   let changed = false;

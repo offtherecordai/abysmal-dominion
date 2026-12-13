@@ -1,7 +1,7 @@
 import type { ResourceBag, ResourceId } from './resources';
 
 /**
- * Trench Engineering: the research tree housed in the Abyssal Lab.
+ * Trench Engineering: the research tree housed in the Naval Academy.
  * Three branches, four tiers each, laid out on a 3-column grid (col 0 / 1 / 2) so the conduits between
  * prerequisite nodes can be drawn as straight runs.
  */

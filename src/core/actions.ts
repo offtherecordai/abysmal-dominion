@@ -102,8 +102,8 @@ export function researchLock(s: GameState, id: string): string | null {
   const def = RESEARCH_BY_ID[id];
   if (!def) return 'Unknown project';
   const arch = level(s, 'archive');
-  if (arch < 1) return 'Build the Abyssal Lab (Dome Tier 2)';
-  if (arch < def.archiveLevel) return `Requires Abyssal Lab Lv. ${def.archiveLevel}`;
+  if (arch < 1) return 'Build the Naval Academy (Dome Tier 2)';
+  if (arch < def.archiveLevel) return `Requires Naval Academy Lv. ${def.archiveLevel}`;
   for (const r of def.requires ?? []) if ((s.research[r.id] ?? 0) < r.level) return `Requires ${RESEARCH_BY_ID[r.id].name} Lv ${r.level}`;
   return null;
 }

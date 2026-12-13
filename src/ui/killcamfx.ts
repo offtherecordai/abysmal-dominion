@@ -10,6 +10,7 @@
  * The viewer (./killcam) owns the frame loop and decides whether this canvas or an .mp4 is on screen.
  * Strictly cool colours: ice, cyan, cobalt and violet on navy.
  */
+import { dprCap } from '../utils/gfx';
 
 export type KcModel = 'kraken' | 'beast' | 'pack' | 'dome' | 'fleet';
 export type KcKind = 'contact' | 'skill' | 'volley' | 'counter';
@@ -207,7 +208,7 @@ export function kcScene(canvas: HTMLCanvasElement): KcScene {
     const r = canvas.getBoundingClientRect();
     if (r.width < 2) return;
     // The canvas covers its box (object-fit), so size the bitmap for whichever side sets the scale.
-    const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(Math.max(r.width, (r.height * W) / H) * dpr), h = Math.round((w * H) / W);
+    const dpr = Math.min(dprCap(), window.devicePixelRatio || 1), w = Math.round(Math.max(r.width, (r.height * W) / H) * dpr), h = Math.round((w * H) / W);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     px = w / W; landKey = '';
     draw();

@@ -3,6 +3,7 @@
  * It is drawn on a small canvas laid over the painting (see `corePlasmaHtml` in dome.ts). The phase comes from the
  * clock, so the motion carries on unbroken when the view is redrawn.
  */
+import { dprCap } from '../utils/gfx';
 const TURN_MS = 9000;          // one full turn of the plasma
 const FRAME_MS = 1000 / 30;    // plenty for a slow turn, and easy on the battery
 const STRANDS: [string, number][] = [['#7df9ff', 1], ['#a78bfa', 0.85], ['#38bdf8', 0.9]];
@@ -11,7 +12,7 @@ let started = false;
 let last = 0;
 
 function draw(c: HTMLCanvasElement, now: number) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(dprCap(), window.devicePixelRatio || 1);
   const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
   if (w < 8 || h < 8) return;
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }

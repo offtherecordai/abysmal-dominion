@@ -60,7 +60,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     description: 'Glowing kelp racks that feed the crews.', baseCost: { obsidian: 70, ventgas: 50 }, produces: { resource: 'rations', perHour: 230 } },
   smeltery: { id: 'smeltery', district: 'resource', name: 'Abyssal Alloy Smeltery', short: 'Alloy Smeltery', maxLevel: 30, timeScale: 0.4, magmaCoreReq: 4, sprite: 'smeltery', openPlot: true,
     description: 'Smelts ruin salvage into Abyssal Alloy — the mid-game bottleneck.', baseCost: { obsidian: 260, ventgas: 220 }, produces: { resource: 'orichalcum', perHour: 45 } },
-  archive: { id: 'archive', district: 'command', name: 'Abyssal Lab', short: 'Abyssal Lab', maxLevel: 30, timeScale: 0.6, magmaCoreReq: 6, sprite: 'archive',
+  archive: { id: 'archive', district: 'command', name: 'Naval Academy', short: 'Naval Academy', maxLevel: 30, timeScale: 0.6, magmaCoreReq: 6, sprite: 'archive',
     description: 'Deep-sea tech core. Houses Trench Engineering: economy, fleet and combat research.', baseCost: { obsidian: 300, orichalcum: 40 } },
   relicbeacon: { id: 'relicbeacon', district: 'command', name: 'Sonar Array', short: 'Sonar Array', maxLevel: 30, timeScale: 0.55, magmaCoreReq: 6, sprite: 'relicbeacon',
     description: 'Intel radar tower. Unlocks the daily sonar sweep: free Standard Relay Beacons, more with every 5 levels.', baseCost: { obsidian: 320, orichalcum: 60 } },

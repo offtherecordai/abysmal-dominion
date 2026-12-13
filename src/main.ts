@@ -1,4 +1,5 @@
 import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
+import { setGfx } from './utils/gfx';
 import { reportToken } from './ui/mail';
 import * as Wr from './core/wars';
 import { powerTick } from './ui/juice';
@@ -82,7 +83,7 @@ import * as Cu from './core/catchup';
 import { enableNotifications, schedule as scheduleNotifications } from './platform/notify';
 import { setLang, type Lang } from './platform/i18n';
 import { loadLiveOps, pendingMail } from './platform/liveops';
-import { browserStore, load, loadFailed, save } from './core/save';
+import { browserStore, deserialize, load, loadFailed, save, serialize } from './core/save';
 import { dayIndex, newGame, type GameState } from './core/state';
 import { advance } from './core/tick';
 import { FREE_DAILY_SKU, SKU_BY_ID, type Grant } from './monetization/catalog';
@@ -1414,7 +1415,7 @@ async function handleClick(ev: MouseEvent) {
     case 'selplot': {
       ui.interior = false;
       if (cityDragged || paintedDragged()) break;
-      // A built Abyssal Lab opens Trench Engineering directly; its upgrade sheet is one tap away (▲ Archive).
+      // A built Naval Academy opens Trench Engineering directly; its upgrade sheet is one tap away (▲ Archive).
       const st = state.plots[v], b = st?.building ?? PLOT_BY_ID[v]?.fixed;
       if (b === 'archive' && E.level(state, 'archive') > 0) { openEngineering(); break; }
       // The Submarine Drydock and Trench Medbay open their fleet overlays (▲ Upgrade in the overlay opens this sheet).
@@ -1811,6 +1812,21 @@ async function handleClick(ev: MouseEvent) {
       if (st) { ui.eng = null; ui.tab = st.tab as Tab; ui.queuesOpen = false; ui.mapPanel = null; forgetPaneScroll(); if (st.target.startsWith('build-')) { ui.selectedPlot = st.target.slice(6); ui.sheet = true; centerCityOn = ui.selectedPlot; } else ui.sheet = false; if (st.target === 'exp-fight') xpUi().mode = 'road'; }
       break;
     }
+    case 'trenchsel': ui.modal = { kind: 'trench' }; break;
+    case 'settrench': { const r = await exec('settrench', Number(v)); if (r.ok) { toast(`Trench #${v} is now your Trench`); ui.modal = null; } else result(r); break; }
+    case 'gfx': setGfx(v === 'high' ? 'high' : 'balanced'); toast(`Graphics: ${v === 'high' ? 'High' : 'Balanced'}. Scenes pick it up as they reopen.`); break;
+    case 'saveexport': { let code = ''; try { code = btoa(unescape(encodeURIComponent(serialize(state)))); } catch { /* too big */ } ui.modal = { kind: 'savecode', mode: 'export', code }; break; }
+    case 'savecopy': { const code = ui.modal?.kind === 'savecode' ? ui.modal.code ?? '' : ''; try { await navigator.clipboard.writeText(code); toast('Save code copied'); } catch { toast('Select the code and copy it', true); } break; }
+    case 'saveimport': ui.modal = { kind: 'savecode', mode: 'import', code: null }; break;
+    case 'saveimportgo': {
+      if (ui.net) { toast('Restoring a save code works offline only', true); break; }
+      const raw = (app.querySelector<HTMLTextAreaElement>('[data-input="sv-import"]')?.value || (ui.modal?.kind === 'savecode' ? ui.modal.code ?? '' : '')).trim();
+      let next: GameState | null = null;
+      try { next = deserialize(decodeURIComponent(escape(atob(raw)))); } catch { next = null; }
+      if (!next) { ui.modal = { kind: 'savecode', mode: 'import', code: null, err: 'That code is not a valid save.' }; break; }
+      state = next; save(store, state, SAVE_KEY); toast('Save restored'); location.reload(); return;
+    }
+    case 'tutskip': if ((await exec('tutskip')).ok) toast('Tutorial skipped: follow the Next Objective pill'); break;
     case 'build': result(await exec('build', v)); break;
     case 'buildnew': result(await exec('buildnew', v, el.dataset.b)); break;
     case 'preview': ui.modal = { kind: 'preview' }; break;
@@ -2304,6 +2320,7 @@ app.addEventListener('input', (ev) => {
   if (kind === 'f-cname') charterDraft().name = el.value.slice(0, 24);
   if (kind === 'f-ctag') charterDraft().tag = el.value.toUpperCase().slice(0, 4);
   if (kind === 'f-pinlabel') ui.forms.pinLabel = el.value.slice(0, 24);
+  if (kind === 'sv-import' && ui.modal?.kind === 'savecode') ui.modal.code = el.value;
   const b = el.parentElement?.querySelector('b'); if (b && (el as HTMLInputElement).type === 'range') b.textContent = el.value;
 });
 app.addEventListener('change', (ev) => {

@@ -21,9 +21,9 @@ describe('audit gameplay fixes', () => {
     expect(squadSize(s.troops) + squadSize(s.wounded)).toBe(before);
   });
 
-  it('pays a stipend once when the tutorial ends, and its Drydock step accepts any class', () => {
+  it('pays a stipend once when the tutorial ends, and its Depths step is Stage 1-1', () => {
     const s = newGame(12), crystals = s.crystals, alloy = s.resources.orichalcum;
-    expect(TUTORIAL.find((t) => t.tab === 'barracks')!.target).toBe('train');
+    expect(TUTORIAL.find((t) => t.tab === 'sublevel')!.target).toBe('exp-fight');
     for (const st of TUTORIAL) st.done = () => true;
     expect(advanceTutorial(s)).toBe(true);
     expect(s.tutorial.done).toBe(true);

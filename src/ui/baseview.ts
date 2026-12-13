@@ -222,9 +222,9 @@ function buildingSheet(s: GameState, ui: UiState): string {
       const boost = busy ? (s.acceleratorMinutes ? `<button class="btn big sapphire up-boost" data-act="accelerator" data-v="${busy.id}" data-min="60"><b>BOOST</b><small>−1h</small></button>` : `<button class="btn big sapphire up-boost" data-act="crystalfinish" data-v="${busy.id}"><b>BOOST</b><small><i class="cry" aria-hidden="true"></i> ${A.crystalsToFinish((busy.endAt - s.now) / 1000)}</small></button>`)
         : `<button class="btn big sapphire up-boost" disabled title="Boost speeds up an upgrade in progress"><b>BOOST</b><small>—</small></button>`;
       const sta = st.level ? stations(s, b, st.level) : '';
-      // The Abyssal Lab houses Trench Engineering: the Research / Skill Tree is the first thing on its panel.
+      // The Naval Academy houses Trench Engineering: the Research / Skill Tree is the first thing on its panel.
       const tree = b !== 'archive' ? '' : st.level ? `<button class="btn big glow bs-research" data-act="tab" data-v="research"><b>RESEARCH / SKILL TREE</b><small>Growth · Economy &amp; Dredging · Battle &amp; Fleet${s.queues.research ? ' · project running' : ''}</small></button>`
-        : `<button class="btn big ghost bs-research" data-act="tab" data-v="research"><b>RESEARCH / SKILL TREE</b><small>Construct the Abyssal Lab to start projects · preview the tree</small></button>`;
+        : `<button class="btn big ghost bs-research" data-act="tab" data-v="research"><b>RESEARCH / SKILL TREE</b><small>Construct the Naval Academy to start projects · preview the tree</small></button>`;
       body = `${tree}${sta}<div class="up-card"><div class="up-cap">${st.level ? `UPGRADE · Lv ${st.level} → ${next}` : 'CONSTRUCT · Lv 1'}</div><div class="up-grid">${rows}</div>
         ${busy ? `<div class="bs-busy">${queueBox(s, busy, st.level ? `Upgrading to Lv ${busy.amount}` : 'Under construction')}</div>` : canUp ? `<div class="bs-cost">${costHtml(s, E.buildingCost(b, next))}</div>` : ''}
         <div class="up-acts">${upBtn}${boost}<button class="btn big ghost up-inspect" data-act="interior"><b>INSPECT</b><small>Interior</small></button></div></div>
@@ -245,7 +245,7 @@ export function dominionOpts(s: GameState, ui: UiState): View3DOpts {
   return { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable, alerts: idlePlots(s) };
 }
 
-/** Buildings with a job waiting: the Abyssal Lab with no research, the Drydock with no training, the Medbay with damaged subs and no repair. */
+/** Buildings with a job waiting: the Naval Academy with no research, the Drydock with no training, the Medbay with damaged subs and no repair. */
 export function idlePlots(s: GameState): Set<string> {
   const out = new Set<string>();
   if (!s.tutorial.done) return out;

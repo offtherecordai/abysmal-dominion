@@ -8,6 +8,7 @@
  * battle clock so 1x / 2x apply to them too.
  * Strictly cool colours throughout: cyan, electric blue, emerald and violet on cobalt and navy.
  */
+import { dprCap } from '../utils/gfx';
 const TAU = Math.PI * 2;
 type Rnd = () => number;
 function mulberry(seed: number): Rnd {
@@ -88,7 +89,7 @@ function mottle(nw: number, nh: number, fx: number, fy: number, seed: number, li
 
 /** Paint the deep-sea floor: `w` × `h` in CSS pixels, tinted toward `hue`, details varied by `seed`. */
 export function paintSeabed(cv: HTMLCanvasElement, w: number, h: number, hue: number, seed = 7) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(dprCap(), window.devicePixelRatio || 1);
   cv.width = Math.max(2, Math.round(w * dpr)); cv.height = Math.max(2, Math.round(h * dpr));
   const main = cv.getContext('2d');
   if (!main) return;
@@ -450,7 +451,7 @@ export function crucibleFx(cv: HTMLCanvasElement): CrucibleFx {
   const COOL_SPARKS = ['#e0f7ff', '#67e8f9', '#38bdf8', '#a78bfa', '#6ee7b7'];
 
   function resize() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(dprCap(), window.devicePixelRatio || 1);
     W = cv.clientWidth; H = cv.clientHeight;
     cv.width = Math.max(2, Math.round(W * dpr)); cv.height = Math.max(2, Math.round(H * dpr));
   }

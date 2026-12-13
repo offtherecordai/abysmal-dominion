@@ -392,7 +392,7 @@ const R: Record<BuildingId, Recipe> = {
   },
 
   archive: (k, s) => {
-    // Abyssal Lab: lab wings round a big glass dome with a glowing specimen
+    // Naval Academy: lab wings round a big glass dome with a glowing specimen
     const b = k.b, band = k.band, y = k.base(s - 2.5, s - 2.5);
     k.module(-3.3, y, 0.8, 4, 2.8 + band * 0.25, 7, 'flat', { door: true });
     k.module(3.6, y, 1.4, 3.6, 2.4, 5.6, 'arch');

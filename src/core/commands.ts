@@ -181,6 +181,8 @@ export const COMMANDS: Record<string, Handler> = {
     return scans.length ? { ok: true, scans } : no('No Relay Beacons of that kind');
   },
   beaconfree: (s) => bool(P.claimBeaconFree(s), 'Nothing to claim'),
+  tutskip: (s) => bool(P.skipTutorial(s), 'The tutorial is already over'),
+  settrench: (s, a) => { const n = int(a, 0, 1, 4); if ((s.trench ?? 1) === n) return no('Already your Trench'); s.trench = n; return { ok: true }; },
   recruitfree: (s, a) => { const r = freeScan(s, oneOf(a, 0, ['silver', 'gold'] as const)); return r ? { ok: true, scans: [r] } : no('The free Signal is still recharging'); },
   // Teleport the Home Dome to map coordinates (X, Y); the Citadel's core ring refuses.
   teleport: (s, a) => { const r = Cit.teleportDome(s, int(a, 0, 0, GRID - 1), int(a, 1, 0, GRID - 1)); return r.ok ? ok(r.name) : no(r.reason ?? 'Cannot teleport there'); },

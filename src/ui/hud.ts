@@ -144,7 +144,7 @@ export function questPill(s: GameState, ui: UiState, bar = false): string {
   const st = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step] : undefined;
   if (st) {
     label = `Step ${s.tutorial.step + 1}/${P.TUTORIAL.length}`; text = st.short; title = st.text;
-    btn = `<button class="qp-go" data-act="questgo">GO <span aria-hidden="true">➜</span></button>`;
+    btn = `<button class="qp-go" data-act="questgo">GO <span aria-hidden="true">➜</span></button><button class="qp-skip" data-act="tutskip" title="Skip Tutorial" aria-label="Skip Tutorial">SKIP</button>`;
   } else if (surgeShort(s)) {
     // A surge the dome cannot yet hold outranks the chapter quest: send the player to the Thermal Exchanger first.
     const w = surgeShort(s)!;

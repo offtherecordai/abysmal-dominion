@@ -1,4 +1,5 @@
 import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
+import { TUTORIAL } from '../core/progress';
 import { reignTitle } from '../core/wars';
 import { outpostOf } from '../core/outposts';
 import { accordChip, accordClass, paintTerritory, pinGlyph, structureArt, territoryObjs, territoryShapes, type TerrShapes } from './territory';
@@ -2131,7 +2132,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <button data-sea="sweep" class="hud-mini sweep" title="SWEEP: ${SWEEP_COST} O₂ sends a long-range 360° sonar ping: targets flash up and join the Nearby Radar list" aria-label="Sonar Sweep"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg><em>${SWEEP_COST}</em></button>
       <button data-sea="scan" class="hud-mini scan${beam.on ? ' on' : ''}" title="Sonar Scan: ${SCAN_COST} O₂ lights a wide circle round the view for ${SCAN_SECONDS} seconds and lists every target in it" aria-label="Sonar Scan"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><circle cx="12" cy="12" r="6" stroke-dasharray="3 2.6"/><circle cx="12" cy="12" r="9.6" opacity=".55"/></svg><em>${SCAN_COST}</em></button>
       <button data-sea="globe" class="hud-mini globe" title="The whole trench: see the World Map, or come back in" aria-label="World map"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 3.6 5.4 3.6 8.5s-1 5.9-3.6 8.5M12 3.5C9.4 6.1 8.4 8.9 8.4 12s1 5.9 3.6 8.5"/></svg></button>
-      <button data-act="search" data-v="" class="hud-mini search" title="Sonar Search: find the nearest Leviathan, Kraken or Strata Pocket of the level you want" aria-label="Sonar Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4l5.6 5.6"/></svg></button>
+      <button data-act="search" data-v="" class="hud-mini search${!s.tutorial.done && TUTORIAL[s.tutorial.step]?.target === 'sonar-search' ? ' tut-target' : ''}" title="Sonar Search: find the nearest Leviathan, Kraken or Strata Pocket of the level you want" aria-label="Sonar Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4l5.6 5.6"/></svg></button>
     </div>
   </div>`;
 }

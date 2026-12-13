@@ -135,7 +135,7 @@ export const CHAPTERS: ChapterDef[] = [
   ] },
   { n: 3, lore: 'The salvage holds. Brass ribs rise around you, and the old glyphs on the Magma Core begin to answer.', title: 'Brass Horizon', chest: [{ type: 'crystals', amount: 500 }, { type: 'goldKeys', amount: 2 }, { type: 'relicEssence', amount: 20 }], quests: [
     q('c3a', 'Magma Core Lv. 6', { kind: 'magmacore', level: 6 }, [{ type: 'acceleratorMinutes', amount: 120 }]),
-    q('c3b', 'Abyssal Lab', { kind: 'building', building: 'archive', level: 1 }, [{ type: 'resources', bag: { orichalcum: 600 } }]),
+    q('c3b', 'Naval Academy', { kind: 'building', building: 'archive', level: 1 }, [{ type: 'resources', bag: { orichalcum: 600 } }]),
     q('c3c', 'Trench Engineering', { kind: 'stat', stat: 'researchCompleted', count: 3 }, [{ type: 'skillManuals', amount: 5 }]),
     q('c3d', 'Clearance Rank II', { kind: 'heroStars', stars: 2 }, [{ type: 'blankTags', rarity: 'rare', amount: 3 }]),
     q('c3e', 'Crucible Wins', { kind: 'stat', stat: 'crucibleWins', count: 2 }, [{ type: 'crystals', amount: 100 }]),

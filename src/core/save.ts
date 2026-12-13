@@ -208,7 +208,7 @@ export function migrateResearch(s: GameState): GameState {
   let queue = s.queues.research;
   if (queue && !RESEARCH_BY_ID[queue.target]) { refund(LEGACY_RESEARCH[queue.target], queue.amount); queue = null; levels++; }
   const out = { ...s, research, resources, queues: { ...s.queues, research: queue } };
-  if (levels) log(out, `The Abyssal Lab was refitted for Trench Engineering: ${levels} old research level${levels === 1 ? '' : 's'} refunded in full.`);
+  if (levels) log(out, `The Naval Academy was refitted for Trench Engineering: ${levels} old research level${levels === 1 ? '' : 's'} refunded in full.`);
   return out;
 }
 

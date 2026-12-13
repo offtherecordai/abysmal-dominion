@@ -32,7 +32,7 @@ export type Modal =
   /** Incoming Fleet: a hostile march's card (ui/foefleet.ts), from a tap on its sub or its commander's dome. */
   | { kind: 'foefleet'; id: string }
   /** 7-Day sign-in, and the Welcome Back summary of offline production (ui/engage.ts). */
-  | { kind: 'signin' } | { kind: 'welcomeback'; w: import('./engage').WelcomeBack } | { kind: 'cmdrank' } | { kind: 'abyssalpass' } | { kind: 'mail'; tab: import('./mail').MailTab }
+  | { kind: 'signin' } | { kind: 'welcomeback'; w: import('./engage').WelcomeBack } | { kind: 'cmdrank' } | { kind: 'abyssalpass' } | { kind: 'mail'; tab: import('./mail').MailTab } | { kind: 'trench' } | { kind: 'savecode'; mode: 'export' | 'import'; code: string | null; err?: string }
   | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'packitem'; id: string; n: number; q?: string } | { kind: 'enforcer' } | { kind: 'enforcerkey' } | { kind: 'metrics'; report: MetricsView | null; error?: string }
   /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
   | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }
@@ -67,7 +67,7 @@ export interface UiState {
   interior?: boolean; mapPanel?: 'hunts' | 'gather' | 'search' | null;
   /** Sonar Search drawer on the Trench Map: what to look for (ui/sonarsearch.ts). */
   search?: import('./sonarsearch').SearchQuery;
-  /** Trench Engineering overlay (the Abyssal Lab's tree): open branch and the node whose drawer is up. */
+  /** Trench Engineering overlay (the Naval Academy's tree): open branch and the node whose drawer is up. */
   eng?: EngUi | null;
   /** Submarine Drydock / Trench Medbay overlay, and the Medbay batch slider. */
   fleet?: FleetUi | null; repairN?: number;

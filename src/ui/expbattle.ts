@@ -9,6 +9,7 @@
  * player can switch between the two mid-fight and the server can replay exactly what happened from the list of taps.
  * Strictly cool colours: cyan, teal and violet on deep blue.
  */
+import { dprCap } from '../utils/gfx';
 import { playBattleCue } from '../platform/sfx';
 import { HAPTIC, vibrate } from '../platform/haptics';
 import { TICKS_PER_SECOND, MAX_TICKS } from '../data/sublevel';
@@ -163,7 +164,7 @@ export function openExpBattle(o: ExpBattleOpts) {
   let W = 0, H = 0, dpr = 1;
   const vis: Vis[] = b.units.map((u) => ({ x: 0, y: 0, r: 30, s: 1, feet: 0, lungeAt: -1e9, lungeTo: null, flashAt: -1e9, deadAt: 0, hpShown: u.maxHp, img: img(u.sprite), esc: u.escort ? img(TROOP_ART[u.escort.cls]) : undefined }));
   function layout() {
-    W = root.clientWidth; H = root.clientHeight; dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = root.clientWidth; H = root.clientHeight; dpr = Math.min(dprCap(), window.devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     paintTrench(bg, W, H, st.hue, st.seed);
     const top0 = Math.max(Math.min(110, H * 0.14), H * HORIZON + 30), bottom = Math.min(130, H * 0.17);

@@ -1,4 +1,5 @@
 /** Every pop-up: picks the body for the open modal and wraps it in the shared frame. */
+import { gfxMode } from '../utils/gfx';
 import { mailModal } from './mail';
 import { passModal } from './abyssalpass';
 import { avatarModal, avatarQueueModal, cropModal } from './avatarpick';
@@ -42,6 +43,11 @@ export function settingsBody(s: GameState, ui: UiState, canInstall: boolean, bar
       <h3 class="set-h">Audio &amp; Haptics</h3>${tog('music', musicOn(), t('settings.music'), 'Slow, beatless theme for the Home Dome and the Trench Map; it ducks under battles and sonar alerts')}${tog('sfx', sfxOn(), 'Combat & Sonar SFX', 'Sonar pings when a hostile fleet locks on, and the dive boom as a fight opens')}${tog('haptics', hapticsOn(), 'Haptic Vibration', hapticsSupported() ? 'Short buzzes for a sonar lock and a fight opening' : 'This device or browser cannot vibrate: the setting is kept for when it can')}${isNativeApp() ? '' : tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
       ${bare ? '' : `<label class="toggle"><span><b>Commander name</b><small>${Pf.NAME_RULE}</small></span><input class="txt" data-input="f-rename" maxlength="${Pf.NAME_MAX}" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>`}
       ${((langs) => langs.length > 1 ? `<label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${langs.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>` : '')(ui.dev ? LANGS : LANGS.filter((l) => READY_LANGS.includes(l.id)))}
+      <h3 class="set-h">Trench &amp; Account</h3>
+      <label class="toggle"><span><b>Trench</b><small>Trench #${s.trench ?? 1} · ${esc(trenchStatus(s.trench ?? 1).label)}</small></span><button class="btn sm" data-act="trenchsel">Change</button></label>
+      ${ui.net ? '' : `<label class="toggle"><span><b>Save Backup</b><small>Copy a save code to keep, or paste one to restore this commander</small></span><span class="set-pair"><button class="btn sm" data-act="saveexport">Export</button><button class="btn sm ghost" data-act="saveimport">Import</button></span></label>`}
+      <h3 class="set-h">Graphics &amp; Performance</h3>
+      <div class="set-seg" role="radiogroup" aria-label="Graphics">${(['balanced', 'high'] as const).map((m) => `<button class="${gfxMode() === m ? 'on' : ''}" data-act="gfx" data-v="${m}" role="radio" aria-checked="${gfxMode() === m}"><b>${m === 'balanced' ? 'Balanced' : 'High'}</b><small>${m === 'balanced' ? 'Cooler, smoother · 1.5× sharpness' : 'Sharpest · 2× sharpness'}</small></button>`).join('')}</div>
       ${ui.net ? `<label class="toggle"><span><b>Account recovery</b><small>Save a code so you can get this account back on a new phone or browser</small></span><button class="btn sm" data-act="recovery">Open</button></label>` : ''}
       ${isNativeApp() ? '' : `<div class="mt">${canInstall ? `<button class="btn glow" data-act="install">${t('settings.install')}</button>` : `<p class="meta">${t('settings.installed')}</p>`}</div>`}
       ${ui.dev ? `<p class="meta mt">Region: ${esc(s.compliance.region)} · Pop-up cap ${s.compliance.popupDailyCap}/day · Save v${s.version}</p>` : ''}${ui.net?.userId ? `<p class="meta mt">Player ID ${esc(ui.net.userId)}</p>` : ''}
@@ -119,6 +125,8 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'cmdrank') body = cmdRankModal(s);
   else if (m.kind === 'abyssalpass') body = passModal(s);
   else if (m.kind === 'mail') body = mailModal(s, m.tab);
+  else if (m.kind === 'trench') body = trenchModal(s);
+  else if (m.kind === 'savecode') body = saveCodeModal(m.code, m.mode, m.err);
   else if (m.kind === 'welcomeback') body = welcomeModal(m.w);
   else if (m.kind === 'breach') body = breachModal(s);
   else if (m.kind === 'breachnotice') body = breachNoticeModal(s);
@@ -133,4 +141,23 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   // The Battle Log keeps its scroll position when the app re-renders under it.
   const keep = m.kind === 'reportview' ? ` data-keep="log-${esc(m.id)}"` : m.kind === 'report' ? ' data-keep="log-latest"' : '';
   return `<div class="modal-back" data-act="closemodal"><div class="modal ${m.kind}" data-stop${keep}><button class="modal-x" data-act="closemodal" aria-label="Close">✕</button>${body}</div></div>`;
+}
+
+// ---------------- Trench selector & save codes ----------------
+export const TRENCHES = [1, 2, 3, 4];
+/** Each Trench's population, from the server list (simulated offline). */
+export function trenchStatus(n: number): { label: string; cls: string; pop: number } {
+  const pop = [9200, 7400, 5100, 1400][n - 1] ?? 3000;
+  return pop > 9000 ? { label: 'Crowded', cls: 'full', pop } : pop > 6000 ? { label: 'Busy', cls: 'busy', pop } : pop > 2500 ? { label: 'Smooth', cls: 'ok', pop } : { label: 'New', cls: 'new', pop };
+}
+export function trenchModal(s: GameState): string {
+  const cur = s.trench ?? 1;
+  return `<div class="info-sheet tz"><h2>Choose your Trench</h2><p class="meta">Each Trench is its own server and map. Your Trench fights the paired one in Trench vs Trench.</p>
+    <div class="tz-list">${TRENCHES.map((n) => { const st = trenchStatus(n); return `<button class="tz-row${n === cur ? ' on' : ''}" data-act="settrench" data-v="${n}" ${n === cur ? 'disabled' : ''}><b>Trench #${n}</b><span class="tz-pop ${st.cls}"><i></i>${st.label}</span><small>${st.pop.toLocaleString('en-US')} commanders</small>${n === cur ? '<em>HOME</em>' : ''}</button>`; }).join('')}</div>
+    <p class="meta">On launch day a new Trench moves you with a fresh dome; until sign-in arrives this sets the Trench you fight for.</p></div>`;
+}
+export function saveCodeModal(code: string | null, mode: 'export' | 'import', err = ''): string {
+  return mode === 'export'
+    ? `<div class="info-sheet sv"><h2>Save Backup</h2><p class="meta">Keep this code somewhere safe. Paste it into Import on any device to restore this commander.</p><textarea class="sv-code" readonly data-input="sv-code">${esc(code ?? '')}</textarea><button class="btn glow" data-act="savecopy">COPY CODE</button></div>`
+    : `<div class="info-sheet sv"><h2>Restore a Save</h2><p class="meta">Paste a save code. This replaces the commander on this device.</p><textarea class="sv-code" data-input="sv-import" placeholder="Paste your code here">${esc(code ?? '')}</textarea>${err ? `<p class="sv-err">${esc(err)}</p>` : ''}<button class="btn glow" data-act="saveimportgo">RESTORE</button></div>`;
 }

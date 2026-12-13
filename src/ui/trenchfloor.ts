@@ -4,13 +4,14 @@
  * bioluminescent coral clusters and silt haze, laid out in a 3/4 view so the fighters stand on a floor that recedes.
  * Seeded per stage, so each fight has its own trench; strictly cool colours.
  */
+import { dprCap } from '../utils/gfx';
 function mulberry(seed: number) { let s = seed | 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /** Where the floor begins (fraction of the height): fighters stand below this line. */
 export const HORIZON = 0.24;
 
 export function paintTrench(cv: HTMLCanvasElement, w: number, h: number, hue: number, seed = 7) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(dprCap(), window.devicePixelRatio || 1);
   cv.width = Math.max(2, Math.round(w * dpr)); cv.height = Math.max(2, Math.round(h * dpr));
   const ctx = cv.getContext('2d');
   if (!ctx) return;

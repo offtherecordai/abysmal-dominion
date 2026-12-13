@@ -13,13 +13,17 @@ describe('tutorial & first-session dopamine', () => {
   it('completes in a few minutes and unlocks the First Top-Up offer', () => {
     P.registerPowerFn(totalPower);
     const s = newGame(T0);
+    // The 90-second opening: Magma Core, Thermal Exchanger, Depths 1-1, a first Sea Monster hunt.
     startBuild(s, 'p_magmacore'); advance(s, s.now + 10_000);
-    expect(P.claimQuest(s, 'c1a')).toBe(true);
-    s.resources.rations = 1e6; s.resources.obsidian = 1e6;
-    expect(startTraining(s, 'ironclad', 20).ok).toBe(true);
-    advance(s, s.queues.train!.endAt);
+    expect(s.tutorial.step).toBe(1);
+    for (const r of Object.keys(s.resources) as (keyof typeof s.resources)[]) s.resources[r] = 1e6;
+    expect(startBuild(s, 'p_exchanger').ok).toBe(true);
+    advance(s, s.queues.build[0]!.endAt);
+    expect(s.tutorial.step).toBe(2);
     expect(sublevelBattle(s).ok).toBe(true);
-    relayScan(s, 'silver');
+    advance(s, s.now + 1000);
+    expect(s.tutorial.step).toBe(3);
+    s.stats.monstersKilled++; // the first Sea Monster hunt lands
     advance(s, s.now + 1000);
     expect(s.tutorial.done).toBe(true);
     expect(s.now - T0).toBeLessThan(10 * 60_000);

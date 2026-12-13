@@ -104,7 +104,7 @@ describe('Dominion deck', () => {
     expect(html).toContain('<b>Magma Core</b><em>Lv 22</em>');
     expect(html).toContain('buildings/dome/magmacore.webp');
     expect(html).toContain('<b>Diver Bay</b>');
-    expect(html).toContain('<b>Abyssal Lab</b>');
+    expect(html).toContain('<b>Naval Academy</b>');
     expect(html).toContain('class="deck-svg"');
     expect(html).toMatch(/<img class="deck-art" src="[^"]*sprites\/dome\/deck\.webp"/);
     expect(html).toMatch(/<img class="deck-glow" src="[^"]*sprites\/dome\/deck_lights\.webp"/);

@@ -1,4 +1,5 @@
 import { BUILDINGS, type BuildingId } from '../../data/buildings';
+import { gfxMode } from '../../utils/gfx';
 import { PLOTS, domePalette, type DomeTierDef } from '../../data/dome';
 import type { GameState } from '../../core/state';
 import { esc, sprite } from '../html';
@@ -53,6 +54,7 @@ function pickQuality(): Quality {
   if (mem <= 2 || cores <= 4) q = Math.min(q, 1);
   if (mem <= 1) q = 0;
   try { const v = localStorage.getItem('ad.city3d.q'); if (v != null && /^[012]$/.test(v)) q = Math.min(q, Number(v)); } catch { /* no storage */ }
+  if (gfxMode() === 'balanced') q = Math.min(q, 1); // Settings → Graphics: Balanced
   return QUALITY[q];
 }
 
