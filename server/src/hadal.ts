@@ -10,7 +10,7 @@
  * - When the war ends the match pays every commander who fought (their own saves, one transaction each), records the
  *   result on both Covenants and tells them, keeps the final board for a minute, then closes.
  */
-import { addSquad, hadalRewards, newWar, order, step, viewOf, type HWar } from '../../src/core/hadal';
+import { addSquad, hadalRewards, newWar, order, step, topOf, viewOf, warNight, type HWar } from '../../src/core/hadal';
 import { HADAL } from '../../src/data/hadal';
 import { totalPower } from '../../src/core/actions';
 import { applyGrants } from '../../src/core/grants';
@@ -22,7 +22,7 @@ import { tierNow } from './covterritory';
 const COLLECTION = 'hadalwar', SYSTEM_USER = '00000000-0000-0000-0000-000000000000', TICK_RATE = 2;
 const PERMISSION = 7;
 interface Side { id: string; name: string; tag: string }
-interface Record_ { matchId: string | null; side: 'a' | 'b' | null; opp: Side | null; startedAt: number; endedAt: number; history: { at: number; opp: Side; result: 'win' | 'draw' | 'loss'; score: [number, number] }[] }
+interface Record_ { matchId: string | null; side: 'a' | 'b' | null; opp: Side | null; startedAt: number; endedAt: number; history: { at: number; opp: Side; result: 'win' | 'draw' | 'loss'; score: [number, number]; night?: boolean; fought?: number; top?: { name: string; kills: number; caps: number }[] }[] }
 interface Queue { list: { g: string; at: number }[] }
 const blank = (): Record_ => ({ matchId: null, side: null, opp: null, startedAt: 0, endedAt: 0, history: [] });
 
@@ -75,7 +75,7 @@ export function handleHadalQueue(ctx: nkruntime.Context, nk: nkruntime.Nakama, p
     const A = sideOf(nk, other.g), B = sideOf(nk, g);
     const ra = readRec(nk, other.g), rb = readRec(nk, g);
     try { nk.storageWrite([{ collection: COLLECTION, key: 'queue', userId: SYSTEM_USER, value: q as unknown as Record<string, unknown>, version, permissionRead: 0, permissionWrite: 0 }]); } catch { continue; }
-    const matchId = nk.matchCreate('hadal', { a: A.id, b: B.id, an: `[${A.tag}] ${A.name}`, bn: `[${B.tag}] ${B.name}` });
+    const matchId = nk.matchCreate('hadal', { a: A.id, b: B.id, an: `[${A.tag}] ${A.name}`, bn: `[${B.tag}] ${B.name}`, night: warNight(t).live });
     nk.storageWrite([
       writeRec(other.g, { ...ra.rec, matchId, side: 'a', opp: B, startedAt: t, endedAt: 0 }),
       writeRec(g, { ...rb.rec, matchId, side: 'b', opp: A, startedAt: t, endedAt: 0 }),
@@ -108,10 +108,10 @@ export function handleHadalView(ctx: nkruntime.Context, nk: nkruntime.Nakama, pa
 }
 
 // ---------------- The match handler (registered in main.ts; Nakama finds these functions by name) ----------------
-interface HadalState { war: HWar; a: string; b: string; settled: boolean; endTick: number }
+interface HadalState { war: HWar; a: string; b: string; settled: boolean; endTick: number; night: boolean }
 
 export function hadalMatchInit(_ctx: nkruntime.Context, _logger: nkruntime.Logger, _nk: nkruntime.Nakama, params: Record<string, unknown>) {
-  const state: HadalState = { war: newWar({ a: String(params.an ?? 'West'), b: String(params.bn ?? 'East') }), a: String(params.a ?? ''), b: String(params.b ?? ''), settled: false, endTick: 0 };
+  const state: HadalState = { war: newWar({ a: String(params.an ?? 'West'), b: String(params.bn ?? 'East') }), a: String(params.a ?? ''), b: String(params.b ?? ''), settled: false, endTick: 0, night: params.night === true };
   return { state, tickRate: TICK_RATE, label: JSON.stringify({ hadal: true, a: state.a, b: state.b }) };
 }
 // Commanders reach the war through matchSignal, never by joining the realtime match.
@@ -144,7 +144,7 @@ function settleWar(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunti
   const w = state.war, at = Date.now();
   const resultOf = (side: 'a' | 'b'): 'win' | 'draw' | 'loss' => (w.winner === 'draw' ? 'draw' : w.winner === side ? 'win' : 'loss');
   for (const q of Object.values(w.squads)) {
-    const r = resultOf(q.side), grants = hadalRewards(r);
+    const r = resultOf(q.side), grants = hadalRewards(r, state.night);
     try {
       transact(nk, { ...ctx, userId: q.id, username: '' }, () => Date.now(), (s) => {
         applyGrants(s, grants);
@@ -158,7 +158,7 @@ function settleWar(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunti
       const { rec, version } = readRec(nk, g);
       const opp = rec.opp ?? { id: '', name: 'Covenant', tag: '' };
       rec.endedAt = at;
-      rec.history.unshift({ at, opp, result: resultOf(side), score: [Math.floor(w.score[side]), Math.floor(w.score[side === 'a' ? 'b' : 'a'])] });
+      rec.history.unshift({ at, opp, result: resultOf(side), score: [Math.floor(w.score[side]), Math.floor(w.score[side === 'a' ? 'b' : 'a'])], night: state.night, fought: Object.values(w.squads).filter((q) => q.side === side).length, top: topOf(w, side) });
       rec.history = rec.history.slice(0, 20);
       nk.storageWrite([writeRec(g, rec, version)]);
       notifyCovenant(nk, g, '', LIVE.COV_EVENT, 'hadal', { kind: 'hadal', text: `Hadal War ${resultOf(side) === 'win' ? 'won' : resultOf(side) === 'draw' ? 'drawn' : 'lost'} against [${opp.tag}] ${opp.name}.` }, undefined, logger);

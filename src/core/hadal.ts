@@ -163,8 +163,18 @@ export function viewOf(w: HWar, you: string): HView {
   };
 }
 
-/** Rewards for each commander who fought, by the war's result. Crystals, Combat Manuals and Standard Relay Beacons. */
-export function hadalRewards(result: 'win' | 'draw' | 'loss') {
-  const t = { win: [250, 40, 2], draw: [150, 25, 1], loss: [80, 15, 0] }[result];
-  return [{ type: 'crystals' as const, amount: t[0] }, { type: 'combatManuals' as const, amount: t[1] }, ...(t[2] ? [{ type: 'silverKeys' as const, amount: t[2] }] : [])];
+/** Rewards for each commander who fought, by the war's result (×1.5 for a war started on War Night). */
+export function hadalRewards(result: 'win' | 'draw' | 'loss', night = false) {
+  const t = { win: [250, 40, 2], draw: [150, 25, 1], loss: [80, 15, 0] }[result], k = night ? HADAL.nightBonus : 1;
+  return [{ type: 'crystals' as const, amount: Math.round(t[0] * k) }, { type: 'combatManuals' as const, amount: Math.round(t[1] * k) }, ...(t[2] ? [{ type: 'silverKeys' as const, amount: Math.round(t[2] * k) }] : [])];
 }
+/** This week's War Night (or the next one): Wednesday evening UTC. */
+export function warNight(now: number): { live: boolean; startAt: number; endAt: number } {
+  const DAY = 86_400_000, d = new Date(now), dow = d.getUTCDay(), midnight = Math.floor(now / DAY) * DAY;
+  let start = midnight + ((HADAL.nightDay - dow + 7) % 7) * DAY + HADAL.nightFrom * 3_600_000;
+  let end = start - HADAL.nightFrom * 3_600_000 + HADAL.nightTo * 3_600_000;
+  if (now >= end) { start += 7 * DAY; end += 7 * DAY; }
+  return { live: now >= start && now < end, startAt: start, endAt: end };
+}
+/** The top commanders of a war (by ships sunk, then captures), for the history. */
+export const topOf = (w: HWar, side: HadalSide) => Object.values(w.squads).filter((q) => q.side === side).sort((a, b) => b.kills - a.kills || b.caps - a.caps || b.power - a.power).slice(0, 3).map((q) => ({ name: q.name, kills: q.kills, caps: q.caps }));

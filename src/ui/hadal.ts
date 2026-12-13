@@ -8,10 +8,10 @@ import type { HView } from '../core/hadal';
 import { fmtTime } from '../core/format';
 import { esc, sprite } from './html';
 import { rIcons } from './compact';
-import { hadalRewards } from '../core/hadal';
+import { hadalRewards, warNight } from '../core/hadal';
 
 export interface HadalSide_ { id: string; name: string; tag: string }
-export interface HadalStatus { inCovenant: boolean; officer: boolean; queued: boolean; queuedAt: number; waiting: number; match: { id: string; side: HadalSide; opp: HadalSide_; startedAt: number } | null; history: { at: number; opp: HadalSide_; result: 'win' | 'draw' | 'loss'; score: [number, number] }[] }
+export interface HadalStatus { inCovenant: boolean; officer: boolean; queued: boolean; queuedAt: number; waiting: number; match: { id: string; side: HadalSide; opp: HadalSide_; startedAt: number } | null; history: { at: number; opp: HadalSide_; result: 'win' | 'draw' | 'loss'; score: [number, number]; night?: boolean; fought?: number; top?: { name: string; kills: number; caps: number }[] }[] }
 let status: HadalStatus | null = null;
 export const setHadalStatus = (s: HadalStatus | null) => { status = s; };
 export const hadalStatus = () => status;
@@ -23,22 +23,27 @@ export function hadalPanel(online: boolean, now: number): { body: string; footer
     <li>Hold <b>Control Points</b> (+${HADAL.pointScore}/s) and <b>Power Stations</b> (+${HADAL.stationScore}/s, +${HADAL.stationDmg * 100}% damage for your side, faster <b>Supply Tunnels</b>). Sinking a squadron scores ${HADAL.killScore}.</li>
     <li>First to ${HADAL.winScore.toLocaleString('en-US')} or the higher score at the end wins. Sunk squadrons return to their Home Trench after ${HADAL.respawnMs / 1000} s.</li></ul>`;
   const rewards = `<div class="hw-rew">${(['win', 'draw', 'loss'] as const).map((r) => `<div><b>${r === 'win' ? 'Victory' : r === 'draw' ? 'Draw' : 'Defeat'}</b>${rIcons(hadalRewards(r))}</div>`).join('')}</div>`;
+  const wn = warNight(now);
+  const night = `<div class="hw-night${wn.live ? ' live' : ''}"><b>🌙 War Night${wn.live ? ' · LIVE' : ''}</b><small>${wn.live ? `Wars started now pay ×${HADAL.nightBonus}. Ends in ${fmtTime((wn.endAt - now) / 1000)}.` : `Wednesdays 18:00–24:00 UTC: most Covenants register then, and wars started then pay ×${HADAL.nightBonus}. Next in ${fmtTime((wn.startAt - now) / 1000)}.`}</small></div>`;
   const head = `<div class="hw-head"><img src="${sprite('map/citadel')}" alt="" draggable="false"><div><h2>THE HADAL WAR</h2><p>Covenant against Covenant, live, on a battlefield of its own.</p></div></div>`;
-  if (!online) return { body: `${head}${rules}<p class="meta hw-note">The Hadal War is fought between real Covenants on the game server. Sign in online to take part.</p>${rewards}`, footer: '' };
+  if (!online) return { body: `${head}${night}${rules}<p class="meta hw-note">The Hadal War is fought between real Covenants on the game server. Sign in online to take part.</p>${rewards}`, footer: '' };
   const st = status;
   if (!st) return { body: `${head}<p class="meta">Checking your Covenant's war status…</p>`, footer: '' };
   if (!st.inCovenant) return { body: `${head}${rules}<p class="meta hw-note">Join a Covenant to fight in the Hadal War.</p>${rewards}`, footer: '' };
-  const hist = st.history.length ? `<div class="hw-hist"><h3>Past wars</h3>${st.history.map((h) => `<div class="hw-h ${h.result}"><b>${h.result === 'win' ? '🏆 Victory' : h.result === 'draw' ? 'Draw' : 'Defeat'}</b><span class="grow">vs [${esc(h.opp.tag)}] ${esc(h.opp.name)}</span><em>${h.score[0].toLocaleString('en-US')}–${h.score[1].toLocaleString('en-US')}</em></div>`).join('')}</div>` : '';
+  const ago = (t: number) => { const m = Math.max(0, Math.round((now - t) / 60_000)); return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
+  const wins = st.history.filter((h) => h.result === 'win').length;
+  const hist = st.history.length ? `<div class="hw-hist"><h3>War record <small>${wins} won of ${st.history.length}</small></h3>${st.history.map((h) => `<details class="hw-h ${h.result}"><summary><b>${h.result === 'win' ? '🏆 Victory' : h.result === 'draw' ? 'Draw' : 'Defeat'}</b><span class="grow">vs [${esc(h.opp.tag)}] ${esc(h.opp.name)}<small>${ago(h.at)}${h.night ? ' · War Night' : ''}${h.fought ? ` · ${h.fought} fought` : ''}</small></span><em>${h.score[0].toLocaleString('en-US')}–${h.score[1].toLocaleString('en-US')}</em></summary>
+    ${h.top?.length ? `<div class="hw-top3">${h.top.map((t, i) => `<span><b>${i + 1}</b>${esc(t.name)}<small>${t.kills} sunk · ${t.caps} captures</small></span>`).join('')}</div>` : '<p class="meta">No commander stats for this war.</p>'}</details>`).join('')}</div>` : '';
   if (st.match) {
     const left = Math.max(0, st.match.startedAt + HADAL.lengthMs - now);
-    return { body: `${head}<div class="hw-live"><b>⚔ AT WAR</b><span>vs [${esc(st.match.opp.tag)}] ${esc(st.match.opp.name)}</span><small>${fmtTime(left / 1000)} left · you fight for the ${st.match.side === 'a' ? 'West' : 'East'}</small></div>${rules}${rewards}${hist}`,
+    return { body: `${head}${night}<div class="hw-live"><b>⚔ AT WAR</b><span>vs [${esc(st.match.opp.tag)}] ${esc(st.match.opp.name)}</span><small>${fmtTime(left / 1000)} left · you fight for the ${st.match.side === 'a' ? 'West' : 'East'}</small></div>${rules}${rewards}${hist}`,
       footer: '<button class="btn glow" data-act="hadalenter">ENTER THE BATTLEFIELD</button>' };
   }
   const queue = st.queued ? `<div class="hw-q"><b>Registered</b><small>Waiting for another Covenant to register (${fmtTime(Math.max(0, st.queuedAt + HADAL.queueMs - now) / 1000)} left). You are only ever matched with a real Covenant.</small></div>`
     : `<p class="meta">${st.waiting ? `${st.waiting} Covenant${st.waiting === 1 ? ' is' : 's are'} waiting for an opponent: register to start a war now.` : 'No Covenant is waiting: register and the next one to register is your opponent.'}</p>`;
   const footer = !st.officer ? '<p class="meta hw-note">Your officers and Warlord register the Covenant.</p>'
     : st.queued ? '<button class="btn ghost" data-act="hadalqueue" data-v="cancel">WITHDRAW REGISTRATION</button>' : '<button class="btn glow" data-act="hadalqueue">REGISTER THE COVENANT</button>';
-  return { body: `${head}${queue}${rules}${rewards}${hist}`, footer };
+  return { body: `${head}${night}${queue}${rules}${rewards}${hist}`, footer };
 }
 
 // ---------------- The battlefield ----------------

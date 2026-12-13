@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addSquad, hadalRewards, newWar, order, route, step, viewOf } from '../src/core/hadal';
+import { addSquad, hadalRewards, newWar, order, route, step, viewOf, warNight } from '../src/core/hadal';
 import { HADAL } from '../src/data/hadal';
 import type { GameState } from '../src/core/state';
 
@@ -45,6 +45,16 @@ describe('Hadal War simulation', () => {
   });
 });
 
+describe('War Night', () => {
+  it('is Wednesday 18:00–24:00 UTC and pays ×1.5', () => {
+    const wed18 = Date.UTC(2026, 11, 16, 18), tue = Date.UTC(2026, 11, 15, 12);
+    expect(warNight(tue)).toEqual({ live: false, startAt: wed18, endAt: wed18 + 6 * 3_600_000 });
+    expect(warNight(wed18 + 60_000).live).toBe(true);
+    expect(warNight(wed18 + 6 * 3_600_000).startAt).toBe(wed18 + 7 * 86_400_000);
+    expect(hadalRewards('win', true)).toEqual([{ type: 'crystals', amount: 375 }, { type: 'combatManuals', amount: 60 }, { type: 'silverKeys', amount: 3 }]);
+  });
+});
+
 describe('Hadal War on the game server (authoritative match)', () => {
   it('pairs two real Covenants, lets members enter and fight, then pays everyone who fought and records the result', async () => {
     const { handleLoad, setupLeaderboards, transact } = await import('../server/src/game');
@@ -87,6 +97,8 @@ describe('Hadal War on the game server (authoritative match)', () => {
     const end = H.handleHadalStatus(ctxFor(A), nk, now);
     expect(end.match).toBeNull();
     expect(end.history[0].result).toBe('win'); // West held more of the field
+    expect(end.history[0]).toMatchObject({ night: false, fought: 2 });
+    expect(end.history[0].top?.length).toBe(2);
     expect(H.handleHadalStatus(ctxFor(B), nk, now).history[0].result).toBe('loss');
     const a2 = handleLoad(ctxFor(A2), nk, now).state;
     expect(a2.crystals - crystals0).toBeGreaterThanOrEqual(250); // the war's 250 (other income may land on the same load)

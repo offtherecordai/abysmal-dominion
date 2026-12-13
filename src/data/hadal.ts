@@ -43,4 +43,6 @@ export const HADAL = {
   hpPerStrength: 20, dpsPerStrength: 0.6, minPower: 1000,
   /** Registration expires if no other Covenant registers within this long. */
   queueMs: 2 * 3_600_000,
+  /** War Night: every Wednesday 18:00–24:00 UTC most Covenants register together; a war started then pays ×1.5. */
+  nightDay: 3, nightFrom: 18, nightTo: 24, nightBonus: 1.5,
 } as const;
