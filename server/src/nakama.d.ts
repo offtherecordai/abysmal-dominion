@@ -19,6 +19,11 @@ declare namespace nkruntime {
     storageRead(reqs: StorageReadRequest[]): StorageObject[];
     storageWrite(reqs: StorageWriteRequest[]): { version: string }[];
     /** Outbound HTTP (used only for the optional avatar moderation service). */
+    /** Signs a JWT (RS256 for the Firebase service account). */
+    jwtGenerate?(algorithm: string, signingKey: string, claims: Record<string, string | number>): string;
+    hmacSha256Hash?(input: string, key: string): ArrayBuffer;
+    binaryToString?(data: ArrayBuffer): string;
+    base16Encode?(input: string | ArrayBuffer): string;
     httpRequest?(url: string, method: 'get' | 'post', headers?: Record<string, string>, body?: string, timeout?: number): { code: number; headers?: Record<string, string>; body?: string };
     leaderboardCreate(id: string, authoritative: boolean, sortOrder?: 'ascending' | 'descending', operator?: 'best' | 'set' | 'incr' | 'decr', resetSchedule?: string | null, metadata?: Record<string, unknown> | null, enableRanks?: boolean): void;
     leaderboardRecordWrite(id: string, ownerId: string, username?: string, score?: number, subscore?: number, metadata?: Record<string, unknown> | null): LeaderboardRecord;

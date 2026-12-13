@@ -3,6 +3,9 @@
  * time, runs the same command table the client uses, validates real-money receipts and publishes leaderboards.
  * Nothing here trusts a state blob from the client — clients only ever send commands.
  */
+import { configurePush } from './push';
+import { LIVE, groupOf, notifyCovenant } from './live';
+const RALLY_CMDS = new Set(['rallyhostile', 'behemoth']);
 import liveopsJson from '../../public/liveops.json';
 import { ONLINE_BLOCKED, runCommand, type Command, type CommandResult } from '../../src/core/commands';
 import { totalPower } from '../../src/core/actions';
@@ -147,6 +150,7 @@ export interface SectorWant { points?: { X: number; Y: number }[]; all?: boolean
 /** Load → settle raids → mutate → save (atomically, with all touched saves), retrying when requests race. */
 export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: () => number, fn: (s: GameState, tx: Tx) => T, logger?: nkruntime.Logger, want: SectorWant = {}): { state: GameState; out: T } {
   if (!ctx.userId) throw new GameError('Sign in first', PERMISSION);
+  configurePush(ctx.env); // each runtime VM learns the push key from the request's env
   for (let attempt = 0; ; attempt++) {
     const t = now();
     const tx = new Tx(nk, ctx.userId, loadState(nk, ctx.userId, t)!, t);
@@ -204,6 +208,11 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     if (c?.t === 'teleport' && Array.isArray(c.a) && Number.isInteger(c.a[0]) && Number.isInteger(c.a[1])) want.points!.push({ X: c.a[0] as number, Y: c.a[1] as number });
   }
   const { state, out } = transact(nk, ctx, now, (s) => req.cmds!.map((c) => (c && ONLINE_BLOCKED.has(c.t) ? { ok: false, reason: 'Not available online' } : runCommand(s, c))), logger, want);
+  // A rally you lead musters: your Covenant hears it at once (and on their phones, if they opted in).
+  if (req.cmds.some((c, i) => c && RALLY_CMDS.has(c.t) && out[i]?.ok)) {
+    const g = groupOf(nk, ctx.userId), who = state.commander || ctx.username;
+    if (g) notifyCovenant(nk, g, ctx.userId, LIVE.RALLY, 'rally', { text: `${who} launched a Covenant rally: 5 minutes to join` }, { cat: 'rally', title: 'Covenant rally launched', body: `${who} is mustering a rally. Join within 5 minutes.` }, logger);
+  }
   return { state, serverNow: state.now, results: out };
 }
 

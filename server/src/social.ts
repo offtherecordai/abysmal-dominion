@@ -11,6 +11,7 @@ import { uid, type GameState } from '../../src/core/state';
 import { isRecruited } from '../../src/core/heroes';
 import { BOARDS, GameError, boardName, handlePurchase, loadState, transact, type SyncResponse } from './game';
 import { readRegistry, registryWrite } from './sectors';
+import { LIVE, notifyCovenant, notifyUser } from './live';
 import { COVENANT_CRATE, SURGE_PACKS, receiveCrate } from '../../src/core/storm';
 import { SKU_BY_ID } from '../../src/monetization/catalog';
 import { magmaCoreLevel } from '../../src/core/economy';
@@ -104,8 +105,10 @@ export function handleRaid(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload
     if (!chk.ok) return chk;
     launchRealRaid(s, me, boardName(s, me), def, target, boardName(def, target), squad, hero, uid('raid'));
     logger?.info('raid launched %s -> %s', me, target);
-    return { ok: true as const };
+    return { ok: true as const, from: boardName(s, me), tag: s.pact?.tag ?? '' };
   }, logger);
+  // The defender hears it at once: a red alert in the game, and a high-priority phone push if they opted in.
+  if (out.ok) notifyUser(nk, target, LIVE.RAID_INCOMING, 'raid_incoming', { from: out.from, tag: out.tag }, { cat: 'hostile', title: 'Incoming hostile fleet!', body: `${out.tag ? `[${out.tag}] ` : ''}${out.from} is sailing at your dome. Raise a Ghost Veil or reinforce.` }, logger);
   return { state, serverNow: state.now, result: out.ok ? { ok: true } : { ok: false, reason: out.reason } };
 }
 
@@ -447,6 +450,8 @@ export function handleChatSend(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
   }
   const ava = s ? publicAvatar(s) : undefined;
   nk.channelMessageSend(id, { text, name: s ? boardName(s, me) : ctx.username, tag: s?.pact?.tag ?? '', ...(isPortraitKey(ava) ? { ava } : {}) }, me, ctx.username, true);
+  // Covenant chat is live: members' games fetch the new line at once.
+  if (req.channel === 'pact') { const g = myGroup(nk, me); if (g) notifyCovenant(nk, g.group.id, me, LIVE.COV_CHAT, 'cov_chat', { name: s ? boardName(s, me) : ctx.username }); }
   return handleChatList(ctx, nk, JSON.stringify({ channel: req.channel }), now);
 }
 

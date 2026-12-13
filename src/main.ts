@@ -5,7 +5,7 @@ import * as Wr from './core/wars';
 import { powerTick } from './ui/juice';
 import { GROUND } from './ui/dome';
 import { stormClock } from './ui/stormui';
-import { listenForMoves } from './net/socket';
+import { LIVE, listenForMoves } from './net/socket';
 import { IS_DEV_BUILD, checkDevKey, enforcerAvailable, freePacksOn, lockOwner, secretTapCounter, secretTriggerEnabled, unlockOwner } from './utils/devEnforcer';
 import '@fontsource/oswald/latin-500.css';
 import '@fontsource/oswald/latin-600.css';
@@ -232,6 +232,35 @@ function placeToast(el: HTMLElement) {
   if (upper) { const lower = atBottom(); if (lower > upper) atY(top); }
   el.classList.remove('placing');
 }
+/**
+ * "Reconnecting to Trench…": a slim, non-blocking strip under the HUD while the signal is gone (the game keeps
+ * running on its own clock and queues your commands). When the link returns it hides and the game resyncs at once,
+ * so timers and marches snap back to the server's copy.
+ */
+let linkDownAt = 0, relinkTimer = 0;
+function relink(down: boolean) {
+  let el = document.querySelector<HTMLElement>('.relink');
+  if (down) {
+    if (linkDownAt) return;
+    linkDownAt = Date.now();
+    clearTimeout(relinkTimer);
+    relinkTimer = window.setTimeout(() => {
+      if (!linkDownAt) return;
+      if (!el) { el = document.createElement('div'); el.className = 'relink'; el.setAttribute('role', 'status'); el.innerHTML = '<i aria-hidden="true"></i><span>Reconnecting to Trench…</span>'; document.body.appendChild(el); }
+      el.classList.add('on');
+    }, 2500); // a blip shorter than this never shows
+    return;
+  }
+  if (!linkDownAt) return;
+  linkDownAt = 0; clearTimeout(relinkTimer);
+  el?.classList.remove('on');
+  if (sync) { void sync.retryNow(); sync.poke(); }
+}
+function setLink(open: boolean) { relink(!open); }
+if (typeof window !== 'undefined') {
+  window.addEventListener('offline', () => { if (sync) relink(true); });
+  window.addEventListener('online', () => { if (sync) relink(false); });
+}
 function offlineNotice() {
   notice(OFFLINE_REASON, 'Retry now', () => {
     toast('Reconnecting…');
@@ -270,7 +299,7 @@ const sync = gameServer ? new SyncEngine(gameServer, {
   getState: () => state,
   // The server's copy replaces ours. When it re-issued a timer's id, redraw so no button still carries the old one.
   setState: (s) => { const before = queueIds(state); noteQueues(state); state = s; if (queueIds(s) !== before) queueMicrotask(render); },
-  onStatus: (st, detail) => { if (ui.net) { const was = ui.net.status; ui.net.status = st; if (st === 'offline' && was !== 'offline') toast(`Offline — ${detail ?? 'retrying'}. Progress will sync when the server is back.`, true); else if (st === 'online' && was === 'offline') toast('Reconnected'); render(); } },
+  onStatus: (st, detail) => { void detail; if (ui.net) { const was = ui.net.status; ui.net.status = st; if (st === 'offline' && was !== 'offline') relink(true); else if (st === 'online' && was === 'offline') relink(false); render(); } },
   onRejected: (_c, reason) => toast(`Server: ${reason}`, true),
 }) : null;
 
@@ -2493,7 +2522,13 @@ const musicLoaded = preloadMusic(); // download the theme while the loading scre
 requestAnimationFrame(loop);
 startCoreFx();
 void loadLiveOps(state).then((ok) => { if (ok) render(); });
-if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.tab === 'map' && !m.renamed) toast(`${m.tag ? `[${m.tag}] ` : ''}${m.name} teleported to (${m.to.X}, ${m.to.Y})`); });
+if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.tab === 'map' && !m.renamed) toast(`${m.tag ? `[${m.tag}] ` : ''}${m.name} teleported to (${m.to.X}, ${m.to.Y})`); }, (h) => {
+  // Live hints from the Trench: Covenant chat, Covenant activity, an incoming raid, a rally mustering.
+  if (h.code === LIVE.COV_CHAT) { if (ui.chat.channel === 'pact' || ui.tab === 'covenant') void loadChat(); else render(); return; }
+  if (h.code === LIVE.RAID_INCOMING) { sync.poke(); toast(`⚠ Incoming hostile fleet${h.content.from ? ` from ${h.content.tag ? `[${String(h.content.tag)}] ` : ''}${String(h.content.from)}` : ''}!`, true); playSonarPing(true); return; }
+  if (h.code === LIVE.RALLY) { toast(`📯 ${String(h.content.text ?? 'A Covenant rally is mustering')}`); void loadChat(); return; }
+  sync.poke();
+}, (open) => setLink(open));
 if (sync) void sync.start().then((ok) => {
   if (ok && !state.introSeen) ui.modal = { kind: 'intro' };
   render();

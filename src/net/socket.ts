@@ -20,6 +20,15 @@ export function domeMoves(raw: string): DomeMoved[] {
   } catch { return []; }
 }
 
+/** Every other live hint (Covenant chat, Covenant activity, an incoming raid, a rally): code and content. */
+export interface LiveHint { code: number; content: Record<string, unknown> }
+export const LIVE = { COV_CHAT: 102, COV_EVENT: 103, RAID_INCOMING: 105, RALLY: 106 } as const;
+export function liveHints(raw: string): LiveHint[] {
+  try {
+    const list = (JSON.parse(raw) as { notifications?: { notifications?: { code?: number; content?: string | Record<string, unknown> }[] } }).notifications?.notifications ?? [];
+    return list.filter((n) => Number(n.code) > DOME_MOVED && Number(n.code) < 200).map((n) => ({ code: Number(n.code), content: (typeof n.content === 'string' ? JSON.parse(n.content) : n.content) ?? {} }));
+  } catch { return []; }
+}
 /** `http(s)://host` (or '' for same origin) to the socket address. */
 export function socketUrl(base: string, token: string, origin = globalThis.location?.origin ?? ''): string {
   const http = base || origin;
@@ -27,16 +36,16 @@ export function socketUrl(base: string, token: string, origin = globalThis.locat
 }
 
 /** Listen for dome moves. Reconnects with backoff; returns a function that stops listening. */
-export function listenForMoves(server: GameServer, onMove: (m: DomeMoved) => void): () => void {
+export function listenForMoves(server: GameServer, onMove: (m: DomeMoved) => void, onLive?: (h: LiveHint) => void, onState?: (open: boolean) => void): () => void {
   let ws: WebSocket | null = null, stopped = false, wait = 2000, timer: ReturnType<typeof setTimeout> | null = null;
   const open = () => {
     if (stopped || typeof WebSocket === 'undefined') return;
     const token = server.sessionToken;
     if (!token) { timer = setTimeout(open, 3000); return; }
     try { ws = new WebSocket(socketUrl(server.cfg.url, token)); } catch { timer = setTimeout(open, wait = Math.min(60_000, wait * 2)); return; }
-    ws.onopen = () => { wait = 2000; };
-    ws.onmessage = (ev) => { if (typeof ev.data === 'string') for (const m of domeMoves(ev.data)) onMove(m); };
-    ws.onclose = () => { ws = null; if (!stopped) timer = setTimeout(open, wait = Math.min(60_000, wait * 2)); };
+    ws.onopen = () => { wait = 2000; onState?.(true); };
+    ws.onmessage = (ev) => { if (typeof ev.data !== 'string') return; for (const m of domeMoves(ev.data)) onMove(m); if (onLive) for (const h of liveHints(ev.data)) onLive(h); };
+    ws.onclose = () => { ws = null; onState?.(false); if (!stopped) timer = setTimeout(open, wait = Math.min(60_000, wait * 2)); };
     ws.onerror = () => { try { ws?.close(); } catch { /* already closed */ } };
   };
   open();

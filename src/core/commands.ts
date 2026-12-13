@@ -411,7 +411,8 @@ export const COMMANDS: Record<string, Handler> = {
 };
 
 /** Offline-only commands: online, the game server runs these through their own calls (server/src/surge.ts). */
-export const ONLINE_BLOCKED = new Set(['surgestart', 'surgehelp', 'dirsettle', 'vaultpulse']);
+/** Commands the game server refuses (it runs them itself, or a live server decides them: the Trench is assigned by the server). */
+export const ONLINE_BLOCKED = new Set(['surgestart', 'surgehelp', 'dirsettle', 'vaultpulse', 'settrench']);
 
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
 // `teleport` waits too: online, only the server knows where other commanders' domes stand.

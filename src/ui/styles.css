@@ -6140,3 +6140,9 @@ img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none;
 .sv-err { color: #fca5a5; margin: 0; }
 .ml-mail { flex-wrap: wrap; } .ml-mail .grow { flex: 1 1 60%; min-width: 0; } .ml-mail .ricons { margin-left: 34px; }
 .tz h2, .sv h2, .ml h2 { padding-right: 36px; }
+/* Reconnecting to Trench: slim, non-blocking, under the HUD */
+.relink { position: fixed; z-index: 70; left: 50%; top: calc(env(safe-area-inset-top) + 50px); transform: translate(-50%, -8px); display: flex; align-items: center; gap: 8px; padding: 5px 14px; border-radius: 999px;
+  background: #0b1d33ee; border: 1px solid #f59e0b; color: #fde68a; font: 700 12px var(--font-display, sans-serif); letter-spacing: .06em; pointer-events: none; opacity: 0; transition: opacity .3s, transform .3s; }
+.relink.on { opacity: 1; transform: translate(-50%, 0); }
+.relink i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fde68a; border-top-color: transparent; animation: relinkSpin 1s linear infinite; }
+@keyframes relinkSpin { to { transform: rotate(360deg); } }

@@ -2,6 +2,7 @@
  * Nakama entry point. Nakama's JavaScript runtime looks up `InitModule` and every registered RPC by name in the
  * script's global scope, so these stay top-level function declarations (the build strips ES module syntax).
  */
+import { configurePush, handlePushRegister } from './push';
 import { handleVaultPulse, handleVaultView } from './vault';
 import { handleDirectiveBoard } from './directive';
 import { handleSurgeHelp, handleSurgeStart, handleSurgeStatus } from './surge';
@@ -140,13 +141,19 @@ function rpcFreighterBackup(ctx: nkruntime.Context, logger: nkruntime.Logger, nk
   return wrap(logger, () => handleFreighterBackup(ctx, nk, payload, now, logger));
 }
 
+function rpcPushRegister(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handlePushRegister(ctx, nk, payload, now));
+}
 export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
   logger.info('Owner accounts configured: ' + ownerIds(ctx).length);
+  configurePush(ctx.env);
+  logger.info('Phone push: ' + (ctx.env?.FCM_SERVICE_ACCOUNT ? 'on' : 'off (no FCM_SERVICE_ACCOUNT)') + ' · Stripe: ' + (ctx.env?.STRIPE_SECRET_KEY ? 'on' : 'off'));
   setupLeaderboards(nk, logger);
   setupOpsBoards(nk, logger);
   setupFreighterBoard(nk, logger);
   carryOverBoards(nk, logger);
   initializer.registerRpc('ad_load', rpcLoad);
+  initializer.registerRpc('ad_push_register', rpcPushRegister);
   initializer.registerRpc('ad_act', rpcAct);
   initializer.registerRpc('ad_purchase', rpcPurchase);
   initializer.registerRpc('ad_leaderboard', rpcLeaderboard);
