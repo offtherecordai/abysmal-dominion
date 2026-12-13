@@ -246,6 +246,23 @@ export function equipGear(state: GameState, heroId: string, itemId: string): str
   return null;
 }
 
+/** Swap every equipped piece between two recruited heroes in one move (a kit hand-over: nothing goes through the Armory). */
+export function swapGear(state: GameState, a: string, b: string): string | null {
+  const x = state.heroes[a], y = state.heroes[b];
+  if (a === b) return 'Pick another hero';
+  if (!x || !y || !isRecruited(x) || !isRecruited(y)) return 'Hero not recruited';
+  if (!Object.keys(x.gear ?? {}).length && !Object.keys(y.gear ?? {}).length) return 'Neither hero wears any gear';
+  const t = x.gear; x.gear = y.gear ?? {}; y.gear = t ?? {};
+  return null;
+}
+/** Pin or unpin a hero as a favourite. */
+export function toggleFav(state: GameState, id: string): boolean {
+  const f = (state.favHeroes ??= []); const i = f.indexOf(id);
+  if (i >= 0) f.splice(i, 1); else f.push(id);
+  return i < 0;
+}
+export const isFav = (state: GameState, id: string) => !!state.favHeroes?.includes(id);
+
 /** All gear on a hero, summed. */
 export function heroGearStats(h: HeroState): Record<GearStatKey, number> {
   const t: Record<GearStatKey, number> = { attack: 0, armor: 0, speed: 0, sublevel: 0 };

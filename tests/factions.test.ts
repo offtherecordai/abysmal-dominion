@@ -49,3 +49,27 @@ describe('Saved fleet formations', () => {
     expect(runCommand(s, { t: 'formsave', a: [5, [], {}] }).ok).toBe(false);
   });
 });
+
+describe('Favourite heroes and kit swap', () => {
+  it('pins and unpins a favourite; unknown ids are refused', async () => {
+    const { runCommand } = await import('../src/core/commands');
+    const s = newGame(1_700_000_000_000, 9);
+    expect(runCommand(s, { t: 'herofav', a: ['vex'] }).ok).toBe(true);
+    expect(s.favHeroes).toEqual(['vex']);
+    runCommand(s, { t: 'herofav', a: ['vex'] });
+    expect(s.favHeroes).toEqual([]);
+    expect(runCommand(s, { t: 'herofav', a: ['nobody'] }).ok).toBe(false);
+  });
+  it('swaps every gear slot between two recruited heroes, nothing lost or duplicated', async () => {
+    const { runCommand } = await import('../src/core/commands');
+    const s = newGame(1_700_000_000_000, 9);
+    s.heroes.vex = { ...hero('vex'), gear: { harpoon: { level: 30, stars: 2 } } } as HeroState;
+    s.heroes.mara = { ...hero('mara'), gear: { helm: { level: 5, stars: 0 } } } as HeroState;
+    const armory = s.armory.length;
+    expect(runCommand(s, { t: 'gearswap', a: ['vex', 'mara'] }).ok).toBe(true);
+    expect(s.heroes.vex.gear).toEqual({ helm: { level: 5, stars: 0 } });
+    expect(s.heroes.mara.gear).toEqual({ harpoon: { level: 30, stars: 2 } });
+    expect(s.armory.length).toBe(armory);
+    expect(runCommand(s, { t: 'gearswap', a: ['vex', 'vex'] }).ok).toBe(false);
+  });
+});

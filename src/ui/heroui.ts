@@ -9,7 +9,7 @@ import { GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, GEAR_SLOTS, GEAR_STAT_KEYS, 
   gearTier, heroXpNeed, rankOf, type GearSlot, type GearStatKey, type SkillKind } from '../data/heroes';
 import { TROOPS } from '../data/troops';
 import { RESOURCE_IDS, type ResourceBag } from '../data/resources';
-import { ARMORY_MAX, GEAR_FORGE_COST, blankName, canRecruit, gearEnhanceCost, gearStarCost, gearStats, heroLevelCap, heroPower, heroStats, heroTagName, isRecruited, manualsToCap, manualsToNext, promoteCost, promotesRank, rankLabel, skillPct, tierInRank } from '../core/heroes';
+import { ARMORY_MAX, GEAR_FORGE_COST, blankName, canRecruit, gearEnhanceCost, gearStarCost, gearStats, heroLevelCap, heroPower, heroStats, heroTagName, isFav, isRecruited, manualsToCap, manualsToNext, promoteCost, promotesRank, rankLabel, skillPct, tierInRank } from '../core/heroes';
 import * as A from '../core/actions';
 import * as P from '../core/progress';
 import { fmtNum } from '../core/format';
@@ -42,7 +42,7 @@ function rosterCard(s: GameState, id: string, tut: string): string {
   const have = st?.signatures ?? 0, need = UNLOCK_TAGS[h.rarity], ready = !rec && have >= need;
   const foot = rec ? rankBadge(st!) : `${tagBar(have, need)}${ready ? `<button class="btn sm glow hr-recruit" data-act="herorecruit" data-v="${id}">RECRUIT</button>` : `<button class="btn sm ghost hr-find" data-act="findtags" data-v="${id}">Find BioTags</button>`}`;
   return `<div class="hr-card rar-${h.rarity}${rec ? '' : ' locked'}${ready ? ' ready' : ''}${tut}" role="button" tabindex="0" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="selhero" data-v="${id}" title="${esc(h.name)}">
-    <span class="hr-frame">${heroPortrait(id, 'hr-img')}<span class="hr-cls">${classIcon(h.specialty)}</span>${factionMark(id)}${rec ? `<span class="hr-lv">Lv ${st!.level}</span>` : '<span class="hr-lock" aria-hidden="true">🔒</span>'}</span>
+    <span class="hr-frame">${heroPortrait(id, 'hr-img')}<span class="hr-cls">${classIcon(h.specialty)}</span>${factionMark(id)}${isFav(s, id) ? '<span class="hr-fav" aria-label="Favourite">★</span>' : ''}${rec ? `<span class="hr-lv">Lv ${st!.level}</span>` : '<span class="hr-lock" aria-hidden="true">🔒</span>'}</span>
     <span class="hr-name">${esc(heroShort(id))}</span><span class="hr-grade">${RARITY_NAME[h.rarity]}</span>
     ${foot}${heroAction(s, id, st) ? '<i class="dot bang" aria-label="Can level up, ascend or upgrade a skill">!</i>' : ''}</div>`;
 }
@@ -61,6 +61,8 @@ function rosterGrid(s: GameState, tutTarget: boolean): string {
   const ids = HEROES.map((h) => h.id).sort((a, b) => {
     const ra = isRecruited(s.heroes[a]), rb = isRecruited(s.heroes[b]);
     if (ra !== rb) return ra ? -1 : 1;
+    const fa = isFav(s, a), fb = isFav(s, b);
+    if (fa !== fb) return fa ? -1 : 1;
     if (ra) return heroPower(s.heroes[b]!) - heroPower(s.heroes[a]!);
     const ca = canRecruit(s, a), cb = canRecruit(s, b);
     if (ca !== cb) return ca ? -1 : 1;
@@ -110,6 +112,7 @@ function heroDetail(s: GameState, id: string): string {
   const prev = HEROES[(idx + HEROES.length - 1) % HEROES.length].id, next = HEROES[(idx + 1) % HEROES.length].id;
   const head = `<header class="hd-head"><button class="hs2-back" data-act="herogrid" aria-label="Back to the roster">«</button>
     <div class="grow"><span class="hd-rar">${RARITY_NAME[h.rarity]} · ${esc(TROOPS[h.specialty].short)} commander</span><h2 class="hd-name">${nameHtml}</h2></div>
+    <button class="hd-favbtn${isFav(s, h.id) ? ' on' : ''}" data-act="herofav" data-v="${h.id}" aria-pressed="${isFav(s, h.id)}" aria-label="${isFav(s, h.id) ? 'Unpin favourite' : 'Pin as favourite'}">${isFav(s, h.id) ? '★' : '☆'}</button>
     <button class="hd-nav" data-act="selhero" data-v="${prev}" aria-label="Previous hero">‹</button><button class="hd-nav" data-act="selhero" data-v="${next}" aria-label="Next hero">›</button></header>`;
   const portrait = `<div class="hd-portrait rar-${h.rarity}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'hd-img')}<span class="hd-cls" style="--sc:${CLASS_COLOR[h.specialty]}">${classIcon(h.specialty)}</span>${rec ? rankBadge(st!, true) : ''}</div>`;
   const skills = h.skills.map((sk, i) => {
@@ -156,6 +159,7 @@ function heroDetail(s: GameState, id: string): string {
       </div></div>
     ${rankPanel(s, x)}
     <div class="hd-gear">${GEAR_SLOTS.map((g) => gearBox(x.id, x, g, gearCan(g))).join('')}</div>
+    ${gearSwapRow(s, x.id)}
     <div class="hd-skills">${skills}</div>
   </div></section>`;
 }
@@ -178,6 +182,15 @@ const canPay = (s: GameState, c: ResourceBag) => RESOURCE_IDS.every((r) => s.res
 
 export function heroesScreen(s: GameState, selected: string, detail: boolean, tutTarget: boolean): string {
   return detail ? heroDetail(s, selected) : rosterGrid(s, tutTarget);
+}
+
+/** Hand the whole kit to another hero (swap every slot at once): the other recruited heroes, favourites first. */
+function gearSwapRow(s: GameState, id: string): string {
+  const others = HEROES.map((h) => h.id).filter((o) => o !== id && isRecruited(s.heroes[o]))
+    .sort((a, b) => Number(isFav(s, b)) - Number(isFav(s, a)) || heroPower(s.heroes[b]!) - heroPower(s.heroes[a]!));
+  if (!others.length) return '';
+  const pieces = (o: string) => Object.keys(s.heroes[o]?.gear ?? {}).length;
+  return `<details class="hd-swap"><summary>⇄ Swap all gear with another hero</summary><div class="hd-swaplist">${others.map((o) => `<button class="btn sm ghost" data-act="gearswap" data-v="${id}" data-w="${o}"${!pieces(id) && !pieces(o) ? ' disabled' : ''}>${isFav(s, o) ? '★ ' : ''}${esc(heroShort(o))}<small>${pieces(o)} piece${pieces(o) === 1 ? '' : 's'}</small></button>`).join('')}</div></details>`;
 }
 
 /** Gear detail: both upgrade tracks for one piece, unequip, and the Armory pieces that fit this slot. */

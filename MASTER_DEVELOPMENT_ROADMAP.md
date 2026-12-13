@@ -160,7 +160,7 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 | Preserve existing heroes & progression | ✅ | untouched: BioTags, Clearance Ranks, skills, gear, enhancement, mastery |
 | Four factions (Brass Dominion, Drowned Order, Tideborn, Rift Legion) | ✅ | `data/factions.ts`, `core/factions.ts`: all 20 heroes assigned by their existing titles (5 each); fleet sets (2 / 3 of a faction), counter cycle +6% attack in hero-vs-hero battles (Rift → Drowned → Brass → Tideborn → Rift), collection standing bonus for a complete faction; crests on hero cards, Factions panel, set line in the march composer. Tests `tests/factions.test.ts` |
 | Team synergies, collection milestones | ✅ | via faction sets and standings |
-| Equipment / formation presets | 🟡 | march composer has Auto-Fill; saved presets not yet |
+| Equipment / formation presets | ✅ | saved fleet formations F1–F3, whole-kit gear swap, favourite heroes |
 | Scheduled hero generations, new backstories, recruitment intros, cosmetics | ❌ | need new hero portraits and animation art (brief below) |
 | Shared hero training | ❌ | |
 
@@ -221,7 +221,7 @@ stages, construction/expansion animations, caustics pass.
 | Adjustable graphics / low-power mode | ✅ | existing: Battery Saver / Balanced / High |
 | Claim-all, Covenant assistance | ✅ | existing Claim All buttons; real Covenant Help (Phase 1) |
 | Event dashboard & calendar, reminders | 🟡 | Events hub + calendar exist; per-event reminders via push categories exist; Kraken added |
-| Equipment presets, favourite heroes | ❌ | next |
+| Equipment presets, favourite heroes | ✅ | favourites (`herofav`, ★ in roster/detail, pinned first in roster and fleet composer); whole-kit gear swap between heroes (`gearswap`); saved fleet formations F1–F3. Tests in `tests/factions.test.ts` |
 | Chat translation, complete localisation | ❌ | i18n scaffold exists (`t()`); full string extraction + languages still to do |
 | Construction prerequisites / jump to missing resources | 🟡 | to audit |
 

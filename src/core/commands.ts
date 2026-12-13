@@ -22,7 +22,7 @@ import { activateOverdrive } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import type { EventId } from '../data/content';
 import { SEA_MONSTERS, SERVER_EVENTS } from '../data/content';
-import { GEAR_SLOTS, LEGACY_GEAR_SLOT, type GearSlot } from '../data/heroes';
+import { GEAR_SLOTS, HERO_BY_ID, LEGACY_GEAR_SLOT, type GearSlot } from '../data/heroes';
 import { TROOP_CLASSES, type Squad, type TroopClass } from '../data/troops';
 import { purchaseSoft } from '../monetization/store';
 import { offerSeen } from '../monetization/offers';
@@ -36,7 +36,7 @@ import * as Tr from './ops/leviathanTrial';
 import { DECREES, TITLES, type Decree, type TitleId } from './reign';
 import type { Tap } from './expsim';
 import * as I from './intel';
-import { convertBlanks, enhanceGear, equipGear, isRecruited, levelUp, masterGear, promote, recruitHero, relayScan, skillUp, unequipGear, type ScanResult } from './heroes';
+import { convertBlanks, enhanceGear, equipGear, isRecruited, levelUp, masterGear, promote, recruitHero, relayScan, skillUp, swapGear, toggleFav, unequipGear, type ScanResult } from './heroes';
 import * as C from './covenant';
 import { claimGift } from './covgifts';
 import * as Lp from './loops';
@@ -209,6 +209,8 @@ export const COMMANDS: Record<string, Handler> = {
   skillup: (s, a) => bool(skillUp(s, str(a, 0), int(a, 1, 0, 2) as 0 | 1 | 2), 'Cannot upgrade skill'),
   gearunequip: (s, a) => { const r = unequipGear(s, str(a, 0), gearSlot(a, 1)); return r ? no(r) : ok(); },
   gearequip: (s, a) => { const r = equipGear(s, str(a, 0), str(a, 1)); return r ? no(r) : ok(); },
+  gearswap: (s, a) => { const r = swapGear(s, str(a, 0), str(a, 1)); return r ? no(r) : ok(); },
+  herofav: (s, a) => { const id = str(a, 0); if (!HERO_BY_ID[id]) return no('Unknown hero'); return ok(toggleFav(s, id) ? 'Pinned' : 'Unpinned'); },
   // Enhancement: +1 level per step (an empty slot is forged first), up to 10 steps per command.
   gear: (s, a) => { const n = a[2] === undefined ? 1 : int(a, 2, 1, 10); const d = enhanceGear(s, str(a, 0), gearSlot(a, 1), n); return d ? ok(`+${d}`) : no('Not enough Ore, Gas or Alloy (or already +100)'); },
   // Mastery: reforge a star with Pulse Filaments.

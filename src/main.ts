@@ -2052,6 +2052,8 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'herolevel': { const r = await exec('herolevel', v, Number(el.dataset.n || 1)); result(r, r.ok ? `Level ${r.name ?? ''}` : undefined); break; }
     case 'skillup': result(await exec('skillup', v, Number(el.dataset.i))); break;
+    case 'herofav': { const pin = !state.favHeroes?.includes(v); const r = await exec('herofav', v); result(r, pin ? '★ Pinned as a favourite' : 'Unpinned'); break; }
+    case 'gearswap': { const w = el.dataset.w ?? ''; const r = await exec('gearswap', v, w); result(r, `Gear swapped with ${HERO_BY_ID[w]?.name.split(' ')[0] ?? 'that hero'}`); break; }
     case 'gearopen': ui.modal = { kind: 'gear', heroId: v, slot: el.dataset.slot as GearSlot }; break;
     case 'gear': { const r = await exec('gear', v, el.dataset.slot, Number(el.dataset.n || 1)); toast(r.ok ? `Enhanced ${r.name ?? ''}`.trim() : r.reason ?? 'Not enough Ore, Gas or Alloy', !r.ok); break; }
     case 'gearstar': { const r = await exec('gearstar', v, el.dataset.slot); toast(r.ok ? '★ Mastery star reforged' : r.reason ?? 'Not enough Pulse Filaments', !r.ok); break; }

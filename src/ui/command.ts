@@ -96,7 +96,7 @@ const shortName = (name: string) => name.replace(/ ".*"/, '').split(' ').filter(
 export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): string {
   const q = clampSquad(s, ui.march), heroes = fleetHeroes(s, ui.marchHeroes);
   const cap = A.marchCapacity(s, heroes, q), n = squadSize(q);
-  const roster = HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => heroPower(s.heroes[b.id]!) - heroPower(s.heroes[a.id]!));
+  const roster = HEROES.filter((h) => isRecruited(s.heroes[h.id])).sort((a, b) => Number(!!s.favHeroes?.includes(b.id)) - Number(!!s.favHeroes?.includes(a.id)) || heroPower(s.heroes[b.id]!) - heroPower(s.heroes[a.id]!));
   // Three big slots, Lead first. Tap a filled slot to send that hero back to the bench.
   const slots = [0, 1, 2].map((i) => {
     const id = heroes[i], h = id ? HEROES.find((x) => x.id === id) : undefined;

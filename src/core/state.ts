@@ -302,6 +302,8 @@ export interface GameState {
   blackCurrent?: import('./blackcurrent').BcState;
   /** Saved fleet formations (march composer): heroes and sub counts, three slots. */
   formations?: ({ heroes: string[]; squad: Squad } | null)[];
+  /** Favourite heroes (pinned first in the roster and the fleet composer). */
+  favHeroes?: string[];
   /** Wrath of the Kraken: sorties, the outbox to the Covenant's board, and the board as last mirrored (core/wrath.ts). */
   wrath?: import('./wrath').WrathSave;
   /** The Dominion's crew: roles, morale, settlement events (core/crew.ts). Created at Magma Core 2. */
