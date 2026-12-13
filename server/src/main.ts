@@ -16,6 +16,7 @@ import { handleMetrics } from './metrics';
 import { handleCrucibleFight, handleCrucibleTargets, handleTrialBoard, setupOpsBoards } from './ops';
 import { handleAvatarQueue, handleAvatarReport, handleAvatarReview, handleAvatarSet } from './avatar';
 import { GameError, ownerIds, handleAct, handleLeaderboard, handleLoad, handleReset, setupLeaderboards } from './game';
+import { handleHadalQueue, handleHadalStatus, handleHadalView, hadalMatchInit, hadalMatchJoin, hadalMatchJoinAttempt, hadalMatchLeave, hadalMatchLoop, hadalMatchSignal, hadalMatchTerminate } from './hadal';
 import {
   handlePactCreate, handlePactJoin, handlePactLeave, handlePactOrder, handlePacts, handleChatList, handleChatPeek, handleChatReport, handleChatSend, handleDev, handleRaid, handleScout, handleTargets,
   handlePurchaseWithBeacon, handleDeleteAccount, handlePicketSend, handlePicketEnd,
@@ -63,6 +64,15 @@ function rpcPicketSend(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
 }
 function rpcPicketEnd(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handlePicketEnd(ctx, nk, payload, now, logger));
+}
+function rpcHadalStatus(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleHadalStatus(ctx, nk, now));
+}
+function rpcHadalQueue(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleHadalQueue(ctx, nk, payload, now, logger));
+}
+function rpcHadalView(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handleHadalView(ctx, nk, payload, now));
 }
 function rpcPacts(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
   return wrap(logger, () => handlePacts(ctx, nk, now, logger));
@@ -236,5 +246,18 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_directive_board', rpcDirectiveBoard);
   initializer.registerRpc('ad_vault_view', rpcVaultView);
   initializer.registerRpc('ad_vault_pulse', rpcVaultPulse);
+  initializer.registerRpc('ad_hadal_status', rpcHadalStatus);
+  initializer.registerRpc('ad_hadal_queue', rpcHadalQueue);
+  initializer.registerRpc('ad_hadal_view', rpcHadalView);
+  // The Hadal War's authoritative match (AD-4). Nakama's JS runtime looks these functions up by name.
+  initializer.registerMatch('hadal', {
+    matchInit: hadalMatchInit,
+    matchJoinAttempt: hadalMatchJoinAttempt,
+    matchJoin: hadalMatchJoin,
+    matchLeave: hadalMatchLeave,
+    matchLoop: hadalMatchLoop,
+    matchTerminate: hadalMatchTerminate,
+    matchSignal: hadalMatchSignal,
+  });
   logger.info('Abysmal Dominion module loaded');
 }

@@ -6650,3 +6650,23 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 /* Sickbay */
 .cw-sick { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: #2a0f12cc; border: 1px solid #9f1239; }
 .cw-sick b { display: block; color: #fecdd3; font-size: 13px; } .cw-sick small { display: block; color: #e2e8f0; font-size: 11px; margin-top: 2px; }
+/* The Hadal War */
+.hw-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; } .hw-head img { width: 72px; height: 72px; object-fit: contain; }
+.hw-head h2 { margin: 0; font: 900 18px var(--font-display, system-ui); letter-spacing: .06em; } .hw-head p { margin: 2px 0 0; color: #94a3b8; font-size: 12px; }
+.hw-rules { margin: 8px 0; padding-left: 18px; font-size: 12px; line-height: 1.5; color: #cbd5e1; }
+.hw-rew { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; } .hw-rew > div { padding: 6px; border-radius: 10px; background: #051a2ecc; border: 1px solid #1f4d74; text-align: center; } .hw-rew b { display: block; font-size: 11px; margin-bottom: 4px; }
+.hw-live, .hw-q { padding: 10px 12px; border-radius: 12px; margin: 8px 0; background: linear-gradient(90deg, #3b0a0acc, #051a2ecc); border: 1px solid #b91c1c; } .hw-live b, .hw-q b { display: block; color: #fecaca; } .hw-live small, .hw-q small { display: block; font-size: 11px; color: #e2e8f0; }
+.hw-q { background: #051a2ecc; border-color: #2f86c4; } .hw-q b { color: #bae6fd; } .hw-note { text-align: center; }
+.hw-hist h3 { font-size: 12px; letter-spacing: .08em; color: #7fb6d9; margin: 10px 0 4px; } .hw-h { display: flex; gap: 8px; align-items: center; padding: 6px 10px; margin: 4px 0; border-radius: 10px; background: #051a2ecc; font-size: 12px; } .hw-h.win b { color: #fde68a; } .hw-h.loss b { color: #fca5a5; }
+.hw-root { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 40%, #0b2a4a 0%, #020a16 75%); color: #e6f7ff; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.hw-load { margin: auto; display: grid; gap: 12px; text-align: center; }
+.hw-top { padding: 10px 56px 6px 12px; position: relative; } .hw-top .mg-x { position: absolute; right: 10px; top: 10px; }
+.hw-score { display: flex; align-items: center; gap: 8px; } .hw-score > span:not(.hw-clock) { flex: 1; display: flex; gap: 6px; align-items: baseline; color: var(--c); font-size: 12px; min-width: 0; } .hw-score > span:last-child { justify-content: flex-end; }
+.hw-score b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hw-score em { font: 900 18px system-ui; font-style: normal; } .hw-clock { font: 900 15px system-ui; padding: 2px 8px; border-radius: 8px; background: #0f2a44; }
+.hw-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 6px; background: #1e293b; } .hw-goal { display: block; font-size: 10px; color: #94a3b8; margin-top: 4px; }
+.hw-map { flex: 1; width: 100%; min-height: 0; } .hw-e { stroke: #335d82; stroke-width: 0.6; } .hw-e.tunnel { stroke: #a78bfa; stroke-dasharray: 1.6 1.2; }
+.hw-n { cursor: pointer; } .hw-cap { fill: none; stroke-width: 0.9; } .hw-lbl { font: 700 2.6px system-ui; fill: #cbd5e1; text-anchor: middle; paint-order: stroke; stroke: #020a16; stroke-width: 0.6px; }
+.hw-you { fill: none; stroke: #fff; stroke-width: 0.5; animation: hwpulse 1.2s ease-in-out infinite; } @keyframes hwpulse { 50% { stroke-opacity: .2; } } @media (prefers-reduced-motion: reduce) { .hw-you { animation: none; } }
+.hw-me { padding: 8px 12px; background: #051a2ee6; border-top: 1px solid #1f4d74; } .hw-me b { display: block; font-size: 13px; } .hw-me small { color: #94a3b8; font-size: 11px; }
+.hw-feed { padding: 4px 12px 10px; max-height: 92px; overflow: hidden; } .hw-feed p { margin: 2px 0; font-size: 11px; color: #94a3b8; }
+.hw-over { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 16px 24px; border-radius: 16px; background: #020a16ee; border: 2px solid #eab308; text-align: center; } .hw-over b { display: block; font: 900 26px var(--font-display, system-ui); color: #fde68a; } .hw-over small { color: #e2e8f0; }

@@ -211,18 +211,18 @@ function restCard(s: GameState): string {
  * the daily Leviathan Trial, core/liveops.ts), then the calendar's event of the day (Brass Tide, Kill Event, Storm,
  * Conquest, Battle) when one is on or coming up. Never a lone countdown.
  */
-type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind | 'cal' | 'cvc' | 'svs' | 'roulette' | 'wrath' | 'bc';
+type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind | 'cal' | 'cvc' | 'svs' | 'roulette' | 'wrath' | 'bc' | 'hadal';
 const LIVE_ART: Record<L.LiveId | 'trial', { icon: string; bg: string }> = {
   mobilize: { icon: 'act_build', bg: 'ev/mobilization' }, hunt: { icon: 'act_hunt', bg: 'ev/trench_kill' }, dredge: { icon: 'act_dredge', bg: 'ev/throne_clash' }, trial: { icon: 'act_behemoth', bg: 'ev/storm' },
 };
 export function eventsView(s: GameState, ui: UiState): string {
   const shown = eventSlots(s.now);
   const liveTabs: HubTab[] = [...L.LIVE_EVENTS.map((e) => `live:${e.id}` as HubTab), 'live:trial'];
-  const keys: HubTab[] = ['cal', 'roulette', 'cvc', 'svs', 'wrath', 'bc', ...liveTabs, ...shown.map((x) => x.slot.kind)];
+  const keys: HubTab[] = ['cal', 'roulette', 'cvc', 'svs', 'wrath', 'bc', 'hadal', ...liveTabs, ...shown.map((x) => x.slot.kind)];
   const pick: HubTab = ui.eventTab && keys.includes(ui.eventTab as HubTab) ? ui.eventTab as HubTab : liveTabs[0];
   const trialDots = Tr.trial(s).attempts < Tr.TRIAL_ATTEMPTS ? 1 : 0;
   const liveBtn = (k: HubTab, name: string, art: { icon: string }, n: number) => `<button class="${pick === k ? 'on' : ''}" data-act="evtab" data-v="${k}"><span class="es-i">${img(art.icon)}</span><small>${esc(name)}</small><i class="es-live" aria-label="Live"></i>${dot(n)}</button>`;
-  const strip = `<nav class="ev-strip ev-hub"><button class="es-cal${pick === 'cal' ? ' on' : ''}" data-act="evtab" data-v="cal"><span class="es-i">${CAL_BTN}</span><small>Calendar</small></button><button class="es-rw${pick === 'roulette' ? ' on' : ''}" data-act="evtab" data-v="roulette"><span class="es-i">${WHEEL_SVG}</span><small>Roulette</small><i class="es-live" aria-label="Live"></i>${dot(Lp.rouletteDot(s))}</button>${warBtn('cvc', 'Showdown', CVC_ICON, Wr.cvcLive(s.now), Wr.cvcReady(s), pick)}${warBtn('svs', 'Trench War', SVS_ICON, Wr.svsNow(s.now).phase === 'prep' || Wr.svsNow(s.now).phase === 'battle', Wr.svsReady(s), pick)}${warBtn('wrath', 'Kraken', WRATH_ICON, Wh.wrathWindow(s.now).live, Wh.wrathWindow(s.now).live && s.pact?.id ? Wh.sortiesLeft(s) : 0, pick)}${warBtn('bc', 'Current', BC_ICON, Bk.bcWindow(s.now).live, Bk.bcWindow(s.now).live ? Bk.BC_MILES.filter((m, i) => Bk.bc(s).pts >= m.pts && !Bk.bc(s).got.includes(i)).length : 0, pick)}${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
+  const strip = `<nav class="ev-strip ev-hub"><button class="es-cal${pick === 'cal' ? ' on' : ''}" data-act="evtab" data-v="cal"><span class="es-i">${CAL_BTN}</span><small>Calendar</small></button><button class="es-rw${pick === 'roulette' ? ' on' : ''}" data-act="evtab" data-v="roulette"><span class="es-i">${WHEEL_SVG}</span><small>Roulette</small><i class="es-live" aria-label="Live"></i>${dot(Lp.rouletteDot(s))}</button>${warBtn('cvc', 'Showdown', CVC_ICON, Wr.cvcLive(s.now), Wr.cvcReady(s), pick)}${warBtn('svs', 'Trench War', SVS_ICON, Wr.svsNow(s.now).phase === 'prep' || Wr.svsNow(s.now).phase === 'battle', Wr.svsReady(s), pick)}${warBtn('wrath', 'Kraken', WRATH_ICON, Wh.wrathWindow(s.now).live, Wh.wrathWindow(s.now).live && s.pact?.id ? Wh.sortiesLeft(s) : 0, pick)}${warBtn('bc', 'Current', BC_ICON, Bk.bcWindow(s.now).live, Bk.bcWindow(s.now).live ? Bk.BC_MILES.filter((m, i) => Bk.bc(s).pts >= m.pts && !Bk.bc(s).got.includes(i)).length : 0, pick)}${warBtn('hadal', 'Hadal War', `<img src="${sprite('map/citadel')}" alt="" draggable="false">`, !!hadalStatus()?.match, hadalStatus()?.match ? 1 : 0, pick)}${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
     ${shown.map(({ slot, active }) => `<button class="${pick === slot.kind ? 'on' : ''}" data-act="evtab" data-v="${slot.kind}"><span class="es-i">${calIcon(slot.kind)}</span><small>${CAL_SHORT[slot.kind]}</small>${active ? '<i class="es-live" aria-label="Live"></i>' : ''}</button>`).join('')}</nav>`;
   let body = '', footer = '';
   if (pick === 'cal') body = calendarTab(s);
@@ -231,6 +231,7 @@ export function eventsView(s: GameState, ui: UiState): string {
   else if (pick === 'svs') { const r = svsView(s); body = r.body; footer = r.footer; }
   else if (pick === 'wrath') { const r = wrathView(s); body = r.body; footer = r.footer; }
   else if (pick === 'bc') { const r = bcView(s); body = r.body; footer = r.footer; }
+  else if (pick === 'hadal') { const r = hadalPanel(!!ui.net, s.now); body = r.body; footer = r.footer; }
   else if (pick.startsWith('live:')) {
     const id = pick.slice(5);
     if (id === 'trial') body = trialEvent(s);
@@ -496,6 +497,7 @@ import { WHEEL_SVG, packGiftSection, rouletteView } from './loopsui';
 import * as Lp from '../core/loops';
 import * as Wh from '../core/wrath';
 import * as Bk from '../core/blackcurrent';
+import { hadalPanel, hadalStatus } from './hadal';
 /** The Commander screen, with the Leaderboards drawn by this module. */
 export const commanderView = (s: GameState, ui: UiState, canInstall: boolean) => commanderScreen(s, ui, () => rankingsTab(s, ui), canInstall);
 

@@ -148,9 +148,9 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 |---|---|---|
 | Wrath of the Kraken (co-op Covenant boss) | ✅ | `core/wrath.ts`, `server/src/wrath.ts`: weekend event; one shared Kraken per Covenant; 90-s sorties (Assault engine, server-replayed) as Striker or Warden; Wrath meter + enrage (strikers half) + wardens draining; phases follow shared hull and change attacks; contribution standings; tiered payout written into every contributor's save once; live notifications; history; calendar entry. Tests `tests/wrath.test.ts` (3 accounts) |
 | Covenant Showdown (existing) | ✅ | now real-Covenant matchmaking (Phase 1) |
-| The Hadal War (30–45 min, two Covenants) | ❌ | **architectural decision needed (AD-4):** real-time play needs a Nakama authoritative match handler (`nk.matchCreate`, `matchLoop` at ~5 Hz) with a separate battlefield (control points, power stations, supply tunnels). Plan: matchmaker pairs two Covenants that registered; server simulates fleets on a node graph; clients send move orders; 40-minute cap; results to both Covenants' saves. Stop for approval before building (new runtime component on Hetzner). |
+| The Hadal War (30–45 min, two Covenants) | ✅ | Approved (AD-4). Authoritative Nakama match `hadal` (`server/src/hadal.ts`, 2 steps/s) running `core/hadal.ts`: 9-node battlefield (2 Home Trenches, 3 Control Points, 2 Power Stations, 2 junctions, 2 Supply Tunnels), one squadron per commander (strength √power), capture, combat, respawn, station damage bonus, faster tunnels; first to 5,000 or best score at 40 min. Officers register (`ad_hadal_queue`); the next real Covenant to register is the opponent (never a simulated one; registration lapses after 2 h). Play through `ad_hadal_view` (matchSignal: enter, order, snapshot each second). On the end the match pays every commander who fought, records the result on both Covenants and notifies them. Events tab *Hadal War* + full-screen battlefield (upright on phones). Tests `tests/hadal.test.ts` (simulation + full server war) |
 | The Black Current (resource race, dynamic currents) | ✅ | `core/blackcurrent.ts`, `server/src/blackcurrent.ts`: Tue–Wed UTC; seeded current field shifts every 4 h; pockets in a band +50% yield and double points; travel ±30% with/against the current (applied to Dredging voyages); milestone ladder; weekly Trench board `bc_<week>`; rank payout once after the event; Events tab with compass + next shift; calendar. Tests `tests/blackcurrent.test.ts` |
-| War of the Forgotten Empires (cross-Trench championship) | ❌ | depends on Hadal War infrastructure + real territory |
+| War of the Forgotten Empires (cross-Trench championship) | ❌ | Hadal War match infrastructure now exists; needs per-Trench worlds split server-side, then a bracket of Hadal Wars |
 | Rotating original events | ✅ | Themed weeks (`core/themeweek.ts`): Salvage, Pilot, Hunt, Discovery, Delve and Engineers’ Weeks rotate every UTC Monday; the featured skill game pays ×1.5 resources and manuals on rewarded runs (never Crystals, keys or BioTags), applied identically on client and server. Pilot's Deck banner + gold card, lobby banner. Tests `tests/themeweek.test.ts` |
 | Calendar, countdowns, contribution tracking, reward previews, history | 🟡 | Events hub calendar includes Kraken weekends; Kraken has contribution + previews + history; registration step not needed for Kraken (all members) |
 
@@ -246,6 +246,7 @@ stages, construction/expansion animations, caustics pass.
   them, labelled NPC.
 - **AD-3 (13 Dec):** Help requests are posted by the server from the save's queues after every action (no client
   "ask" call to forge); a helper's daily cap is kept in the helper's own save.
+- **AD-4 (13 Dec, approved by the owner):** the Hadal War runs as a Nakama authoritative match (`registerMatch('hadal')`), reached through `nk.matchSignal` from an ordinary RPC, so clients need no realtime socket. The match is created only when two real Covenants have registered. Handler functions are top-level and named (`hadalMatch*`) because Nakama's JS runtime finds them by name; the bundle keeps those names.
 
 ## Known bugs / risks
 - Original repo is 1 commit behind 2.0 `main` (test-only commit `4556942`).
@@ -280,22 +281,22 @@ stages, construction/expansion animations, caustics pass.
 Battle debrief on every report (Phase 7) · favourite heroes + whole-kit gear swap (13) · submarine engine launch cue +
 per-building voices (14) · Depths early-difficulty audit + guard-stage squad hint (11) · prerequisite jumps + Get
 resources sheet (13) · themed weekly rotation for the skill games (5) · **Picket fleets**, real Covenant dome
-reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1). Commits f5ddb8c … caaa281 on `dev/master-directive`.
+reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4). Commits f5ddb8c … caaa281 on `dev/master-directive`.
 
 ## Next session
 Work on `dev/master-directive`; do not deploy until the user says "push it now". Before deploying, the user must
 update the Hetzner server (new RPCs: `ad_help_list`, `ad_help_all`, `ad_rally_list`, `ad_rally_join`,
-`ad_cov_reports`, `ad_picket_send`, `ad_picket_end`; leaderboards `mg_nav`, `mg_assault`, `mg_wreck` are created at
+`ad_cov_reports`, `ad_picket_send`, `ad_picket_end`, `ad_hadal_status`, `ad_hadal_queue`, `ad_hadal_view`, plus the match module `hadal`; leaderboards `mg_nav`, `mg_assault`, `mg_wreck` are created at
 start-up, `bc_<week>` on first write; new storage collections `covhelp`, `covrally`, `covdoctrine`, `covreports`,
-`covwar`, `covwrath`, `covterritory`), and create the store products `ad_chain_1/3/5`, `ad_auto_pass`, `ad_offer_2_99`, `ad_offer_9_99`.
+`covwar`, `covwrath`, `covterritory`, `hadalwar`), and create the store products `ad_chain_1/3/5`, `ad_auto_pass`, `ad_offer_2_99`, `ad_offer_9_99`.
 
 Continue in this order:
 1. **Shared territory, part 2.** Done: structures, reserves, pins (`server/src/covterritory.ts`). Next: a real
    Leviathan Lure (shared charge on the board, Hunt HP on the board, rallies via `covrally`), and real contested
    beacons (Hostile Covenants' real Bastions/Pylons from their boards, burn marches settled on the server).
 2. **Synchronized Citadel** and **Trench-vs-Trench real totals** (needs per-Trench worlds split server-side first).
-3. **The Hadal War** — blocked on architectural decision AD-4 (Nakama authoritative match handler): ask the owner.
+3. **The Hadal War** — built (AD-4 approved). Next: a weekly Hadal War window on the calendar, match history screen, and a live test on the Hetzner server with two real Covenants.
 4. Phase 2 per-building power grid; Phase 6 shared hero training; Phase 7 submarine abilities (needs VFX art).
 5. Localisation: full string extraction into `i18n.ts`; chat translation needs a paid translation API (owner decision).
-6. Owner decisions pending: season pass price ($19.99 vs suggested $9.99); AD-4.
+6. Owner decisions pending: season pass price ($19.99 vs suggested $9.99).
 7. Art briefs in *Required artwork* (biomes, interiors, hero generation 2, cinematic intro, combat music track).

@@ -110,6 +110,35 @@ export class FakeNakama implements nkruntime.Nakama {
     for (const g of this.groups.values()) g.members.delete(userId);
     this.deleted.push(userId);
   }
+  // ---- Authoritative matches: handlers registered by the test, run on demand (tickMatches) ----
+  matchHandlers = new Map<string, nkruntime.MatchHandler<any>>();
+  matches = new Map<string, { module: string; state: any; tick: number; tickRate: number }>();
+  private matchSeq = 0;
+  matchCreate(module: string, params: Record<string, unknown> = {}) {
+    const h = this.matchHandlers.get(module); if (!h) throw new Error(`no match module ${module}`);
+    const ctx = { userId: '', username: '', env: {} } as nkruntime.Context, log = { info() {}, warn() {}, error() {}, debug() {} };
+    const r = h.matchInit(ctx, log, this, params);
+    const id = `m${++this.matchSeq}.nakama`;
+    this.matches.set(id, { module, state: r.state, tick: 0, tickRate: r.tickRate });
+    return id;
+  }
+  private disp: nkruntime.MatchDispatcher = { broadcastMessage() {}, matchLabelUpdate() {} };
+  matchSignal(id: string, data: string) {
+    const m = this.matches.get(id); if (!m) throw new Error('match not found');
+    const h = this.matchHandlers.get(m.module)!, ctx = { userId: '', username: '', env: {} } as nkruntime.Context, log = { info() {}, warn() {}, error() {}, debug() {} };
+    const r = h.matchSignal(ctx, log, this, this.disp, m.tick, m.state, data);
+    if (!r) { this.matches.delete(id); return ''; }
+    m.state = r.state; return r.data ?? '';
+  }
+  /** Run every live match for n ticks; a loop that returns null ends its match. */
+  tickMatches(n: number) {
+    const ctx = { userId: '', username: '', env: {} } as nkruntime.Context, log = { info() {}, warn() {}, error() {}, debug() {} };
+    for (let i = 0; i < n; i++) for (const [id, m] of [...this.matches]) {
+      const r = this.matchHandlers.get(m.module)!.matchLoop(ctx, log, this, this.disp, ++m.tick, m.state, []);
+      if (!r) this.matches.delete(id); else m.state = r.state;
+    }
+  }
 }
+
 
 export const ctxFor = (userId: string, env: Record<string, string> = {}): nkruntime.Context => ({ userId, username: `user_${userId.slice(0, 4)}`, env });

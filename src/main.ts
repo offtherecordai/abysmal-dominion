@@ -151,6 +151,7 @@ import { reactorGridLevel } from './core/crew';
 import { playBuilding, playUi, setAmbience, setAmbienceScene, setAmbienceVolume, setEffectsVolume } from './platform/sfx';
 import { setMusicVolume } from './platform/audio';
 import { setA11y, type TextSize } from './platform/a11y';
+import { openHadal, setHadalStatus, type HadalStatus } from './ui/hadal';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
@@ -404,6 +405,12 @@ async function net<T>(id: string, payload: unknown = {}): Promise<T | null> {
 type Res = { result?: { ok: boolean; reason?: string } };
 type CovRes = Res & { mine: NonNullable<NetUi['covenants']>['mine']; open: NonNullable<NetUi['covenants']>['open'] };
 /** The real Covenant's help board (open requests, assists left). */
+/** The Hadal War: this Covenant's registration, live war and past results (server/src/hadal.ts). */
+async function loadHadal() {
+  if (!gameServer) return;
+  const r = await net<HadalStatus>('ad_hadal_status');
+  if (r) { setHadalStatus(r); render(); }
+}
 async function loadHelp() {
   if (!gameServer || !realHelp(state)) return;
   const r = await net<{ requests: HelpView[]; assistsLeft: number }>('ad_help_list');
@@ -1873,7 +1880,18 @@ async function handleClick(ev: MouseEvent) {
     case 'srchlv': ui.search = tidyQuery(state, { ...(ui.search ?? newSearch()), lv: (ui.search?.lv ?? 1) + Number(v), n: 0, note: '' }); break;
     case 'srchgo': { const q = tidyQuery(state, ui.search ?? newSearch()); ui.search = q; withSea((M) => { const r = M.sonarSearch(state, q); ui.search = { ...q, n: r.next, note: r.note }; }); break; }
     case 'qtab': ui.questTab = v as 'chapter' | 'daily' | 'milestones'; forgetPaneScroll(); break;
-    case 'evtab': ui.eventTab = v; forgetPaneScroll(); if (v === 'storm') void loadSurge(); break;
+    case 'evtab': ui.eventTab = v; forgetPaneScroll(); if (v === 'storm') void loadSurge(); if (v === 'hadal') void loadHadal(); break;
+    case 'hadalqueue': {
+      if (!gameServer) break;
+      const res = await net<{ result: { ok: boolean; reason?: string; started?: boolean } }>('ad_hadal_queue', v === 'cancel' ? { cancel: true } : {});
+      if (res) { if (!res.result.ok) toast(res.result.reason ?? 'Not possible', true); else toast(v === 'cancel' ? 'Registration withdrawn' : res.result.started ? '⚔ The Hadal War has begun!' : 'Registered: waiting for another Covenant'); }
+      await loadHadal(); break;
+    }
+    case 'hadalenter': {
+      if (!gameServer) break;
+      openHadal((payload) => net('ad_hadal_view', payload), () => { void loadHadal(); });
+      break;
+    }
     case 'covtop': ui.covTop = v as NonNullable<UiState['covTop']>; ui.rallyJoin = null; forgetPaneScroll(); if (v === 'chat') void loadChat(); break;
     case 'covsolo': ui.covSolo = v as NonNullable<UiState['covSolo']>; forgetPaneScroll(); break;
     case 'covinv': ui.covInv = v as 'invite' | 'apply'; break;

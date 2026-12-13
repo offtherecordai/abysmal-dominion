@@ -33,7 +33,7 @@ function read(nk: nkruntime.Nakama, groupId: string): { board: Board; version: s
 export const sharedTerritory = (nk: nkruntime.Nakama, groupId: string) => read(nk, groupId).board;
 
 /** This member's tier in their Covenant right now: the group's superadmin is the Warlord. */
-function tierNow(nk: nkruntime.Nakama, me: string, groupId: string): number {
+export function tierNow(nk: nkruntime.Nakama, me: string, groupId: string): number {
   const mine = (nk.userGroupsList(me, 10).userGroups ?? []).find((g) => g.group.id === groupId);
   if (!mine) return 0;
   const [o] = nk.storageRead([{ collection: 'covorder', key: groupId, userId: SYSTEM_USER }]);

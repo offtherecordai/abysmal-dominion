@@ -37,7 +37,9 @@ describe('apps and boards from before the rename', () => {
 
   it('register the Covenant calls under their old names too', () => {
     const ids: string[] = [];
-    InitModule(ctxFor('system'), logger, new FakeNakama(), { registerRpc: (id: string) => { ids.push(id); } });
+    const matches: string[] = [];
+    InitModule(ctxFor('system'), logger, new FakeNakama(), { registerRpc: (id: string) => { ids.push(id); }, registerMatch: (name: string) => { matches.push(name); } });
+    expect(matches).toEqual(['hadal']);
     for (const id of ['nq_nyyvnaprf', 'nq_nyyvnapr_perngr', 'nq_nyyvnapr_wbva', 'nq_nyyvnapr_yrnir']) expect(ids).toContain(rot13(id));
     expect(ids).toContain('ad_pacts');
     // Nakama reads registerRpc ids as literals: every one in the source must be a plain string literal.
