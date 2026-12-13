@@ -3,6 +3,7 @@ import { handleAct, handleLeaderboard, handleLoad, setupLeaderboards } from '../
 import { FakeNakama, ctxFor } from './fakeNakama';
 import * as Nv from '../src/core/minigames/navigator';
 import * as As from '../src/core/minigames/assault';
+import * as Rx from '../src/core/minigames/reactor';
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 const A = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -124,5 +125,44 @@ describe('Leviathan Assault (server replays the fight)', () => {
     act('assaultstart', 1);
     expect(act('assaultrun', 1, { move: [[1, 999999]], fire: [] }).results![0]).toMatchObject({ ok: false, reason: 'Invalid run' });
     expect(act('assaultrun', 1, { move: [], fire: [[1, 2]] }).results![0]).toMatchObject({ ok: false });
+  });
+});
+
+/** A perfect technician: repairs every crack, then finds each conduit's turn by backtracking. */
+function technician(seed: number, level: number): [number, number][] {
+  const g = Rx.buildGrid(seed, level), moves: [number, number][] = [];
+  g.cells.forEach((c, i) => { if (c.cracked) { Rx.applyMove(g, [i, 1]); moves.push([i, 1]); } });
+  const fits = (i: number) => {
+    const x = i % g.w, y = Math.floor(i / g.w), m = Rx.maskOf(g.cells[i]);
+    for (const [dx, dy, b, back] of [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]] as const) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= g.w || ny >= g.h) { if (m & b) return false; continue; }
+      const j = ny * g.w + nx; if (j < i && !!(m & b) !== !!(Rx.maskOf(g.cells[j]) & back)) return false;
+    }
+    return true;
+  };
+  const bt = (i: number): boolean => { if (i === g.cells.length) return Rx.powered(g).complete; const c = g.cells[i], st = c.rot; for (let t = 0; t < (c.locked ? 1 : 4); t++) { c.rot = (st + t) % 4; if (fits(i) && bt(i + 1)) return true; } c.rot = st; return false; };
+  const before = g.cells.map((c) => c.rot); bt(0);
+  g.cells.forEach((c, i) => { for (let t = 0; t < (c.rot - before[i] + 4) % 4; t++) moves.push([i, 0]); });
+  return moves;
+}
+describe('Reactor Technician (server replays the moves)', () => {
+  it('a perfect repair earns three stars and unlocks the next grid; the server confirms the network', () => {
+    const { act } = setup();
+    const seed = (act('reactorstart', 1).results![0].run as { seed: number }).seed;
+    const run = act('reactorrun', 1, technician(seed, 1)).results![0].run as Rx.ReactorResult;
+    expect(run).toMatchObject({ solved: true, stars: 3, firstClear: true });
+    expect(run.moves).toBe(run.par);
+    expect(act('reactorstart', 2).results![0].ok).toBe(true);
+  });
+  it('an unfinished grid pays nothing; illegal moves (turning a shielded conduit) are refused', () => {
+    const { act } = setup();
+    act('reactorstart', 1);
+    expect((act('reactorrun', 1, []).results![0].run as Rx.ReactorResult)).toMatchObject({ solved: false, grants: [] });
+    for (let lv = 1; lv <= 5; lv++) { const seed = (act('reactorstart', lv).results![0].run as { seed: number }).seed; act('reactorrun', lv, technician(seed, lv)); }
+    const seed = (act('reactorstart', 6).results![0].run as { seed: number }).seed, g = Rx.buildGrid(seed, 6);
+    const locked = g.cells.findIndex((c) => c.locked);
+    expect(locked).toBeGreaterThanOrEqual(0);
+    expect(act('reactorrun', 6, [[locked, 0]]).results![0]).toMatchObject({ ok: false, reason: 'Invalid run' });
   });
 });

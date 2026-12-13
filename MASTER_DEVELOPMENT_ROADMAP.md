@@ -131,7 +131,7 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 | Leviathan Assault | ✅ | `core/minigames/assault.ts`. Steer + tap/hold to fire aimed-detonation torpedoes; armour ×0.2, flanks ×1, glowing eyes ×2.5, heart/maw ×5 after each slam; telegraphed slam / ink volley / tail sweep; 3 phases with roars; 12 encounters rotating Kraken, Leviathan, Angler (per-beast weak points matched to the art); `mg_assault` board. Aimbot wins 1–4, loses 8+ |
 | Wreck Recovery | ❌ | next: claw/drone physics sim (same pattern) |
 | Forgotten Civilizations | ❌ | puzzle rooms; needs ruin art brief |
-| Reactor Technician | ❌ | circuit/flow puzzles (procedural, no art needed beyond UI) |
+| Reactor Technician | ✅ | `core/minigames/reactor.ts`: rotate-the-conduit power puzzles from seeded spanning trees, cracked (repair) and shielded (fixed) conduits, 30 grids 4×4→7×7, par-based stars, 6 rewarded runs/day; server replays the move list. Every grid verified solvable at par by a backtracking solver |
 | Abyssal Discovery | ❌ | creature catalogue; needs creature art brief |
 | Sound | 🟡 | synthesised cues (`playMg` in platform/sfx.ts): pickups, hits, torpedoes, weak hits, warnings, slams, roars, win/lose, countdown |
 

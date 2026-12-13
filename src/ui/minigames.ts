@@ -11,12 +11,13 @@ import type { CommandResult } from '../core/commands';
 import type { GameState } from '../core/state';
 import * as Nv from '../core/minigames/navigator';
 import * as As from '../core/minigames/assault';
+import * as Rx from '../core/minigames/reactor';
 import { playMg, type MgCue } from '../platform/sfx';
 import { esc, sprite } from './html';
 import { rIcons } from './compact';
 import { fmtNum } from '../core/format';
 
-export type MgGame = 'nav' | 'assault';
+export type MgGame = 'nav' | 'assault' | 'reactor';
 export interface BoardRow { rank: number; name: string; value: number; you: boolean }
 export interface MgDeps { state: () => GameState; exec: (t: string, ...a: unknown[]) => Promise<CommandResult>; toast: (m: string, bad?: boolean) => void; onClose: () => void; /** Online: a leaderboard's top rows and your own. */ board?: (id: string) => Promise<{ rows: BoardRow[]; you: BoardRow | null } | null> }
 
@@ -27,14 +28,15 @@ export function pilotDeck(s: GameState): string {
     <span class="to-txt"><b>${title}</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}</button>`;
   return `<h3 class="to-sect">Pilot's Deck</h3><div class="to-grid mg-deck">
     ${card('nav', 'subs/striker', 'Abyssal Navigator', `Tier ${Math.min(Nv.NAV_TIERS, n.cleared + 1)} · best ${fmtNum(n.best)}`, nr)}
-    ${card('assault', 'map/kraken', 'Leviathan Assault', `Encounter ${Math.min(As.AS_LEVELS, a.cleared + 1)} · best ${fmtNum(a.best)}`, ar)}</div>`;
+    ${card('assault', 'map/kraken', 'Leviathan Assault', `Encounter ${Math.min(As.AS_LEVELS, a.cleared + 1)} · best ${fmtNum(a.best)}`, ar)}
+    ${card('reactor', 'magmacore', 'Reactor Technician', `Grid ${Math.min(Rx.RX_LEVELS, Rx.reactor(s).cleared + 1)} · ${Rx.totalStars(s)}/${Rx.RX_LEVELS * 3} stars`, Rx.reactorRunsLeft(s))}</div>`;
 }
 
 // ---------------- the layer ----------------
 let root: HTMLDivElement | null = null;
 let stopGame: (() => void) | null = null;
 let deps: MgDeps | null = null;
-let pick: Record<MgGame, number> = { nav: 0, assault: 0 };
+let pick: Record<MgGame, number> = { nav: 0, assault: 0, reactor: 0 };
 
 export const minigameOpen = () => !!root;
 export function closeMinigame() {
@@ -67,6 +69,7 @@ const back = (_g: MgGame) => `<button class="mg-x" data-mg="close" aria-label="C
 function lobby(g: MgGame) {
   if (!root || !deps) return;
   const s = deps.state();
+  if (g === 'reactor') { reactorLobby(s); return; }
   if (g === 'nav') {
     const n = Nv.nav(s), left = Nv.navRunsLeft(s), open = Math.min(Nv.NAV_TIERS, n.cleared + 1);
     const t = pick.nav >= 1 && pick.nav <= open ? pick.nav : open; pick.nav = t;
@@ -123,7 +126,7 @@ async function play(g: MgGame) {
   const r = await deps.exec(g === 'nav' ? 'navstart' : 'assaultstart', tier);
   if (!r.ok || !r.run) { deps.toast(r.reason ?? 'Could not start', true); return; }
   const { seed } = r.run as { seed: number };
-  if (g === 'nav') runNav(seed, tier); else runAssault(seed, tier);
+  if (g === 'nav') runNav(seed, tier); else if (g === 'assault') runAssault(seed, tier); else runReactor(seed, tier);
 }
 
 // ---------------- the game frame (canvas, HUD, pause, loop) ----------------
@@ -563,6 +566,79 @@ function runAssault(seed: number, level: number) {
       ${run.grants.length ? `<div class="mg-grants">${rIcons(run.grants, 8)}</div>` : '<p class="meta">Practice run: records kept, no rewards.</p>'}`);
   };
   stopGame = loop(f, 'assault', step, draw, () => void end());
+}
+
+// ---------------- Reactor Technician ----------------
+const MOD_ICON: Record<Rx.ModuleKind, string> = { sonar: '📡', hydro: '🌿', drydock: '⚓', vent: '♨', lab: '⚗', armory: '🛡' };
+const MOD_NAME: Record<Rx.ModuleKind, string> = { sonar: 'Sonar', hydro: 'Hydroponics', drydock: 'Drydock', vent: 'Vent Rig', lab: 'Naval Lab', armory: 'Armoury' };
+function reactorLobby(s: GameState) {
+  const r = Rx.reactor(s), left = Rx.reactorRunsLeft(s), open = Math.min(Rx.RX_LEVELS, r.cleared + 1);
+  const l = pick.reactor >= 1 && pick.reactor <= open ? pick.reactor : open; pick.reactor = l;
+  const lv = Array.from({ length: Rx.RX_LEVELS }, (_, i) => i + 1).map((k) => {
+    const lock = k > open, st = r.stars[k] ?? 0;
+    return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${st ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="reactor:${k}"`}><b>${k}</b><small>${lock ? '🔒' : st ? '★'.repeat(st) : 'new'}</small></button>`;
+  }).join('');
+  const n = Rx.sizeOf(l);
+  root!.innerHTML = `<div class="mg-lobby mg-l-rx">${back('reactor')}
+    <div class="mg-hero"><img src="${sprite('magmacore')}" alt="" draggable="false"><div><h2>REACTOR TECHNICIAN</h2><p>Restore power to every module of the Dome.</p></div></div>
+    <div class="mg-stats"><span><small>RUNS TODAY</small><b>${left}/${Rx.RX_RUNS_PER_DAY}</b></span><span><small>STARS</small><b>${Rx.totalStars(s)}/${Rx.RX_LEVELS * 3}</b></span><span><small>GRIDS</small><b>${r.cleared}/${Rx.RX_LEVELS}</b></span></div>
+    <h3>GRID · ${n}×${n}</h3><div class="mg-tiers">${lv}</div>
+    <ul class="mg-how"><li><b>Tap</b> a conduit to turn it a quarter. Route the Magma Reactor's power to <b>every module</b>, with no live conduit open to the water.</li>
+      <li><b>Cracked</b> conduits (red) need a repair tap first. <b>Shielded</b> conduits (bolted) cannot turn.</li>
+      <li>Finish in the grid's <b>par</b> of moves for three stars.</li></ul>
+    <div class="mg-reward"><small>${left ? 'Rewarded run' : 'Practice run (records only): new runs at 00:00 UTC'}</small>${l > r.cleared ? `<span>First restore of grid ${l}:</span>${rIcons(Rx.reactorRewards(l, 0, true, 3).slice(1))}` : ''}</div>
+    <button class="btn glow mg-play" data-mg="play" data-v="reactor">REPAIR · GRID ${l}</button></div>`;
+}
+/** One conduit as SVG: arms toward its connections, a hub, a crack or bolts, the module or the reactor on top. */
+function conduitSvg(c: Rx.Cell, on: boolean): string {
+  const m = Rx.maskOf(c), col = c.cracked ? '#ef4444' : on ? '#ffb45a' : '#4b6b86', glow = on && !c.cracked;
+  const arm = (b: number, d: string) => (m & b ? `<path d="${d}" stroke="${col}" stroke-width="18" stroke-linecap="round"/>${glow ? `<path class="rx-flow" d="${d}" stroke="#fff3c4" stroke-width="5" stroke-linecap="round"/>` : ''}` : '');
+  const body = `${arm(Rx.N, 'M50 50V0')}${arm(Rx.E, 'M50 50H100')}${arm(Rx.S, 'M50 50V100')}${arm(Rx.W, 'M50 50H0')}<circle cx="50" cy="50" r="13" fill="${col}"/>`;
+  const extra = c.core ? `<circle cx="50" cy="50" r="30" fill="#7c2d12" stroke="#ffb45a" stroke-width="4"/><circle class="rx-core" cx="50" cy="50" r="18" fill="#ff7a2f"/>`
+    : c.module ? `<circle cx="50" cy="50" r="26" fill="${on ? '#0f3a2e' : '#0b1c2c'}" stroke="${on ? '#6ee7b7' : '#4b6b86'}" stroke-width="4"/><text x="50" y="60" text-anchor="middle" font-size="28">${MOD_ICON[c.module]}</text>`
+    : c.cracked ? '<path d="M38 30l10 14-6 8 12 18" stroke="#fff" stroke-width="3" fill="none"/>' : c.locked ? '<circle cx="22" cy="22" r="5" fill="#94a3b8"/><circle cx="78" cy="22" r="5" fill="#94a3b8"/><circle cx="22" cy="78" r="5" fill="#94a3b8"/><circle cx="78" cy="78" r="5" fill="#94a3b8"/>' : '';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${body}${extra}</svg>`;
+}
+function runReactor(seed: number, level: number) {
+  const g = Rx.buildGrid(seed, level), moves: [number, number][] = [];
+  let done = false;
+  root!.innerHTML = `<div class="mg-game mg-g-rx"><div class="rx-head"><div><b>GRID ${level}</b><small>${g.w}×${g.h} · par ${g.par}</small></div><div class="rx-moves"><small>MOVES</small><b>0</b></div><button class="mg-pause rx-q" aria-label="Abandon">✕</button></div>
+    <div class="rx-board" style="--n:${g.w}"></div><div class="rx-legend"></div><div class="mg-overlay" hidden></div></div>`;
+  const board = root!.querySelector<HTMLDivElement>('.rx-board')!, mv = root!.querySelector<HTMLElement>('.rx-moves b')!, legend = root!.querySelector<HTMLDivElement>('.rx-legend')!;
+  const paint = () => {
+    const p = Rx.powered(g);
+    board.innerHTML = g.cells.map((c, i) => `<button class="rx-cell${p.on[i] ? ' on' : ''}${c.locked ? ' locked' : ''}${c.cracked ? ' cracked' : ''}${c.core ? ' core' : ''}" data-i="${i}" style="--r:${c.rot * 90}deg">${conduitSvg({ ...c, rot: 0, mask: Rx.maskOf(c) }, p.on[i])}</button>`).join('');
+    mv.textContent = String(moves.length);
+    mv.parentElement!.classList.toggle('over', moves.length > g.par);
+    const mods = g.cells.filter((c) => c.module), lit = g.cells.filter((c, i) => c.module && p.on[i] && !c.cracked).length;
+    legend.innerHTML = `<span>${lit}/${mods.length} modules powered</span>${p.leaks ? `<span class="rx-leak">${p.leaks} open conduit${p.leaks === 1 ? '' : 's'}</span>` : ''}<span>${mods.map((c) => `<i title="${MOD_NAME[c.module!]}">${MOD_ICON[c.module!]}</i>`).join('')}</span>`;
+    return p.complete;
+  };
+  paint();
+  board.onclick = (e) => {
+    if (done) return;
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-i]'); if (!b) return;
+    const i = Number(b.dataset.i), c = g.cells[i];
+    const kind = c.cracked ? 1 : 0;
+    if (!Rx.applyMove(g, [i, kind])) { playMg('armor'); b.classList.add('nope'); window.setTimeout(() => b.classList.remove('nope'), 300); return; }
+    moves.push([i, kind]);
+    playMg(kind ? 'patch' : 'count');
+    if (paint()) { done = true; playMg('win'); window.setTimeout(() => void finish(), 700); }
+  };
+  root!.querySelector<HTMLButtonElement>('.rx-q')!.onclick = () => { if (!done) { done = true; void finish(true); } };
+  const finish = async (abandon = false) => {
+    if (!deps || !root) return;
+    const r = await deps.exec('reactorrun', level, moves);
+    const run = r.run as Rx.ReactorResult | undefined;
+    if (!r.ok || !run) { results('reactor', `<h2>RUN NOT FILED</h2><p>${esc(r.reason ?? 'The server could not confirm this run.')}</p>`); return; }
+    if (!run.solved) { results('reactor', `<h2 class="lost">${abandon ? 'REPAIR ABANDONED' : 'GRID STILL DARK'}</h2><p class="meta">The run counts toward today's runs.</p>`); return; }
+    results('reactor', `<h2 class="won">POWER RESTORED</h2>${run.record ? '<em class="mg-rec">NEW RECORD</em>' : ''}
+      <div class="mg-big rx-stars">${'★'.repeat(run.stars)}<span>${'★'.repeat(3 - run.stars)}</span></div>
+      <div class="mg-rows"><span>Moves<b>${run.moves}</b></span><span>Par<b>${run.par}</b></span></div>
+      ${run.firstClear ? `<p class="mg-first">Grid ${level} restored for the first time${level < Rx.RX_LEVELS ? ` · Grid ${level + 1} unlocked` : ''}</p>` : ''}
+      ${run.grants.length ? `<div class="mg-grants">${rIcons(run.grants, 8)}</div>` : '<p class="meta">Practice run: records kept, no rewards.</p>'}`);
+  };
+  stopGame = () => { done = true; };
 }
 
 function results(g: MgGame, body: string) {
