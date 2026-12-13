@@ -174,8 +174,12 @@ Six biomes (Bioluminescent Forests, Volcanic Fields, The Graveyard, Midnight Rif
 currents, storm expansion. Needs map art per biome 🎨.
 
 ## Phase 9 — Long-term progression 🟡
-State age + chapters exist. Missing: server-driven season schedule (Awakening → Dominion Ascension), troop tiers,
-advanced reactors/subs, relic construction.
+| Requirement | Status | Notes |
+|---|---|---|
+| Era schedule (Awakening → Dominion Ascension) | ✅ | `core/eras.ts`: six eras by Trench day (1 / 8 / 31 / 61 / 91 / 181), start days overridable from `liveops.json` (`eras.startDays`, validated, falls back to defaults) |
+| Gradual release of content | ✅ | higher tiers of all six pilot games open era by era (caps enforced by the start commands on the server; lobbies show "day N"); current era shown on the Pilot's Deck. Tests `tests/eras.test.ts` |
+| Existing chapter + state-age systems | 🟢 | kept: chapters, `STATE_STAGES` (monster levels by state day) |
+| Advanced reactor tech, higher troop tiers, advanced subs, relic construction, legendary research | ❌ | content design + art; to be scheduled into the Hadal Age / Lost Empire eras |
 
 ## Phase 10 — Buildings & art 🟡
 23 painted buildings, 3 appearance stages for painted ones, 9 animated dome skins ✅. Missing: intermediate modular

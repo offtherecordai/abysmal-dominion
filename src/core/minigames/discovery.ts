@@ -13,6 +13,7 @@ import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
 import { dayIndex, type GameState } from '../state';
 import { stormActive } from '../storm';
+import { eraLock, eraLockText } from '../eras';
 
 export const DC_HZ = 30, DC_W = 100, DC_H = 160, DC_SECONDS = 60, DC_SHOTS = 8, DC_RUNS_PER_DAY = 6, DC_MAX_INPUTS = 4000;
 export const VF_R = 16; // viewfinder radius
@@ -128,6 +129,7 @@ export function startDisc(s: GameState, zone: Zone): { ok: true; seed: number; r
   const d = disc(s);
   if (!ZONES.some((z) => z.id === zone)) return { ok: false, reason: 'Unknown zone' };
   if (!zoneOpen(s, zone)) return { ok: false, reason: `Catalogue ${ZONES.find((z) => z.id === zone)!.open} species to dive there` };
+  { const el = eraLock('disc', ZONES.findIndex((z) => z.id === zone) + 1, s.now); if (el) return { ok: false, reason: eraLockText(el) }; }
   const day = dayIndex(s.now);
   if (d.day !== day) { d.day = day; d.runs = 0; }
   const seed = (Math.imul(d.seed + 29, 0x9e3779b1) ^ Math.imul(day + 13, 0x85ebca6b)) | 0, rewarded = d.runs < DC_RUNS_PER_DAY;

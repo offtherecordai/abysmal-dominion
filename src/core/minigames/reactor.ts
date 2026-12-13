@@ -11,6 +11,7 @@
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
 import { dayIndex, type GameState } from '../state';
+import { eraLock, eraLockText } from '../eras';
 
 export const RX_LEVELS = 30, RX_RUNS_PER_DAY = 6, RX_MAX_MOVES = 600;
 // Connection bits: N, E, S, W.
@@ -124,6 +125,7 @@ export function startReactor(s: GameState, level: number): { ok: true; seed: num
   const r = reactor(s);
   if (!Number.isInteger(level) || level < 1 || level > RX_LEVELS) return { ok: false, reason: 'Unknown grid' };
   if (level > r.cleared + 1) return { ok: false, reason: `Restore grid ${level - 1} first` };
+  { const el = eraLock('reactor', level, s.now); if (el) return { ok: false, reason: eraLockText(el) }; }
   const day = dayIndex(s.now);
   if (r.day !== day) { r.day = day; r.runs = 0; }
   const seed = (Math.imul(r.seed + 17, 0x9e3779b1) ^ Math.imul(level + 1, 0x85ebca6b)) | 0, rewarded = r.runs < RX_RUNS_PER_DAY;

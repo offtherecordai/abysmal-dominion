@@ -11,6 +11,7 @@
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
 import { dayIndex, type GameState } from '../state';
+import { eraLock, eraLockText } from '../eras';
 
 export const AS_HZ = 30, AS_W = 100, AS_H = 160, AS_LEVELS = 12, AS_RUNS_PER_DAY = 5, AS_MAX_TICKS = 150 * AS_HZ, AS_MAX_INPUTS = 5000;
 export const SUB_Y = 142, SUB_R = 4, HULL = 5;
@@ -226,6 +227,7 @@ export function startAssault(s: GameState, level: number): { ok: true; seed: num
   const a = assault(s);
   if (!Number.isInteger(level) || level < 1 || level > AS_LEVELS) return { ok: false, reason: 'Unknown encounter' };
   if (level > a.cleared + 1) return { ok: false, reason: `Defeat encounter ${level - 1} first` };
+  { const el = eraLock('assault', level, s.now); if (el) return { ok: false, reason: eraLockText(el) }; }
   const day = dayIndex(s.now);
   if (a.day !== day) { a.day = day; a.runs = 0; }
   const seed = assaultSeed(s), rewarded = a.runs < AS_RUNS_PER_DAY;

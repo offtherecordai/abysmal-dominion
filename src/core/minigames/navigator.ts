@@ -11,6 +11,7 @@
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
 import { dayIndex, type GameState } from '../state';
+import { eraLock, eraLockText } from '../eras';
 
 export const NAV_HZ = 30, NAV_TIERS = 10, NAV_RUNS_PER_DAY = 5, NAV_MAX_TICKS = 300 * NAV_HZ, NAV_MAX_INPUTS = 6000;
 export const H = 100; // the trench is 100 units tall on screen; x is metres along the trench
@@ -236,6 +237,7 @@ export function startNav(s: GameState, tier: number): { ok: true; seed: number; 
   const n = nav(s);
   if (!Number.isInteger(tier) || tier < 1 || tier > NAV_TIERS) return { ok: false, reason: 'Unknown dive tier' };
   if (tier > n.cleared + 1) return { ok: false, reason: `Clear tier ${tier - 1} first` };
+  { const el = eraLock('nav', tier, s.now); if (el) return { ok: false, reason: eraLockText(el) }; }
   const day = dayIndex(s.now);
   if (n.day !== day) { n.day = day; n.runs = 0; }
   const seed = navSeed(s), rewarded = n.runs < NAV_RUNS_PER_DAY;

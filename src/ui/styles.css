@@ -6611,3 +6611,4 @@ html.hi-contrast { --hc: 1; }
 html.hi-contrast .meta, html.hi-contrast small, html.hi-contrast .sub { color: #e2f3ff !important; }
 html.hi-contrast .btn, html.hi-contrast button { outline: 1px solid rgba(230, 247, 255, .35); outline-offset: -1px; }
 html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
+.mg-era { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #1e1442; color: #ddd6fe; font: 800 9px system-ui; letter-spacing: .08em; text-transform: uppercase; vertical-align: 2px; }

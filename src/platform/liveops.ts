@@ -10,6 +10,7 @@ import { log, type GameState } from '../core/state';
 import { isVeilTier } from '../core/veil';
 import type { Grant } from '../monetization/catalog';
 import { setValueTargets } from '../monetization/offers';
+import { setEraStarts } from '../core/eras';
 
 export interface MailItem { id: string; title: string; body: string; grants: Grant[]; until: string }
 export interface LiveOpsConfig {
@@ -18,6 +19,8 @@ export interface LiveOpsConfig {
   offers?: { valueTargets?: number[]; popupDailyCap?: number; popupCooldownMin?: number };
   events?: Record<string, { pointsMult?: number }>;
   mail?: MailItem[];
+  /** Trench Eras (core/eras.ts): the six era start days, to move the long-term schedule without a code change. */
+  eras?: { startDays?: number[] };
 }
 
 let current: LiveOpsConfig = { version: 0 };
@@ -59,6 +62,7 @@ export function applyLiveOps(s: GameState, cfg: LiveOpsConfig) {
 export function setLiveOpsGlobals(cfg: LiveOpsConfig) {
   current = cfg;
   setValueTargets(cfg.offers?.valueTargets ?? null);
+  setEraStarts(cfg.eras?.startDays ?? null);
   for (const k of Object.keys(eventMultipliers)) delete eventMultipliers[k];
   for (const [id, e] of Object.entries(cfg.events ?? {})) if (e.pointsMult != null) eventMultipliers[id] = e.pointsMult;
 }

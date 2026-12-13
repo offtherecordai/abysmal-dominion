@@ -12,6 +12,7 @@
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
 import { dayIndex, type GameState } from '../state';
+import { eraLock, eraLockText } from '../eras';
 
 export const WR_HZ = 30, WR_W = 100, WR_H = 150, WR_SITES = 15, WR_RUNS_PER_DAY = 5, WR_MAX_INPUTS = 4000;
 export const TOP_Y = 14, CLAW_R = 3, FRAYS = 3;
@@ -175,6 +176,7 @@ export function startWreck(s: GameState, level: number): { ok: true; seed: numbe
   const w = wreck(s);
   if (!Number.isInteger(level) || level < 1 || level > WR_SITES) return { ok: false, reason: 'Unknown wreck site' };
   if (level > w.cleared + 1) return { ok: false, reason: `Recover site ${level - 1} first` };
+  { const el = eraLock('wreck', level, s.now); if (el) return { ok: false, reason: eraLockText(el) }; }
   const day = dayIndex(s.now);
   if (w.day !== day) { w.day = day; w.runs = 0; }
   const seed = (Math.imul(w.seed + 23, 0x9e3779b1) ^ Math.imul(level + 9, 0x27d4eb2d)) | 0, rewarded = w.runs < WR_RUNS_PER_DAY;

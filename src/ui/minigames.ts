@@ -21,6 +21,7 @@ import { playMg, type MgCue } from '../platform/sfx';
 import { esc, sprite } from './html';
 import { rIcons } from './compact';
 import { fmtNum } from '../core/format';
+import { eraLock, eraOf } from '../core/eras';
 
 export type MgGame = 'nav' | 'assault' | 'reactor' | 'wreck' | 'disc' | 'ruins';
 export interface BoardRow { rank: number; name: string; value: number; you: boolean }
@@ -31,7 +32,8 @@ export function pilotDeck(s: GameState): string {
   const nr = Nv.navRunsLeft(s), ar = As.assaultRunsLeft(s), n = Nv.nav(s), a = As.assault(s);
   const card = (g: MgGame, art: string, title: string, line: string, badge: number) => `<button class="to-card mg-card k-${g}" data-act="mgopen" data-v="${g}"><span class="to-art" style="background-image:url('${sprite(art)}')"></span>
     <span class="to-txt"><b>${title}</b><small>${line}</small></span>${badge ? `<em class="to-badge">${badge}</em>` : ''}</button>`;
-  return `<h3 class="to-sect">Pilot's Deck</h3><div class="to-grid mg-deck">
+  const era = eraOf(Date.now());
+  return `<h3 class="to-sect">Pilot's Deck <small class="mg-era" title="${esc(era.blurb)}">${esc(era.name)}</small></h3><div class="to-grid mg-deck">
     ${card('nav', 'subs/striker', 'Abyssal Navigator', `Tier ${Math.min(Nv.NAV_TIERS, n.cleared + 1)} · best ${fmtNum(n.best)}`, nr)}
     ${card('assault', 'map/kraken', 'Leviathan Assault', `Encounter ${Math.min(As.AS_LEVELS, a.cleared + 1)} · best ${fmtNum(a.best)}`, ar)}
     ${card('wreck', 'map_sub_salvage', 'Wreck Recovery', `Site ${Math.min(Wk.WR_SITES, Wk.wreck(s).cleared + 1)} · ${Wk.wreck(s).relics} relic${Wk.wreck(s).relics === 1 ? '' : 's'} raised`, Wk.wreckRunsLeft(s))}
@@ -85,8 +87,8 @@ function lobby(g: MgGame) {
     const n = Nv.nav(s), left = Nv.navRunsLeft(s), open = Math.min(Nv.NAV_TIERS, n.cleared + 1);
     const t = pick.nav >= 1 && pick.nav <= open ? pick.nav : open; pick.nav = t;
     const tiers = Array.from({ length: Nv.NAV_TIERS }, (_, i) => i + 1).map((k) => {
-      const lock = k > open, best = n.bestByTier[k] ?? 0, clear = n.firstClears.includes(k);
-      return `<button class="mg-tier${k === t ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="nav:${k}"`}><b>${k}</b><small>${lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
+      const el = eraLock('nav', k, Date.now()), lock = k > open || !!el, best = n.bestByTier[k] ?? 0, clear = n.firstClears.includes(k);
+      return `<button class="mg-tier${k === t ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="nav:${k}"`}><b>${k}</b><small>${el ? `day ${el.day || '—'}` : lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
     }).join('');
     root.innerHTML = `<div class="mg-lobby mg-l-nav">${back(g)}
       <div class="mg-hero"><img src="${sprite('subs/striker')}" alt="" draggable="false"><div><h2>ABYSSAL NAVIGATOR</h2><p>Pilot by hand through a living trench.</p></div></div>
@@ -103,8 +105,8 @@ function lobby(g: MgGame) {
     const l = pick.assault >= 1 && pick.assault <= open ? pick.assault : open; pick.assault = l;
     const beast = As.beastOf(l);
     const lv = Array.from({ length: As.AS_LEVELS }, (_, i) => i + 1).map((k) => {
-      const lock = k > open, best = a.bestByLevel[k] ?? 0, clear = a.firstClears.includes(k);
-      return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="assault:${k}"`}><b>${k}</b><small>${lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
+      const el = eraLock('assault', k, Date.now()), lock = k > open || !!el, best = a.bestByLevel[k] ?? 0, clear = a.firstClears.includes(k);
+      return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="assault:${k}"`}><b>${k}</b><small>${el ? `day ${el.day || '—'}` : lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
     }).join('');
     root.innerHTML = `<div class="mg-lobby mg-l-as">${back(g)}
       <div class="mg-hero"><img src="${sprite(beast.sprite)}" alt="" draggable="false"><div><h2>LEVIATHAN ASSAULT</h2><p>${esc(beast.name)} · ${esc(beast.title)} · ${fmtNum(As.maxHp(l))} hull</p></div></div>
@@ -603,8 +605,8 @@ function wreckLobby(s: GameState) {
   const w = Wk.wreck(s), left = Wk.wreckRunsLeft(s), open = Math.min(Wk.WR_SITES, w.cleared + 1);
   const l = pick.wreck >= 1 && pick.wreck <= open ? pick.wreck : open; pick.wreck = l;
   const lv = Array.from({ length: Wk.WR_SITES }, (_, i) => i + 1).map((k) => {
-    const lock = k > open, best = w.best[k] ?? 0, clear = w.firstClears.includes(k);
-    return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="wreck:${k}"`}><b>${k}</b><small>${lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
+    const el = eraLock('wreck', k, Date.now()), lock = k > open || !!el, best = w.best[k] ?? 0, clear = w.firstClears.includes(k);
+    return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="wreck:${k}"`}><b>${k}</b><small>${el ? `day ${el.day || '—'}` : lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
   }).join('');
   root!.innerHTML = `<div class="mg-lobby mg-l-wr">${back('wreck')}
     <div class="mg-hero"><img src="${sprite('map_sub_salvage')}" alt="" draggable="false"><div><h2>WRECK RECOVERY</h2><p>Work the claw. Raise the cargo. Mind the urns.</p></div></div>
@@ -754,9 +756,9 @@ function runWreck(seed: number, level: number) {
 const RARITY_COL: Record<Dc.Rarity, string> = { common: '#94a3b8', uncommon: '#34d399', rare: '#60a5fa', legendary: '#f59e0b' };
 function discLobby(s: GameState) {
   const d = Dc.disc(s), left = Dc.discRunsLeft(s), n = Dc.catalogued(s), cond = Dc.conditionsOf(s);
-  const open = Dc.ZONES.filter((z) => Dc.zoneOpen(s, z.id)).length;
+  const open = Dc.ZONES.filter((z, i) => Dc.zoneOpen(s, z.id) && !eraLock('disc', i + 1, Date.now())).length;
   const zi = pick.disc >= 1 && pick.disc <= open ? pick.disc : open; pick.disc = zi;
-  const zones = Dc.ZONES.map((z, i) => { const ok = Dc.zoneOpen(s, z.id); return `<button class="mg-zone${i + 1 === zi ? ' on' : ''}${ok ? '' : ' locked'}" ${ok ? `data-mg="tier" data-v="disc:${i + 1}"` : 'disabled'}><b>${esc(z.name)}</b><small>${ok ? `${fmtNum(z.depth)} m` : `🔒 ${z.open} species`}</small></button>`; }).join('');
+  const zones = Dc.ZONES.map((z, i) => { const el = eraLock('disc', i + 1, Date.now()), ok = Dc.zoneOpen(s, z.id) && !el; return `<button class="mg-zone${i + 1 === zi ? ' on' : ''}${ok ? '' : ' locked'}" ${ok ? `data-mg="tier" data-v="disc:${i + 1}"` : 'disabled'}><b>${esc(z.name)}</b><small>${ok ? `${fmtNum(z.depth)} m` : el ? `🔒 Trench day ${el.day}` : `🔒 ${z.open} species`}</small></button>`; }).join('');
   const cat = Dc.SPECIES.map((x) => { const st = d.best[x.id] ?? 0, seen = (d.seen[x.id] ?? 0) > 0;
     return `<div class="dc-entry${st ? ' got' : ''}" title="${esc(st ? x.lore : seen ? 'Glimpsed, but no good photo yet' : 'Undiscovered')}"><span class="dc-ph"><img src="${sprite(x.sprite)}" alt="" draggable="false" class="${st ? '' : 'sil'}"></span>
       <b>${st || seen ? esc(x.name) : '???'}</b><small style="color:${RARITY_COL[x.rarity]}">${x.rarity}${x.when !== 'any' ? ` · ${x.when === 'night' ? '🌙 night' : '🌀 storm'}` : ''}</small><em>${st ? '★'.repeat(st) : ''}</em></div>`; }).join('');
@@ -880,8 +882,8 @@ function ruinsLobby(s: GameState) {
   const r = Ru.ruins(s), left = Ru.ruinsRunsLeft(s), open = Math.min(Ru.RU_SITES, r.cleared + 1);
   const l = pick.ruins >= 1 && pick.ruins <= open ? pick.ruins : open; pick.ruins = l;
   const lv = Array.from({ length: Ru.RU_SITES }, (_, i) => i + 1).map((k) => {
-    const lock = k > open, best = r.best[k] ?? 0, clear = r.firstClears.includes(k);
-    return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="ruins:${k}"`}><b>${k}</b><small>${lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
+    const el = eraLock('ruins', k, Date.now()), lock = k > open || !!el, best = r.best[k] ?? 0, clear = r.firstClears.includes(k);
+    return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="ruins:${k}"`}><b>${k}</b><small>${el ? `day ${el.day || '—'}` : lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
   }).join('');
   root!.innerHTML = `<div class="mg-lobby mg-l-ru">${back('ruins')}
     <div class="mg-hero"><img src="${sprite('temple_arch')}" alt="" draggable="false"><div><h2>FORGOTTEN CIVILIZATIONS</h2><p>Open the drowned temples. Recover their technology.</p></div></div>
@@ -971,8 +973,8 @@ function reactorLobby(s: GameState) {
   const r = Rx.reactor(s), left = Rx.reactorRunsLeft(s), open = Math.min(Rx.RX_LEVELS, r.cleared + 1);
   const l = pick.reactor >= 1 && pick.reactor <= open ? pick.reactor : open; pick.reactor = l;
   const lv = Array.from({ length: Rx.RX_LEVELS }, (_, i) => i + 1).map((k) => {
-    const lock = k > open, st = r.stars[k] ?? 0;
-    return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${st ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="reactor:${k}"`}><b>${k}</b><small>${lock ? '🔒' : st ? '★'.repeat(st) : 'new'}</small></button>`;
+    const el = eraLock('reactor', k, Date.now()), lock = k > open || !!el, st = r.stars[k] ?? 0;
+    return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${st ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="reactor:${k}"`}><b>${k}</b><small>${el ? `day ${el.day || '—'}` : lock ? '🔒' : st ? '★'.repeat(st) : 'new'}</small></button>`;
   }).join('');
   const n = Rx.sizeOf(l);
   root!.innerHTML = `<div class="mg-lobby mg-l-rx">${back('reactor')}

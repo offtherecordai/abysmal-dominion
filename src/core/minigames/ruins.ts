@@ -11,6 +11,7 @@
 import type { Grant } from '../../monetization/catalog';
 import { applyGrants } from '../grants';
 import { dayIndex, type GameState } from '../state';
+import { eraLock, eraLockText } from '../eras';
 
 export const RU_SITES = 12, RU_RUNS_PER_DAY = 5, RU_TORCHES = 3, RU_MAX_ACTIONS = 800, GLYPHS = 8, SLOTS = 8, STONES = 6;
 
@@ -101,6 +102,7 @@ export function startRuins(s: GameState, level: number): { ok: true; seed: numbe
   const r = ruins(s);
   if (!Number.isInteger(level) || level < 1 || level > RU_SITES) return { ok: false, reason: 'Unknown site' };
   if (level > r.cleared + 1) return { ok: false, reason: `Open site ${level - 1} first` };
+  { const el = eraLock('ruins', level, s.now); if (el) return { ok: false, reason: eraLockText(el) }; }
   const day = dayIndex(s.now);
   if (r.day !== day) { r.day = day; r.runs = 0; }
   const seed = (Math.imul(r.seed + 31, 0x9e3779b1) ^ Math.imul(level + 3, 0x27d4eb2d)) | 0, rewarded = r.runs < RU_RUNS_PER_DAY;
