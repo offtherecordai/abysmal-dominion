@@ -235,7 +235,7 @@ stages, construction/expansion animations, caustics pass.
 | Submarine engine effects, distinctive per-building sounds | ✅ | `playUi('launch')`: engine drone + propeller beat + bubble wash on every fleet/Dredging launch; `playBuilding(id)`: nine synthesised voices (Magma Core thrum, vent hiss, smelter anvil, kelp bubbles, bay hatch, sonar ping, Vault bolt, Bulkhead boom, quarters chime) when a building is opened. Runs without errors in the browser; the sound itself needs a listen on a real device |
 
 ## Phase 15 — Testing & launch 🟡
-85 automated test files 🟢. Real-device, load and server-restart testing 🧪 not available in this environment.
+98 automated test files, 850 passing (the 14 known failures are test-shim gaps: `expect.any`, `objectContaining`, `glob`; unchanged since the baseline) 🟢. Full regression run after every commit this session; server bundle builds with no browser APIs. Review screenshot set delivered (session 3). Real-device, load and server-restart testing 🧪 not available in this environment.
 
 ---
 
@@ -276,14 +276,30 @@ stages, construction/expansion animations, caustics pass.
   Phase 5: Wrath of the Kraken. Phase 6: factions. Phase 14: ambience + volumes. Tests: 92 files, 829+ passing; the
   14 baseline shim failures unchanged.
 
+### Session 3 (Dec 13, 2026)
+Battle debrief on every report (Phase 7) · favourite heroes + whole-kit gear swap (13) · submarine engine launch cue +
+per-building voices (14) · Depths early-difficulty audit + guard-stage squad hint (11) · prerequisite jumps + Get
+resources sheet (13) · themed weekly rotation for the skill games (5) · **Picket fleets**, real Covenant dome
+reinforcement in raids (1) · injured crew and Sickbay healing (2). Commits f5ddb8c … caaa281 on `dev/master-directive`.
+
 ## Next session
 Work on `dev/master-directive`; do not deploy until the user says "push it now". Before deploying, the user must
 update the Hetzner server (new RPCs: `ad_help_list`, `ad_help_all`, `ad_rally_list`, `ad_rally_join`,
-`ad_cov_reports`; new leaderboards `mg_nav`, `mg_assault`, `mg_wreck` are created at start-up; new storage
-collections `covhelp`, `covrally`, `covdoctrine`, `covreports`, `covwar`, `covwrath`; RPCs `ad_picket_send`, `ad_picket_end`).
-1. Phase 12 monetisation review against the directive (lines 419–456 of the directive attachment).
-2. Phase 13 QoL (lines 457–490), Phase 11 new-player arc (392–418), Phase 7 combat (261–288).
-3. Phase 8 biomes and Phase 9 progression (art-dependent parts → briefs).
-4. Phase 5: The Black Current (async design in the Phase 5 table); Hadal War needs approval (AD-4).
-5. Phase 1 leftovers: shared territory, synchronized Citadel, Trench-vs-Trench real totals, garrison reinforcement.
-6. Phase 15: full regression pass, screenshot set for the user's review, then ask for "push it now".
+`ad_cov_reports`, `ad_picket_send`, `ad_picket_end`; leaderboards `mg_nav`, `mg_assault`, `mg_wreck` are created at
+start-up, `bc_<week>` on first write; new storage collections `covhelp`, `covrally`, `covdoctrine`, `covreports`,
+`covwar`, `covwrath`), and create the store products `ad_chain_1/3/5`, `ad_auto_pass`, `ad_offer_2_99`, `ad_offer_9_99`.
+
+Continue in this order:
+1. **Shared territory (Phase 1, highest priority left).** Plan: `terr()` in `core/accord.ts` keys on
+   `s.pact?.id` online; mirror the member's own tier into the save in `syncBadge` (`server/src/social.ts`, the group
+   state gives the leader) so `isOfficer` works online; new `server/src/covterritory.ts` (storage `covterritory`, key =
+   group id: structures, reserves, pins, serial) fed by a save outbox (`terrOut`: build / dismantle / contribute / pin,
+   applied once by id, officer-checked on the server like `syncDoctrines`) and mirrored back into `s.territory` with
+   `real: true`; skip `seedTerritory` and the simulated reserve inflow when real; show the Territory tab online.
+   Lure / Abyssal Hunt stay offline until the structures are real.
+2. **Synchronized Citadel** and **Trench-vs-Trench real totals** (needs per-Trench worlds split server-side first).
+3. **The Hadal War** — blocked on architectural decision AD-4 (Nakama authoritative match handler): ask the owner.
+4. Phase 2 per-building power grid; Phase 6 shared hero training; Phase 7 submarine abilities (needs VFX art).
+5. Localisation: full string extraction into `i18n.ts`; chat translation needs a paid translation API (owner decision).
+6. Owner decisions pending: season pass price ($19.99 vs suggested $9.99); AD-4.
+7. Art briefs in *Required artwork* (biomes, interiors, hero generation 2, cinematic intro, combat music track).
