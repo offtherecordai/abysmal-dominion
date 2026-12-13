@@ -149,6 +149,9 @@ export interface GameState {
   pact?: { id: string; name: string; tag: string } | null;
   /** Server mode: the real Covenant's shared Doctrine levels, mirrored by the game server (server/src/covdoctrine.ts). */
   pactDoctrines?: Partial<Record<import('../data/covenant').DoctrineId, { level: number; xp: number }>>;
+  /** Server mode: this week's real Covenant Showdown as the server's war board stands (server/src/covwar.ts):
+   *  your Covenant's real total, the matched real rival's (none while unmatched), and whether the week is final. */
+  cvcReal?: { week: number; ours: number; theirs: number; foe: { tag: string; name: string } | null; final?: boolean; at: number; posted: number };
   /** Server mode: battle reports up to this time have gone to the Covenant's shared archive (server/src/covreports.ts). */
   covReportAt?: number;
   /** Server mode: this commander's action-request rate window (server/src/game.ts). */

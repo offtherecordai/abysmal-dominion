@@ -34,7 +34,6 @@ import { crownIcon } from './icons';
 import { heroesScreen } from './heroui';
 import { marchComposer } from './command';
 import { covFoundForm, covInvites, covRows, covenantHub, covenantRallies } from './expcov';
-import { charterHead, charterOf, charterScreen } from './charter';
 import { chatPanel, unreadMentions } from './chat';
 import { covGifts, giftsReady } from '../core/covgifts';
 import { COVENANTS, FOUND_COST_CRYSTALS } from '../data/covenant';
@@ -307,17 +306,18 @@ const vsCard = (aTag: string, a: number, bTag: string, b: number, aName: string,
 };
 const phaseChips = (labels: string[], cur: number) => `<div class="wr-phase">${labels.map((l, i) => `<span class="${i < cur ? 'done' : i === cur ? 'on' : ''}${l === 'BATTLE' ? ' battle' : ''}">${l}</span>`).join('')}</div>`;
 function cvcView(s: GameState): { body: string; footer: string } {
-  if (!s.covenant?.id) return { body: `${evHead({ title: 'Covenant Showdown', live: false, until: Wr.cvcWindow(s.now).startAt, now: s.now, label: 'Next in', info: 'cvc', icon: CVC_ICON })}<p class="meta wr-join">Join a Covenant to fight in the weekly Showdown.</p>`, footer: '<button class="btn glow" data-act="tab" data-v="covenant">FIND A COVENANT</button>' };
+  if (!s.covenant?.id && !s.pact?.id) return { body: `${evHead({ title: 'Covenant Showdown', live: false, until: Wr.cvcWindow(s.now).startAt, now: s.now, label: 'Next in', info: 'cvc', icon: CVC_ICON })}<p class="meta wr-join">Join a Covenant to fight in the weekly Showdown.</p>`, footer: '<button class="btn glow" data-act="tab" data-v="covenant">FIND A COVENANT</button>' };
   const w = Wr.cvcWindow(s.now), live = Wr.cvcLive(s.now), sc = Wr.cvcScores(s), foe = Wr.cvcFoe(s, w.week), v = Wr.wars(s).cvc;
   const battle = live && w.phase === 'battle';
   const head = evHead({ title: 'Covenant Showdown', live, tag: !live ? 'SOON' : battle ? 'BATTLE' : `PREP ${w.day + 1}/5`, until: !live ? w.startAt : battle ? w.endAt : w.battleAt, now: s.now, label: !live ? 'Starts in' : battle ? 'Ends in' : 'Battle Day in', pts: fmtNum(sc.mine), info: 'cvc', icon: CVC_ICON });
-  const tag = `[${s.covenant.tag || s.world.playerPact.tag}]`;
+  const tag = `[${s.pact?.tag || s.covenant.tag || s.world.playerPact.tag}]`;
   let ready = 0;
   const rows = Wr.CVC_MILES.map((m, i) => { const got = v.got.includes(i), ok = live && sc.mine >= m.pts && !got; if (ok) ready++; return tierRow(fmtNum(m.pts), (sc.mine / m.pts) * 100, m.reward, got ? 'claimed' : ok ? 'ready' : 'locked', 'cvcclaim', `data-v="${i}"`); }).join('');
-  const order = s.covenant.order, picks = order?.picks ?? 0;
+  const order = s.pact?.id ? s.covOrder : s.covenant.order, picks = order?.picks ?? 0;
   const last = v.last ? `<div class="wr-last${v.last.won ? ' won' : ''}"><b>${v.last.won ? 'VICTORY' : 'DEFEAT'}</b><span>Last week vs [${esc(v.last.foe)}] · ${fmtCompact(v.last.ours)} – ${fmtCompact(v.last.theirs)}</span></div>` : '';
   const flags = picks > 0 ? `<button class="wr-flag" data-act="gocovflags"><span>${crownIcon}</span><b>${picks} Prestige Flag pick${picks === 1 ? '' : 's'}</b><small>Gold-and-silver flags · the Warlord chooses</small><em>OPEN →</em></button>` : `<p class="wr-flagnote">${crownIcon}Win a Showdown: the Warlord unlocks one gold-and-silver Prestige Flag (${order?.prestige.length ?? 0}/5 unlocked).</p>`;
-  const body = `${head}${vsCard(tag, sc.ours, `[${foe.tag}]`, sc.theirs, s.covenant.name || 'Your Covenant', foe.name)}
+  const unmatched = !!s.pact?.id && !foe.id;
+  const body = `${head}${vsCard(tag, sc.ours, unmatched ? '—' : `[${foe.tag}]`, sc.theirs, s.pact?.name || s.covenant.name || 'Your Covenant', foe.name)}${unmatched ? '<p class="meta wr-join">No rival Covenant has been matched yet: the next real Covenant to score this week becomes your rival. Your points still count toward the milestones.</p>' : ''}
     ${phaseChips(['MON', 'TUE', 'WED', 'THU', 'FRI', 'BATTLE'], !live ? -1 : battle ? 5 : w.day)}
     <div class="wr-sect"><b>${battle ? 'BATTLE DAY' : 'PREP DAYS'}</b><small>${battle ? 'Raids, rallies and strongholds score big; prep actions count half.' : 'Every upgrade, research, sub, Dredging run and Sea Monster scores.'}</small></div>
     ${ruleChips(battle ? Wr.BATTLE_RULES : Wr.PREP_RULES)}${battle ? ruleChips(Wr.PREP_RULES, true) : ''}
@@ -539,19 +539,13 @@ export function covenantView(s: GameState, ui: UiState): string {
   if (t === 'chat') body = chatPanel(s, ui);
   else if (t === 'gifts') body = giftsTab(s);
   else if (t === 'war') {
-    const w = net ? 'crucible' : ui.covWar ?? 'rallies';
-    body = `${net ? '' : pills('covwar', w, [['rallies', 'Rallies'], ['crucible', 'Crucible']])}${w === 'rallies' ? `<div class="cp-inline">${covenantRallies(s, ui)}</div>` : crucibleTab(s)}`;
+    const w = ui.covWar ?? 'rallies';
+    body = `${pills('covwar', w, [['rallies', 'Rallies'], ['crucible', 'Crucible']])}${w === 'rallies' ? `<div class="cp-inline">${covenantRallies(s, ui)}</div>` : crucibleTab(s)}`;
     footer = `<button class="btn glow" data-act="gosys" data-v="surge">BENTHIC SURGE</button>`;
   }
-  else if (net) { body = myCovenantTab(s, ui); footer = `<button class="btn ghost" data-act="netcovleave">LEAVE</button>`; }
+  else if (net) { body = covenantHub(s, ui); footer = `<button class="btn ghost" data-act="netcovleave">LEAVE</button>`; }
   else body = covenantHub(s, ui);
   return tabPane('Covenant', subTabs('covtop', t, [['chat', 'Chat', unreadMentions(s, ui).size > 0], ['mine', 'My Covenant'], ['war', 'War / Crucible', Ar.payoutReady(s)], ['gifts', 'Gifts', giftsReady(s) + Lp.packGifts(s).length > 0]]), body, { footer, fill: t === 'chat', cls: 'covenant' });
-}
-
-/** Server mode: your Covenant's header, then its members, flags and the Warlord's controls. */
-function myCovenantTab(s: GameState, ui: UiState): string {
-  const c = charterOf(s, ui);
-  return c ? `${charterHead(c)}${charterScreen(c, ui)}` : '<p class="meta">…</p>';
 }
 
 // ---------------- Raids (PvP) ----------------

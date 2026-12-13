@@ -1795,7 +1795,7 @@ async function handleClick(ev: MouseEvent) {
     case 'tbuild': { const r = await exec('tbuild', v, Number(el.dataset.x), Number(el.dataset.y)); result(r, v === 'bastion' ? '🏰 Abyssal Bastion raised' : v === 'pylon' ? '📡 Sonar Pylon placed' : '🎣 Leviathan Lure placed'); if (r.ok) { ui.terrPlace = null; ui.selectedTile = null; } break; }
     case 'tdismantle': { const r = await exec('tdismantle', v); result(r, 'Structure dismantled'); if (r.ok) ui.selectedTile = null; break; }
     case 'tcontrib': result(await exec('tcontrib', v), 'Added to the Covenant reserves'); break;
-    case 'accord': result(await exec('accord', v, el.dataset.p), 'Accord set'); break;
+    case 'accord': if (ui.net && state.pact?.id) { await covAction('ad_pact_order', { op: 'accord', tag: v, accord: el.dataset.p }, 'Accord set'); break; } result(await exec('accord', v, el.dataset.p), 'Accord set'); break;
     case 'pindrop': { const r = await exec('pindrop', v, Number(el.dataset.x), Number(el.dataset.y), ui.forms.pinLabel); result(r, '📍 Tactical Pin dropped'); if (r.ok) { ui.forms.pinLabel = ''; ui.terrPlace = null; ui.selectedTile = null; } break; }
     case 'pinclear': { const r = await exec('pinclear', v); result(r, 'Pin removed'); if (r.ok && ui.selectedTile === `pin:${v}`) ui.selectedTile = null; break; }
     case 'lurefeed': result(await exec('lurefeed', Number(v)), 'Bio-Cores fed to the Leviathan Lure'); break;

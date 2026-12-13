@@ -61,6 +61,8 @@ export function cvcWindow(t: number): CvcWindow {
 export const cvcLive = (t: number) => { const w = cvcWindow(t); return t >= w.startAt && t < w.endAt; };
 /** This week's matched rival Covenant (never your own). */
 export function cvcFoe(s: GameState, week: number) {
+  // A real Covenant fights a real one matched by the server; until one is matched there is no rival at all.
+  if (s.pact?.id) { const r = s.cvcReal?.week === week ? s.cvcReal.foe : null; return r ? { id: 'real', tag: r.tag, name: r.name } : { id: '', tag: '—', name: 'Awaiting a rival Covenant' }; }
   const pool = COVENANTS.filter((c) => c.id !== s.covenant?.id);
   const c = pool[Math.floor(hash01(`cvc:${s.covenant?.id}:${week}`) * pool.length)] ?? pool[0];
   return { id: c.id, tag: c.tag, name: c.name };
@@ -72,6 +74,12 @@ export function cvcMine(s: GameState): number {
 }
 /** The two Covenant totals right now: your members (simulated, rising through the week) plus you, against the rival. */
 export function cvcScores(s: GameState, t = s.now): { ours: number; theirs: number; mine: number } {
+  // A real Covenant: the real totals from the server's war board (your own points count at once).
+  if (s.pact?.id) {
+    const r = s.cvcReal, mine = cvcMine(s), w = cvcWindow(t);
+    if (!r || r.week !== w.week) return { ours: mine, theirs: 0, mine };
+    return { ours: r.ours - r.posted + mine, theirs: r.theirs, mine };
+  }
   const w = cvcWindow(t), d = s.covenant?.id ? COVENANT_BY_ID[s.covenant.id] : undefined, members = Math.max(8, (d?.members ?? 20) - 1);
   const prog = Math.max(0, Math.min(1, (t - w.startAt) / (w.endAt - w.startAt)));
   const curve = prog * (0.85 + 0.15 * prog);
@@ -164,7 +172,7 @@ export const reignTitle = (s: GameState) => (s.citadel?.reign && isSvsWeek(s.cit
 
 // ---------------- Upkeep (core/tick.ts) ----------------
 export function tickWars(s: GameState) {
-  if (!s.covenant?.id) return;
+  if (!s.covenant?.id && !s.pact?.id) return;
   const v = wars(s), now = s.now;
   // Covenant Showdown: snapshot at the start of the week and of Battle Day; settle last week's.
   const w = cvcWindow(now), live = now >= w.startAt && now < w.endAt;
@@ -179,7 +187,13 @@ export function tickWars(s: GameState) {
 }
 function settleCvc(s: GameState) {
   const v = wars(s), week = v.cvc.week, end = cvcWindow(weekStart(week)).endAt - 1;
-  const sc = cvcScores(s, end), foe = cvcFoe(s, week), won = sc.ours > sc.theirs;
+  // A real Covenant waits for the server's final totals (written on the first request after the week ends);
+  // after 3 days without them it settles on the last totals it saw.
+  if (s.pact?.id && !(s.cvcReal?.week === week && s.cvcReal.final) && s.now < end + 3 * DAY) return;
+  const real = s.pact?.id && s.cvcReal?.week === week ? s.cvcReal : null;
+  const sc = real ? { ours: real.ours, theirs: real.theirs } : cvcScores(s, end), foe = cvcFoe(s, week);
+  // Unmatched (no real rival all week): the participation reward, no win.
+  const won = real ? !!real.foe && sc.ours > sc.theirs : sc.ours > sc.theirs;
   v.cvc.settled = week;
   v.cvc.last = { week, won, ours: sc.ours, theirs: sc.theirs, foe: foe.tag };
   applyGrants(s, won ? CVC_WIN : CVC_LOSS);

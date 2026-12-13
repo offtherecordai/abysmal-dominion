@@ -97,12 +97,14 @@ Principle (decision, 13 Dec): **online, no simulated person may act as a teammat
 | Shared territory ownership & construction | 🔵 | move beacons/pylons into group storage |
 | Covenant resource contributions & research | ✅ | `server/src/covdoctrine.ts`: donations queue XP in the save outbox, server adds it once to the Covenant's shared table and mirrors it onto every member's save (`pactDoctrines`, read by `covenantBonus`). Tests `tests/covdoctrine.test.ts` |
 | Permissions & leadership roles | 🟡 | Warlord + tier titles + locks real; per-action permissions partial |
-| Diplomacy (Accords) | 🔵 | per-save |
+| Diplomacy (Accords) | ✅ | real Covenants: Warlord sets Allied/Truce/Hostile per real tag (charter `accords`, group storage, copied to every member save at once); Allied blocks real raids server-side (`canRaidReal`). Test in `tests/covwar.test.ts` |
 | Announcements | ✅ | chat cheers real + Warlord's pinned announcement (charter `notice`, filtered, group storage, push/live notify to members; offline command `covnotice`) |
 | Shared battle reports | ✅ | share-to-chat tokens + Covenant archive (`server/src/covreports.ts`, `ad_cov_reports`, Reports tab): rallies, assaults, raids, defences, pocket fights; save cursor moves in the same transaction so nothing posts twice |
 | Synchronized Citadel battles | 🔵 | |
+| Real Covenant Showdown (CvC) | ✅ | weekly war board per week: real member points, real pairing, honest "awaiting a rival" when unmatched, final totals written after the week, settlement + Warlord prestige pick from real results. Tests `tests/covwar.test.ts` |
+| Online Covenant screen | ✅ | fixed: online "My Covenant" now uses the full hub (Members/Flags/Warlord/Assist/Tech/Accords/Reports) and War shows Rallies; Territory hidden online until it is real |
 | Real competitive leaderboards | 🟢 | |
-| Cross-Trench matchmaking | ❌ | |
+| Cross-Trench matchmaking | 🟡 | Covenant Showdown now matches real Covenants (first scored, first matched; `server/src/covwar.ts`); Trench-vs-Trench still simulated |
 | Connection recovery & state sync | 🟢 | "Reconnecting" strip, retrying sync engine, server-authoritative state |
 | Server-authoritative combat & rewards | 🟢 | commands re-run on the server; RNG seeded in save |
 | Anti-cheat / validation of every command | 🟢 | per-commander rate limit (60 requests / 10 s, `RATE_MAX`), anomaly log lines for floods, mass-refused requests and Crystal jumps. Test `tests/ratelimit.test.ts` |

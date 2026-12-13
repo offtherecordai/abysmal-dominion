@@ -280,8 +280,9 @@ function pinsCard(s: GameState): string {
 }
 
 // ---------------- Covenant screen: Diplomacy & Accords ----------------
-export function accordsTab(s: GameState): string {
-  const officer = Ac.isOfficer(s);
+export function accordsTab(s: GameState, warlord = false): string {
+  // A real Covenant: its Warlord sets the Accords (with real Covenants); offline, officers set them.
+  const officer = s.pact?.id ? warlord : Ac.isOfficer(s);
   const legend = ACCORDS.map((a) => `<div class="ac-leg a-${a}"><i class="acc-chip a-${a}">${ACCORD_SHORT[a]}</i><small>${ACCORD_BLURB[a]}</small></div>`).join('');
   const rows = Ac.knownCovenants(s).map((c) => {
     const cur = Ac.accordOf(s, c.tag);

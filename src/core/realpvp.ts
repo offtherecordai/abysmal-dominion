@@ -29,6 +29,7 @@ export const REAL_RAID_MAX_SEC = 300;
 /** A player can only be hit by this many real raids per rolling 24 hours. */
 export const REAL_RAIDS_PER_DAY = 6;
 
+import { ALLIED_BLOCK, standing } from './accord';
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
 
 export interface RealTargetInfo {
@@ -90,6 +91,9 @@ export function realRaidsAgainst(def: GameState): number {
 
 export function canRaidReal(att: GameState, def: GameState, squad: Squad, heroId: string | null, sameCovenant: boolean, shatter = false): ActionResult {
   if (sameCovenant) return fail('You cannot raid a Covenant member');
+  // Your Covenant's Allied Accord with theirs blocks the raid (server-checked: the attacker's mirrored charter).
+  const theirTag = def.pact?.tag;
+  if (theirTag && standing(att, theirTag) === 'allied') return fail(ALLIED_BLOCK(theirTag));
   const hull = hullGate(att, 'striker'); if (!hull.ok) return hull;
   if (Math.abs(magmaCoreLevel(def) - magmaCoreLevel(att)) > REAL_RAID_LEVEL_RANGE) return fail(`Only commanders within ${REAL_RAID_LEVEL_RANGE} Magma Core levels can be raided`);
   if (veiled(def)) return fail(VEIL_BOUNCE);

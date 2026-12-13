@@ -40,14 +40,21 @@ export function knownCovenants(s: GameState): KnownCovenant[] {
   const own = ownTag(s), out = new Map<string, KnownCovenant>();
   for (const p of s.world.pacts) out.set(p.tag, { tag: p.tag, name: p.name, color: p.color });
   for (const c of COVENANTS) if (!out.has(c.tag)) out.set(c.tag, { tag: c.tag, name: c.name, color: c.color });
+  if (s.pact?.id) {
+    // A real Covenant holds Accords with real ones only: those it has set, and the tags of domes in its sector.
+    out.clear();
+    for (const t of Object.keys(s.covOrder?.accords ?? {})) out.set(t, { tag: t, name: `[${t}]`, color: '#7c93b8' });
+  }
   for (const d of s.sector?.domes ?? []) if (d.tag && !out.has(d.tag)) out.set(d.tag, { tag: d.tag, name: `[${d.tag}]`, color: '#7c93b8' });
   out.delete(own);
   return [...out.values()];
 }
-export const ownTag = (s: GameState) => (s.covenant?.id ? s.covenant.tag || s.world.playerPact.tag : '');
+export const ownTag = (s: GameState) => (s.pact?.id ? s.pact.tag : s.covenant?.id ? s.covenant.tag || s.world.playerPact.tag : '');
 /** Your standing with a Covenant tag: 'own' for your own Covenant, else its Accord (Neutral when none is set). */
 export function standing(s: GameState, tag: string | undefined | null): Accord | 'own' {
   if (!tag) return 'neutral';
+  // A real Covenant: Accords set by its Warlord on the server, mirrored onto every member's save.
+  if (s.pact?.id) return tag === s.pact.tag ? 'own' : s.covOrder?.accords?.[tag] ?? 'neutral';
   if (s.covenant?.id && tag === ownTag(s)) return 'own';
   return terr(s)?.accords[tag] ?? 'neutral';
 }

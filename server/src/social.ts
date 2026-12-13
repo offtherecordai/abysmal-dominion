@@ -198,7 +198,7 @@ export function handlePacts(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: (
 /** The Warlord's controls. Every op is re-checked here: only the Covenant's leader (Nakama superadmin) may run them. */
 export function handlePactOrder(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): PactsResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
-  const req = parse<{ op?: unknown; text?: unknown; member?: unknown; tier?: unknown; badge?: unknown; on?: unknown; lock?: unknown; flag?: unknown; titles?: unknown; name?: unknown; tag?: unknown }>(payload);
+  const req = parse<{ op?: unknown; text?: unknown; accord?: unknown; member?: unknown; tier?: unknown; badge?: unknown; on?: unknown; lock?: unknown; flag?: unknown; titles?: unknown; name?: unknown; tag?: unknown }>(payload);
   const done = (reason: string | null) => ({ ...handlePacts(ctx, nk, now, logger), result: reason ? { ok: false, reason } : { ok: true } });
   const g = myGroup(nk, me);
   if (!g) return done('Join a Covenant first');
@@ -209,6 +209,15 @@ export function handlePactOrder(ctx: nkruntime.Context, nk: nkruntime.Nakama, pa
   const r2s = (r: O.Res) => (r.ok ? null : r.reason);
   switch (req.op) {
     case 'titles': return done(editOrder(nk, gid, (o) => r2s(O.setTitles(o, Array.isArray(req.titles) ? (req.titles as unknown[]).slice(0, 5).map((p) => (Array.isArray(p) ? [String(p[0] ?? '').slice(0, 40), String(p[1] ?? '').slice(0, 40)] : ['', ''])) as [string, string][] : []))).reason);
+    case 'accord': {
+      const out = editOrder(nk, gid, (o) => r2s(O.setAccordReal(o, String((g.group.metadata as { tag?: string } | undefined)?.tag ?? ''), req.tag, req.accord)));
+      if (!out.reason) for (const id of members) {
+        // Every member's mirrored charter carries the Accords at once, so the server enforces them on raids now.
+        try { transact(nk, { ...ctx, userId: id, username: '' }, now, (s) => { if (s.covOrder) s.covOrder = { ...s.covOrder, accords: out.order.accords }; }, logger); }
+        catch (e) { logger?.warn('accord copy skipped user=%s: %s', id, String(e)); }
+      }
+      return done(out.reason);
+    }
     case 'notice': {
       const out = editOrder(nk, gid, (o) => r2s(O.setNotice(o, typeof req.text === 'string' ? req.text.slice(0, 400) : '', now())));
       if (!out.reason && out.order.notice) notifyCovenant(nk, gid, me, LIVE.COV_EVENT, 'notice', { kind: 'notice', text: `📌 Warlord: ${out.order.notice.text}` }, { cat: 'events', title: 'Covenant announcement', body: out.order.notice.text }, logger);

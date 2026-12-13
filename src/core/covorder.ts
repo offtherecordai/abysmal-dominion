@@ -86,6 +86,8 @@ export interface CovOrder {
   team: Partial<Record<TeamKey, number>>;
   /** The Warlord's pinned announcement, shown at the top of the Covenant screen (empty when none). */
   notice?: { text: string; at: number };
+  /** Server mode: Accords with other real Covenants, by tag (Neutral when absent). */
+  accords?: Record<string, 'allied' | 'truce' | 'hostile'>;
 }
 export const newOrder = (): CovOrder => ({ titles: DEFAULT_TITLES.map((t) => [t[0], t[1]] as [string, string]), locks: {}, tiers: {}, badges: {}, flag: 1, prestige: [], picks: 0, wins: [], team: {} });
 
@@ -103,8 +105,20 @@ export function normalizeOrder(raw: unknown): CovOrder {
   o.wins = (r.wins ?? []).filter((x) => typeof x === 'string').slice(-20);
   for (const k of ['gifts', 'surge', 'rallies', 'honor', 'directive'] as TeamKey[]) { const n = Number(r.team?.[k]); if (n > 0 && Number.isFinite(n)) o.team[k] = Math.floor(n); }
   o.flag = typeof r.flag === 'number' && flagUnlocked({ ...o, flag: 1 }, r.flag) ? r.flag : 1;
+  if (r.accords && typeof r.accords === 'object') { const a: Record<string, 'allied' | 'truce' | 'hostile'> = {}; for (const [k, v] of Object.entries(r.accords).slice(0, 60)) if (/^[A-Za-z0-9]{1,5}$/.test(k) && (v === 'allied' || v === 'truce' || v === 'hostile')) a[k] = v; if (Object.keys(a).length) o.accords = a; }
   if (r.notice && typeof r.notice.text === 'string' && r.notice.text.trim()) { const t = cleanChat(r.notice.text.slice(0, NOTICE_MAX)); if (t) o.notice = { text: t, at: Number(r.notice.at) || 0 }; }
   return o;
+}
+/** A real Covenant's Accord with another real Covenant's tag; Neutral clears it. Never with your own tag. */
+export function setAccordReal(o: CovOrder, ownTag: string, tag: unknown, accord: unknown): Res {
+  if (typeof tag !== 'string' || !/^[A-Za-z0-9]{1,5}$/.test(tag)) return no('Unknown Covenant');
+  if (tag.toUpperCase() === ownTag.toUpperCase()) return no('That is your own Covenant');
+  if (accord !== 'allied' && accord !== 'truce' && accord !== 'hostile' && accord !== 'neutral') return no('Unknown accord');
+  const a = { ...(o.accords ?? {}) };
+  if (accord === 'neutral') delete a[tag]; else a[tag] = accord;
+  if (Object.keys(a).length > 60) return no('Too many Accords: set some back to Neutral');
+  if (Object.keys(a).length) o.accords = a; else delete o.accords;
+  return { ok: true };
 }
 /** The pinned announcement: at most NOTICE_MAX characters, filtered like chat; empty text takes it down. */
 export const NOTICE_MAX = 200;
