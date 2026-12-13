@@ -1,4 +1,6 @@
 import { hullAfterBattle } from './drydock';
+import { tickWars } from './wars';
+import { resolveBeaconBurn } from './beacons';
 import { OVERDRIVE, isSurgeSpawn, overdriveOn, scoreSurge, tickStorm } from './storm';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { domeTierFor } from '../data/dome';
@@ -68,6 +70,7 @@ export function advance(state: GameState, now: number): number {
   tickWarden(state);
   tickCovenant(state);
   tickTerritory(state);
+  tickWars(state);
   const stormEvents = tickStorm(state) ? 1 : 0;
   rolloverDaily(state);
   prestigeLogin(state);
@@ -188,6 +191,8 @@ function resolveMarch(state: GameState, m: March) {
   if (m.target.type === 'dome') { resolveDomeMarch(state, m); return; }
   // A Covenant rally on the Trench Behemoth of an Abyssal Hunt (core/territory.ts).
   if (m.target.type === 'lure') { resolveBehemoth(state, m); return; }
+  // A fleet sent to burn a Hostile Covenant's beacon (core/beacons.ts).
+  if (m.target.type === 'beacon') { resolveBeaconBurn(state, m); return; }
   const heroIds = m.heroIds ?? (m.heroId ? [m.heroId] : []);
   const mods = armyMods(state, heroIds, { rally: !!m.rally });
   const lead = heroIds[0] && HERO_BY_ID[heroIds[0]] ? ` under ${HERO_BY_ID[heroIds[0]].name}` : '';

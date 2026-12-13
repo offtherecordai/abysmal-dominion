@@ -66,8 +66,10 @@ export interface TerritoryState {
   contrib: { day: number; count: number };
   /** Covenant Shop: Honor spent, and today's purchases by item. */ merit: { spent: number; day: number; bought: Record<string, number> };
   serial: number;
+  /** Contested territory (core/beacons.ts): rival beacons you burned (until when), your Pylons a rival burned (until when), the last raid slot, and when this territory began. */
+  burned?: Record<string, number>; scorched?: Record<string, number>; raidSlot?: number; since?: number;
 }
 export const newTerritory = (covId: string | null = null, now = 0): TerritoryState => ({
   covId, structures: [], reserves: { orichalcum: 0, isotope: 0 }, tickAt: now, accords: {}, pins: [],
-  lure: { charge: 0, hunt: null, fed: { day: -1, count: 0 } }, contrib: { day: -1, count: 0 }, merit: { spent: 0, day: -1, bought: {} }, serial: 0,
+  lure: { charge: 0, hunt: null, fed: { day: -1, count: 0 } }, contrib: { day: -1, count: 0 }, merit: { spent: 0, day: -1, bought: {} }, serial: 0, since: now,
 });

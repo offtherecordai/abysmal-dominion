@@ -221,7 +221,7 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const pickedDome = ui.selectedTile?.startsWith('wd:') ? Wd.domeById(s, ui.selectedTile.slice(3)) : undefined;
   const pickedReal = ui.selectedTile?.startsWith('rd:') ? s.sector?.domes.find((d) => `rd:${d.id}` === ui.selectedTile) : undefined;
   let detail = '';
-  if (ui.selectedTile?.startsWith('ts:')) detail = structureCard(s, ui.selectedTile, ui);
+  if (ui.selectedTile?.startsWith('ts:') || ui.selectedTile?.startsWith('rb:')) detail = structureCard(s, ui.selectedTile, ui);
   else if (ui.selectedTile?.startsWith('pin:')) detail = pinCard(s, ui.selectedTile);
   else if (pickedSpot && ui.terrPlace) detail = `<div class="card tr-placecard"><h3>(${pickedSpot.X}, ${pickedSpot.Y})</h3>${spotTerritory(s, pickedSpot.X, pickedSpot.Y, ui.terrPlace, ui.forms.pinLabel)}</div>`;
   else if (pickedReal) detail = `<div class="card"><h3>${pickedReal.tag ? `[${esc(pickedReal.tag)}] ` : ''}${esc(pickedReal.name)}</h3><dl class="kv"><dt>Coordinates</dt><dd>(${pickedReal.X}, ${pickedReal.Y})</dd><dt>Commander</dt><dd>Another commander's dome</dd></dl><p class="meta">Scout or raid commanders from the Raids screen.</p><button class="btn sm ghost" data-act="tab" data-v="raids">Open Raids</button></div>`;

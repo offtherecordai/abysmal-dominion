@@ -5,8 +5,9 @@
  * grid, acoustic tethers, the 3/4 isometric Bastion, Pylons and Lure, the Trench Behemoth, pins and Accord badges).
  * Rules live in core/territory.ts and core/accord.ts.
  */
+import * as Bc from '../core/beacons';
 import {
-  ACCORDS, ACCORD_BLURB, ACCORD_COLOR, ACCORD_NAME, BEHEMOTH_NAME, CLUSTER, KRAKEN_COV_MILES, KRAKEN_MY_MILES, CONTRIBUTIONS_PER_DAY, LURE, PIN_BLURB, PIN_COLOR, PIN_KINDS, PIN_MAX, PIN_NAME,
+  ACCORDS, ACCORD_BLURB, ACCORD_COLOR, ACCORD_NAME, BEHEMOTH_NAME, CLUSTER, KRAKEN_COV_MILES, KRAKEN_MY_MILES, STRUCTURE_RADIUS, CONTRIBUTIONS_PER_DAY, LURE, PIN_BLURB, PIN_COLOR, PIN_KINDS, PIN_MAX, PIN_NAME,
   PYLON_MAX, RESERVE_CAP, RESERVE_PACKETS, STRUCTURE_BLURB, STRUCTURE_COST, STRUCTURE_NAME, type Accord, type PinKind, type StructureKind,
 } from '../data/territory';
 import { MATERIALS } from '../data/materials';
@@ -57,10 +58,11 @@ const STRUCT_W: Record<StructureKind, number> = { bastion: 128, pylon: 52, lure:
  * the floor canvas, filled, with one outline round their union), and the tethers from every Pylon to the structure it
  * chains to, the Lure to its nearest light (drawn moving on the light canvas). In world units.
  */
-export interface TerrShapes { circles: { x: number; y: number; r: number }[]; tethers: { x1: number; y1: number; x2: number; y2: number; lure: boolean }[] }
+export interface TerrShapes { circles: { x: number; y: number; r: number }[]; tethers: { x1: number; y1: number; x2: number; y2: number; lure: boolean }[]; rivals?: { x: number; y: number; r: number }[] }
 export function territoryShapes(s: GameState): TerrShapes {
+  const rivals = Bc.rivalBeacons(s).filter((b) => !Bc.beaconBurning(s, b)).map((b) => ({ ...fromCoord(b.X, b.Y), r: STRUCTURE_RADIUS[b.kind] * 10 }));
   const rs = Ac.reaches(s);
-  if (!rs.length) return { circles: [], tethers: [] };
+  if (!rs.length) return { circles: [], tethers: [], rivals };
   const circles = rs.map((c) => ({ ...fromCoord(c.X, c.Y), r: c.r * 10 })); // map coordinate → world units
   const all = Ac.terr(s)?.structures ?? [];
   const b = all.find((x) => x.kind === 'bastion');
@@ -72,10 +74,26 @@ export function territoryShapes(s: GameState): TerrShapes {
     const a = fromCoord(x.X, x.Y), c = fromCoord(to.X, to.Y);
     return [{ x1: a.x, y1: a.y, x2: c.x, y2: c.y, lure: x.kind === 'lure' }];
   }) : [];
-  return { circles, tethers };
+  return { circles, tethers, rivals };
 }
 /** Paint the territory's reach on the floor canvas: a faint fill, and the union's outline (violet, a cyan line on it). */
+/** One perimeter: the soft fill, then each circle's edge only where no other circle covers it. */
+function paintRim(ctx: CanvasRenderingContext2D, circles: { x: number; y: number; r: number }[], fill: string, glow: string, line: string) {
+  ctx.fillStyle = fill;
+  ctx.beginPath(); for (const c of circles) { ctx.moveTo(c.x + c.r, c.y); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); } ctx.fill('nonzero');
+  const far = 1e5;
+  for (const c of circles) {
+    ctx.save();
+    for (const o of circles) if (o !== c) { ctx.beginPath(); ctx.rect(-far, -far, far * 2, far * 2); ctx.arc(o.x, o.y, Math.max(1, o.r - 2), 0, Math.PI * 2); ctx.clip('evenodd'); }
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    ctx.strokeStyle = glow; ctx.lineWidth = 7; ctx.stroke();
+    ctx.strokeStyle = line; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.restore();
+  }
+}
 export function paintTerritory(ctx: CanvasRenderingContext2D, t: TerrShapes) {
+  // Hostile Covenants' perimeters: red.
+  if (t.rivals?.length) paintRim(ctx, t.rivals, 'rgba(239,68,68,0.06)', 'rgba(248,113,113,0.45)', 'rgba(254,202,202,0.9)');
   if (!t.circles.length) return;
   ctx.fillStyle = 'rgba(139,92,246,0.07)';
   ctx.beginPath(); for (const c of t.circles) { ctx.moveTo(c.x + c.r, c.y); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); } ctx.fill('nonzero');
@@ -99,10 +117,18 @@ export function territoryObjs(s: GameState, sel: string | null, at: (x: number, 
   for (const st of t.structures) {
     const p = fromCoord(st.X, st.Y), key = `ts:${st.id}`, name = STRUCTURE_NAME[st.kind];
     const charge = st.kind === 'lure' ? `<span class="ts-charge" style="--p:${Math.floor(t.lure.charge)}%"><i></i><b>${Math.floor(t.lure.charge)}%</b></span>` : '';
-    out.push({ y: p.y, html: `<button class="sea-obj terr k-${st.kind} pinned known${sel === key ? ' sel' : ''}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('city', 'Covenant structure', name, 0)}${at(p.x, p.y, name)}width:${STRUCT_W[st.kind]}px;z-index:${Math.round(p.y)};--tc:${OWN}">
+    out.push({ y: p.y, html: `<button class="sea-obj terr k-${st.kind} pinned known${Bc.ownBurning(s, st.id) ? ' burning-b' : ''}${sel === key ? ' sel' : ''}" data-act="seltile" data-v="${key}" title="${esc(name)}" ${info('city', 'Covenant structure', name, 0)}${at(p.x, p.y, name)}width:${STRUCT_W[st.kind]}px;z-index:${Math.round(p.y)};--tc:${OWN}">
       <span class="sea-target" aria-hidden="true"></span>${STRUCTURE_SVG[st.kind]}${charge}
       <span class="sea-pin2 ts-pin" aria-hidden="true"><span class="ts-mini">${STRUCTURE_SVG[st.kind]}</span></span><span class="sea-badge"><b>[${esc(tag)}]</b>${st.kind === 'bastion' ? 'Bastion' : st.kind === 'pylon' ? 'Pylon' : 'Lure'}</span>
       <span class="sea-tag"><b>[${esc(tag)}]</b>${esc(name)}</span></button>` });
+  }
+  // Hostile Covenants' beacons: burn them to shrink their perimeter.
+  for (const b of Bc.rivalBeacons(s)) {
+    const p = fromCoord(b.X, b.Y), key = b.id, name = b.kind === 'bastion' ? 'Abyssal Bastion' : 'Sonar Pylon', burning = Bc.beaconBurning(s, b);
+    out.push({ y: p.y, html: `<button class="sea-obj terr rival-terr k-${b.kind} pinned known${burning ? ' burning-b' : ''}${sel === key ? ' sel' : ''}" data-act="seltile" data-v="${key}" title="[${esc(b.tag)}] ${name}" ${info('city', 'Hostile beacon', `[${b.tag}] ${name}`, b.level)}${at(p.x, p.y, name)}width:${STRUCT_W[b.kind]}px;z-index:${Math.round(p.y)};--tc:${b.color}">
+      <span class="sea-target" aria-hidden="true"></span>${STRUCTURE_SVG[b.kind]}${burning ? '<i class="rb-fire" aria-hidden="true"></i>' : ''}
+      <span class="sea-pin2 ts-pin" aria-hidden="true"><span class="ts-mini">${STRUCTURE_SVG[b.kind]}</span></span><span class="sea-badge"><b>[${esc(b.tag)}]</b>${burning ? 'Burning' : b.kind === 'bastion' ? 'Bastion' : 'Pylon'}</span>
+      <span class="sea-tag"><b>[${esc(b.tag)}]</b>${burning ? '🔥 ' : ''}${esc(name)}</span></button>` });
   }
   const lure = Ac.huntSite(s), h = Te.huntLive(s);
   if (lure && h) {
@@ -134,11 +160,13 @@ export function structureCard(s: GameState, key: string, ui: ComposerUi): string
   const t = Ac.terr(s);
   if (!t) return '';
   if (key === 'ts:hunt') return huntPanel(s, ui, true);
+  if (key.startsWith('rb:')) return rivalBeaconCard(s, key, ui);
   const st = t.structures.find((x) => `ts:${x.id}` === key);
   if (!st) return '<div class="card"><p class="meta">That structure is gone.</p></div>';
   const officer = Ac.isOfficer(s);
   const pylons = t.structures.filter((x) => x.kind === 'pylon').length;
-  const extra = st.kind === 'lure' ? lurePanel(s, ui) : st.kind === 'bastion' ? `<p class="meta">${pylons}/${PYLON_MAX} Sonar Pylons chained to it.</p>` : '';
+  const burnt = Bc.ownBurning(s, st.id) ? `<div class="rb-row"><b>🔥 Burning</b><span class="grow meta">A Hostile Covenant raided it: out of the perimeter for <b data-until="${t.scorched![st.id]}">${fmtTime((t.scorched![st.id] - s.now) / 1000)}</b></span>${officer ? `<button class="btn sm glow" data-act="trepair" data-v="${esc(st.id)}" ${t.reserves.orichalcum >= Bc.REPAIR_ALLOY ? '' : 'disabled'}>REPAIR · ${num(Bc.REPAIR_ALLOY)} Alloy</button>` : ''}</div>` : '';
+  const extra = burnt + (st.kind === 'lure' ? lurePanel(s, ui) : st.kind === 'bastion' ? `<p class="meta">${pylons}/${PYLON_MAX} Sonar Pylons chained to it.</p>` : '');
   return `<div class="card ts-card k-${st.kind}"><div class="ts-head"><span class="ts-thumb">${STRUCTURE_SVG[st.kind]}</span><span class="grow"><h3>${STRUCTURE_NAME[st.kind]}</h3><small>[${esc(Ac.ownTag(s))}] · ${coord(st.X, st.Y)} · raised by ${esc(st.by)}</small></span></div>
     <p class="meta">${STRUCTURE_BLURB[st.kind]}</p>${extra}
     ${officer ? `<div class="row-flex mt"><button class="btn sm ghost" data-act="tdismantle" data-v="${esc(st.id)}" ${st.kind === 'bastion' && t.structures.length > 1 ? 'disabled title="Dismantle the Pylons and the Lure first"' : ''}>Dismantle · half back</button></div>` : ''}</div>`;
@@ -225,7 +253,7 @@ export function territoryTab(s: GameState, ui: ComposerUi): string {
   const left = Te.contributionsLeft(s);
   const packs = RESERVE_PACKETS.map((p) => `<button class="btn sm cv-don" data-act="tcontrib" data-v="${p.id}" ${left > 0 && s.resources[p.res] >= p.amount ? '' : 'disabled'}><span>${num(p.amount)} ${p.res === 'isotope' ? 'ISO' : 'ALLOY'}</span><small>+${p.honor} Honor</small></button>`).join('');
   const resCard = `<div class="card tr-resv"><h3>Covenant Alloy & Isotope Reserves</h3>${resBar('orichalcum', 'Abyssal Alloy')}${resBar('isotope', 'Abyssal Isotope')}
-    <p class="meta">Members pour stores in every hour. Isotope comes only from Isotope Strata Pockets. ${left}/${CONTRIBUTIONS_PER_DAY} contributions left today.</p><div class="cv-packs">${packs}</div></div>`;
+    ${terrIncome(s)}<p class="meta">Members pour stores in every hour. Isotope comes only from Isotope Strata Pockets. ${left}/${CONTRIBUTIONS_PER_DAY} contributions left today.</p><div class="cv-packs">${packs}</div></div>`;
   const row = (kind: StructureKind, list: TerrStructure[], cap: number) => {
     const c = STRUCTURE_COST[kind], can = officer && list.length < cap && (kind === 'bastion' || !!b);
     return `<div class="tr-srow"><span class="ts-thumb sm">${STRUCTURE_SVG[kind]}</span><span class="grow"><b>${STRUCTURE_NAME[kind]}${kind === 'pylon' ? ` <small>${list.length}/${PYLON_MAX}</small>` : ''}</b><small>${list.length ? list.map((x) => coord(x.X, x.Y)).join(' ') : kind === 'bastion' ? 'Not raised' : 'None yet'}</small><small class="tr-cost">${num(c.orichalcum)} Alloy · ${num(c.isotope)} Isotope</small></span>
@@ -269,4 +297,24 @@ export function truceModal(tag: string): string {
   return `<div class="bulkhead tr-truce"><div class="tr-truce-emblem" aria-hidden="true"><i class="acc-chip a-truce">TRUCE</i></div><h2>Break the Truce with [${esc(tag)}]?</h2>
     <p>Your Covenant holds a Truce / NAP with [${esc(tag)}]. Attacking them breaks the spirit of the pact and may draw their whole Covenant on you.</p>
     <div class="gv-btns"><button class="btn ghost" data-act="closemodal">CANCEL</button><button class="btn tr-break" data-act="truceproceed">ATTACK ANYWAY</button></div></div>`;
+}
+
+/** A Hostile Covenant's beacon on the map: who holds it, its defenders, and the fleet to burn it. */
+function rivalBeaconCard(s: GameState, key: string, ui: ComposerUi): string {
+  const b = Bc.rivalBeacons(s).find((x) => x.id === key);
+  if (!b) return '<div class="card"><p class="meta">That beacon is gone.</p></div>';
+  const name = b.kind === 'bastion' ? 'Abyssal Bastion' : 'Sonar Pylon', burning = Bc.beaconBurning(s, b);
+  const h = Ac.homeCoord(s), travel = 30 + Math.hypot(h.X - b.X, h.Y - b.Y) * 0.6;
+  const bound = s.marches.some((m) => m.target.type === 'beacon' && m.target.id === b.id && !m.resolved);
+  const body = burning ? `<p class="rb-row"><b>🔥 Burning</b><span class="grow meta">Out of [${esc(b.tag)}]'s perimeter for <b data-until="${b.burnedUntil}">${fmtTime((b.burnedUntil - s.now) / 1000)}</b></span></p>`
+    : bound ? '<p class="meta">Your fleet is on its way.</p>'
+    : marchComposer(s, ui, { act: 'tburn', target: b.id, travel, label: 'BURN BEACON' });
+  return `<div class="card ts-card rb-card k-${b.kind}" style="--tc:${b.color}"><div class="ts-head"><span class="ts-thumb">${STRUCTURE_SVG[b.kind]}</span><span class="grow"><h3>[${esc(b.tag)}] ${name}</h3><small>${esc(b.name)} · Hostile · ${coord(b.X, b.Y)}</small></span></div>
+    <dl class="kv"><dt>Defenders</dt><dd>⚔ ${num(Bc.beaconPower(b))}</dd><dt>Burn it</dt><dd>Out of their perimeter 24h · +40 Honor</dd></dl>${body}</div>`;
+}
+
+/** What the perimeter earns: Strata Pockets inside it, Tech donations, and the Hostile beacons in reach of a burn. */
+function terrIncome(s: GameState): string {
+  const pk = Bc.pocketsInTerritory(s), rb = Bc.rivalBeacons(s), burning = rb.filter((b) => Bc.beaconBurning(s, b)).length;
+  return `<div class="ti-row"><span class="ti-chip"><b>${pk}</b><small>Strata Pockets inside</small></span><span class="ti-chip"><b>+${num(pk * Bc.POCKET_RESERVES.orichalcum)}</b><small>Alloy / hour</small></span><span class="ti-chip"><b>+${num(pk * Bc.POCKET_RESERVES.isotope)}</b><small>Isotope / hour</small></span>${rb.length ? `<span class="ti-chip hostile"><b>${burning}/${rb.length}</b><small>Hostile beacons burning</small></span>` : ''}</div>`;
 }

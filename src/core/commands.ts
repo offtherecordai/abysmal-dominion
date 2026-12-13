@@ -3,6 +3,8 @@
  * feedback; the game server runs the *same* functions authoritatively. Arguments arrive as untrusted JSON,
  * so every handler validates types and ranges before touching state.
  */
+import * as Wr from './wars';
+import * as Bc from './beacons';
 import { claimAllPass } from '../monetization/seasonPass';
 import { freeScan } from './heroes';
 import * as Av from './avatar';
@@ -307,6 +309,10 @@ export const COMMANDS: Record<string, Handler> = {
   lurefeed: (s, a) => res(Te.feedLure(s, int(a, 0, 1, 10000))),
   huntstart: (s) => res(Te.startHunt(s)),
   behemoth: (s, a) => res(Te.rallyBehemoth(s, squad(a, 0), heroes(s, a, 1))),
+  tburn: (s, a) => res(Bc.burnBeacon(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
+  trepair: (s, a) => res(Bc.repairPylon(s, str(a, 0))),
+  cvcclaim: (s, a) => { const r = Wr.claimCvc(s, int(a, 0, 0, 10)); return r.ok ? { ok: true } : no(r.reason); },
+  svsclaim: (s, a) => { const r = Wr.claimSvs(s, oneOf(a, 0, ['d', 's'] as const), int(a, 1, 0, 10)); return r.ok ? { ok: true } : no(r.reason); },
   rallyhostile: (s, a) => res(Te.rallyHostile(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
   hullaccel: (s, a) => finishTimers(s, res(Dd.accelerateRefit(s, str(a, 0)))),
   repairall: (s) => finishTimers(s, res(Dd.repairAll(s))),

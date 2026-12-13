@@ -62,7 +62,7 @@ export interface PlotState { building: BuildingId | null; level: number }
 
 export interface March {
   /** 'player' = simulated rival; 'realplayer' = another account on the game server (id = their user id). */
-  id: string; target: { type: 'monster' | 'tile' | 'player' | 'realplayer' | 'intel' | 'node' | 'dome' | 'lure'; id: string }; squad: Squad;
+  id: string; target: { type: 'monster' | 'tile' | 'player' | 'realplayer' | 'intel' | 'node' | 'dome' | 'lure' | 'beacon'; id: string }; squad: Squad;
   /** For a hunt or rally: which monster on the map (MonsterSpawn id) the fleet sails at. */
   spawn?: string;
   /** That monster's level when the fleet set out (core/stateage.ts): the battle is fought against it at this level. */
@@ -235,6 +235,10 @@ export interface GameState {
   /** Personal mail from the game server (leaderboard payouts), claimed like live-ops mail. */
   inbox?: { id: string; title: string; body: string; grants: Grant[]; until: string }[];
   monthlyCards: Record<'basic' | 'elite', { until: number; lastClaimDay: number; /** Crystals this card has paid out so far (the store's running total). */ collected?: number }>;
+  /** Covenant Showdown and Trench vs Trench progress (core/wars.ts). */
+  wars?: import('./wars').WarsState;
+  /** The Trench (server) this commander plays on (Settings → Trench). */
+  trench?: number;
   /** Timed free Relay scans: when the last free Standard (silver) and Elite (gold) Signal was used. */
   relayFree?: { silver: number; gold: number };
   seasonPass: { season: number; startedAt: number; /** The Abyssal Pass season's end (set on first look for older saves). */ endsAt?: number; xp: number; premium: boolean; claimedFree: number[]; claimedPremium: number[] };

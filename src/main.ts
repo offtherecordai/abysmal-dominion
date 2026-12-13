@@ -1,4 +1,5 @@
 import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
+import * as Wr from './core/wars';
 import { powerTick } from './ui/juice';
 import { GROUND } from './ui/dome';
 import { stormClock } from './ui/stormui';
@@ -1718,6 +1719,13 @@ async function handleClick(ev: MouseEvent) {
     case 'lurefeed': result(await exec('lurefeed', Number(v)), 'Bio-Cores fed to the Leviathan Lure'); break;
     case 'huntstart': result(await exec('huntstart'), '🐋 ABYSSAL HUNT: the Trench Behemoth has surfaced'); break;
     case 'behemoth': { const r = await exec('behemoth', ...fleetArgs()); result(r, '📯 Behemoth rally mustering'); if (r.ok) ui.marchHeroes = []; break; }
+    case 'cvcclaim': { const m = Wr.CVC_MILES[Number(v)]; const r = await exec('cvcclaim', Number(v)); if (r.ok && m) celebrate({ tag: 'SHOWDOWN', title: `${fmtNum(m.pts)} points`, grants: m.reward }); else result(r); break; }
+    case 'cvcclaimall': { const g: Grant[] = []; const mine = Wr.cvcMine(state); for (let i = 0; i < Wr.CVC_MILES.length; i++) if (mine >= Wr.CVC_MILES[i].pts && !Wr.wars(state).cvc.got.includes(i) && (await exec('cvcclaim', i)).ok) g.push(...Wr.CVC_MILES[i].reward); if (g.length) celebrate({ tag: 'SHOWDOWN', title: 'Covenant Showdown', grants: g }); break; }
+    case 'svsclaim': { const k = v === 's' ? 's' : 'd', i = Number(el.dataset.i), g = (k === 'd' ? Wr.SVS_DAY_REWARD : Wr.SVS_SERVER_REWARD)[i]; const r = await exec('svsclaim', k, i); if (r.ok && g) celebrate({ tag: 'TRENCH WAR', title: k === 'd' ? 'Daily chest' : 'Server chest', grants: g }); else result(r); break; }
+    case 'svsclaimall': { const g: Grant[] = []; for (const k of ['d', 's'] as const) for (let i = 0; i < 3; i++) if ((await exec('svsclaim', k, i)).ok) g.push(...(k === 'd' ? Wr.SVS_DAY_REWARD : Wr.SVS_SERVER_REWARD)[i]); if (g.length) celebrate({ tag: 'TRENCH WAR', title: 'Trench vs Trench', grants: g }); break; }
+    case 'gocovflags': ui.tab = 'covenant'; ui.covTop = 'mine'; ui.covTab = 'charter'; ui.covPage = 'flags'; forgetPaneScroll(); break;
+    case 'tburn': { const r = await exec('tburn', v, ...fleetArgs()); result(r, '🔥 Fleet sails to burn the beacon'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
+    case 'trepair': result(await exec('trepair', v), 'Sonar Pylon repaired'); break;
     case 'rallyhostile': { const r = await exec('rallyhostile', v, ...fleetArgs()); result(r, '📯 Rally mustering: members have 5 minutes to join'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
     case 'qmbuy': { const it = QM_ITEMS.find((x) => x.id === v); const r = await exec('qmbuy', v); if (r.ok && it) celebrate({ title: 'Covenant Shop', grants: [it.grant] }); else result(r); break; }
     case 'rallypick': ui.rallyJoin = v || null; break;

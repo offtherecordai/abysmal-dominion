@@ -59,9 +59,9 @@ export function teamCredit(s: GameState, key: TeamKey, n: number) {
   if (!s.pact?.id && s.covenant.id) O.addTeam(orderOf(s), key, n * offlineTeamMult(s));
 }
 /** A #1 finish in the Battle Of The Abyss: offline it is a pick at once; server mode queues it for the real Covenant. */
-export function creditCvcWin(s: GameState, battleId: string) {
+export function creditCvcWin(s: GameState, battleId: string, won = 'finished first in the Battle Of The Abyss') {
   if (s.pact?.id) { s.cvcWins = [...new Set([...(s.cvcWins ?? []), battleId])].slice(-10); return; }
-  if (s.covenant?.id && O.creditWin(orderOf(s), battleId)) log(s, `Your Covenant finished first in the Battle Of The Abyss: choose one prestige Covenant Flag to unlock for good.`);
+  if (s.covenant?.id && O.creditWin(orderOf(s), battleId)) log(s, `Your Covenant ${won}: the Warlord can choose one prestige Covenant Flag to unlock for good.`);
 }
 
 const FIRST = ['Mara', 'Oskel', 'Vesper', 'Jory', 'Talia', 'Brune', 'Cassor', 'Wren', 'Ilka', 'Dov', 'Sable', 'Rook', 'Nyra', 'Fenn', 'Halden', 'Quill', 'Zeph', 'Orla', 'Garrick', 'Lumen', 'Teodor', 'Isla', 'Corin', 'Maeve'];
@@ -273,6 +273,8 @@ export function donate(s: GameState, doctrine: string, packet: string): ActionRe
   if (c.donations.charges === DONATION_CHARGES_MAX) c.donations.chargeAt = s.now;
   c.donations.charges = (c.donations.charges ?? DONATION_CHARGES_MAX) - 1;
   s.stats.techDonations = (s.stats.techDonations ?? 0) + 1;
+  // Tech donations also feed the Covenant Reserves that raise Bastions and Pylons (core/beacons.ts).
+  if (s.territory?.covId) { s.territory.reserves.orichalcum += 40; s.territory.reserves.isotope += 10; }
   const focus = focusDoctrine(s) === d.id ? 2 : 1;
   c.honor += p.honor * focus; teamCredit(s, 'honor', p.honor * focus);
   addDoctrineXp(s, d.id, p.xp * focus);

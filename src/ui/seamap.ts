@@ -1,4 +1,5 @@
 import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
+import { reignTitle } from '../core/wars';
 import { outpostOf } from '../core/outposts';
 import { accordChip, accordClass, paintTerritory, pinGlyph, structureArt, territoryObjs, territoryShapes, type TerrShapes } from './territory';
 import { spotCheck } from '../core/territory';
@@ -1956,7 +1957,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     if (t.kind === 'citadel') return { y: p.y, html: citadelObj(s, t, o, at(p.x, p.y, CITADEL_NAME), info('city', 'Citadel', CITADEL_NAME, t.level), pin) };
     // The reigning Lord Abyss wears the crown on their dome's nameplate: yours, or the winning Covenant's stronghold.
     const lord = t.kind === 'home' ? youAreLordAbyss(s) : t.kind === 'rival' && !!reign && reign.covenant === t.owner;
-    const lordChip = lord ? `<span class="sea-lord">${crownIcon}<b>${LORD_TITLE}</b>${t.kind === 'rival' ? `<em>${esc(reign!.lord)}</em>` : ''}</span>` : '';
+    const lordChip = lord ? `<span class="sea-lord">${crownIcon}<b>${reignTitle(s)}</b>${t.kind === 'rival' ? `<em>${esc(reign!.lord)}</em>` : ''}</span>` : '';
     const width = art.w * (t.kind === 'vent' || t.kind === 'ruin' ? 0.9 + t.level * 0.07 : 1);
     const oc = t.kind === 'home' ? o.homeColor : t.owner !== 'neutral' ? o.ownerColor(t.owner) : undefined;
     const label = t.kind === 'home' ? o.ownerTag('player') : t.owner !== 'neutral' ? o.ownerTag(t.owner) : '';

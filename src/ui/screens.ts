@@ -8,6 +8,7 @@ import { stormInfo } from '../core/storm';
 import { fortnight, nextSlot, slotAt, weekIdxOf, weekLetter, weekSlots, weekStart, type CalKind, type CalSlot } from '../core/calendar';
 import * as Te from '../core/territory';
 import { outpostList } from '../core/outposts';
+import * as Wr from '../core/wars';
 import { tilePos, toCoord } from '../core/mapgeo';
 import { KRAKEN_COV_MILES, KRAKEN_EVERY, LURE, OUTPOST_BUFF_NAME } from '../data/territory';
 import type { Grant } from '../monetization/catalog';
@@ -211,21 +212,23 @@ function restCard(s: GameState): string {
  * the daily Leviathan Trial, core/liveops.ts), then the calendar's event of the day (Brass Tide, Kill Event, Storm,
  * Conquest, Battle) when one is on or coming up. Never a lone countdown.
  */
-type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind | 'cal';
+type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind | 'cal' | 'cvc' | 'svs';
 const LIVE_ART: Record<L.LiveId | 'trial', { icon: string; bg: string }> = {
   mobilize: { icon: 'act_build', bg: 'ev/mobilization' }, hunt: { icon: 'act_hunt', bg: 'ev/trench_kill' }, dredge: { icon: 'act_dredge', bg: 'ev/throne_clash' }, trial: { icon: 'act_behemoth', bg: 'ev/storm' },
 };
 export function eventsView(s: GameState, ui: UiState): string {
   const shown = eventSlots(s.now);
   const liveTabs: HubTab[] = [...L.LIVE_EVENTS.map((e) => `live:${e.id}` as HubTab), 'live:trial'];
-  const keys: HubTab[] = ['cal', ...liveTabs, ...shown.map((x) => x.slot.kind)];
+  const keys: HubTab[] = ['cal', 'cvc', 'svs', ...liveTabs, ...shown.map((x) => x.slot.kind)];
   const pick: HubTab = ui.eventTab && keys.includes(ui.eventTab as HubTab) ? ui.eventTab as HubTab : liveTabs[0];
   const trialDots = Tr.trial(s).attempts < Tr.TRIAL_ATTEMPTS ? 1 : 0;
   const liveBtn = (k: HubTab, name: string, art: { icon: string }, n: number) => `<button class="${pick === k ? 'on' : ''}" data-act="evtab" data-v="${k}"><span class="es-i">${img(art.icon)}</span><small>${esc(name)}</small><i class="es-live" aria-label="Live"></i>${dot(n)}</button>`;
-  const strip = `<nav class="ev-strip ev-hub"><button class="es-cal${pick === 'cal' ? ' on' : ''}" data-act="evtab" data-v="cal"><span class="es-i">${CAL_BTN}</span><small>Calendar</small></button>${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
+  const strip = `<nav class="ev-strip ev-hub"><button class="es-cal${pick === 'cal' ? ' on' : ''}" data-act="evtab" data-v="cal"><span class="es-i">${CAL_BTN}</span><small>Calendar</small></button>${warBtn('cvc', 'Showdown', CVC_ICON, Wr.cvcLive(s.now), Wr.cvcReady(s), pick)}${warBtn('svs', 'Trench War', SVS_ICON, Wr.svsNow(s.now).phase === 'prep' || Wr.svsNow(s.now).phase === 'battle', Wr.svsReady(s), pick)}${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
     ${shown.map(({ slot, active }) => `<button class="${pick === slot.kind ? 'on' : ''}" data-act="evtab" data-v="${slot.kind}"><span class="es-i">${calIcon(slot.kind)}</span><small>${CAL_SHORT[slot.kind]}</small>${active ? '<i class="es-live" aria-label="Live"></i>' : ''}</button>`).join('')}</nav>`;
   let body = '', footer = '';
   if (pick === 'cal') body = calendarTab(s);
+  else if (pick === 'cvc') { const r = cvcView(s); body = r.body; footer = r.footer; }
+  else if (pick === 'svs') { const r = svsView(s); body = r.body; footer = r.footer; }
   else if (pick.startsWith('live:')) {
     const id = pick.slice(5);
     if (id === 'trial') body = trialEvent(s);
@@ -257,6 +260,13 @@ function calItems(s: GameState, from: number, to: number): CalItem[] {
     out.push({ at: sl.startAt, end: sl.endAt, icon: calIcon(sl.kind), name: CAL_SHORT[sl.kind], act: 'evtab', v: sl.kind, reward: slotReward(sl.kind) });
   }
   for (let k = Te.krakenStart(from); k < to; k += KRAKEN_EVERY) if (k + LURE.huntMs > from) out.push({ at: k, end: k + LURE.huntMs, icon: img('act_behemoth'), name: 'Kraken Hunt', act: 'gokraken', v: '', reward: KRAKEN_COV_MILES.at(-1)!.reward });
+  // Covenant Showdown: prep from Monday, Battle Day on Saturday. Trench vs Trench: prep and the Sunday battle of its week.
+  for (let w = weekIdxOf(from); weekStart(w) < to; w++) {
+    const c = Wr.cvcWindow(weekStart(w));
+    if (c.startAt < to && c.startAt >= from - 7 * DAY) out.push({ at: c.startAt, end: c.battleAt, icon: CVC_ICON, name: 'Showdown · Prep', act: 'evtab', v: 'cvc', reward: Wr.CVC_MILES.at(-1)!.reward });
+    if (c.battleAt < to && c.battleAt >= from - DAY) out.push({ at: c.battleAt, end: c.endAt, icon: CVC_ICON, name: 'Showdown · Battle', act: 'evtab', v: 'cvc', reward: Wr.CVC_WIN });
+    if (Wr.isSvsWeek(w)) { const v = Wr.svsWindow(w); out.push({ at: v.startAt, end: v.prepEnd, icon: SVS_ICON, name: 'Trench War · Prep', act: 'evtab', v: 'svs', reward: Wr.SVS_SERVER_REWARD[2] }, { at: v.battleAt, end: v.endAt, icon: SVS_ICON, name: 'Trench War · Battle', act: 'evtab', v: 'svs', reward: Wr.SVS_WIN }); }
+  }
   const tier = Ar.TIERS[Ar.tierOf(s.crucible.rating)];
   for (let wk = Math.floor((from + 3 * DAY) / (7 * DAY)) + 1; wk * 7 * DAY - 3 * DAY < to; wk++) out.push({ at: wk * 7 * DAY - 3 * DAY, end: wk * 7 * DAY - 3 * DAY, icon: CRUCIBLE_ICON, name: 'Crucible Season', act: 'xmode', v: 'crucible', reward: tier.week });
   return out.sort((a, b) => a.at - b.at);
@@ -282,6 +292,57 @@ function calendarTab(s: GameState): string {
     return `<div class="cl-day${i === 0 ? ' today' : ''}"><span class="cl-dt"><small>${wd}</small><b>${dt.getUTCDate()}</b></span><div class="cl-rows">${rows || '<span class="cl-rest">—</span>'}</div></div>`;
   }).join('');
   return `<div class="cl-tab">${live}<div class="cl-days">${days}</div></div>`;
+}
+
+// ---------------- Covenant Showdown & Trench vs Trench ----------------
+const CVC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18M6 4h10l-2 3 2 3H6"/><path d="M18 21V9"/><path d="M18 10h-6l1.5 2.5L12 15h6"/></svg>';
+const SVS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5"/><circle cx="17" cy="12" r="4.5"/><path d="M11.5 12h1M7 9.5v5M17 9.5v5"/></svg>';
+const warBtn = (k: HubTab, name: string, icon: string, live: boolean, n: number, pick: HubTab) => `<button class="es-war${pick === k ? ' on' : ''}" data-act="evtab" data-v="${k}"><span class="es-i">${icon}</span><small>${esc(name)}</small>${live ? '<i class="es-live" aria-label="Live"></i>' : ''}${dot(n)}</button>`;
+const ruleChips = (rules: Wr.ScoreRule[], half = false) => `<div class="wr-rules">${rules.map((r) => `<span class="wr-rule" title="${esc(r.label)}">${img(r.icon)}<b>+${fmtNum(half ? Math.round(r.pts / 2) : r.pts)}</b><small>${esc(r.label)}</small></span>`).join('')}</div>`;
+const vsCard = (aTag: string, a: number, bTag: string, b: number, aName: string, bName: string) => {
+  const pct = a + b > 0 ? (a / (a + b)) * 100 : 50;
+  return `<div class="wr-vs"><div class="wr-side you"><small>${esc(aName)}</small><b>${esc(aTag)}</b><em>${fmtCompact(a)}</em></div><i class="wr-x">VS</i><div class="wr-side foe"><small>${esc(bName)}</small><b>${esc(bTag)}</b><em>${fmtCompact(b)}</em></div>
+    <div class="wr-bar"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+};
+const phaseChips = (labels: string[], cur: number) => `<div class="wr-phase">${labels.map((l, i) => `<span class="${i < cur ? 'done' : i === cur ? 'on' : ''}${l === 'BATTLE' ? ' battle' : ''}">${l}</span>`).join('')}</div>`;
+function cvcView(s: GameState): { body: string; footer: string } {
+  if (!s.covenant?.id) return { body: `${evHead({ title: 'Covenant Showdown', live: false, until: Wr.cvcWindow(s.now).startAt, now: s.now, label: 'Next in', info: 'cvc', icon: CVC_ICON })}<p class="meta wr-join">Join a Covenant to fight in the weekly Showdown.</p>`, footer: '<button class="btn glow" data-act="tab" data-v="covenant">FIND A COVENANT</button>' };
+  const w = Wr.cvcWindow(s.now), live = Wr.cvcLive(s.now), sc = Wr.cvcScores(s), foe = Wr.cvcFoe(s, w.week), v = Wr.wars(s).cvc;
+  const battle = live && w.phase === 'battle';
+  const head = evHead({ title: 'Covenant Showdown', live, tag: !live ? 'SOON' : battle ? 'BATTLE DAY' : `PREP ${w.day + 1}/5`, until: !live ? w.startAt : battle ? w.endAt : w.battleAt, now: s.now, label: !live ? 'Starts in' : battle ? 'Ends in' : 'Battle Day in', pts: fmtNum(sc.mine), info: 'cvc', icon: CVC_ICON });
+  const tag = `[${s.covenant.tag || s.world.playerPact.tag}]`;
+  let ready = 0;
+  const rows = Wr.CVC_MILES.map((m, i) => { const got = v.got.includes(i), ok = live && sc.mine >= m.pts && !got; if (ok) ready++; return tierRow(fmtNum(m.pts), (sc.mine / m.pts) * 100, m.reward, got ? 'claimed' : ok ? 'ready' : 'locked', 'cvcclaim', `data-v="${i}"`); }).join('');
+  const order = s.covenant.order, picks = order?.picks ?? 0;
+  const last = v.last ? `<div class="wr-last${v.last.won ? ' won' : ''}"><b>${v.last.won ? 'VICTORY' : 'DEFEAT'}</b><span>Last week vs [${esc(v.last.foe)}] · ${fmtCompact(v.last.ours)} – ${fmtCompact(v.last.theirs)}</span></div>` : '';
+  const flags = picks > 0 ? `<button class="wr-flag" data-act="gocovflags"><span>${crownIcon}</span><b>${picks} Prestige Flag pick${picks === 1 ? '' : 's'}</b><small>Gold-and-silver flags · the Warlord chooses</small><em>OPEN →</em></button>` : `<p class="wr-flagnote">${crownIcon}Win a Showdown: the Warlord unlocks one gold-and-silver Prestige Flag (${order?.prestige.length ?? 0}/5 unlocked).</p>`;
+  const body = `${head}${vsCard(tag, sc.ours, `[${foe.tag}]`, sc.theirs, s.covenant.name || 'Your Covenant', foe.name)}
+    ${phaseChips(['MON', 'TUE', 'WED', 'THU', 'FRI', 'BATTLE'], !live ? -1 : battle ? 5 : w.day)}
+    <div class="wr-sect"><b>${battle ? 'BATTLE DAY' : 'PREP DAYS'}</b><small>${battle ? 'Raids, rallies and strongholds score big; prep actions count half.' : 'Every upgrade, research, sub, Dredging run and Sea Monster scores.'}</small></div>
+    ${ruleChips(battle ? Wr.BATTLE_RULES : Wr.PREP_RULES)}${battle ? ruleChips(Wr.PREP_RULES, true) : ''}
+    <div class="crows">${rows}</div>${last}${flags}`;
+  const go = battle ? '<button class="btn glow" data-act="tab" data-v="map">TO THE TRENCH →</button>' : '<button class="btn glow" data-act="tab" data-v="base">GO →</button>';
+  return { body, footer: ready ? `<button class="btn glow claim-all" data-act="cvcclaimall">CLAIM ALL · ${ready}</button>` : go };
+}
+function svsView(s: GameState): { body: string; footer: string } {
+  const n = Wr.svsNow(s.now), w = n.w, sc = Wr.svsScores(s), v = Wr.wars(s).svs, my = Wr.trenchOf(s), rv = Wr.rivalTrench(s);
+  const live = n.phase === 'prep' || n.phase === 'battle';
+  const until = n.phase === 'upcoming' ? w.startAt : n.phase === 'prep' ? w.prepEnd : n.phase === 'rest' ? w.battleAt : w.endAt;
+  const label = n.phase === 'upcoming' ? 'Prep starts in' : n.phase === 'prep' ? 'Prep ends in' : n.phase === 'rest' ? 'Battle in' : 'Battle ends in';
+  const head = evHead({ title: 'Trench vs Trench', live, tag: n.phase === 'upcoming' ? 'MONTHLY' : n.phase === 'prep' ? `PREP ${n.day + 1}/5` : n.phase === 'rest' ? 'MUSTER' : 'BATTLE', until, now: s.now, label, pts: fmtNum(Wr.svsMine(s)), info: 'svs', icon: SVS_ICON });
+  let ready = 0;
+  const today = Wr.svsToday(s);
+  const dayRows = Wr.SVS_DAY_MILES.map((p, i) => { const got = v.got.includes(`${w.week}:d${n.day}:${i}`), ok = n.phase === 'prep' && today >= p && !got; if (ok) ready++; return tierRow(fmtNum(p), (today / p) * 100, Wr.SVS_DAY_REWARD[i], got ? 'claimed' : ok ? 'ready' : 'locked', 'svsclaim', `data-v="d" data-i="${i}"`); }).join('');
+  const srvRows = Wr.SVS_SERVER_MILES.map((p, i) => { const got = v.got.includes(`${w.week}:s0:${i}`), ok = n.phase === 'prep' && sc.ours >= p && !got; if (ok) ready++; return tierRow(fmtCompact(p), (sc.ours / p) * 100, Wr.SVS_SERVER_REWARD[i], got ? 'claimed' : ok ? 'ready' : 'locked', 'svsclaim', `data-v="s" data-i="${i}"`); }).join('');
+  const battleBox = `<div class="wr-battle${n.phase === 'battle' ? ' live' : ''}">${crownIcon}<span class="grow"><b>${esc(Wr.SUPREME_TITLE)}</b><small>Sunday's Battle Of The Abyss decides it: cross-trench teleports open, and the winning Trench's top leader is crowned.</small></span>
+    ${n.phase === 'battle' ? '<button class="btn glow" data-act="gocitadel">CROSS-TRENCH TELEPORT</button>' : ''}</div>`;
+  const last = v.last ? `<div class="wr-last${v.last.won ? ' won' : ''}"><b>${v.last.won ? 'VICTORY' : 'DEFEAT'}</b><span>Last month vs Trench #${rv}${v.last.supreme ? ` · your leader was ${Wr.SUPREME_TITLE}` : ''}</span></div>` : '';
+  const body = `${head}${vsCard(`#${my}`, sc.ours, `#${rv}`, sc.theirs, 'Your Trench', 'Rival Trench')}
+    ${phaseChips(['MON', 'TUE', 'WED', 'THU', 'FRI', 'BATTLE'], n.phase === 'upcoming' ? -1 : n.phase === 'prep' ? n.day : n.phase === 'rest' ? 5 : 5)}
+    ${ruleChips(Wr.PREP_RULES)}
+    <div class="wr-sect"><b>TODAY · YOU</b><small>${fmtNum(today)} points today</small></div><div class="crows">${dayRows}</div>
+    <div class="wr-sect"><b>TRENCH #${my}</b><small>Server milestones: every commander shares them</small></div><div class="crows">${srvRows}</div>${battleBox}${last}`;
+  return { body, footer: ready ? `<button class="btn glow claim-all" data-act="svsclaimall">CLAIM ALL · ${ready}</button>` : '' };
 }
 
 /** An always-live points event: the round's countdown, points, milestones and where to earn more. */
@@ -374,6 +435,8 @@ export function infoModal(s: GameState, key: string): string {
   }
   else if (key === 'daily') { title = 'Daily Trench Directives'; body = p('Every directive you finish earns activity points. Chests open at 25, 50, 75 and 100 points: tap a chest to see what is inside.', 'Points, directives and chests reset at 00:00 UTC.', 'Log in every day for the streak reward. Miss a day and the streak resets.', 'A free Supply Drop refills every few hours.'); }
   else if (key === 'thermal') { title = 'Thermal Surges'; body = p('A surge hits every 6 hours and each one is stronger than the last.', 'If the dome\'s heat is below the surge\'s demand, dome integrity drops. Upgrade the Thermal Exchanger and the Magma Core, and research Thermal Weave, to stay ahead.'); }
+  else if (key === 'cvc') { title = 'Covenant Showdown'; body = p('Every week your Covenant is matched against one rival Covenant. Monday to Friday are Prep Days: upgrades, Naval Academy research, training, Dredging and Sea Monsters all score.', 'Saturday is Battle Day: raids, rallies and captured strongholds score big. The higher total at Sunday 00:00 UTC wins, and a win gives the Warlord one gold-and-silver Prestige Flag to unlock.'); }
+  else if (key === 'svs') { title = 'Trench vs Trench'; body = p('Once a month, in the week of the last Sunday, your Trench races a rival Trench. Monday to Friday is the Prep phase: every commander\'s points add up, with daily personal chests and shared server chests.', 'On Sunday the Battle Of The Abyss opens cross-trench teleports. The winning Trench\'s top leader is crowned Supreme Lord Abyss.'); }
   else if (key === 'citadel') { title = BATTLE_NAME; body = p('A weekly, server-wide battle every Sunday. Covenants rally, attack and defend the Citadel at the centre of the Trench Map.', 'The Covenant that holds it longest wins, and its leader is crowned Lord Abyss.'); }
   else if (key === 'bounties') { title = 'Sonar Contacts'; body = p('Each contact can be hunted once per rotation. 8h contacts rotate every 8 hours, 24h contacts once a day.', 'Hunting costs Oxygen (O₂). Contacts score for the Trench Kill Event.'); }
   else if (key === 'storm') { title = 'Abyssal Pressure Storm'; body = p('Week A Saturdays (UTC). Your whole Covenant defends together against 20 waves, one every 2 minutes.', 'The Commander or an officer can lock in the start time inside the storm window once; otherwise it starts at 20:00 UTC.', 'Waves 10 and 20 are Elite Boss Waves: they strike the three strongest Domes and storm the Abyssal Bastion.', 'After two breaches, later waves pass your Dome by. Keep reinforcing teammates with Sentinel or Rally Submarines: each wave they guard earns double points.', 'Heat counts: a Dome whose heat covers its demand fights at +10%, a cold one at 85%.', 'Personal and Covenant milestones pay Core Fuel Cells, Crystals and Hydro-Accelerators.'); }

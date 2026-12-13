@@ -3,6 +3,7 @@
  * the card for a picked spot of seabed (coordinates, depth ring, dome teleport), the Battle Of The Abyss card
  * on the Events tab, and the Lord Abyss title on the commander's profile.
  */
+import { reignTitle } from '../core/wars';
 import { nameplateHtml } from './profile';
 import * as A from '../core/actions';
 import {
@@ -125,7 +126,7 @@ export function citadelDrawer(s: GameState, ui: ComposerUi): string {
 
   return `<div class="cit ph-${st.phase}">
     <div class="ct-hero" style="background-image:url(${sprite('citadel_herald.jpg')})"><span class="ct-phase">${PHASE[st.phase]}</span><h3>${CITADEL_NAME}</h3><small>(${GRID / 2}, ${GRID / 2}) · ${ZONE_NAME.core} · Dead Zone</small></div>
-    <div class="ct-stat"><div><small>Controlling Covenant</small>${holder}</div><div><small>Reigning ${LORD_TITLE}</small>${lord}</div><div class="ct-clock">${clock}</div></div>
+    <div class="ct-stat"><div><small>Controlling Covenant</small>${holder}</div><div><small>Reigning ${reignTitle(s)}</small>${lord}</div><div class="ct-clock">${clock}</div></div>
     ${fight}${last}
     ${stagingHtml(s)}
     <h4 class="ct-h">Reign buffs <span>until the next battle</span></h4><div class="ct-buffs">${buffRows(s)}${tribute}</div>
@@ -178,7 +179,7 @@ export function teleportCard(s: GameState, placing: boolean): string {
 export function lordTitleHtml(s: GameState): string {
   const r = s.citadel?.reign;
   if (!r || r.covenant !== 'player') return '';
-  return youAreLordAbyss(s) ? `<span class="lord-title">${crownIcon}${LORD_TITLE}</span>` : `<span class="lord-title sworn">${crownIcon}Sworn to ${LORD_TITLE} ${esc(r.lord)}</span>`;
+  return youAreLordAbyss(s) ? `<span class="lord-title">${crownIcon}${reignTitle(s)}</span>` : `<span class="lord-title sworn">${crownIcon}Sworn to ${reignTitle(s)} ${esc(r.lord)}</span>`;
 }
 
 /** Commander profile card (top of Settings): name, title, Covenant, power, and the reign's perks when they apply. */
@@ -194,5 +195,5 @@ export function profileCard(s: GameState): string {
 export function reignStrip(s: GameState): string {
   const r = s.citadel?.reign, w = citadelStatus(s).window;
   if (!r || r.covenant !== 'player') return '';
-  return `<button class="cv-reign" data-act="gocitadel">${crownIcon}<span class="grow"><b>${r.you ? `You are ${LORD_TITLE}` : `${LORD_TITLE} ${esc(r.lord)} leads your Covenant`}</b><small>Citadel Perks and the daily tribute until the next ${BATTLE_NAME} · ${fmtTime((w.startAt - s.now) / 1000)}</small></span>${tributeReady(s) ? '<em>Tribute ready</em>' : ''}</button>`;
+  return `<button class="cv-reign" data-act="gocitadel">${crownIcon}<span class="grow"><b>${r.you ? `You are ${reignTitle(s)}` : `${reignTitle(s)} ${esc(r.lord)} leads your Covenant`}</b><small>Citadel Perks and the daily tribute until the next ${BATTLE_NAME} · ${fmtTime((w.startAt - s.now) / 1000)}</small></span>${tributeReady(s) ? '<em>Tribute ready</em>' : ''}</button>`;
 }

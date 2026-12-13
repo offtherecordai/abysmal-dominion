@@ -16,6 +16,7 @@
  * Fellow members are simulated, deterministically from the Covenant and the clock, like the rest of core/covenant.ts:
  * in a Covenant you joined, its leadership has already raised a Bastion and two Pylons and pinned a Cluster Anchor.
  */
+import { POCKET_RESERVES, pocketsInTerritory, tickBeaconRaids } from './beacons';
 import { COVENANT_BY_ID } from '../data/covenant';
 import { SEA_MONSTERS } from '../data/content';
 import {
@@ -98,7 +99,14 @@ export function tickTerritory(s: GameState) {
     t.reserves.orichalcum = Math.min(RESERVE_CAP.orichalcum, Math.max(t.reserves.orichalcum, t.reserves.orichalcum + RESERVE_PER_MEMBER_HOUR.orichalcum * n * hours));
     t.reserves.isotope = Math.min(RESERVE_CAP.isotope, Math.max(t.reserves.isotope, t.reserves.isotope + RESERVE_PER_MEMBER_HOUR.isotope * n * hours));
     if (lureOf(s) && !t.lure.hunt) t.lure.charge = Math.min(100, t.lure.charge + LURE.membersPerHour * hours);
+    // Strata Pockets inside the perimeter feed the Covenant Reserves every hour.
+    const pk = pocketsInTerritory(s);
+    if (pk) {
+      t.reserves.orichalcum = Math.min(RESERVE_CAP.orichalcum, t.reserves.orichalcum + POCKET_RESERVES.orichalcum * pk * hours);
+      t.reserves.isotope = Math.min(RESERVE_CAP.isotope, t.reserves.isotope + POCKET_RESERVES.isotope * pk * hours);
+    }
   }
+  tickBeaconRaids(s);
   // Kraken Hunt: the Kraken surfaces on its own every 48 hours for 30 minutes (no back-fill for a missed one).
   const k = krakenStart(s.now), cur = t.lure.hunt;
   if (huntSite(s) && s.now >= k && s.now < k + LURE.huntMs && (!cur || (cur.over && cur.startAt < k))) {

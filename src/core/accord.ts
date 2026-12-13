@@ -59,7 +59,8 @@ export const ownerTag = (s: GameState, owner: string) => s.world.pacts.find((p) 
 // ---------------- Territory ----------------
 export interface Reach { X: number; Y: number; r: number; s: TerrStructure }
 /** The circles of light the Bastion and the Pylons project (the Lure projects none). */
-export const reaches = (s: GameState): Reach[] => (terr(s)?.structures ?? []).filter((x) => STRUCTURE_RADIUS[x.kind] > 0).map((x) => ({ X: x.X, Y: x.Y, r: STRUCTURE_RADIUS[x.kind], s: x }));
+/** The lit grid: every structure with a reach, except a Pylon a rival has burned (core/beacons.ts). */
+export const reaches = (s: GameState): Reach[] => { const t = terr(s), sc = t?.scorched; return (t?.structures ?? []).filter((x) => STRUCTURE_RADIUS[x.kind] > 0 && !(sc && s.now < (sc[x.id] ?? 0))).map((x) => ({ X: x.X, Y: x.Y, r: STRUCTURE_RADIUS[x.kind], s: x })); };
 export const bastionOf = (s: GameState) => terr(s)?.structures.find((x) => x.kind === 'bastion');
 export const lureOf = (s: GameState) => terr(s)?.structures.find((x) => x.kind === 'lure');
 /** Where the Kraken surfaces: at the Leviathan Lure, or at the Bastion for a Covenant without one. */

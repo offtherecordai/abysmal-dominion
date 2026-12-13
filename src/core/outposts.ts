@@ -6,6 +6,7 @@
 import { OUTPOSTS, type OutpostBuff, type OutpostDef } from '../data/territory';
 import { tilePos, toCoord } from './mapgeo';
 import type { GameState } from './state';
+import { inTerritory } from './accord';
 import type { Tile, WorldState } from './world';
 
 const memo = new WeakMap<Tile[], Map<string, OutpostDef>>();
@@ -28,10 +29,16 @@ export function outpostCells(w: WorldState): Map<string, OutpostDef> {
   return out;
 }
 export const outpostOf = (s: GameState, t: Tile | null | undefined) => (t ? outpostCells(s.world).get(t.id) ?? null : null);
-/** Outposts held by you (and so by your Covenant). */
+/** Is this outpost inside your Covenant's perimeter (connected territory)? */
+export function outpostLinked(s: GameState, tile: Tile): boolean {
+  if (!s.territory?.covId) return false;
+  const p = tilePos(tile), c = toCoord(p.x, p.y);
+  return inTerritory(s, c.X, c.Y);
+}
+/** Outposts whose buff is on: held by you, or connected to your Covenant's territory. */
 export function heldOutposts(s: GameState): { def: OutpostDef; tile: Tile }[] {
   const out: { def: OutpostDef; tile: Tile }[] = [];
-  for (const [id, def] of outpostCells(s.world)) { const tile = s.world.cells.find((t) => t.id === id); if (tile && tile.owner === 'player') out.push({ def, tile }); }
+  for (const [id, def] of outpostCells(s.world)) { const tile = s.world.cells.find((t) => t.id === id); if (tile && (tile.owner === 'player' || outpostLinked(s, tile))) out.push({ def, tile }); }
   return out;
 }
 /** The total buff of one kind from held outposts (percent). */
