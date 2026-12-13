@@ -18,7 +18,7 @@ import { reportView, reportsList } from './command';
 import { veilModal, veilOverwriteModal, veilShatterModal } from './veil';
 import { breachModal, breachNoticeModal } from './breach';
 import { foeFleetModal } from './foefleet';
-import { signinModal, welcomeModal } from './engage';
+import { cmdRankModal, signinModal, welcomeModal } from './engage';
 import { LANGS, READY_LANGS, getLang, t } from '../platform/i18n';
 import { musicOn } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
@@ -114,6 +114,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'sheet') { const k = m.key; body = lazyHtml('screens', (M) => M.sheetModal(s, ui, k)); }
   else if (m.kind === 'foefleet') body = foeFleetModal(s, m.id);
   else if (m.kind === 'signin') body = signinModal(s);
+  else if (m.kind === 'cmdrank') body = cmdRankModal(s);
   else if (m.kind === 'welcomeback') body = welcomeModal(m.w);
   else if (m.kind === 'breach') body = breachModal(s);
   else if (m.kind === 'breachnotice') body = breachNoticeModal(s);

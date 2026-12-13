@@ -5918,3 +5918,39 @@ img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none;
 .rm-chest.ready img { filter: drop-shadow(0 0 8px #f5b84b); animation: salvGlow 1.6s ease-in-out infinite; }
 .rm-chest.got img { filter: none; opacity: .7; }
 .rm-chest:disabled { cursor: default; }
+.help-chip { border-color: #34d399; } .help-chip .al-ico svg { stroke: #6ee7b7; }
+
+/* ---- Phase 2: Depths, quests, Covenant, heroes, rig, Commander Rank, shop tabs ---- */
+.xp-foot { display: grid; grid-template-columns: auto 1fr; } .xp-foot .xs-strip { grid-column: 1 / -1; }
+.xc-qd { padding: 6px 12px; font-size: 11px; line-height: 1.15; letter-spacing: .06em; border-color: #67e8f9; color: #a5f3fc; }
+.xp-modes { display: flex; align-items: center; gap: 5px; font-size: 11px; letter-spacing: .06em; }
+.xp-modes svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
+.xb-stronger { flex-wrap: wrap; }
+.hr-card .dot.bang { min-width: 18px; height: 18px; line-height: 18px; font-size: 12px; font-weight: 800; background: #ef233c; }
+.rg-slot { position: absolute; } .rg-bang { position: absolute; top: -4px; right: -4px; width: 17px; height: 17px; border-radius: 50%; background: #ef233c; color: #fff; font: 800 11px/17px var(--font-display, sans-serif); font-style: normal; text-align: center; box-shadow: 0 0 6px #ef233c; z-index: 3; }
+.rig-chip { border-color: #f472b6; } .rig-chip .al-ico svg { stroke: #f9a8d4; }
+.hp-cmd { position: relative; border-color: #f5b84b !important; }
+.hp-cmd small { font-size: 9px; letter-spacing: .1em; color: #fde68a; } .hp-cmd b { font: 800 17px/1 var(--font-display, sans-serif); color: #fff; }
+.hp-cmd .al-bang { top: -4px; right: -4px; }
+.cr-sheet { display: flex; flex-direction: column; gap: 12px; }
+.cr-head { display: flex; align-items: center; gap: 12px; padding-right: 28px; }
+.cr-head h2 { margin: 0 0 2px; font-size: 19px; } .cr-head .meta { margin: 0 0 4px; }
+.cr-badge { flex: none; width: 60px; height: 60px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 40% 30%, #b45309, #451a03); border: 2px solid #f5b84b; box-shadow: 0 0 16px #f5b84b66; }
+.cr-badge small { font-size: 10px; letter-spacing: .14em; color: #fde68a; } .cr-badge b { font: 800 24px/1 var(--font-display, sans-serif); }
+.cr-perks { display: flex; flex-wrap: wrap; gap: 6px; } .cr-perks span { padding: 4px 9px; border-radius: 999px; background: #061a33; border: 1px solid #1f3f63; font-size: 12px; } .cr-perks b { color: #86efac; margin-right: 2px; }
+.cr-daily { display: grid; gap: 8px; }
+.cr-claim { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #1f3f63; background: #061a33; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cr-claim b { grid-column: 1; } .cr-claim span, .cr-claim .ricons { grid-column: 1; font-size: 12px; color: var(--muted); }
+.cr-claim em { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-weight: 800; letter-spacing: .08em; padding: 7px 12px; border-radius: 10px; background: #0b3b5a; color: #a5f3fc; }
+.cr-claim.ready { border-color: #f5b84b; box-shadow: 0 0 12px #f5b84b44; } .cr-claim.ready em { background: linear-gradient(180deg, #38bdf8, #0369a1); color: #fff; }
+.cr-claim:disabled { cursor: default; opacity: .75; }
+.dd-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 8px; }
+.dd-tabs button { position: relative; flex: none; padding: 7px 12px; border-radius: 999px; border: 1px solid #1f5a8a; background: #061a33; color: #9fc3dd; font: 700 12px var(--font-display, sans-serif); cursor: pointer; white-space: nowrap; }
+.dd-tabs button.on { background: #0e4f74; border-color: #67e8f9; color: #fff; }
+.dd-tabs .pip { position: absolute; top: 2px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #f43f5e; }
+.dd-gift { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid #1f3f63; background: linear-gradient(90deg, #2a1a0666, #061a33); }
+.dd-gift.ready { border-color: #f5b84b; box-shadow: 0 0 14px #f5b84b44; }
+.dd-gift img { width: 48px; height: 42px; object-fit: contain; }
+.dd-gift b { display: block; margin-bottom: 2px; }
+.cg-all { width: 100%; margin: 4px 0 8px; }
+.cv-charges { color: #a5f3fc; }

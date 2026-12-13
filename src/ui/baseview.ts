@@ -16,6 +16,7 @@ import { buildingPicture, paintedMini } from './painted';
 /** A building's picture: the 3D model at its level when the 3D view runs, else the painted sprite. */
 const bArt = (b: BuildingId, lv = 1): string | null => buildingPicture(b, lv) ?? buildingArt(b);
 import { costHtml, esc, sprite } from './html';
+import { cmdBadge } from './engage';
 import { queueBox, tutClass } from './common';
 import type { UiState } from './types';
 
@@ -271,7 +272,7 @@ export function baseView(s: GameState, ui: UiState, badges: Record<string, numbe
   const drop = s.tutorial.done ? `<button class="city-drop${dropReady ? ' ready' : ''}" data-act="supply" title="Free supply drop" aria-label="Free supply drop${dropReady ? ': ready' : ''}"><img src="${sprite('ui/crate_closed')}" alt="" draggable="false">${dropReady ? '<i class="dot">1</i>' : `<b data-until="${s.chests.supplyReadyAt}">${fmtTime((s.chests.supplyReadyAt - s.now) / 1000)}</b>`}</button>` : '';
   return `<div class="city-screen">
     ${city}
-    <nav class="city-hud tl" aria-label="Shortcuts">${side}</nav>${drop}
+    <nav class="city-hud tl" aria-label="Shortcuts">${side}${s.tutorial.done ? cmdBadge(s) : ''}</nav>${drop}
     ${buildingSheet(s, ui)}
   </div>`;
 }

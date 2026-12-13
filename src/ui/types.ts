@@ -32,7 +32,7 @@ export type Modal =
   /** Incoming Fleet: a hostile march's card (ui/foefleet.ts), from a tap on its sub or its commander's dome. */
   | { kind: 'foefleet'; id: string }
   /** 7-Day sign-in, and the Welcome Back summary of offline production (ui/engage.ts). */
-  | { kind: 'signin' } | { kind: 'welcomeback'; w: import('./engage').WelcomeBack }
+  | { kind: 'signin' } | { kind: 'welcomeback'; w: import('./engage').WelcomeBack } | { kind: 'cmdrank' }
   | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'packitem'; id: string; n: number; q?: string } | { kind: 'enforcer' } | { kind: 'enforcerkey' } | { kind: 'metrics'; report: MetricsView | null; error?: string }
   /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
   | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }
@@ -49,7 +49,7 @@ export interface UiState {
   terrPlace: TerrPlace | null;
   tab: Tab; selectedPlot: string; selectedTile: string | null; selectedHero: string;
   /** The Shop: which shop is open, and the Exchange's own section. */
-  shopTab?: ShopTab; exTab?: ExTab; packTab?: PackTab; cmdTab?: 'rig' | 'skins' | 'fleet' | 'boards' | 'settings';
+  shopTab?: ShopTab; exTab?: ExTab; /** The Packs tab's deal filter. */ dealTab?: 'daily' | 'march' | 'o2'; packTab?: PackTab; cmdTab?: 'rig' | 'skins' | 'fleet' | 'boards' | 'settings';
   /** The place (Dominion or Trench) the commander was in last: where the dock's place button returns to. */
   place?: 'base' | 'map';
   march: Squad; marchHero: string;

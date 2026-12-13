@@ -34,7 +34,10 @@ export const DONATIONS: DonationDef[] = [
   { id: 'gas', res: 'ventgas', amount: 2000, xp: 20, honor: 10 },
   { id: 'alloy', res: 'orichalcum', amount: 250, xp: 60, honor: 30 },
 ];
-export const DONATIONS_PER_DAY = 30;
+/** Tech donation charges: one comes back every 20 minutes, up to 20 held. */
+export const DONATION_CHARGE_MS = 20 * 60_000, DONATION_CHARGES_MAX = 20;
+/** Kept for older code paths: the most donations a day could ever hold (a full bank plus a day of recharge). */
+export const DONATIONS_PER_DAY = DONATION_CHARGES_MAX + Math.floor((24 * 60 * 60_000) / DONATION_CHARGE_MS);
 export const ASSISTS_PER_DAY = 50;
 export const HONOR_PER_ASSIST = 3;
 /** Kraken rallies gather for this long before they launch. */

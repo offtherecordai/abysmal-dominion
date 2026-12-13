@@ -6,7 +6,7 @@
  */
 import { huntTarget, spawnById, spawnDef } from './spawns';
 import {
-  ASSISTS_PER_DAY, COVENANT_BY_ID, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATIONS_PER_DAY, FOUNDED_COLOR, FOUND_COST_CRYSTALS,
+  ASSISTS_PER_DAY, COVENANT_BY_ID, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATION_CHARGES_MAX, DONATION_CHARGE_MS, FOUNDED_COLOR, FOUND_COST_CRYSTALS,
   HONOR_PER_ASSIST, RALLY_WINDOW_MS, doctrineXpNeed, type DoctrineId,
 } from '../data/covenant';
 import { SEA_MONSTERS } from '../data/content';
@@ -245,19 +245,34 @@ function addDoctrineXp(s: GameState, id: DoctrineId, xp: number): number {
   if (ups) log(s, `Covenant Doctrine upgraded: ${DOCTRINE_BY_ID[id].name} Lv ${d.level}.`);
   return ups;
 }
-export function donationsLeft(s: GameState) { return DONATIONS_PER_DAY - (s.covenant.donations.day === today(s) ? s.covenant.donations.count : 0); }
+/**
+ * Covenant Tech donations run on charges: one back every 20 minutes, 20 at most. A save from before charges starts
+ * with a full bank.
+ */
+export function donationCharges(s: GameState): { n: number; nextAt: number } {
+  const d = s.covenant.donations;
+  if (d.charges == null || d.chargeAt == null) { d.charges = DONATION_CHARGES_MAX; d.chargeAt = s.now; }
+  if (d.charges >= DONATION_CHARGES_MAX) { d.chargeAt = s.now; return { n: d.charges, nextAt: 0 }; }
+  const back = Math.floor((s.now - d.chargeAt) / DONATION_CHARGE_MS);
+  if (back > 0) { d.charges = Math.min(DONATION_CHARGES_MAX, d.charges + back); d.chargeAt = d.charges >= DONATION_CHARGES_MAX ? s.now : d.chargeAt + back * DONATION_CHARGE_MS; }
+  return { n: d.charges, nextAt: d.charges >= DONATION_CHARGES_MAX ? 0 : d.chargeAt + DONATION_CHARGE_MS };
+}
+export function donationsLeft(s: GameState) { return donationCharges(s).n; }
 export function donate(s: GameState, doctrine: string, packet: string): ActionResult {
   if (!inCovenant(s)) return { ok: false, reason: 'Join a Covenant first' };
   const d = DOCTRINE_BY_ID[doctrine as DoctrineId], p = DONATIONS.find((x) => x.id === packet);
   if (!d || !p) return { ok: false, reason: 'Unknown donation' };
   if ((s.covenant.doctrines[d.id]?.level ?? 0) >= DOCTRINE_MAX) return { ok: false, reason: 'Doctrine is maxed' };
-  if (donationsLeft(s) <= 0) return { ok: false, reason: `Daily donation limit reached (${DONATIONS_PER_DAY})` };
+  if (donationsLeft(s) <= 0) return { ok: false, reason: `No donation charges: one returns every ${DONATION_CHARGE_MS / 60_000} minutes` };
   const bill = { [p.res]: p.amount };
   if (!canAfford(s, bill)) return { ok: false, reason: 'Not enough resources' };
   spend(s, bill);
   const c = s.covenant;
-  if (c.donations.day !== today(s)) c.donations = { day: today(s), count: 0 };
+  if (c.donations.day !== today(s)) c.donations = { ...c.donations, day: today(s), count: 0 };
   c.donations.count++;
+  if (c.donations.charges === DONATION_CHARGES_MAX) c.donations.chargeAt = s.now;
+  c.donations.charges = (c.donations.charges ?? DONATION_CHARGES_MAX) - 1;
+  s.stats.techDonations = (s.stats.techDonations ?? 0) + 1;
   const focus = focusDoctrine(s) === d.id ? 2 : 1;
   c.honor += p.honor * focus; teamCredit(s, 'honor', p.honor * focus);
   addDoctrineXp(s, d.id, p.xp * focus);

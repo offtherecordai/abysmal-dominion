@@ -9,7 +9,7 @@ import { applyGrants } from './grants';
 import { teamCredit } from './covenant';
 import { DAY, log, type GameState } from './state';
 
-export type GiftId = 'muster' | 'assist' | 'donate';
+export type GiftId = 'muster' | 'assist' | 'kraken' | 'beacon' | 'donate';
 export interface CovGift { id: GiftId; name: string; have: number; need: number; grants: Grant[]; claimed: boolean; ready: boolean }
 
 export const GIFT_ASSISTS = 10;
@@ -25,7 +25,11 @@ export function covGifts(s: GameState): CovGift[] {
   const list: Omit<CovGift, 'claimed' | 'ready'>[] = [
     { id: 'muster', name: 'Muster Chest', have: 1, need: 1, grants: [{ type: 'crystals', amount: 20 }, { type: 'acceleratorMinutes', amount: 15 }] },
     { id: 'assist', name: 'Assist Chest', have: Math.min(assists, GIFT_ASSISTS), need: Math.min(GIFT_ASSISTS, ASSISTS_PER_DAY), grants: [{ type: 'resources', bag: { obsidian: 500 * o, ventgas: 500 * o } }, { type: 'acceleratorMinutes', amount: 20 }] },
-    { id: 'donate', name: 'Hullworks Chest', have: Math.min(gave, GIFT_DONATIONS), need: GIFT_DONATIONS, grants: [{ type: 'crystals', amount: 30 }, { type: 'combatManuals', amount: 2 }] },
+    // Bonus chests: a Kraken / boss rally won today, and a major pack claimed today (offline: the commander's own;
+    // gifts from other real members' rallies and packs come from the game server).
+    { id: 'kraken', name: 'Kraken Rally Chest', have: Math.min(1, Math.max(0, (s.stats.rallies ?? 0) - (s.daily.day === d ? s.daily.base.rallies ?? 0 : s.stats.rallies ?? 0))), need: 1, grants: [{ type: 'crystals', amount: 40 }, { type: 'combatManuals', amount: 4 }, { type: 'batteryCells', amount: 2 }] },
+    { id: 'beacon', name: 'Supply Beacon Chest', have: Math.min(1, s.purchases.filter((p) => Math.floor(p.at / DAY) === d).length), need: 1, grants: [{ type: 'acceleratorMinutes', amount: 30 }, { type: 'crystals', amount: 20 }, { type: 'batteryCells', amount: 1 }] },
+    { id: 'donate', name: 'Tech Donation Chest', have: Math.min(gave, GIFT_DONATIONS), need: GIFT_DONATIONS, grants: [{ type: 'crystals', amount: 30 }, { type: 'combatManuals', amount: 2 }] },
   ];
   return list.map((g) => ({ ...g, claimed: got.includes(g.id), ready: g.have >= g.need && !got.includes(g.id) }));
 }

@@ -1,7 +1,7 @@
 /** Screens reached from the dock or the Dominion, loaded on first use (ui/lazy.ts): Quests, Events, Sub-Level Push, Heroes, Covenant and Raids. */
 import { QUICK_RATIO } from '../data/sublevel';
 import { linkCoords } from './coords';
-import { DAILY_MILESTONES, DAILY_QUESTS, LOGIN_REWARDS, SERVER_EVENTS, type EventId, type QuestGoal } from '../data/content';
+import { DAILY_MILESTONES, DAILY_POINTS_MAX, DAILY_QUESTS, LOGIN_REWARDS, SERVER_EVENTS, type EventId, type QuestGoal } from '../data/content';
 import * as Cu from '../core/catchup';
 import * as C from '../core/covenant';
 import { stormInfo } from '../core/storm';
@@ -53,7 +53,8 @@ const chapterChestArt = (open: boolean, still = false) => `<div class="cc-chest$
 
 /** Where a quest's GO button sends the player (main.ts 'qgo'). */
 const STAT_GO: Record<string, string> = { scans: 'map', monstersKilled: 'hunts', dredges: 'gather', freighters: 'freighter', buildsCompleted: 'base', promotions: 'heroes', recruits: 'heroes',
-  troopsTrained: 'barracks', helpsRequested: 'queues', raidsWon: 'raids', rallies: 'hunts', cellsCaptured: 'map', crucibleWins: 'crucible', researchCompleted: 'research' };
+  troopsTrained: 'barracks', helpsRequested: 'queues', raidsWon: 'raids', rallies: 'hunts', cellsCaptured: 'map', crucibleWins: 'crucible', researchCompleted: 'research',
+  salvageClaims: 'sublevel', depthsWins: 'sublevel', intelDone: 'intel', researchStarted: 'research', techDonations: 'covtech' };
 export const goKey = (g: QuestGoal): string => g.kind === 'magmacore' ? 'b:magmacore' : g.kind === 'building' ? `b:${g.building}` : g.kind === 'stage' ? 'sublevel' : g.kind === 'heroStars' ? 'heroes' : g.kind === 'power' ? 'base' : STAT_GO[g.stat] ?? 'base';
 const goBtn = (key: string) => `<button class="btn sm ghost cr-btn" data-act="qgo" data-v="${key}">GO</button>`;
 const claimBtn = (act: string, v: string, tut = '') => `<button class="btn sm glow cr-btn${tut}" data-act="${act}" data-v="${v}">CLAIM</button>`;
@@ -91,14 +92,17 @@ function chapterTab(s: GameState, ui: UiState): { body: string; ready: number } 
   return { body: `${mail}${crate}${ban}<div class="crows">${rows.map((r) => r.html).join('')}</div>${coming}`, ready: rows.filter((r) => r.st === 'ready').length + pendingMail(s).length };
 }
 
+/** The five Activity chests' pictures, smallest to grandest. */
+const DAILY_CHEST_ART = ['chest_25', 'chest_50', 'chest_75', 'chest_100', 'chest_chapter'];
 function dailyTab(s: GameState): { body: string; ready: number } {
   const dp = P.dailyPoints(s), resetAt = (dayIndex(s.now) + 1) * 86400000;
   const chests = DAILY_MILESTONES.map((m, i) => {
     const ok = dp >= m.points, c = s.daily.milestonesClaimed.includes(i), tip = `${m.points} pts: ${m.reward.map(grantText).join(' + ')}`;
-    return `<button class="dchest${ok && !c ? ' ready' : ''}${c ? ' claimed' : ''}" style="left:${m.points}%" data-act="${ok && !c ? 'dailymilestone' : 'tip'}" data-v="${ok && !c ? i : esc(tip)}" title="${esc(tip)}"><img src="${uiSprite(c ? `chest_${m.points}_open` : `chest_${m.points}`)}" alt="" draggable="false"><b>${m.points}</b></button>`;
+    const art = DAILY_CHEST_ART[i] ?? 'chest_100';
+    return `<button class="dchest${ok && !c ? ' ready' : ''}${c ? ' claimed' : ''}" style="left:${(m.points / DAILY_POINTS_MAX) * 100}%" data-act="${ok && !c ? 'dailymilestone' : 'tip'}" data-v="${ok && !c ? i : esc(tip)}" title="${esc(tip)}"><img src="${uiSprite(c ? `${art}_open` : art)}" alt="" draggable="false"><b>${m.points}</b></button>`;
   }).join('');
-  const track = `<div class="d-head"><span class="d-pts"><b>${dp}</b><small>/100</small></span><span class="d-reset">⏳ <b data-until="${resetAt}">${fmtTime((resetAt - s.now) / 1000)}</b></span>${infoBtn('daily')}</div>
-    <div class="dtrack"><div class="dbar"><div style="width:${Math.min(100, dp)}%"></div></div>${chests}</div>`;
+  const track = `<div class="d-head"><span class="d-pts"><b>${Math.min(dp, DAILY_POINTS_MAX)}</b><small>/${DAILY_POINTS_MAX}</small></span><span class="d-reset">⏳ <b data-until="${resetAt}">${fmtTime((resetAt - s.now) / 1000)}</b></span>${infoBtn('daily')}</div>
+    <div class="dtrack"><div class="dbar"><div style="width:${Math.min(100, (dp / DAILY_POINTS_MAX) * 100)}%"></div></div>${chests}</div>`;
   const rows = DAILY_QUESTS.map((q) => {
     const p = P.dailyProgress(s, q.id), c = s.daily.claimed.includes(q.id), st = c ? 'claimed' : p >= q.count ? 'ready' : 'open';
     return { st, html: questRow(q.text, p, q.count, `<span class="t36 t-pts" data-act="tip" data-v="+${q.points} activity points"><b class="pts">+${q.points}</b></span>`, st, st === 'ready' ? claimBtn('claimdaily', q.id) : goBtn(STAT_GO[q.stat] ?? 'base')) };
@@ -130,7 +134,7 @@ export function questsView(s: GameState, ui: UiState): string {
   const t = tab === 'daily' ? dailyTab(s) : tab === 'milestones' ? milestonesTab(s) : chapterTab(s, ui);
   const all = tab === 'chapter' ? 'claimallquests' : tab === 'daily' ? 'claimalldaily' : 'claimallmilestones';
   const footer = t.ready > 0 ? `<button class="btn glow claim-all" data-act="${all}">CLAIM ALL · ${t.ready}</button>` : '';
-  return tabPane('Quests', subTabs('qtab', tab, [['chapter', 'Chapter', d.chapter], ['daily', 'Daily', d.daily], ['milestones', 'Milestones', d.milestones]]), t.body, { footer });
+  return tabPane('Quests', subTabs('qtab', tab, [['chapter', 'Chapter', d.chapter], ['daily', 'Daily', d.daily], ['milestones', 'Growth', d.milestones]]), t.body, { footer });
 }
 
 // ---------------- Events ----------------
@@ -377,7 +381,8 @@ function crucibleTab(s: GameState): string {
 function giftsTab(s: GameState): string {
   const gs = covGifts(s);
   if (!gs.length) return '<div class="shop-empty"><b>Gifts open once your Covenant is on the board</b></div>';
-  return `<div class="sect-h">TODAY · FREE FOR EVERY MEMBER</div><div class="crows">${gs.map((g) => tierRow(`${esc(g.name)} <small>${g.have}/${g.need}</small>`, (g.have / g.need) * 100, g.grants, g.claimed ? 'claimed' : g.ready ? 'ready' : 'locked', 'covgift', `data-v="${g.id}"`)).join('')}</div>`;
+  const ready = gs.filter((g) => g.ready).length;
+  return `<div class="sect-h">TODAY · FREE FOR EVERY MEMBER</div>${ready ? `<button class="btn glow claim-all cg-all" data-act="covgiftall">CLAIM ALL · ${ready}</button>` : ''}<div class="crows">${gs.map((g) => tierRow(`${esc(g.name)} <small>${g.have}/${g.need}</small>`, (g.have / g.need) * 100, g.grants, g.claimed ? 'claimed' : g.ready ? 'ready' : 'locked', 'covgift', `data-v="${g.id}"`)).join('')}</div>`;
 }
 
 export function covenantView(s: GameState, ui: UiState): string {

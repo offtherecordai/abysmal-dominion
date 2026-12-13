@@ -126,6 +126,7 @@ export function startResearch(s: GameState, id: string): ActionResult {
   const t = researchTime(s, id, next);
   s.queues.research = { id: uid('q'), kind: 'research', target: id, amount: next, startAt: s.now, endAt: s.now + t * 1000 };
   log(s, `Trench Engineering started: ${RESEARCH_BY_ID[id].name} Lv ${next}.`);
+  s.stats.researchStarted = (s.stats.researchStarted ?? 0) + 1;
   if (t >= 2 * 3600) maybeTrigger(s, 'long_timer', { seconds: t });
   return OK;
 }

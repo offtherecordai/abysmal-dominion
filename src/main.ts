@@ -65,6 +65,7 @@ import { BUILDINGS } from './data/buildings';
 import * as P from './core/progress';
 import * as I from './core/intel';
 import * as Lv from './core/liveops';
+import * as Cr from './core/cmdrank';
 import * as G from './core/veil';
 import { mergeGrants } from './core/grants';
 import { musicDebug, preloadMusic, setMusic, unlockAudio } from './platform/audio';
@@ -84,7 +85,7 @@ import { advance } from './core/tick';
 import { FREE_DAILY_SKU, SKU_BY_ID, type Grant } from './monetization/catalog';
 import { prestigeLevel } from './monetization/prestige';
 import type { Tap } from './core/expsim';
-import { StoreService } from './monetization/store';
+import { StoreService, purchasesRemaining } from './monetization/store';
 import type { Board } from './core/social';
 import { installSpriteFallback, resolveSprite, tintWarmEmoji, uiSprite } from './ui/html';
 
@@ -474,7 +475,8 @@ function noteEventSeen() {
 function badgeCounts() {
   const heroActions = Object.entries(state.heroes).filter(([id, h]) => (isRecruited(h) ? promoteCost(h!) != null && h!.signatures >= promoteCost(h!)! : canRecruit(state, id))).length;
   const freeDaily = prestigeLevel(state.prestigePoints) >= 1 && !state.purchases.some((p) => p.sku === FREE_DAILY_SKU && dayIndex(p.at) === dayIndex(state.now)) ? 1 : 0;
-  const shopClaims = (A.canClaimCard(state, 'basic') ? 1 : 0) + (A.canClaimCard(state, 'elite') ? 1 : 0) + freeDaily;
+  const gift = SKU_BY_ID.daily_free_gift, freeGift = gift && purchasesRemaining(state, gift) > 0 ? 1 : 0;
+  const shopClaims = (A.canClaimCard(state, 'basic') ? 1 : 0) + (A.canClaimCard(state, 'elite') ? 1 : 0) + freeDaily + freeGift;
   const inCov = inCovenant(state);
   const covenantHelp = inCov && assistsLeft(state) > 0 ? Math.min(assistsLeft(state), allyRequests(state, A.totalPower(state)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length) : 0;
   const crucibleOpen = (P.currentChapter(state)?.n ?? 99) >= OPENS.crucible;
@@ -995,7 +997,7 @@ async function openExp(g: number) {
       return {
         ok: true, won: r.won, title: r.won ? (st.kind === 'normal' ? 'Depth Secured' : 'Stratum Breached') : 'Pushed Back', grants: first ? st.firstClear : [], grantsLabel: 'First clear',
         lines: r.won ? (first ? undefined : ['Already cleared: replays give no rewards.']) : ['The squad was pushed back. Retries are free.', lossTip(g)],
-        hint: !r.won && X.showUpgradeHint(state), next: r.won && first ? 'Descend ▸' : undefined,
+        hint: !r.won && X.showUpgradeHint(state), next: r.won ? 'NEXT STAGE →' : undefined, stronger: !r.won,
       };
     },
     next: () => { xpUi().sel = null; void openExp(X.exp(state).stage + 1); },
@@ -1480,6 +1482,8 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'xqauto': if (ui.modal?.kind === 'xsquad') { ui.modal.draft = X.autoFormation(state); ui.modal.pick = null; } break;
+    // QUICK DEPLOY: the five strongest heroes, tanks in the two frontline slots, in one tap.
+    case 'xqdeploy': { const r = await exec('xformation', X.autoFormation(state)); result(r, `Quick Deploy: squad power ${fmtNum(X.squadPower(state))}`); break; }
     case 'xqclear': if (ui.modal?.kind === 'xsquad') { ui.modal.draft = ['', '', '', '', '']; ui.modal.pick = 0; } break;
     case 'xqsave': {
       if (ui.modal?.kind !== 'xsquad') break;
@@ -1740,6 +1744,8 @@ async function handleClick(ev: MouseEvent) {
       else if (v === 'freighter') { ui.tab = 'sublevel'; xpUi().mode = 'freighter'; }
       else if (v === 'crucible') { ui.tab = 'sublevel'; xpUi().mode = 'crucible'; void loadCrucibleTargets(); }
       else if (v === 'queues') { ui.tab = 'base'; ui.queuesOpen = true; }
+      else if (v === 'intel') { ui.tab = 'map'; ui.modal = { kind: 'radar' }; }
+      else if (v === 'covtech') { ui.tab = 'covenant'; ui.covTop = 'mine'; ui.covTab = 'doctrines'; }
       else ui.tab = (['heroes', 'sublevel', 'raids', 'base'].includes(v) ? v : 'base') as Tab;
       break;
     }
@@ -1800,7 +1806,7 @@ async function handleClick(ev: MouseEvent) {
     // More march queues: Fleet Coordination in the Research tree, or the March Packs in the Shop (glowing).
     case 'researchnode': { const r = RESEARCH_BY_ID[v]; ui.modal = null; ui.mapPanel = null; openEngineering(r?.branch); if (r && ui.eng) ui.eng.node = v; break; }
     case 'marchpacks': {
-      ui.modal = null; ui.queuesOpen = false; ui.mapPanel = null; const r = shopRoute('builder'); ui.tab = 'store'; ui.shopTab = r.tab; if (r.ex) ui.exTab = r.ex; forgetPaneScroll();
+      ui.modal = null; ui.queuesOpen = false; ui.mapPanel = null; const r = shopRoute('builder'); ui.tab = 'store'; ui.shopTab = r.tab; if (r.ex) ui.exTab = r.ex; ui.dealTab = 'march'; forgetPaneScroll();
       heroFlash = { sel: `.sc:has(.sc-buy[data-v^="march_pack"])`, tab: 'store', until: Date.now() + 2600, scrolled: false };
       break;
     }
@@ -1833,6 +1839,7 @@ async function handleClick(ev: MouseEvent) {
       break;
     }
     case 'extab': ui.exTab = v as ExTab; forgetPaneScroll(); break;
+    case 'dealtab': ui.exTab = 'packs'; ui.dealTab = v as UiState['dealTab']; forgetPaneScroll(); break;
     case 'stockbuy': { const lot = stockShelf(state).lots[Number(v)]; const r = await exec('stockbuy', Number(v)); if (r.ok && lot) celebrate({ title: 'Quartermaster', grants: lot.grants }); else result(r); break; }
     case 'stockrefresh': result(await exec('stockrefresh'), 'New stock on the shelf'); break;
     case 'batteryprompt': ui.modal = { kind: 'battery' }; break;
@@ -1911,6 +1918,9 @@ async function handleClick(ev: MouseEvent) {
     // ---- Something to tap the moment the game opens (ui/engage.ts) ----
     case 'salvagechest': { const g = X.salvageGrants(X.salvage(state).loot); const r = await exec('claimidle'); if (r.ok && g.length) celebrate({ tag: 'AFK SALVAGE', title: 'Salvage Chest', grants: g, chest: 'crate_open' }); else if (r.ok) toast('The Salvage Chest is still filling'); else result(r); break; }
     case 'signin': ui.modal = { kind: 'signin' }; break;
+    case 'cmdrank': ui.modal = { kind: 'cmdrank' }; break;
+    case 'cmdpoints': { const pts = Cr.cmdPointsFor(Cr.cmdStreakNext(state)); const r = await exec('cmdpoints'); if (r.ok) toast(`+${pts} Commander Points`); else result(r); break; }
+    case 'cmdchest': { const g = Cr.cmdChestGrants(state); const r = await exec('cmdchest'); if (r.ok) celebrate({ tag: 'COMMANDER RANK', title: 'Daily Free Chest', grants: g, chest: 'chest_50_open' }); else result(r); break; }
     case 'signinall': {
       const got: Grant[] = [];
       if (P.loginClaimable(state)) { const g = LOGIN_REWARDS[P.nextLoginDay(state)]; if ((await exec('claimlogin')).ok && g) got.push(...g); }
@@ -1929,6 +1939,12 @@ async function handleClick(ev: MouseEvent) {
     case 'welcomeclaim': { const m = ui.modal; if (m?.kind === 'welcomeback') celebrate({ tag: 'OFFLINE', title: 'Welcome Back!', grants: [{ type: 'resources', bag: m.w.gains as Partial<Record<ResourceId, number>> }], note: 'Produced while you were away' }); else ui.modal = null; break; }
     case 'claimlogin': { const kept = P.loginGraceUsed(state), g = LOGIN_REWARDS[P.nextLoginDay(state)]; if ((await exec('claimlogin')).ok) { celebrate({ tag: `DAY ${state.login.streak}`, title: 'Login Streak', grants: g ?? [] }); if (kept) toast(`You missed a day, and your streak was kept: Day ${state.login.streak}`); } break; }
     case 'supply': { const g = P.supplyChestContents(state); const r = await exec('supply'); if (r.ok) celebrate({ title: 'Supply Drop', grants: g, chest: 'crate_open' }); else toast('The next supply drop is still on its way', true); break; }
+    case 'covgiftall': {
+      const got: Grant[] = [];
+      for (const g of covGifts(state).filter((x) => x.ready)) if ((await exec('covgift', g.id)).ok) got.push(...g.grants);
+      if (got.length) celebrate({ tag: 'COVENANT', title: 'Covenant Gifts', grants: got, chest: 'chest_75_open' }); else toast('No gifts ready yet');
+      break;
+    }
     case 'covgift': { const g = covGifts(state).find((x) => x.id === v); const r = await exec('covgift', v); if (r.ok && g) celebrate({ title: g.name, grants: g.grants, chest: 'chest_50_open' }); else result(r); break; }
     case 'eventclaim': { const w = P.eventWindows(state).find((x) => x.def.id === v), tier = w?.def.tiers[Number(el.dataset.i)]; if ((await exec('eventclaim', v, Number(el.dataset.i))).ok && w && tier) celebrate({ tag: 'EVENT COMPLETE', title: w.def.name, grants: tier.reward }); break; }
     case 'bounty': battle(await exec('bounty', v)); break;

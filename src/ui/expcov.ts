@@ -4,7 +4,7 @@
  */
 import { PPL, stat } from './compact';
 import { SEA_MONSTERS } from '../data/content';
-import { COVENANTS, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATIONS_PER_DAY, ASSISTS_PER_DAY, doctrineXpNeed, type DoctrineId } from '../data/covenant';
+import { COVENANTS, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATION_CHARGES_MAX, ASSISTS_PER_DAY, doctrineXpNeed, type DoctrineId } from '../data/covenant';
 import { RESOURCES } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, squadSize } from '../data/troops';
 import * as A from '../core/actions';
@@ -87,7 +87,7 @@ function doctrineTab(s: GameState, ui: CovUi): string {
   const left = C.donationsLeft(s), mult = sel.id === focus ? 2 : 1;
   const packs = DONATIONS.map((p) => `<button class="btn cv-don" data-act="donate" data-v="${sel.id}" data-p="${p.id}" ${!max && left > 0 && s.resources[p.res] >= p.amount ? '' : 'disabled'}><span>${fmtNum(p.amount)} ${esc(RESOURCES[p.res].short)}</span><small>+${p.xp * mult} XP · +${p.honor * mult} Honor</small></button>`).join('');
   return `<div class="cv-docs"><div class="cv-dgrid">${cards}</div>
-    <div class="cv-donate"><div class="row"><b>${esc(sel.name)}</b><span class="meta">${max ? 'Maxed' : `${fmtNum(st.xp)}/${fmtNum(doctrineXpNeed(st.level))} XP`} · ${left}/${DONATIONS_PER_DAY} donations left</span></div><div class="cv-packs">${packs}</div></div></div>`;
+    <div class="cv-donate"><div class="row"><b>${esc(sel.name)}</b><span class="meta">${max ? 'Maxed' : `${fmtNum(st.xp)}/${fmtNum(doctrineXpNeed(st.level))} XP`} · <b class="cv-charges">${left}/${DONATION_CHARGES_MAX}</b> charges${C.donationCharges(s).nextAt ? ` · +1 in <b data-until="${C.donationCharges(s).nextAt}">${fmtTime((C.donationCharges(s).nextAt - s.now) / 1000)}</b>` : ''}</span></div><div class="cv-packs">${packs}</div></div></div>`;
 }
 
 function ralliesTab(s: GameState, ui: CovUi): string {
@@ -126,7 +126,7 @@ function membersTab(s: GameState, ui: CovUi): string {
 /** My Covenant: its header, then Territory, Accords, Assist, Hullworks and Members behind a row of pills. */
 export function covenantHub(s: GameState, ui: CovUi): string {
   const c = s.covenant, ch = charterOf(s, { net: null });
-  const tabs: [CovTab, string][] = [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['territory', 'Territory'], ['accords', 'Accords'], ['assist', 'Assist'], ['doctrines', 'Hullworks']];
+  const tabs: [CovTab, string][] = [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['territory', 'Territory'], ['accords', 'Accords'], ['assist', 'Assist'], ['doctrines', 'Tech']];
   const cur: CovTab = tabs.some(([t]) => t === ui.covTab) ? ui.covTab : 'members';
   const openReq = C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length && C.assistsLeft(s) > 0;
   // A pip marks a claimable reward or a member asking for help, never an action that is merely available.

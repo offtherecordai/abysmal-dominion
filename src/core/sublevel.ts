@@ -146,6 +146,7 @@ export function fightStage(s: GameState, g: number, opts: { manual?: boolean; ta
   const b = battleFor(s, g, opts.quick ? {} : { manual: opts.manual, taps: opts.taps });
   const r = b.finish();
   e.tries++;
+  if (r.won) s.stats.depthsWins = (s.stats.depthsWins ?? 0) + 1; // daily: Clear 2 Depths Battles
   const first = r.won && g === e.stage + 1;
   const st = stageDef(g);
   let grants: Grant[] = [];
@@ -213,6 +214,7 @@ export function claimSalvage(s: GameState): Grant[] {
   const e = exp(s);
   const grants = salvageGrants(salvage(s).loot);
   applyGrants(s, grants);
+  if (grants.length) s.stats.salvageClaims = (s.stats.salvageClaims ?? 0) + 1;
   e.bank = { minutes: 0, loot: emptyLoot() };
   e.idleSince = s.now;
   return grants;
@@ -234,6 +236,7 @@ export function fastSalvage(s: GameState): { ok: true; grants: Grant[] } | { ok:
   e.fast = { day: dayIndex(s.now), count: info.used + 1 };
   const grants = salvageGrants(accrue(s, FAST_SALVAGE_HOURS * 60, emptyLoot()));
   applyGrants(s, grants);
+  s.stats.salvageClaims = (s.stats.salvageClaims ?? 0) + 1;
   return { ok: true, grants };
 }
 

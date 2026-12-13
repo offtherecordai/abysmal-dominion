@@ -51,6 +51,7 @@ import * as Pf from './profile';
 import * as Wd from './warden';
 import { ENFORCER_ACTIONS, enforcerClaim, enforcerGrant } from './enforcer';
 import { LOGIN_BONUS_POINTS, claimLive, claimLiveAll, type LiveId } from './liveops';
+import { claimCmdChest, claimCmdPoints } from './cmdrank';
 const LIVE_IDS: readonly LiveId[] = ['mobilize', 'hunt', 'dredge'];
 import type { GameState } from './state';
 import { advance } from './tick';
@@ -199,6 +200,8 @@ export const COMMANDS: Record<string, Handler> = {
   claimdaily: (s, a) => bool(P.claimDaily(s, str(a, 0)), 'Not complete'),
   dailymilestone: (s, a) => bool(P.claimDailyMilestone(s, int(a, 0, 0, 20)), 'Not enough activity'),
   claimlogin: (s) => bool(!!P.claimLogin(s), 'Already claimed today'),
+  cmdpoints: (s) => bool(claimCmdPoints(s) != null, 'Already claimed today'),
+  cmdchest: (s) => bool(!!claimCmdChest(s), 'Already opened today'),
   claimloginbonus: (s) => bool(!!P.claimLoginBonus(s), `Earn ${LOGIN_BONUS_POINTS} activity points today first`),
   liveclaim: (s, a) => bool(!!claimLive(s, oneOf(a, 0, LIVE_IDS), int(a, 1, 0, 20)), 'Milestone not reached'),
   liveclaimall: (s, a) => bool(claimLiveAll(s, a[0] == null || a[0] === '' ? undefined : oneOf(a, 0, LIVE_IDS)).length > 0, 'Nothing to claim yet'),

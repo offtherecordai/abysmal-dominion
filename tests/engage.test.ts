@@ -73,3 +73,30 @@ describe('AFK Salvage Chest', () => {
     expect(g.find((x) => x.type === 'blankTags')).toMatchObject({ type: 'blankTags', rarity: 'rare' });
   });
 });
+
+describe('Phase 2', () => {
+  it('Covenant Tech donations run on charges: 20 held, one back every 20 minutes', async () => {
+    const { donationCharges } = await import('../src/core/covenant');
+    const s = game();
+    expect(donationCharges(s).n).toBe(20);
+    s.covenant.donations.charges = 5; s.covenant.donations.chargeAt = s.now;
+    s.now += 41 * 60_000;
+    expect(donationCharges(s).n).toBe(7);
+  });
+  it('Commander Rank: daily points grow with the streak, and a free chest once a day', async () => {
+    const Cr = await import('../src/core/cmdrank');
+    const s = game(), p0 = s.prestigePoints;
+    expect(run(s, 'cmdpoints').ok).toBe(true);
+    expect(s.prestigePoints).toBe(p0 + Cr.cmdPointsFor(1));
+    expect(run(s, 'cmdpoints').ok).toBe(false);
+    s.now += DAY;
+    expect(Cr.cmdStreakNext(s)).toBe(2);
+    expect(run(s, 'cmdchest').ok).toBe(true);
+    expect(run(s, 'cmdchest').ok).toBe(false);
+  });
+  it('the Free Daily Gift is free for everyone, once a day', async () => {
+    const s = game();
+    expect(run(s, 'buy', 'daily_free_gift').ok).toBe(true);
+    expect(run(s, 'buy', 'daily_free_gift').ok).toBe(false);
+  });
+});

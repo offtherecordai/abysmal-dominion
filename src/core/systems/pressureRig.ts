@@ -67,6 +67,18 @@ export function upgrade(s: GameState, slot: RigSlot): R {
   return { ok: true, name: 'mark' };
 }
 
+/** Could upgrade() go ahead on this slot right now (same costs)? Drives the red ! on the rig. */
+export function canUpgrade(s: GameState, slot: RigSlot): boolean {
+  const p = rig(s).pieces[slot];
+  if (!p) return false;
+  if (!p.mark) return mat(s, 'rigPlating') >= FAB_COST.plating && mat(s, 'schematics') >= FAB_COST.schematics;
+  if (p.lv < MAX_LV) return mat(s, 'rigPlating') >= levelCost(p);
+  if (p.mark >= MAX_MARK) return false;
+  const c = markCost(p);
+  return mat(s, 'rigPlating') >= c.plating && mat(s, 'schematics') >= c.schematics;
+}
+export const upgradableSlots = (s: GameState) => (Object.keys(rig(s).pieces) as RigSlot[]).filter((k) => canUpgrade(s, k)).length;
+
 export function forgeIsotope(s: GameState, kind: IsotopeKind): R {
   if (!ISOTOPES[kind]) return { ok: false, reason: 'Unknown isotope' };
   const r = rig(s);

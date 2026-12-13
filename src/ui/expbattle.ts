@@ -77,6 +77,8 @@ export interface BattleOutcome {
   grants?: Grant[]; grantsLabel?: string;
   /** Show the "Upgrade your squad" suggestions. */
   hint?: boolean;
+  /** A loss: show the Get Stronger shortcuts (heroes, Pressure Rig, research). */
+  stronger?: boolean;
   /** Label of a forward button (next stage, next node); no button when missing. */
   next?: string;
   /** Label of the retry button; false hides it. */
@@ -483,8 +485,8 @@ export function openExpBattle(o: ExpBattleOpts) {
       ${lines.map((l) => `<p class="meta">${esc(l)}</p>`).join('')}
       ${!o.score && won !== localWon ? '<p class="meta">The server\'s replay decided this result.</p>' : ''}
       ${r.grants?.length ? `<div class="meta">${esc(r.grantsLabel ?? 'Rewards')}</div>${rewardCells(r.grants)}` : ''}
-      ${r.hint ? `<div class="xb-hint"><b>Upgrade your squad</b><p class="meta">This one has held twice. Grow stronger: nothing is ever locked.</p>
-        <div class="xb-acts"><button class="btn sm" data-xb="go" data-act="tab" data-v="heroes">Level heroes &amp; gear</button><button class="btn sm ghost" data-xb="go" data-act="xpanel" data-v="skills">Sortie Skills</button></div></div>` : ''}
+      ${r.hint || r.stronger ? `<div class="xb-hint"><b>Get Stronger</b>${r.hint ? '<p class="meta">This one has held twice. Grow stronger: nothing is ever locked.</p>' : ''}
+        <div class="xb-acts xb-stronger"><button class="btn sm" data-xb="go" data-act="tab" data-v="heroes">Upgrade Heroes</button><button class="btn sm" data-xb="go" data-act="xmode" data-v="rig">Pressure Rig</button><button class="btn sm" data-xb="go" data-act="tab" data-v="research">Research</button></div></div>` : ''}
       <div class="xb-acts"><button class="btn ghost" data-xb="close">${back}</button>${retry}${r.next ? `<button class="btn${tut ? ' ghost' : ' glow'}" data-xb="next">${esc(r.next)}</button>` : ''}</div>${tut ? `<button class="btn glow tut-target xb-tut" data-xb="go" data-act="questgo" data-v="">${esc(tut)} ➜</button>` : ''}</div>`;
   }
 

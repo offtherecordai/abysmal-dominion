@@ -87,7 +87,7 @@ function bubbles(now: number): string {
 }
 
 /** One slot card: its name, the circular socket (+ until fabricated, then the Mark badge) and the piece's icon (blueprint, then painted). */
-function slotCard(k: RigSlot, p: RigPiece, i: number, sel: boolean, act: string): string {
+function slotCard(k: RigSlot, p: RigPiece, i: number, sel: boolean, act: string, can = false): string {
   const title = SLOT_TITLE[k], c = BAY.card, left = i < 3;
   const fit = title.length > 10 ? ` textLength="100" lengthAdjust="spacingAndGlyphs"` : '';
   const status = p.mark ? `${Rg.MARKS[p.mark - 1]}, level ${p.lv}` : 'not fabricated';
@@ -96,7 +96,7 @@ function slotCard(k: RigSlot, p: RigPiece, i: number, sel: boolean, act: string)
   return `<button class="rg-slot ${left ? 'l' : 'r'}${sel ? ' sel' : ''}${p.mark ? ' on' : ''}" style="top:${c.tops[i % 3]}cqw;--mc:${MARK_COLOR[p.mark]}" data-act="${act}" data-v="${k}" aria-label="${esc(title)}: ${esc(status)}"${act === 'rigsel' ? ` aria-pressed="${sel}"` : ''}>
       <svg class="rg-sn" viewBox="0 0 100 15" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text x="0" y="12.5"${fit}>${esc(title.toUpperCase())}</text></svg>
       <span class="rg-so">${socket}</span>
-      <span class="rg-si"><img src="${sprite(`rig/${k}${p.mark ? '_on' : ''}`)}" alt="" draggable="false"><svg viewBox="0 0 40 40" aria-hidden="true"><g>${ICON[k]}</g></svg></span></button>`;
+      <span class="rg-si"><img src="${sprite(`rig/${k}${p.mark ? '_on' : ''}`)}" alt="" draggable="false"><svg viewBox="0 0 40 40" aria-hidden="true"><g>${ICON[k]}</g></svg></span>${can ? '<i class="rg-bang" aria-label="Can upgrade">!</i>' : ''}</button>`;
 }
 
 /**
@@ -115,7 +115,7 @@ export function rigBay(s: GameState, o: { sel: RigSlot | null; act: 'rigsel' | '
   return `<div class="rg-stage${res.six ? ' six' : res.three ? ' three' : ''}">${o.hud ?? ''}
     <div class="rg-bay"><img class="rg-bg" style="top:${BAY.bg.top}cqw;height:${BAY.bg.h}cqw" src="${sprite('pressure_rig_bay')}" alt="" draggable="false">
       <div class="rg-fx" aria-hidden="true">${bubbles(Date.now())}</div>${fig}<svg class="rg-leads" viewBox="0 0 100 ${BAY.h}" aria-hidden="true">${lines}</svg>${hots}
-      ${RIG_SLOTS.map((k, i) => slotCard(k, r.pieces[k], i, k === o.sel, o.act)).join('')}</div></div>`;
+      ${RIG_SLOTS.map((k, i) => slotCard(k, r.pieces[k], i, k === o.sel, o.act, Rg.canUpgrade(s, k))).join('')}</div></div>`;
 }
 
 /** What the action button would cost, and whether the materials are there. */

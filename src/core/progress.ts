@@ -92,7 +92,8 @@ export function rolloverDaily(s: GameState) {
 }
 export const dailyProgress = (s: GameState, id: string) => {
   const q = DAILY_QUESTS.find((x) => x.id === id)!;
-  return Math.min(q.count, s.stats[q.stat] - s.daily.base[q.stat]);
+  // Counters added after a save was made start at 0 (old saves and today's base lack them).
+  return Math.min(q.count, Math.max(0, (s.stats[q.stat] ?? 0) - (s.daily.base[q.stat] ?? 0)));
 };
 export function claimDaily(s: GameState, id: string): boolean {
   const q = DAILY_QUESTS.find((x) => x.id === id);

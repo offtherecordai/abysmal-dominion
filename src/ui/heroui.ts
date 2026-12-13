@@ -29,8 +29,10 @@ const tagBar = (have: number, need: number, big = false) => `<span class="hr-sig
 function heroAction(s: GameState, id: string, st: HeroSave | undefined): boolean {
   if (!st || !isRecruited(st)) return canRecruit(s, id);
   const pc = promoteCost(st);
-  return (pc != null && st.signatures >= pc) || (st.level < heroLevelCap(st) && s.combatManuals >= manualsToNext(st));
+  return (pc != null && st.signatures >= pc) || (st.level < heroLevelCap(st) && s.combatManuals >= manualsToNext(st)) || skillUpgradable(s, st);
 }
+/** A skill the hero can raise now (skill level up to the hero's stars, with the Skill Manuals for it). */
+const skillUpgradable = (s: GameState, st: HeroSave) => [0, 1, 2].some((i) => { const lv = st.skills[i] ?? 1; return lv < MAX_SKILL_LEVEL && lv <= st.stars && s.skillManuals >= SKILL_MANUAL_COST[lv]; });
 
 function rosterCard(s: GameState, id: string, tut: string): string {
   const h = HERO_BY_ID[id], st = s.heroes[id], rec = isRecruited(st);
@@ -39,7 +41,7 @@ function rosterCard(s: GameState, id: string, tut: string): string {
   return `<div class="hr-card rar-${h.rarity}${rec ? '' : ' locked'}${ready ? ' ready' : ''}${tut}" role="button" tabindex="0" style="--rc:${RARITY_COLOR[h.rarity]}" data-act="selhero" data-v="${id}" title="${esc(h.name)}">
     <span class="hr-frame">${heroPortrait(id, 'hr-img')}<span class="hr-cls">${classIcon(h.specialty)}</span>${rec ? `<span class="hr-lv">Lv ${st!.level}</span>` : '<span class="hr-lock" aria-hidden="true">🔒</span>'}</span>
     <span class="hr-name">${esc(heroShort(id))}</span><span class="hr-grade">${RARITY_NAME[h.rarity]}</span>
-    ${foot}${heroAction(s, id, st) ? dot(1) : ''}</div>`;
+    ${foot}${heroAction(s, id, st) ? '<i class="dot bang" aria-label="Can level up, ascend or upgrade a skill">!</i>' : ''}</div>`;
 }
 
 /** The hero's grade of Blank BioTags, offered when they can cover (part of) what is missing. */
@@ -132,6 +134,7 @@ function heroDetail(s: GameState, id: string): string {
       <div class="hd-xpbar"><i style="width:${capped ? 100 : Math.min(100, ((x.xp ?? 0) / need) * 100).toFixed(1)}%"></i></div>
       <div class="hd-acts">
         <button class="btn hd-big" data-act="herolevel" data-v="${x.id}" data-n="1" ${!capped && s.combatManuals >= toNext ? '' : 'disabled'}><span>Level Up</span><small>${CBM}${capped ? '—' : fmtNum(toNext)}</small></button>
+        <button class="btn hd-big ghost" data-act="herolevel" data-v="${x.id}" data-n="5" ${!capped && s.combatManuals >= toNext ? '' : 'disabled'}><span>+5</span><small>levels</small></button>
         <button class="btn hd-big ghost" data-act="herolevel" data-v="${x.id}" data-n="999" ${!capped && s.combatManuals >= toNext ? '' : 'disabled'}><span>Max</span><small>${CBM}${capped ? '—' : `${fmtNum(Math.min(toCap, s.combatManuals))}/${fmtNum(toCap)}`}</small></button>
       </div></div>
     ${rankPanel(s, x)}

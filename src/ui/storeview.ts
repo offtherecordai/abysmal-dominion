@@ -94,11 +94,19 @@ function exchangeTab(s: GameState, ui: UiState, store: StoreService): string {
   };
   let body = '';
   if (ex === 'packs') {
-    const order: StoreCategory[] = ['featured', 'offers', 'storm', 'builder', 'heroes', 'accelerators', 'batteries'];
-    const offers = activeOffers(s).map((o) => card({ badge: `${o.valuePct}%`, hot: true, face: packFace({ sku: o.id, category: 'offers', name: o.title }, o.grants), name: o.title,
+    // Four deal tabs: Daily Deals (the Free Daily Gift first, then offers, featured, storm and hero packs), March
+    // Packs, Oxygen & Accelerators, and the Covenant Shop (its own shop tab).
+    const deal = ui.dealTab ?? 'daily';
+    const order: StoreCategory[] = deal === 'march' ? ['builder'] : deal === 'o2' ? ['batteries', 'accelerators'] : ['featured', 'offers', 'storm', 'heroes'];
+    const offers = deal !== 'daily' ? [] : activeOffers(s).map((o) => card({ badge: `${o.valuePct}%`, hot: true, face: packFace({ sku: o.id, category: 'offers', name: o.title }, o.grants), name: o.title,
       limit: `⏳ <b data-until="${o.expiresAt}">${fmtTime((o.expiresAt - s.now) / 1000)}</b>`, btn: esc(store.offerPrice(o.usd)), act: 'buyoffer', v: o.id }));
-    const skus = all.filter((x) => order.includes(x.category)).sort((x, y) => order.indexOf(x.category) - order.indexOf(y.category)).map(skuCardOf);
-    body = grid([...offers, ...skus]);
+    const gift = SKU_BY_ID.daily_free_gift, giftLeft = gift ? purchasesRemaining(s, gift) : 0;
+    const giftRow = deal === 'daily' && gift ? `<div class="dd-gift${giftLeft ? ' ready' : ''}"><img src="${uiSprite(giftLeft ? 'chest_50' : 'chest_50_open')}" alt="" draggable="false"><div class="grow"><b>Free Daily Gift</b>${rIcons(gift.grants, 3)}</div>
+      <button class="btn ${giftLeft ? 'glow' : 'ghost'}" data-act="buy" data-v="${gift.sku}" ${giftLeft ? '' : 'disabled'}>${giftLeft ? 'CLAIM' : '✓ Tomorrow'}</button></div>` : '';
+    const skus = all.filter((x) => order.includes(x.category) && x.sku !== 'daily_free_gift').sort((x, y) => order.indexOf(x.category) - order.indexOf(y.category)).map(skuCardOf);
+    const chip = (k: string, label: string, n = 0, act = 'dealtab') => `<button class="${deal === k && act === 'dealtab' ? 'on' : ''}" data-act="${act}" data-v="${k}">${label}${n ? '<i class="pip"></i>' : ''}</button>`;
+    const chips = `<nav class="dd-tabs">${chip('daily', 'Daily Deals', giftLeft)}${chip('march', 'March Packs')}${chip('o2', 'Oxygen &amp; Accelerators')}${chip('covenant', 'Covenant Shop', 0, 'shoptab')}</nav>`;
+    body = `${chips}${giftRow}${grid([...offers, ...skus])}`;
   } else if (ex === 'cards') {
     const live = (['basic', 'elite'] as const).map((t) => A.cardActive(s, t) ? `<div class="crow sc-row"><span class="sc-rowico">${t === 'elite' ? SUPE : SUPC}</span><b class="cr-t">${t === 'elite' ? 'Elite ' : ''}Supply Card · ${Math.ceil((s.monthlyCards[t].until - s.now) / 86400000)}d</b><span class="cr-n">${CRY}${fmtNum(A.cardCollected(s, t))}</span>
       ${A.canClaimCard(s, t) ? `<button class="btn sm glow cr-btn" data-act="claimcard" data-v="${t}">CLAIM</button>` : '<span class="cr-done" aria-label="Claimed today">✓</span>'}</div>` : '').join('');

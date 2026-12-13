@@ -194,10 +194,10 @@ describe('Covenant tabs and gifts', () => {
     expect(hub).toContain(COVENANTS[0].name.toUpperCase());
     expect(hub).toContain('Warlord'); expect(hub).not.toMatch(/\bR[1-5]\b/);
     const gifts = covGifts(s);
-    expect(gifts.map((g) => g.id)).toEqual(['muster', 'assist', 'donate']);
+    expect(gifts.map((g) => g.id)).toEqual(['muster', 'assist', 'kraken', 'beacon', 'donate']);
     expect(gifts[0].ready).toBe(true); expect(gifts[1].ready).toBe(false);
     const html = covenantView(s, ui({ covTop: 'gifts' }));
-    expect(html.match(/data-act="covgift"/g)).toHaveLength(3);
+    expect(html.match(/data-act="covgift"/g)).toHaveLength(5);
     const c0 = s.crystals;
     expect(claimGift(s, 'muster').ok).toBe(true); expect(s.crystals).toBe(c0 + 20);
     expect(claimGift(s, 'muster').ok).toBe(false); expect(claimGift(s, 'assist').ok).toBe(false);

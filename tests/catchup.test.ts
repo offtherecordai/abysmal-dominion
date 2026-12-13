@@ -18,38 +18,38 @@ function game(): GameState {
 }
 
 describe('Daily Trench Directives', () => {
-  it('eight tasks worth 100 points, chests at 25 / 50 / 75 / 100', () => {
-    expect(DAILY_QUESTS).toHaveLength(8);
-    expect(DAILY_QUESTS.reduce((a, q) => a + q.points, 0)).toBe(100);
-    expect(DAILY_MILESTONES.map((m) => m.points)).toEqual([25, 50, 75, 100]);
+  it('ten tasks, 200 points reachable, Activity chests at 40 / 80 / 120 / 160 / 200', () => {
+    expect(DAILY_QUESTS).toHaveLength(10);
+    expect(DAILY_QUESTS.reduce((a, q) => a + q.points, 0)).toBeGreaterThanOrEqual(200);
+    expect(DAILY_MILESTONES.map((m) => m.points)).toEqual([40, 80, 120, 160, 200]);
     const kinds = new Set<string>(DAILY_MILESTONES.flatMap((m) => m.reward.map((g) => g.type)));
-    for (const k of ['tagDraw', 'acceleratorMinutes', 'pearls']) expect(kinds.has(k)).toBe(true);
-    expect(kinds.has('silverKeys') || kinds.has('goldKeys')).toBe(true);
+    for (const k of ['batteryCells', 'tagDraw', 'crystals', 'acceleratorMinutes']) expect(kinds.has(k)).toBe(true);
+    for (const id of ['d_salvage', 'd_depths', 'd_dredge', 'd_monster', 'd_tech', 'd_train', 'd_research', 'd_intel']) expect(DAILY_QUESTS.some((q) => q.id === id)).toBe(true);
   });
 
-  it('a Searchlight scan counts, and the count resets at 00:00 UTC', () => {
+  it('a Depths win counts, and the count resets at 00:00 UTC', () => {
     const s = game();
-    s.charge = 200;
-    for (let i = 0; i < 3; i++) expect(run(s, 'searchlight', i ? 'scan' : 'sweep').ok).toBe(true);
-    expect(dailyProgress(s, 'd_scan')).toBe(3);
-    expect(run(s, 'claimdaily', 'd_scan').ok).toBe(true);
-    expect(dailyPoints(s)).toBe(10);
+    expect(run(s, 'xfight', 1, 'manual', []).ok).toBe(true);
+    expect(dailyProgress(s, 'd_depths')).toBe(1);
+    run(s, 'xfight', 1, 'manual', []);
+    expect(dailyProgress(s, 'd_depths')).toBe(2);
+    expect(run(s, 'claimdaily', 'd_depths').ok).toBe(true);
+    expect(dailyPoints(s)).toBe(30);
     advance(s, (Math.floor(s.now / DAY) + 1) * DAY + 1000);
-    expect(dailyProgress(s, 'd_scan')).toBe(0);
+    expect(dailyProgress(s, 'd_depths')).toBe(0);
     expect(dailyPoints(s)).toBe(0);
   });
 
   it('a save from before the new stats counts them from today, not from zero-day', () => {
     const s = game();
-    s.charge = 200;
-    run(s, 'searchlight', 'scan');
+    run(s, 'xfight', 1, 'manual', []);
     const old = JSON.parse(serialize(s));
-    delete old.stats.scans; delete old.daily.base.scans;
+    delete old.stats.depthsWins; delete old.daily.base.depthsWins;
     const back = deserialize(JSON.stringify(old))!;
     advance(back, back.now + 1000);
-    expect(dailyProgress(back, 'd_scan')).toBe(0);
-    run(back, 'searchlight', 'scan');
-    expect(dailyProgress(back, 'd_scan')).toBe(1);
+    expect(dailyProgress(back, 'd_depths')).toBe(0);
+    run(back, 'xfight', 1, 'manual', []);
+    expect(dailyProgress(back, 'd_depths')).toBe(1);
   });
 });
 

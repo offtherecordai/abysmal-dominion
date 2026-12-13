@@ -30,7 +30,7 @@ export interface CovenantState {
   honor: number;
   doctrines: Record<string, { level: number; xp: number }>;
   assist: { day: number; count: number; helped: string[] };
-  donations: { day: number; count: number };
+  donations: { day: number; count: number; /** Tech donation charges held, and when the oldest missing one started recharging. */ charges?: number; chargeAt?: number };
   lastTick: number;
   /** Simulated rallies you have joined (one join each). */
   joined: string[];

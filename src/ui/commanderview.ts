@@ -4,6 +4,7 @@
  * Covenant, and along the bottom Skins, Fleet, Leaderboards and Settings.
  */
 import * as A from '../core/actions';
+import * as Rg from '../core/systems/pressureRig';
 import * as C from '../core/covenant';
 import { fmtNum } from '../core/format';
 import { tilePos, toCoord, placeName } from '../core/mapgeo';
@@ -50,5 +51,5 @@ export function commanderView(s: GameState, ui: UiState, boards: () => string, c
        <p class="meta">Wearing <b>${esc(equippedSkin(s).name)}</b> on <b>${esc(domeName(s))}</b> with the <b>${esc(equippedBadge(s).name)}</b> frame.</p>`;
   return `<div class="pane cpane commander"><header class="pane-head cp-head"><button class="ph-back" data-act="tab" data-v="base" title="Back to your Dominion" aria-label="Back">«</button><div class="ph-t"><h2>Commander</h2></div></header>
     <div class="pane-body cp-body" data-keep="pane">${top}<div class="cm-body">${body}</div></div>
-    ${subTabs('cmdtab', tab, [['rig', 'Rig'], ['skins', 'Skins'], ['fleet', 'Fleet'], ['boards', 'Leaderboards'], ['settings', 'Settings']])}</div>`;
+    ${subTabs('cmdtab', tab, [['rig', 'Rig', Rg.upgradableSlots(s) > 0], ['skins', 'Skins'], ['fleet', 'Fleet'], ['boards', 'Leaderboards'], ['settings', 'Settings']])}</div>`;
 }

@@ -107,8 +107,10 @@ export const LOGIN_REWARDS: Grant[][] = [
 
 // ---------------- Chapter quests ----------------
 export type StatKey = 'troopsTrained' | 'monstersKilled' | 'recruits' | 'buildsCompleted' | 'researchCompleted' | 'rallies' | 'cellsCaptured' | 'crucibleWins' | 'bountiesDone' | 'staminaSpent' | 'helpsRequested' | 'gearUpgrades' | 'raidsWon'
-  /** Searchlight Scans and SWEEPs, dredging squads sent, Sunken Freighters dispatched, Hero promotions (BioTags spent). */
-  | 'scans' | 'dredges' | 'freighters' | 'promotions';
+  /** Sonar Scans and SWEEPs, dredging squads sent, Sunken Freighters dispatched, Hero promotions (BioTags spent). */
+  | 'scans' | 'dredges' | 'freighters' | 'promotions'
+  /** Daily missions: AFK Salvage claims, Depths battles won, Sonar Intel missions done, research started, Covenant Tech donations. */
+  | 'salvageClaims' | 'depthsWins' | 'intelDone' | 'researchStarted' | 'techDonations';
 export type QuestGoal =
   | { kind: 'magmacore'; level: number } | { kind: 'building'; building: string; level: number } | { kind: 'stat'; stat: StatKey; count: number }
   | { kind: 'stage'; stage: number } | { kind: 'heroStars'; stars: number } | { kind: 'power'; power: number };
@@ -195,21 +197,25 @@ export interface DailyDef { id: string; text: string; stat: StatKey; count: numb
  * fill the Directive Progress Bar, whose chests open at 25, 50, 75 and 100.
  */
 export const DAILY_QUESTS: DailyDef[] = [
-  { id: 'd_scan', text: 'Sonar Scans', stat: 'scans', count: 3, points: 10 },
-  { id: 'd_monster', text: 'Hunt Sea Monsters', stat: 'monstersKilled', count: 3, points: 15 },
-  { id: 'd_dredge', text: 'Dredge Pockets', stat: 'dredges', count: 2, points: 15 },
-  { id: 'd_freighter', text: 'Freighter Escort', stat: 'freighters', count: 1, points: 10 },
-  { id: 'd_build', text: 'Dome Upgrades', stat: 'buildsCompleted', count: 2, points: 15 },
-  { id: 'd_promote', text: 'Promote Hero', stat: 'promotions', count: 1, points: 10 },
-  { id: 'd_train', text: 'Train Troops', stat: 'troopsTrained', count: 50, points: 15 },
-  { id: 'd_help', text: 'Covenant Help', stat: 'helpsRequested', count: 1, points: 10 },
+  { id: 'd_salvage', text: 'Claim AFK Salvage', stat: 'salvageClaims', count: 1, points: 20 },
+  { id: 'd_depths', text: 'Clear 2 Depths Battles', stat: 'depthsWins', count: 2, points: 30 },
+  { id: 'd_dredge', text: 'Dredge 1 Strata Pocket', stat: 'dredges', count: 1, points: 25 },
+  { id: 'd_monster', text: 'Hunt 2 Sea Monsters', stat: 'monstersKilled', count: 2, points: 25 },
+  { id: 'd_tech', text: 'Donate to Covenant Tech', stat: 'techDonations', count: 1, points: 20 },
+  { id: 'd_train', text: 'Train Troops', stat: 'troopsTrained', count: 50, points: 25 },
+  { id: 'd_research', text: 'Start 1 Research', stat: 'researchStarted', count: 1, points: 25 },
+  { id: 'd_intel', text: 'Complete 3 Sonar Intel Missions', stat: 'intelDone', count: 3, points: 30 },
+  { id: 'd_build', text: 'Dome Upgrades', stat: 'buildsCompleted', count: 2, points: 20 },
+  { id: 'd_help', text: 'Covenant Help', stat: 'helpsRequested', count: 1, points: 15 },
 ];
-/** The Directive Progress Bar's chests: BioTags, Hydro-Accelerators, Relay Beacons and Abyssal Pearls. */
+/** The Activity Progress Bar (0 to 200 points): five chests of Oxygen Canisters, BioTags, Crystals and Hydro-Accelerators. */
+export const DAILY_POINTS_MAX = 200;
 export const DAILY_MILESTONES: { points: number; reward: Grant[] }[] = [
-  { points: 25, reward: [{ type: 'acceleratorMinutes', amount: 30 }, { type: 'tagDraw', rarity: 'rare', amount: 2 }] },
-  { points: 50, reward: [{ type: 'silverKeys', amount: 1 }, { type: 'pearls', amount: 3 }] },
-  { points: 75, reward: [{ type: 'acceleratorMinutes', amount: 60 }, { type: 'tagDraw', rarity: 'epic', amount: 1 }] },
-  { points: 100, reward: [{ type: 'goldKeys', amount: 1 }, { type: 'pearls', amount: 10 }, { type: 'tagDraw', rarity: 'epic', amount: 2 }] },
+  { points: 40, reward: [{ type: 'batteryCells', amount: 2 }, { type: 'acceleratorMinutes', amount: 30 }] },
+  { points: 80, reward: [{ type: 'tagDraw', rarity: 'rare', amount: 2 }, { type: 'crystals', amount: 30 }] },
+  { points: 120, reward: [{ type: 'batteryPacks', amount: 1 }, { type: 'acceleratorMinutes', amount: 60 }, { type: 'silverKeys', amount: 1 }] },
+  { points: 160, reward: [{ type: 'tagDraw', rarity: 'epic', amount: 1 }, { type: 'crystals', amount: 60 }] },
+  { points: 200, reward: [{ type: 'goldKeys', amount: 1 }, { type: 'batteryPacks', amount: 2 }, { type: 'tagDraw', rarity: 'epic', amount: 2 }, { type: 'pearls', amount: 10 }] },
 ];
 
 // ---------------- Timed server events ----------------

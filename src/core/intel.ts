@@ -258,6 +258,7 @@ export function claimIntel(s: GameState, id: string): ActionResult & { levelUp?:
   const it = s.intel;
   it.done++;
   intelDaily(s).n++;
+  s.stats.intelDone = (s.stats.intelDone ?? 0) + 1;
   let levelUp: number | undefined;
   if (it.level < INTEL_MAX_LEVEL) {
     it.xp += c.rarity === 'mythic' ? 3 : c.rarity === 'epic' ? 2 : 1;

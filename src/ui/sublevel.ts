@@ -31,7 +31,8 @@ import { crucibleScreen, diveScreen, hubScreen, newOpsUi, sonarScreen, trialScre
 
 export type ExpPanel = 'road' | 'miles' | 'skills';
 export interface ExpUi { panel: ExpPanel; chapter: number | null; sel: number | null; mode: OpsMode; ops: OpsUi }
-export const newExpUi = (): ExpUi => ({ panel: 'road', chapter: null, sel: null, mode: 'hub', ops: newOpsUi() });
+// The Depths tab opens on the battle stage map (Sub-Level Push); the other modes are one tap away under MODES.
+export const newExpUi = (): ExpUi => ({ panel: 'road', chapter: null, sel: null, mode: 'road', ops: newOpsUi() });
 
 const CLASS_NAME = (c: TroopClass) => TROOPS[c].name;
 const fmtRate = (v: number) => (v >= 10 ? fmtNum(Math.round(v)) : v >= 1 ? v.toFixed(1) : v.toFixed(2));
@@ -151,17 +152,18 @@ function salvagePod(s: GameState): string {
   const sv = X.salvage(s), r = salvagePerMinute(e.stage), k = X.salvageMult(s), fast = X.fastSalvageInfo(s);
   const pct = (sv.minutes / (SALVAGE_CAP_HOURS * 60)) * 100;
   const rate = [
-    `<span><b>${fmtRate(r.heroXp * 100 * k)}</b> Hero XP</span>`, `<span>${SRM}<b>${fmtRate(r.expManuals * k)}</b> Sortie Manuals</span>`, `<span>${BPR}<b>${fmtRate(r.blueprints * k)}</b> Blueprints</span>`,
-    ...RESOURCE_IDS.map((id) => `<span>${resIcon(id)}<b>${fmtRate((r.bag[id] ?? 0) * k)}</b> ${RESOURCES[id].short}</span>`),
+    `<span><b>+${fmtRate(r.heroXp * 100 * k * 60)}</b> Hero XP</span>`, `<span>${SRM}<b>+${fmtRate(r.expManuals * k * 60)}</b> Sortie Manuals</span>`, `<span>${BPR}<b>+${fmtRate(r.blueprints * k * 60)}</b> Blueprints</span>`,
+    `<span><b>+${fmtRate(X.salvageTagsPerMinute(e.stage) * k * 60)}</b> BioTags</span>`,
+    ...RESOURCE_IDS.map((id) => `<span>${resIcon(id)}<b>+${fmtRate((r.bag[id] ?? 0) * k * 60)}</b> ${RESOURCES[id].short}</span>`),
   ].join('');
   const held: Grant[] = X.salvageGrants(sv.loot);
   return `<section class="ex-card xc-pod${sv.full ? ' full' : ''}"><div class="row"><h3>Idle Salvage Pod</h3><span class="meta">${sv.full ? 'Full: claim to restart' : `full in <b data-until="${sv.fullAt}">${fmtTime((sv.fullAt - s.now) / 1000)}</b>`}</span></div>
     <div class="xp-pod"><i class="xp-orb" aria-hidden="true"></i><div class="grow"><div class="ex-cbar"><i style="width:${pct.toFixed(1)}%"></i><small>${(sv.minutes / 60).toFixed(1)}h / ${SALVAGE_CAP_HOURS}h</small></div>
-      <div class="xp-rate"><small>Per minute</small>${rate}</div></div></div>
+      <div class="xp-rate"><small>Per hour</small>${rate}</div></div></div>
     ${held.length ? chips(held) : '<p class="meta">Salvaging…</p>'}
     <div class="xc-acts"><button class="btn glow" data-act="xclaim" ${held.length ? '' : 'disabled'}>Claim Salvage</button>
-      <button class="btn ghost" data-act="xfast" ${fast.crystals === null ? 'disabled' : ''}>⏩ Fast Salvage · ${fast.free ? 'Free' : fast.crystals === null ? 'Used' : `${CRY}${fast.crystals}`}</button></div>
-    <small class="meta">Fast Salvage: 2 hours of salvage at once. One free a day${fast.used ? `, ${Math.max(0, 5 - Math.max(0, fast.used - 1))} more with Crystals today` : ''}.</small></section>`;
+      <button class="btn ghost" data-act="xfast" ${fast.crystals === null ? 'disabled' : ''}>⏩ Quick Salvage · ${fast.free ? 'Free' : fast.crystals === null ? 'Used' : `${CRY}${fast.crystals}`}</button></div>
+    <small class="meta">Quick Salvage: 2 hours of salvage at once. One free a day${fast.used ? `, ${Math.max(0, 5 - Math.max(0, fast.used - 1))} more with Crystals today` : ''}.</small></section>`;
 }
 
 /** The chapter on show and the stage picked in it (the next uncleared one unless another was tapped). */
@@ -191,7 +193,7 @@ function fightFoot(s: GameState, ui: UiState, xu: ExpUi): string {
   // One button per stage of the chapter: cleared, the next one, and the ones still sealed.
   const strip = Array.from({ length: NODES_PER_CHAPTER }, (_, i) => { const g = first + i, st = stageDef(g);
     return `<button class="${g === sel ? 'on ' : ''}${g <= e.stage ? 'done' : g === next ? 'next' : 'sealed'}${st.kind !== 'normal' ? ` k-${st.kind}` : ''}" data-act="xsel" data-v="${g}" ${g > next ? 'disabled' : ''}>${st.label}</button>`; }).join('');
-  return `<div class="xp-foot"><nav class="xs-strip" data-keep="xstrip" aria-label="Stages">${strip}</nav><button class="btn glow big-cta xc-go${tutClass(ui, s, 'exp-fight')}" data-act="xfight" data-v="${sel}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${sel <= X.exp(s).stage ? 'REPLAY' : 'FIGHT'} ${stageDef(sel).label}</button></div>`;
+  return `<div class="xp-foot"><nav class="xs-strip" data-keep="xstrip" aria-label="Stages">${strip}</nav><button class="btn ghost xc-qd" data-act="xqdeploy" title="Quick Deploy: your five strongest heroes, tanks in front">QUICK<br>DEPLOY</button><button class="btn glow big-cta xc-go${tutClass(ui, s, 'exp-fight')}" data-act="xfight" data-v="${sel}" ${X.squadUnits(s).length ? '' : 'disabled'}>⚔ ${sel <= X.exp(s).stage ? 'REPLAY' : 'FIGHT'} ${stageDef(sel).label}</button></div>`;
 }
 
 function milesPanel(s: GameState): string {
@@ -251,8 +253,9 @@ export function sublevelScreen(s: GameState, ui: UiState, back: string): string 
   const road = xu.panel !== 'miles' && xu.panel !== 'skills';
   const body = xu.panel === 'miles' ? milesPanel(s) : xu.panel === 'skills' ? skillsPanel(s) : roadPanel(s, xu);
   return `<section class="ex-screen xp-screen">
-    <header class="ex-head"><button class="hs2-back" data-act="xmode" data-v="hub" aria-label="Back">«</button>
-      <div class="grow"><h2>Sub-Level Push</h2><p class="sub">Next: ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))} · ${depthText(next)}</p></div></header>
+    <header class="ex-head"><button class="hs2-back" data-act="xmode" data-v="hub" aria-label="All Depths modes">«</button>
+      <div class="grow"><h2>Depths</h2><p class="sub">Next: ${stageDef(next).label} · ${esc(chapterName(chapterOf(next)))} · ${depthText(next)}</p></div>
+      <button class="btn sm ghost xp-modes" data-act="xmode" data-v="hub" title="Freighter Escort, Sonar Salvage, Crucible, Deep-Core Dive, Leviathan Trial, Citadel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>MODES</button></header>
     <nav class="xt-row">${tabs}</nav>
     <div class="ex-body xp-body">${body}</div>${road ? fightFoot(s, ui, xu) : ''}</section>`;
 }

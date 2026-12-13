@@ -89,6 +89,9 @@ export const CATALOG: Sku[] = [
   { sku: 'builder_drone_intro', name: 'Builder Drone · Intro Price', category: 'builder', badge: '40% OFF',
     description: 'Permanent second builder at a one-time introductory price.',
     price: { kind: 'real', usd: 2.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'builderDrone', days: 'permanent' }] },
+  // ---- Free Daily Gift: at the top of Daily Deals, for every commander, once a UTC day ----
+  { sku: 'daily_free_gift', name: 'Free Daily Gift', category: 'featured', badge: 'FREE', description: 'A free gift every day: an Oxygen Canister, a Hydro-Accelerator and a few Crystals.',
+    price: { kind: 'free' }, limit: { count: 1, window: 'daily' }, grants: [{ type: 'batteryCells', amount: 1 }, { type: 'acceleratorMinutes', amount: 15 }, { type: 'crystals', amount: 10 }] },
   // ---- March Packs: each opens one more march queue for good (3 base + 2 Fleet Coordination research + 3 packs = 8) ----
   { sku: 'march_pack_1', name: 'March Pack I', category: 'builder', badge: '+1 MARCH', description: 'Permanently unlock +1 March Queue, plus 2 Large Oxygen Canisters and a 1h Hydro-Accelerator.',
     price: { kind: 'real', usd: 4.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'marchQueue', amount: 1 }, { type: 'batteryPacks', amount: 2 }, { type: 'acceleratorMinutes', amount: 60 }] },
