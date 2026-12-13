@@ -309,7 +309,7 @@ function cvcView(s: GameState): { body: string; footer: string } {
   if (!s.covenant?.id) return { body: `${evHead({ title: 'Covenant Showdown', live: false, until: Wr.cvcWindow(s.now).startAt, now: s.now, label: 'Next in', info: 'cvc', icon: CVC_ICON })}<p class="meta wr-join">Join a Covenant to fight in the weekly Showdown.</p>`, footer: '<button class="btn glow" data-act="tab" data-v="covenant">FIND A COVENANT</button>' };
   const w = Wr.cvcWindow(s.now), live = Wr.cvcLive(s.now), sc = Wr.cvcScores(s), foe = Wr.cvcFoe(s, w.week), v = Wr.wars(s).cvc;
   const battle = live && w.phase === 'battle';
-  const head = evHead({ title: 'Covenant Showdown', live, tag: !live ? 'SOON' : battle ? 'BATTLE DAY' : `PREP ${w.day + 1}/5`, until: !live ? w.startAt : battle ? w.endAt : w.battleAt, now: s.now, label: !live ? 'Starts in' : battle ? 'Ends in' : 'Battle Day in', pts: fmtNum(sc.mine), info: 'cvc', icon: CVC_ICON });
+  const head = evHead({ title: 'Covenant Showdown', live, tag: !live ? 'SOON' : battle ? 'BATTLE' : `PREP ${w.day + 1}/5`, until: !live ? w.startAt : battle ? w.endAt : w.battleAt, now: s.now, label: !live ? 'Starts in' : battle ? 'Ends in' : 'Battle Day in', pts: fmtNum(sc.mine), info: 'cvc', icon: CVC_ICON });
   const tag = `[${s.covenant.tag || s.world.playerPact.tag}]`;
   let ready = 0;
   const rows = Wr.CVC_MILES.map((m, i) => { const got = v.got.includes(i), ok = live && sc.mine >= m.pts && !got; if (ok) ready++; return tierRow(fmtNum(m.pts), (sc.mine / m.pts) * 100, m.reward, got ? 'claimed' : ok ? 'ready' : 'locked', 'cvcclaim', `data-v="${i}"`); }).join('');

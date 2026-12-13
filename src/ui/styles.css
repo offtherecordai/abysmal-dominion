@@ -6138,3 +6138,5 @@ img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none;
 .sv { display: flex; flex-direction: column; gap: 10px; }
 .sv-code { width: 100%; min-height: 120px; padding: 8px; border-radius: 10px; border: 1px solid #1f3f63; background: #04131f; color: #a5f3fc; font: 11px/1.3 ui-monospace, monospace; word-break: break-all; resize: vertical; }
 .sv-err { color: #fca5a5; margin: 0; }
+.ml-mail { flex-wrap: wrap; } .ml-mail .grow { flex: 1 1 60%; min-width: 0; } .ml-mail .ricons { margin-left: 34px; }
+.tz h2, .sv h2, .ml h2 { padding-right: 36px; }
