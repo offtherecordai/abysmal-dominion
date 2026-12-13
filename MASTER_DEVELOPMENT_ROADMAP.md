@@ -242,9 +242,22 @@ accessibility settings.
 ## Session log
 - **13 Dec 2026 (session 1):** Phase 0 inventory + baseline; roadmap created; Phase 12 Depths-defeat pop-up made
   quiet; offline chat labelled NPC; **real Covenant Help** (server board, RPCs, client, two-account tests).
+- **13 Dec 2026 (session 2):** Phase 1: real rallies, shared Doctrines, rate limit + anomaly log, NPC labels everywhere,
+  Warlord announcements, shared battle archive, real Showdown matchmaking + settlement, real Accords, full Covenant hub
+  online (bug fix: online Covenant screen hid Assist/Tech/Rallies). Phase 4: all six mini-games (Navigator, Assault,
+  Reactor Technician, Wreck Recovery, Abyssal Discovery, Forgotten Civilizations), server-replayed, with leaderboards.
+  Phase 2: crew system (roles, morale, housing, life support, food, growth, settlement events, walkers from the crew).
+  Phase 5: Wrath of the Kraken. Phase 6: factions. Phase 14: ambience + volumes. Tests: 92 files, 829+ passing; the
+  14 baseline shim failures unchanged.
 
 ## Next session
-1. Phase 1: **real Covenant rallies** with a preparation countdown (group storage board, join/launch/resolve
-   server-side, notifications, two-account test), then shared territory and Doctrine research.
-2. Label Crucible / raid-list NPCs on screen.
-3. Per-user rate limiting in `transact`.
+Work on `dev/master-directive`; do not deploy until the user says "push it now". Before deploying, the user must
+update the Hetzner server (new RPCs: `ad_help_list`, `ad_help_all`, `ad_rally_list`, `ad_rally_join`,
+`ad_cov_reports`; new leaderboards `mg_nav`, `mg_assault`, `mg_wreck` are created at start-up; new storage
+collections `covhelp`, `covrally`, `covdoctrine`, `covreports`, `covwar`, `covwrath`).
+1. Phase 12 monetisation review against the directive (lines 419–456 of the directive attachment).
+2. Phase 13 QoL (lines 457–490), Phase 11 new-player arc (392–418), Phase 7 combat (261–288).
+3. Phase 8 biomes and Phase 9 progression (art-dependent parts → briefs).
+4. Phase 5: The Black Current (async design in the Phase 5 table); Hadal War needs approval (AD-4).
+5. Phase 1 leftovers: shared territory, synchronized Citadel, Trench-vs-Trench real totals, garrison reinforcement.
+6. Phase 15: full regression pass, screenshot set for the user's review, then ask for "push it now".
