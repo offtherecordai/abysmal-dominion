@@ -37,6 +37,8 @@ services:
       NAKAMA_CONSOLE_SIGNING_KEY: ${NAKAMA_CONSOLE_SIGNING_KEY:?set NAKAMA_CONSOLE_SIGNING_KEY in .env}
       ALLOW_MOCK_PAYMENTS: ${ALLOW_MOCK_PAYMENTS:-false}
       ALLOW_DEV_RESET: ${ALLOW_DEV_RESET:-false}
+      # Testing servers only (setup-env.sh --testing): testing helpers for every account. Production: false.
+      DEV_HELPERS_FOR_ALL: ${DEV_HELPERS_FOR_ALL:-false}
       # Account ids (comma separated) that may use the owner / Enforcer tools. Empty = nobody.
       OWNER_USER_IDS: ${OWNER_USER_IDS:-}
       # Optional avatar screening service (see server/README.md, Avatars). Empty = photos that pass the checks go live.

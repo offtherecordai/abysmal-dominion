@@ -9,7 +9,7 @@ import { cleanChat, validName } from '../../src/core/moderation';
 import { canRaidReal, launchRealRaid, realTargetInfo, scoutReal, type RealTargetInfo, type ScoutIntel } from '../../src/core/realpvp';
 import { uid, type GameState } from '../../src/core/state';
 import { isRecruited } from '../../src/core/heroes';
-import { BOARDS, GameError, boardName, handlePurchase, loadState, ownerIds, transact, type SyncResponse } from './game';
+import { BOARDS, GameError, boardName, devHelperAllowed, handlePurchase, loadState, transact, type SyncResponse } from './game';
 import { readRegistry, registryWrite } from './sectors';
 import { LIVE, notifyCovenant, notifyUser } from './live';
 import { COVENANT_CRATE, SURGE_PACKS, receiveCrate } from '../../src/core/storm';
@@ -473,7 +473,7 @@ export function handleDev(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
   if ((ctx.env ?? {}).ALLOW_DEV_RESET !== 'true') throw new GameError('Testing helpers are disabled on this server', PERMISSION);
   const me = requireUser(ctx);
   // Enforcer endpoint: honoured only for the accounts the server lists as owners, never for a regular player.
-  if (!ownerIds(ctx).includes(me)) throw new GameError('Owner only', PERMISSION);
+  if (!devHelperAllowed(ctx)) throw new GameError('Owner only', PERMISSION);
   const req = parse<{ endPeace?: boolean; troops?: number; arriveNow?: boolean; crystals?: number; resources?: number }>(payload);
   const { state } = transact(nk, ctx, now, (s, tx) => {
     if (req.endPeace) { s.pvp.veilUntil = Math.min(s.pvp.veilUntil, s.now); s.pvp.veilKind = null; s.pvp.veilCooldownUntil = 0; }

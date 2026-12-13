@@ -138,6 +138,8 @@ export function settleRaids(tx: Tx) {
  * spaces or commas; prefer semicolons, because a comma inside a Nakama --runtime.env value can be split apart.
  */
 export const ownerIds = (ctx: nkruntime.Context) => String((ctx.env ?? {}).OWNER_USER_IDS ?? '').split(/[\s,;|]+/).map((x) => x.trim()).filter(Boolean);
+/** Testing helpers: the listed owners, or everyone on a testing server (DEV_HELPERS_FOR_ALL, set only by setup-env.sh --testing). */
+export const devHelperAllowed = (ctx: nkruntime.Context) => !!ctx.userId && (ownerIds(ctx).includes(ctx.userId) || (ctx.env ?? {}).DEV_HELPERS_FOR_ALL === 'true');
 export function stampOwner(s: GameState, ctx: nkruntime.Context) {
   const owner = !!ctx.userId && ownerIds(ctx).includes(ctx.userId);
   s.isDeveloperOwner = owner;
@@ -344,7 +346,7 @@ export function handleLeaderboard(ctx: nkruntime.Context, nk: nkruntime.Nakama, 
 export function handleReset(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number): SyncResponse {
   if ((ctx.env ?? {}).ALLOW_DEV_RESET !== 'true') throw new GameError('Reset is disabled on this server', PERMISSION);
   if (!ctx.userId) throw new GameError('Sign in first', PERMISSION);
-  if (!ownerIds(ctx).includes(ctx.userId)) throw new GameError('Owner only', PERMISSION);
+  if (!devHelperAllowed(ctx)) throw new GameError('Owner only', PERMISSION);
   const [obj] = nk.storageRead([{ collection: COLLECTION, key: KEY, userId: ctx.userId }]);
   const state = newGame(now(), seedFor(ctx.userId));
   applyLiveOps(state, LIVEOPS);

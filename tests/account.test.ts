@@ -119,10 +119,11 @@ describe('store product ids', () => {
   it('match the checklist the store consoles are filled from', () => {
     const doc = readFileSync(new URL('../docs/store-products-checklist.md', import.meta.url), 'utf8');
     const listed = [...doc.matchAll(/^\| `([a-z0-9_]+)` \|/gm)].map((m) => m[1]);
-    const inGame = [...CATALOG.filter((s) => s.price.kind === 'real').map((s) => s.sku), ...PRICE_LADDER.map(offerTierId)];
+    const usdOf = (s: (typeof CATALOG)[number]) => (s.price.kind === 'real' ? s.price.usd : 0);
+    const inGame = [...CATALOG.filter((s) => s.price.kind === 'real').map((s) => storeProductId({ id: s.sku, usd: usdOf(s) })), ...PRICE_LADDER.map(offerTierId)];
     expect([...listed].sort()).toEqual([...inGame].sort());
     for (const s of CATALOG.filter((k) => k.price.kind === 'real')) {
-      expect(doc).toMatch(new RegExp(`\\| \`${s.sku}\` \\| ${s.price.kind === 'real' ? s.price.usd.toFixed(2) : ''} \\|`));
+      expect(doc).toMatch(new RegExp(`\\| \`${storeProductId({ id: s.sku, usd: usdOf(s) })}\` \\| ${usdOf(s).toFixed(2)} \\|`));
     }
   });
 });

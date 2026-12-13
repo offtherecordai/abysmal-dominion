@@ -23,6 +23,7 @@ exec /nakama/nakama --config /nakama/data/local.yml \
   --console.signing_key "$NAKAMA_CONSOLE_SIGNING_KEY" \
   --runtime.env "ALLOW_MOCK_PAYMENTS=$ALLOW_MOCK_PAYMENTS" \
   --runtime.env "ALLOW_DEV_RESET=$ALLOW_DEV_RESET" \
+  --runtime.env "DEV_HELPERS_FOR_ALL=${DEV_HELPERS_FOR_ALL:-false}" \
   --iap.apple.shared_password "${APPLE_SHARED_SECRET:-}" \
   --iap.google.client_email "$GOOGLE_EMAIL" \
   --iap.google.private_key "$GOOGLE_PEM" \
