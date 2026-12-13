@@ -211,18 +211,18 @@ function restCard(s: GameState): string {
  * the daily Leviathan Trial, core/liveops.ts), then the calendar's event of the day (Brass Tide, Kill Event, Storm,
  * Conquest, Battle) when one is on or coming up. Never a lone countdown.
  */
-type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind | 'cal' | 'cvc' | 'svs' | 'roulette' | 'wrath';
+type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind | 'cal' | 'cvc' | 'svs' | 'roulette' | 'wrath' | 'bc';
 const LIVE_ART: Record<L.LiveId | 'trial', { icon: string; bg: string }> = {
   mobilize: { icon: 'act_build', bg: 'ev/mobilization' }, hunt: { icon: 'act_hunt', bg: 'ev/trench_kill' }, dredge: { icon: 'act_dredge', bg: 'ev/throne_clash' }, trial: { icon: 'act_behemoth', bg: 'ev/storm' },
 };
 export function eventsView(s: GameState, ui: UiState): string {
   const shown = eventSlots(s.now);
   const liveTabs: HubTab[] = [...L.LIVE_EVENTS.map((e) => `live:${e.id}` as HubTab), 'live:trial'];
-  const keys: HubTab[] = ['cal', 'roulette', 'cvc', 'svs', 'wrath', ...liveTabs, ...shown.map((x) => x.slot.kind)];
+  const keys: HubTab[] = ['cal', 'roulette', 'cvc', 'svs', 'wrath', 'bc', ...liveTabs, ...shown.map((x) => x.slot.kind)];
   const pick: HubTab = ui.eventTab && keys.includes(ui.eventTab as HubTab) ? ui.eventTab as HubTab : liveTabs[0];
   const trialDots = Tr.trial(s).attempts < Tr.TRIAL_ATTEMPTS ? 1 : 0;
   const liveBtn = (k: HubTab, name: string, art: { icon: string }, n: number) => `<button class="${pick === k ? 'on' : ''}" data-act="evtab" data-v="${k}"><span class="es-i">${img(art.icon)}</span><small>${esc(name)}</small><i class="es-live" aria-label="Live"></i>${dot(n)}</button>`;
-  const strip = `<nav class="ev-strip ev-hub"><button class="es-cal${pick === 'cal' ? ' on' : ''}" data-act="evtab" data-v="cal"><span class="es-i">${CAL_BTN}</span><small>Calendar</small></button><button class="es-rw${pick === 'roulette' ? ' on' : ''}" data-act="evtab" data-v="roulette"><span class="es-i">${WHEEL_SVG}</span><small>Roulette</small><i class="es-live" aria-label="Live"></i>${dot(Lp.rouletteDot(s))}</button>${warBtn('cvc', 'Showdown', CVC_ICON, Wr.cvcLive(s.now), Wr.cvcReady(s), pick)}${warBtn('svs', 'Trench War', SVS_ICON, Wr.svsNow(s.now).phase === 'prep' || Wr.svsNow(s.now).phase === 'battle', Wr.svsReady(s), pick)}${warBtn('wrath', 'Kraken', WRATH_ICON, Wh.wrathWindow(s.now).live, Wh.wrathWindow(s.now).live && s.pact?.id ? Wh.sortiesLeft(s) : 0, pick)}${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
+  const strip = `<nav class="ev-strip ev-hub"><button class="es-cal${pick === 'cal' ? ' on' : ''}" data-act="evtab" data-v="cal"><span class="es-i">${CAL_BTN}</span><small>Calendar</small></button><button class="es-rw${pick === 'roulette' ? ' on' : ''}" data-act="evtab" data-v="roulette"><span class="es-i">${WHEEL_SVG}</span><small>Roulette</small><i class="es-live" aria-label="Live"></i>${dot(Lp.rouletteDot(s))}</button>${warBtn('cvc', 'Showdown', CVC_ICON, Wr.cvcLive(s.now), Wr.cvcReady(s), pick)}${warBtn('svs', 'Trench War', SVS_ICON, Wr.svsNow(s.now).phase === 'prep' || Wr.svsNow(s.now).phase === 'battle', Wr.svsReady(s), pick)}${warBtn('wrath', 'Kraken', WRATH_ICON, Wh.wrathWindow(s.now).live, Wh.wrathWindow(s.now).live && s.pact?.id ? Wh.sortiesLeft(s) : 0, pick)}${warBtn('bc', 'Current', BC_ICON, Bk.bcWindow(s.now).live, Bk.bcWindow(s.now).live ? Bk.BC_MILES.filter((m, i) => Bk.bc(s).pts >= m.pts && !Bk.bc(s).got.includes(i)).length : 0, pick)}${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
     ${shown.map(({ slot, active }) => `<button class="${pick === slot.kind ? 'on' : ''}" data-act="evtab" data-v="${slot.kind}"><span class="es-i">${calIcon(slot.kind)}</span><small>${CAL_SHORT[slot.kind]}</small>${active ? '<i class="es-live" aria-label="Live"></i>' : ''}</button>`).join('')}</nav>`;
   let body = '', footer = '';
   if (pick === 'cal') body = calendarTab(s);
@@ -230,6 +230,7 @@ export function eventsView(s: GameState, ui: UiState): string {
   else if (pick === 'cvc') { const r = cvcView(s); body = r.body; footer = r.footer; }
   else if (pick === 'svs') { const r = svsView(s); body = r.body; footer = r.footer; }
   else if (pick === 'wrath') { const r = wrathView(s); body = r.body; footer = r.footer; }
+  else if (pick === 'bc') { const r = bcView(s); body = r.body; footer = r.footer; }
   else if (pick.startsWith('live:')) {
     const id = pick.slice(5);
     if (id === 'trial') body = trialEvent(s);
@@ -266,6 +267,7 @@ function calItems(s: GameState, from: number, to: number): CalItem[] {
     const c = Wr.cvcWindow(weekStart(w));
     if (c.startAt < to && c.startAt >= from - 7 * DAY) out.push({ at: c.startAt, end: c.battleAt, icon: CVC_ICON, name: 'Showdown · Prep', act: 'evtab', v: 'cvc', reward: Wr.CVC_MILES.at(-1)!.reward });
     if (c.battleAt < to && c.battleAt >= from - DAY) out.push({ at: c.battleAt, end: c.endAt, icon: CVC_ICON, name: 'Showdown · Battle', act: 'evtab', v: 'cvc', reward: Wr.CVC_WIN });
+    { const k = Bk.bcWindow(c.startAt); if (k.startAt < to && k.endAt > from) out.push({ at: k.startAt, end: k.endAt, icon: BC_ICON, name: 'The Black Current', act: 'evtab', v: 'bc', reward: Bk.BC_MILES.at(-1)!.grants }); }
     { const k = Wh.wrathWindow(c.startAt); if (k.startAt < to && k.endAt > from) out.push({ at: k.startAt, end: k.endAt, icon: WRATH_ICON, name: 'Wrath of the Kraken', act: 'evtab', v: 'wrath', reward: Wh.REWARD_TIERS[2].grants }); }
     if (Wr.isSvsWeek(w)) { const v = Wr.svsWindow(w); out.push({ at: v.startAt, end: v.prepEnd, icon: SVS_ICON, name: 'Trench War · Prep', act: 'evtab', v: 'svs', reward: Wr.SVS_SERVER_REWARD[2] }, { at: v.battleAt, end: v.endAt, icon: SVS_ICON, name: 'Trench War · Battle', act: 'evtab', v: 'svs', reward: Wr.SVS_WIN }); }
   }
@@ -328,6 +330,21 @@ function cvcView(s: GameState): { body: string; footer: string } {
   return { body, footer: ready ? `<button class="btn glow claim-all" data-act="cvcclaimall">CLAIM ALL · ${ready}</button>` : go };
 }
 const WRATH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-4 0-7 3-7 7 0 2 1 3 2 4l-2 6 3-2 1 3 2-3 1 3 1-3 2 3 1-3 3 2-2-6c1-1 2-2 2-4 0-4-3-7-7-7zM9.5 10a1 1 0 1 0 .01 0M14.5 10a1 1 0 1 0 .01 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+const BC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+/** The Black Current: the competitive Dredging event (core/blackcurrent.ts). */
+function bcView(s: GameState): { body: string; footer: string } {
+  const w = Bk.bcWindow(s.now), b = Bk.bc(s), f = Bk.field(w.live ? s.now : w.startAt), deg = Math.round((f.angle * 180) / Math.PI);
+  const head = evHead({ title: 'The Black Current', live: w.live, tag: w.live ? `SHIFT ${f.slot + 1}` : 'TUE–WED', until: w.live ? w.endAt : w.startAt, now: s.now, label: w.live ? 'Ends in' : 'Rises in', pts: w.live ? fmtNum(b.pts) : undefined, info: 'bc', icon: BC_ICON, bg: 'ev/throne_clash' });
+  const compass = `<div class="bc-card"><div class="bc-comp"><i style="transform:rotate(${deg}deg)">➤</i></div><div class="grow"><b>${w.live ? `Flowing ${['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][Math.round(((deg % 360) + 360) % 360 / 45) % 8]}` : 'Calm before the current'}</b>
+    <small>${w.live ? `Strength ${Math.round(f.strength * 100)}% · next shift in ${fmtTime((f.shiftAt - s.now) / 1000)}` : `Forecast: the first heading is set when it rises`}</small>
+    <small>Pockets in a band yield +${Math.round(Bk.BAND_BONUS * 100)}% and score double. Sail with it to arrive sooner; against it, later.</small></div></div>`;
+  let ready = 0;
+  const rows = Bk.BC_MILES.map((m, i) => { const got = b.got.includes(i), ok = w.live && b.pts >= m.pts && !got; if (ok) ready++; return tierRow(fmtNum(m.pts), (b.pts / m.pts) * 100, m.grants, got ? 'claimed' : ok ? 'ready' : 'locked', 'bcclaim', `data-v="${i}"`); }).join('');
+  const ranks = Bk.BC_RANK.map((r, i) => `<div class="wk-tier"><b>${i === 0 ? '#1' : `Top ${r.upTo}`}</b>${rIcons(r.grants)}</div>`).join('');
+  const body = `${head}${compass}<div class="wr-sect"><b>YOUR CURRENT</b><small>Every resource your Dredging squads bring home scores; dredged in a band, double.</small></div><div class="crows">${rows}</div>
+    <div class="wr-sect"><b>TRENCH RANKS</b><small>The Trench leaderboard is kept by the game server; ranks are paid when the event ends.</small></div><div class="wk-tiers">${ranks}</div>`;
+  return { body, footer: ready ? `<button class="btn glow claim-all" data-act="bcclaimall">CLAIM ALL · ${ready}</button>` : w.live ? '<button class="btn glow" data-act="tab" data-v="map">TO THE TRENCH →</button>' : '<button class="btn ghost" disabled>Rises on Tuesday 00:00 UTC</button>' };
+}
 /** Wrath of the Kraken: the Covenant's shared boss (core/wrath.ts, server/src/wrath.ts). */
 function wrathView(s: GameState): { body: string; footer: string } {
   const w = Wh.wrathWindow(s.now), v = Wh.wrathSave(s).view, cur = v && v.week === w.week ? v : null;
@@ -457,6 +474,7 @@ export function infoModal(s: GameState, key: string): string {
   }
   else if (key === 'daily') { title = 'Daily Trench Directives'; body = p('Every directive you finish earns activity points. Chests open at 25, 50, 75 and 100 points: tap a chest to see what is inside.', 'Points, directives and chests reset at 00:00 UTC.', 'Log in every day for the streak reward. Miss a day and the streak resets.', 'A free Supply Drop refills every few hours.'); }
   else if (key === 'thermal') { title = 'Thermal Surges'; body = p('A surge hits every 6 hours and each one is stronger than the last.', 'If the dome\'s heat is below the surge\'s demand, dome integrity drops. Upgrade the Thermal Exchanger and the Magma Core, and research Thermal Weave, to stay ahead.'); }
+  else if (key === 'bc') { title = 'The Black Current'; body = p('Every Tuesday and Wednesday (UTC) a cold current crosses the Trench in bands. Its heading and strength shift every four hours.', 'Strata Pockets in a band yield 50% more and score double; fleets sailing with the current arrive sooner, against it later. Every resource your Dredging squads bring home scores Black Current points for the milestones and the Trench leaderboard.'); }
   else if (key === 'wrath') { title = 'Wrath of the Kraken'; body = p('Every weekend (Friday 00:00 to Monday 00:00 UTC) your Covenant shares one Trench Kraken. Each member flies up to three 90-second sorties a day.', 'Strikers strip its hull but stir its Wrath; Wardens keep their hull and drain the Wrath. At 100 Wrath it enrages and strikers deal half until the Wrath is down to 60. Its phase follows the shared hull and changes its attacks. When it falls, everyone who flew is paid by rank.'); }
   else if (key === 'cvc') { title = 'Covenant Showdown'; body = p('Every week your Covenant is matched against one rival Covenant. Monday to Friday are Prep Days: upgrades, Naval Academy research, training, Dredging and Sea Monsters all score.', 'Saturday is Battle Day: raids, rallies and captured strongholds score big. The higher total at Sunday 00:00 UTC wins, and a win gives the Warlord one gold-and-silver Prestige Flag to unlock.'); }
   else if (key === 'svs') { title = 'Trench vs Trench'; body = p('Once a month, in the week of the last Sunday, your Trench races a rival Trench. Monday to Friday is the Prep phase: every commander\'s points add up, with daily personal chests and shared server chests.', 'On Sunday the Battle Of The Abyss opens cross-trench teleports. The winning Trench\'s top leader is crowned Supreme Lord Abyss.'); }
@@ -477,6 +495,7 @@ import { commanderView as commanderScreen } from './commanderview';
 import { WHEEL_SVG, packGiftSection, rouletteView } from './loopsui';
 import * as Lp from '../core/loops';
 import * as Wh from '../core/wrath';
+import * as Bk from '../core/blackcurrent';
 /** The Commander screen, with the Leaderboards drawn by this module. */
 export const commanderView = (s: GameState, ui: UiState, canInstall: boolean) => commanderScreen(s, ui, () => rankingsTab(s, ui), canInstall);
 

@@ -70,6 +70,7 @@ import * as Ru from './minigames/ruins';
 import * as Cw from './crew';
 import * as Wh from './wrath';
 import { CHAPTER_GATE } from './chapters';
+import * as Bk from './blackcurrent';
 
 export interface Command { t: string; a?: unknown[] }
 export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number; /** Abyssal Roulette: the wedges the spin landed on. */ picks?: number[]; /** Harvest: resources gained. */ gained?: number; /** A mini-game run as the rules scored it. */ run?: object }
@@ -288,6 +289,7 @@ export const COMMANDS: Record<string, Handler> = {
     (s.formations ??= [null, null, null])[slot] = { heroes, squad: q };
     return ok();
   },
+  bcclaim: (s, a) => { const r = Bk.claimBc(s, int(a, 0, 0, Bk.BC_MILES.length - 1)); return r.ok ? { ok: true, run: r } : no(r.reason); },
   navstart: (s, a) => { const r = Nv.startNav(s, int(a, 0, 1, Nv.NAV_TIERS)); return r.ok ? { ok: true, run: r } : no(r.reason); },
   assaultstart: (s, a) => { const r = As.startAssault(s, int(a, 0, 1, As.AS_LEVELS)); return r.ok ? { ok: true, run: r } : no(r.reason); },
   reactorstart: (s, a) => { const r = Rx.startReactor(s, int(a, 0, 1, Rx.RX_LEVELS)); return r.ok ? { ok: true, run: r } : no(r.reason); },

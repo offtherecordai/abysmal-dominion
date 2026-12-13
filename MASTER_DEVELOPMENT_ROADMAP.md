@@ -149,7 +149,7 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 | Wrath of the Kraken (co-op Covenant boss) | ✅ | `core/wrath.ts`, `server/src/wrath.ts`: weekend event; one shared Kraken per Covenant; 90-s sorties (Assault engine, server-replayed) as Striker or Warden; Wrath meter + enrage (strikers half) + wardens draining; phases follow shared hull and change attacks; contribution standings; tiered payout written into every contributor's save once; live notifications; history; calendar entry. Tests `tests/wrath.test.ts` (3 accounts) |
 | Covenant Showdown (existing) | ✅ | now real-Covenant matchmaking (Phase 1) |
 | The Hadal War (30–45 min, two Covenants) | ❌ | **architectural decision needed (AD-4):** real-time play needs a Nakama authoritative match handler (`nk.matchCreate`, `matchLoop` at ~5 Hz) with a separate battlefield (control points, power stations, supply tunnels). Plan: matchmaker pairs two Covenants that registered; server simulates fleets on a node graph; clients send move orders; 40-minute cap; results to both Covenants' saves. Stop for approval before building (new runtime component on Hetzner). |
-| The Black Current (resource race, dynamic currents) | ❌ | async design possible without real-time: a per-Trench current field that shifts hourly (seeded), Dredging on special nodes along the current, server leaderboards. Next candidate. |
+| The Black Current (resource race, dynamic currents) | ✅ | `core/blackcurrent.ts`, `server/src/blackcurrent.ts`: Tue–Wed UTC; seeded current field shifts every 4 h; pockets in a band +50% yield and double points; travel ±30% with/against the current (applied to Dredging voyages); milestone ladder; weekly Trench board `bc_<week>`; rank payout once after the event; Events tab with compass + next shift; calendar. Tests `tests/blackcurrent.test.ts` |
 | War of the Forgotten Empires (cross-Trench championship) | ❌ | depends on Hadal War infrastructure + real territory |
 | Rotating original events | 🟡 | existing Live Ops events + mini-game leaderboards; themed rotation (discovery week, salvage week) still to schedule |
 | Calendar, countdowns, contribution tracking, reward previews, history | 🟡 | Events hub calendar includes Kraken weekends; Kraken has contribution + previews + history; registration step not needed for Kraken (all members) |
@@ -169,9 +169,12 @@ Dec 2026 battle overhaul (frontline clash, escorts, Ultimate VFX, hit flash, dam
 choices, weak points, directional attacks, hazards, boss warnings, damage/healing stats screen, replays, defeat
 explanations.
 
-## Phase 8 — Biomes ❌
-Six biomes (Bioluminescent Forests, Volcanic Fields, The Graveyard, Midnight Rift, Lost Empire, Forbidden Depths), ocean
-currents, storm expansion. Needs map art per biome 🎨.
+## Phase 8 — Biomes 🟡
+| Requirement | Status | Notes |
+|---|---|---|
+| Dynamic ocean currents | ✅ | The Black Current (Phase 5): currents change yields and travel times while it runs |
+| Pressure storms | 🟢 | existing Abyssal Pressure Storm (march slow, storm bosses, Discovery storm species) |
+| Six biomes (Bioluminescent Forests, Volcanic Fields, Graveyard, Midnight Rift, Lost Empire, Forbidden Depths) | ❌ | needs map tile/terrain art per biome (brief below) before the world generator can place them; Discovery zones and Wreck/Ruins games already use the matching themes |
 
 ## Phase 9 — Long-term progression 🟡
 | Requirement | Status | Notes |
@@ -245,6 +248,7 @@ stages, construction/expansion animations, caustics pass.
 - No per-user server rate limiting.
 
 ## Required artwork (briefs to hand to the art team)
+- **Biomes (Phase 8):** for each of the six biomes: a seamless 1024 px seabed tile, 3 prop sprites (e.g. glowing kelp, hydrothermal chimney, wreck hull), 1 resource-node sprite and 1 biome creature sprite, all in the Trench Map's painted style.
 - **Music (Phase 14):** one 2–3 minute loopable dramatic track for battles and major events (orchestral-synth, 90–100 BPM, deep brass and low strings, no vocals), delivered as 128 kbps MP3 + OGG, with full rights.
 - **Hero generation 2 (Phase 6):** 4 heroes (one per faction), portrait 1024×1024 matching `hero_caspian_mako.jpg`, plus a 3-frame idle loop each for the recruitment introduction; faction crests (4, 256 px, transparent).
 - **Building interiors (Phase 2):** for Magma Core, Naval Academy (Archive), Sickbay, Sub Dock, Mess Hall: portrait 1080×1920 paintings matching each exterior's palette, with 3–4 empty floor spots where crew sprites can stand.

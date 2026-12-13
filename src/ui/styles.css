@@ -6612,3 +6612,8 @@ html.hi-contrast .meta, html.hi-contrast small, html.hi-contrast .sub { color: #
 html.hi-contrast .btn, html.hi-contrast button { outline: 1px solid rgba(230, 247, 255, .35); outline-offset: -1px; }
 html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .mg-era { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #1e1442; color: #ddd6fe; font: 800 9px system-ui; letter-spacing: .08em; text-transform: uppercase; vertical-align: 2px; }
+/* The Black Current */
+.bc-card { display: flex; gap: 12px; align-items: center; margin: 8px 0; padding: 10px; border-radius: 14px; border: 1px solid #1e3a8a; background: linear-gradient(135deg, #04122a, #0a1f44); }
+.bc-comp { width: 64px; height: 64px; flex: none; border-radius: 50%; border: 2px solid #60a5fa; display: grid; place-items: center; background: radial-gradient(circle, #0b2a5a, #04122a); box-shadow: 0 0 14px #3b82f655; }
+.bc-comp i { font-style: normal; font-size: 28px; color: #93c5fd; display: inline-block; transition: transform .6s; }
+.bc-card b { display: block; color: #bfdbfe; } .bc-card small { display: block; font-size: 11px; color: #93b8e6; margin-top: 2px; }

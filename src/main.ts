@@ -1619,6 +1619,8 @@ async function handleClick(ev: MouseEvent) {
     case 'crewsend': result(await exec('crewsend', v), 'Crew dispatched'); break;
     case 'crewclaim': { const r = await exec('crewclaim', v); const run = r.run as { castaways?: number } | undefined; result(r, run?.castaways ? `Handled · ${run.castaways} castaways joined the crew` : 'Crisis handled'); break; }
     case 'crewreactor': { const e = state.crew?.events.find((x) => x.id === v); if (e) openReactorFix(e.id, e.seed, reactorGridLevel(e), { state: () => state, exec, toast: (m, bad) => toast(m, bad), onClose: () => render() }); break; }
+    case 'bcclaim': { const r = await exec('bcclaim', Number(v)); if (r.ok) celebrate({ title: 'Black Current', grants: (r.run as { grants: Grant[] }).grants }); else result(r); break; }
+    case 'bcclaimall': { const all: Grant[] = []; for (let i = 0; i < 4; i++) { const r = await exec('bcclaim', i); if (r.ok) all.push(...(r.run as { grants: Grant[] }).grants); } if (all.length) celebrate({ title: 'Black Current', grants: all }); break; }
     case 'wrathfly': void openWrathSortie(v as 'striker' | 'warden', { state: () => state, exec, toast: (m, bad) => toast(m, bad), onClose: () => render() }); break;
     case 'mgopen': openMinigame(v as MgGame, { state: () => state, exec, toast: (m, bad) => toast(m, bad), onClose: () => render(), ...(gameServer ? { board: (id: string) => net<{ rows: BoardRow[]; you: BoardRow | null }>('ad_leaderboard', { board: id }) } : {}) }); break;
     case 'xmode': {

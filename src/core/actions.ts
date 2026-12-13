@@ -433,7 +433,9 @@ export function gatherPlan(s: GameState, nodeId: string, squad: Partial<Squad>, 
   if (!n) return null;
   const amount = Math.min(n.amount, Math.floor(squadCargo(squad)));
   const rate = gatherRate(n.level, n.kind) * (1 + gatherBonus(s, heroIds) / 100) * (isSurgeNode(s, n) ? 1 + SURGE_NODE.speedPct / 100 : 1);
-  return { amount, seconds: Math.max(5, Math.ceil(amount / rate)), travel: marchTravel(s, nodeTravel(s, n), squad, heroIds) };
+  // The Black Current speeds a voyage with it and slows one against it.
+  const home = bcTilePos(bcHomeTile(s.world)), np = bcNodePos(s.world, n), bcf = np ? bcTravel(home.x, home.y, np.x, np.y, s.now) : 1;
+  return { amount, seconds: Math.max(5, Math.ceil(amount / rate)), travel: Math.max(5, Math.round(marchTravel(s, nodeTravel(s, n), squad, heroIds) * bcf)) };
 }
 /**
  * Send a squad to dredge a Strata Pocket. No Searchlight Charge; it sails home by itself when its holds are full.
@@ -577,6 +579,9 @@ export const canClaimCard = (s: GameState, t: 'basic' | 'elite') => cardActive(s
 export { CARD_DAILY, CARD_UPFRONT } from './state';
 import { CARD_DAILY, CARD_UPFRONT } from './state';
 import { standing as factionStanding } from './factions';
+import { travelFactor as bcTravel } from './blackcurrent';
+import { nodePos as bcNodePos, tilePos as bcTilePos } from './mapgeo';
+import { homeTile as bcHomeTile } from './world';
 export const cardCollected = (s: GameState, t: 'basic' | 'elite') => s.monthlyCards[t].collected ?? (cardActive(s, t) ? CARD_UPFRONT[t] : 0);
 export function claimCard(s: GameState, t: 'basic' | 'elite'): ActionResult {
   if (!canClaimCard(s, t)) return fail('Nothing to claim');

@@ -10,7 +10,7 @@ import { HERO_BY_ID } from '../data/heroes';
 import { maybeTrigger, MILESTONE_LEVELS } from '../monetization/offers';
 import { armyMods, processHelps, prestigeLogin } from './actions';
 import { fileReport, type ReportKind } from './reports';
-import { challengersDuring, clearSlot, cutDredge, occupantAt, refreshGather, settleGather, NODE_NAME, nodeById, type PocketOccupant, type ResourceNode } from './gather';
+import { challengersDuring, clearSlot, cutDredge, occupantAt, refreshGather, settleGather, NODE_NAME, nodeById, type PocketOccupant, type ResourceNode, NODE_RES } from './gather';
 import { defeatSpawn, refreshMonsters } from './spawns';
 import { leveledMonster } from './stateage';
 import { teamCredit, tickCovenant } from './covenant';
@@ -33,6 +33,8 @@ import { syncDirective } from './systems/trenchDirective';
 import { BATTLE_NAME, CITADEL_NAME, occupyCitadel, reinforceCitadel, tickCitadel } from './citadel';
 import { RALLY_WAIT_MS } from './covrally';
 import { tickCrew } from './crew';
+import { creditDredge } from './blackcurrent';
+import { nodePos as bcNodePos } from './mapgeo';
 
 type TimedEvent = { at: number; run: () => void };
 
@@ -406,6 +408,9 @@ function returnMarch(state: GameState, m: March) {
   if (m.gather) {
     const n = nodeById(state, m.gather.nodeId);
     log(state, `Dredging squad home from the ${n ? NODE_NAME[n.kind] : 'Strata Pocket'} with ${m.gather.amount.toLocaleString('en-US')} resources.`);
+    // The Black Current: points for what was dredged (double in a band) and the band's extra yield.
+    const pos = n ? bcNodePos(state.world, n) : null;
+    if (n && pos) { const r = creditDredge(state, m.gather.amount, NODE_RES[n.kind], pos.x, pos.y, m.departAt ?? m.arriveAt); if (r.pts) log(state, `Black Current: +${r.pts.toLocaleString('en-US')} points${r.bonus ? ` and ${r.bonus.toLocaleString('en-US')} extra from the current` : ''}.`); }
   }
   state.marches = state.marches.filter((x) => x.id !== m.id);
 }

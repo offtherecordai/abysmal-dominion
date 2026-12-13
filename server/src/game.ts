@@ -32,6 +32,7 @@ import { postRally, settleRallies } from './covrally';
 import { syncDoctrines } from './covdoctrine';
 import { syncCvc } from './covwar';
 import { syncWrath } from './wrath';
+import { syncBc } from './blackcurrent';
 import { postReports, takeFresh, type CovReport } from './covreports';
 
 export const COLLECTION = 'dominion';
@@ -229,7 +230,7 @@ export function handleLoad(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: ()
   if (out != null) recordVisit(nk, state.createdAt, out, logger);
   if (ctx.userId) postReports(nk, ctx.userId, shared, logger);
   // A real Covenant's shared Doctrines, mirrored onto the save (and any donations still pending, added).
-  const synced = syncWrath(nk, ctx, now, syncCvc(nk, ctx, now, syncDoctrines(nk, ctx, now, state, logger), logger), logger);
+  const synced = syncBc(nk, ctx, now, syncWrath(nk, ctx, now, syncCvc(nk, ctx, now, syncDoctrines(nk, ctx, now, state, logger), logger), logger), logger);
   return { state: synced, serverNow: synced.now };
 }
 
@@ -287,7 +288,7 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
   // Battles that matter to the Covenant go onto its shared report archive.
   if (ctx.userId) postReports(nk, ctx.userId, shared, logger);
   // Donations to a real Covenant's Doctrines: added to the shared table, which is mirrored back onto the save.
-  const synced = syncWrath(nk, ctx, now, syncCvc(nk, ctx, now, syncDoctrines(nk, ctx, now, state, logger), logger), logger);
+  const synced = syncBc(nk, ctx, now, syncWrath(nk, ctx, now, syncCvc(nk, ctx, now, syncDoctrines(nk, ctx, now, state, logger), logger), logger), logger);
   return { state: synced, serverNow: synced.now, results: out };
 }
 
@@ -405,7 +406,7 @@ export interface BoardRowOut { rank: number; name: string; value: number; you: b
 export function handleLeaderboard(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string): { board: BoardId; rows: BoardRowOut[]; you: BoardRowOut | null } {
   const req = parse<{ board?: string }>(payload);
   const asked = RETIRED_BOARDS[req.board ?? ''] ?? req.board ?? '';
-  const board = ([...BOARDS, CRUCIBLE_BOARD, ...MG_BOARDS] as readonly string[]).includes(asked) ? (asked as BoardId) : 'power';
+  const board = ([...BOARDS, CRUCIBLE_BOARD, ...MG_BOARDS] as readonly string[]).includes(asked) || /^bc_\d{1,6}$/.test(asked) ? (asked as BoardId) : 'power';
   const list = nk.leaderboardRecordsList(board, ctx.userId ? [ctx.userId] : null, 50);
   // Names come from the world registry, so a rename shows at once even when the score (and so the record) did not change.
   const domes = readRegistry(nk).domes;
