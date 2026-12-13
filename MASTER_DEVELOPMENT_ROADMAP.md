@@ -165,9 +165,14 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 | Shared hero training | ❌ | |
 
 ## Phase 7 — Combat 🟡
-Dec 2026 battle overhaul (frontline clash, escorts, Ultimate VFX, hit flash, damage numbers) ✅. Missing: positioning
-choices, weak points, directional attacks, hazards, boss warnings, damage/healing stats screen, replays, defeat
-explanations.
+| Requirement | Status | Notes |
+|---|---|---|
+| Clear explanations of victories and defeats | ✅ | `core/debrief.ts`: every battle report now opens with a debrief (verdict, reasons from power / heroes / faction set / skills / how losses fell, up to three tips, summary stats). Tests `tests/debrief.test.ts` |
+| Weak points, boss attack warnings, directional attacks, environmental hazards | ✅ (in the skill games) | Leviathan Assault and Wrath of the Kraken: weak points, telegraphed slams/volleys/sweeps, phases; Navigator: hazards |
+| Formation choices / defensive formations | 🟡 | saved fleet formations (Phase 13), faction sets and counters (Phase 6); positional formations in the auto-battle not yet |
+| Detailed damage statistics, replays, Kill Cam | 🟢 | existing Kill Cam, timeline, Fleet Ledger + new debrief stats |
+| Submarine-specific abilities, destructible obstacles, combat modifiers | ❌ | design next; needs submarine VFX art for presentation |
+| Animation / VFX polish | 🟡 | existing battle overhaul; further polish needs VFX art |
 
 ## Phase 8 — Biomes 🟡
 | Requirement | Status | Notes |

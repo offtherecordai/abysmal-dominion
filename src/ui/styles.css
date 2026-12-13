@@ -6617,3 +6617,10 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .bc-comp { width: 64px; height: 64px; flex: none; border-radius: 50%; border: 2px solid #60a5fa; display: grid; place-items: center; background: radial-gradient(circle, #0b2a5a, #04122a); box-shadow: 0 0 14px #3b82f655; }
 .bc-comp i { font-style: normal; font-size: 28px; color: #93c5fd; display: inline-block; transition: transform .6s; }
 .bc-card b { display: block; color: #bfdbfe; } .bc-card small { display: block; font-size: 11px; color: #93b8e6; margin-top: 2px; }
+/* Battle debrief */
+.rv-debrief { margin: 10px 0; padding: 10px 12px; border-radius: 14px; border: 1px solid #1f4d74; background: #051a2ecc; }
+.rv-debrief.win { border-color: #0f766e; } .rv-debrief.loss { border-color: #7f1d1d; }
+.rv-debrief > b { display: block; font: 900 14px var(--font-display, system-ui); color: #e6f7ff; margin-bottom: 4px; }
+.rv-debrief ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.45; } .rv-debrief li.up { color: #a7f3d0; } .rv-debrief li.down { color: #fecaca; }
+.rv-tips p { margin: 6px 0 0; font-size: 12px; color: #fde68a; }
+.rv-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; margin-top: 8px; } .rv-stats span { padding: 5px 8px; border-radius: 8px; background: #071f36; } .rv-stats small { display: block; font-size: 9px; color: #7fb6d9; letter-spacing: .06em; } .rv-stats b { font-size: 13px; }

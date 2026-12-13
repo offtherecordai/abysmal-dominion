@@ -25,6 +25,7 @@ import { watchable } from './battlestate';
 import { hangarHtml, kcFolded, killCamHtml, timelineHtml } from './killcam';
 import { setBonus } from '../core/factions';
 import { FACTION_BY_ID } from '../data/factions';
+import { debrief } from '../core/debrief';
 
 export interface ComposerUi { march: Squad; marchHeroes: string[] }
 export interface ComposerOpts {
@@ -217,6 +218,14 @@ export function reportsList(s: GameState): string {
  * The Battle Log for one battle: the verdict, the Kill Cam with its fleet status and target gauge, the Hangar Bay, the
  * Tactical Timeline (tap a row to replay it), then the ledger of both fleets and the spoils.
  */
+/** Why it went that way, and what to change (core/debrief.ts). */
+function debriefHtml(r: CombatReport): string {
+  const d = debrief(r.battle, { fortified: r.kind === 'assault' || r.kind === 'rally' });
+  return `<section class="rv-debrief ${r.won ? 'win' : 'loss'}"><b>${esc(d.verdict)}</b>
+    <ul>${d.reasons.map((x) => `<li class="${x.good ? 'up' : 'down'}">${esc(x.text)}</li>`).join('')}</ul>
+    ${d.tips.length ? `<div class="rv-tips">${d.tips.map((t) => `<p>💡 ${esc(t)}</p>`).join('')}</div>` : ''}
+    <div class="rv-stats">${d.stats.map((x) => `<span><small>${esc(x.label)}</small><b>${esc(x.value)}</b></span>`).join('')}</div></section>`;
+}
 export function reportView(s: GameState, r: CombatReport): string {
   const b = r.battle;
   const fleetRow = (label: string, start: Squad, end: Squad, dmg?: Squad, lost?: Squad) => TROOP_CLASSES.filter((c) => (start[c] ?? 0) > 0).map((c) => `<tr style="--sc:${CLASS_COLOR[c]}"><td>${subSvg(c, 'rv-sub')}<span>${esc(TROOPS[c].short)}</span></td><td>${fmtNum(start[c])}</td><td>${fmtNum(end[c] ?? 0)}</td>${dmg ? `<td class="dm">${dmg[c] ? fmtNum(dmg[c]) : '–'}</td><td class="ls">${lost?.[c] ? fmtNum(lost[c]) : '–'}</td>` : `<td class="ls">${fmtNum(Math.max(0, start[c] - (end[c] ?? 0)))}</td><td></td>`}</tr>`).join('') || `<tr><td colspan="5" class="meta">${label}: none</td></tr>`;
@@ -229,6 +238,7 @@ export function reportView(s: GameState, r: CombatReport): string {
     ${reportCard(s, r)}
     <div class="rv-herald"><em>Battle Log</em><b>${r.won ? 'VICTORY' : 'DEFEAT'}</b><span>${linkCoords(r.title)}</span>${nameplateHtml(s, 'rv-plate')}<small>${ago(s, r.at)} · ${b.rounds.length} rounds${r.allies ? ` · ${r.allies} Covenant allies` : ''}</small></div>
     ${killCamHtml(r, watch)}
+    ${debriefHtml(r)}
     ${hangarHtml(r)}
     ${timelineHtml(r)}
     <div class="rv-note">${r.noLosses ? 'Sub-Level battles are simulations: no troops are lost.' : dmgN || lostN ? `${dmgN ? `<b>${fmtNum(dmgN)}</b> wounded troops are at the Trench Medbay for repair. ` : ''}${lostN ? `<b>${fmtNum(lostN)}</b> lost (Medbay full or the line broke).` : ''} ${dmgN ? '<button class="btn sm" data-act="openmedbay">Open Medbay</button>' : ''}` : 'No troops wounded.'}</div>
