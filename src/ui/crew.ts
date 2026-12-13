@@ -19,6 +19,15 @@ export function crewChip(s: GameState): string {
   return `<button class="al-chip crew-chip" data-act="crew" title="Crew: ${Cw.population(c)}/${Cw.housing(s)} · morale ${Cw.morale(s, c).value}" aria-label="Crew"><span class="al-ico">👥</span><b>${Cw.population(c)}</b>${ready ? `<i class="al-count">${ready}</i>` : ''}</button>`;
 }
 
+/** Who is hurt and when the next one is back on duty (medics speed it up). */
+function sickbay(s: GameState, c: ReturnType<typeof Cw.crew>): string {
+  const hurt = Cw.CREW_ROLES.filter((r) => Cw.injuredOf(c, r) > 0);
+  if (!hurt.length) return '';
+  const next = Cw.nextDischarge(s), medics = Cw.working(s, c, 'medic');
+  return `<div class="cw-sick"><b>✚ Sickbay · ${Cw.injuredTotal(c)} injured</b><small>${hurt.map((r) => `${Cw.injuredOf(c, r)} ${esc((Cw.injuredOf(c, r) === 1 ? Cw.ROLE_INFO[r].name : Cw.ROLE_INFO[r].plural).toLowerCase())}`).join(' · ')} · no bonus until healed</small>
+    <small>Next back on duty in ${fmtTime(Math.max(0, next - s.now) / 1000)}${medics ? ` · ${medics} medic${medics === 1 ? '' : 's'} treating` : ' · train a medic to heal faster'}</small></div>`;
+}
+
 export function crewModal(s: GameState): string {
   const c = Cw.crew(s), m = Cw.morale(s, c), pop = Cw.population(c), house = Cw.housing(s), ls = Cw.lifeSupport(s), mult = Cw.moraleMult(m.value);
   const roles = Cw.CREW_ROLES.map((r) => {
@@ -45,6 +54,7 @@ export function crewModal(s: GameState): string {
       <span><small>MORALE</small><b class="${m.value < 50 ? 'bad' : m.value >= 80 ? 'good' : ''}">${m.value}</b><em>bonuses ×${mult.toFixed(2)}</em></span><span><small>UPKEEP</small><b class="${c.fed ? '' : 'bad'}">${fmtNum(Cw.upkeep(s))}</b><em>rations / hour</em></span></div>
     <div class="cw-morale">${m.parts.map((p) => `<span class="${p.v >= 0 ? 'up' : 'down'}">${esc(p.label)} ${p.v >= 0 ? '+' : ''}${p.v}</span>`).join('')}</div>
     <p class="meta">A new worker arrives every hour while there is housing and morale is 55 or more. Rescues bring castaways. Upgrade Crew Quarters for housing and the Dome for life support.</p>
+    ${sickbay(s, c)}
     <h3>SETTLEMENT EVENTS</h3>${events || '<p class="meta">All quiet. A new job turns up every few hours (never more than three, and they never expire).</p>'}
     <h3>ROLES</h3><div class="cw-roles">${roles}</div>
     <p class="meta">${c.rescued} castaway${c.rescued === 1 ? '' : 's'} rescued · ${c.resolved} crises handled</p></div>`;

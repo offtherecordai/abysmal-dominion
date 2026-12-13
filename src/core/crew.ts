@@ -13,7 +13,7 @@ import type { Grant } from '../monetization/catalog';
 import { applyGrants } from './grants';
 import { canAfford, spend } from './economy';
 import { HOUR, MIN, log, uid, type GameState } from './state';
-import { CREW_ROLES, ROLE_INFO, housing, morale, population, type CrewEvent, type CrewJobKind, type CrewRole, type CrewState } from './crewstate';
+import { CREW_ROLES, HEAL_ALONE, HEAL_PER_MEDIC, ROLE_INFO, housing, injuredOf, injuredTotal, morale, population, working, type CrewEvent, type CrewJobKind, type CrewRole, type CrewState } from './crewstate';
 import * as Rx from './minigames/reactor';
 
 export * from './crewstate';
@@ -70,10 +70,46 @@ export function tickCrew(s: GameState) {
     }
     c.nextEventAt += EVENT_EVERY;
   }
-  // Jobs that finished: the crew come back and the event waits to be claimed.
-  for (const e of c.events) if (e.until && !e.done && s.now >= e.until) { e.done = true; for (const [r, n] of Object.entries(EVENTS[e.kind].need) as [CrewRole, number][]) c.busy[r] = Math.max(0, c.busy[r] - n); }
+  healCrew(s, c);
+  // Jobs that finished: the crew come back and the event waits to be claimed. Hazard jobs (hull, reactor, outbreak)
+  // sometimes hurt one of the crew who went, unless a medic is on duty (never while you are simply away: only jobs
+  // you sent people on, and raids that break your dome, cause injuries).
+  for (const e of c.events) if (e.until && !e.done && s.now >= e.until) {
+    if (!e.hurt && HAZARDS.has(e.kind) && Math.abs(e.seed) % 3 === 0 && working(s, c, 'medic') === 0) { e.hurt = true; injure(s, c, e.seed, 'a hazard job'); }
+    e.done = true; for (const [r, n] of Object.entries(EVENTS[e.kind].need) as [CrewRole, number][]) c.busy[r] = Math.max(0, c.busy[r] - n); }
 }
 const moraleNow = (s: GameState) => morale(s, crew(s)).value;
+
+const HAZARDS = new Set<CrewJobKind>(['hull', 'reactor', 'outbreak']);
+/** A raid broke through the dome: one or two crew are hurt (core/realpvp.ts). */
+export function injureCrew(s: GameState, n: number, cause: string) { const c = s.crew; if (!c) return; for (let i = 0; i < n; i++) injure(s, c, i * 7 + Math.floor(s.now / 60_000), cause); }
+/** One crew member is hurt: a free head of the most numerous role (never one away on a job). */
+function injure(s: GameState, c: CrewState, seed: number, cause: string) {
+  const free = CREW_ROLES.filter((r) => c.roles[r] - c.busy[r] - injuredOf(c, r) > 0);
+  if (!free.length) return;
+  free.sort((a, b) => (c.roles[b] - injuredOf(c, b)) - (c.roles[a] - injuredOf(c, a)) || Math.abs(seed % 7) - 3);
+  const r = free[0]; (c.injured ??= {})[r] = injuredOf(c, r) + 1;
+  c.lastHeal ??= s.now;
+  log(s, `✚ A ${ROLE_INFO[r].name.toLowerCase()} was hurt in ${cause}. They are in the Sickbay.`);
+}
+/** Discharge patients: one per HEAL_PER_MEDIC per medic on duty, or one per HEAL_ALONE without medics. */
+export function healCrew(s: GameState, c: CrewState) {
+  if (!injuredTotal(c)) { c.lastHeal = s.now; return; }
+  const medics = working(s, c, 'medic'), every = medics ? HEAL_PER_MEDIC / medics : HEAL_ALONE;
+  let since = s.now - (c.lastHeal ?? s.now);
+  while (since >= every && injuredTotal(c) > 0) {
+    const r = CREW_ROLES.filter((x) => injuredOf(c, x) > 0).sort((a, b) => injuredOf(c, b) - injuredOf(c, a))[0];
+    c.injured![r] = injuredOf(c, r) - 1; if (!c.injured![r]) delete c.injured![r];
+    since -= every; c.lastHeal = (c.lastHeal ?? s.now) + every;
+  }
+  if (!injuredTotal(c)) c.lastHeal = s.now;
+}
+/** When the next patient walks out of the Sickbay (0 if nobody is hurt). */
+export function nextDischarge(s: GameState): number {
+  const c = s.crew; if (!c || !injuredTotal(c)) return 0;
+  const medics = working(s, c, 'medic'), every = medics ? HEAL_PER_MEDIC / medics : HEAL_ALONE;
+  return (c.lastHeal ?? s.now) + every;
+}
 
 type R = { ok: true } | { ok: false; reason: string };
 export const trainCost = (s: GameState, r: CrewRole) => ({ orichalcum: 40 * (crew(s).roles[r] + 1), rations: 300 * (crew(s).roles[r] + 1) });

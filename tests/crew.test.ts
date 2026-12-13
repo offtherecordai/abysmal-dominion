@@ -90,3 +90,23 @@ describe('The living Dominion: crew', () => {
     expect(Cw.population(c)).toBeLessThanOrEqual(Cw.housing(s));
   });
 });
+
+describe('Medical treatment: injured crew and the Sickbay', () => {
+  it('a breached dome hurts crew; the injured give no bonus and lower morale; medics heal them faster', () => {
+    const s = game(), c = Cw.crew(s);
+    c.roles.engineer = 4; c.roles.medic = 0;
+    const before = crewPct(s, 'engineer'), m0 = Cw.morale(s, c).value;
+    Cw.injureCrew(s, 2, 'a test raid');
+    expect(Cw.injuredTotal(c)).toBe(2);
+    expect(Cw.morale(s, c).value).toBeLessThan(m0);
+    if (Cw.injuredOf(c, 'engineer')) expect(crewPct(s, 'engineer')).toBeLessThan(before);
+    // No medic: one patient per 12 hours.
+    advance(s, s.now + 11 * HOUR); expect(Cw.injuredTotal(c)).toBe(2);
+    advance(s, s.now + 2 * HOUR); expect(Cw.injuredTotal(c)).toBe(1);
+    // Two medics on duty: one patient an hour.
+    c.roles.medic = 2; Cw.healCrew(s, c);
+    advance(s, s.now + 70 * MIN);
+    expect(Cw.injuredTotal(c)).toBe(0);
+    expect(Cw.nextDischarge(s)).toBe(0);
+  });
+});

@@ -31,6 +31,7 @@ export const REAL_RAIDS_PER_DAY = 6;
 
 import { ALLIED_BLOCK, standing } from './accord';
 import { defendingSquad, pickets, shareLosses } from './picket';
+import { injureCrew } from './crew';
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
 
 export interface RealTargetInfo {
@@ -178,6 +179,7 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
     m.loot = [{ type: 'resources', bag: loot }];
     // No Ghost Veil stood in the way, so the defender's hull is breached: it burns for 30 minutes (core/breach.ts).
     igniteBreach(def, attName);
+    injureCrew(def, squadSize(rep.attackerEnd) > squadSize(rep.attackerStart) / 2 ? 2 : 1, `the raid by ${attName}`);
     emergencyVeil(def);
     att.pvp.wins++; att.stats.raidsWon++;
     passXp(att, 40);

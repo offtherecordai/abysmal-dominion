@@ -6647,3 +6647,6 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .cv-picket h3 { margin: 12px 0 6px; font-size: 13px; letter-spacing: .06em; color: #7fb6d9; } .cv-picket h3 small { color: #94a3b8; font-weight: 600; }
 .cv-gar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; margin: 6px 0; border-radius: 12px; background: #051a2ecc; border: 1px solid #1f4d74; }
 .cv-gar small { display: block; font-size: 11px; color: #94a3b8; }
+/* Sickbay */
+.cw-sick { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: #2a0f12cc; border: 1px solid #9f1239; }
+.cw-sick b { display: block; color: #fecdd3; font-size: 13px; } .cw-sick small { display: block; color: #e2e8f0; font-size: 11px; margin-top: 2px; }

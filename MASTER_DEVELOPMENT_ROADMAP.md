@@ -118,7 +118,7 @@ Principle (decision, 13 Dec): **online, no simulated person may act as a teammat
 | Population growth, rescuable castaways | ✅ | +1 worker/hour with room and morale ≥55; Distress Beacon rescues add 2–4 castaways |
 | Settlement events | ✅ | hull breach, sonar failure, distress beacon, damaged scout sub, reactor instability (hand-solved conduit grid, server-replayed), pressure sickness; every 3 h, max 3, never expire, never punish; dispatched crew are away from their posts meanwhile |
 | Workers visibly travel | ✅ | Dome walkers now come from the crew (count ∝ crew, roles in proportion, living at their role's buildings) |
-| Medical treatment | 🟡 | medics lift morale; no injured-crew state yet |
+| Medical treatment | ✅ | injured crew (`crew.injured`): a raid that breaks the dome hurts 1–2 crew, and a hazard job (hull, reactor, outbreak) sometimes hurts one of the crew sent when no medic is on duty; the injured give no bonus and cost morale (−4 each, max −20); medics discharge one patient per 2 h each (one per 12 h with none). Sickbay panel in the crew modal. Nobody is hurt just for being away. Test in `crew.test.ts` |
 | Power distribution | 🟡 | expressed through the Reactor Technician game and reactor events; no per-building power grid |
 | Interactive building interiors | ❌ | needs interior paintings per building (brief below); only the Dome interior exists |
 | Crew panel | ✅ | `ui/crew.ts` (Dome chip 👥 → panel: population, life support, morale reasons, upkeep, events, roles). Tests `tests/crew.test.ts` |

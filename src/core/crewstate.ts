@@ -8,7 +8,7 @@ import type { GameState } from './state';
 export type CrewRole = 'engineer' | 'scientist' | 'diver' | 'medic' | 'guard' | 'subcrew' | 'worker';
 export const CREW_ROLES: CrewRole[] = ['engineer', 'scientist', 'diver', 'medic', 'guard', 'subcrew', 'worker'];
 export type CrewJobKind = 'hull' | 'equipment' | 'rescue' | 'sub' | 'reactor' | 'outbreak';
-export interface CrewEvent { id: string; kind: CrewJobKind; at: number; /** When the dispatched crew finish (0 until sent). */ until: number; done: boolean; seed: number }
+export interface CrewEvent { id: string; kind: CrewJobKind; at: number; /** When the dispatched crew finish (0 until sent). */ until: number; done: boolean; seed: number; /** Left too long: someone got hurt (once per event). */ hurt?: boolean }
 export interface CrewState {
   roles: Record<CrewRole, number>;
   /** Crew away on settlement jobs (not giving their bonus until they return). */
@@ -20,7 +20,13 @@ export interface CrewState {
   /** A resolved event lifts spirits for a while. */
   boostUntil: number;
   rescued: number; resolved: number;
+  /** Crew in the Sickbay by role (no bonus until healed), and when the last patient was discharged. */
+  injured?: Partial<Record<CrewRole, number>>; lastHeal?: number;
 }
+/** Healing: one patient per this long for each medic on duty (and one per HEAL_ALONE with no medic). */
+export const HEAL_PER_MEDIC = 2 * 3_600_000, HEAL_ALONE = 12 * 3_600_000;
+export const injuredOf = (c: CrewState, r: CrewRole) => c.injured?.[r] ?? 0;
+export const injuredTotal = (c: CrewState) => Object.values(c.injured ?? {}).reduce((a, n) => a + (n ?? 0), 0);
 
 /** Per-head bonus of each role (in %), and the building whose level (plus 4) caps how many heads count. */
 export const ROLE_INFO: Record<CrewRole, { name: string; plural: string; perHead: number; effect: string; building: string; buildingName: string }> = {
@@ -39,7 +45,7 @@ export const housing = (s: GameState) => 8 + lv(s, 'quarters') * 3 + lv(s, 'magm
 export const lifeSupport = (s: GameState) => 10 + lv(s, 'dome') * 3 + lv(s, 'magmacore');
 export const population = (c: CrewState) => Object.values(c.roles).reduce((a, n) => a + n, 0);
 /** Heads working (not away on a job) that count toward the role's bonus. */
-export const working = (s: GameState, c: CrewState, r: CrewRole) => Math.max(0, Math.min(roleCap(s, r), c.roles[r] - c.busy[r]));
+export const working = (s: GameState, c: CrewState, r: CrewRole) => Math.max(0, Math.min(roleCap(s, r), c.roles[r] - c.busy[r] - injuredOf(c, r)));
 
 /** Morale 0–100 and its reasons. Nothing here falls while you are away except food (and food only dims the bonus). */
 export function morale(s: GameState, c: CrewState): { value: number; parts: { label: string; v: number }[] } {
@@ -48,6 +54,7 @@ export function morale(s: GameState, c: CrewState): { value: number; parts: { la
   const med = working(s, c, 'medic') * ROLE_INFO.medic.perHead; if (med) parts.push({ label: 'Medics on duty', v: Math.min(18, med) });
   parts.push(pop <= ls ? { label: 'Life support holding', v: 5 } : { label: 'Air scrubbers overloaded', v: -3 * (pop - ls) });
   if (s.now < c.boostUntil) parts.push({ label: 'Settlement crisis handled', v: 10 });
+  const hurt = injuredTotal(c); if (hurt) parts.push({ label: `${hurt} in the Sickbay`, v: -Math.min(20, 4 * hurt) });
   const value = Math.max(0, Math.min(100, parts.reduce((a, p) => a + p.v, 0)));
   return { value, parts };
 }
