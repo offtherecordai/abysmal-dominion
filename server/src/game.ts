@@ -4,7 +4,8 @@
  * Nothing here trusts a state blob from the client — clients only ever send commands.
  */
 import { configurePush } from './push';
-import { LIVE, groupOf, notifyCovenant } from './live';
+import { LIVE, covenantCheer, groupOf, notifyCovenant } from './live';
+import { SKIN_BY_ID } from '../../src/data/dome';
 const RALLY_CMDS = new Set(['rallyhostile', 'behemoth']);
 import liveopsJson from '../../public/liveops.json';
 import { ONLINE_BLOCKED, runCommand, type Command, type CommandResult } from '../../src/core/commands';
@@ -82,11 +83,29 @@ const writeReq = (userId: string, l: Loaded): nkruntime.StorageWriteRequest =>
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const boardName = (s: GameState, _userId: string) => String(s.commander || 'Commander').slice(0, 24);
 
+/**
+ * Reaching the top 3 of a leaderboard: one celebratory line in the commander's Covenant chat. Remembered per board
+ * (best rank and day), so it posts on a new best rank or at most once a day, never on every save.
+ */
+function announceTopRank(nk: nkruntime.Nakama, userId: string, s: GameState, board: string, label: string, rank: number, logger?: nkruntime.Logger) {
+  if (rank < 1 || rank > 3) return;
+  const g = groupOf(nk, userId); if (!g) return;
+  const day = Math.floor(s.now / 86_400_000);
+  try {
+    const [o] = nk.storageRead([{ collection: 'announce', key: board, userId }]);
+    const prev = (o?.value ?? {}) as { rank?: number; day?: number };
+    if (prev.rank && rank >= prev.rank && prev.day === day) return;
+    nk.storageWrite([{ collection: 'announce', key: board, userId, value: { rank, day }, permissionRead: 0, permissionWrite: 0 }]);
+  } catch (e) { logger?.warn('rank announce state failed: %v', String(e)); return; }
+  const from = boardName(s, userId);
+  covenantCheer(nk, userId, s.commander || from, g, from, s.pact?.tag ?? '', `🏆 Commander ${from} is now #${rank} on the ${label} leaderboard!`, logger);
+}
 function publishScores(nk: nkruntime.Nakama, userId: string, s: GameState, logger?: nkruntime.Logger) {
   const username = boardName(s, userId);
   try {
-    nk.leaderboardRecordWrite('power', userId, username, Math.round(totalPower(s)), 0, { magmacore: magmaCoreLevel(s) });
+    const rec = nk.leaderboardRecordWrite('power', userId, username, Math.round(totalPower(s)), 0, { magmacore: magmaCoreLevel(s) });
     nk.leaderboardRecordWrite('magmacore', userId, username, magmaCoreLevel(s), 0, null);
+    announceTopRank(nk, userId, s, 'power', 'Power', Number(rec?.rank) || 0, logger);
   } catch (e) { logger?.warn('leaderboard write failed: %v', String(e)); }
   publishOps(nk, userId, s, logger);
   publishFreighter(nk, userId, s, logger);
@@ -209,7 +228,18 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     if (c?.t === 'rename') want.names = true;
     if (c?.t === 'teleport' && Array.isArray(c.a) && Number.isInteger(c.a[0]) && Number.isInteger(c.a[1])) want.points!.push({ X: c.a[0] as number, Y: c.a[1] as number });
   }
-  const { state, out } = transact(nk, ctx, now, (s) => req.cmds!.map((c) => (c && ONLINE_BLOCKED.has(c.t) ? { ok: false, reason: 'Not available online' } : runCommand(s, c))), logger, want);
+  let newSkins: string[] = [];
+  const { state, out } = transact(nk, ctx, now, (s) => {
+    const had = new Set(s.skins.owned);
+    const r = req.cmds!.map((c) => (c && ONLINE_BLOCKED.has(c.t) ? { ok: false, reason: 'Not available online' } : runCommand(s, c)));
+    newSkins = s.skins.owned.filter((id) => !had.has(id));
+    return r;
+  }, logger, want);
+  // A Crystal-unlocked animated dome skin: a celebratory line in the Covenant chat.
+  if (newSkins.length) {
+    const g = groupOf(nk, ctx.userId), from = boardName(state, ctx.userId);
+    if (g) for (const id of newSkins) if (SKIN_BY_ID[id]?.art) covenantCheer(nk, ctx.userId, ctx.username, g, from, state.pact?.tag ?? '', `✨ Commander ${from} unlocked the animated ${SKIN_BY_ID[id].name} Dome!`, logger);
+  }
   // A rally you lead musters: your Covenant hears it at once (and on their phones, if they opted in).
   if (req.cmds.some((c, i) => c && RALLY_CMDS.has(c.t) && out[i]?.ok)) {
     const g = groupOf(nk, ctx.userId), who = state.commander || ctx.username;

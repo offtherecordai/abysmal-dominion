@@ -21,6 +21,7 @@ import { grantValue, valuePct } from '../monetization/valuation';
 import { PRESTIGE_TIERS, nextPrestigeTier, prestigeLevel, prestigePerks } from '../monetization/prestige';
 import { veilStore } from './veil';
 import { skinAction } from './skinview';
+import { autoPassRow, chainLadder } from './loopsui';
 import { skinArtUrl } from './skinfx';
 import { CRY, PRL, PRS, SUPC, SUPE, esc, priceHtml, resIcon, sprite, uiSprite } from './html';
 import { grantFace, rIcons } from './compact';
@@ -108,11 +109,11 @@ function exchangeTab(s: GameState, ui: UiState, store: StoreService): string {
     const skus = all.filter((x) => order.includes(x.category) && x.sku !== 'daily_free_gift').sort((x, y) => order.indexOf(x.category) - order.indexOf(y.category)).map(skuCardOf);
     const chip = (k: string, label: string, n = 0, act = 'dealtab') => `<button class="${deal === k && act === 'dealtab' ? 'on' : ''}" data-act="${act}" data-v="${k}">${label}${n ? '<i class="pip"></i>' : ''}</button>`;
     const chips = `<nav class="dd-tabs">${chip('daily', 'Daily Deals', giftLeft)}${chip('march', 'March Packs')}${chip('o2', 'Oxygen &amp; Accelerators')}${chip('covenant', 'Covenant Shop', 0, 'shoptab')}</nav>`;
-    body = `${chips}${giftRow}${grid([...offers, ...skus])}`;
+    body = `${chips}${giftRow}${deal === 'daily' ? chainLadder(s, store) : ''}${grid([...offers, ...skus])}`;
   } else if (ex === 'cards') {
     const live = (['basic', 'elite'] as const).map((t) => A.cardActive(s, t) ? `<div class="crow sc-row"><span class="sc-rowico">${t === 'elite' ? SUPE : SUPC}</span><b class="cr-t">${t === 'elite' ? 'Elite ' : ''}Supply Card · ${Math.ceil((s.monthlyCards[t].until - s.now) / 86400000)}d</b><span class="cr-n">${CRY}${fmtNum(A.cardCollected(s, t))}</span>
       ${A.canClaimCard(s, t) ? `<button class="btn sm glow cr-btn" data-act="claimcard" data-v="${t}">CLAIM</button>` : '<span class="cr-done" aria-label="Claimed today">✓</span>'}</div>` : '').join('');
-    body = `${live ? `<div class="crows">${live}</div>` : ''}${grid(all.filter((x) => x.category === 'monthly').map(skuCardOf))}`;
+    body = `${live || autoPassRow(s) ? `<div class="crows">${live}${autoPassRow(s)}</div>` : ''}${grid(all.filter((x) => x.category === 'monthly').map(skuCardOf))}`;
   } else if (ex === 'pass') {
     body = passPanel(s);
   } else if (ex === 'prestige') {

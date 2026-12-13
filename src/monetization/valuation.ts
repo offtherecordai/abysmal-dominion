@@ -53,6 +53,8 @@ export function grantValue(g: Grant): number {
     case 'material': return g.amount * MATERIAL_VALUE[g.id];
     case 'pearls': return g.amount * 3;
     case 'frame': return 1500;
+    case 'autoPass': return g.days * 150;
+    case 'chips': return g.amount * 120;
   }
 }
 

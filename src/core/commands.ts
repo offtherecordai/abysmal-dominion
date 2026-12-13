@@ -39,6 +39,7 @@ import * as I from './intel';
 import { convertBlanks, enhanceGear, equipGear, isRecruited, levelUp, masterGear, promote, recruitHero, relayScan, skillUp, unequipGear, type ScanResult } from './heroes';
 import * as C from './covenant';
 import { claimGift } from './covgifts';
+import * as Lp from './loops';
 import { STOCK_SLOTS, buyStock, refreshStock } from './dailystock';
 import * as Te from './territory';
 import * as Sn from './sonar';
@@ -62,7 +63,7 @@ import { advance } from './tick';
 import { GRID } from './mapgeo';
 
 export interface Command { t: string; a?: unknown[] }
-export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number }
+export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number; /** Abyssal Roulette: the wedges the spin landed on. */ picks?: number[]; /** Harvest: resources gained. */ gained?: number }
 
 class BadArgs extends Error {}
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
@@ -327,6 +328,13 @@ export const COMMANDS: Record<string, Handler> = {
   assistall: (s) => { const r = C.assistAll(s, A.totalPower(s)); return r.ok ? ok(`${r.helped}:${Math.round((r.shavedMs ?? 0) / 1000)}`) : no(r.reason); },
   donate: (s, a) => res(C.donate(s, str(a, 0), str(a, 1))),
   covgift: (s, a) => res(claimGift(s, str(a, 0))),
+  // The Dome's engagement loops (core/loops.ts).
+  harvest: (s, a) => { const r = Lp.harvest(s, str(a, 0)); return r.ok ? { ok: true, gained: r.total } : no(r.reason); },
+  spin: (s, a) => { const n = int(a, 0, 1, 10); if (n !== 1 && n !== 10) throw new BadArgs(); const r = Lp.spin(s, n, oneOf(a, 1, ['free', 'chips', 'crystals'] as const)); return r.ok ? { ok: true, picks: r.picks } : no(r.reason); },
+  rmile: (s, a) => res(Lp.claimMile(s, int(a, 0, 0, Lp.ROULETTE_MILES.length - 1))),
+  automode: (s, a) => res(Lp.setAutoMode(s, oneOf(a, 0, ['dredge', 'hunt'] as const))),
+  autohaul: (s) => res(Lp.claimHaul(s)),
+  packgift: (s, a) => res(Lp.claimPackGift(s, str(a, 0))),
   stockbuy: (s, a) => res(buyStock(s, int(a, 0, 0, STOCK_SLOTS - 1))),
   stockrefresh: (s) => res(refreshStock(s)),
   rallyjoin: (s, a) => res(C.joinRally(s, str(a, 0), squad(a, 1), heroes(s, a, 2))),
@@ -417,7 +425,7 @@ export const ONLINE_BLOCKED = new Set(['surgestart', 'surgehelp', 'dirsettle', '
 /** Commands whose outcome depends on the seeded RNG; in server mode the client waits for the server's result. */
 // `teleport` waits too: online, only the server knows where other commanders' domes stand.
 // `rename` waits as well: only the server knows which names are taken.
-export const RANDOM_COMMANDS = new Set(['recruit', 'bounty', 'expfight', 'xfight', 'crucible', 'odivebox', 'citrelay', 'relocate', 'teleport', 'intelrefresh', 'rename']);
+export const RANDOM_COMMANDS = new Set(['spin', 'recruit', 'bounty', 'expfight', 'xfight', 'crucible', 'odivebox', 'citrelay', 'relocate', 'teleport', 'intelrefresh', 'rename']);
 
 export function runCommand(s: GameState, cmd: Command): CommandResult {
   if (cmd && typeof cmd.t === 'string' && Object.prototype.hasOwnProperty.call(RETIRED_COMMANDS, cmd.t)) cmd = { ...cmd, t: RETIRED_COMMANDS[cmd.t] };

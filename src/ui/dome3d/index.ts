@@ -30,6 +30,8 @@ export interface View3DOpts {
   upgradable?: Set<string>;
   /** Plots with something to start or claim (idle research, training or repairs): a red ! on the nameplate. */
   alerts?: Set<string>;
+  /** Bubbles bobbing over buildings: a Harvest Cache, finished work, an idle building (ui/loopsui.ts). */
+  bubbles?: { plot: string; kind: string; icon: string; act: string; v: string; label: string; full?: boolean }[];
 }
 
 interface PlotView { key: string; obj: Obj | null; sprite: SpriteObj | null; plate: HTMLButtonElement; top: number; label: string; scale: number }

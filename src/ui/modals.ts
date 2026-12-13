@@ -13,6 +13,7 @@ import { isNativeApp } from '../platform/native';
 export const DELETE_WORD = 'DELETE';
 import { stormModal } from './stormui';
 import { skinModal } from './skinview';
+import { firstPackModal } from './loopsui';
 import { INTRO_LORE } from '../data/content';
 import { findTagsModal, oddsTable, scanResultsModal } from './relay';
 import { type GameState } from '../core/state';
@@ -117,6 +118,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'gear') { const heroId = m.heroId, slot = m.slot; body = lazyHtml('screens', (M) => M.gearModal(s, heroId, slot)); }
   else if (m.kind === 'battery') body = batteryModal(s);
   else if (m.kind === 'skin') body = skinModal(s, store, m.id);
+  else if (m.kind === 'firstpack') body = firstPackModal(s, store);
   else if (m.kind === 'packitem') { const id = m.id, n = m.n, q = m.q; body = lazyHtml('screens', (M) => M.packModal(s, id, n, q)); if (!body) return ''; }
   else if (m.kind === 'radar') body = radarModal(s);
   else if (m.kind === 'veil') body = veilModal(s, store);

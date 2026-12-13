@@ -49,11 +49,14 @@ export type Grant =
   /** Dome teleport items (core/citadel.ts). */
   | { type: 'teleport'; kind: 'random' | 'exact'; amount: number }
   /** Legacy: hours of dome protection from before the Ghost Veil. Granted as the matching Ghost Veil item; new content uses `veil`. */
-  | { type: 'shield'; hours: number };
+  | { type: 'shield'; hours: number }
+  /** Auto-Dredge / Auto-Hunt Pass days (core/loops.ts) and Abyssal Roulette Chips. */
+  | { type: 'autoPass'; days: number }
+  | { type: 'chips'; amount: number };
 
 /** The free chest every commander of Prestige 1 or more can open once a day. */
 export const FREE_DAILY_SKU = 'prestige_daily_free';
-export type StoreCategory = 'featured' | 'offers' | 'prestige' | 'builder' | 'monthly' | 'pass' | 'heroes' | 'accelerators' | 'batteries' | 'crystals' | 'skins' | 'veils' | 'storm';
+export type StoreCategory = 'featured' | 'chain' | 'offers' | 'prestige' | 'builder' | 'monthly' | 'pass' | 'heroes' | 'accelerators' | 'batteries' | 'crystals' | 'skins' | 'veils' | 'storm';
 
 export interface Sku {
   sku: string;
@@ -65,7 +68,8 @@ export interface Sku {
   limit?: { count: number; window: 'lifetime' | 'daily' | 'weekly' | 'season' };
   badge?: string;
   /** Requirements to see/buy. */
-  requires?: { prestige?: number; tutorialDone?: boolean };
+  /** `after`: the Supply Chain step before this one must be bought (or claimed) in the current window first. */
+  requires?: { prestige?: number; tutorialDone?: boolean; after?: string };
   /** Contains randomized items (gacha keys) — hidden where paid random items are restricted. */
   random?: boolean;
 }
@@ -80,15 +84,31 @@ export const CATALOG: Sku[] = [
     price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'fuelCells', amount: 5 }, { type: 'batteryPacks', amount: 2 }, { type: 'batteryCells', amount: 3 }, { type: 'acceleratorMinutes', amount: 240 }] },
   // ---- Instant conversion ----
   { sku: 'first_topup', name: 'First Top-Up: Herald\'s Awakening', category: 'featured', badge: 'ONE-TIME',
-    description: 'Apex hero Korrath "Trench-Eye" Vane + his Abyssal Mythic Harpoon, 300 Crystals and 2h of Hydro-Accelerators.',
+    description: 'Apex hero Korrath "Trench-Eye" Vane + his Abyssal Mythic Harpoon, a permanent second Builder Drone (two upgrades at once), 300 Crystals and 4h of Hydro-Accelerators.',
     price: { kind: 'real', usd: 0.99 }, limit: { count: 1, window: 'lifetime' }, requires: { tutorialDone: true },
-    grants: [{ type: 'heroUnlock', heroId: 'korrath' }, { type: 'gear', heroId: 'korrath', slot: 'harpoon', level: 75, stars: 1 }, { type: 'crystals', amount: 300 }, { type: 'acceleratorMinutes', amount: 120 }] },
+    grants: [{ type: 'heroUnlock', heroId: 'korrath' }, { type: 'builderDrone', days: 'permanent' }, { type: 'gear', heroId: 'korrath', slot: 'harpoon', level: 75, stars: 1 }, { type: 'crystals', amount: 300 }, { type: 'acceleratorMinutes', amount: 240 }] },
   { sku: 'builder_drone', name: 'Second Builder Drone · Permanent', category: 'builder', badge: 'ESSENTIAL',
     description: 'A brass construction drone joins your crew forever — two upgrades at once.',
     price: { kind: 'real', usd: 4.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'builderDrone', days: 'permanent' }, { type: 'crystals', amount: 300 }] },
   { sku: 'builder_drone_intro', name: 'Builder Drone · Intro Price', category: 'builder', badge: '40% OFF',
     description: 'Permanent second builder at a one-time introductory price.',
     price: { kind: 'real', usd: 2.99 }, limit: { count: 1, window: 'lifetime' }, grants: [{ type: 'builderDrone', days: 'permanent' }] },
+  // ---- Abyssal Supply Chain: five steps a week, each one opening the next; free chests between the paid ones ----
+  { sku: 'chain_1', name: 'Supply Chain · Step 1', category: 'chain', badge: '1', description: 'Opens the chain.',
+    price: { kind: 'real', usd: 0.99 }, limit: { count: 1, window: 'weekly' }, requires: { tutorialDone: true },
+    grants: [{ type: 'crystals', amount: 120 }, { type: 'acceleratorMinutes', amount: 60 }, { type: 'chips', amount: 2 }, { type: 'resources', bag: { obsidian: 20000, ventgas: 15000 } }] },
+  { sku: 'chain_2', name: 'Supply Chain · Free Chest', category: 'chain', badge: 'FREE', description: 'A free chest between the paid steps.',
+    price: { kind: 'free' }, limit: { count: 1, window: 'weekly' }, requires: { tutorialDone: true, after: 'chain_1' },
+    grants: [{ type: 'acceleratorMinutes', amount: 30 }, { type: 'batteryCells', amount: 2 }, { type: 'chips', amount: 1 }] },
+  { sku: 'chain_3', name: 'Supply Chain · Step 3', category: 'chain', badge: '3', description: 'The big middle step.',
+    price: { kind: 'real', usd: 4.99 }, limit: { count: 1, window: 'weekly' }, requires: { tutorialDone: true, after: 'chain_2' },
+    grants: [{ type: 'crystals', amount: 600 }, { type: 'blankTags', rarity: 'epic', amount: 2 }, { type: 'material', id: 'rigPlating', amount: 6 }, { type: 'chips', amount: 5 }, { type: 'acceleratorMinutes', amount: 180 }] },
+  { sku: 'chain_4', name: 'Supply Chain · Free Chest', category: 'chain', badge: 'FREE', description: 'A free chest between the paid steps.',
+    price: { kind: 'free' }, limit: { count: 1, window: 'weekly' }, requires: { tutorialDone: true, after: 'chain_3' },
+    grants: [{ type: 'combatManuals', amount: 10 }, { type: 'crystals', amount: 60 }, { type: 'chips', amount: 2 }] },
+  { sku: 'chain_5', name: 'Supply Chain · Step 5', category: 'chain', badge: '5', description: 'The top of the chain.',
+    price: { kind: 'real', usd: 9.99 }, limit: { count: 1, window: 'weekly' }, requires: { tutorialDone: true, after: 'chain_4' },
+    grants: [{ type: 'crystals', amount: 1300 }, { type: 'blankTags', rarity: 'mythic', amount: 1 }, { type: 'material', id: 'rigPlating', amount: 12 }, { type: 'chips', amount: 10 }, { type: 'acceleratorMinutes', amount: 480 }] },
   // ---- Free Daily Gift: at the top of Daily Deals, for every commander, once a UTC day ----
   { sku: 'daily_free_gift', name: 'Free Daily Gift', category: 'featured', badge: 'FREE', description: 'A free gift every day: an Oxygen Canister, a Hydro-Accelerator and a few Crystals.',
     price: { kind: 'free' }, limit: { count: 1, window: 'daily' }, grants: [{ type: 'batteryCells', amount: 1 }, { type: 'acceleratorMinutes', amount: 15 }, { type: 'crystals', amount: 10 }] },
@@ -112,12 +132,15 @@ export const CATALOG: Sku[] = [
     grants: [{ type: 'combatManuals', amount: 80 }, { type: 'expManuals', amount: 60 }, { type: 'blueprints', amount: 30 }, { type: 'crystals', amount: 300 }] },
 
   // ---- Recurring ----
-  { sku: 'card_basic', name: 'Supply Card', category: 'monthly', badge: '30 DAYS',
+  { sku: 'card_basic', name: 'Monthly Crystal Card', category: 'monthly', badge: '30 DAYS',
     description: '300 Crystals now, then daily: 100 Crystals + 30 Oxygen (O₂) + 15m Hydro-Accelerator for 30 days.',
     price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'crystals', amount: 300 }, { type: 'monthlyCard', tier: 'basic', days: 30 }] },
-  { sku: 'card_elite', name: 'Elite Supply Card', category: 'monthly', badge: 'BEST VALUE',
+  { sku: 'card_elite', name: 'Elite Crystal Card', category: 'monthly', badge: 'BEST VALUE',
     description: '980 Crystals now, then daily: 300 Crystals + 60 Oxygen (O₂) + 1h Hydro-Accelerators + 400 Abyssal Alloy for 30 days.',
     price: { kind: 'real', usd: 9.99 }, grants: [{ type: 'crystals', amount: 980 }, { type: 'monthlyCard', tier: 'elite', days: 30 }] },
+  { sku: 'auto_pass', name: 'Auto-Dredge Pass', category: 'monthly', badge: '30 DAYS',
+    description: 'For 30 days, idle fleets keep working while you are away: dredging Strata Pockets or hunting Sea Monsters (pick on the card). The haul waits on the Dome when you return. Plus 300 Crystals now.',
+    price: { kind: 'real', usd: 4.99 }, grants: [{ type: 'autoPass', days: 30 }, { type: 'crystals', amount: 300 }] },
   { sku: 'relic_pass', name: 'Abyssal Pass Premium', category: 'pass', badge: 'EXCLUSIVE SKINS',
     description: '30-day premium track: Deep-Pulse Relay Beacons, Apex BioTags, and the exclusive Magma Core Eclipse + Sovereign Pearl Crown dome skins.',
     price: { kind: 'real', usd: 19.99 }, limit: { count: 1, window: 'season' }, grants: [{ type: 'seasonPass' }] },

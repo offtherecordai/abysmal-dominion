@@ -21,6 +21,7 @@ import type { GameState } from '../core/state';
 import * as X from '../core/sublevel';
 import { rIcons } from './compact';
 import { esc, resIcon, uiSprite } from './html';
+import { dealChips, foldChip, railFolded } from './loopsui';
 
 /** The pod is worth a tap after an hour of filling (and when full). */
 const SALVAGE_READY_MIN = 60;
@@ -40,7 +41,10 @@ const bang = (on: boolean) => (on ? '<i class="al-bang" aria-label="Ready">!</i>
 
 /** The Dome's rail: the Salvage Chest fills toward 12 hours; the 7-Day and Sonar Intel buttons carry red badges. */
 export function engageChips(s: GameState): string[] {
-  const out: string[] = [];
+  // The deals lead (First Purchase, Abyssal Roulette, a waiting haul), then the sign-in, the Pass and Covenant Help;
+  // the fold chip tucks the rest away so the dome stays clean.
+  const deals = dealChips(s), lead: string[] = [], rest: string[] = [];
+  const out = rest;
   const e = X.exp(s);
   if (e.stage > 0) {
     const sv = X.salvage(s), pct = Math.min(100, (sv.minutes / (SALVAGE_CAP_HOURS * 60)) * 100), ready = sv.minutes >= SALVAGE_READY_MIN;
@@ -49,18 +53,18 @@ export function engageChips(s: GameState): string[] {
   } else {
     out.push(`<button class="al-chip salv-chip" data-act="tab" data-v="sublevel" title="AFK Salvage Chest: clear Depths stage 1-1 to start it filling" aria-label="AFK Salvage Chest: clear the first Depths stage"><span class="al-ico"><img class="chip-ico" src="${uiSprite('crate_closed')}" alt="" draggable="false"></span><b>1-1</b></button>`);
   }
-  out.push(`<button class="al-chip si-chip" data-act="signin" title="7-Day sign-in: free rewards every day" aria-label="7-Day sign-in"><span class="al-ico">${CAL_SVG}</span><b>7-Day</b>${bang(signinReady(s))}</button>`);
+  lead.push(`<button class="al-chip si-chip" data-act="signin" title="7-Day sign-in: free rewards every day" aria-label="7-Day sign-in"><span class="al-ico">${CAL_SVG}</span><b>7-Day</b>${bang(signinReady(s))}</button>`);
   // The Abyssal Pass: a red ! the moment a tier is ready to claim.
-  out.push(`<button class="al-chip pass-chip" data-act="passopen" title="${PASS_NAME}: tier ${passLevel(s.seasonPass.xp)}/30" aria-label="${PASS_NAME}"><span class="al-ico">${PASS_SVG}</span><b>Pass</b>${bang(passReady(s) > 0)}</button>`);
+  lead.push(`<button class="al-chip pass-chip" data-act="passopen" title="${PASS_NAME}: tier ${passLevel(s.seasonPass.xp)}/30" aria-label="${PASS_NAME}"><span class="al-ico">${PASS_SVG}</span><b>Pass</b>${bang(passReady(s) > 0)}</button>`);
   // Covenant Help: mates upgrading, researching or healing. One tap helps them all (+Honor, the Covenant token).
   const help = covHelpCount(s);
-  if (help) out.push(`<button class="al-chip help-chip" data-act="assistall" title="Covenant Help: ${help} member${help === 1 ? '' : 's'} asking · one tap helps all (+Honor)" aria-label="Help all ${help} Covenant members"><span class="al-ico">${HELP_SVG}</span><b>Help</b><i class="al-count">${help}</i></button>`);
+  if (help) lead.push(`<button class="al-chip help-chip" data-act="assistall" title="Covenant Help: ${help} member${help === 1 ? '' : 's'} asking · one tap helps all (+Honor)" aria-label="Help all ${help} Covenant members"><span class="al-ico">${HELP_SVG}</span><b>Help</b><i class="al-count">${help}</i></button>`);
   // The Pressure Rig, while a slot can be upgraded.
   const rg = Rg.upgradableSlots(s);
   if (rg) out.push(`<button class="al-chip rig-chip" data-act="xmode" data-v="rig" title="Pressure Rig: ${rg} slot${rg === 1 ? '' : 's'} can be upgraded" aria-label="Pressure Rig: ${rg} upgrades ready"><span class="al-ico">${RIG_SVG}</span><b>Rig</b><i class="al-bang">!</i></button>`);
   const n = I.intelAvailable(s);
   out.push(`<button class="al-chip intel-chip" data-act="radar" title="Sonar Intel: ${n} mission${n === 1 ? '' : 's'} near your dome" aria-label="Sonar Intel: ${n} missions"><span class="al-ico">${RADAR_SVG}</span><b>Intel</b>${n ? `<i class="al-count">${n}</i>` : ''}</button>`);
-  return out;
+  return [...deals, ...lead, ...(railFolded() ? [] : rest), foldChip()];
 }
 
 /** 7-Day sign-in: the week's daily rewards, today's "Earn It" bonus, and one CLAIM ALL. */

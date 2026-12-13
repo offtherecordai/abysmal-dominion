@@ -21,7 +21,7 @@ function qty(g: Grant): string {
     case 'troops': return fmtNum(Object.values(g.squad).reduce((a, n) => a + (n ?? 0), 0));
     case 'builderDrone': return g.days === 'permanent' ? '∞' : `${g.days}d`;
     case 'marchQueue': return `+${g.amount}`;
-    case 'monthlyCard': return `${g.days}d`;
+    case 'monthlyCard': case 'autoPass': return `${g.days}d`;
     case 'shield': return `${g.hours}h`;
     case 'gear': case 'gearChest': return `+${g.level}`;
     case 'heroUnlock': case 'seasonPass': case 'depthPass': case 'skin': case 'frame': return '';

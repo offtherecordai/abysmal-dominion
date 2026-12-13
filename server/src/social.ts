@@ -11,7 +11,9 @@ import { uid, type GameState } from '../../src/core/state';
 import { isRecruited } from '../../src/core/heroes';
 import { BOARDS, GameError, boardName, devHelperAllowed, handlePurchase, loadState, transact, type SyncResponse } from './game';
 import { readRegistry, registryWrite } from './sectors';
-import { LIVE, notifyCovenant, notifyUser } from './live';
+import { LIVE, covenantCheer, notifyCovenant, notifyUser } from './live';
+import { PACK_GIFT_MIN_USD, receivePackGift } from '../../src/core/loops';
+import { SKIN_BY_ID } from '../../src/data/dome';
 import { COVENANT_CRATE, SURGE_PACKS, receiveCrate } from '../../src/core/storm';
 import { SKU_BY_ID } from '../../src/monetization/catalog';
 import { magmaCoreLevel } from '../../src/core/economy';
@@ -363,7 +365,7 @@ export function handleDeleteAccount(ctx: nkruntime.Context, nk: nkruntime.Nakama
 // ---------------------------------------------------------------- Chat
 
 /** `peer`: in Private chat, the other commander of the thread (their id and name). */
-export interface ChatMessage { id: string; senderId: string; name: string; text: string; at: number; you: boolean; tag: string; peer?: { id: string; name: string }; avatar?: string }
+export interface ChatMessage { id: string; senderId: string; name: string; text: string; at: number; you: boolean; tag: string; peer?: { id: string; name: string }; avatar?: string; /** A celebratory system line (pack claimed, animated skin, top rank). */ cheer?: boolean }
 
 // Private chat: each commander keeps their last 40 private messages (sent and received) in a server-only object.
 const DM_KEEP = 40;
@@ -402,11 +404,11 @@ export function handleChatList(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
   const id = channelFor(nk, me, req.channel);
   const list = nk.channelMessagesList(id, 50, false).messages ?? [];
   const messages = list.filter((m) => m.senderId && !blocked.has(m.senderId)).map((m) => {
-    let c: { text?: string; name?: string; tag?: string; ava?: string } = {};
+    let c: { text?: string; name?: string; tag?: string; ava?: string; cheer?: boolean } = {};
     try { c = JSON.parse(m.content ?? '{}'); } catch { /* ignore */ }
     const at = Number(m.createTime ?? 0);
     // Chat lines carry the sender's portrait key only (an approved photo shows on rosters and profiles).
-    return { id: m.messageId ?? '', senderId: m.senderId!, name: String(c.name ?? m.username ?? 'Commander'), tag: String(c.tag ?? ''), text: String(c.text ?? ''), at: at < 1e12 ? at * 1000 : at, you: m.senderId === me, ...(isPortraitKey(c.ava) ? { avatar: c.ava } : {}) };
+    return { id: m.messageId ?? '', senderId: m.senderId!, name: String(c.name ?? m.username ?? 'Commander'), tag: String(c.tag ?? ''), text: String(c.text ?? ''), at: at < 1e12 ? at * 1000 : at, you: m.senderId === me, ...(isPortraitKey(c.ava) ? { avatar: c.ava } : {}), ...(c.cheer === true ? { cheer: true } : {}) };
   });
   return { messages: messages.reverse() };
 }
@@ -494,6 +496,29 @@ export function handleDev(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
 
 // ---------------------------------------------------------------- Covenant Supply Beacon
 /**
+ * After a delivered purchase: a $4.99+ pack drops a Covenant Gift Chest for every other member (the buyer's own chest
+ * is dropped by the purchase itself, src/monetization/store.ts), with one celebratory line in the Covenant chat;
+ * a pack that holds an animated dome skin is announced too.
+ */
+function packGiftsAndCheers(ctx: nkruntime.Context, nk: nkruntime.Nakama, state: GameState, ref: string, now: () => number, logger?: nkruntime.Logger) {
+  const me = ctx.userId, g = myGroup(nk, me);
+  if (!g) return;
+  const last = [...state.purchases].sort((a, b) => b.at - a.at)[0];
+  const usd = last?.usd ?? 0, sku = SKU_BY_ID[ref], pack = sku?.name ?? state.offers.find((o) => o.id === ref)?.title ?? 'Abyssal Pack';
+  const from = boardName(state, me), tag = state.pact?.tag ?? '';
+  if (usd >= PACK_GIFT_MIN_USD) {
+    let n = 0;
+    for (const u of nk.groupUsersList(g.group.id, 100).groupUsers ?? []) {
+      if (u.state > 2 || u.user.userId === me) continue;
+      try { transact(nk, { ...ctx, userId: u.user.userId, username: u.user.username }, now, (s) => receivePackGift(s, from, pack, usd), logger); n++; }
+      catch (e) { logger?.warn('pack gift skipped user=%s: %s', u.user.userId, String(e)); }
+    }
+    covenantCheer(nk, me, ctx.username, g.group.id, from, tag, `🎁 Commander ${from} claimed ${/^[aeiou]/i.test(pack) ? 'an' : 'a'} ${pack}! ${n ? `${n} Covenant Gift Chest${n === 1 ? '' : 's'} dropped: open them in Covenant → Gifts.` : ''}`.trim(), logger);
+    if (n) notifyCovenant(nk, g.group.id, me, LIVE.COV_EVENT, 'packgift', { text: `${from} sent the Covenant a Gift Chest` }, undefined, logger);
+  }
+  for (const gr of sku?.grants ?? []) if (gr.type === 'skin' && SKIN_BY_ID[gr.skinId]?.art) covenantCheer(nk, me, ctx.username, g.group.id, from, tag, `✨ Commander ${from} unlocked the animated ${SKIN_BY_ID[gr.skinId].name} Dome!`, logger);
+}
+/**
  * A purchase, plus the Covenant Supply Beacon: when a member claims a Surge Supply pack, every other member of
  * their Covenant gets a free Covenant Supply Crate and the Covenant channel carries a line about it. A member
  * whose save cannot be written right now is skipped; the buyer's purchase never depends on the crates.
@@ -502,6 +527,7 @@ export function handlePurchaseWithBeacon(ctx: nkruntime.Context, nk: nkruntime.N
   const out = handlePurchase(ctx, nk, payload, now, logger);
   // handlePurchase already checked the size and shape: a store receipt is far larger than this file's 8 KB limit.
   const ref = String((JSON.parse(payload) as { ref?: unknown }).ref ?? '').replace(/^sku:/, '');
+  if (out.purchase?.ok && ctx.userId) packGiftsAndCheers(ctx, nk, out.state, ref, now, logger);
   if (!out.purchase?.ok || !SURGE_PACKS.includes(ref) || !ctx.userId) return out;
   const me = ctx.userId, g = myGroup(nk, me);
   if (!g) return out;

@@ -27,8 +27,12 @@ The game tracks its own purchase limits (one per lifetime, per week and so on), 
 | `ad_march_pack_1` | 4.99 | March Pack I (+1 March Queue) | 1 lifetime |
 | `ad_march_pack_2` | 9.99 | March Pack II (+1 March Queue) | 1 lifetime |
 | `ad_march_pack_3` | 19.99 | March Pack III (+1 March Queue) | 1 lifetime |
-| `ad_supply_card` | 4.99 | Supply Card | — |
-| `ad_elite_supply_card` | 9.99 | Elite Supply Card | — |
+| `ad_supply_card` | 4.99 | Monthly Crystal Card | — |
+| `ad_elite_supply_card` | 9.99 | Elite Crystal Card | — |
+| `ad_auto_pass` | 4.99 | Auto-Dredge Pass (30 days) | — |
+| `ad_chain_1` | 0.99 | Supply Chain · Step 1 | 1 weekly |
+| `ad_chain_3` | 4.99 | Supply Chain · Step 3 | 1 weekly |
+| `ad_chain_5` | 9.99 | Supply Chain · Step 5 | 1 weekly |
 | `ad_abyssal_pass` | 19.99 | Season Relic Pass | 1 per season |
 | `ad_gold_keys_5` | 9.99 | Gold Relic Key ×5 | — (random rewards) |
 | `ad_gold_keys_30` | 49.99 | Gold Relic Key ×30 | — (random rewards) |
@@ -52,12 +56,14 @@ The game tracks its own purchase limits (one per lifetime, per week and so on), 
 
 ## Personalised offers (5)
 
-The game builds special offers on the fly at five fixed prices. Each price needs one product:
+The game builds special offers on the fly at seven fixed prices (the five ladder prices, plus $2.99 for the Squad Boost Pack and $9.99 for the bigger Dominion Milestone Pack). Each price needs one product:
 
 | Product ID | Price (USD) |
 |---|---|
 | `ad_offer_0_99` | 0.99 |
+| `ad_offer_2_99` | 2.99 |
 | `ad_offer_4_99` | 4.99 |
+| `ad_offer_9_99` | 9.99 |
 | `ad_offer_19_99` | 19.99 |
 | `ad_offer_49_99` | 49.99 |
 | `ad_offer_99_99` | 99.99 |

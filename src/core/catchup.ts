@@ -15,6 +15,8 @@ import { exp } from './expstate';
 import { ops } from './ops/state';
 import { DAY, HOUR, log, type GameState } from './state';
 import { useVeil, veiled } from './veil';
+import { loops } from './loopstate';
+import { noteAway } from './loops';
 import { depthText } from '../data/sublevel';
 
 // ---------------- Milestones ----------------
@@ -87,6 +89,8 @@ export function crateFor(s: GameState, awayMs: number, raids: number, freighterR
 /** Every command calls this first: a return after 24 hours away packs a crate. Then the stamp moves to now. */
 export function noteActivity(s: GameState) {
   const last = s.lastActiveAt;
+  // Auto-Dredge Pass: idle fleets kept working while the commander was away (half an hour or more).
+  if (last && loops(s).auto.until > last) noteAway(s, last);
   if (last && s.now - last >= AWAY_MS && !s.resupply) {
     const raids = s.pvp.history.filter((h) => h.dir === 'in' && !h.won && !h.veil && h.at > last).length;
     const freighterRaids = (ops(s).freighter?.log ?? []).filter((e) => e.kind === 'raided' && e.at > last).length;

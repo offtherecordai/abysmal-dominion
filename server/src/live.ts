@@ -27,6 +27,14 @@ export function notifyCovenant(nk: nkruntime.Nakama, groupId: string, except: st
   if (push) for (const id of ids) sendPush(nk, id, push.cat, push.title, push.body, logger);
   return ids.length;
 }
+/**
+ * A celebratory system line in a Covenant's chat, drawn as a cheer (a member unlocked an animated dome skin, reached the top of a
+ * leaderboard, or claimed a big pack). Sent as the member, marked so the client draws it as a cheer.
+ */
+export function covenantCheer(nk: nkruntime.Nakama, userId: string, username: string, groupId: string, from: string, tag: string, text: string, logger?: nkruntime.Logger) {
+  try { nk.channelMessageSend(nk.channelIdBuild(userId, groupId, 3), { text, name: from, tag, cheer: true }, userId, username, true); }
+  catch (e) { logger?.warn('covenant cheer failed: %v', String(e)); }
+}
 /** The Covenant (Nakama group) a commander belongs to, if any. */
 export function groupOf(nk: nkruntime.Nakama, userId: string): string | null {
   try { return (nk.userGroupsList(userId, 10).userGroups ?? []).find((g) => g.state <= 2)?.group.id ?? null; } catch { return null; }

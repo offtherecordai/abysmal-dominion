@@ -203,16 +203,30 @@ export function thermal(state: GameState): ThermalStatus {
 export const integrityMult = (integrity: number) => (integrity >= 70 ? 1 : 0.35 + 0.65 * (integrity / 70));
 
 // ---------------- Production ----------------
-export function productionPerHour(state: GameState): FullResourceBag {
-  const out = emptyBag();
+/** The multipliers every producer shares (research, Prestige, the Reign, systems, badges, Mess Hall, dome integrity). */
+function producerMults(state: GameState) {
   const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state) + badgePct(state, 'yield') + buildingBonus(state, 'messhall')) / 100) * integrityMult(Math.min(100, state.thermal.integrity + buildingBonus(state, 'sickbay')));
   const templeBonus = 1 + level(state, 'temple') * 0.03;
   const resMult = Object.fromEntries(RESOURCE_IDS.map((r) => [r, 1 + researchBonus(state, 'resProduction', r) / 100])) as Record<ResourceId, number>;
+  return { mult, templeBonus, resMult };
+}
+function plotOutput(p: { building: BuildingId | null; level: number }, m: ReturnType<typeof producerMults>): { resource: ResourceId; perHour: number } | null {
+  if (!p.building || !p.level) return null;
+  const pr = BUILDINGS[p.building].produces;
+  if (!pr) return null;
+  return { resource: pr.resource, perHour: pr.perHour * p.level * (1 + 0.1 * (p.level - 1)) * m.mult * m.resMult[pr.resource] * (pr.resource === 'orichalcum' ? m.templeBonus : 1) };
+}
+/** What one building on a plot produces per hour (null for a plot that produces nothing). */
+export function plotYield(state: GameState, plotId: string): { resource: ResourceId; perHour: number } | null {
+  const p = state.plots[plotId];
+  return p ? plotOutput(p, producerMults(state)) : null;
+}
+export function productionPerHour(state: GameState): FullResourceBag {
+  const out = emptyBag();
+  const m = producerMults(state);
   for (const p of Object.values(state.plots)) {
-    if (!p.building || !p.level) continue;
-    const pr = BUILDINGS[p.building].produces;
-    if (!pr) continue;
-    out[pr.resource] += pr.perHour * p.level * (1 + 0.1 * (p.level - 1)) * mult * resMult[pr.resource] * (pr.resource === 'orichalcum' ? templeBonus : 1);
+    const o = plotOutput(p, m);
+    if (o) out[o.resource] += o.perHour;
   }
   const gatherMult = 1 + researchBonus(state, 'tileYield') / 100;
   for (const t of state.world.cells) if (t.owner === 'player') for (const r of RESOURCE_IDS) out[r] += (t.income[r] ?? 0) * gatherMult;

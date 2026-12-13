@@ -1,4 +1,5 @@
 import { SURGE_PACKS } from '../core/storm';
+import { PACK_GIFT_MIN_USD, receivePackGift } from '../core/loops';
 import { applyGrants } from '../core/grants';
 import { prestigeChestGrants } from '../core/progress';
 import { DAY, PERMANENT, dayIndex, log, type ActiveOffer, type GameState } from '../core/state';
@@ -36,6 +37,13 @@ function bump(s: GameState, sku: Sku) {
   s.purchaseCounters[sku.sku] = fresh || !prev ? { count: 1, windowStart: ws } : { count: prev.count + 1, windowStart: prev.windowStart };
 }
 
+/** Supply Chain: has this step been bought (or claimed) in its current window? Each step opens the next. */
+export function chainStepDone(s: GameState, skuId: string): boolean {
+  const prev = SKU_BY_ID[skuId];
+  return !!prev && purchasesRemaining(s, prev) === 0;
+}
+/** The Supply Chain's five steps, in order. */
+export const chainSkus = () => CATALOG.filter((x) => x.category === 'chain');
 /** A March Pack is not sold once every march queue (8) is open: it would buy nothing. */
 const marchPackUseless = (s: GameState, sku: Sku) => sku.grants.some((g) => g.type === 'marchQueue') && marchSlots(s) >= MARCH_MAX;
 export function skuVisible(s: GameState, sku: Sku): boolean {
@@ -57,6 +65,7 @@ export const skuGrants = (s: GameState, sku: Sku): Grant[] => (sku.sku === FREE_
 export function purchaseBlock(s: GameState, sku: Sku): FailReason | null {
   if (sku.random && sku.price.kind === 'real' && !paidRandomAllowed(s.compliance)) return 'region_restricted';
   if ((sku.requires?.prestige && prestigeLevel(s.prestigePoints) < sku.requires.prestige) || (sku.requires?.tutorialDone && !s.tutorial.done)) return 'locked';
+  if (sku.requires?.after && !chainStepDone(s, sku.requires.after)) return 'locked';
   if (purchasesRemaining(s, sku) <= 0) return 'limit_reached';
   if (marchPackUseless(s, sku)) return 'limit_reached';
   return null;
@@ -135,6 +144,8 @@ export function deliverPaid(s: GameState, plan: PaidPlan, receiptId: string, pro
   s.purchases.push({ sku: plan.id, at: s.now, receiptId, provider, usd: plan.usd });
   plan.commit();
   log(s, `Store: ${plan.name} delivered.`);
+  // Covenant Pack Gift Chest: a $4.99+ pack drops a chest for the buyer here; the game server drops one for every other member.
+  if (plan.usd >= PACK_GIFT_MIN_USD && s.covenant?.id) receivePackGift(s, s.commander || 'You', plan.name, plan.usd);
   // Covenant Supply Beacon: the simulated Covenant gets its crates here; real members are served by the game server.
   if (SURGE_PACKS.includes(plan.id) && s.covenant?.id) log(s, `Covenant Supply Beacon lit: every member of [${s.covenant.tag}] ${s.covenant.name} received a free Covenant Supply Crate from your ${plan.name}.`);
   return { ok: true, name: plan.name };

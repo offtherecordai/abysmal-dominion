@@ -1,3 +1,4 @@
+import { maybeTrigger } from '../monetization/offers';
 import {
   GEAR_DEFS, GEAR_MAX_LEVEL, GEAR_MAX_STARS, MANUAL_XP, MASTERY_PCT_PER_STAR, HEROES, HERO_BY_ID, MAX_SKILL_LEVEL, MAX_STEP, PITY, PITY_GOLD, PITY_SILVER,
   RANK_NAMES, RARITY_NAME, SCAN_TABLE, SKILL_MANUAL_COST, STEP_SORTIE_PCT, STEP_STAT_PCT, TIERS_PER_RANK, TIER_TAG_COST, UNLOCK_TAGS, heroXpNeed, rankOf,
@@ -24,6 +25,7 @@ export function recruitHero(s: GameState, id: string): { ok: true } | { ok: fals
   if (h.signatures < need) return { ok: false, reason: `Needs ${need} ${heroTagName(id)}s` };
   h.signatures -= need; h.stars = 1; h.step = 0;
   log(s, `${def.rarity === 'mythic' ? '✦ APEX ✦ ' : ''}${def.name} joins your command!`);
+  if (def.rarity === 'mythic') maybeTrigger(s, 'hero_apex', { heroId: id });
   return { ok: true };
 }
 /** "Krag BioTag": the hero's surname (the last word of the name). */
@@ -113,6 +115,7 @@ export function relayScan(s: GameState, key: KeyType): ScanResult | null {
       const h = pickHero(s, e.rarity!), st = heroOf(s, h.id);
       if (isRecruited(st)) { const n = UNLOCK_TAGS[h.rarity]; st.signatures += n; return { kind: 'hero', rarity: h.rarity, heroId: h.id, amount: n, pity, converted: true }; }
       st.stars = 1; st.step = 0;
+      if (h.rarity === 'mythic') maybeTrigger(s, 'hero_apex', { heroId: h.id });
       log(s, `Sonar Relay contact: ${h.name}, ${h.title}, joins your command!`);
       return { kind: 'hero', rarity: h.rarity, heroId: h.id, amount: 1, pity };
     }

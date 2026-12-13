@@ -7,7 +7,7 @@ import { domeTierFor } from '../data/dome';
 import { RESEARCH_BY_ID } from '../data/research';
 import { TROOPS, TROOP_CLASSES, emptySquad, fullSquad, squadCargo, squadSize, type Squad, type TroopClass } from '../data/troops';
 import { HERO_BY_ID } from '../data/heroes';
-import { maybeTrigger } from '../monetization/offers';
+import { maybeTrigger, MILESTONE_LEVELS } from '../monetization/offers';
 import { armyMods, processHelps, prestigeLogin } from './actions';
 import { fileReport, type ReportKind } from './reports';
 import { challengersDuring, clearSlot, cutDredge, occupantAt, refreshGather, settleGather, NODE_NAME, nodeById, type PocketOccupant, type ResourceNode } from './gather';
@@ -135,6 +135,8 @@ function completeBuild(state: GameState, qid: string) {
       state.seenTier = tier.tier;
       maybeTrigger(state, 'magmacore_tier', { tier: tier.tier });
     }
+    // Friction → relief: a 2-hour Dominion Milestone Pack at Magma Core Lv 5, 10, 15 and 20.
+    if ((MILESTONE_LEVELS as readonly number[]).includes(q.amount)) maybeTrigger(state, 'core_milestone', { level: q.amount });
   }
 }
 

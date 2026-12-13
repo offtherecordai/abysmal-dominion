@@ -20,6 +20,7 @@ import { costHtml, esc, sprite } from './html';
 import { cmdBadge } from './engage';
 import { queueBox, tutClass } from './common';
 import type { UiState } from './types';
+import { bubblesFor } from './loopsui';
 
 /** Buildings that open their own screen from the building sheet. */
 const BUILDING_SCREEN: Partial<Record<string, { act: string; v: string; label: string }>> = {
@@ -242,7 +243,10 @@ export function dominionOpts(s: GameState, ui: UiState): View3DOpts {
   const queueTargets = new Set(s.queues.build.map((q) => q.target));
   const upgradable = new Set(A.unlockedPlots(s).filter((p) => s.plots[p.id].building && A.buildCheck(s, p.id).ok).map((p) => p.id));
   const tut = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.target : undefined;
-  return { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable, alerts: idlePlots(s) };
+  const idle = idlePlots(s), bubbles = bubblesFor(s, idle);
+  // A plot with a bubble over it does not need the plate's red ! as well.
+  const alerts = new Set([...idle].filter((p) => !bubbles.some((b) => b.plot === p)));
+  return { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable, alerts, bubbles };
 }
 
 /** Buildings with a job waiting: the Naval Academy with no research, the Drydock with no training, the Medbay with damaged subs and no repair. */

@@ -24,6 +24,7 @@ import type { BadgeId, CovOrder, TeamKey } from './covorder';
 import type { SonarState } from './sonar';
 import type { DrydockState } from './drydock';
 import type { ResupplyCrate } from './catchup';
+import type { LoopsState } from './loopstate';
 import type { CombatReport } from './reports';
 import type { VeilKind, VeilTier } from './veil';
 import type { WardenState } from './warden';
@@ -98,7 +99,7 @@ export interface ActiveOffer {
 /** Crystals a Supply Card pays at purchase and on each daily claim: the store shows the running total. */
 export const CARD_UPFRONT = { basic: 300, elite: 980 } as const;
 export const CARD_DAILY = { basic: 100, elite: 300 } as const;
-export type OfferTrigger = 'resource_shortfall' | 'long_timer' | 'battle_lost' | 'magmacore_tier' | 'tutorial_done' | 'builder_busy' | 'stamina_empty' | 'chapter_done' | 'leviathan_down';
+export type OfferTrigger = 'resource_shortfall' | 'long_timer' | 'battle_lost' | 'magmacore_tier' | 'tutorial_done' | 'builder_busy' | 'stamina_empty' | 'chapter_done' | 'leviathan_down' | 'depths_lost' | 'hero_apex' | 'core_milestone';
 
 export interface PvpState {
   /**
@@ -282,6 +283,8 @@ export interface GameState {
   /** When the commander last did anything (every command stamps it); a return after 24 h packs a Re-Supply Crate. */
   lastActiveAt?: number;
   resupply?: ResupplyCrate | null;
+  /** The Dome's engagement loops: Harvest Caches, Abyssal Roulette, the Auto-Dredge Pass, Covenant Pack Gifts (core/loopstate.ts). */
+  loops?: LoopsState;
   /** Readable combat reports, newest first. */
   reports: CombatReport[];
   pvp: PvpState;

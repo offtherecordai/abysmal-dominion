@@ -1,4 +1,5 @@
 import { ops } from './ops/state';
+import { loops } from './loopstate';
 import { grantVeil, tierForHours } from './veil';
 import { HERO_BY_ID, UNLOCK_TAGS } from '../data/heroes';
 import { TROOP_CLASSES } from '../data/troops';
@@ -81,6 +82,8 @@ export function applyGrant(state: GameState, g: Grant) {
     case 'frame': { const b = (state.badges ??= { owned: ['steel', 'cobalt'], equipped: 'steel' }); if (!b.owned.includes(g.id)) b.owned.push(g.id); break; }
     case 'material': { const n = Math.max(0, Math.floor(g.amount)); state.materials ??= {}; state.materials[g.id] = (state.materials[g.id] ?? 0) + n; break; }
     case 'skin': if (!state.skins.owned.includes(g.skinId)) state.skins.owned.push(g.skinId); break;
+    case 'autoPass': { const a = loops(state).auto; a.until = Math.max(a.until, state.now) + Math.max(0, g.days) * 86_400_000; break; }
+    case 'chips': loops(state).roulette.chips += Math.max(0, Math.floor(g.amount)); break;
   }
 }
 

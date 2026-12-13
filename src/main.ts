@@ -94,7 +94,7 @@ import { prestigeLevel } from './monetization/prestige';
 import type { Tap } from './core/expsim';
 import { StoreService, purchasesRemaining } from './monetization/store';
 import type { Board } from './core/social';
-import { installSpriteFallback, resolveSprite, tintWarmEmoji, uiSprite } from './ui/html';
+import { installSpriteFallback, resIcon, resolveSprite, tintWarmEmoji, uiSprite } from './ui/html';
 
 // Currency icons painted by the art team, shared with the stylesheet as custom properties (so the Vite base path applies).
 installSpriteFallback();
@@ -139,6 +139,10 @@ import { stockShelf } from './core/dailystock';
 import { packItem, type PackTab } from './core/backpack';
 import { QM_ITEMS } from './data/territory';
 import { startSkinFx } from './ui/skinfx';
+import * as Lp from './core/loops';
+import { loops } from './core/loopstate';
+import { burstDone, noteCompletions, playSpin, takeDone, toggleRailFold } from './ui/loopsui';
+import { barTarget, flyBurst, plus } from './ui/flyfx';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
@@ -510,7 +514,7 @@ function badgeCounts() {
   const inCov = inCovenant(state);
   const covenantHelp = inCov && assistsLeft(state) > 0 ? Math.min(assistsLeft(state), allyRequests(state, A.totalPower(state)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length) : 0;
   const crucibleOpen = (P.currentChapter(state)?.n ?? 99) >= OPENS.crucible;
-  const covenantClaims = giftsReady(state) + (crucibleOpen && Ar.payoutReady(state) ? 1 : 0);
+  const covenantClaims = giftsReady(state) + Lp.packGifts(state).length + (crucibleOpen && Ar.payoutReady(state) ? 1 : 0);
   const k = liveEventKey();
   const b = P.badges(state, {
     heroActions, shopClaims, covenantHelp, covenantClaims,
@@ -595,6 +599,8 @@ function popQueuedOffer() {
     if (state.popups.queue[0] === id) state.popups.queue.shift();
     if (shownOffers.has(id)) continue;
     const o = state.offers.find((x) => x.id === id && !x.purchased && x.expiresAt > state.now);
+    // At most one sales pop-up a session: any later offer waits on the rail's countdown chip instead.
+    if (o && shownOffers.size >= 1) { shownOffers.add(id); continue; }
     if (o) { shownOffers.add(id); ui.modal = { kind: 'offer', id }; offerPoppedAt = performance.now(); shop.trackShown(o); return; }
   }
 }
@@ -626,6 +632,7 @@ function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
 }
 
 function render() {
+  noteCompletions(state); // finished training / research / upgrades leave a bubble over their building (ui/loopsui.ts)
   noteQueues(state); // remember which slot each timer on screen sits in (see liveQueue)
   shop.freeForOwner = freePacksOn(state);
   trackTab();
@@ -2024,7 +2031,32 @@ async function handleClick(ev: MouseEvent) {
       const r = await exec('liveclaimall', v); if (r.ok) celebrate({ tag: 'MILESTONES', title: id ? Lv.LIVE_BY_ID[id].name : 'Live Events', grants: got }); else result(r); break;
     }
     // Events → GO: leave the Events tab for the screen where the points are earned, with the right drawer already open.
+    // ---- The Dome's engagement loops (core/loops.ts, ui/loopsui.ts) ----
+    case 'harvest': {
+      const c = Lp.harvestCache(state, v), r = await exec('harvest', v);
+      if (r.ok && c) flyBurst({ from: el.getBoundingClientRect(), to: barTarget(c.resource), icon: resIcon(c.resource, 'fly-res'), n: 8, text: plus(r.gained ?? c.amount) });
+      else if (!r.ok) result(r);
+      break;
+    }
+    case 'bubdone': { const d = takeDone(v); if (d) burstDone(el, d); break; }
+    case 'fpopen': ui.modal = { kind: 'firstpack' }; break;
+    case 'railfold': toggleRailFold(); break;
+    case 'spin': {
+      const [n, pay] = v.split(':');
+      const r = await exec('spin', n === '10' ? 10 : 1, pay);
+      if (r.ok && r.picks?.length) playSpin(state, r.picks, () => render()); else result(r);
+      break;
+    }
+    case 'rmile': { const i = Number(v), g = Lp.mileGrant(state, i), r = await exec('rmile', i); if (r.ok) celebrate({ title: `${Lp.ROULETTE_MILES[i]}-Spin Chest`, grants: [g], chest: 'chest_100_open' }); else result(r); break; }
+    case 'automode': { const r = await exec('automode', v); if (r.ok) toast(v === 'hunt' ? 'Idle fleets will hunt Sea Monsters while you are away' : 'Idle fleets will dredge Strata Pockets while you are away'); else result(r); break; }
+    case 'autohaul': { const h = loops(state).haul, r = await exec('autohaul'); if (r.ok && h) celebrate({ title: h.mode === 'dredge' ? 'Auto-Dredge Haul' : 'Auto-Hunt Haul', grants: h.grants, chest: 'crate_open', note: `${h.fleets} idle fleet${h.fleets === 1 ? '' : 's'} · ${fmtTime(h.awayMs / 1000)} away` }); else result(r); break; }
+    case 'packgift': {
+      const list = v === 'all' ? Lp.packGifts(state) : Lp.packGifts(state).filter((g) => g.id === v), r = await exec('packgift', v);
+      if (r.ok) celebrate({ title: list.length > 1 ? `${list.length} Covenant Gift Chests` : 'Covenant Gift Chest', grants: list.flatMap((g) => Lp.giftGrants(g.usd)), chest: 'chest_75_open' }); else result(r);
+      break;
+    }
     case 'evgo': {
+      if (v === 'roulette') { ui.modal = null; ui.sheet = false; ui.tab = 'events'; ui.eventTab = 'roulette'; forgetPaneScroll(); break; }
       ui.modal = null; ui.sheet = false; ui.eng = null; ui.fleet = null; ui.selectedTile = null; forgetPaneScroll();
       if (v === 'mobilize') { ui.tab = 'base'; ui.mapPanel = null; ui.queuesOpen = true; break; }
       if (v === 'hunt' || v === 'dredge') {

@@ -17,6 +17,9 @@ import type { ExTab, ShopTab, Tab, UiState } from './types';
 
 /** A sub with a plus: a permanent extra march queue. */
 export const MQ_ICON = '<svg class="ic-mq" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14c2-3 6-4 10-4h3l3-2v8l-3-2h-3c-4 0-8-1-10-4z"/><path d="M18 3v5M15.5 5.5h5"/></svg>';
+/** Roulette Chip and Auto-Dredge Pass icons (inline, so they work wherever a grant label goes). */
+export const CHIP_ICON = '<svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#7c3aed" stroke="#e9d5ff" stroke-width="1.6"/><circle cx="12" cy="12" r="5.6" fill="#0b1830" stroke="#fde68a" stroke-width="1.4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" stroke="#fde68a" stroke-width="2"/><path d="M12 8.6l1 2.2 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" fill="#fde68a"/></svg>';
+export const AUTO_ICON = '<svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h18l-2.5 4h-13z" fill="#0ea5e9" stroke="#bae6fd" stroke-width="1.2"/><path d="M8 15V9h6l2 3v3" fill="#1e3a5f" stroke="#7dd3fc" stroke-width="1.2"/><circle cx="17.5" cy="6" r="3.4" fill="none" stroke="#fde68a" stroke-width="1.6"/><path d="M17.5 4.2V6l1.3 1" stroke="#fde68a" stroke-width="1.4" fill="none"/></svg>';
 export const grantLabel = (g: Grant): string => {
   switch (g.type) {
     case 'crystals': return `${CRY}${fmtNum(g.amount)} Crystals`;
@@ -40,7 +43,7 @@ export const grantLabel = (g: Grant): string => {
     case 'prestigePoints': return `${PRS}${g.amount} Prestige pts`;
     case 'marchQueue': return `${MQ_ICON}+${g.amount} March Queue${g.amount === 1 ? '' : 's'} (permanent)`;
     case 'builderDrone': return `${DRN}${g.days === 'permanent' ? 'Permanent Builder Drone' : `Builder Drone ${g.days}d`}`;
-    case 'monthlyCard': return `${g.tier === 'elite' ? SUPE : SUPC}${g.days}-day ${g.tier === 'elite' ? 'Elite ' : ''}Supply Card`;
+    case 'monthlyCard': return `${g.tier === 'elite' ? SUPE : SUPC}${g.days}-day ${g.tier === 'elite' ? 'Elite ' : 'Monthly '}Crystal Card`;
     case 'seasonPass': return `${RLP}Abyssal Pass Premium`;
     case 'expManuals': return `${SRM}${fmtNum(g.amount)} Sortie Manual${g.amount === 1 ? '' : 's'}`;
     case 'blueprints': return `${BPR}${fmtNum(g.amount)} Gear Blueprint${g.amount === 1 ? '' : 's'}`;
@@ -53,6 +56,8 @@ export const grantLabel = (g: Grant): string => {
     case 'material': return `${matIcon(MATERIALS[g.id].art)}${fmtNum(g.amount)} ${materialName(g.id, g.amount)}`;
     case 'pearls': return `${PRL}${fmtNum(g.amount)} Abyssal Pearl${g.amount === 1 ? '' : 's'}`;
     case 'frame': return `Frame: ${BADGE_BY_ID[g.id]?.name ?? 'Portrait Frame'}`;
+    case 'autoPass': return `${AUTO_ICON}${g.days}-day Auto-Dredge Pass`;
+    case 'chips': return `${CHIP_ICON}${fmtNum(g.amount)} Roulette Chip${g.amount === 1 ? '' : 's'}`;
   }
 };
 /** A reward's name as plain text (tooltips, aria labels): grantLabel without its inline currency icons. */
@@ -63,7 +68,7 @@ export function grantTier(g: Grant): TileTier {
   switch (g.type) {
     case 'frame': return 'legendary';
     case 'pearls': return 'epic';
-    case 'heroUnlock': case 'goldKeys': case 'depthPass': case 'skin': case 'seasonPass': case 'builderDrone': case 'marchQueue': case 'monthlyCard': return 'legendary';
+    case 'heroUnlock': case 'goldKeys': case 'depthPass': case 'skin': case 'seasonPass': case 'builderDrone': case 'marchQueue': case 'monthlyCard': case 'autoPass': return 'legendary';
     case 'blankTags': case 'tagDraw': return g.rarity === 'mythic' ? 'legendary' : g.rarity === 'epic' ? 'epic' : 'rare';
     case 'crystals': case 'bioSignatures': case 'gear': case 'gearChest': case 'blueprints': case 'relicEssence': return 'epic';
     case 'skillManuals': case 'combatManuals': case 'expManuals': case 'material': case 'silverKeys': case 'fuelCells': case 'acceleratorMinutes': return 'rare';

@@ -135,6 +135,7 @@ export function chatPanel(s: GameState, ui: UiState): string {
   else {
     const list = feed(s, ui, cur);
     log = list.map((m) => {
+      if (m.cheer) return `<div class="chat-msg ccheer" role="status"><i class="cb-glow" aria-hidden="true"></i><span class="cb-text">${chatText(s, m.text)}</span><span class="meta">${time(m.at)}</span></div>`;
       const ping = mentionsYou(s, cur, m);
       const who = m.you ? s.commander : m.name;
       const thread = cur === 'private' && m.peer ? `<span class="meta">${m.you ? '→ ' : ''}${esc(m.you ? m.peer.name : '')}</span>` : '';

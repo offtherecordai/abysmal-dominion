@@ -1,5 +1,5 @@
 import { CATALOG } from './catalog';
-import { PRICE_LADDER } from './offers';
+import { EXTRA_OFFER_PRICES, PRICE_LADDER } from './offers';
 import { RETIRED_SKU } from '../core/legacy';
 
 /**
@@ -27,6 +27,7 @@ export const currentSkuRef = (ref: string): string => RETIRED_SKU.get(ref) ?? re
 export const STORE_PRODUCT_IDS: readonly string[] = [
   ...CATALOG.filter((s) => s.price.kind === 'real').map((s) => storeProductId({ id: s.sku, usd: s.price.kind === 'real' ? s.price.usd : 0 })),
   ...PRICE_LADDER.map(offerTierId),
+  ...EXTRA_OFFER_PRICES.map(offerTierId),
 ];
 
 /** A store product id back to the game's pack ref (for a purchase that comes back with no remembered ref). */

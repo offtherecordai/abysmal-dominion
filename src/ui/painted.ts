@@ -157,6 +157,14 @@ function plotHtml(s: GameState, o: View3DOpts, plotId: string, mini: boolean): {
   return { y, html: `<button class="${cls}" style="${style}" ${act} title="${esc(name)}${locked ? ` · unlocks at Dome Tier ${pl.tier}` : ''}" aria-label="${esc(label)}">${body}${plate}</button>` };
 }
 
+/** Bubbles bobbing over buildings (a Harvest Cache, finished work, an idle building): each a button above its plot. */
+export function bubblesHtml(o: View3DOpts): string {
+  return (o.bubbles ?? []).map((b, i) => {
+    const slot = SLOTS[b.plot]; if (!slot) return '';
+    const [x, y, w] = slot;
+    return `<button class="pd-bub k-${b.kind}${b.full ? ' full' : ''}" data-act="${b.act}" data-v="${esc(b.v)}" style="left:${pct(x, FLOOR.w)};top:${pct(y - w * 0.92, FLOOR.h)};--zy:${Math.round(y) + 2000};--d:${(i * 0.37) % 1.6}s" aria-label="${esc(b.label)}" title="${esc(b.label)}"><span class="pb-ico">${b.icon}</span>${b.full ? '<i class="pb-full">FULL</i>' : ''}</button>`;
+  }).join('');
+}
 /** The whole scene's markup: floor, light, plots back to front. */
 export function paintedSceneHtml(s: GameState, o: View3DOpts, mini = false): string {
   const plots = PLOTS.map((p) => plotHtml(s, o, p.id, mini)).filter((p): p is { y: number; html: string } => !!p).sort((a, b) => a.y - b.y);
@@ -235,6 +243,8 @@ class PaintedDominion {
   private pointers = new Map<number, { x: number; y: number }>();
   private gesture: { x: number; y: number; moved: boolean; pinch: number; mid: [number, number] } | null = null;
   private anim: { from: [number, number, number]; to: [number, number, number]; t: number } | null = null;
+  private bubbles: HTMLDivElement;
+  private bubHtml = '';
   dragged = false;
 
   constructor() {
@@ -245,8 +255,10 @@ class PaintedDominion {
     this.stage.style.width = `${FLOOR.w}px`; this.stage.style.height = `${FLOOR.h}px`;
     this.scene = document.createElement('div');
     this.scene.className = 'pd-scene';
+    this.bubbles = document.createElement('div');
+    this.bubbles.className = 'pd-scene pd-bubbles';
     // the sea goes first so the light rays fall over it; the crew sort among the buildings by depth
-    this.stage.append(this.life.seaLayer, this.scene, this.life.crewLayer, this.fx.el);
+    this.stage.append(this.life.seaLayer, this.scene, this.life.crewLayer, this.fx.el, this.bubbles);
     this.host.appendChild(this.stage);
     try { const v = JSON.parse(sessionStorage.getItem(CAM_KEY) ?? 'null'); if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) [this.cx, this.cy, this.z] = v; } catch { /* no storage */ }
     this.bind();
@@ -256,6 +268,9 @@ class PaintedDominion {
   update(s: GameState, o: View3DOpts) {
     const html = paintedSceneHtml(s, o);
     if (html !== this.html) { this.html = html; this.scene.innerHTML = html; }
+    // Bubbles have a layer of their own: popping one never redraws the buildings under it.
+    const bub = bubblesHtml(o);
+    if (bub !== this.bubHtml) { this.bubHtml = bub; this.bubbles.innerHTML = bub; }
     this.life.update(lifePlots(s, o));
     this.fx.update(fxPlots(s, o));
   }

@@ -4,6 +4,7 @@ import { magmaCoreLevel } from '../core/economy';
 import { dayIndex, uid, type ActiveOffer, type GameState, type OfferTrigger } from '../core/state';
 import type { Grant } from './catalog';
 import { SKU_BY_ID } from './catalog';
+import { HERO_BY_ID } from '../data/heroes';
 import { paidRandomAllowed } from './compliance';
 import { CRYSTAL_VALUE, valuePct } from './valuation';
 
@@ -24,12 +25,24 @@ export function setValueTargets(v: number[] | null) {
 export const valueTargets = () => [...VALUE_TARGET];
 const TRIGGER_COOLDOWN_H: Record<OfferTrigger, number> = {
   resource_shortfall: 3, long_timer: 4, battle_lost: 2, magmacore_tier: 0, tutorial_done: 0, builder_busy: 12, stamina_empty: 4, chapter_done: 0, leviathan_down: 6,
+  depths_lost: 6, hero_apex: 0, core_milestone: 0,
 };
 const OFFER_TTL_H: Record<OfferTrigger, number> = {
   resource_shortfall: 2, long_timer: 2, battle_lost: 1, magmacore_tier: 6, tutorial_done: 24, builder_busy: 24, stamina_empty: 2, chapter_done: 6, leviathan_down: 6,
+  depths_lost: 2, hero_apex: 2, core_milestone: 2,
 };
+/**
+ * Friction → relief packs at a fixed price, live for 2 hours: a Squad Boost after a Depths defeat, a Hero Ascension
+ * pack for a newly recruited Apex hero, and a Dominion Milestone pack at Magma Core Lv 5, 10, 15 and 20.
+ */
+export const FIXED_PRICE: Partial<Record<OfferTrigger, (ctx: TriggerCtx) => number>> = {
+  depths_lost: () => 2.99, hero_apex: () => 4.99, core_milestone: (c) => ((c.level ?? 5) >= 15 ? 9.99 : 4.99),
+};
+/** Prices offers use beyond the ladder: each needs its own store product (storeids.ts). */
+export const EXTRA_OFFER_PRICES = [2.99, 9.99] as const;
+export const MILESTONE_LEVELS = [5, 10, 15, 20] as const;
 
-export interface TriggerCtx { short?: ResourceBag; seconds?: number; enemyPower?: number; tier?: number }
+export interface TriggerCtx { short?: ResourceBag; seconds?: number; enemyPower?: number; tier?: number; heroId?: string; level?: number }
 
 /** Ladder rung for this player: non-spenders start at the bottom; spenders are offered the next step up. */
 export function ladderIndex(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx): number {
@@ -82,6 +95,15 @@ function compose(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx, usd: numb
     case 'leviathan_down': return { title: 'Leviathan Spoils', subtitle: 'The gate is open. Gear up for the deeper stratum.',
       grants: [{ type: 'combatManuals', amount: round(budget * 0.3 / CRYSTAL_VALUE.combatManual) }, { type: 'skillManuals', amount: round(budget * 0.25 / CRYSTAL_VALUE.skillManual) }, { type: 'relicEssence', amount: round(budget * 0.2 / CRYSTAL_VALUE.relicEssence) }, crystals(budget * 0.25)] };
     case 'stamina_empty': return { title: 'Oxygen Surge', subtitle: 'Out of Oxygen? Keep hunting.', grants: [{ type: 'stamina', amount: round(budget * 0.6 / CRYSTAL_VALUE.stamina) }, crystals(budget * 0.4)] };
+    case 'depths_lost': return { title: 'Squad Boost Pack', subtitle: 'Level the squad up and take the stage back.',
+      grants: [{ type: 'combatManuals', amount: round(budget * 0.4 / CRYSTAL_VALUE.combatManual) }, { type: 'bioSignatures', heroId: 'universal', amount: round(budget * 0.3 / CRYSTAL_VALUE.signature) }, { type: 'material', id: 'rigPlating', amount: Math.max(2, Math.round(budget * 0.3 / 60)) }] };
+    case 'hero_apex': {
+      const id = ctx.heroId && HERO_BY_ID[ctx.heroId] ? ctx.heroId : 'korrath', name = HERO_BY_ID[id].name.split(' ').slice(-1)[0];
+      return { title: `${name} Ascension Pack`, subtitle: `BioTags for ${name}: climb the stars while the hero is new.`,
+        grants: [{ type: 'bioSignatures', heroId: id, amount: Math.max(10, round(budget * 0.65 / CRYSTAL_VALUE.mythicSignature)) }, { type: 'skillManuals', amount: round(budget * 0.2 / CRYSTAL_VALUE.skillManual) }, crystals(budget * 0.15)] };
+    }
+    case 'core_milestone': return { title: 'Dominion Milestone Pack', subtitle: `Magma Core Lv ${ctx.level ?? 5}: build on it fast.`,
+      grants: [speed(budget * 0.4), res('orichalcum', budget * 0.3), { type: 'batteryPacks', amount: Math.max(1, Math.round(budget * 0.3 / CRYSTAL_VALUE.batteryPack)) }] };
     default: return { title: 'Special Offer', subtitle: '', grants: [crystals(budget)] };
   }
   void usd;
@@ -122,8 +144,9 @@ export function maybeTrigger(s: GameState, trigger: OfferTrigger, ctx: TriggerCt
   } else {
     const existing = s.offers.find((o) => o.trigger === trigger && !o.purchased && o.expiresAt > s.now);
     if (existing) { if (!quiet(s, trigger)) s.popups.queue.push(existing.id); s.offerLog[trigger] = s.now; return existing; }
-    const idx = ladderIndex(s, trigger, ctx);
-    const usd = PRICE_LADDER[idx];
+    const fixed = FIXED_PRICE[trigger]?.(ctx);
+    const idx = fixed ? Math.max(0, PRICE_LADDER.findIndex((p) => p >= fixed)) : ladderIndex(s, trigger, ctx);
+    const usd = fixed ?? PRICE_LADDER[idx];
     const { title, subtitle, grants } = compose(s, trigger, ctx, usd, usd * 100 * VALUE_TARGET[idx]);
     offer = { id: uid('offer'), trigger, title, subtitle, usd, grants, valuePct: valuePct(grants, usd), createdAt: s.now,
       expiresAt: s.now + OFFER_TTL_H[trigger] * 3_600_000, purchased: false };
