@@ -718,6 +718,16 @@ function charted(fresh: number) {
 
 /** A hostile fleet this close to its target (map units) drops its nameplate: the target's own plate reads there. */
 export const FOE_PLATE_HIDE_UNITS = 1.5;
+/** How far from a hostile sub's centre a tap still lands on it (screen pixels): a 56px+ target at any zoom. */
+const FOE_HIT_PX = 40;
+function foeAt(vp: HTMLElement, cx: number, cy: number): string | null {
+  let best: string | null = null, bd = FOE_HIT_PX;
+  for (const el of vp.querySelectorAll<HTMLElement>('.sea-sub.foe')) {
+    const r = el.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy);
+    if (d < bd) { bd = d; best = el.dataset.foe ?? null; }
+  }
+  return best;
+}
 const foeNear = (p: { pos: { X: number; Y: number }; to: { X: number; Y: number } }) => Math.hypot(p.pos.X - p.to.X, p.pos.Y - p.to.Y) < FOE_PLATE_HIDE_UNITS;
 
 /**
@@ -2034,7 +2044,18 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(ART.home!.key)}" alt="" draggable="false">${pin(sprite(ART.home!.key), p.x, p.y, `${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}`)}
       <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span>${accordChip(s, d.tag)}</button>` };
   });
-  return [...locations, ...monsters, ...intel, ...wardens, ...sector, ...territoryObjs(s, o.selectedTile, at, info)].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
+  // The attacker's Home Dome at the start of each red march trajectory (a real commander's dome is already drawn
+  // above, from the sector list). A tap on it opens the Incoming Fleet card.
+  const seenFoe = new Set<string>();
+  const foeDomes = threats(s).flatMap((t) => {
+    if (!t.at || !t.from || t.dome) return [];
+    const k = `${t.name}@${t.from.X},${t.from.Y}`; if (seenFoe.has(k)) return []; seenFoe.add(k);
+    const p = fromCoord(t.from.X, t.from.Y), name = `${t.tag ? `[${t.tag}] ` : ''}${t.name}`;
+    return [{ y: p.y, html: `<button class="sea-obj fdome pinned known located${t.kind === 'rally' ? ' rally' : ''}" data-act="foefleet" data-v="${esc(t.id)}" title="${esc(name)}: hostile commander" ${info('city', 'Hostile Dome', name, 0)}${at(p.x, p.y, name)}width:${ART.home!.w * 0.86}px;z-index:${Math.round(p.y)}">
+      <span class="sea-ring hostile"></span><span class="sea-target" aria-hidden="true"></span><img src="${sprite('map_dome_rival')}" alt="" draggable="false">${predChip(t.kind === 'rally' ? 'Rallying' : 'Attacking')}${pin(sprite('map_dome_rival'), p.x, p.y, `${t.tag ? `<b>[${esc(t.tag)}]</b>` : ''}${esc(t.name)}`)}
+      <span class="sea-tag">${t.tag ? `<b>[${esc(t.tag)}]</b>` : ''}${esc(t.name)}</span></button>` }];
+  });
+  return [...locations, ...monsters, ...intel, ...wardens, ...sector, ...foeDomes, ...territoryObjs(s, o.selectedTile, at, info)].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
   })();
 
   // Covenant domes that have teleported onto the Dead Zone to stage for the battle.
@@ -2063,7 +2084,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     // Two fleets on one target: their pills fan out (up and to alternate sides) instead of printing on top of each other.
     const k = foes.slice(0, i).filter((g) => g.to.X === f.to.X && g.to.Y === f.to.Y).length;
     const off = k ? `--fx:${(k % 2 ? 1 : -1) * 18 * Math.ceil(k / 2)}px;--fy:${-14 * k}px;` : '';
-    return `<div class="sea-sub foe${f.t.kind === 'rally' ? ' rally' : ''}${flip ? ' flip' : ''}${foeNear(f) ? ' near' : ''}" data-foe="${esc(f.t.id)}" aria-label="Hostile submarine: [${esc(f.t.tag)}] ${esc(f.t.name)}" style="${off}transform:${subTransform(p, 0)}"><i class="foe-ring" aria-hidden="true"></i><img src="${sprite(f.t.kind === 'rally' ? 'map_sub_hostile_rally' : 'map_sub_hostile')}" alt="" draggable="false"><span class="foe-tag map-label" data-lp="2">${f.t.tag ? `<b>[${esc(f.t.tag)}]</b> ` : ''}${esc(f.t.name)}</span></div>`; }).join('');
+    return `<div class="sea-sub foe${f.t.kind === 'rally' ? ' rally' : ''}${flip ? ' flip' : ''}${foeNear(f) ? ' near' : ''}" data-foe="${esc(f.t.id)}" data-act="foefleet" data-v="${esc(f.t.id)}" role="button" tabindex="0" aria-label="Hostile submarine: [${esc(f.t.tag)}] ${esc(f.t.name)}. Open its fleet details" style="${off}transform:${subTransform(p, 0)}"><i class="foe-ring" aria-hidden="true"></i><img src="${sprite(f.t.kind === 'rally' ? 'map_sub_hostile_rally' : 'map_sub_hostile')}" alt="" draggable="false"><span class="foe-tag map-label" data-lp="2">${f.t.tag ? `<b>[${esc(f.t.tag)}]</b> ` : ''}${esc(f.t.name)}</span></div>`; }).join('');
   // Tether Support answering your call: a fellow member's escort sailing in to stand beside your Home Dome (teal).
   const allies = o.soft ? [] : garrisonsSent(s).flatMap((g) => { const pth = tetherPath(s, g, s.now); return pth ? [{ g, ...pth }] : []; });
   const allyLines: MapLine[] = allies.filter((a) => a.k < 1).map((a) => { const p = fromCoord(a.pos.X, a.pos.Y), b = fromCoord(a.to.X, a.to.Y); return { x1: p.x, y1: p.y, x2: b.x, y2: b.y, k: 'tether-ally' }; });
@@ -2361,6 +2382,8 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
       else e.stopPropagation();
       return;
     }
+    // A hostile sub takes the tap before anything under it: the app opens its Incoming Fleet card.
+    if (el.closest('.sea-sub.foe') && el.closest('.seamap')) { if (moved > 6) { e.stopPropagation(); e.preventDefault(); } return; }
     const subEl = el.closest<HTMLElement>('.sea-sub[data-march]');
     if (subEl && el.closest('.seamap')) {
       e.stopPropagation(); e.preventDefault();
@@ -2383,6 +2406,14 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
     if (ob && cam.z < STRAT_Z) camTo(Number(ob.dataset.x), Number(ob.dataset.y), TACT_Z, 0.32, 700);
     // Relocation preview: a tap on a dome, monster, node or vent places the footprint on it (it will show red).
     if (placing && ob && cam.z >= STRAT_Z) { const c = toCoord(Number(ob.dataset.x), Number(ob.dataset.y)); ob.dataset.act = 'seltile'; ob.dataset.v = `spot:${c.X},${c.Y}`; }
+    const floor0 = el.closest<HTMLElement>('.seamap');
+    // A near miss on a moving hostile sub (within FOE_HIT_PX of its centre) still counts as a tap on it, ahead of the
+    // pins and the seabed: no clicking through a sub to the Dead Zone card underneath.
+    if (floor0 && !el.closest('[data-act="seltile"]')) {
+      const id = foeAt(floor0, e.clientX, e.clientY);
+      if (id) { floor0.dataset.act = 'foefleet'; floor0.dataset.v = id; return; }
+      if (floor0.dataset.act === 'foefleet') { floor0.dataset.act = 'seafloor'; floor0.dataset.v = ''; }
+    }
     const floor = el.closest<HTMLElement>('[data-act="seafloor"]');
     // A Strata Pocket (drawn on the pocket canvas, under the pins): a tap on one picks it, as a tap on a pin does.
     if (floor && !ob && !el.closest('[data-act="seltile"]')) {

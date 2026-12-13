@@ -5771,3 +5771,61 @@ body:has(.map-screen .sea-jump) .quest-pill { visibility: hidden; }
 /* The art team's painted O₂ canister replaces the drawn tank (the drawn one stays as the fallback colour shape). */
 img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none; filter: drop-shadow(0 0 2px #22d3ee99); }
 .cp-head .cp-tank { flex: 0 0 auto; width: 66px; height: 66px; object-fit: contain; filter: drop-shadow(0 0 6px #22d3ee66); }
+
+/* ---- Sonar edge warning: a thin pulsing glow on the very rim of the screen (14px), never over the HUD or the map ---- */
+.sonar-edge { --e1: rgba(220, 38, 38, .25); --pulse: 1.6s; }
+.sonar-edge.m-rally { --e1: rgba(234, 120, 30, .27); --pulse: 1.1s; }
+.sonar-edge.urgent { --pulse: .6s; }
+.sonar-edge.m-ally { --e1: rgba(45, 212, 191, .28); }
+.se-f { position: absolute; display: block; pointer-events: none; animation: seRim var(--pulse) ease-in-out infinite; }
+.se-f.t { top: 0; left: 0; right: 0; height: 14px; background: linear-gradient(180deg, var(--e1), transparent); }
+.se-f.b { bottom: 0; left: 0; right: 0; height: 14px; background: linear-gradient(0deg, var(--e1), transparent); }
+.se-f.l { left: 0; top: 0; bottom: 0; width: 14px; background: linear-gradient(90deg, var(--e1), transparent); }
+.se-f.r { right: 0; top: 0; bottom: 0; width: 14px; background: linear-gradient(270deg, var(--e1), transparent); }
+@keyframes seRim { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+.sonar-edge.m-ally.on .se-f { animation: seAlly 3s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .se-f { animation-duration: 4s !important; } }
+
+/* The attacker's origin and the LOCATE button, on a row under the alert. */
+.sonar-bar { flex-wrap: wrap; }
+.sb-from { flex: 1 0 100%; display: flex; align-items: center; gap: 6px; padding: 5px 6px 6px 8px; border-top: 1px solid #ffffff1a; background: #0006; }
+.sb-pill { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; border: 1px solid #f43f5e77; background: #3b0a1688; color: #ffe4e6; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-pill i { font-style: normal; color: #fb7185; }
+.k-rally .sb-pill { border-color: #f5b84b88; background: #3a220a88; }
+.sb-loc { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid #fb7185; background: linear-gradient(180deg, #e11d48, #9f1239); color: #fff; font: 800 11.5px/1 var(--font-display, sans-serif); letter-spacing: .06em; cursor: pointer; }
+.sb-loc svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* ---- Hostile subs take taps: a 56px+ hit area round the sprite at any zoom (seamap.ts also catches near misses) ---- */
+.sea-sub.foe { pointer-events: auto; cursor: pointer; }
+.sea-sub.foe::before { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, calc(64px * var(--iz, 1))); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; }
+.sea-sub.foe .foe-tag { pointer-events: none; }
+
+/* ---- The attacker's Home Dome at the start of the red march ---- */
+.sea-obj.fdome .sea-ring.hostile { border-color: #f43f5e; box-shadow: 0 0 14px #f43f5e88, inset 0 0 10px #f43f5e55; animation: seaTarget 1.4s ease-in-out infinite; }
+.sea-obj.fdome .sea-tag b { color: #fda4af; }
+
+/* ---- Incoming Fleet card ---- */
+.modal.foefleet { max-width: 420px; }
+.ff-head { display: flex; align-items: center; gap: 12px; padding-right: 28px; }
+.ff-dome { width: 74px; height: 74px; object-fit: contain; filter: drop-shadow(0 0 8px #f43f5e88); }
+.ff-id small { color: #fb7185; font-weight: 800; letter-spacing: .12em; font-size: 11px; }
+.ff-head.rally .ff-id small { color: #f5b84b; }
+.ff-id h2 { margin: 2px 0; font-size: 19px; }
+.ff-id p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.ff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0 8px; }
+.ff-grid > div { padding: 7px 9px; border-radius: 10px; background: #061a33; border: 1px solid #1f3f63; display: flex; flex-direction: column; gap: 2px; }
+.ff-grid small { color: var(--muted); font-size: 11px; }
+.ff-grid b { font-size: 13.5px; }
+.ff-eta { border-color: #f43f5e88 !important; background: #2a0716 !important; } .ff-eta b { color: #fecdd3; font-size: 16px !important; font-variant-numeric: tabular-nums; }
+.ff-h { margin: 10px 0 6px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.ff-fleet { display: flex; flex-direction: column; gap: 5px; }
+.ff-row { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 10px; background: #061a33; border-left: 3px solid var(--sc); }
+.ff-row .ff-sub { width: 46px; height: 22px; }
+.ff-row span { flex: 1; } .ff-row b { font-variant-numeric: tabular-nums; }
+.ff-unk { margin: 0; color: var(--muted); font-size: 12.5px; }
+.ff-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ff-acts .btn { flex: 1 1 120px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 6px; }
+.ff-acts .btn small { font-size: 10.5px; font-weight: 500; opacity: .8; text-transform: none; letter-spacing: 0; }
+.sea-obj.fdome .sea-target { border-color: #f43f5e; }
+.sea-obj.fdome .sea-pred { border-color: #f43f5e !important; animation: none; background: #4c0519e6; color: #fecdd3; }
+.sea-obj.fdome .sea-pred svg { color: #fb7185; }

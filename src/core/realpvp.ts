@@ -18,6 +18,8 @@ import { CARRY_PER_TROOP, RAID_LOOT_PCT, scoutCost } from './pvp';
 import { HOUR, log, type GameState, type March } from './state';
 import { EMERGENCY_VEIL_MIN, VEIL_BOUNCE, emergencyVeil, shatterVeil, veilGate, veiled } from './veil';
 import { igniteBreach, lostTrail } from './breach';
+import { tilePos, toCoord } from './mapgeo';
+import { homeTile } from './world';
 
 /** Raids are only allowed between commanders within this many Magma Core levels (no farming new players). */
 export const REAL_RAID_LEVEL_RANGE = 5;
@@ -109,7 +111,8 @@ export function launchRealRaid(att: GameState, attId: string, attName: string, d
   for (const c of TROOP_CLASSES) att.troops[c] -= squad[c];
   att.marches.push({ id: raidId, raidId, targetName: defName, target: { type: 'realplayer', id: defId }, squad: { ...squad }, heroId, departAt: att.now, arriveAt: att.now + travel * 1000, returnAt: att.now + travel * 2000, resolved: false });
   log(att, `Raid launched on ${defName}.`);
-  (def.pvp.realIncoming ??= []).push({ raidId, attackerId: attId, attackerName: attName, troops: squadSize(squad), arriveAt: att.now + travel * 1000, ...(att.covenant?.id ? { attackerTag: att.covenant.tag || att.world.playerPact.tag } : {}) });
+  const ah = tilePos(homeTile(att.world)), from = toCoord(ah.x, ah.y);
+  (def.pvp.realIncoming ??= []).push({ raidId, attackerId: attId, attackerName: attName, troops: squadSize(squad), arriveAt: att.now + travel * 1000, from, departAt: att.now, squad: { ...squad }, ...(att.covenant?.id ? { attackerTag: att.covenant.tag || att.world.playerPact.tag } : {}) });
   log(def, `⚠ ${attName} is marching on your dome with ${squadSize(squad)} troops! Arrives in ${Math.round(travel / 60)} min — raise a Ghost Veil or reinforce.`);
 }
 

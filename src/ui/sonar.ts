@@ -3,9 +3,9 @@
  * Map, the Sub-Level Push, Heroes, menus and battles alike). It lives in its own host element beside #app, so the
  * app's full re-renders never wipe it, and it reads the hostile locks from the save (core/sonar.ts) on every frame.
  *
- *  - Screen edges: a crimson and deep-violet sonar vignette with sweep lines and inward pressure chevrons for a lone
- *    hostile march; crimson and warning-amber with heavier hull-stress scanlines for a Covenant Rally. Under 30
- *    seconds to impact the pulse quickens. A friendly Tether Support march answering your call shimmers teal-cyan
+ *  - Screen edges: a thin pulsing red glow that hugs the outer 14px of the screen and fades inward, so it never
+ *    covers the HUD, the buttons or the map; red-and-amber for a Covenant Rally. Under 30 seconds to impact the
+ *    pulse quickens. A friendly Tether Support march answering your call shimmers teal-cyan
  *    for three seconds instead. The edges never take a tap (pointer-events: none).
  *  - The SONAR PERIMETER ALERT bar under the HUD: attacker, target and a live T-minus countdown for the soonest lock,
  *    "+N More" for the rest, and an Acknowledge / Mute Ping button. Tapping it opens the Defense Response Drawer:
@@ -25,7 +25,8 @@ import { esc } from './html';
 const REPING_MS = 14_000, REPING_URGENT_MS = 6_000;
 const SHIMMER_MS = 3000;
 
-const CHEV_L = '<i class="se-chev" aria-hidden="true">›››</i>', CHEV_R = '<i class="se-chev" aria-hidden="true">‹‹‹</i>';
+/** The edge warning: four thin strips round the very rim of the screen (14px), fading inward to nothing. */
+const FRAME = '<i class="se-f t"></i><i class="se-f b"></i><i class="se-f l"></i><i class="se-f r"></i>';
 const RADAR = '<svg class="sb-radar" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="4"/><path class="sb-sweep" d="M16 16L16 2A14 14 0 0 1 29 11Z"/><circle class="sb-blip" cx="23" cy="9" r="2.2"/></svg>';
 
 export interface SonarUiInfo { modalOpen: boolean; tab: string }
@@ -62,6 +63,7 @@ export class SonarAlertOverlay {
   }
 
   toggleDrawer() { this.drawer = !this.drawer; this.key = ''; }
+  openDrawer() { if (!this.drawer) { this.drawer = true; this.key = ''; } }
   closeDrawer() { if (this.drawer) { this.drawer = false; this.key = ''; } }
   setFocus(id: string) { this.focus = id; this.key = ''; }
   /** Acknowledge every lock on the sonar now: the ping stops repeating (a new lock pings again). */
@@ -110,9 +112,9 @@ export class SonarAlertOverlay {
     if (ek !== this.edgeKey) {
       this.edgeKey = ek;
       this.edge.className = `sonar-edge${mode ? ` on m-${mode}` : ''}${urgent ? ' urgent' : ''}`;
-      this.edge.innerHTML = mode ? `<div class="se-side l">${CHEV_L}</div><div class="se-side r">${CHEV_R}</div><div class="se-scan"></div>` : '';
+      this.edge.innerHTML = mode ? FRAME : '';
       this.ally.className = `sonar-edge m-ally${shimmer ? ' on' : ''}`;
-      this.ally.innerHTML = shimmer ? '<div class="se-side l"></div><div class="se-side r"></div>' : '';
+      this.ally.innerHTML = shimmer ? FRAME : '';
     }
 
     // The bar sits just under the HUD; a modal hides it (its own header must stay clear), the edges stay.
@@ -161,6 +163,7 @@ export class SonarAlertOverlay {
         <span class="sb-t"><em>T-MINUS</em><b data-sonar-t="${t.arriveAt}">${tminus(t.arriveAt - s.now)}</b>${more > 0 ? `<i class="sb-more">+${more} More</i>` : ''}</span>
       </button>
       <button class="sb-ack${allAcked ? ' done' : ''}" data-act="sonarack" ${allAcked ? 'disabled' : ''} aria-label="${allAcked ? 'Ping muted' : 'Acknowledge and mute ping'}">${allAcked ? '<b>MUTED</b>' : '<b>ACK</b><small>Mute ping</small>'}</button>
+      ${t.from ? `<div class="sb-from"><span class="sb-pill"><i aria-hidden="true">⌖</i>From ${t.tag ? `[${esc(t.tag)}] ` : ''}${esc(t.name)} • X: ${t.from.X} Y: ${t.from.Y}</span><button class="sb-loc" data-act="foelocate" data-v="${esc(t.id)}" aria-label="Locate the attacker's Home Dome on the map"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="1.6"/></svg>LOCATE</button></div>` : ''}
     </div>`;
     return this.drawer ? bar + this.drawerHtml(s, list, t) : bar;
   }

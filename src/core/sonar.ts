@@ -16,6 +16,8 @@ import { raiderBand, RAID_CAP, successfulRaids } from './ops/freighterEscort';
 import { ops } from './ops/state';
 import { log, type GameState } from './state';
 import { homeTile } from './world';
+import { landingCheck } from './citadel';
+import type { Squad } from '../data/troops';
 
 export type ThreatTarget = 'dome' | 'pocket' | 'freighter';
 export const TARGET_NAME: Record<ThreatTarget, string> = { dome: 'Home Dome', pocket: 'Strata Pocket', freighter: 'Freighter' };
@@ -28,6 +30,14 @@ export interface Threat {
   /** What is being struck, e.g. "Isotope Strata Pocket". */ label: string;
   /** Map coordinate of the target, when it is on the Trench Map (freighters sail the shipping lanes, off the map). */ at: { X: number; Y: number } | null;
   /** The pocket's id, or the freighter's. */ ref?: string;
+  /**
+   * The attacker's Home Dome on the Trench Map, where the red march trajectory starts. `dome` is the map key of a
+   * real commander's dome already drawn there (`rd:<id>`); without one the map draws the attacker's dome itself.
+   */
+  from?: { X: number; Y: number }; dome?: string;
+  /** When the fleet set sail (else it is counted back from the warning lead), its subs by class, or just their count. */
+  departAt?: number; fleet?: Squad; troops?: number;
+  /** The attacker's power, when known. */ power?: number;
 }
 
 /** Strata Pocket and freighter locks show this far ahead (Home Dome raids carry their own 15-minute warning). */
@@ -49,11 +59,14 @@ export function threats(s: GameState): Threat[] {
   const home = coordOf(tilePos(homeTile(s.world)));
   const inc = s.pvp.incoming;
   if (inc && inc.arriveAt > s.now) {
-    out.push({ id: `dome:${inc.attacker}:${inc.arriveAt}`, kind: inc.rally ? 'rally' : 'march', target: 'dome', tag: inc.pact, name: inc.attacker, arriveAt: inc.arriveAt, label: TARGET_NAME.dome, at: home });
+    out.push({ id: `dome:${inc.attacker}:${inc.arriveAt}`, kind: inc.rally ? 'rally' : 'march', target: 'dome', tag: inc.pact, name: inc.attacker, arriveAt: inc.arriveAt, label: TARGET_NAME.dome, at: home, fleet: inc.squad, power: inc.power });
   }
   for (const r of s.pvp.realIncoming ?? []) {
     if (r.arriveAt <= s.now) continue;
-    out.push({ id: `dome:${r.raidId}`, kind: 'march', target: 'dome', tag: r.attackerTag ?? '', name: r.attackerName, arriveAt: r.arriveAt, label: TARGET_NAME.dome, at: home });
+    // A real commander's raid starts from their dome: the one the server put on your map, or where it stood at launch.
+    const sd = s.sector?.domes?.find((d) => d.id === r.attackerId);
+    out.push({ id: `dome:${r.raidId}`, kind: 'march', target: 'dome', tag: r.attackerTag ?? '', name: r.attackerName, arriveAt: r.arriveAt, label: TARGET_NAME.dome, at: home,
+      from: sd ? { X: sd.X, Y: sd.Y } : r.from, dome: sd ? `rd:${sd.id}` : undefined, departAt: r.departAt, fleet: r.squad, troops: r.troops });
   }
   // Pockets: rival captains due while your squad is anchored there (or will be by the time they come).
   const seen = new Set<string>();
@@ -76,7 +89,32 @@ export function threats(s: GameState): Threat[] {
     const band = raiderBand(`raider:${x.id}:${f.seed}`);
     out.push({ id: `freighter:${x.id}`, kind: 'march', target: 'freighter', tag: band.tag, name: band.name, arriveAt: x.ambushAt, label: 'Sunken Freighter', at: null, ref: x.id });
   }
+  for (const t of out) if (t.at && !t.from) t.from = rivalHome(s, t);
   return out.sort((a, b) => a.arriveAt - b.arriveAt);
+}
+
+/**
+ * Where a simulated attacker's Home Dome stands: 52 to 80 coordinates off the target in a direction seeded from the
+ * threat, nudged onto open seabed a dome could land on (never on a pocket, a monster, the Citadel or another dome).
+ * Worked out once per threat and kept, so the dome never hops while its fleet is out.
+ */
+const homes = new Map<string, { X: number; Y: number }>();
+function rivalHome(s: GameState, t: Threat): { X: number; Y: number } {
+  const key = `${s.rngSeed}:${t.id}`, known = homes.get(key);
+  if (known) return known;
+  const at = t.at!, a0 = hash01(`path:${t.id}`) * Math.PI * 2, d0 = (26 + hash01(`dist:${t.id}`) * 14) * MAP_SCALE;
+  const clamp = (v: number) => Math.max(0, Math.min(GRID_MAX, Math.round(v)));
+  const spot = (a: number, d: number) => ({ X: clamp(at.X + Math.cos(a) * d), Y: clamp(at.Y + Math.sin(a) * d) });
+  let best = spot(a0, d0);
+  search: for (let dd = 0; dd <= 24 * MAP_SCALE; dd += 4 * MAP_SCALE) for (let k = 0; k < 12; k++) {
+    // Fan out from the seeded heading: a little either side first, then further round.
+    const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.32, c = spot(a, d0 + dd);
+    if (Math.hypot(c.X - at.X, c.Y - at.Y) < 20 * MAP_SCALE) continue;
+    if (landingCheck(s, c.X, c.Y).ok) { best = c; break search; }
+  }
+  if (homes.size > 64) homes.delete(homes.keys().next().value!);
+  homes.set(key, best);
+  return best;
 }
 
 // ---------------- Call Covenant Garrison ----------------
@@ -145,9 +183,9 @@ const GRID_MAX = GRID - 1;
 /** Where the hostile fleet sailed from and where it is now (map coordinates), for the red march trajectory. */
 export function threatPath(t: Threat, now: number): { from: { X: number; Y: number }; to: { X: number; Y: number }; pos: { X: number; Y: number }; k: number } | null {
   if (!t.at) return null;
-  const a = hash01(`path:${t.id}`) * Math.PI * 2, d = (26 + hash01(`dist:${t.id}`) * 14) * MAP_SCALE;
-  const clamp = (v: number) => Math.max(0, Math.min(GRID_MAX, Math.round(v)));
-  const from = { X: clamp(t.at.X + Math.cos(a) * d), Y: clamp(t.at.Y + Math.sin(a) * d) };
-  const lead = LEAD_MS[t.target], k = Math.max(0, Math.min(1, 1 - (t.arriveAt - now) / lead));
+  // From the attacker's dome (threats() always sets one for a target on the map).
+  const from = t.from ?? t.at;
+  const lead = t.departAt != null && t.arriveAt > t.departAt ? t.arriveAt - t.departAt : LEAD_MS[t.target];
+  const k = Math.max(0, Math.min(1, 1 - (t.arriveAt - now) / lead));
   return { from, to: t.at, pos: { X: from.X + (t.at.X - from.X) * k, Y: from.Y + (t.at.Y - from.Y) * k }, k };
 }

@@ -87,7 +87,9 @@ export interface March {
 }
 
 /** A raid by a real player that is on its way to this dome (server mode). */
-export interface RealIncoming { raidId: string; attackerId: string; attackerName: string; troops: number; arriveAt: number; /** The attacker's Covenant tag, for the sonar alert. */ attackerTag?: string }
+export interface RealIncoming { raidId: string; attackerId: string; attackerName: string; troops: number; arriveAt: number; /** The attacker's Covenant tag, for the sonar alert. */ attackerTag?: string;
+  /** Where the attacker's dome stood at launch (the red march path starts there), when the raid set sail, and its fleet. */
+  from?: { X: number; Y: number }; departAt?: number; squad?: Squad }
 
 export interface ActiveOffer {
   id: string; trigger: OfferTrigger; title: string; subtitle: string; usd: number; grants: Grant[];

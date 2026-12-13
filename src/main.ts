@@ -1848,6 +1848,17 @@ async function handleClick(ev: MouseEvent) {
     case 'veil': ui.modal = { kind: 'veil' }; break;
     // Perimeter Sonar: the alert bar, its Defense Response Drawer and the ping.
     case 'sonardrawer': sonar.toggleDrawer(); break;
+    // Incoming Fleet: a tap on a hostile sub or its commander's dome; Inspect Attacker glides to their Home Dome;
+    // Defend opens the Defense Response drawer on that contact.
+    case 'foefleet': if (v) { ui.modal = { kind: 'foefleet', id: v }; ui.selectedTile = null; } break;
+    case 'foeinspect': case 'foelocate': {
+      const t = Sn.threats(state).find((x) => x.id === v), at = t?.from; ui.modal = null;
+      if (!at) { toast('That contact is gone from the sonar', true); break; }
+      ui.queuesOpen = false; ui.tab = 'map'; ui.mapPanel = null; ui.selectedTile = act === 'foeinspect' && t.dome ? t.dome : null;
+      withSea((M) => { M.locateCoord(at.X, at.Y, act === 'foeinspect' && !!t.dome); M.pingCoord(at.X, at.Y); });
+      break;
+    }
+    case 'foedefend': ui.modal = null; sonar.setFocus(v); sonar.openDrawer(); break;
     case 'sonarfocus': sonar.setFocus(v); break;
     case 'sonarack': sonar.acknowledge(state); break;
     case 'sonarveil': {

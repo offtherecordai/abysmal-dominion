@@ -17,6 +17,7 @@ import { profileCard } from './citadel';
 import { reportView, reportsList } from './command';
 import { veilModal, veilOverwriteModal, veilShatterModal } from './veil';
 import { breachModal, breachNoticeModal } from './breach';
+import { foeFleetModal } from './foefleet';
 import { LANGS, READY_LANGS, getLang, t } from '../platform/i18n';
 import { musicOn } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
@@ -110,6 +111,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'resupply') body = resupplyModal(s);
   else if (m.kind === 'info') { const k = m.key; body = lazyHtml('screens', (M) => M.infoModal(s, k)); }
   else if (m.kind === 'sheet') { const k = m.key; body = lazyHtml('screens', (M) => M.sheetModal(s, ui, k)); }
+  else if (m.kind === 'foefleet') body = foeFleetModal(s, m.id);
   else if (m.kind === 'breach') body = breachModal(s);
   else if (m.kind === 'breachnotice') body = breachNoticeModal(s);
   else if (m.kind === 'avatar') body = avatarModal(s, !!ui.net);

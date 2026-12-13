@@ -29,6 +29,8 @@ export type Modal =
   | { kind: 'avatar' } | { kind: 'avatarcrop' } | { kind: 'avatarqueue'; list: { userId: string; name: string; image: string; reports: number }[] | null }
   /** Sheets from the Events tab, the HUD status pill, the Trench map and the storm defense (screens.ts sheetModal). */
   | { kind: 'sheet'; key: 'calendar' | 'thermal' | 'contacts' | 'stormsched' | 'stormhelp' }
+  /** Incoming Fleet: a hostile march's card (ui/foefleet.ts), from a tap on its sub or its commander's dome. */
+  | { kind: 'foefleet'; id: string }
   | { kind: 'breach' } | { kind: 'breachnotice' } | { kind: 'packitem'; id: string; n: number; q?: string } | { kind: 'enforcer' } | { kind: 'enforcerkey' } | { kind: 'metrics'; report: MetricsView | null; error?: string }
   /** Account recovery: this account's code (once fetched or made), a busy flag and the last error. */
   | { kind: 'recovery'; code?: string | null; busy?: boolean; err?: string }
