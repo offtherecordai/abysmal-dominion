@@ -28,7 +28,7 @@ import { breachChip } from './breach';
 import { veilIcon } from './veilfx';
 import { t } from '../platform/i18n';
 import { activeMotd } from '../platform/liveops';
-import { RES_ART, esc, sprite, uiSprite, withItemIcons } from './html';
+import { O2, RES_ART, esc, sprite, uiSprite, withItemIcons } from './html';
 import * as Wd from '../core/warden';
 import { refits } from '../core/drydock';
 import { DOCK_ROW, dot, queueBox } from './common';
@@ -62,7 +62,7 @@ export function hudTop(s: GameState, ui: UiState): string {
       <span class="hp-num"><small>Power</small><b>${fmtNum(A.totalPower(s))}</b></span></button>
     <button class="hr cry-hr" data-act="tip" data-v="Crystals: ${fmtNum(s.crystals)} · the premium currency, earned from quests, chests and events" title="Crystals: ${fmtNum(s.crystals)}"><i class="cry-res"></i><b>${fmtCompact(s.crystals)}</b></button>
     ${res}
-    <button class="hr charge-hr o2-hr" data-act="batteryprompt" title="Oxygen (O₂): +1 every 5 minutes. Hunts, rallies and sonar use it. Tap to refill." aria-label="Oxygen ${Math.floor(s.charge)} of ${E.chargeCap(s)}: refill"><i class="o2-ico" aria-hidden="true"></i><b data-charge>${Math.floor(s.charge)}</b><small>/${E.chargeCap(s)}</small><span class="o2-plus" aria-hidden="true">+</span></button>
+    <button class="hr charge-hr o2-hr" data-act="batteryprompt" title="Oxygen (O₂): +1 every 5 minutes. Hunts, rallies and sonar use it. Tap to refill." aria-label="Oxygen ${Math.floor(s.charge)} of ${E.chargeCap(s)}: refill">${O2}<b data-charge>${Math.floor(s.charge)}</b><small>/${E.chargeCap(s)}</small><span class="o2-plus" aria-hidden="true">+</span></button>
   </header>`;
 }
 

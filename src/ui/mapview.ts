@@ -47,7 +47,7 @@ export function batteryModal(s: GameState): string {
     ? '<button class="btn" disabled>Used up</button>'
     : `<button class="btn glow" data-act="crystalrefill" ${s.crystals >= ref.cost ? '' : 'disabled'}>${CRY}${ref.cost}</button>`;
   return `<div class="batt-prompt charge">
-    <div class="cp-head"><div class="bp-cell" aria-hidden="true"><i style="height:${pct.toFixed(0)}%"></i></div>
+    <div class="cp-head">${consIcon('battery_pack', 'cp-tank')}
       <div><h2>Refill Oxygen</h2><div class="cp-amount"><b>${c}</b>/${cap} <span>O₂</span></div>
       <div class="cp-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
       <p class="cp-timer">${s.charge > cap ? `Over the cap · +1 regen resumes below ${cap}` : s.charge >= cap ? 'Tanks full' : `+1 in <b>${fmtClock(tm.next)}</b> · Full in <b>${fmtEta(tm.full)}</b>`}</p></div></div>

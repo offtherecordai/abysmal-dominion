@@ -61,9 +61,11 @@ function card(c: Card): string {
 const grid = (cards: string[]) => `<div class="shop-grid">${cards.join('')}</div>`;
 const honorIcon = '<span class="st-g" aria-hidden="true">✦</span>';
 const tokenIcon = () => `<img class="sc-cur" src="${uiSprite('act_crucible')}" alt="" draggable="false">`;
+/** The art team's Oxygen bundles: a framed reserve tank and a rack of tanks. Single canisters use their own item art. */
+const O2_ART: Record<string, string> = { battery_crate: 'o2_reserve', battery_cells: 'o2_reserve', battery_reactor: 'o2_bank' };
 /** A pack's picture: its store art if it has some, else its most valuable item. */
 function packFace(sku: { sku: string; category: StoreCategory; name: string }, grants: Grant[]): Face {
-  const art = sku.category === 'storm' ? sprite(`storm/${sku.sku}.webp`) : premArt(grants) ? uiSprite(`prem_${premArt(grants)}`) : null;
+  const art = sku.category === 'storm' ? sprite(`storm/${sku.sku}.webp`) : O2_ART[sku.sku] ? uiSprite(`prem_${O2_ART[sku.sku]}`) : premArt(grants) ? uiSprite(`prem_${premArt(grants)}`) : null;
   const top = [...grants].sort((x, y) => grantValue(y) - grantValue(x));
   const f = grantFace(top);
   return art ? { icon: `<img class="sc-art" src="${art}" alt="" draggable="false">`, amount: grants.length === 1 ? f.amount : '', tier: 'epic', name: f.name } : { ...f, amount: grants.length === 1 ? f.amount : `+${grants.length - 1}` };

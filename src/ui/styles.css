@@ -5768,3 +5768,6 @@ body:has(.map-screen .sea-jump) .quest-pill { visibility: hidden; }
 .sea-obj.found .sea-tag { opacity: 1; visibility: visible; }
 /* The O₂ pill always shows its cap (99/130), even on phones where other pills hide theirs. */
 .hud .o2-hr small, .o2-hr small { display: inline; font-size: 9.5px; margin-left: -2px; }
+/* The art team's painted O₂ canister replaces the drawn tank (the drawn one stays as the fallback colour shape). */
+img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none; filter: drop-shadow(0 0 2px #22d3ee99); }
+.cp-head .cp-tank { flex: 0 0 auto; width: 66px; height: 66px; object-fit: contain; filter: drop-shadow(0 0 6px #22d3ee66); }
