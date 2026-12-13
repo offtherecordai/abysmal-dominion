@@ -203,9 +203,8 @@ interface Walker {
   alpha: number;
 }
 interface Swimmer { el: HTMLElement; kind: FishKind; x: number; y: number; dir: 1 | -1; scale: number; wait: number; t: number; bob: number }
-/** The idle frame: the neutral standing pose (front three-quarter, facing right). */
-/** The idle frame (front three-quarter, facing right), and the frame for standing seen from behind. */
-const IDLE = 0, IDLE_AWAY = 5;
+/** The idle frame: the neutral standing pose (front three-quarter, facing right); walkers always settle on it. */
+const IDLE = 0;
 /** Walking right: four frames, one full cycle (mirrored for walking left). */
 const WALK_RIGHT = [1, 2, 3, 4];
 /**
