@@ -78,7 +78,9 @@ export interface March {
   /** Dredging: the pocket, the resource and how much the cargo holds will bring home. */
   gather?: { nodeId: string; res: ResourceId; amount: number };
   /** Trench Kraken rally: the 5-minute join window, then the launch (departAt = launchAt). */
-  rally?: { leader: string; you: boolean; startAt: number; launchAt: number; joiners: { name: string; power: number; at: number }[] };
+  rally?: { leader: string; you: boolean; startAt: number; launchAt: number; joiners: { name: string; power: number; at: number }[]; /** A real Covenant rally (core/covrally.ts): its id on the server's rally board. */ realId?: string };
+  /** A real rally's shared battle, written by the game server into every participant's save (core/covrally.ts). */
+  rallyOutcome?: import('./covrally').RallyOutcome;
   /** Real raids only: shared id on both players' saves, and the defender's display name. */
   raidId?: string; targetName?: string;
   /** A Guard Fleet standing watch over a smaller dome, or a strike on an Abyssal Predator (core/warden.ts). */

@@ -356,14 +356,16 @@ export function startRally(s: GameState, target: { type: 'monster' | 'intel'; id
   const launchAt = s.now + RALLY_WINDOW_MS;
   const travel = KRAKEN_TRAVEL(s, level, squad, heroIds);
   const key = uid('rl');
-  const joiners = rallyJoiners(s, key, s.now, fleetPower(s, squad, heroIds));
+  // A real Covenant (online): real members join through the server's rally board, never simulated ones.
+  const real = !!s.pact?.id;
+  const joiners = real ? [] : rallyJoiners(s, key, s.now, fleetPower(s, squad, heroIds));
   const m = takeFleet(s, target, squad, heroIds, { departAt: launchAt, arriveAt: launchAt + travel * 1000, returnAt: launchAt + travel * 2000 });
   m.allies = joiners.length; m.targetName = name;
   if (spawn) m.spawn = spawn;
   if (lv) m.lv = lv;
-  m.rally = { leader: s.commander, you: true, startAt: s.now, launchAt, joiners };
+  m.rally = { leader: s.commander, you: true, startAt: s.now, launchAt, joiners, ...(real ? { realId: key } : {}) };
   if (target.type === 'intel') { const c = contactById(s, target.id)!; c.status = 'active'; c.marchId = m.id; c.seen = true; }
-  log(s, `Rally on ${name} is mustering: ${joiners.length} Covenant members answering, launch in 5:00.`);
+  log(s, real ? `Rally on ${name} is mustering: your Covenant has been called, launch in 5:00.` : `Rally on ${name} is mustering: ${joiners.length} NPC crews answering, launch in 5:00.`);
   return { ok: true };
 }
 

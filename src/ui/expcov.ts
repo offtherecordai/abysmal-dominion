@@ -21,7 +21,7 @@ import { chips } from './common';
 import { accordsTab, territoryTab } from './territory';
 import { charterHead, charterOf, flagsPage, membersPage, warlordPage } from './charter';
 import type { UiState } from './types';
-import { helpBoard, realHelp, realHelpCount } from '../net/helpboard';
+import { helpBoard, rallyBoard, realHelp, realHelpCount } from '../net/helpboard';
 
 /** Fast-forward battle playback: round-by-round fleet strength for both sides, hero bursts, then the verdict. */
 export function playbackModal(_s: GameState, r: CombatReport, round: number, speed: number): string {
@@ -104,13 +104,19 @@ function ralliesTab(s: GameState, ui: CovUi): string {
   const power = A.totalPower(s);
   const mine = s.marches.filter((m) => m.rally && m.returnAt > s.now);
   const mineHtml = mine.map((m) => {
-    const r = m.rally!, arrived = C.rallyArrived(m, s.now), mustering = s.now < r.launchAt;
-    const roster = [{ name: r.you ? `${s.commander} (you)` : r.leader, power: A.fleetPower(s, m.squad, m.heroIds ?? []), at: r.startAt }, ...r.joiners];
+    const r = m.rally!, mustering = s.now < r.launchAt;
+    // A real rally's roster comes from the server's board: real commanders only.
+    const live = r.realId ? [...rallyBoard().open, ...rallyBoard().recent].find((x) => x.id === r.realId) : undefined;
+    const roster = live ? live.members.map((j) => ({ name: j.you ? `${s.commander} (you)` : j.name, power: j.power, at: r.startAt }))
+      : [{ name: r.you ? `${s.commander} (you)` : r.leader, power: A.fleetPower(s, m.squad, m.heroIds ?? []), at: r.startAt }, ...r.joiners];
+    const arrived = live ? roster.slice(1) : C.rallyArrived(m, s.now);
+    const outcome = m.rallyOutcome ? `<span class="tag ${m.rallyOutcome.won ? 'ok' : 'bad'}">${m.rallyOutcome.won ? 'Victory' : 'Defeat'} · ${m.rallyOutcome.members} commanders</span>` : '';
     return `<div class="cv-rally mine"><div class="row"><b>🐙 ${esc(m.targetName ?? 'Trench Kraken')}</b><span class="cv-rt">${mustering ? `Launch in <b data-until="${r.launchAt}">${fmtTime((r.launchAt - s.now) / 1000)}</b>` : s.now < m.arriveAt ? `Arrives <b data-until="${m.arriveAt}">${fmtTime((m.arriveAt - s.now) / 1000)}</b>` : `Home <b data-until="${m.returnAt}">${fmtTime((m.returnAt - s.now) / 1000)}</b>`}</span></div>
       <div class="fl-bar"><div data-bar="${r.startAt},${r.launchAt}" style="width:0%"></div></div>
       <div class="cv-joiners">${roster.map((j, i) => { const here = i === 0 || j.at <= s.now; return `<span class="${here ? 'in' : ''}">${here ? '●' : '○'} ${esc(j.name.split(' ')[0])}<small>${fmtNum(j.power)}</small></span>`; }).join('')}</div>
-      <div class="row"><span class="meta">${r.you ? 'You lead' : `Led by ${esc(r.leader)}`} · ${arrived.length + 1}/${r.joiners.length + 1} at the rally point</span>${r.you && mustering ? `<button class="btn sm ghost" data-act="rallycancel" data-v="${m.id}">Cancel</button>` : ''}</div></div>`;
+      <div class="row"><span class="meta">${r.you ? 'You lead' : `Led by ${esc(r.leader)}`} · ${r.realId ? `${roster.length} commander${roster.length === 1 ? '' : 's'}${mustering ? ' so far' : ''}` : `${arrived.length + 1}/${r.joiners.length + 1} at the rally point · NPC crews`}</span>${outcome}${r.you && mustering ? `<button class="btn sm ghost" data-act="rallycancel" data-v="${m.id}">Cancel</button>` : ''}</div></div>`;
   }).join('');
+  if (realHelp(s)) return realRallies(s, ui, mineHtml);
   const open = C.openRallies(s, power);
   const openHtml = open.map((r) => {
     const b = SEA_MONSTERS.find((x) => x.id === r.bossId)!;
@@ -121,9 +127,29 @@ function ralliesTab(s: GameState, ui: CovUi): string {
       ${sel && !r.joined ? marchComposer(s, ui, { act: 'rallyjoin', target: r.id, travel: 60 + b.level * 5, label: 'Join Rally', rally: true }) : ''}</div>`;
   }).join('');
   return `<div class="cv-rallies">${mineHtml ? `<h3>Your rallies</h3>${mineHtml}` : ''}
-    <h3>Open rallies</h3>${openHtml || '<p class="meta">No rallies mustering. A member starts one about every 10 minutes.</p>'}
+    <h3>Open rallies <i class="npc-tag">NPC</i></h3>${openHtml || '<p class="meta">No rallies mustering. A member starts one about every 10 minutes.</p>'}
     <button class="btn ghost mt" data-act="startrally">📯 Start a Kraken rally</button>
     <p class="meta">Rallies muster for 5 minutes, then launch together. Every contingent needs at least one ${esc(TROOPS.rally.name)}.</p></div>`;
+}
+
+/** A real Covenant's rallies: mustering ones from real members (join with your own fleet) and recent outcomes. */
+function realRallies(s: GameState, ui: CovUi, mineHtml: string): string {
+  const b = rallyBoard();
+  const open = b.open.filter((r) => r.launchAt > s.now && !s.marches.some((m) => m.rally?.realId === r.id));
+  const openHtml = open.map((r) => {
+    const sel = ui.rallyJoin === r.id;
+    return `<div class="cv-rally${sel ? ' sel' : ''}"><div class="row"><b>${esc(r.leader)} → ${esc(r.name)} <small>Lv ${r.level}</small></b><span class="cv-rt">Launch <b data-until="${r.launchAt}">${fmtTime((r.launchAt - s.now) / 1000)}</b></span></div>
+      <div class="fl-bar"><div data-bar="${r.startAt},${r.launchAt}" style="width:0%"></div></div>
+      <div class="cv-joiners">${r.members.map((j) => `<span class="in">● ${esc(j.name.split(' ')[0])}<small>${fmtNum(j.power)}</small></span>`).join('')}</div>
+      <div class="row"><span class="meta">${r.members.length} commander${r.members.length === 1 ? '' : 's'} · needs 1+ ${esc(TROOPS.rally.name)}</span><button class="btn sm" data-act="rallypick" data-v="${sel ? '' : r.id}">${sel ? 'Close' : 'Join'}</button></div>
+      ${sel ? marchComposer(s, ui, { act: 'rallyjoin', target: r.id, travel: 60 + r.level * 5, label: 'Join Rally', rally: true }) : ''}</div>`;
+  }).join('');
+  const recent = b.recent.filter((r) => r.outcome).slice(0, 5).map((r) => `<div class="cv-rally done"><div class="row"><b>${esc(r.leader)} → ${esc(r.name)} <small>Lv ${r.level}</small></b><span class="tag ${r.outcome!.won ? 'ok' : 'bad'}">${r.outcome!.won ? 'Victory' : 'Defeat'}</span></div><span class="meta">${r.members.map((j) => esc(j.name)).join(', ')}</span></div>`).join('');
+  return `<div class="cv-rallies">${mineHtml ? `<h3>Your rallies</h3>${mineHtml}` : ''}
+    <h3>Open rallies</h3>${openHtml || '<p class="meta">No Covenant rallies mustering right now. Start one and every member is called.</p>'}
+    ${recent ? `<h3>Recent rallies</h3>${recent}` : ''}
+    <button class="btn ghost mt" data-act="startrally">📯 Start a Kraken rally</button>
+    <p class="meta">Rallies muster for 5 minutes, then launch together. The battle is fought once with every commander's fleet and each of you gets the same result. Every contingent needs at least one ${esc(TROOPS.rally.name)}.</p></div>`;
 }
 
 /** Members, flags and the Warlord's controls: the charter screen shared with server play (ui/charter.ts). */

@@ -31,6 +31,7 @@ import { settleFreighters } from './ops/freighterEscort';
 import { settleSurge } from './systems/covenantSurge';
 import { syncDirective } from './systems/trenchDirective';
 import { BATTLE_NAME, CITADEL_NAME, occupyCitadel, reinforceCitadel, tickCitadel } from './citadel';
+import { RALLY_WAIT_MS } from './covrally';
 
 type TimedEvent = { at: number; run: () => void };
 
@@ -187,6 +188,9 @@ function casualtiesFor(state: GameState, m: March, ratio: number, woundShare: nu
 function resolveMarch(state: GameState, m: March) {
   // Raids on real players are settled by the game server, which holds both players' saves.
   if (m.target.type === 'realplayer') return;
+  // A real Covenant rally waits at the target for the server's shared battle (core/covrally.ts); after 30 minutes
+  // without one (the Covenant dissolved, the server never heard) it fights on its own.
+  if (m.rally?.realId && !m.rallyOutcome && state.now < m.arriveAt + RALLY_WAIT_MS) return;
   m.resolved = true;
   m.squad = fullSquad(m.squad);
   // Guard Fleets and strikes on predators (core/warden.ts).
@@ -206,13 +210,15 @@ function resolveMarch(state: GameState, m: March) {
     const b = leveledMonster(m.target.id, m.lv)!;
     // Rally: the Covenant members who answered add their own fleets (each ~80% of yours).
     const army = fullSquad(m.squad);
-    if (m.allies) for (const c of TROOP_CLASSES) army[c] += Math.round(m.squad[c] * 0.8 * m.allies);
+    // Offline NPC rallies add stand-in fleets (~80% of yours each); a real rally's battle was fought by the server.
+    if (m.allies && !m.rallyOutcome) for (const c of TROOP_CLASSES) army[c] += Math.round(m.squad[c] * 0.8 * m.allies);
     const surging = isSurgeSpawn(state, m.spawn);
     // A storm boss's signature ability weakens the attacking fleet for this battle (and may thicken its own hull).
     const sb = b.storm, db = sb?.debuff;
     const fleetMods = db ? { ...mods, attackPct: mods.attackPct + (db.attackPct ?? 0), defensePct: mods.defensePct + (db.defensePct ?? 0), hpPct: mods.hpPct + (db.hpPct ?? 0) } : mods;
-    const rep = simulateBattle(state, army, fleetMods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: sb?.selfHpPct ?? 0, fortified: true });
-    const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(army));
+    const rep = m.rallyOutcome?.rep ?? simulateBattle(state, army, fleetMods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: sb?.selfHpPct ?? 0, fortified: true });
+    // A shared rally battle: each contingent keeps the same share of its subs as the combined fleet did.
+    const ratio = squadSize(rep.attackerEnd) / Math.max(1, squadSize(m.rallyOutcome ? rep.attackerStart : army));
     const won = rep.winner === 'attacker';
     // A first hunt, or a win over a far weaker Leviathan, costs repairs but no hulls: every sub knocked out is
     // towed to the Medbay (only a full Medbay can still sink one).
@@ -391,6 +397,7 @@ function defendPocket(state: GameState, m: March, n: ResourceNode, o: PocketOccu
 
 function returnMarch(state: GameState, m: March) {
   if (m.target.type === 'realplayer' && !m.resolved) return; // still waiting for the server to settle it
+  if (m.rally?.realId && !m.resolved && !m.rallyOutcome && state.now < m.arriveAt + RALLY_WAIT_MS) return; // waiting for the rally's shared battle
   if (!m.resolved) resolveMarch(state, m);
   for (const c of TROOP_CLASSES) state.troops[c] = (state.troops[c] ?? 0) + (m.squad[c] ?? 0);
   if (m.loot) applyGrants(state, m.loot);

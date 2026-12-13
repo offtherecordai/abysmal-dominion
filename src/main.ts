@@ -143,7 +143,8 @@ import * as Lp from './core/loops';
 import { loops } from './core/loopstate';
 import { burstDone, noteCompletions, playSpin, takeDone, toggleRailFold } from './ui/loopsui';
 import { barTarget, flyBurst, plus } from './ui/flyfx';
-import { helpBoard, realHelp, setHelpBoard } from './net/helpboard';
+import { helpBoard, realHelp, setHelpBoard, setRallyBoard } from './net/helpboard';
+import type { RallyView } from './core/covrally';
 import type { HelpView } from './core/covhelp';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
@@ -404,6 +405,13 @@ async function loadHelp() {
   if (r) { setHelpBoard(r); render(); }
 }
 let helpPolledAt = 0;
+/** The real Covenant's rally board (mustering rallies, recent outcomes). */
+async function loadRallies() {
+  if (!gameServer || !realHelp(state)) return;
+  const r = await net<{ open: RallyView[]; recent: RallyView[] }>('ad_rally_list');
+  if (r) { setRallyBoard(r); render(); }
+}
+let ralliesPolledAt = 0;
 async function loadTargets() { const r = await net<{ targets: RealTarget[] }>('ad_targets'); if (r && ui.net) { ui.net.targets = r.targets; render(); } }
 /** When the newest line of a chat channel was posted (0 for an empty one). */
 const latestAt = (ch: ChatChan) => feed(state, ui, ch).at(-1)?.at ?? 0;
@@ -1798,7 +1806,16 @@ async function handleClick(ev: MouseEvent) {
     case 'rallyhostile': { const r = await exec('rallyhostile', v, ...fleetArgs()); result(r, '📯 Rally mustering: members have 5 minutes to join'); if (r.ok) { ui.marchHeroes = []; ui.selectedTile = null; } break; }
     case 'qmbuy': { const it = QM_ITEMS.find((x) => x.id === v); const r = await exec('qmbuy', v); if (r.ok && it) celebrate({ title: 'Covenant Shop', grants: [it.grant] }); else result(r); break; }
     case 'rallypick': ui.rallyJoin = v || null; break;
-    case 'rallyjoin': { const r = await exec('rallyjoin', v, ...fleetArgs()); result(r, '📯 Joined the rally'); if (r.ok) { ui.rallyJoin = null; ui.marchHeroes = []; } break; }
+    case 'rallyjoin': {
+      // A real Covenant's rally: joined through the server's rally board with your own fleet.
+      if (gameServer && realHelp(state)) {
+        const [sq, heroes] = fleetArgs();
+        const res = await net<{ result: { ok: boolean; reason?: string }; state?: unknown }>('ad_rally_join', { id: v, squad: sq, heroes });
+        if (!res) break;
+        if (res.result.ok) { toast('📯 Joined the rally'); ui.rallyJoin = null; ui.marchHeroes = []; } else toast(res.result.reason ?? 'Could not join', true);
+        void loadRallies(); break;
+      }
+      const r = await exec('rallyjoin', v, ...fleetArgs()); result(r, '📯 Joined the rally'); if (r.ok) { ui.rallyJoin = null; ui.marchHeroes = []; } break; }
     case 'rallycancel': result(await exec('rallycancel', v), 'Rally called off'); break;
     case 'startrally': ui.tab = 'map'; ui.mapPanel = 'hunts'; ui.selectedTile = null; break;
     case 'queues': ui.queuesOpen = !ui.queuesOpen; break;
@@ -2455,6 +2472,7 @@ function loop(now: number) {
   sync?.tick(Date.now(), ui.tab === 'map' ? 15_000 : 60_000);
   // The real Covenant's help board: refreshed every 45 s on the Dome and the Covenant screen (live hints refresh it at once).
   if (sync && (ui.tab === 'base' || ui.tab === 'covenant') && realHelp(state) && Date.now() - helpPolledAt > 45_000) { helpPolledAt = Date.now(); void loadHelp(); }
+  if (sync && ui.tab === 'covenant' && realHelp(state) && Date.now() - ralliesPolledAt > 30_000) { ralliesPolledAt = Date.now(); void loadRallies(); }
   watchNewReports();
   // Chat: the open full chat refreshes every 5 s; the mini-chat bar peeks at all three channels every 20 s.
   const fullChat = ui.chat.open || (ui.tab === 'covenant' && (ui.covTop ?? 'chat') === 'chat');
@@ -2592,7 +2610,8 @@ if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.
   // Live hints from the Trench: Covenant chat, Covenant activity, an incoming raid, a rally mustering.
   if (h.code === LIVE.COV_CHAT) { if (ui.chat.channel === 'pact' || ui.tab === 'covenant') void loadChat(); else render(); return; }
   if (h.code === LIVE.RAID_INCOMING) { sync.poke(); toast(`⚠ Incoming hostile fleet${h.content.from ? ` from ${h.content.tag ? `[${String(h.content.tag)}] ` : ''}${String(h.content.from)}` : ''}!`, true); playSonarPing(true); return; }
-  if (h.code === LIVE.RALLY) { toast(`📯 ${String(h.content.text ?? 'A Covenant rally is mustering')}`); void loadChat(); return; }
+  // A rally mustering, a member joining, or the shared battle fought (every participant's save changed: sync).
+  if (h.code === LIVE.RALLY) { toast(`📯 ${String(h.content.text ?? 'A Covenant rally is mustering')}`); void loadChat(); void loadRallies(); if (h.content.kind === 'rallydone') sync.poke(); return; }
   // Covenant Help: a member asked (refresh the board), or someone helped you (your timer moved: sync).
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'help') { void loadHelp(); return; }
   if (h.code === LIVE.COV_EVENT && h.content.kind === 'helped') { toast(`🤝 ${String(h.content.text ?? 'A Covenant member helped you')}`); sync.poke(); return; }

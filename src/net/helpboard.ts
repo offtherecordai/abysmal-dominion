@@ -15,3 +15,9 @@ export const helpBoard = () => board;
 export const realHelp = (s: GameState) => !!s.pact?.id;
 /** Open requests still answerable today, for the chip and the tab pip. */
 export const realHelpCount = (s: GameState) => (realHelp(s) ? Math.min(board.assistsLeft, board.requests.filter((r) => r.endAt > s.now && r.helps < r.maxHelps).length) : 0);
+
+/** The real Covenant's rally board as this client last saw it (server/src/covrally.ts). */
+import type { RallyView } from '../core/covrally';
+let rallies: { open: RallyView[]; recent: RallyView[]; at: number } = { open: [], recent: [], at: 0 };
+export function setRallyBoard(r: { open?: RallyView[]; recent?: RallyView[] }, at = Date.now()) { rallies = { open: r.open ?? [], recent: r.recent ?? [], at }; }
+export const rallyBoard = () => rallies;

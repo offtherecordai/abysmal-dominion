@@ -28,6 +28,7 @@ import { publishDirective, settleDirective } from './directive';
 import { recordPurchase, recordVisit } from './metrics';
 import { noteActiveDay } from '../../src/core/metrics';
 import { HELP_CMDS, postHelp } from './covhelp';
+import { postRally, settleRallies } from './covrally';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
@@ -212,6 +213,8 @@ export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: (
 export interface SyncResponse { state: GameState; serverNow: number; results?: CommandResult[]; purchase?: { ok: boolean; reason?: string; name?: string } }
 
 export function handleLoad(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): SyncResponse {
+  // Covenant rallies whose muster ended are fought first, so this load already carries the shared battle.
+  if (ctx.userId) settleRallies(nk, ctx, now, logger);
   // The first visit of a day counts toward the sign-up day's retention (aggregate only).
   const { state, out } = transact(nk, ctx, now, (s) => noteActiveDay(s), logger);
   if (out != null) recordVisit(nk, state.createdAt, out, logger);
@@ -222,6 +225,7 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
   const req = parse<{ cmds?: Command[] }>(payload);
   if (!Array.isArray(req.cmds)) throw new GameError('cmds must be an array');
   if (req.cmds.length > MAX_COMMANDS) throw new GameError(`At most ${MAX_COMMANDS} commands per request`);
+  if (ctx.userId) settleRallies(nk, ctx, now, logger);
   // Teleports are validated against other commanders' domes: near the chosen coordinate, or everywhere for a random jump.
   const want: SectorWant = { points: [], all: false };
   for (const c of req.cmds) {
@@ -236,6 +240,8 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     newSkins = s.skins.owned.filter((id) => !had.has(id));
     return r;
   }, logger, want);
+  // Covenant rallies: a rally led (march on a Kraken) goes on the board; one called off comes down.
+  if (req.cmds.some((c, i) => c && (c.t === 'march' || c.t === 'rallycancel') && out[i]?.ok)) postRally(nk, ctx.userId!, state, logger);
   // Covenant Help: a member asked, or a timer they asked about changed: refresh their requests on the board.
   if (req.cmds.some((c, i) => c && HELP_CMDS.has(c.t) && out[i]?.ok)) postHelp(nk, ctx.userId!, ctx.username, state, logger);
   // A Crystal-unlocked animated dome skin: a celebratory line in the Covenant chat.
