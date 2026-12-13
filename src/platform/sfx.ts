@@ -141,3 +141,43 @@ export function playPowerUp() {
   sp.connect(sg).connect(out); sp.start(t + 0.3); sp.stop(t + 0.75);
   setTimeout(() => { try { out.disconnect(); } catch { /* gone */ } }, 1200);
 }
+
+// ---------------- Mini-game cues (Abyssal Navigator, Leviathan Assault) ----------------
+/** A short filtered-noise burst: impacts, explosions, slams. */
+function noiseHit(dur: number, freq: number, level: number, q = 0.8) {
+  const c = ctx!, t = c.currentTime, len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+  const src = c.createBufferSource(); src.buffer = buf;
+  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.25), t + dur); f.Q.value = q;
+  const g = c.createGain(); g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(c.destination); src.start(t); src.stop(t + dur);
+}
+/** A sine or triangle blip with a pitch glide. */
+function blip(f0: number, f1: number, dur: number, level: number, type: OscillatorType = 'sine', delay = 0) {
+  const c = ctx!, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+export type MgCue = 'pickup' | 'relic' | 'patch' | 'hit' | 'crash' | 'torpedo' | 'weak' | 'armor' | 'warn' | 'slam' | 'roar' | 'win' | 'lose' | 'count' | 'go';
+/** One mini-game sound; silent when Combat & Sonar SFX is off. */
+export function playMg(cue: MgCue) {
+  if (!ready()) return;
+  switch (cue) {
+    case 'pickup': blip(880, 1320, 0.12, 0.12, 'triangle'); break;
+    case 'relic': blip(660, 990, 0.18, 0.14, 'triangle'); blip(990, 1480, 0.25, 0.1, 'sine', 0.1); break;
+    case 'patch': blip(440, 660, 0.16, 0.12, 'sine'); blip(660, 880, 0.18, 0.1, 'sine', 0.09); break;
+    case 'hit': noiseHit(0.32, 900, 0.5); blip(120, 60, 0.3, 0.3, 'sine'); break;
+    case 'crash': noiseHit(0.9, 700, 0.7); blip(90, 40, 0.8, 0.4, 'sine'); break;
+    case 'torpedo': noiseHit(0.18, 2400, 0.12, 2); blip(320, 180, 0.15, 0.06, 'triangle'); break;
+    case 'weak': noiseHit(0.35, 1600, 0.35); blip(520, 260, 0.2, 0.1, 'triangle'); break;
+    case 'armor': blip(260, 210, 0.08, 0.08, 'square'); noiseHit(0.12, 600, 0.12); break;
+    case 'warn': blip(740, 740, 0.12, 0.08, 'square'); blip(740, 740, 0.12, 0.08, 'square', 0.18); break;
+    case 'slam': noiseHit(0.6, 400, 0.7); blip(70, 35, 0.6, 0.45, 'sine'); break;
+    case 'roar': noiseHit(1.2, 300, 0.5, 4); blip(110, 55, 1.1, 0.25, 'sawtooth'); break;
+    case 'win': [523, 659, 784, 1046].forEach((f, i) => blip(f, f, 0.32, 0.1, 'triangle', i * 0.12)); break;
+    case 'lose': [392, 330, 262].forEach((f, i) => blip(f, f * 0.97, 0.4, 0.1, 'triangle', i * 0.18)); break;
+    case 'count': blip(660, 660, 0.1, 0.08, 'sine'); break;
+    case 'go': blip(990, 990, 0.25, 0.1, 'sine'); break;
+  }
+}

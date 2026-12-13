@@ -61,9 +61,11 @@ const LIVE_IDS: readonly LiveId[] = ['mobilize', 'hunt', 'dredge'];
 import type { GameState } from './state';
 import { advance } from './tick';
 import { GRID } from './mapgeo';
+import * as Nv from './minigames/navigator';
+import * as As from './minigames/assault';
 
 export interface Command { t: string; a?: unknown[] }
-export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number; /** Abyssal Roulette: the wedges the spin landed on. */ picks?: number[]; /** Harvest: resources gained. */ gained?: number }
+export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number; /** Abyssal Roulette: the wedges the spin landed on. */ picks?: number[]; /** Harvest: resources gained. */ gained?: number; /** A mini-game run as the rules scored it. */ run?: object }
 
 class BadArgs extends Error {}
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
@@ -264,6 +266,11 @@ export const COMMANDS: Record<string, Handler> = {
   oclaw: (s, a) => named(So.extract(s, int(a, 0, 0, So.CELLS - 1))),
   odescend: (s) => named(So.descend(s)),
   // ---- Trench Ops: Leviathan Trial ----
+  // Mini-games: the run is replayed from its recorded inputs (core/minigames/*), then scored and rewarded.
+  navstart: (s, a) => { const r = Nv.startNav(s, int(a, 0, 1, Nv.NAV_TIERS)); return r.ok ? { ok: true, run: r } : no(r.reason); },
+  assaultstart: (s, a) => { const r = As.startAssault(s, int(a, 0, 1, As.AS_LEVELS)); return r.ok ? { ok: true, run: r } : no(r.reason); },
+  assaultrun: (s, a) => { const r = As.runAssault(s, int(a, 0, 1, As.AS_LEVELS), a[1]); return r.ok ? { ok: true, run: r } : no(r.reason); },
+  navrun: (s, a) => { const r = Nv.runNav(s, int(a, 0, 1, Nv.NAV_TIERS), a[1]); return r.ok ? { ok: true, run: r } : no(r.reason); },
   otrial: (s, a) => { const r = Tr.fightTrial(s, taps(a, 0)); return r.ok ? { ok: true, won: true, name: String(r.damage) } : no(r.reason); },
   oblitz: (s) => { const r = Tr.quickBlitz(s); return r.ok ? { ok: true, name: String(r.damage) } : no(r.reason); },
   // ---- The Sunken Citadel: Relay Towers and the Command Panel ----

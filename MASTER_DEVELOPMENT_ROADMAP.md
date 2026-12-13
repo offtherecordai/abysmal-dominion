@@ -119,10 +119,21 @@ the crew. Interiors need art 🎨.
 Five ops exist (Sonar Salvage, Deep-Core Dive, Crucible, Leviathan Trial, Freighter Escort) + Depths + Roulette +
 Harvest Caches. To do: audit attempt limits/energy/resets; repeatable no-premium-reward modes; 30 s–3 min activities.
 
-## Phase 4 — Mini-games ❌
-Priority: **Abyssal Navigator**, **Leviathan Assault**. Then Wreck Recovery, Reactor Technician, Abyssal Discovery,
-Forgotten Civilizations. Each: controls, VFX, SFX, difficulty curve, records, rewards, pause/resume. Needs sprite art 🎨
-(sub, cave wall pieces, leviathan parts) — procedural art is not acceptable for finished features.
+## Phase 4 — Mini-games 🟡
+Both priority games are built, playable and server-checked (13 Dec). Pattern for every future mini-game: a deterministic
+fixed-step simulation in `src/core/minigames/*` (30 Hz, integer seeds, basic arithmetic + `Math.sqrt` only, so the
+Nakama JS engine replays identically), the client records only inputs, `<game>start` counts the run and fixes the
+seed, `<game>run` replays the inputs on the server and awards the result; scores go to a real leaderboard (`mg_*`).
+
+| Game | Status | Notes |
+|---|---|---|
+| Abyssal Navigator | ✅ | `core/minigames/navigator.ts`, `ui/minigames.ts`. Hand-piloted vertical dive: walls, stalactites, mines, vent currents, pressure pockets, branching channels (deep side richer), wreck discovery, crystals/relics/hull patches; 10 tiers; 5 rewarded runs/day + practice; first-clear chests; records; `mg_nav` board; pause/resume (button + app hidden). Bot-balanced: tier 1 6/6, tier 4 3/6 for a careful bot. Tests `tests/minigames.test.ts` |
+| Leviathan Assault | ✅ | `core/minigames/assault.ts`. Steer + tap/hold to fire aimed-detonation torpedoes; armour ×0.2, flanks ×1, glowing eyes ×2.5, heart/maw ×5 after each slam; telegraphed slam / ink volley / tail sweep; 3 phases with roars; 12 encounters rotating Kraken, Leviathan, Angler (per-beast weak points matched to the art); `mg_assault` board. Aimbot wins 1–4, loses 8+ |
+| Wreck Recovery | ❌ | next: claw/drone physics sim (same pattern) |
+| Forgotten Civilizations | ❌ | puzzle rooms; needs ruin art brief |
+| Reactor Technician | ❌ | circuit/flow puzzles (procedural, no art needed beyond UI) |
+| Abyssal Discovery | ❌ | creature catalogue; needs creature art brief |
+| Sound | 🟡 | synthesised cues (`playMg` in platform/sfx.ts): pickups, hits, torpedoes, weak hits, warnings, slams, roars, win/lose, countdown |
 
 ## Phase 5 — Competitive events ❌
 Hadal War, Wrath of the Kraken (Kraken Hunt exists 🔵), Black Current, War of the Forgotten Empires; calendar,

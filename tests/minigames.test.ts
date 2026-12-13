@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { handleAct, handleLeaderboard, handleLoad, setupLeaderboards } from '../server/src/game';
+import { FakeNakama, ctxFor } from './fakeNakama';
+import * as Nv from '../src/core/minigames/navigator';
+import * as As from '../src/core/minigames/assault';
+
+const logger = { info() {}, warn() {}, error() {}, debug() {} };
+const A = 'aaaaaaaa-0000-4000-8000-000000000001';
+
+/** A careful pilot: holds the middle of its channel, steers round mines and stalactites, never switches channel mid-island. */
+function pilot(seed: number, tier: number): { inputs: Nv.NavInputs; sim: Nv.NavSim } {
+  const sim = new Nv.NavSim(seed, tier), inputs: Nv.NavInputs = [];
+  let last = -1;
+  while (!sim.done) {
+    const look = sim.x + sim.speed * 0.6, w = Nv.walls(sim.course, look), isl = Nv.islandAt(sim.course, look);
+    let lo = w.top + 4, hi = w.bot - 4;
+    if (isl) { const cur = Nv.islandAt(sim.course, sim.x); const up = cur ? sim.y < (cur.top + cur.bot) / 2 : isl.top - w.top > w.bot - isl.bot; if (up) hi = isl.top - 4; else lo = isl.bot + 4; }
+    let t = (lo + hi) / 2;
+    for (const o of sim.course.obs) {
+      if (o.x < sim.x || o.x > look + 15) continue;
+      if (o.kind === 'mine') { const my = Nv.mineY(o, sim.tick); if (Math.abs(my - t) < 8) t = my > (lo + hi) / 2 ? my - 9 : my + 9; }
+      if (o.kind === 'spikeTop') t = Math.max(t, Nv.walls(sim.course, o.x).top + o.h! + 4);
+      if (o.kind === 'spikeBot') t = Math.min(t, Nv.walls(sim.course, o.x).bot - o.h! - 4);
+    }
+    const q = Math.round(Math.max(lo, Math.min(hi, t)) * 4);
+    if (q !== last) { inputs.push([sim.tick, q]); last = q; }
+    sim.step(q / 4);
+  }
+  return { inputs, sim };
+}
+/** A gunner who leads the beast, aims at the open heart, then glowing eyes, then flanks, and dodges every tell. */
+function gunner(seed: number, level: number): { inp: As.AssaultInputs; sim: As.AssaultSim } {
+  const sim = new As.AssaultSim(seed, level), inp: As.AssaultInputs = { move: [], fire: [] };
+  let last = -1;
+  while (!sim.done) {
+    const t = sim.tick + 1;
+    let tx = sim.x;
+    const sl = sim.attacks.find((a) => a.kind === 'slam' && t < a.endAt); if (sl) tx = sl.x < As.AS_W / 2 ? sl.x + 30 : sl.x - 30;
+    const sw = sim.attacks.find((a) => a.kind === 'sweep'); if (sw) tx = sw.gap!;
+    if (sim.ink.length) { let best = tx, bd = -1; for (let cx = 8; cx <= 92; cx += 4) { let d = 99; for (const k of sim.ink) { const tt = Math.max(0, (As.SUB_Y - k.y) / Math.max(10, k.vy)); d = Math.min(d, Math.abs(k.x + k.vx * tt - cx)); } if (Math.abs(cx - sim.x) < 40 && d > bd) { bd = d; best = cx; } } tx = best; }
+    const q = Math.round(Math.max(6, Math.min(94, tx)) * 4); if (q !== last) { inp.move.push([t, q]); last = q; }
+    let aim: [number, number] | null = null;
+    if (t % 10 === 0) {
+      const W = sim.beast.weak, w = t < sim.heartOpenUntil ? W[4] : sim.eyesOpen ? W[0] : W[2];
+      const ay = sim.by + w.dy, flight = Math.sqrt((As.SUB_Y - 6 - ay) ** 2 + (sim.x - 50) ** 2) / 190;
+      const ahead = sim.tick + Math.round(flight * 30), per = Math.round(260 / (1 + sim.phase * 0.25)), p = ((ahead % per) + per) % per / per, tr = p < 0.5 ? 4 * p - 1 : 3 - 4 * p;
+      const ax = Math.round((50 + (16 + sim.phase * 3) * tr + w.dx) * 4), ay4 = Math.round(ay * 4);
+      inp.fire.push([t, ax, ay4]); aim = [ax / 4, ay4 / 4];
+    }
+    sim.step(q / 4, aim);
+  }
+  return { inp, sim };
+}
+
+function setup() {
+  const nk = new FakeNakama(); setupLeaderboards(nk, logger);
+  let t = 1_700_000_000_000; const now = () => t;
+  handleLoad(ctxFor(A), nk, now);
+  const act = (t2: string, ...a: unknown[]) => handleAct(ctxFor(A), nk, JSON.stringify({ cmds: [{ t: t2, a }] }), now);
+  return { nk, now, act, tick: (ms: number) => { t += ms; } };
+}
+
+describe('Abyssal Navigator (server replays the run)', () => {
+  it('a run is counted at start, replayed from its inputs on the server, and scored exactly as the pilot saw it', () => {
+    const { act, nk } = setup();
+    const st = act('navstart', 1);
+    const seed = (st.results![0].run as { seed: number }).seed;
+    expect(Nv.navRunsLeft(st.state)).toBe(Nv.NAV_RUNS_PER_DAY - 1);
+    const { inputs, sim } = pilot(seed, 1);
+    const r = act('navrun', 1, inputs).results![0];
+    expect(r.ok).toBe(true);
+    const run = r.run as Nv.NavResult;
+    expect(run.score).toBe(sim.score);
+    expect(run.done).toBe(sim.done);
+    expect(run.rewarded).toBe(true);
+    // The replayed score is on the real leaderboard.
+    expect(handleLeaderboard(ctxFor(A), nk, JSON.stringify({ board: 'mg_nav' })).rows[0]).toMatchObject({ value: run.score, you: true });
+    if (sim.done === 'finish') { expect(run.firstClear).toBe(true); expect(act('navstart', 2).results![0].ok).toBe(true); }
+  });
+  it('refuses runs that were not started, tiers that are locked, and tampered inputs', () => {
+    const { act } = setup();
+    expect(act('navrun', 1, []).results![0]).toMatchObject({ ok: false });
+    expect(act('navstart', 3).results![0]).toMatchObject({ ok: false });
+    act('navstart', 1);
+    expect(act('navrun', 1, [[5, 99999]]).results![0]).toMatchObject({ ok: false, reason: 'Invalid run' });
+    expect(act('navrun', 1, [[9, 100], [3, 100]]).results![0]).toMatchObject({ ok: false });
+    // Abandoning (starting again) still used up the first run.
+    act('navstart', 1);
+    const s = act('navstart', 1).state;
+    expect(Nv.navRunsLeft(s)).toBe(Nv.NAV_RUNS_PER_DAY - 3);
+  });
+  it('practice runs after the daily five keep records but pay nothing', () => {
+    const { act } = setup();
+    let last: Nv.NavResult | null = null;
+    for (let i = 0; i < Nv.NAV_RUNS_PER_DAY + 1; i++) {
+      const seed = (act('navstart', 1).results![0].run as { seed: number }).seed;
+      last = act('navrun', 1, pilot(seed, 1).inputs).results![0].run as Nv.NavResult;
+    }
+    expect(last!.rewarded).toBe(false);
+    expect(last!.grants.length).toBe(0);
+  });
+});
+
+describe('Leviathan Assault (server replays the fight)', () => {
+  it('a skilled gunner wins encounter 1; the server agrees on every number and unlocks encounter 2', () => {
+    const { act } = setup();
+    const seed = (act('assaultstart', 1).results![0].run as { seed: number }).seed;
+    const { inp, sim } = gunner(seed, 1);
+    const run = act('assaultrun', 1, inp).results![0].run as As.AssaultResult;
+    expect(run.done).toBe(sim.done);
+    expect(run.score).toBe(sim.score);
+    expect(run.dealt).toBe(sim.dealt);
+    expect(run.done).toBe('win');
+    expect(run.firstClear).toBe(true);
+    expect(run.grants.some((g) => g.type === 'crystals')).toBe(true);
+    expect(act('assaultstart', 2).results![0].ok).toBe(true);
+  });
+  it('the same inputs always give the same fight; tampered or unstarted runs are refused', () => {
+    const { act } = setup();
+    const a = gunner(4242, 3), b = As.replayAssault(4242, 3, a.inp);
+    expect(b.score).toBe(a.sim.score);
+    expect(b.done).toBe(a.sim.done);
+    expect(act('assaultrun', 1, { move: [], fire: [] }).results![0]).toMatchObject({ ok: false });
+    act('assaultstart', 1);
+    expect(act('assaultrun', 1, { move: [[1, 999999]], fire: [] }).results![0]).toMatchObject({ ok: false, reason: 'Invalid run' });
+    expect(act('assaultrun', 1, { move: [], fire: [[1, 2]] }).results![0]).toMatchObject({ ok: false });
+  });
+});

@@ -38,7 +38,9 @@ export const KEY = 'state';
 export const MAX_COMMANDS = 40;
 export const MAX_PAYLOAD = 32 * 1024;
 export const BOARDS = ['power', 'magmacore'] as const;
-export type BoardId = (typeof BOARDS)[number] | 'crucible';
+/** Pilot-game personal bests (best score kept): Abyssal Navigator and Leviathan Assault. */
+export const MG_BOARDS = ['mg_nav', 'mg_assault'] as const;
+export type BoardId = (typeof BOARDS)[number] | 'crucible' | (typeof MG_BOARDS)[number];
 
 const LIVEOPS = validate(liveopsJson);
 // Must run while the module loads: Nakama freezes module-level objects once InitModule has returned.
@@ -273,6 +275,13 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     const g = groupOf(nk, ctx.userId), who = state.commander || ctx.username;
     if (g) notifyCovenant(nk, g, ctx.userId, LIVE.RALLY, 'rally', { text: `${who} launched a Covenant rally: 5 minutes to join` }, { cat: 'rally', title: 'Covenant rally launched', body: `${who} is mustering a rally. Join within 5 minutes.` }, logger);
   }
+  // Pilot games: a run the server replayed goes onto that game's leaderboard (the board keeps each pilot's best).
+  req.cmds.forEach((c, i) => {
+    const run = out[i]?.ok ? (out[i].run as { score?: number } | undefined) : undefined;
+    if (!run || typeof run.score !== 'number' || (c?.t !== 'navrun' && c?.t !== 'assaultrun')) return;
+    try { nk.leaderboardRecordWrite(c.t === 'navrun' ? 'mg_nav' : 'mg_assault', ctx.userId!, boardName(state, ctx.userId!), Math.round(run.score), 0, null); }
+    catch (e) { logger?.warn('pilot board write failed: %v', String(e)); }
+  });
   // Battles that matter to the Covenant go onto its shared report archive.
   if (ctx.userId) postReports(nk, ctx.userId, shared, logger);
   // Donations to a real Covenant's Doctrines: added to the shared table, which is mirrored back onto the save.
@@ -394,7 +403,7 @@ export interface BoardRowOut { rank: number; name: string; value: number; you: b
 export function handleLeaderboard(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string): { board: BoardId; rows: BoardRowOut[]; you: BoardRowOut | null } {
   const req = parse<{ board?: string }>(payload);
   const asked = RETIRED_BOARDS[req.board ?? ''] ?? req.board ?? '';
-  const board = ([...BOARDS, CRUCIBLE_BOARD] as readonly string[]).includes(asked) ? (asked as BoardId) : 'power';
+  const board = ([...BOARDS, CRUCIBLE_BOARD, ...MG_BOARDS] as readonly string[]).includes(asked) ? (asked as BoardId) : 'power';
   const list = nk.leaderboardRecordsList(board, ctx.userId ? [ctx.userId] : null, 50);
   // Names come from the world registry, so a rename shows at once even when the score (and so the record) did not change.
   const domes = readRegistry(nk).domes;
@@ -417,7 +426,7 @@ export function handleReset(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: (
 }
 
 export function setupLeaderboards(nk: nkruntime.Nakama, logger: nkruntime.Logger) {
-  for (const id of BOARDS) {
+  for (const id of [...BOARDS, ...MG_BOARDS]) {
     // enableRanks=true: since Nakama 3.21 rank caching is opt-in, without it every rank reads 0.
     try { nk.leaderboardCreate(id, true, 'descending', 'best', null, null, true); } catch (e) { logger.debug('leaderboard %s: %v', id, String(e)); }
   }

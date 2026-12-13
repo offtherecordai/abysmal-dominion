@@ -22,6 +22,7 @@ import * as Tr from '../core/ops/leviathanTrial';
 import { ops } from '../core/ops/state';
 import { battleWindow, citadelOf } from '../core/citadel';
 import { fmtNum, fmtTime } from '../core/format';
+import { pilotDeck } from './minigames';
 import { TUTORIAL } from '../core/progress';
 import { DAY, dayIndex, type GameState } from '../core/state';
 import { RARITY_COLOR, classIcon, heroPortrait, heroShort } from './art';
@@ -102,7 +103,7 @@ export function hubScreen(s: GameState, back: string): string {
     <div class="dp-g3"><small>NEXT MILESTONE</small><b>${stageDef(nextMs).label}</b><span>${fmtNum(depthMeters(nextMs))} m</span></div></div>`;
   return `<section class="ex-screen to-screen dp-screen">
     ${head('Depths', '', 'tab', back)}
-    <div class="ex-body dp-body">${gauge}<ol class="dp-descent">${descent}</ol>
+    <div class="ex-body dp-body">${gauge}${pilotDeck(s)}<ol class="dp-descent">${descent}</ol>
     <h3 class="to-sect">Command Programs</h3>
     ${ch >= OPENS.programs ? `<div class="to-grid to-programs">${programCards(s)}</div>` : `<p class="meta to-foot">Symbionts, the Trench Directive and the Observation Vault open in Chapter ${OPENS.programs}.</p>`}
     <p class="meta to-foot">Daily counters reset at 00:00 UTC · ${untilUtcMidnight(s.now)}</p></div></section>`;
