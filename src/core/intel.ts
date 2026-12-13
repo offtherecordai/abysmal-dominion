@@ -1,10 +1,12 @@
 /**
- * Sonar Radar Intel: a batch of 5-6 Sonar Contacts every 6 hours.
- * Locating a contact costs no Searchlight Charge; the player dispatches a sub straight to it.
+ * Sonar Intel: a batch of 6 to 8 bite-sized missions every 6 hours, near the commander's dome.
+ * Locating a mission costs no Oxygen; the player dispatches a sub straight to it.
  *
- *  - Leviathan Hunt (combat)      → Skill Manuals, Orichalcum salvage ore, Pulse Filaments
- *  - Distress Beacon (rescue)     → BioTags, crew recruits (troops), Hydro-Accelerators
- *  - Abyssal Salvage (cache)      → Crystals, Small Battery Cells, base resources
+ *  - Rogue Beast Ambush (combat)  → BioTags, Hero XP (Combat Manuals), Skill Manuals, Alloy
+ *  - Distress Beacon (rescue)     → BioTags, rescued crew (troops), resources, Hydro-Accelerators
+ *  - Sunken Supply Pod (cache)    → Hydro-Accelerators, Oxygen Canisters, Crystals, resources
+ *
+ * Every mission claimed today fills the daily Intel progress bar, with bonus chests at 2, 4 and 6.
  *  - Trench Kraken Sighting (rally, Mythic) → a Covenant Rally on a Trench Kraken
  *
  * Rescue and salvage need no battle: the sub arrives, the job is done and the reward waits to be claimed.
@@ -43,6 +45,8 @@ export interface IntelState {
   batch: number; serial: number; contacts: IntelContact[];
   /** Spare Sonar Beacons (force a fresh batch for free), and Crystal force-refreshes used today. */
   beacons: number; forced: { day: number; count: number };
+  /** Today's Intel progress bar: missions claimed today and the bonus chests opened. */
+  daily?: { day: number; n: number; got: number[] };
 }
 
 export const INTEL_MAX_LEVEL = 20;
@@ -50,7 +54,7 @@ export const INTEL_REFRESH_MS = 6 * HOUR;
 export const INTEL_REFRESH_CRYSTALS = [100, 150, 200, 300, 400] as const; // Crystal force-refresh price, rising each time in a UTC day
 export const intelXpNeed = (level: number) => 3 + level; // dispatches to the next Radar Array level
 export const RARITY_NAME: Record<IntelRarity, string> = { common: 'Standard Ping', rare: 'Deep Echo', epic: 'Abyssal Anomaly', mythic: 'Trench Signature' };
-export const KIND_NAME: Record<IntelKind, string> = { hunt: 'Leviathan Hunt', rescue: 'Distress Beacon', salvage: 'Abyssal Salvage', kraken: 'Trench Kraken Sighting' };
+export const KIND_NAME: Record<IntelKind, string> = { hunt: 'Rogue Beast Ambush', rescue: 'Distress Beacon', salvage: 'Sunken Supply Pod', kraken: 'Trench Kraken Sighting' };
 
 export const newIntel = (): IntelState => ({ level: 1, xp: 0, done: 0, batch: -1, serial: 0, contacts: [], beacons: 1, forced: { day: 0, count: 0 } });
 export const intelWindow = (now: number) => Math.floor(now / INTEL_REFRESH_MS);
@@ -61,6 +65,26 @@ export function forceRefreshCost(s: GameState): { beacon: boolean; crystals: num
   return { beacon: false, crystals: used < INTEL_REFRESH_CRYSTALS.length ? INTEL_REFRESH_CRYSTALS[used] : null };
 }
 /** Contacts worth a red dot: not yet looked at, or rewards waiting. */
+/** Missions on the scope right now that the commander can still act on (new, or back and ready to claim). */
+export const intelAvailable = (s: GameState) => s.intel.contacts.filter((c) => c.status === 'new' || c.status === 'ready').length;
+/** Daily Intel progress: bonus chests at 2, 4 and 6 missions claimed in a UTC day. */
+export const INTEL_DAILY: { at: number; grants: Grant[] }[] = [
+  { at: 2, grants: [{ type: 'batteryCells', amount: 2 }, { type: 'acceleratorMinutes', amount: 30 }] },
+  { at: 4, grants: [{ type: 'bioSignatures', heroId: 'universal', amount: 3 }, { type: 'crystals', amount: 40 }] },
+  { at: 6, grants: [{ type: 'batteryPacks', amount: 1 }, { type: 'acceleratorMinutes', amount: 120 }, { type: 'crystals', amount: 80 }] },
+];
+export function intelDaily(s: GameState): { day: number; n: number; got: number[] } {
+  const day = Math.floor(s.now / 86_400_000);
+  if (!s.intel.daily || s.intel.daily.day !== day) s.intel.daily = { day, n: 0, got: [] };
+  return s.intel.daily;
+}
+export const intelChestsReady = (s: GameState) => INTEL_DAILY.filter((c, i) => intelDaily(s).n >= c.at && !intelDaily(s).got.includes(i)).length;
+export function claimIntelChest(s: GameState, i: number): Grant[] | null {
+  const d = intelDaily(s), c = INTEL_DAILY[i];
+  if (!c || d.n < c.at || d.got.includes(i)) return null;
+  d.got.push(i); applyGrants(s, c.grants);
+  return c.grants;
+}
 export const intelAlerts = (s: GameState) => s.intel.contacts.filter((c) => (c.status === 'new' && !c.seen) || c.status === 'ready').length;
 
 // ---------------- Generation ----------------
@@ -111,9 +135,9 @@ function makeContact(s: GameState, tile: Tile, lv: number, force?: IntelKind): I
     // The Leviathan at no more than the State Age's highest beast level today.
     const kind = MON(pick(s, HUNT_POOL[rarity]));
     const m: SeaMonsterDef = leveledMonster(kind.id, Math.min(kind.level, stageFor(s.now).beast.core[1]))!;
-    return { ...base, kind: 'hunt', name: m.name, blurb: 'A rogue Leviathan is circling the trench. Track it down and finish it.',
+    return { ...base, kind: 'hunt', name: m.name, blurb: 'A rogue beast lies in ambush near your dome. A quick fight for BioTags and Hero XP.',
       monsterId: m.id, level: m.level, enemy: scaleSquad(m.enemy, k), tier: m.tier,
-      reward: [{ type: 'skillManuals', amount: [1, 2, 4][t] }, { type: 'combatManuals', amount: [4, 8, 15][t] }, { type: 'resources', bag: { orichalcum: Math.round([250, 600, 1400][t] * k) } }, { type: 'relicEssence', amount: Math.round([3, 6, 12][t] * k) }] };
+      reward: [{ type: 'bioSignatures', heroId: 'universal', amount: [1, 2, 3][t] }, { type: 'combatManuals', amount: [6, 12, 20][t] }, { type: 'skillManuals', amount: [1, 2, 4][t] }, { type: 'resources', bag: { orichalcum: Math.round([250, 600, 1400][t] * k) } }, { type: 'relicEssence', amount: Math.round([3, 6, 12][t] * k) }] };
   }
   if (roll < 0.75) {
     const hero = pick(s, SIGNATURE_HEROES[rarity]);
@@ -121,11 +145,12 @@ function makeContact(s: GameState, tile: Tile, lv: number, force?: IntelKind): I
     return { ...base, kind: 'rescue', name: pick(s, RESCUE_NAMES), blurb: `A distress beacon is pinging from the deep. Rescue the crew and recover ${HERO_BY_ID[hero]?.name.replace(/ ".*"/, '') ?? 'a hero'}'s BioTags.`,
       level: lv,
       reward: [{ type: 'bioSignatures', heroId: rarity === 'common' && nextRandom(s) < 0.5 ? 'universal' : hero, amount: [1, 2, 3][t] },
-        { type: 'troops', squad: { ironclad: Math.round(crew * 0.4), rifleman: Math.round(crew * 0.35), sapper: Math.round(crew * 0.25) } }, { type: 'acceleratorMinutes', amount: [15, 30, 60][t] }] };
+        { type: 'troops', squad: { ironclad: Math.round(crew * 0.4), rifleman: Math.round(crew * 0.35), sapper: Math.round(crew * 0.25) } },
+        { type: 'resources', bag: { rations: Math.round([1500, 3000, 6000][t] * k), obsidian: Math.round([1200, 2400, 4800][t] * k) } }, { type: 'acceleratorMinutes', amount: [15, 30, 60][t] }] };
   }
   const bag = { obsidian: Math.round([3000, 6000, 12000][t] * k), ventgas: Math.round([2500, 5000, 10000][t] * k), rations: Math.round([2500, 5000, 10000][t] * k) };
-  return { ...base, kind: 'salvage', name: pick(s, SALVAGE_NAMES[rarity]), blurb: 'Pressurized loot waits in the dark. Send a crew to haul it up.',
-    level: lv, reward: [{ type: 'crystals', amount: [20, 50, 120][t] }, { type: 'batteryCells', amount: [1, 2, 3][t] }, { type: 'resources', bag }] };
+  return { ...base, kind: 'salvage', name: pick(s, SALVAGE_NAMES[rarity]), blurb: 'A sunken supply pod: Hydro-Accelerators and Oxygen Canisters. Send a crew to haul it up.',
+    level: lv, reward: [{ type: 'acceleratorMinutes', amount: [15, 30, 60][t] }, { type: 'batteryCells', amount: [2, 3, 4][t] }, { type: 'crystals', amount: [20, 50, 120][t] }, { type: 'resources', bag }] };
 }
 
 /** Open-trench cells 1.5-7 cells from home that no other contact is using. */
@@ -135,12 +160,13 @@ function spots(s: GameState, taken: Set<string>): Tile[] {
 }
 
 /**
- * Replace every contact not in progress with a fresh batch (5 contacts, 6 from Radar Lv 5). Every batch carries the
- * free pins: one Leviathan Hunt, one Distress Beacon, one Abyssal Salvage and one Trench Kraken sighting.
+ * Replace every contact not in progress with a fresh batch: 6 missions, 7 from Radar Lv 5, 8 from Lv 10. Every batch
+ * carries one Rogue Beast Ambush, one Distress Beacon, one Sunken Supply Pod and (from Week 3) one Trench Kraken.
  */
+export const intelBatchSize = (s: GameState) => (s.intel.level >= 10 ? 8 : s.intel.level >= 5 ? 7 : 6);
 function rollBatch(s: GameState) {
   const keep = s.intel.contacts.filter((c) => c.status === 'active' || c.status === 'ready');
-  const want = Math.max(0, (s.intel.level >= 5 ? 6 : 5) - keep.length);
+  const want = Math.max(0, intelBatchSize(s) - keep.length);
   const taken = new Set(keep.map((c) => c.tileId));
   const out = [...keep];
   for (let i = 0; i < want; i++) {
@@ -231,6 +257,7 @@ export function claimIntel(s: GameState, id: string): ActionResult & { levelUp?:
   c.status = 'done';
   const it = s.intel;
   it.done++;
+  intelDaily(s).n++;
   let levelUp: number | undefined;
   if (it.level < INTEL_MAX_LEVEL) {
     it.xp += c.rarity === 'mythic' ? 3 : c.rarity === 'epic' ? 2 : 1;

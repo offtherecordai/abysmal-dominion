@@ -11,13 +11,13 @@ const find = (s: ReturnType<typeof newGame>, kind: IntelContact['kind']) => s.in
 const squad = { ironclad: 400, rifleman: 400, sapper: 400, rally: 0 };
 
 describe('Sonar Radar Intel', () => {
-  it('logs a batch of 5 contacts on open-trench cells, with a 6-hour refresh', () => {
+  it('logs a batch of 6 missions on open-trench cells, with a 6-hour refresh', () => {
     const s = fresh();
-    expect(s.intel.contacts).toHaveLength(5);
+    expect(s.intel.contacts).toHaveLength(6);
     for (const c of s.intel.contacts) expect(s.world.cells.find((t) => t.id === c.tileId)?.kind).toBe('trench');
-    expect(new Set(s.intel.contacts.map((c) => c.tileId)).size).toBe(5);
+    expect(new Set(s.intel.contacts.map((c) => c.tileId)).size).toBe(6);
     expect(nextIntelRefresh(s)).toBe(Date.UTC(2026, 11, 4, 6, 0, 0));
-    expect(intelAlerts(s)).toBe(5);
+    expect(intelAlerts(s)).toBe(6);
     runCommand(s, { t: 'intelseen' });
     expect(intelAlerts(s)).toBe(0);
     const before = s.intel.contacts.map((c) => c.id).join();

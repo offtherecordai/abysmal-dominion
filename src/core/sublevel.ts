@@ -170,11 +170,14 @@ export const showUpgradeHint = (s: GameState) => { const e = exp(s); return isBo
 // ---------------- Idle Salvage Pod ----------------
 const capMinutes = SALVAGE_CAP_HOURS * 60;
 /** Salvage boost from Salvage-type hero skills in the squad (the first slot in full, the rest half). */
+/** The pod's BioTags: about one rare BioTag every 6 hours at the first stage, a little more for each stage deeper. */
+export const salvageTagsPerMinute = (g: number) => (1 + Math.max(0, g - 1) / 25) / 360;
 export const salvageMult = (s: GameState) => 1 + formation(s).filter(Boolean).reduce((a, id, i) => a + heroBonus(s.heroes[id], 'salvage') * (i === 0 ? 1 : 0.5), 0) / 100;
 
 function accrue(s: GameState, minutes: number, into: SalvageLoot) {
   const r = salvagePerMinute(exp(s).stage), k = minutes * salvageMult(s);
   into.heroXp += r.heroXp * k; into.expManuals += r.expManuals * k; into.blueprints += r.blueprints * k;
+  into.tags = (into.tags ?? 0) + salvageTagsPerMinute(exp(s).stage) * k;
   for (const id of RESOURCE_IDS) into.bag[id] = (into.bag[id] ?? 0) + (r.bag[id] ?? 0) * k;
   return into;
 }
@@ -203,6 +206,7 @@ export const salvageGrants = (l: SalvageLoot): Grant[] => {
   if (Math.floor(l.heroXp) > 0) out.push({ type: 'combatManuals', amount: Math.floor(l.heroXp) });
   if (Math.floor(l.expManuals) > 0) out.push({ type: 'expManuals', amount: Math.floor(l.expManuals) });
   if (Math.floor(l.blueprints) > 0) out.push({ type: 'blueprints', amount: Math.floor(l.blueprints) });
+  if (Math.floor(l.tags ?? 0) > 0) out.push({ type: 'blankTags', rarity: 'rare', amount: Math.floor(l.tags ?? 0) });
   return out;
 };
 export function claimSalvage(s: GameState): Grant[] {

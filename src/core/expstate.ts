@@ -11,7 +11,7 @@ const ARMORY_CAP = 40;
 
 export const SLOTS = 5;
 
-export interface SalvageLoot { heroXp: number; expManuals: number; blueprints: number; bag: Record<string, number> }
+export interface SalvageLoot { heroXp: number; expManuals: number; blueprints: number; bag: Record<string, number>; /** BioTags (rare blank tags), fractional until claimed. */ tags?: number }
 export interface SublevelState {
   /** Deepest stage cleared (global numbering: 21 is 2-1). */
   stage: number;

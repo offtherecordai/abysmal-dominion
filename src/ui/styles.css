@@ -5857,3 +5857,64 @@ img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none;
 .ic-mq { width: 1.2em; height: 1.2em; vertical-align: -0.25em; fill: none; stroke: #67e8f9; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sc-ico .ic-mq { width: 46px; height: 46px; }
 .sc.hr-flash { outline: 2px solid #67e8f9; outline-offset: 2px; box-shadow: 0 0 22px #22d3eeaa; animation: hrFlash 1s ease-in-out 3; }
+
+/* ---- Something to tap on open: rail chips, 7-Day, Welcome Back, live events, Intel progress (ui/engage.ts) ---- */
+.al-chip { position: relative; pointer-events: auto; }
+.al-bang, .al-count { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #ef233c; color: #fff; font: 800 11px/17px var(--font-display, sans-serif); font-style: normal; text-align: center; box-shadow: 0 0 0 2px #061a33, 0 0 8px #ef233caa; }
+.al-chip .al-ico svg { width: 22px; height: 22px; fill: none; stroke: #7fe6ff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.salv-chip { overflow: visible; background: linear-gradient(0deg, #f5b84b55 var(--fill, 0%), transparent var(--fill, 0%)), linear-gradient(180deg, #0c2c55ee, #061a33ee); border-color: #f5b84b; }
+.salv-chip .chip-ico { width: 30px; height: 26px; object-fit: contain; }
+.salv-chip.ready { animation: salvGlow 1.8s ease-in-out infinite; }
+.salv-chip.full { border-color: #fde68a; }
+@keyframes salvGlow { 50% { box-shadow: 0 0 0 3px #f5b84b55, 0 0 18px #f5b84bcc; } }
+.si-chip { border-color: #a78bfa; } .si-chip .al-ico svg { stroke: #c4b5fd; }
+.intel-chip { border-color: #22d3ee; }
+.dnp-bang { position: absolute; top: -.65em; right: -.55em; width: 1.25em; height: 1.25em; border-radius: 50%; background: #ef233c; color: #fff; font: 800 .8em/1.25em var(--font-display, sans-serif); font-style: normal; text-align: center; box-shadow: 0 0 6px #ef233c; }
+.ev-hub button { position: relative; }
+.ev-hub .dot { position: absolute; top: 1px; right: 1px; }
+
+/* 7-Day sign-in */
+.si-sheet { display: flex; flex-direction: column; gap: 10px; }
+.si-sheet h2 { margin: 0; }
+.si-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.si-day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; border-radius: 10px; background: #061a33; border: 1px solid #1f3f63; }
+.si-day small { font-size: 10.5px; color: var(--muted); }
+.si-day.today { border-color: #67e8f9; box-shadow: 0 0 12px #22d3ee66; }
+.si-day.got { opacity: .6; }
+.si-day:nth-child(7) { grid-column: span 2; border-color: #f5b84b; }
+.si-ok { position: absolute; top: 3px; right: 6px; color: #34d399; font-style: normal; font-weight: 800; }
+.si-bonus { width: 100%; display: flex; justify-content: center; padding-top: 3px; border-top: 1px dashed #ffffff22; opacity: .55; }
+.si-bonus.ready { opacity: 1; border-top-color: #f5b84b; } .si-bonus.got { opacity: .4; }
+.si-earn { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 10px; background: #2a1a0644; border: 1px solid #f5b84b55; font-size: 12.5px; }
+.si-earn > b { color: #f5b84b; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
+.si-bar, .lv-bar { height: 7px; border-radius: 999px; background: #0b2440; overflow: hidden; }
+.si-bar i, .lv-bar i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #a78bfa); border-radius: inherit; }
+.si-claim { width: 100%; }
+
+/* Welcome Back */
+.wb-sheet { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.wb-art { width: 96px; height: 84px; object-fit: contain; filter: drop-shadow(0 0 14px #f5b84b88); }
+.wb-sheet h2 { margin: 0; font-size: 22px; }
+.wb-rows { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+.wb-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; background: #061a33; border: 1px solid #1f3f63; }
+.wb-row img { width: 26px; height: 26px; }
+.wb-row span { flex: 1; text-align: left; } .wb-row b { color: #86efac; font-size: 16px; font-variant-numeric: tabular-nums; }
+.wb-claim { width: 100%; margin-top: 4px; }
+
+/* Live events */
+.lv-how { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: #061a33; font-size: 12px; color: #cfe7f7; }
+.lv-how span { flex: 1; }
+.lv-go { flex: none; }
+.lv-next { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; font-size: 12px; color: var(--muted); }
+.cr-lock { font-size: 11px; color: var(--muted); }
+
+/* Sonar Intel daily progress */
+.rm-daily { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 22px; font-size: 12.5px; }
+.rm-dbar { position: relative; height: 8px; margin: 0 14px 0 4px; border-radius: 999px; background: #0b2440; }
+.rm-dbar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #22d3ee, #34d399); }
+.rm-chest { position: absolute; top: 50%; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; cursor: pointer; }
+.rm-chest img { width: 34px; height: 30px; object-fit: contain; filter: grayscale(.7) brightness(.8); }
+.rm-chest small { font-size: 10px; color: var(--muted); margin-top: -2px; }
+.rm-chest.ready img { filter: drop-shadow(0 0 8px #f5b84b); animation: salvGlow 1.6s ease-in-out infinite; }
+.rm-chest.got img { filter: none; opacity: .7; }
+.rm-chest:disabled { cursor: default; }

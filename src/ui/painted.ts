@@ -145,7 +145,7 @@ function plotHtml(s: GameState, o: View3DOpts, plotId: string, mini: boolean): {
       const at = LOCK_PLATE[plotId];
       plate = `<span class="dnp lock"${at ? ` style="left:${at[0] * 100}%;top:${at[1] * 100}%"` : ''}><i>🔒</i><b>T${pl.tier}</b></span>`;
     }
-    else if (b) plate = `<span class="dnp${busy ? ' busy' : up ? ' up' : level ? '' : ' build'}">${roleIcon(b, 'dnp-ic')}<b>${esc(BUILDINGS[b].short)}</b><em>${level ? `Lv ${level}` : 'Build'}</em>${busy ? '<u aria-label="upgrading">⏱</u>' : up ? '<u aria-label="can upgrade">▲</u>' : ''}</span>`;
+    else if (b) plate = `<span class="dnp${busy ? ' busy' : up ? ' up' : level ? '' : ' build'}">${roleIcon(b, 'dnp-ic')}<b>${esc(BUILDINGS[b].short)}</b><em>${level ? `Lv ${level}` : 'Build'}</em>${busy ? '<u aria-label="upgrading">⏱</u>' : up ? '<u aria-label="can upgrade">▲</u>' : ''}${o.alerts?.has(plotId) ? '<i class="dnp-bang" aria-label="Something to do">!</i>' : ''}</span>`;
     else plate = `<span class="dnp open">${roleIcon('open', 'dnp-ic')}<b>Build</b></span>`;
   }
   const act = mini ? 'disabled' : locked ? `data-act="lockedplot" data-v="${pl.tier}"` : `data-act="selplot" data-v="${plotId}"`;

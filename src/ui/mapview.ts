@@ -26,7 +26,7 @@ import * as G from '../core/veil';
 import { veilHomeCard, veilRivalRow } from './veil';
 import { breachHomeCard } from './breach';
 import * as I from '../core/intel';
-import { CRY, O2, consIcon, esc, sprite } from './html';
+import { CRY, O2, consIcon, esc, sprite, uiSprite } from './html';
 import { POCKET_KINDS, kindUnlocked, searchKinds, searchMaxLv, tidyQuery, newSearch, type SearchTab } from './sonarsearch';
 import * as Wd from '../core/warden';
 import { nameplateHtml, predatorIcon, wardenDomeCard } from './profile';
@@ -87,6 +87,13 @@ function intelCard(s: GameState, c: I.IntelContact): string {
     <div class="ic-act">${intelAction(s, c, true)}</div></div>`;
 }
 /** Sonar Radar: Radar Array level, refresh countdown, force refresh, and the contact cards. */
+/** Today's Intel progress: missions claimed today, with bonus chests at 2, 4 and 6. */
+function intelDailyBar(s: GameState): string {
+  const d = I.intelDaily(s), top = I.INTEL_DAILY.at(-1)!.at;
+  const chests = I.INTEL_DAILY.map((c, i) => { const got = d.got.includes(i), ok = d.n >= c.at && !got;
+    return `<button class="rm-chest${got ? ' got' : ok ? ' ready' : ''}" style="left:${(c.at / top) * 100}%" data-act="intelchest" data-v="${i}" ${ok ? '' : 'disabled'} title="${c.at} missions today" aria-label="Intel chest at ${c.at} missions${got ? ': opened' : ok ? ': ready' : ''}"><img src="${uiSprite(`chest_${[25, 50, 100][i]}${got ? '_open' : ''}`)}" alt="" draggable="false"><small>${c.at}</small></button>`; }).join('');
+  return `<div class="rm-daily"><span>Today's Intel <b>${Math.min(d.n, top)}/${top}</b></span><div class="rm-dbar"><i style="width:${Math.min(100, (d.n / top) * 100).toFixed(0)}%"></i>${chests}</div></div>`;
+}
 export function radarModal(s: GameState): string {
   const it = s.intel, need = I.intelXpNeed(it.level), maxed = it.level >= I.INTEL_MAX_LEVEL;
   const cost = I.forceRefreshCost(s);
@@ -98,10 +105,11 @@ export function radarModal(s: GameState): string {
   const cards = [...it.contacts].sort((a, b) => order[a.status] - order[b.status]).map((c) => intelCard(s, c)).join('');
   return `<div class="radar-modal">
     <div class="rm-head"><div class="rm-dish" aria-hidden="true"><i></i></div>
-      <div class="rm-title"><h2>Sonar Radar</h2><div class="rm-level"><span class="rm-lv">Radar Array Lv. ${it.level}</span>${maxed ? '<small>Max level</small>' : `<small>${it.xp}/${need} dispatches to Lv. ${it.level + 1}</small>`}</div>
+      <div class="rm-title"><h2>Sonar Intel</h2><div class="rm-level"><span class="rm-lv">Radar Array Lv. ${it.level}</span>${maxed ? '<small>Max level</small>' : `<small>${it.xp}/${need} dispatches to Lv. ${it.level + 1}</small>`}</div>
         <div class="rm-xp"><i style="width:${maxed ? 100 : (it.xp / need) * 100}%"></i></div></div></div>
     <div class="rm-refresh"><span>Fresh contacts in <b data-until="${I.nextIntelRefresh(s)}">${fmtTime((I.nextIntelRefresh(s) - s.now) / 1000)}</b></span>${refresh}</div>
-    <p class="rm-note">Locating a contact costs no Oxygen: tap one to pan the map to it and dispatch a sub. ${it.contacts.length} contacts on the scope · ${it.done} dispatches completed.</p>
+    ${intelDailyBar(s)}
+    <p class="rm-note">Tap a mission to pan the map straight to it, then DISPATCH. Locating costs no Oxygen. ${I.intelAvailable(s)} of ${it.contacts.length} missions open · ${it.done} completed.</p>
     <div class="intel-grid">${cards || '<p class="meta">The scope is quiet. Fresh contacts arrive with the next refresh.</p>'}</div></div>`;
 }
 /** Map side panel for a selected Intel contact. */
@@ -185,7 +193,7 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const homeColor = skin?.palette?.accent ?? E.domeTier(s).palette.accent;
   const color = (o: string) => (o === 'player' ? w.playerPact.color : w.pacts.find((a) => a.id === o)?.color);
   const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : '') : w.pacts.find((a) => a.id === o)?.tag ?? '');
-  const sea = !seaGate.mod ? '<div class="seamap map-loading" role="status"><span class="btn-spin" aria-hidden="true"></span>Charting the trench…</div>' : seaGate.mod.seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAlerts(s), relocating: ui.relocating || !!ui.terrPlace, place: ui.terrPlace && !ui.terrPlace.startsWith('pin:') ? ui.terrPlace as 'bastion' | 'pylon' | 'lure' : null, soft, storm });
+  const sea = !seaGate.mod ? '<div class="seamap map-loading" role="status"><span class="btn-spin" aria-hidden="true"></span>Charting the trench…</div>' : seaGate.mod.seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAvailable(s), relocating: ui.relocating || !!ui.terrPlace, place: ui.terrPlace && !ui.terrPlace.startsWith('pin:') ? ui.terrPlace as 'bastion' | 'pylon' | 'lure' : null, soft, storm });
   const placeBar = ui.terrPlace ? placeHerald(ui.terrPlace) : ui.relocating ? `<div class="tp-herald" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
   // Storm bosses are listed (first) only while the storm is overhead.
   // Storm bosses ride in a strip of five cells above the list (only while the storm is overhead), so the sheet never scrolls.

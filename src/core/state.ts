@@ -213,7 +213,9 @@ export interface GameState {
   /** Snapshot of stats at the start of the current day (daily quest progress = stats - dailyBase). */
   daily: { day: number; base: Record<StatKey, number>; claimed: string[]; milestonesClaimed: number[] };
   quests: { chapter: number; claimed: string[] };
-  login: { streak: number; lastClaimDay: number; /** Day a missed day was last forgiven (once every 7 days). */ graceDay?: number };
+  login: { streak: number; lastClaimDay: number; /** Day a missed day was last forgiven (once every 7 days). */ graceDay?: number; /** Day the 7-Day "Earn It" bonus was last claimed. */ bonusDay?: number };
+  /** Always-live events' scores this 3-day round (core/liveops.ts). */
+  live?: import('./liveops').LiveState;
   chests: { supplyReadyAt: number; beaconDay: number };
   bounties: { done: string[] };
   events: { points: Record<string, number>; claimed: Record<string, number[]> };

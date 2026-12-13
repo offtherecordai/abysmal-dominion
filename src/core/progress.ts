@@ -8,6 +8,7 @@ import { prestigePerks } from '../monetization/prestige';
 import { level, magmaCoreLevel } from './economy';
 import { applyGrants } from './grants';
 import { DAY, HOUR, STAT_KEYS, dayIndex, log, type GameState } from './state';
+import { LOGIN_BONUS, LOGIN_BONUS_POINTS, liveAward, liveReadyAll } from './liveops';
 
 export const passXp = (s: GameState, n: number) => { s.seasonPass.xp += n; };
 
@@ -20,14 +21,17 @@ export function eventWindow(s: GameState, def: ServerEventDef): EventWindow {
 }
 export const eventWindows = (s: GameState) => SERVER_EVENTS.map((d) => eventWindow(s, d));
 
-type AwardKind = 'kill' | 'monster' | 'build' | 'research' | 'train' | 'capture' | 'rally';
+type AwardKind = 'kill' | 'monster' | 'build' | 'research' | 'train' | 'capture' | 'rally' | 'dredge' | 'haul';
 const SCORING: Record<AwardKind, [EventId, number][]> = {
   kill: [['trench_kill', 1]], monster: [['trench_kill', 10]], build: [['mobilization', 20]], research: [['mobilization', 25]],
   train: [['mobilization', 0.2]], capture: [['throne_clash', 100]], rally: [['throne_clash', 60], ['trench_kill', 10]],
+  dredge: [], haul: [],
 };
 /** Live-ops multipliers per server event (e.g. a double-points weekend). 0 disables an event's scoring. */
 export const eventMultipliers: Record<string, number> = {};
 export function award(s: GameState, kind: AwardKind, amount: number) {
+  // The always-live events (liveops.ts) score from the same moments.
+  if (kind !== 'kill' && kind !== 'capture') liveAward(s, kind, amount);
   for (const [id, pts] of SCORING[kind]) {
     const w = eventWindow(s, SERVER_EVENTS.find((e) => e.id === id)!);
     if (!w.active) continue;
@@ -124,6 +128,17 @@ export function claimLogin(s: GameState): Grant[] | null {
   return g;
 }
 
+/** 7-Day sign-in, "Earn It": once today's sign-in is claimed and the day's activity reaches LOGIN_BONUS_POINTS. */
+export const loginBonusIdx = (s: GameState) => (s.login.lastClaimDay === dayIndex(s.now) ? (s.login.streak - 1 + 7) % 7 : nextLoginDay(s));
+export const loginBonusClaimed = (s: GameState) => s.login.bonusDay === dayIndex(s.now);
+export const loginBonusReady = (s: GameState) => !loginClaimable(s) && !loginBonusClaimed(s) && dailyPoints(s) >= LOGIN_BONUS_POINTS;
+export function claimLoginBonus(s: GameState): Grant[] | null {
+  if (!loginBonusReady(s)) return null;
+  const g = LOGIN_BONUS[loginBonusIdx(s)];
+  s.login.bonusDay = dayIndex(s.now); applyGrants(s, g);
+  return g;
+}
+
 // ---------------- Free chests ----------------
 export const SUPPLY_CHEST_HOURS = 4;
 export const supplyChestReady = (s: GameState) => s.now >= s.chests.supplyReadyAt;
@@ -175,6 +190,8 @@ export function advanceTutorial(s: GameState): boolean {
 export interface BadgeInputs {
   /** Heroes with enough BioTags to recruit or raise a star. */
   heroActions: number;
+  /** Dome extras: the AFK Salvage Chest and idle queues (main.ts). */
+  baseExtras?: number;
   /** Depth Milestones reached and not yet claimed. */
   depthsMilestones: number;
   /** Sonar Contacts whose fleet is home with a reward to collect. */
@@ -198,11 +215,11 @@ export function badges(s: GameState, x: BadgeInputs) {
     + (chapterChestReady(s) ? 1 : 0)
     + DAILY_QUESTS.filter((q) => !s.daily.claimed.includes(q.id) && dailyProgress(s, q.id) >= q.count).length
     + DAILY_MILESTONES.filter((m, i) => dailyPoints(s) >= m.points && !s.daily.milestonesClaimed.includes(i)).length
-    + (loginClaimable(s) ? 1 : 0) + x.questExtras;
+    + (loginClaimable(s) ? 1 : 0) + (loginBonusReady(s) ? 1 : 0) + x.questExtras;
   const events = eventWindows(s).reduce((a, w) => a + (w.active ? w.def.tiers.filter((t, i) => (s.events.points[w.key] ?? 0) >= t.points && !(s.events.claimed[w.key] ?? []).includes(i)).length : 0), 0)
-    + x.eventExtras + (x.eventNew ? 1 : 0);
+    + liveReadyAll(s) + x.eventExtras + (x.eventNew ? 1 : 0);
   return {
-    base: supplyChestReady(s) ? 1 : 0,
+    base: (supplyChestReady(s) ? 1 : 0) + (x.baseExtras ?? 0),
     quests, events,
     sublevel: x.depthsMilestones,
     heroes: x.heroActions,

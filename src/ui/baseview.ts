@@ -239,7 +239,20 @@ export function dominionOpts(s: GameState, ui: UiState): View3DOpts {
   const queueTargets = new Set(s.queues.build.map((q) => q.target));
   const upgradable = new Set(A.unlockedPlots(s).filter((p) => s.plots[p.id].building && A.buildCheck(s, p.id).ok).map((p) => p.id));
   const tut = !s.tutorial.done ? P.TUTORIAL[s.tutorial.step]?.target : undefined;
-  return { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable };
+  return { tier, skin: s.skins.equipped, selectedPlot: ui.sheet ? ui.selectedPlot : null, tutTarget: ui.sheet && tut === `build-${ui.selectedPlot}` ? undefined : tut, queueTargets, upgradable, alerts: idlePlots(s) };
+}
+
+/** Buildings with a job waiting: the Abyssal Lab with no research, the Drydock with no training, the Medbay with damaged subs and no repair. */
+export function idlePlots(s: GameState): Set<string> {
+  const out = new Set<string>();
+  if (!s.tutorial.done) return out;
+  const wounded = TROOP_CLASSES.reduce((a, c) => a + (s.wounded[c] ?? 0), 0);
+  for (const pl of A.unlockedPlots(s)) {
+    const st = s.plots[pl.id], b = st?.building ?? pl.fixed;
+    if (!b || !(st?.level ?? 0)) continue;
+    if ((b === 'archive' && !s.queues.research) || (b === 'barracks' && !s.queues.train) || (b === 'dome' && wounded > 0 && !s.queues.repair)) out.add(pl.id);
+  }
+  return out;
 }
 
 export function baseView(s: GameState, ui: UiState, badges: Record<string, number> = {}): string {

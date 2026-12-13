@@ -63,6 +63,8 @@ import { RESOURCES, type ResourceId } from './data/resources';
 import { canRecruit, isRecruited, promoteCost, type ScanResult } from './core/heroes';
 import { BUILDINGS } from './data/buildings';
 import * as P from './core/progress';
+import * as I from './core/intel';
+import * as Lv from './core/liveops';
 import * as G from './core/veil';
 import { mergeGrants } from './core/grants';
 import { musicDebug, preloadMusic, setMusic, unlockAudio } from './platform/audio';
@@ -107,6 +109,7 @@ import { refreshBreach } from './ui/breach';
 import { type CombatReport } from './core/reports';
 import { drydockOverlay, medbayOverlay, repairCount } from './ui/fleet';
 import { resupplyAnim } from './ui/catchup';
+import { salvageReady } from './ui/engage';
 import { chapterAnim } from './ui/screens';
 import { probeArt } from './ui/art';
 import { equalSquad, fleetHeroes } from './ui/command';
@@ -116,7 +119,7 @@ import { engineeringOverlay } from './ui/engineering';
 import { startCoreFx } from './ui/corefx';
 import { setSwimActive } from './ui/domeswim';
 import { focusPainted, mountPainted, paintedDragged } from './ui/painted';
-import { dominionOpts } from './ui/baseview';
+import { dominionOpts, idlePlots } from './ui/baseview';
 import { RESEARCH_BY_ID, type BranchId } from './data/research';
 import {
   DOCK_TABS, alertBar, alertRail, bottomDock, hudTop, queuesDrawer, questPill, baseView, clampSquad, lazyHtml, loadLazy, mapView, modalHtml, onLazyReady,
@@ -480,7 +483,10 @@ function badgeCounts() {
   const b = P.badges(state, {
     heroActions, shopClaims, covenantHelp, covenantClaims,
     depthsMilestones: X.unclaimedMilestones(state),
-    contactsReady: state.intel.contacts.filter((c) => c.status === 'ready').length,
+    // Open Sonar Intel missions (new or back and ready) point to the Trench Map.
+    contactsReady: I.intelAvailable(state) + I.intelChestsReady(state),
+    // The Dome: the AFK Salvage Chest, and idle research / training / repairs / builders.
+    baseExtras: (salvageReady(state) ? 1 : 0) + idlePlots(state).size + (state.queues.build.length < A.builderSlots(state) ? 1 : 0),
     questExtras: Cu.milestonesReady(state) + pendingMail(state).length + (state.resupply ? 1 : 0),
     eventExtras: Su.claimableCount(state),
     eventNew: !!k && k !== eventSeen && ui.tab !== 'events',
@@ -595,6 +601,7 @@ function render() {
   app.querySelectorAll<HTMLElement>('[data-keep]').forEach((el) => scrollMemo.set(el.dataset.keep!, { l: el.scrollLeft, t: el.scrollTop }));
   if (state.tutorial.done && !tutDoneSeen) { tutDoneSeen = true; toast('Tutorial complete! Stipend: 100 Crystals · 200 ALLOY · 15m Hydro-Accelerators'); }
   popBreachNotice();
+  popWelcome();
   popQueuedOffer();
   noteStormSchedule();
   noteBuilds();
@@ -800,7 +807,36 @@ function refreshLive() {
 
 function persist() {
   save(store, state, SAVE_KEY);
-  try { store?.set(WALL_KEY, String(Date.now())); } catch { /* ignore */ }
+  try { store?.set(WALL_KEY, String(Date.now())); store?.set(AWAY_KEY, JSON.stringify({ at: Date.now(), res: pickRes(state) })); } catch { /* ignore */ }
+}
+
+/**
+ * Welcome Back: what the dome produced while the commander was away. persist() keeps the last resource totals and
+ * when they were seen; coming back after 5+ minutes, the difference is shown with a CLAIM button (production is
+ * banked by the economy as it happens: the sheet is the moment it is collected and counted).
+ */
+const AWAY_KEY = 'ad.away', WELCOME_MIN_MS = 5 * 60_000;
+const WELCOME_RES = ['obsidian', 'ventgas', 'rations', 'orichalcum'] as const;
+const pickRes = (s: GameState) => Object.fromEntries(WELCOME_RES.map((r) => [r, Math.floor(s.resources[r] ?? 0)]));
+let pendingWelcome: import('./ui/engage').WelcomeBack | null = null;
+function checkWelcome() {
+  let seen: { at: number; res: Record<string, number> } | null = null;
+  try { const raw = store?.get(AWAY_KEY); seen = raw ? JSON.parse(raw) : null; } catch { seen = null; }
+  if (!seen || !seen.at) return;
+  const awayMs = Date.now() - seen.at;
+  if (awayMs < WELCOME_MIN_MS) return;
+  const gains: Record<string, number> = {};
+  for (const r of WELCOME_RES) { const d = Math.floor((state.resources[r] ?? 0) - (seen.res?.[r] ?? 0)); if (d > 0) gains[r] = d; }
+  // Seen now: a second check (another resume) counts from here.
+  try { store?.set(AWAY_KEY, JSON.stringify({ at: Date.now(), res: pickRes(state) })); } catch { /* ignore */ }
+  if (!Object.keys(gains).length) return;
+  pendingWelcome = { awayMs, gains };
+  if (popWelcome()) render();
+}
+/** Show Welcome Back once nothing else is up (the Re-Supply crate, a tutorial step or a reward card goes first). */
+function popWelcome(): boolean {
+  if (!pendingWelcome || ui.modal || !state.introSeen || !state.tutorial.done) return false;
+  ui.modal = { kind: 'welcomeback', w: pendingWelcome }; pendingWelcome = null; return true;
 }
 
 /** The fleet the composer describes: the clamped squad and the picked heroes still in port. */
@@ -1872,6 +1908,25 @@ async function handleClick(ev: MouseEvent) {
     case 'claimmail': { const m = pendingMail(state).find((x) => x.id === v); if ((await exec('claimmail', v)).ok && m) celebrate({ title: 'Mail', grants: m.grants, chest: 'crate_open' }); break; }
     case 'claimdaily': { const q = DAILY_QUESTS.find((x) => x.id === v); const r = await exec('claimdaily', v); if (r.ok && q) celebrate({ tag: 'COMPLETE', title: 'Daily Directive', grants: [], pts: q.points }); else result(r); break; }
     case 'dailymilestone': { const m = DAILY_MILESTONES[Number(v)]; if ((await exec('dailymilestone', Number(v))).ok && m) celebrate({ title: 'Activity Chest', grants: m.reward, chest: `chest_${m.points}_open` }); break; }
+    // ---- Something to tap the moment the game opens (ui/engage.ts) ----
+    case 'salvagechest': { const g = X.salvageGrants(X.salvage(state).loot); const r = await exec('claimidle'); if (r.ok && g.length) celebrate({ tag: 'AFK SALVAGE', title: 'Salvage Chest', grants: g, chest: 'crate_open' }); else if (r.ok) toast('The Salvage Chest is still filling'); else result(r); break; }
+    case 'signin': ui.modal = { kind: 'signin' }; break;
+    case 'signinall': {
+      const got: Grant[] = [];
+      if (P.loginClaimable(state)) { const g = LOGIN_REWARDS[P.nextLoginDay(state)]; if ((await exec('claimlogin')).ok && g) got.push(...g); }
+      if (P.loginBonusReady(state)) { const g = Lv.LOGIN_BONUS[P.loginBonusIdx(state)]; if ((await exec('claimloginbonus')).ok && g) got.push(...g); }
+      if (got.length) celebrate({ tag: `DAY ${((state.login.streak - 1) % 7) + 1}`, title: '7-Day Sign-In', grants: got, chest: 'chest_50_open' }); else toast('Nothing to claim yet');
+      break;
+    }
+    case 'liveclaim': { const id = v as import('./core/liveops').LiveId, i = Number(el.dataset.i), t = Lv.LIVE_BY_ID[id]?.tiers[i]; const r = await exec('liveclaim', v, i); if (r.ok && t) celebrate({ tag: `${fmtNum(t.points)} PTS`, title: Lv.LIVE_BY_ID[id].name, grants: t.reward }); else result(r); break; }
+    case 'liveclaimall': {
+      const id = (v || undefined) as import('./core/liveops').LiveId | undefined;
+      const got = Lv.LIVE_EVENTS.filter((e) => !id || e.id === id).flatMap((e) => e.tiers.filter((t, i) => Lv.livePoints(state, e.id) >= t.points && !(Lv.live(state).got[e.id] ?? []).includes(i)).flatMap((t) => t.reward));
+      const r = await exec('liveclaimall', v); if (r.ok) celebrate({ tag: 'MILESTONES', title: id ? Lv.LIVE_BY_ID[id].name : 'Live Events', grants: got }); else result(r); break;
+    }
+    case 'livego': if (v === 'trial') { ui.modal = null; pressAct('tab', 'sublevel'); xpUi().mode = 'trial'; forgetPaneScroll(); void loadTrialBoard(); } break;
+    case 'intelchest': { const i = Number(v), c = I.INTEL_DAILY[i]; const r = await exec('intelchest', i); if (r.ok && c) celebrate({ tag: `${c.at} MISSIONS`, title: 'Sonar Intel Chest', grants: c.grants, chest: 'chest_75_open' }); else result(r); break; }
+    case 'welcomeclaim': { const m = ui.modal; if (m?.kind === 'welcomeback') celebrate({ tag: 'OFFLINE', title: 'Welcome Back!', grants: [{ type: 'resources', bag: m.w.gains as Partial<Record<ResourceId, number>> }], note: 'Produced while you were away' }); else ui.modal = null; break; }
     case 'claimlogin': { const kept = P.loginGraceUsed(state), g = LOGIN_REWARDS[P.nextLoginDay(state)]; if ((await exec('claimlogin')).ok) { celebrate({ tag: `DAY ${state.login.streak}`, title: 'Login Streak', grants: g ?? [] }); if (kept) toast(`You missed a day, and your streak was kept: Day ${state.login.streak}`); } break; }
     case 'supply': { const g = P.supplyChestContents(state); const r = await exec('supply'); if (r.ok) celebrate({ title: 'Supply Drop', grants: g, chest: 'crate_open' }); else toast('The next supply drop is still on its way', true); break; }
     case 'covgift': { const g = covGifts(state).find((x) => x.id === v); const r = await exec('covgift', v); if (r.ok && g) celebrate({ title: g.name, grants: g.grants, chest: 'chest_50_open' }); else result(r); break; }
@@ -2288,7 +2343,7 @@ window.addEventListener('popstate', () => {
   clearTimeout(exitArmed);
   exitArmed = window.setTimeout(armBack, 2500);
 });
-document.addEventListener('visibilitychange', () => { persist(); scheduleNotifications(state, 0); if (!document.hidden) { nextQueuedBattle(); requestAnimationFrame(() => render()); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && boot?.classList.contains('out') !== false) checkWelcome(); persist(); scheduleNotifications(state, 0); if (!document.hidden) { nextQueuedBattle(); requestAnimationFrame(() => render()); } });
 // The city's zoom floor depends on the screen's size: fit it again when the size changes (rotation, split screen).
 window.addEventListener('resize', () => { const city = app.querySelector<HTMLElement>('.city'); if (city) applyCityZoom(city); });
 
@@ -2317,7 +2372,7 @@ function bootDone() {
   if (!boot?.isConnected || boot.classList.contains('out')) return;
   boot.classList.add('out');
   setTimeout(() => boot.remove(), 450);
-  void checkResupply();
+  void checkResupply().then(checkWelcome);
 }
 /** Opening the game is activity: a return after 24 hours away packs the Re-Supply Crate, shown at once. */
 async function checkResupply() {

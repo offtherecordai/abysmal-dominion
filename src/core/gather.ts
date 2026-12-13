@@ -19,6 +19,7 @@ import { type Squad } from '../data/troops';
 import { marchCapacity } from './actions'; // called at run time only (actions imports this module too)
 import { troopTier } from './economy';
 import { armyPower } from './combat';
+import { award } from './progress'; // called at run time only
 import { homeTile, tileById, travelTo } from './world';
 import { MAP_SCALE, R_DEAD, TILE_WIDTH, centerDist, fromCoord, hash01, intelPos, nodePos, seededStream, tilePos, toCoord, worldSize, zoneAt, type Zone } from './mapgeo';
 import { abyssAt } from './seabed';
@@ -301,5 +302,7 @@ export function settleGather(s: GameState, m: March) {
   const bag: Partial<Record<ResourceId, number>> = { [m.gather.res]: hauled };
   if (n.kind === 'ore' && n.level >= 4) bag.orichalcum = Math.round(amount * ALLOY_SHARE);
   m.loot = [{ type: 'resources', bag } as Grant];
+  // Deep Dredge Rush (and the calendar events' hook): a pocket reached, and its haul.
+  award(s, 'dredge', 1); award(s, 'haul', hauled);
   log(s, `Squad anchored on the ${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind]} (Lv ${n.level}): dredging${bonusPct ? ` (+${bonusPct}% yield)` : ''}.`);
 }

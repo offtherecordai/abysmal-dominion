@@ -27,6 +27,8 @@ export interface View3DOpts {
   tutTarget?: string;
   queueTargets?: Set<string>;
   upgradable?: Set<string>;
+  /** Plots with something to start or claim (idle research, training or repairs): a red ! on the nameplate. */
+  alerts?: Set<string>;
 }
 
 interface PlotView { key: string; obj: Obj | null; sprite: SpriteObj | null; plate: HTMLButtonElement; top: number; label: string; scale: number }

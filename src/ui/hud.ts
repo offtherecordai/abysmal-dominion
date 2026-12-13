@@ -32,6 +32,7 @@ import { O2, RES_ART, esc, sprite, uiSprite, withItemIcons } from './html';
 import * as Wd from '../core/warden';
 import { refits } from '../core/drydock';
 import { DOCK_ROW, dot, marchUnlock, queueBox } from './common';
+import { engageChips } from './engage';
 import type { Tab, UiState } from './types';
 
 // ---------------- Chrome: locked mobile viewport ----------------
@@ -75,6 +76,8 @@ export function alertRail(s: GameState, ui: UiState): string {
   const gv = ui.tab === 'base' || ui.tab === 'map' ? veilChip(s) : ''; if (gv) out.push(gv);
   // A burning dome: the burn timer and hull reading, on the same two screens.
   const tb = ui.tab === 'base' || ui.tab === 'map' ? breachChip(s) : ''; if (tb) out.push(tb);
+  // On the Dome: the AFK Salvage Chest, the 7-Day sign-in and Sonar Intel (the Trench Map has its own radar).
+  if (ui.tab === 'base' && s.tutorial.done) out.push(...engageChips(s));
   const sg = E.surgeAt(s), th = E.thermal(s);
   if (sg) out.push(`<button class="al-chip ${sg.active ? 'danger' : 'warn'}" data-act="thermal" title="${esc(sg.name)} ${sg.active ? 'is hitting the dome' : 'incoming'} · heat ${th.heat} vs demand ${th.demand}${th.balance < 0 ? ' · integrity dropping: upgrade the Magma Core or Thermal Exchanger' : ''}">
     <span class="al-ico" aria-hidden="true">❄</span><b data-until="${sg.active ? sg.endAt : sg.startAt}">${fmtTime(((sg.active ? sg.endAt : sg.startAt) - s.now) / 1000)}</b><small>${sg.active ? 'Surge' : 'Cold'}</small></button>`);

@@ -17,7 +17,9 @@ import { TROOPS, TROOP_CLASSES, squadSize } from '../data/troops';
 import * as A from '../core/actions';
 import { armyPower } from '../core/combat';
 import * as E from '../core/economy';
-import { fmtNum, fmtTime } from '../core/format';
+import { fmtCompact, fmtNum, fmtTime } from '../core/format';
+import * as L from '../core/liveops';
+import * as Tr from '../core/ops/leviathanTrial';
 import { comingUp } from '../platform/notify';
 import * as P from '../core/progress';
 import { leaderboard, type Board } from '../core/social';
@@ -183,21 +185,67 @@ function restCard(s: GameState): string {
     <span class="ev-rest-t"><small>Starts in</small><b data-until="${n.startAt}">${fmtTime((n.startAt - s.now) / 1000)}</b></span></div>`;
 }
 
+/**
+ * The Events hub: the always-live events lead the icon bar (Trench Mobilization, Abyssal Hunt, Deep Dredge Rush and
+ * the daily Leviathan Trial, core/liveops.ts), then the calendar's event of the day (Brass Tide, Kill Event, Storm,
+ * Conquest, Battle) when one is on or coming up. Never a lone countdown.
+ */
+type HubTab = `live:${L.LiveId}` | 'live:trial' | CalKind;
+const LIVE_ART: Record<L.LiveId | 'trial', { icon: string; bg: string }> = {
+  mobilize: { icon: 'act_build', bg: 'ev/mobilization' }, hunt: { icon: 'act_hunt', bg: 'ev/trench_kill' }, dredge: { icon: 'act_dredge', bg: 'ev/throne_clash' }, trial: { icon: 'act_behemoth', bg: 'ev/storm' },
+};
 export function eventsView(s: GameState, ui: UiState): string {
-  const dots = eventDots(s), shown = eventSlots(s.now);
-  const keys = shown.map((x) => x.slot.kind);
-  const pick: CalKind | null = ui.eventTab && keys.includes(ui.eventTab as CalKind) ? ui.eventTab as CalKind : keys[0] ?? null;
-  const strip = keys.length > 1 ? `<nav class="ev-strip">${shown.map(({ slot, active }) => `<button class="${pick === slot.kind ? 'on' : ''}" data-act="evtab" data-v="${slot.kind}"><span class="es-i">${calIcon(slot.kind)}</span><small>${CAL_SHORT[slot.kind]}</small>${active ? '' : '<em class="es-soon">SOON</em>'}${dots[slot.kind] ? '<i class="pip"></i>' : ''}</button>`).join('')}</nav>` : '';
+  const shown = eventSlots(s.now);
+  const liveTabs: HubTab[] = [...L.LIVE_EVENTS.map((e) => `live:${e.id}` as HubTab), 'live:trial'];
+  const keys: HubTab[] = [...liveTabs, ...shown.map((x) => x.slot.kind)];
+  const pick: HubTab = ui.eventTab && keys.includes(ui.eventTab as HubTab) ? ui.eventTab as HubTab : liveTabs[0];
+  const trialDots = Tr.trial(s).attempts < Tr.TRIAL_ATTEMPTS ? 1 : 0;
+  const liveBtn = (k: HubTab, name: string, art: { icon: string }, n: number) => `<button class="${pick === k ? 'on' : ''}" data-act="evtab" data-v="${k}"><span class="es-i">${img(art.icon)}</span><small>${esc(name)}</small><i class="es-live" aria-label="Live"></i>${dot(n)}</button>`;
+  const strip = `<nav class="ev-strip ev-hub">${L.LIVE_EVENTS.map((e) => liveBtn(`live:${e.id}`, e.short, LIVE_ART[e.id], L.liveReady(s, e.id))).join('')}${liveBtn('live:trial', 'Trial', LIVE_ART.trial, trialDots)}
+    ${shown.map(({ slot, active }) => `<button class="${pick === slot.kind ? 'on' : ''}" data-act="evtab" data-v="${slot.kind}"><span class="es-i">${calIcon(slot.kind)}</span><small>${CAL_SHORT[slot.kind]}</small>${active ? '<i class="es-live" aria-label="Live"></i>' : ''}</button>`).join('')}</nav>`;
   let body = '', footer = '';
-  const sl = shown.find((x) => x.slot.kind === pick)?.slot;
-  if (!pick || !sl) body = '';
-  else if (pick === 'storm') { const r = stormDefenseView(s, ui.xp?.ops.surge ?? null, !!(ui.net && s.pact?.id), sl.endAt); body = r.body; footer = r.footer; }
-  else if (pick === 'citadel') body = citadelView(s);
-  else if (isPointsEvent(pick)) { const r = serverEvent(s, pick); body = r.body; if (r.ready > 0) footer = `<button class="btn glow claim-all" data-act="eventclaimall" data-v="${pick}">CLAIM ALL · ${r.ready}</button>`; }
-  if (!shown.some((x) => x.active)) body = restCard(s) + body;
+  if (pick.startsWith('live:')) {
+    const id = pick.slice(5);
+    if (id === 'trial') body = trialEvent(s);
+    else { const r = liveEvent(s, id as L.LiveId); body = r.body; if (r.ready > 0) footer = `<button class="btn glow claim-all" data-act="liveclaimall" data-v="${id}">CLAIM ALL · ${r.ready}</button>`; }
+  } else {
+    const cal = pick as CalKind, sl = shown.find((x) => x.slot.kind === cal)?.slot;
+    if (!sl) body = '';
+    else if (cal === 'storm') { const r = stormDefenseView(s, ui.xp?.ops.surge ?? null, !!(ui.net && s.pact?.id), sl.endAt); body = r.body; footer = r.footer; }
+    else if (cal === 'citadel') body = citadelView(s);
+    else if (isPointsEvent(cal)) { const r = serverEvent(s, cal); body = r.body; if (r.ready > 0) footer = `<button class="btn glow claim-all" data-act="eventclaimall" data-v="${cal}">CLAIM ALL · ${r.ready}</button>`; }
+    if (!shown.some((x) => x.active)) body = restCard(s) + body;
+  }
   const wk = weekLetter(weekIdxOf(s.now));
   const right = `<span class="ph-wk" title="Weeks A and B alternate">WEEK ${wk}</span><button class="ph-cal" data-act="calendar" aria-label="Event calendar" title="Event calendar">${CAL_BTN}</button>`;
   return tabPane('Events', strip, body, { footer, right });
+}
+
+/** An always-live points event: the round's countdown, points, milestones and where to earn more. */
+function liveEvent(s: GameState, id: L.LiveId): { body: string; ready: number } {
+  const def = L.LIVE_BY_ID[id], pts = L.livePoints(s, id), got = L.live(s).got[id] ?? [];
+  const next = def.tiers.find((t) => pts < t.points);
+  let ready = 0;
+  const rows = def.tiers.map((t, i) => {
+    const c = got.includes(i), ok = pts >= t.points && !c;
+    if (ok) ready++;
+    return tierRow(`${fmtNum(t.points)}`, (pts / t.points) * 100, t.reward, c ? 'claimed' : ok ? 'ready' : 'locked', 'liveclaim', `data-v="${id}" data-i="${i}"`);
+  }).join('');
+  const bar = next ? `<div class="lv-next"><span>Next chest at <b>${fmtNum(next.points)}</b></span><div class="lv-bar"><i style="width:${Math.min(100, (pts / next.points) * 100).toFixed(1)}%"></i></div></div>` : '<div class="lv-next"><b>Every milestone reached this round</b></div>';
+  return { body: `${evHead({ title: def.name, live: true, until: L.liveEndsAt(s.now), now: s.now, label: 'New round in', pts: fmtNum(pts), info: `live:${id}`, icon: img(LIVE_ART[id].icon), bg: sprite(LIVE_ART[id].bg) })}
+    <div class="lv-how"><span>${esc(def.scoring)}</span><button class="btn sm glow lv-go" data-act="${def.go.act}" data-v="${def.go.v}">GO →</button></div>${bar}
+    <div class="crows">${rows}</div>`, ready };
+}
+
+/** The daily Leviathan Trial, as an event: today's boss, best damage, the instant damage chests, and GO. */
+function trialEvent(s: GameState): string {
+  const t = Tr.trial(s), boss = Tr.bossOfDay(t.day), left = Tr.TRIAL_ATTEMPTS - t.attempts;
+  // The damage chests open by themselves the moment a fight reaches them.
+  const rows = Tr.THRESHOLDS.map((c, i) => { const got = t.chests.includes(i) || t.best >= c.at;
+    return `<div class="crow tier ${got ? 'claimed' : 'locked'}" style="--p:${Math.min(100, (t.best / c.at) * 100).toFixed(1)}%"><b class="cr-l">${fmtCompact(c.at)}</b>${rIcons(c.grants)}${got ? '<span class="cr-done" aria-label="Opened">✓</span>' : '<span class="cr-lock">dmg</span>'}</div>`; }).join('');
+  return `${evHead({ title: `Leviathan Trial: ${boss.name}`, live: true, tag: 'DAILY', until: (t.day + 1) * DAY, now: s.now, label: 'New boss in', pts: fmtCompact(t.best), info: 'live:trial', icon: img(LIVE_ART.trial.icon), bg: sprite(LIVE_ART.trial.bg) })}
+    <div class="lv-how"><span>Best damage today: <b>${fmtCompact(t.best)}</b> · ${left} of ${Tr.TRIAL_ATTEMPTS} attempts left · daily leaderboard</span><button class="btn sm glow lv-go" data-act="livego" data-v="trial">GO →</button></div>
+    <div class="crows">${rows}</div>`;
 }
 
 /** The 14-day schedule: Week A and Week B, each day's event and its top reward. */
@@ -256,6 +304,11 @@ export function infoModal(s: GameState, key: string): string {
   const p = (...l: string[]) => l.map((x) => `<p>${x}</p>`).join('');
   let title = 'Rules', body = '';
   if (key === 'chapter' && ch) { title = `Chapter ${ch.n}: ${esc(ch.title)}`; body = p(esc(ch.lore ?? ''), 'Finish every quest in the chapter, then open the Chapter Chest for the big reward.'); }
+  else if (key.startsWith('live:')) {
+    const id = key.slice(5);
+    if (id === 'trial') { title = 'Leviathan Trial'; body = p('A new Leviathan rises every day at 00:00 UTC. It cannot be killed: deal all the damage you can in 90 seconds.', `Three attempts a day. Damage chests open the moment a fight reaches them; the daily leaderboard pays out by mail.`); }
+    else { const d = L.LIVE_BY_ID[id as L.LiveId]; if (d) { title = d.name; body = p(esc(d.blurb), `Scoring: ${esc(d.scoring)}.`, `Always live: a new round, with fresh milestones, every ${L.LIVE_CYCLE_DAYS} days at 00:00 UTC. Claim reached milestones before the round ends.`); } }
+  }
   else if (key === 'daily') { title = 'Daily Trench Directives'; body = p('Every directive you finish earns activity points. Chests open at 25, 50, 75 and 100 points: tap a chest to see what is inside.', 'Points, directives and chests reset at 00:00 UTC.', 'Log in every day for the streak reward. Miss a day and the streak resets.', 'A free Supply Drop refills every few hours.'); }
   else if (key === 'thermal') { title = 'Thermal Surges'; body = p('A surge hits every 6 hours and each one is stronger than the last.', 'If the dome\'s heat is below the surge\'s demand, dome integrity drops. Upgrade the Thermal Exchanger and the Magma Core, and research Thermal Weave, to stay ahead.'); }
   else if (key === 'citadel') { title = BATTLE_NAME; body = p('A monthly, server-wide battle. Covenants rally, attack and defend the Citadel at the centre of the Trench Map.', 'The Covenant that holds it longest wins, and its leader is crowned Lord Abyss.'); }
