@@ -20,6 +20,8 @@ import { purchasesRemaining, skuGrants, type StoreService } from '../monetizatio
 import { grantValue, valuePct } from '../monetization/valuation';
 import { PRESTIGE_TIERS, nextPrestigeTier, prestigeLevel, prestigePerks } from '../monetization/prestige';
 import { veilStore } from './veil';
+import { skinAction } from './skinview';
+import { skinArtUrl } from './skinfx';
 import { CRY, PRL, PRS, SUPC, SUPE, esc, priceHtml, resIcon, sprite, uiSprite } from './html';
 import { grantFace, rIcons } from './compact';
 import { chips, grantLabel, legalLinks } from './common';
@@ -50,11 +52,11 @@ const SHOP_TABS: [ShopTab, string][] = [['stock', 'Quartermaster'], ['exchange',
 const EX_TABS: [ExTab, string][] = [['packs', 'Packs'], ['cards', 'Supply Cards'], ['pass', 'Abyssal Pass'], ['prestige', 'Prestige'], ['veil', 'Ghost Veil']];
 
 type Face = { icon: string; amount: string; tier: string; name: string };
-interface Card { badge?: string; hot?: boolean; face: Face; name?: string; limit?: string; sold?: boolean; btn: string; act: string; v: string; attrs?: string; off?: boolean }
+interface Card { badge?: string; hot?: boolean; face: Face; name?: string; limit?: string; sold?: boolean; btn: string; act: string; v: string; attrs?: string; off?: boolean; cls?: string; iconAct?: [string, string] }
 /** One square shop card: corner badge, icon with its amount, the limit line and the price button. No description. */
 function card(c: Card): string {
-  return `<div class="sc${c.sold ? ' sold' : ''}">${c.badge ? `<i class="sc-badge${c.hot ? ' hot' : ''}">${esc(c.badge)}</i>` : ''}
-    <button class="sc-ico t-${c.face.tier}" data-act="tip" data-v="${esc(c.face.name)}" aria-label="${esc(c.face.name)}">${c.face.icon}${c.face.amount ? `<b>${esc(c.face.amount)}</b>` : ''}</button>
+  return `<div class="sc${c.sold ? ' sold' : ''}${c.cls ? ` ${c.cls}` : ''}">${c.badge ? `<i class="sc-badge${c.hot ? ' hot' : ''}">${esc(c.badge)}</i>` : ''}
+    <button class="sc-ico t-${c.face.tier}" data-act="${c.iconAct?.[0] ?? 'tip'}" data-v="${esc(c.iconAct?.[1] ?? c.face.name)}" aria-label="${esc(c.face.name)}">${c.face.icon}${c.face.amount ? `<b>${esc(c.face.amount)}</b>` : ''}</button>
     ${c.name ? `<small class="sc-name">${esc(c.name)}</small>` : ''}<small class="sc-lim">${c.sold ? 'Sold out' : c.limit ?? '&nbsp;'}</small>
     <button class="btn sm sc-buy" data-act="${c.act}" data-v="${esc(c.v)}" ${c.attrs ?? ''} ${c.sold || c.off ? 'disabled' : ''}>${c.btn}</button></div>`;
 }
@@ -140,16 +142,14 @@ function depthsTab(s: GameState): string {
   return grid(DIVE_SHOP.map((it) => { const n = bought[it.id] ?? 0;
     return card({ face: grantFace(it.grants), limit: `Limit: ${it.limit - n}`, sold: n >= it.limit, btn: `${PRL}${fmtNum(it.cost)}`, act: 'odiveshop', v: it.id, off: d.pearls < it.cost }); }));
 }
+/** Dome skins: the art team's painting of each dome; tap it for the animated preview, the button equips, unlocks or buys. */
 function skinsTab(s: GameState, store: StoreService): string {
   return grid(DOME_SKINS.filter((sk) => sk.source !== 'exclusive' || s.skins.owned.includes(sk.id)).map((sk) => {
-    const owned = s.skins.owned.includes(sk.id), eq = s.skins.equipped === sk.id;
+    const a = skinAction(s, store, sk), owned = a.state === 'equipped' || a.state === 'owned';
     const pal = { ...E.domeTier(s).palette, ...(sk.palette ?? {}) };
-    const face: Face = { icon: `<span class="swatch" style="--f:${pal.frame};--fh:${pal.frameHi};--g:${pal.glass};--l:${pal.light}"><span></span></span>`, amount: '', tier: owned ? 'epic' : 'common', name: sk.name };
-    const sku = sk.sku ? store.listOffers(s).find((x) => x.sku === sk.sku) : undefined;
-    return owned ? card({ badge: eq ? 'ON' : undefined, face, name: sk.name, btn: eq ? 'EQUIPPED' : 'EQUIP', act: 'equipskin', v: sk.id, off: eq })
-      : sk.source === 'crystals' && sk.crystals ? card({ face, name: sk.name, btn: `${CRY}${fmtNum(sk.crystals)}`, act: 'skinunlock', v: sk.id, off: s.crystals < sk.crystals })
-      : sku ? card({ face, name: sk.name, btn: priceHtml(store.displayPrice(sku)), act: 'buy', v: sku.sku })
-      : card({ face, name: sk.name, btn: 'RELIC PASS', act: 'gotostore', v: 'pass' });
+    const icon = sk.art ? `<img class="sc-art sk-thumb" src="${skinArtUrl(sk, true)}" alt="" draggable="false" loading="lazy">` : `<span class="swatch" style="--f:${pal.frame};--fh:${pal.frameHi};--g:${pal.glass};--l:${pal.light}"><span></span></span>`;
+    const face: Face = { icon, amount: '', tier: owned ? 'epic' : 'common', name: sk.name };
+    return card({ cls: 'sk-card', badge: a.state === 'equipped' ? 'ON' : undefined, face, name: sk.name, btn: a.label, act: a.act, v: a.v, off: a.off, iconAct: ['skinview', sk.id] });
   }));
 }
 function crystalsTab(s: GameState, store: StoreService): string {

@@ -138,6 +138,7 @@ import type { ExTab, ShopTab } from './ui/types';
 import { stockShelf } from './core/dailystock';
 import { packItem, type PackTab } from './core/backpack';
 import { QM_ITEMS } from './data/territory';
+import { startSkinFx } from './ui/skinfx';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
@@ -1839,7 +1840,7 @@ async function handleClick(ev: MouseEvent) {
     case 'restore': { toast('Restoring purchases…'); const r = await purchaseService.restore(); toast(r.message, !r.ok); break; }
     case 'trenchsel': ui.modal = { kind: 'trench' }; break;
     case 'settrench': { const r = await exec('settrench', Number(v)); if (r.ok) { toast(`Trench #${v} is now your Trench`); ui.modal = null; } else result(r); break; }
-    case 'gfx': setGfx(v === 'high' ? 'high' : 'balanced'); toast(`Graphics: ${v === 'high' ? 'High' : 'Balanced'}. Scenes pick it up as they reopen.`); break;
+    case 'gfx': { const g = v === 'high' ? 'high' : v === 'saver' ? 'saver' : 'balanced'; setGfx(g); toast(`Graphics: ${g === 'high' ? 'High' : g === 'saver' ? 'Battery Saver' : 'Balanced'}. Scenes pick it up as they reopen.`); break; }
     case 'saveexport': { let code = ''; try { code = btoa(unescape(encodeURIComponent(serialize(state)))); } catch { /* too big */ } ui.modal = { kind: 'savecode', mode: 'export', code }; break; }
     case 'savecopy': { const code = ui.modal?.kind === 'savecode' ? ui.modal.code ?? '' : ''; try { await navigator.clipboard.writeText(code); toast('Save code copied'); } catch { toast('Select the code and copy it', true); } break; }
     case 'saveimport': ui.modal = { kind: 'savecode', mode: 'import', code: null }; break;
@@ -1943,6 +1944,7 @@ async function handleClick(ev: MouseEvent) {
     case 'confirmbuy': { const c = ui.modal; if (c?.kind !== 'confirmbuy') break; const r = await buy(c.ref); if (purchased(r) && ui.modal === c) ui.modal = null; break; }
     case 'claimcard': { const before = structuredClone(state); const r = await exec('claimcard', v); if (r.ok) celebrate({ title: 'Supply Card', grants: cardDaily(before, v === 'elite' ? 'elite' : 'basic'), chest: 'crate_open' }); else result(r); break; }
     case 'passclaim': { const lv = PASS_TRACK[Number(v) - 1], track = el.dataset.track === 'premium' ? 'premium' : 'free'; const r = await exec('passclaim', Number(v), track); if (r.ok && lv) celebrate({ tag: 'COMPLETE', title: `Abyssal Pass · Tier ${v}`, grants: lv[track] }); else result(r); break; }
+    case 'skinview': if (v) { ui.modal = { kind: 'skin', id: v }; } break;
     case 'equipskin': result(await exec('equipskin', v), 'Dome skin equipped'); break;
     case 'selhero': ui.selectedHero = v; ui.heroDetail = true; break;
     // OPEN THE ROSTER (Relay contacts): close the reveal (it replaced the Relay pop-up, so both go), show the Heroes
@@ -2532,6 +2534,7 @@ probeFreighterArt(render);
 render();
 const musicLoaded = preloadMusic(); // download the theme while the loading screen is up, so the tap that dismisses it starts the music at once
 requestAnimationFrame(loop);
+startSkinFx(); // animated dome skins (ui/skinfx.ts): sleeps while none are on screen
 startCoreFx();
 void loadLiveOps(state).then((ok) => { if (ok) render(); });
 if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.tab === 'map' && !m.renamed) toast(`${m.tag ? `[${m.tag}] ` : ''}${m.name} teleported to (${m.to.X}, ${m.to.Y})`); }, (h) => {

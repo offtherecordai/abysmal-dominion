@@ -41,6 +41,7 @@ export const nameplateHtml = (s: GameState, cls = '') => plateHtml(equippedBadge
 /** The frame's colours as inline style, and its class, for the Trench Map tag (which is positioned by the map). */
 export const nameplateAttrs = (s: GameState) => { const b = equippedBadge(s); return { cls: `np np-${b.id}`, style: plateVars(b), crest: b.crest ? wardenIcon : '' }; };
 
+import { skinArtUrl } from './skinfx';
 // ---------------- Dome skin on the map ----------------
 /** The ornament a skin adds to the dome on the Trench Map (and in previews). Sits over the sprite, sized by the dome. */
 export function skinCrest(sk: DomeSkin): string {
@@ -59,6 +60,7 @@ export function skinCrest(sk: DomeSkin): string {
 export const skinTint = (sk: DomeSkin) => (sk.map ? `filter:${sk.map.filter} drop-shadow(0 0 10px ${sk.map.glow}aa)` : '');
 /** A small picture of the dome wearing a skin. */
 export function skinPreview(sk: DomeSkin): string {
+  if (sk.art) return `<span class="sk-prev art"><img src="${skinArtUrl(sk, true)}" alt="" draggable="false" loading="lazy"></span>`;
   return `<span class="sk-prev"><img src="${sprite('map_dome_home')}" alt="" draggable="false" style="${skinTint(sk)}">${skinCrest(sk)}</span>`;
 }
 
@@ -95,7 +97,7 @@ export function skinCards(s: GameState): string {
     const cta = owned ? `<button class="btn sm ${on ? 'ghost' : 'glow'}" data-act="equipskin" data-v="${k.id}" ${on ? 'disabled' : ''}>${on ? 'Equipped' : 'Equip'}</button>`
       : k.source === 'crystals' && k.crystals ? `<button class="btn sm" data-act="skinunlock" data-v="${k.id}" ${s.crystals < k.crystals ? 'disabled' : ''}>${CRY}${fmtNum(k.crystals)}</button>`
       : `<button class="btn sm ghost" data-act="gotostore" data-v="${k.source === 'pass' ? 'pass' : 'skins'}">${k.source === 'pass' ? 'Abyssal Pass' : 'Shop'}</button>`;
-    return `<div class="pf-card skin${on ? ' on' : ''}${owned ? '' : ' locked'}">${skinPreview(k)}<h4>${esc(k.name)}</h4>${cta}</div>`;
+    return `<div class="pf-card skin${on ? ' on' : ''}${owned ? '' : ' locked'}"><button class="pf-skinprev" data-act="skinview" data-v="${k.id}" aria-label="Preview ${esc(k.name)}">${skinPreview(k)}</button><h4>${esc(k.name)}</h4>${cta}</div>`;
   }).join('');
 }
 /** The two name fields: the commander and the dome. */

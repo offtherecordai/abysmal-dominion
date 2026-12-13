@@ -41,6 +41,7 @@ import { domeName, equippedSkin } from '../core/profile';
 import * as Wd from '../core/warden';
 import { pvpTargets } from '../core/pvp';
 import { guardIcon, nameplateAttrs, predatorIcon, skinCrest, skinTint } from './profile';
+import { skinArtUrl, skinFxLayer, skinMapScale } from './skinfx';
 
 /**
  * Open-ocean Trench Map: one continuous deep-sea floor, several screens across, that the player
@@ -1959,7 +1960,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     // The reigning Lord Abyss wears the crown on their dome's nameplate: yours, or the winning Covenant's stronghold.
     const lord = t.kind === 'home' ? youAreLordAbyss(s) : t.kind === 'rival' && !!reign && reign.covenant === t.owner;
     const lordChip = lord ? `<span class="sea-lord">${crownIcon}<b>${reignTitle(s)}</b>${t.kind === 'rival' ? `<em>${esc(reign!.lord)}</em>` : ''}</span>` : '';
-    const width = art.w * (t.kind === 'vent' || t.kind === 'ruin' ? 0.9 + t.level * 0.07 : 1);
+    const width = art.w * (t.kind === 'vent' || t.kind === 'ruin' ? 0.9 + t.level * 0.07 : t.kind === 'home' && skin.art ? skinMapScale(skin) : 1);
     const oc = t.kind === 'home' ? o.homeColor : t.owner !== 'neutral' ? o.ownerColor(t.owner) : undefined;
     const label = t.kind === 'home' ? o.ownerTag('player') : t.owner !== 'neutral' ? o.ownerTag(t.owner) : '';
     const home = t.kind === 'home', tname = home ? myName : t.name;
@@ -1992,8 +1993,8 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const z = tb ? 1 : Math.round(p.y);
     // Diplomacy: the holder's Covenant tag and your Accord with it, under the nameplate (crimson hull glow for Hostile).
     const atag = home ? ownTag(s) : t.owner !== 'neutral' && t.owner !== 'player' ? pactTag(s, t.owner) : t.owner === 'player' ? ownTag(s) : '';
-    return { y: p.y, html: `<button class="sea-obj ${t.kind}${op ? ' outpost' : ''}${accordClass(s, atag)}${pinned ? ' pinned' : ''}${lord ? ' lord' : ''}${sg.level ? ` sieged sg-l${sg.level}` : ''}${tv ? ' veiled' : ''}${tb ? ` burning${breachSwapped() ? ' swapped' : ''}` : ''}${rogue ? ' rogue' : ''}${home && skin.map ? ` skin-${skin.id}` : ''}${o.selectedTile === t.id ? ' sel' : ''}${t.kind === 'home' || op ? ' known' : known(p.x, p.y)}${loc(t.id)}" data-act="${tb ? 'breach' : 'seltile'}" data-v="${t.id}" title="${esc(tname)}${tb ? ' · Thermal Breach' : ''}${tv ? ' · Ghost Veil' : ''}" ${info(grp, sub, `${label ? `${label} ` : ''}${tname}`, t.level)}${at(p.x, p.y, name)}width:${width.toFixed(0)}px;z-index:${z}${oc ? `;--oc:${oc}` : ''}">
-      <span class="sea-ring${oc ? ' owned' : ''}"></span><span class="sea-target" aria-hidden="true"></span>${gv?.back ?? ''}<img src="${sprite(art.key)}" alt="" draggable="false"${home && skin.map ? ` style="${skinTint(skin)}"` : ''}>${home && !tb ? skinCrest(skin) : ''}${gv?.front ?? ''}${tb ? breachArt() : thermalBreach(sg.level, 'sea-tb')}${sgTag}${gvTag}${lordChip}${opChip}${rogue ? predChip(home ? Wd.PREDATOR_TITLE : 'Rogue') : ''}${pinned ? pin(sprite(art.key), p.x, p.y, badge) : ''}
+    return { y: p.y, html: `<button class="sea-obj ${t.kind}${op ? ' outpost' : ''}${accordClass(s, atag)}${pinned ? ' pinned' : ''}${lord ? ' lord' : ''}${sg.level ? ` sieged sg-l${sg.level}` : ''}${tv ? ' veiled' : ''}${tb ? ` burning${breachSwapped() ? ' swapped' : ''}` : ''}${rogue ? ' rogue' : ''}${home && (skin.map || skin.art) ? ` skin-${skin.id}${skin.art && !tb ? ' sk-art' : ''}` : ''}${o.selectedTile === t.id ? ' sel' : ''}${t.kind === 'home' || op ? ' known' : known(p.x, p.y)}${loc(t.id)}" data-act="${tb ? 'breach' : 'seltile'}" data-v="${t.id}" title="${esc(tname)}${tb ? ' · Thermal Breach' : ''}${tv ? ' · Ghost Veil' : ''}" ${info(grp, sub, `${label ? `${label} ` : ''}${tname}`, t.level)}${at(p.x, p.y, name)}width:${width.toFixed(0)}px;z-index:${z}${oc ? `;--oc:${oc}` : ''}">
+      <span class="sea-ring${oc ? ' owned' : ''}"></span><span class="sea-target" aria-hidden="true"></span>${gv?.back ?? ''}${home && skin.art && !tb ? `<img class="sk-dome" src="${skinArtUrl(skin)}" alt="" draggable="false">${skinFxLayer(skin)}` : `<img src="${sprite(art.key)}" alt="" draggable="false"${home && skin.map ? ` style="${skinTint(skin)}"` : ''}>${home && !tb ? skinCrest(skin) : ''}`}${gv?.front ?? ''}${tb ? breachArt() : thermalBreach(sg.level, 'sea-tb')}${sgTag}${gvTag}${lordChip}${opChip}${rogue ? predChip(home ? Wd.PREDATOR_TITLE : 'Rogue') : ''}${pinned ? pin(home && skin.art ? skinArtUrl(skin, true) : sprite(art.key), p.x, p.y, badge) : ''}
       ${home ? `<span class="sea-tag ${np.cls}" style="${np.style}"><em class="lv home">${s.plots['p_magmacore']?.level ?? 1}</em>${np.crest}${label ? `<b>${esc(label)}</b>` : ''}${esc(myName)}</span>` : `<span class="sea-tag">${t.level ? `<em class="lv">${t.level}</em>` : ''}${label ? `<b>${esc(label)}</b>` : ''}${esc(op ? op.name : t.name)}</span>`}${atag ? accordChip(s, atag) : ''}${tb ? breachPlate(s, tb) : ''}</button>` };
   });
   const monsters = [...monsterSpawns(s), ...engagedMonsters(s)].map((b) => {

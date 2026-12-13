@@ -12,6 +12,7 @@ import { isNativeApp } from '../platform/native';
 /** Must match the server's DELETE_CONFIRM (server/src/social.ts). */
 export const DELETE_WORD = 'DELETE';
 import { stormModal } from './stormui';
+import { skinModal } from './skinview';
 import { INTRO_LORE } from '../data/content';
 import { findTagsModal, oddsTable, scanResultsModal } from './relay';
 import { type GameState } from '../core/state';
@@ -51,7 +52,7 @@ export function settingsBody(s: GameState, ui: UiState, canInstall: boolean, bar
       <h3 class="set-h">Notifications</h3>
       ${PUSH_CATEGORIES.map((c) => tog(`push-${c.id}`, pushPrefs()[c.id], c.name, c.help)).join('')}
       <h3 class="set-h">Graphics &amp; Performance</h3>
-      <div class="set-seg" role="radiogroup" aria-label="Graphics">${(['balanced', 'high'] as const).map((m) => `<button class="${gfxMode() === m ? 'on' : ''}" data-act="gfx" data-v="${m}" role="radio" aria-checked="${gfxMode() === m}"><b>${m === 'balanced' ? 'Balanced' : 'High'}</b><small>${m === 'balanced' ? 'Cooler, smoother · 1.5× sharpness' : 'Sharpest · 2× sharpness'}</small></button>`).join('')}</div>
+      <div class="set-seg" role="radiogroup" aria-label="Graphics">${(['saver', 'balanced', 'high'] as const).map((m) => `<button class="${gfxMode() === m ? 'on' : ''}" data-act="gfx" data-v="${m}" role="radio" aria-checked="${gfxMode() === m}"><b>${m === 'balanced' ? 'Balanced' : m === 'high' ? 'High' : 'Battery Saver'}</b><small>${m === 'balanced' ? 'Cooler, smoother · 1.5× sharpness' : m === 'high' ? 'Sharpest · 2× sharpness' : 'Coolest · still dome skins'}</small></button>`).join('')}</div>
       ${ui.net ? `<label class="toggle"><span><b>Account recovery</b><small>Save a code so you can get this account back on a new phone or browser</small></span><button class="btn sm" data-act="recovery">Open</button></label>` : ''}
       ${isNativeApp() ? '' : `<div class="mt">${canInstall ? `<button class="btn glow" data-act="install">${t('settings.install')}</button>` : `<p class="meta">${t('settings.installed')}</p>`}</div>`}
       ${ui.dev ? `<p class="meta mt">Region: ${esc(s.compliance.region)} · Pop-up cap ${s.compliance.popupDailyCap}/day · Save v${s.version}</p>` : ''}${ui.net?.userId ? `<p class="meta mt">Player ID ${esc(ui.net.userId)}</p>` : ''}
@@ -115,6 +116,7 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   }
   else if (m.kind === 'gear') { const heroId = m.heroId, slot = m.slot; body = lazyHtml('screens', (M) => M.gearModal(s, heroId, slot)); }
   else if (m.kind === 'battery') body = batteryModal(s);
+  else if (m.kind === 'skin') body = skinModal(s, store, m.id);
   else if (m.kind === 'packitem') { const id = m.id, n = m.n, q = m.q; body = lazyHtml('screens', (M) => M.packModal(s, id, n, q)); if (!body) return ''; }
   else if (m.kind === 'radar') body = radarModal(s);
   else if (m.kind === 'veil') body = veilModal(s, store);

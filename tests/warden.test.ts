@@ -77,7 +77,11 @@ describe('Commander & Dome customization', () => {
     s.crystals = 2500; expect(run(s, 'skinunlock', 'void_spire').ok).toBe(true);
     expect(run(s, 'equipskin', 'void_spire').ok).toBe(true);
     const map = seaMapHtml(s, mapOpts);
-    expect(map).toContain('skin-void_spire'); expect(map).toContain('sk-spire');
+    // The equipped skin's painting stands on the map as your Home Dome, with its animated overlay over it.
+    expect(map).toContain('skin-void_spire'); expect(map).toContain('skins/void_spire.webp'); expect(map).toContain('data-skfx="void_spire"');
+    // A skin without a painting (the Enforcer-only Warden Aegis) still wears the tinted dome and its ornament.
+    s.skins.owned.push('warden_aegis'); expect(run(s, 'equipskin', 'warden_aegis').ok).toBe(true);
+    expect(seaMapHtml(s, mapOpts)).toContain('sk-aegis');
   });
 
   it('keeps every frame and new skin inside the cool palette', () => {

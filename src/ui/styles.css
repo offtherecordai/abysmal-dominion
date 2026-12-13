@@ -6161,3 +6161,45 @@ img.o2-ico { width: 1.2em; height: 1.2em; object-fit: contain; background: none;
 .city-hud.tl { left: max(6px, env(safe-area-inset-left)); }
 .xb-result { padding-bottom: env(safe-area-inset-bottom); }
 .relink { white-space: nowrap; top: calc(env(safe-area-inset-top) + 46px); padding: 4px 12px; font-size: 11px; }
+
+/* ---------------- Dome skin paintings (Shop, preview, Trench Map) ---------------- */
+/* The animated overlay: a canvas reaching a little past the painting (ui/skinfx.ts), sized by a box the painting's shape. */
+.sk-host { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; z-index: 1; }
+.sk-fx { position: absolute; pointer-events: none; }
+.sea-obj > .sk-host { z-index: 1; }
+.seamap.strategic .sea-obj > .sk-host { visibility: hidden; }
+.sea-obj.sk-art > img.sk-dome { filter: drop-shadow(0 6px 10px #0009); }
+/* Shop → Skins: the painting on a lit seafloor tile, whole (never cropped or stretched); names wrap to two lines. */
+.sk-card .sc-ico { width: 90%; max-width: 108px; height: auto; aspect-ratio: 1; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 78%, #2a7db0 0%, #12446c 38%, #0a2340 70%, #061527 100%); border-color: #3a7fb5; }
+.sk-card .sc-ico.t-epic { border-color: #7dd3fc; box-shadow: inset 0 0 14px #38bdf855; }
+.sk-card .sc-ico > img.sk-thumb { width: 94% !important; height: 94% !important; object-fit: contain; border-radius: 0; filter: drop-shadow(0 5px 6px #000b); transition: transform .2s; }
+.sk-card .sc-ico:active > img.sk-thumb { transform: scale(.94); }
+.sk-card .sc-name { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; font-size: 11px; min-height: 2.3em; }
+.sk-card .sc-lim { display: none; }
+@media (max-height: 720px) { .sk-card .sc-ico { width: 84%; height: auto; } }
+/* Commander profile skin picker */
+.pf-skinprev { padding: 0; border: 0; background: none; display: block; margin: 0 auto; cursor: pointer; }
+.sk-prev.art { border-radius: 12px; background: radial-gradient(ellipse at 50% 78%, #2a7db0 0%, #12446c 40%, #071a2e 100%); }
+.sk-prev.art img { width: 92%; height: 92%; margin: 4%; filter: drop-shadow(0 4px 5px #000a); }
+/* The preview pop-up */
+.skv { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.skv-stage { position: relative; width: 100%; padding: 26px 30px 10px; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 85%, #2f8cc2 0%, #134a73 34%, #0a2441 64%, #04111f 100%); border: 1px solid #2c6a9a; }
+.skv-stage::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: 8%; height: 14%; border-radius: 50%; background: radial-gradient(#00000080, transparent 70%); z-index: 0; }
+.sk-stage { position: relative; display: block; margin: 0 auto; z-index: 1; }
+.sk-stage > img { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 12px #000a); }
+.sk-stage.big { width: min(78vw, 330px); }
+.skv-stage .sk-prev { width: 180px; height: 180px; }
+.skv-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 34px; height: 46px; border-radius: 10px; border: 1px solid #3a7fb5; background: #071a2ecc; color: #cfefff; font-size: 26px; line-height: 1; }
+.skv-nav.l { left: 6px; } .skv-nav.r { right: 6px; }
+.skv-on { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 3px 9px; border-radius: 8px; background: #2dd4bf; color: #04201c; font: 800 11px var(--font-display); letter-spacing: .08em; font-style: normal; }
+.skv-name { margin: 6px 0 0; font-family: var(--font-display); font-size: 24px; letter-spacing: .04em; }
+.skv-src { margin: 0; font-size: 12px; color: #8cc8ee; text-transform: uppercase; letter-spacing: .1em; }
+.skv-buffs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.skv-buff { padding: 4px 10px; border-radius: 999px; background: #0f3554; border: 1px solid #2f6f9f; font-size: 12px; color: #d6f1ff; }
+.skv-buff:first-child { background: #0d4a3f; border-color: #2dd4bf; color: #ccfbf1; font-weight: 700; }
+.skv-buff.none { background: #1e2a3a; border-color: #475569; color: #cbd5e1; font-weight: 600; }
+.skv-desc { margin: 2px 6px; font-size: 13px; color: #b8d8ee; line-height: 1.4; }
+.skv-cta { min-width: 60%; margin-top: 4px; }
+.skv-dots { display: flex; gap: 5px; margin: 4px 0 0; } .skv-dots i { width: 6px; height: 6px; border-radius: 50%; background: #2c5f8a; } .skv-dots i.on { background: #7dd3fc; }
