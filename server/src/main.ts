@@ -7,6 +7,7 @@ import { configurePush, handlePushRegister } from './push';
 import { handleVaultPulse, handleVaultView } from './vault';
 import { handleDirectiveBoard } from './directive';
 import { handleSurgeHelp, handleSurgeStart, handleSurgeStatus } from './surge';
+import { handleHelpAll, handleHelpList } from './covhelp';
 import { carryOverBoards } from './retired';
 import { handleFreighterBackup, handleFreighterRaid, handleFreighterTargets, setupFreighterBoard } from './freighter';
 import { handleMetrics } from './metrics';
@@ -135,6 +136,12 @@ function rpcSurgeStart(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkr
 function rpcSurgeHelp(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handleSurgeHelp(ctx, nk, payload, now, logger));
 }
+function rpcHelpList(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleHelpList(ctx, nk, now));
+}
+function rpcHelpAll(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
+  return wrap(logger, () => handleHelpAll(ctx, nk, now, logger));
+}
 function rpcSurgeStatus(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
   return wrap(logger, () => handleSurgeStatus(ctx, nk, now));
 }
@@ -201,6 +208,8 @@ export function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk:
   initializer.registerRpc('ad_freighter_backup', rpcFreighterBackup);
   initializer.registerRpc('ad_surge_start', rpcSurgeStart);
   initializer.registerRpc('ad_surge_help', rpcSurgeHelp);
+  initializer.registerRpc('ad_help_list', rpcHelpList);
+  initializer.registerRpc('ad_help_all', rpcHelpAll);
   initializer.registerRpc('ad_surge_status', rpcSurgeStatus);
   initializer.registerRpc('ad_directive_board', rpcDirectiveBoard);
   initializer.registerRpc('ad_vault_view', rpcVaultView);

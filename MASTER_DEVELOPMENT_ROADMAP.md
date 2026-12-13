@@ -1,0 +1,205 @@
+# Abysmal Dominion — Master Development Roadmap
+
+Tracks every requirement of the **Master Development Directive** (13 Dec 2026). Updated at the end of every work
+session. Nothing is marked done until it works, is wired into the game and is tested.
+
+**Status key:** ✅ done & tested · 🟢 existed before the directive, works · 🟡 partial · 🔵 simulated (single-player
+stand-in, must become real or be labelled NPC) · ❌ missing · 🎨 blocked on artwork (brief in *Required artwork*) ·
+🧪 needs a real device / real server to verify
+
+**Branch:** `dev/master-directive` (from `main` @ `4556942`). Production deploys need the owner's "push it now".
+
+---
+
+## Continuation instructions (read first)
+
+1. Work on `dev/master-directive`. Rebase onto `main` if `main` moved.
+2. Local checks (from `/home/claude/tooling` or your own setup):
+   `npx tsc -p tsconfig.full.json` (client + tests, filter vitest / node typings), server `tsc -p tsconfig.server.json`,
+   `node runtests.mjs` (local shim: **14 known shim failures** listed in *Baseline*), banned words `node tools/…` or
+   `tests/sublevel.test.ts › copy`. GitHub CI (`offtherecordai/abysmal_dominion_2.0`) runs real vitest and must be green.
+3. Multiplayer is tested with several accounts through `tests/fakeNakama.ts` (see `tests/multiplayer.test.ts`,
+   `tests/covhelp.test.ts`). Every new server feature gets a two-account test there.
+4. Next up: see **Next session** at the bottom.
+
+---
+
+## Phase 0 — Technical inspection & baseline ✅
+
+### Architecture (as found)
+- **Client:** TypeScript, DOM-string rendering with one delegated click handler (`src/main.ts`), painted 2.5D Dominion
+  (`src/ui/painted.ts`), Trench Map as DOM layers (`src/ui/seamap.ts`), canvas battles (`src/ui/expbattle.ts`).
+- **Shared core:** `src/core/*` runs identically on client (optimistic) and server (authoritative) through
+  `runCommand` (`src/core/commands.ts`): every command validates its arguments; the seeded RNG lives in the save.
+- **Server:** Heroic Labs **Nakama** runtime (`server/src`, ~2,200 lines): saves in Nakama storage with version-checked
+  atomic writes (`transact` in `game.ts`), world registry of real domes (`sectors.ts`), Nakama groups = Covenants,
+  Nakama channels = chat, leaderboards, notifications, FCM push, Stripe / Apple / Google receipt validation.
+  Deployed on Hetzner with Docker (`server/update.sh`, `server/backup.sh`).
+- **Saves:** single `SAVE_VERSION`, normalisation on load (`src/core/save.ts`); new state is added as optional fields
+  with lazy accessors (pattern: `ops(s)`, `loops(s)`), so old saves keep loading.
+- **Web:** Netlify builds the original repo `offtherecordai/abysmal-dominion` (`main`). Native: Capacitor Android/iOS.
+
+### System inventory
+| System | Status | Notes |
+|---|---|---|
+| Accounts, cloud saves, recovery codes | 🟢 | Nakama device auth + recovery (`server.test.ts`) |
+| Real player domes on the Trench Map | 🟢 | `sectors.ts` registry, teleport validation, broadcasts |
+| PvP raids / scouting on real players | 🟢 | `ad_targets/ad_scout/ad_raid`, settled on the defender's next load |
+| Covenant membership (create/join/leave/leader) | 🟢 | Nakama groups; charter/flags/locks in group storage (`ad_pact_order`) |
+| Covenant chat, DMs, reports, moderation | 🟢 | Nakama channels; offline sandbox shows generated chatter (now labelled NPC) |
+| Covenant Help (build / research / repair assists) | ✅ real online | Was 🔵 (simulated allies). Now a server help board per Covenant (this session) |
+| Covenant donations / Doctrines (Covenant research) | 🔵 | per-save, simulated teammates |
+| Covenant rallies (Kraken / monsters / Hostile domes) | 🔵 | per-save; simulated members join; real rally *notifications* exist |
+| Covenant territory, beacons, pylons, outposts | 🔵 | per-save; rivals simulated |
+| Covenant Showdown (CvC) / Trench War (SvS) | 🔵 | totals simulated from the clock (`wars.ts`) |
+| Sunken Citadel weekly battle | 🔵 | rival Covenants simulated (`citadel.ts`) |
+| Covenant Surge (co-op storm event) | 🟢 | real: reinforcements and points across members' saves (`surge.ts`) |
+| Abyssal Crucible PvP | 🟡 | real commanders first (`ops.ts`), simulated fill |
+| Sunken Freighter Escort | 🟡 | real raids/backup online, simulated fill |
+| Leaderboards | 🟢 | Nakama leaderboards (power, Magma Core, Crucible, Trial, Directive) |
+| Rival commanders (offline raid list) | 🔵 | `social.ts` generated population; real list online via `ad_targets` |
+| Payments (Stripe, App Store, Google Play), restore, duplicate-receipt guard | 🟢 | `purchaseService`, server `verify*`, receipts single-use |
+| Anti-cheat | 🟡 | every command validated server-side, owner tools locked; per-request command cap (`MAX_COMMANDS`); no per-user rate limiting yet |
+| Population / crew management | ❌ | troops only; sea-life walkers are decorative |
+| Building interiors | 🟡 | one painted Dome interior; others missing 🎨 |
+| Settlement events (hull damage, rescues...) | 🟡 | Thermal Breach, pressure storms, Sonar Intel exist |
+| Mini-games (Navigator, Wreck Recovery, Leviathan Assault, Forgotten Civilizations, Reactor Technician, Abyssal Discovery) | ❌ | none exist |
+| Hero factions, generations, presets | ❌ | 20 heroes, BioTags, Clearance Ranks, skills, gear, enhancement, mastery 🟢 |
+| Biomes | 🟡 | three depth rings + Dead Zone + Citadel core; no biome art/mechanics |
+| Long-term progression (state age, chapters) | 🟡 | `stateage.ts`, chapters, Magma Core tiers |
+| Audio | 🟡 | one theme track + synthesised SFX; no separate ambience channel |
+| Localisation | 🟡 | en/es/pt/de framework (`i18n.ts`), partial strings |
+| Graphics settings / low-power mode | ✅ | Balanced / High / Battery Saver (Dec 2026) |
+
+### Baseline tests (13 Dec 2026, before directive work)
+- **GitHub CI:** green on `main` @ `4556942` (real vitest, 85 test files).
+- **Local shim runner:** 14 failures, all shim gaps (missing `expect.any/objectContaining/arrayContaining`,
+  `import.meta.glob`, Node `Buffer` image decoding, a path lookup): account (checklist path), avatar ×4, heroRoster,
+  multiplayer › lists real players, native-payments › orphan, platform › notifications, server › account recovery ×2,
+  teleport ×2, terrain. Each passes on CI.
+
+---
+
+## Phase 1 — Real multiplayer infrastructure (highest priority) 🟡
+
+Principle (decision, 13 Dec): **online, no simulated person may act as a teammate or rival.** The offline sandbox
+(`?offline`, tests, no-network fallback) may keep generated commanders, but every one is labelled **NPC** on screen.
+
+| Requirement | Status | Notes / next step |
+|---|---|---|
+| Persistent shared world per Trench | 🟡 | one shared world + registry; Trench selector exists, per-Trench worlds not split server-side |
+| Real settlements on the map | 🟢 | |
+| Real Covenant memberships | 🟢 | |
+| Real construction & research assistance | ✅ | server help board: timers auto-posted, Help All shaves real timers, Honor, live notify. Two-account test `tests/covhelp.test.ts` |
+| Real cooperative rallies + preparation countdown | ❌ | next: rally board per Covenant (`covrally` storage), join from any member, launch at countdown end, server resolves |
+| Reinforcements | 🟡 | Surge reinforcements real; dome garrison reinforcement missing |
+| Coordinated fleet attacks | ❌ | depends on rallies |
+| Shared territory ownership & construction | 🔵 | move beacons/pylons into group storage |
+| Covenant resource contributions & research | 🔵 | move Doctrine XP into group storage |
+| Permissions & leadership roles | 🟡 | Warlord + tier titles + locks real; per-action permissions partial |
+| Diplomacy (Accords) | 🔵 | per-save |
+| Announcements | 🟡 | chat cheers (packs, skins, top-3 ranks) real; pinned announcement missing |
+| Shared battle reports | 🟡 | share-to-chat tokens real; group report archive missing |
+| Synchronized Citadel battles | 🔵 | |
+| Real competitive leaderboards | 🟢 | |
+| Cross-Trench matchmaking | ❌ | |
+| Connection recovery & state sync | 🟢 | "Reconnecting" strip, retrying sync engine, server-authoritative state |
+| Server-authoritative combat & rewards | 🟢 | commands re-run on the server; RNG seeded in save |
+| Anti-cheat / validation of every command | 🟡 | add per-user rate limits + anomaly logging |
+| NPCs clearly identified | 🟡 | offline chat labelled NPC (this session); Crucible/raid NPC labels next |
+
+## Phase 2 — Living Dominion ❌
+Crew roles (engineers, scientists, divers, medics, security, sub crews), assignments, housing, oxygen, food, power,
+morale, settlement events, workers walking to their jobs, interiors. Painted walkers exist (decorative) — reuse them as
+the crew. Interiors need art 🎨.
+
+## Phase 3 — No boring downtime 🟡
+Five ops exist (Sonar Salvage, Deep-Core Dive, Crucible, Leviathan Trial, Freighter Escort) + Depths + Roulette +
+Harvest Caches. To do: audit attempt limits/energy/resets; repeatable no-premium-reward modes; 30 s–3 min activities.
+
+## Phase 4 — Mini-games ❌
+Priority: **Abyssal Navigator**, **Leviathan Assault**. Then Wreck Recovery, Reactor Technician, Abyssal Discovery,
+Forgotten Civilizations. Each: controls, VFX, SFX, difficulty curve, records, rewards, pause/resume. Needs sprite art 🎨
+(sub, cave wall pieces, leviathan parts) — procedural art is not acceptable for finished features.
+
+## Phase 5 — Competitive events ❌
+Hadal War, Wrath of the Kraken (Kraken Hunt exists 🔵), Black Current, War of the Forgotten Empires; calendar,
+registration, contribution tracking, history, matchmaking. Depends on Phase 1 rallies/territory.
+
+## Phase 6 — Heroes 🟡
+Existing progression 🟢. Missing: generations, factions (Brass Dominion, Drowned Order, Tideborn, Rift Legion),
+synergies, presets, shared training, collection milestones, cosmetics, recruitment intros.
+
+## Phase 7 — Combat 🟡
+Dec 2026 battle overhaul (frontline clash, escorts, Ultimate VFX, hit flash, damage numbers) ✅. Missing: positioning
+choices, weak points, directional attacks, hazards, boss warnings, damage/healing stats screen, replays, defeat
+explanations.
+
+## Phase 8 — Biomes ❌
+Six biomes (Bioluminescent Forests, Volcanic Fields, The Graveyard, Midnight Rift, Lost Empire, Forbidden Depths), ocean
+currents, storm expansion. Needs map art per biome 🎨.
+
+## Phase 9 — Long-term progression 🟡
+State age + chapters exist. Missing: server-driven season schedule (Awakening → Dominion Ascension), troop tiers,
+advanced reactors/subs, relic construction.
+
+## Phase 10 — Buildings & art 🟡
+23 painted buildings, 3 appearance stages for painted ones, 9 animated dome skins ✅. Missing: intermediate modular
+stages, construction/expansion animations, caustics pass.
+
+## Phase 11 — New-player experience 🟡
+4-step tutorial, 20-minute sale-free grace. Missing: cinematic 30-minute arc, manual sub control (needs Navigator),
+server-authoritative chapter gates (audit).
+
+## Phase 12 — Monetisation 🟡
+| Item | Status |
+|---|---|
+| Payment architecture, receipts, restore, duplicate guard | 🟢 |
+| No sales pop-up right after a lost battle | ✅ Depths-defeat Squad Boost made quiet (rail chip only) — this session |
+| One sales pop-up per session, 20-min new-player grace | ✅ / 🟢 |
+| Cosmetics: dome skins | ✅ 9 animated |
+| Submarine skins, hero cosmetics, decorations, fleet VFX | ❌ 🎨 |
+| Price review vs suggested ranges | ❌ (Starter $0.99 ✅, monthly $4.99 ✅, pass $19.99 vs suggested $9.99 — owner decision) |
+
+## Phase 13 — UI / QoL 🟡
+Claim-all on most screens 🟢, graphics + Battery Saver ✅, notifications by category 🟢, push 🟢. Missing: activity
+overview, saved formations/equipment presets, searchable inventory, favourites, chat translation, full localisation,
+accessibility settings.
+
+## Phase 14 — Audio ❌
+Needs licensed/original music & SFX; separate music/ambience/effects volumes.
+
+## Phase 15 — Testing & launch 🟡
+85 automated test files 🟢. Real-device, load and server-restart testing 🧪 not available in this environment.
+
+---
+
+## Architectural decisions
+- **AD-1 (13 Dec):** Real Covenant features live in Nakama storage keyed by group id (`userId` = system user), like
+  the existing charter (`covorder`). Members' saves are changed only inside `transact` (atomic, version-checked).
+- **AD-2 (13 Dec):** Online, simulated Covenant mechanics are bypassed when a real group exists; offline sandbox keeps
+  them, labelled NPC.
+- **AD-3 (13 Dec):** Help requests are posted by the server from the save's queues after every action (no client
+  "ask" call to forge); a helper's daily cap is kept in the helper's own save.
+
+## Known bugs / risks
+- Original repo is 1 commit behind 2.0 `main` (test-only commit `4556942`).
+- Simulated Covenant systems still run online for rallies / territory / wars / Citadel / Doctrines (Phase 1 backlog).
+- No per-user server rate limiting.
+
+## Required artwork (briefs to hand to the art team)
+- Building interiors (one per key building), 1600×1000, same painted style and lighting as `sprites/dome_interior.jpg`.
+- Mini-game kits (Navigator sub sprite sheet 8 directions, cave wall pieces, hazards; Leviathan body parts with
+  weak-point overlays), transparent PNG, painted, top-down 3/4 like the Trench Map.
+- Biome map paintings ×6 matching `sprites/seabed/*`.
+- Submarine skins, hero cosmetic variants.
+
+## Session log
+- **13 Dec 2026 (session 1):** Phase 0 inventory + baseline; roadmap created; Phase 12 Depths-defeat pop-up made
+  quiet; offline chat labelled NPC; **real Covenant Help** (server board, RPCs, client, two-account tests).
+
+## Next session
+1. Phase 1: **real Covenant rallies** with a preparation countdown (group storage board, join/launch/resolve
+   server-side, notifications, two-account test), then shared territory and Doctrine research.
+2. Label Crucible / raid-list NPCs on screen.
+3. Per-user rate limiting in `transact`.

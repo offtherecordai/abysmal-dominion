@@ -8,7 +8,7 @@ import { RESOURCE_IDS } from '../data/resources';
 import * as A from '../core/actions';
 import { fmtNum, fmtTime } from '../core/format';
 import * as P from '../core/progress';
-import { inCovenant } from '../core/covenant';
+import { isMember } from '../core/covenant';
 import { MARCH_PACK_MAX, type GameState, type QueueItem } from '../core/state';
 import { type Grant } from '../monetization/catalog';
 import * as G from '../core/veil';
@@ -121,7 +121,7 @@ export function queueBox(s: GameState, q: QueueItem, label: string) {
   return `<div class="queue"><div class="row"><span>${label}</span><b data-until="${q.endAt}">${fmtTime(left / 1000)}</b></div>
     <div class="bar"><div data-bar="${q.startAt},${q.endAt}" style="width:${total > 0 ? Math.min(100, ((total - left) / total) * 100) : 100}%"></div></div>
     <div class="acts">${free ? `<button class="btn sm glow" data-act="freefinish" data-v="${q.id}">Free finish</button>` : ''}
-      ${q.kind !== 'train' && inCovenant(s) && !q.helpRequested ? `<button class="btn sm ally" data-act="help" data-v="${q.id}">🤝 Help</button>` : q.helpRequested ? `<span class="meta">🤝 ${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>` : ''}
+      ${q.kind !== 'train' && isMember(s) && !q.helpRequested ? `<button class="btn sm ally" data-act="help" data-v="${q.id}">🤝 Help</button>` : q.helpRequested ? `<span class="meta">🤝 ${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>` : ''}
       <button class="btn sm ghost" data-act="accelerator" data-v="${q.id}" data-min="60" ${s.acceleratorMinutes ? '' : 'disabled'}>-1h</button>
       <button class="btn sm" data-act="crystalfinish" data-v="${q.id}"><i class="cry" aria-hidden="true"></i> ${A.crystalsToFinish(left / 1000)}</button></div></div>`;
 }

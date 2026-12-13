@@ -143,6 +143,8 @@ import * as Lp from './core/loops';
 import { loops } from './core/loopstate';
 import { burstDone, noteCompletions, playSpin, takeDone, toggleRailFold } from './ui/loopsui';
 import { barTarget, flyBurst, plus } from './ui/flyfx';
+import { helpBoard, realHelp, setHelpBoard } from './net/helpboard';
+import type { HelpView } from './core/covhelp';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
@@ -395,6 +397,13 @@ async function net<T>(id: string, payload: unknown = {}): Promise<T | null> {
 }
 type Res = { result?: { ok: boolean; reason?: string } };
 type CovRes = Res & { mine: NonNullable<NetUi['covenants']>['mine']; open: NonNullable<NetUi['covenants']>['open'] };
+/** The real Covenant's help board (open requests, assists left). */
+async function loadHelp() {
+  if (!gameServer || !realHelp(state)) return;
+  const r = await net<{ requests: HelpView[]; assistsLeft: number }>('ad_help_list');
+  if (r) { setHelpBoard(r); render(); }
+}
+let helpPolledAt = 0;
 async function loadTargets() { const r = await net<{ targets: RealTarget[] }>('ad_targets'); if (r && ui.net) { ui.net.targets = r.targets; render(); } }
 /** When the newest line of a chat channel was posted (0 for an empty one). */
 const latestAt = (ch: ChatChan) => feed(state, ui, ch).at(-1)?.at ?? 0;
@@ -1750,6 +1759,14 @@ async function handleClick(ev: MouseEvent) {
     case 'covtab': ui.covTab = v as CovTab; ui.rallyJoin = null; ui.covMember = null; ui.covDraft = null; forgetPaneScroll(); break;
     case 'covdoc': ui.covDoctrine = v as DoctrineId; break;
     case 'assistall': {
+      // A real Covenant: the server's help board shaves real members' timers.
+      if (gameServer && realHelp(state)) {
+        const res = await net<{ result: { ok: boolean; reason?: string; helped?: number; shavedMs?: number }; requests: HelpView[]; state?: unknown }>('ad_help_all');
+        if (!res) break;
+        setHelpBoard({ requests: res.requests, assistsLeft: helpBoard().assistsLeft - (res.result.helped ?? 0) });
+        if (res.result.ok) toast(`🤝 Helped ${res.result.helped} member${res.result.helped === 1 ? '' : 's'} · ${fmtTime((res.result.shavedMs ?? 0) / 1000)} shaved · +${(res.result.helped ?? 0) * 3} Honor`); else toast(res.result.reason ?? 'Nothing to help', true);
+        break;
+      }
       const r = await exec('assistall');
       if (!r.ok) toast(r.reason ?? 'Nothing to assist', true);
       else { const [n, sec] = (r.name ?? '0:0').split(':').map(Number); toast(`🤝 Assisted ${n} member${n === 1 ? '' : 's'} · ${fmtTime(sec)} shaved · +${n * 3} Honor`); }
@@ -2436,6 +2453,8 @@ function loop(now: number) {
   if (!gameServer) { const dr = Dr.directive(state); if (dr.owedDays.length || dr.owedCycles.length) void exec('dirsettle'); }
   // On the Trench Map other commanders' domes matter: sync every 15 s there (a socket push syncs at once).
   sync?.tick(Date.now(), ui.tab === 'map' ? 15_000 : 60_000);
+  // The real Covenant's help board: refreshed every 45 s on the Dome and the Covenant screen (live hints refresh it at once).
+  if (sync && (ui.tab === 'base' || ui.tab === 'covenant') && realHelp(state) && Date.now() - helpPolledAt > 45_000) { helpPolledAt = Date.now(); void loadHelp(); }
   watchNewReports();
   // Chat: the open full chat refreshes every 5 s; the mini-chat bar peeks at all three channels every 20 s.
   const fullChat = ui.chat.open || (ui.tab === 'covenant' && (ui.covTop ?? 'chat') === 'chat');
@@ -2574,6 +2593,9 @@ if (sync && gameServer) listenForMoves(gameServer, (m) => { sync.poke(); if (ui.
   if (h.code === LIVE.COV_CHAT) { if (ui.chat.channel === 'pact' || ui.tab === 'covenant') void loadChat(); else render(); return; }
   if (h.code === LIVE.RAID_INCOMING) { sync.poke(); toast(`⚠ Incoming hostile fleet${h.content.from ? ` from ${h.content.tag ? `[${String(h.content.tag)}] ` : ''}${String(h.content.from)}` : ''}!`, true); playSonarPing(true); return; }
   if (h.code === LIVE.RALLY) { toast(`📯 ${String(h.content.text ?? 'A Covenant rally is mustering')}`); void loadChat(); return; }
+  // Covenant Help: a member asked (refresh the board), or someone helped you (your timer moved: sync).
+  if (h.code === LIVE.COV_EVENT && h.content.kind === 'help') { void loadHelp(); return; }
+  if (h.code === LIVE.COV_EVENT && h.content.kind === 'helped') { toast(`🤝 ${String(h.content.text ?? 'A Covenant member helped you')}`); sync.poke(); return; }
   sync.poke();
 }, (open) => setLink(open));
 if (sync) void sync.start().then((ok) => {

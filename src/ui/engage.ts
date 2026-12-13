@@ -22,6 +22,7 @@ import * as X from '../core/sublevel';
 import { rIcons } from './compact';
 import { esc, resIcon, uiSprite } from './html';
 import { dealChips, foldChip, railFolded } from './loopsui';
+import { realHelp, realHelpCount } from '../net/helpboard';
 
 /** The pod is worth a tap after an hour of filling (and when full). */
 const SALVAGE_READY_MIN = 60;
@@ -34,6 +35,7 @@ const RIG_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy=
 const HELP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l4-4 4 3 3-3 4 1 3 3"/><path d="M7 8l-2 9h3l2-3 2 3 2-3 2 3h3l-2-9"/></svg>';
 /** Open Covenant help requests the commander can still answer today. */
 export function covHelpCount(s: GameState): number {
+  if (realHelp(s)) return realHelpCount(s);
   if (!C.inCovenant(s) || C.assistsLeft(s) <= 0) return 0;
   return Math.min(C.assistsLeft(s), C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length);
 }

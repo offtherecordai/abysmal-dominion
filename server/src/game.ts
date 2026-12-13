@@ -27,6 +27,7 @@ import { syncSurge } from './surge';
 import { publishDirective, settleDirective } from './directive';
 import { recordPurchase, recordVisit } from './metrics';
 import { noteActiveDay } from '../../src/core/metrics';
+import { HELP_CMDS, postHelp } from './covhelp';
 
 export const COLLECTION = 'dominion';
 export const KEY = 'state';
@@ -235,6 +236,8 @@ export function handleAct(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload:
     newSkins = s.skins.owned.filter((id) => !had.has(id));
     return r;
   }, logger, want);
+  // Covenant Help: a member asked, or a timer they asked about changed: refresh their requests on the board.
+  if (req.cmds.some((c, i) => c && HELP_CMDS.has(c.t) && out[i]?.ok)) postHelp(nk, ctx.userId!, ctx.username, state, logger);
   // A Crystal-unlocked animated dome skin: a celebratory line in the Covenant chat.
   if (newSkins.length) {
     const g = groupOf(nk, ctx.userId), from = boardName(state, ctx.userId);

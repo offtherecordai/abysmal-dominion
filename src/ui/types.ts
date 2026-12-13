@@ -89,7 +89,7 @@ export interface RealTarget { id: string; name: string; magmacore: number; power
 export interface Intel { troops: Squad; defensePower: number; lootable: Partial<Record<string, number>>; at: number }
 export interface CovenantInfo { id: string; name: string; tag: string; description: string; members: number; max: number; flag?: number }
 /** `peer`: in Private chat, the other commander of the thread. `avatar`: the sender's portrait key, when known. */
-export interface ChatMsg { id: string; senderId: string; name: string; text: string; at: number; you: boolean; tag: string; peer?: { id: string; name: string }; avatar?: string; /** A celebratory Covenant line from the game server (pack claimed, animated skin, top rank). */ cheer?: boolean }
+export interface ChatMsg { id: string; senderId: string; name: string; text: string; at: number; you: boolean; tag: string; peer?: { id: string; name: string }; avatar?: string; /** A celebratory Covenant line from the game server (pack claimed, animated skin, top rank). */ cheer?: boolean; /** Offline sandbox chatter: a generated crew member, not a real commander. */ npc?: boolean }
 /** The three channels of the bottom mini-chat bar (Universe, Covenant, Private). */
 export type ChatChan = 'world' | 'pact' | 'private';
 /**

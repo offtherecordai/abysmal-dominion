@@ -7,7 +7,7 @@ import * as A from '../core/actions';
 import * as E from '../core/economy';
 import { fmtNum, fmtTime } from '../core/format';
 import type { GameState, QueueItem } from '../core/state';
-import { inCovenant } from '../core/covenant';
+import { isMember } from '../core/covenant';
 import { TUTORIAL } from '../core/progress';
 import { prestigePerks } from '../monetization/prestige';
 import { CLASS_COLOR, TROOP_ART, subSvg } from './art';
@@ -24,7 +24,7 @@ export const repairCount = (s: GameState, want: number | undefined) => Math.max(
 function queueStrip(s: GameState, q: QueueItem | null, label: string, sub: string, idle: string, cls?: TroopClass): string {
   if (!q) return `<div class="fl-strip idle"><span class="fl-strip-ico" aria-hidden="true">⚓</span><div class="grow"><b>${esc(idle)}</b><small>${esc(sub)}</small></div></div>`;
   const left = Math.max(0, q.endAt - s.now), crystals = A.crystalsToFinish(left / 1000);
-  const help = q.kind !== 'train' && inCovenant(s) ? (q.helpRequested ? `<span class="fl-helps">${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>` : `<button class="btn sm fl-help" data-act="help" data-v="${q.id}">Help</button>`) : '';
+  const help = q.kind !== 'train' && isMember(s) ? (q.helpRequested ? `<span class="fl-helps">${q.helpsReceived ?? 0}/${A.maxHelps(s)}</span>` : `<button class="btn sm fl-help" data-act="help" data-v="${q.id}">Help</button>`) : '';
   return `<div class="fl-strip">${cls ? subSvg(cls, 'fl-strip-sub') : '<span class="fl-strip-ico run" aria-hidden="true">✚</span>'}
     <div class="grow"><div class="row"><b>${esc(label)}</b><span class="fl-time" data-until="${q.endAt}">${fmtTime(left / 1000)}</span></div>
       <div class="fl-bar"><div data-bar="${q.startAt},${q.endAt}" style="width:${Math.min(100, ((s.now - q.startAt) / Math.max(1, q.endAt - q.startAt)) * 100)}%"></div></div></div>

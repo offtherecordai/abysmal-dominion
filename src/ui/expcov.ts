@@ -21,6 +21,7 @@ import { chips } from './common';
 import { accordsTab, territoryTab } from './territory';
 import { charterHead, charterOf, flagsPage, membersPage, warlordPage } from './charter';
 import type { UiState } from './types';
+import { helpBoard, realHelp, realHelpCount } from '../net/helpboard';
 
 /** Fast-forward battle playback: round-by-round fleet strength for both sides, hero bursts, then the verdict. */
 export function playbackModal(_s: GameState, r: CombatReport, round: number, speed: number): string {
@@ -66,7 +67,16 @@ export function covFoundForm(ui: { forms: { covName: string; covTag: string } },
     <button class="btn glow" data-act="${act}" ${crystals >= cost ? '' : 'disabled'}>CREATE · ${CRY}${cost}</button></div>`;
 }
 
+/** Real Covenant (online): the server's help board, other members' actual timers. */
+function realAssistTab(s: GameState): string {
+  const b = helpBoard(), reqs = b.requests.filter((r) => r.endAt > s.now && r.helps < r.maxHelps), left = b.assistsLeft;
+  return `<div class="cv-assist"><div class="cv-bigact"><div class="grow"><b>${reqs.length} open request${reqs.length === 1 ? '' : 's'}</b><small>Each assist cuts a member's real build, research or repair timer by 1% (at least 1 minute) · +3 Honor · ${left} left today</small></div>
+      <button class="btn glow cv-all" data-act="assistall" ${reqs.length && left > 0 ? '' : 'disabled'}>🤝 Assist All</button></div>
+    <div class="cv-reqs">${reqs.map((r) => `<div class="cv-req"><span class="cv-rk k-${r.kind}">${r.kind === 'build' ? '⚒' : r.kind === 'research' ? '⚙' : '✚'}</span><span class="grow"><b>${esc(r.name)}</b><small>${esc(r.label)}</small></span>
+      <span class="cv-rh">${r.helps}/${r.maxHelps}<small>${fmtTime(Math.max(0, r.endAt - s.now) / 1000)}</small></span></div>`).join('') || '<p class="meta">No open requests. When a member taps Help on a timer it shows here.</p>'}</div></div>`;
+}
 function assistTab(s: GameState): string {
+  if (realHelp(s)) return realAssistTab(s);
   const reqs = C.allyRequests(s, A.totalPower(s)), open = reqs.filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length;
   const left = C.assistsLeft(s);
   return `<div class="cv-assist"><div class="cv-bigact"><div class="grow"><b>${open} open request${open === 1 ? '' : 's'}</b><small>Each assist cuts a member's build, research or repair timer by 1% (at least 1 minute) · +3 Honor · ${left}/${ASSISTS_PER_DAY} left today</small></div>
@@ -128,7 +138,7 @@ export function covenantHub(s: GameState, ui: CovUi): string {
   const c = s.covenant, ch = charterOf(s, { net: null });
   const tabs: [CovTab, string][] = [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['territory', 'Territory'], ['accords', 'Accords'], ['assist', 'Assist'], ['doctrines', 'Tech']];
   const cur: CovTab = tabs.some(([t]) => t === ui.covTab) ? ui.covTab : 'members';
-  const openReq = C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length && C.assistsLeft(s) > 0;
+  const openReq = realHelp(s) ? realHelpCount(s) > 0 : C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length && C.assistsLeft(s) > 0;
   // A pip marks a claimable reward or a member asking for help, never an action that is merely available.
   const badge = (t: CovTab) => ((t === 'assist' && openReq) || (t === 'flags' && ch?.warlord && ch.order.picks > 0) ? '<i class="pip"></i>' : '');
   const body = cur === 'territory' ? territoryTab(s, ui) : cur === 'accords' ? accordsTab(s) : cur === 'assist' ? assistTab(s) : cur === 'doctrines' ? doctrineTab(s, ui) : membersTab(s, { ...ui, covTab: cur });

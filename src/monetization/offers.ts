@@ -128,7 +128,8 @@ function canPopup(s: GameState, trigger: OfferTrigger): boolean {
  * at a frustrating moment (a defeat, a shortfall, empty Oxygen, a long wait, a busy builder) never pop up:
  * they wait on the Offer chip. A sale thrown at a setback reads as the game blocking the player to sell the fix.
  */
-export const QUIET_TRIGGERS: readonly OfferTrigger[] = ['battle_lost', 'resource_shortfall', 'stamina_empty', 'long_timer', 'builder_busy'];
+// A lost Depths push is a setback too (Master Directive, Phase 12): its Squad Boost Pack waits on the rail, never pops up.
+export const QUIET_TRIGGERS: readonly OfferTrigger[] = ['battle_lost', 'depths_lost', 'resource_shortfall', 'stamina_empty', 'long_timer', 'builder_busy'];
 const quiet = (s: GameState, trigger: OfferTrigger) => inOfferGrace(s) || QUIET_TRIGGERS.includes(trigger);
 
 export function maybeTrigger(s: GameState, trigger: OfferTrigger, ctx: TriggerCtx): ActiveOffer | null {

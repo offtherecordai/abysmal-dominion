@@ -269,19 +269,24 @@ export function freeFinish(s: GameState, qid: string): ActionResult {
 }
 
 export const maxHelps = (s: GameState) => 6 + level(s, 'hall') * 2;
-/** Covenant Help: each help cuts max(1 min, 1% of remaining). Simulated allies respond over the next minutes. */
+/**
+ * Covenant Help: each help cuts max(1 min, 1% of remaining). In a real Covenant (online) the request goes on the
+ * Covenant's help board and real members answer it (core/covhelp.ts); in the offline sandbox NPC crews respond.
+ */
 export function requestHelp(s: GameState, qid: string): ActionResult {
   const q = findQueue(s, qid);
   if (!q || q.kind === 'train') return fail('Help works on construction, research and repairs');
-  if (!s.covenant?.id) return fail('Join a Covenant to ask for help');
+  if (!s.covenant?.id && !s.pact?.id) return fail('Join a Covenant to ask for help');
   if (q.helpRequested) return fail('Help already requested');
   q.helpRequested = true; q.helpsReceived = 0;
   s.stats.helpsRequested++;
-  log(s, `Covenant Help requested: ${s.covenant.name} members are responding.`);
+  log(s, s.pact?.id ? `Covenant Help requested: [${s.pact.tag}] ${s.pact.name} can see it on the help board.` : `Covenant Help requested: ${s.covenant.name}'s NPC crews are responding.`);
   return OK;
 }
 /** Applies pending ally helps; called by the tick. One help arrives every 8s of game time. */
 export function processHelps(s: GameState, dtMs: number) {
+  // A real Covenant's members answer through the server's help board: no NPC helps for them.
+  if (s.pact?.id) return;
   const all = [...s.queues.build, s.queues.research, s.queues.repair].filter((q): q is QueueItem => !!q && !!q.helpRequested);
   for (const q of all) {
     const due = Math.floor((s.now - q.startAt) / 8000);

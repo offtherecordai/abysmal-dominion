@@ -161,7 +161,7 @@ export function fightStage(s: GameState, g: number, opts: { manual?: boolean; ta
     if (st.kind === 'boss') maybeTrigger(s, 'leviathan_down', {});
   } else if (!r.won && g === e.stage + 1) {
     e.lost = e.lost.g === g ? { g, n: e.lost.n + 1 } : { g, n: 1 };
-    // Friction → relief: a 2-hour Squad Boost Pack (Hero XP, BioTags, Rig Plating) after a lost Depths push.
+    // A 2-hour Squad Boost Pack (Hero XP, BioTags, Rig Plating) after a lost Depths push: offered quietly on the rail, never a pop-up.
     maybeTrigger(s, 'depths_lost', {});
   }
   return { ok: true, won: r.won, g, first, grants, ticks: r.ticks, timeout: r.timeout };

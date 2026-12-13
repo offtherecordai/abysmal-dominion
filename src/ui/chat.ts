@@ -81,7 +81,8 @@ export function offlineFeed(s: GameState, ch: ChatChan): ChatMsg[] {
     else { name = `${FIRST[h % FIRST.length]} ${LAST[(h >>> 5) % LAST.length]}`; tag = TAGS[(h >>> 9) % TAGS.length]; id = `w:${name}`; }
     const pool = mention ? MENTION_LINES : ch === 'world' ? WORLD_LINES : ch === 'pact' ? PACT_LINES : DM_LINES;
     const text = pool[h32(`${ch}:${i}:line`) % pool.length].replace('{you}', s.commander);
-    out.push({ id: `${ch}${i}`, senderId: id, name, tag, text, at: i * slot + (h % (slot / 2)), you: false, peer: ch === 'private' ? { id, name } : undefined });
+    // Offline sandbox chatter is generated: every line is marked NPC so nobody mistakes it for a real commander.
+    out.push({ id: `${ch}${i}`, senderId: id, name, tag, text, at: i * slot + (h % (slot / 2)), you: false, peer: ch === 'private' ? { id, name } : undefined, npc: true });
   }
   return out;
 }
@@ -113,7 +114,7 @@ export const miniChatShown = (s: GameState, ui: UiState) => ui.tab !== 'events' 
 export function miniChat(s: GameState, ui: UiState): string {
   if (!miniChatShown(s, ui)) return '';
   const ch = cu(ui).bar, lines = feed(s, ui, ch).slice(-2), pings = unreadMentions(s, ui);
-  const preview = lines.length ? lines.map((m) => `<span class="mc-line${mentionsYou(s, ch, m) && m.at > cu(ui).seen[ch] ? ' ping' : ''}"><b>${esc(m.you ? s.commander : m.name)}</b>${m.tag ? `<i>[${esc(m.tag)}]</i>` : ''}<span class="mc-snip">${chatText(s, m.text)}</span></span>`).join('')
+  const preview = lines.length ? lines.map((m) => `<span class="mc-line${mentionsYou(s, ch, m) && m.at > cu(ui).seen[ch] ? ' ping' : ''}">${m.npc ? '<i class="npc-tag">NPC</i>' : ''}<b>${esc(m.you ? s.commander : m.name)}</b>${m.tag ? `<i>[${esc(m.tag)}]</i>` : ''}<span class="mc-snip">${chatText(s, m.text)}</span></span>`).join('')
     : `<span class="mc-line mc-empty">${ch === 'pact' ? 'Join a Covenant to chat with your team' : ch === 'private' ? 'No private messages yet' : 'Say hello to the Universe'}</span>`;
   const dots = CHANNELS.map((c) => `<button class="mc-dot${c === ch ? ' on' : ''}${pings.has(c) ? ' ping' : ''}" data-act="chatbar" data-v="${c}" aria-label="${CHANNEL_NAME[c]}" title="${CHANNEL_NAME[c]}"></button>`).join('');
   return `<div class="mchat${pings.has(ch) ? ' ping' : ''}${pings.size ? ' any-ping' : ''}" data-swipe="mchat">
@@ -140,7 +141,7 @@ export function chatPanel(s: GameState, ui: UiState): string {
       const who = m.you ? s.commander : m.name;
       const thread = cur === 'private' && m.peer ? `<span class="meta">${m.you ? '→ ' : ''}${esc(m.you ? m.peer.name : '')}</span>` : '';
       const tools = m.you ? '' : `<span class="grow"></span>${cur === 'private' || !net ? '' : `<button class="link" data-act="chatdm" data-v="${esc(m.senderId)}" data-p="${esc(m.name)}" title="Message privately" aria-label="Message privately">✉</button>`}${net ? `<button class="link" data-act="chatreport" data-v="${m.id}" data-sender="${m.senderId}" title="Report" aria-label="Report">⚑</button><button class="link" data-act="chatblock" data-v="${m.senderId}" title="Block" aria-label="Block">⊘</button>` : ''}`;
-      return `<div class="chat-msg ${m.you ? 'you' : ''}${ping ? ' ping' : ''}">${avatarHtml(m.you ? ownAvatar(s) : m.avatar, who, 'ava-s')}<div class="chat-b"><div class="chat-head"><b>${esc(who)}</b>${m.tag ? ` <span class="ctag">[${esc(m.tag)}]</span>` : ''} <span class="meta">${time(m.at)}</span>${thread}${tools}</div><div class="chat-text">${chatText(s, m.text)}</div></div></div>`;
+      return `<div class="chat-msg ${m.you ? 'you' : ''}${ping ? ' ping' : ''}${m.npc ? ' npc' : ''}">${avatarHtml(m.you ? ownAvatar(s) : m.avatar, who, 'ava-s')}<div class="chat-b"><div class="chat-head">${m.npc ? '<i class="npc-tag" title="Generated crew for the offline sandbox, not a real commander">NPC</i>' : ''}<b>${esc(who)}</b>${m.tag ? ` <span class="ctag">[${esc(m.tag)}]</span>` : ''} <span class="meta">${time(m.at)}</span>${thread}${tools}</div><div class="chat-text">${chatText(s, m.text)}</div></div></div>`;
     }).join('') || `<p class="meta chat-empty">${cur === 'private' ? 'Tap ✉ on anyone’s message to talk privately' : 'No messages yet'}</p>`;
   }
   const lastPeer = cur === 'private' ? privatePeer(s, ui) : null;
