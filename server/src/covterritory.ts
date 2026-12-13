@@ -6,8 +6,10 @@
  * the Pylon chain), then mirrors the board back onto the save. A contribution the board can no longer take is
  * refunded to the member. Every member's save is mirrored on their next load or action.
  */
-import { boardCheck } from '../../src/core/territory';
-import { CONTRIBUTIONS_PER_DAY, PIN_KINDS, PIN_MAX, PYLON_OVERLAP, RESERVE_CAP, STRUCTURE_COST, STRUCTURE_RADIUS, type PinKind } from '../../src/data/territory';
+import { boardCheck, huntPayout, krakenStart } from '../../src/core/territory';
+import { applyGrants } from '../../src/core/grants';
+import { log } from '../../src/core/state';
+import { CONTRIBUTIONS_PER_DAY, LURE, PIN_KINDS, PIN_MAX, PYLON_OVERLAP, RESERVE_CAP, STRUCTURE_COST, STRUCTURE_RADIUS, type PinKind } from '../../src/data/territory';
 import * as O from '../../src/core/covorder';
 import type { TerrOp, TerrStructure, TacticalPin } from '../../src/core/fresh';
 import type { GameState } from '../../src/core/state';
@@ -15,8 +17,10 @@ import { transact } from './game';
 import { LIVE, groupOf, notifyCovenant } from './live';
 
 const COLLECTION = 'covterritory', SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
-export interface Board { structures: TerrStructure[]; reserves: { orichalcum: number; isotope: number }; pins: TacticalPin[]; serial: number; applied: string[] }
-const empty = (): Board => ({ structures: [], reserves: { orichalcum: 0, isotope: 0 }, pins: [], serial: 0, applied: [] });
+/** A Hunt on the shared board: who struck it (by user id) and who has been paid since it ended. */
+export interface BoardHunt { startAt: number; endAt: number; maxHp: number; hp: number; over: boolean; auto: boolean; hits: Record<string, number>; paid: string[] }
+export interface Board { structures: TerrStructure[]; reserves: { orichalcum: number; isotope: number }; pins: TacticalPin[]; serial: number; applied: string[]; lure: { charge: number; hunt: BoardHunt | null } }
+const empty = (): Board => ({ structures: [], reserves: { orichalcum: 0, isotope: 0 }, pins: [], serial: 0, applied: [], lure: { charge: 0, hunt: null } });
 
 function read(nk: nkruntime.Nakama, groupId: string): { board: Board; version: string } {
   const [o] = nk.storageRead([{ collection: COLLECTION, key: groupId, userId: SYSTEM_USER }]);
@@ -27,6 +31,7 @@ function read(nk: nkruntime.Nakama, groupId: string): { board: Board; version: s
     if (Array.isArray(v.pins)) b.pins = v.pins as TacticalPin[];
     b.serial = Number(v.serial) || 0;
     if (Array.isArray(v.applied)) b.applied = v.applied as string[];
+    if (v.lure && typeof v.lure === 'object') b.lure = { charge: Number(v.lure.charge) || 0, hunt: (v.lure.hunt as BoardHunt | null) ?? null };
   }
   return { board: b, version: o?.version ?? '*' };
 }
@@ -51,17 +56,38 @@ function chained(list: TerrStructure[]): TerrStructure[] {
 }
 
 /** Apply one change to the board; returns what to refund to the member (resources), or null. */
-function apply(b: Board, op: TerrOp, tier: number, by: string, now: number): { refund?: { res: 'orichalcum' | 'isotope'; amount: number }; text?: string } | null {
+const huntLive = (b: Board, now: number) => { const h = b.lure.hunt; return h && !h.over && now < h.endAt ? h : null; };
+function apply(b: Board, op: TerrOp, tier: number, by: string, now: number, me = ''): { refund?: { res: 'orichalcum' | 'isotope'; amount: number }; cores?: number; text?: string } | null {
   const officer = tier >= O.OFFICER_TIER;
   switch (op.op) {
+    case 'feed': {
+      const n = Math.floor(op.n);
+      if (!(n > 0) || n > LURE.coresPerDay) return null;
+      if (!b.structures.some((x) => x.kind === 'lure') || huntLive(b, now) || b.lure.charge >= 100) return { cores: n };
+      const take = Math.min(n, Math.ceil((100 - b.lure.charge) / LURE.perCore));
+      b.lure.charge = Math.min(100, b.lure.charge + take * LURE.perCore);
+      return take < n ? { cores: n - take } : {};
+    }
+    case 'hunt': {
+      if (!officer || !b.structures.some((x) => x.kind === 'lure') || huntLive(b, now) || b.lure.charge < 100) return null;
+      b.lure.charge = 0;
+      b.lure.hunt = { startAt: now, endAt: now + LURE.huntMs, maxHp: 1000, hp: 1000, over: false, auto: false, hits: {}, paid: [] };
+      return { text: `${by} called an Abyssal Hunt: the Behemoth has surfaced at the Leviathan Lure. 30 minutes!` };
+    }
+    case 'strike': {
+      const h = huntLive(b, now);
+      if (!h || h.startAt !== op.hunt || !(op.dmg > 0) || op.dmg > 150) return null;
+      h.hp = Math.max(0, h.hp - Math.round(op.dmg)); h.hits[me] = (h.hits[me] ?? 0) + 1;
+      return {};
+    }
     case 'build': {
-      if (!officer || (op.kind !== 'bastion' && op.kind !== 'pylon')) return null;
+      if (!officer || (op.kind !== 'bastion' && op.kind !== 'pylon' && op.kind !== 'lure')) return null;
       if (!boardCheck(b, op.kind, op.X, op.Y).ok) return null;
       const c = STRUCTURE_COST[op.kind];
       if (b.reserves.orichalcum < c.orichalcum || b.reserves.isotope < c.isotope) return null;
       b.reserves.orichalcum -= c.orichalcum; b.reserves.isotope -= c.isotope;
       b.structures.push({ id: `rs${b.serial++}`, kind: op.kind, X: op.X, Y: op.Y, builtAt: now, by });
-      return { text: `${by} raised ${op.kind === 'bastion' ? 'the Abyssal Bastion' : 'a Sonar Pylon'} at (${op.X}, ${op.Y}).` };
+      return { text: `${by} raised ${op.kind === 'bastion' ? 'the Abyssal Bastion' : op.kind === 'lure' ? 'the Leviathan Lure' : 'a Sonar Pylon'} at (${op.X}, ${op.Y}).` };
     }
     case 'dismantle': {
       if (!officer) return null;
@@ -69,6 +95,7 @@ function apply(b: Board, op: TerrOp, tier: number, by: string, now: number): { r
       if (!st || (st.kind === 'bastion' && b.structures.length > 1)) return null;
       b.structures = b.structures.filter((x) => x !== st);
       if (st.kind === 'pylon') b.structures = chained(b.structures);
+      if (st.kind === 'lure') b.lure.charge = 0;
       const c = STRUCTURE_COST[st.kind];
       b.reserves.orichalcum = Math.min(RESERVE_CAP.orichalcum, b.reserves.orichalcum + Math.floor(c.orichalcum / 2));
       b.reserves.isotope = Math.min(RESERVE_CAP.isotope, b.reserves.isotope + Math.floor(c.isotope / 2));
@@ -94,8 +121,20 @@ function apply(b: Board, op: TerrOp, tier: number, by: string, now: number): { r
   return null;
 }
 
-const mirrorOf = (b: Board) => JSON.stringify({ s: b.structures, r: b.reserves, p: b.pins });
-const saveMirror = (s: GameState) => JSON.stringify({ s: s.territory?.structures ?? [], r: s.territory?.reserves ?? {}, p: s.territory?.pins ?? [] });
+/** The board's clock: the 48-hour Kraken surfaces at the Lure (or the Bastion) for 30 minutes; Hunts end. */
+function tickBoard(b: Board, now: number): boolean {
+  let changed = false;
+  const site = b.structures.find((x) => x.kind === 'lure') ?? b.structures.find((x) => x.kind === 'bastion');
+  const k = krakenStart(now), cur = b.lure.hunt;
+  if (site && now >= k && now < k + LURE.huntMs && (!cur || (cur.over && cur.startAt < k))) { b.lure.hunt = { startAt: k, endAt: k + LURE.huntMs, maxHp: 1000, hp: 1000, over: false, auto: true, hits: {}, paid: [] }; changed = true; }
+  const h = b.lure.hunt;
+  if (h && !h.over && (h.hp <= 0 || now >= h.endAt)) { h.over = true; h.endAt = Math.min(h.endAt, now); changed = true; }
+  return changed;
+}
+/** The save's view of the board's Hunt: its strikes are this member's own. */
+const huntView = (h: BoardHunt | null, me: string, now: number) => (h ? { startAt: h.startAt, endAt: h.endAt, maxHp: h.maxHp, hp: h.hp, tickAt: now, strikes: h.hits[me] ?? 0, over: h.over || undefined, auto: h.auto || undefined, paid: h.paid.includes(me) ? { cov: 0, mine: 0 } : undefined } : null);
+const mirrorOf = (b: Board, me: string) => JSON.stringify({ s: b.structures, r: b.reserves, p: b.pins, c: b.lure.charge, h: b.lure.hunt ? { ...huntView(b.lure.hunt, me, 0), tickAt: 0 } : null });
+const saveMirror = (s: GameState) => { const t = s.territory; return JSON.stringify({ s: t?.structures ?? [], r: t?.reserves ?? {}, p: t?.pins ?? [], c: t?.lure.charge ?? 0, h: t?.lure.hunt ? { ...t.lure.hunt, tickAt: 0 } : null }); };
 
 /**
  * After a request: apply the save's pending territory changes to the Covenant's board and mirror the board onto the
@@ -109,25 +148,35 @@ export function syncTerritoryReal(nk: nkruntime.Nakama, ctx: nkruntime.Context, 
   const pending = state.territory.out ?? [];
   let board = read(nk, g).board;
   const refunds: { res: 'orichalcum' | 'isotope'; amount: number }[] = [], news: string[] = [];
-  if (pending.length) {
+  let cores = 0, pay: { grants: ReturnType<typeof huntPayout>['grants']; text: string } | null = null;
+  const peek = read(nk, g).board, t0 = now();
+  const huntDue = (b: Board) => { const h = b.lure.hunt; return !!h && (h.over || h.hp <= 0 || t0 >= h.endAt) && !h.paid.includes(me); };
+  if (pending.length || tickBoard(JSON.parse(JSON.stringify(peek)) as Board, t0) || huntDue(peek)) {
     for (let attempt = 0; attempt < 4; attempt++) {
       const { board: b, version } = read(nk, g);
-      refunds.length = 0; news.length = 0;
+      refunds.length = 0; news.length = 0; cores = 0; pay = null;
+      tickBoard(b, t0);
       for (const op of pending.slice(0, 40)) {
         if (b.applied.includes(op.id)) continue;
-        const r = apply(b, op, tier, by, now());
+        const r = apply(b, op, tier, by, t0, me);
         if (r?.refund) refunds.push(r.refund);
+        if (r?.cores) cores += r.cores;
         if (r?.text) news.push(r.text);
         // A contribution the board refused is refunded once; a refused officer action simply does not happen.
         if (!r && op.op === 'contribute') refunds.push({ res: op.res, amount: op.amount });
+        if (!r && op.op === 'feed') cores += Math.max(0, Math.floor(op.n));
         b.applied.push(op.id);
       }
+      tickBoard(b, t0);
+      // A Hunt that has ended pays this member once (milestones, and the spoils if it fell and they struck it).
+      const h = b.lure.hunt;
+      if (h && h.over && !h.paid.includes(me)) { pay = huntPayout(h, h.hits[me] ?? 0); h.paid.push(me); if (h.paid.length > 200) h.paid = h.paid.slice(-200); }
       b.applied = b.applied.slice(-400);
       try { nk.storageWrite([{ collection: COLLECTION, key: g, userId: SYSTEM_USER, value: b as unknown as Record<string, unknown>, version, permissionRead: 0, permissionWrite: 0 }]); board = b; break; }
       catch (e) { if (attempt === 3) { logger?.warn('territory board write failed: %v', String(e)); return state; } }
     }
   }
-  if (!pending.length && saveMirror(state) === mirrorOf(board) && state.covTierReal === tier) return state;
+  if (!pending.length && !pay && saveMirror(state) === mirrorOf(board, me) && state.covTierReal === tier) return state;
   const done = new Set(pending.map((o) => o.id));
   const { state: next } = transact(nk, ctx, now, (s) => {
     const t = s.territory;
@@ -135,6 +184,9 @@ export function syncTerritoryReal(nk: nkruntime.Nakama, ctx: nkruntime.Context, 
     t.out = (t.out ?? []).filter((o) => !done.has(o.id));
     if (!t.out.length) delete t.out;
     t.structures = JSON.parse(JSON.stringify(board.structures)); t.reserves = { ...board.reserves }; t.pins = JSON.parse(JSON.stringify(board.pins));
+    t.lure.charge = board.lure.charge; t.lure.hunt = huntView(board.lure.hunt, me, s.now);
+    if (cores) s.materials.bioCores = (s.materials.bioCores ?? 0) + cores;
+    if (pay) { applyGrants(s, pay.grants); log(s, pay.text); }
     for (const r of refunds) { s.resources[r.res] += r.amount; if (t.contrib.count > 0 && t.contrib.count <= CONTRIBUTIONS_PER_DAY) t.contrib.count--; }
     s.covTierReal = tier;
   }, logger);

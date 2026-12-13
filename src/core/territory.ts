@@ -36,6 +36,7 @@ import { CENTER, GRID, fromCoord, hash01, toCoord } from './mapgeo';
 import { newTerritory, type TerrOp, type TerritoryState, type TerrStructure } from './fresh';
 import { DAY, HOUR, MIN, dayIndex, log, uid, type GameState, type March } from './state';
 import { tileVeil } from './veil';
+import type { Grant } from '../monetization/catalog';
 
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
 const OK: ActionResult = { ok: true };
@@ -56,7 +57,6 @@ export function syncTerritory(s: GameState): TerritoryState | null {
   return terr(s);
 }
 const queue = (t: TerritoryState, op: TerrOp) => { if (t.real) (t.out ??= []).push(op); };
-const REAL_ONLY_STRUCTURES = 'The Leviathan Lure and Abyssal Hunts are not open to server Covenants yet';
 
 /** A Covenant you joined arrives with its leadership's work on the seabed; one you founded with its charter reserves. */
 function seedTerritory(s: GameState, t: TerritoryState) {
@@ -135,6 +135,18 @@ export function huntMilestones(h: { hp: number; maxHp: number; strikes: number }
   const stripped = 1 - h.hp / h.maxHp;
   return { stripped, cov: KRAKEN_COV_MILES.filter((m) => stripped >= m.at - 1e-9).length, mine: KRAKEN_MY_MILES.filter((m) => h.strikes >= m.at).length };
 }
+/** What one member is paid when a Hunt ends: milestone chests by hull stripped (Covenant) and by their own strikes,
+ *  plus the Behemoth's spoils if it fell and they struck it. Used by the game server for a server Covenant's Hunt. */
+export function huntPayout(h: { hp: number; maxHp: number }, myStrikes: number): { grants: Grant[]; text: string } {
+  const m = huntMilestones({ hp: h.hp, maxHp: h.maxHp, strikes: myStrikes }), grants: Grant[] = [];
+  for (const x of KRAKEN_COV_MILES.slice(0, m.cov)) grants.push(...x.reward);
+  for (const x of KRAKEN_MY_MILES.slice(0, m.mine)) grants.push(...x.reward);
+  const felled = h.hp <= 0 && myStrikes > 0;
+  if (felled) grants.push(...BEHEMOTH_FELLED);
+  const text = h.hp <= 0 ? (myStrikes > 0 ? `The ${BEHEMOTH_NAME} is down! You struck it ${myStrikes}× and share the spoils.` : `Your Covenant felled the ${BEHEMOTH_NAME} without you. Join the next Hunt to share the spoils.`)
+    : `The ${BEHEMOTH_NAME} sank back into the trench with ${Math.round((h.hp / h.maxHp) * 100)}% of its hull left.`;
+  return { grants, text: m.cov + m.mine ? `${text} Hunt chests: ${m.cov} Covenant and ${m.mine} personal milestone${m.mine === 1 ? '' : 's'}.` : text };
+}
 function endHunt(s: GameState, t: TerritoryState) {
   const h = t.lure.hunt!;
   h.over = true; h.endAt = Math.min(h.endAt, s.now);
@@ -172,7 +184,6 @@ export function boardCheck(t: Pick<TerritoryState, 'structures'>, kind: Structur
 }
 export function spotCheck(s: GameState, kind: StructureKind, X: number, Y: number, t: TerritoryState | null = terr(s)): ActionResult {
   if (!t) return fail('Join a Covenant first');
-  if (t.real && kind === 'lure') return fail(REAL_ONLY_STRUCTURES);
   const b = boardCheck(t, kind, X, Y);
   if (!b.ok) return b;
   const h = homeCoord(s);
@@ -192,7 +203,7 @@ export function buildStructure(s: GameState, kind: StructureKind, X: number, Y: 
   if (t.reserves.orichalcum < c.orichalcum || t.reserves.isotope < c.isotope) return fail(`The reserves need ${c.orichalcum.toLocaleString('en-US')} Alloy and ${c.isotope.toLocaleString('en-US')} Isotope`);
   t.reserves.orichalcum -= c.orichalcum; t.reserves.isotope -= c.isotope;
   t.structures.push({ id: `st${t.serial++}`, kind, X, Y, builtAt: s.now, by: s.commander });
-  if (kind !== 'lure') queue(t, { id: uid('to'), op: 'build', kind, X, Y });
+  queue(t, { id: uid('to'), op: 'build', kind, X, Y });
   log(s, `${STRUCTURE_NAME[kind]} raised at (${X}, ${Y}).${kind === 'bastion' ? ' The Territory Perimeter glows on the seabed.' : kind === 'pylon' ? ' The grid widens.' : ' Feed it Bio-Cores to call an Abyssal Hunt.'}`);
   return OK;
 }
@@ -302,6 +313,7 @@ export function feedLure(s: GameState, n: number): ActionResult {
   t.lure.charge = Math.min(100, t.lure.charge + want * LURE.perCore);
   if (t.lure.fed.day !== day(s)) t.lure.fed = { day: day(s), count: 0 };
   t.lure.fed.count += want;
+  queue(t, { id: uid('to'), op: 'feed', n: want });
   s.covenant.honor += want; teamCredit(s, 'honor', want);
   return OK;
 }
@@ -309,13 +321,13 @@ export function feedLure(s: GameState, n: number): ActionResult {
 export function startHunt(s: GameState): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (t.real) return fail(REAL_ONLY_STRUCTURES);
   if (!isOfficer(s)) return fail(officersOnly(s));
   if (!lureOf(s)) return fail('Your Covenant has no Leviathan Lure yet');
   if (t.lure.hunt && !t.lure.hunt.over) return fail('An Abyssal Hunt is already running');
   if (t.lure.charge < 100) return fail(`The Lure is at ${Math.floor(t.lure.charge)}%: it must be fully charged`);
   t.lure.charge = 0;
   t.lure.hunt = { startAt: s.now, endAt: s.now + LURE.huntMs, maxHp: 1000, hp: 1000, tickAt: s.now, strikes: 0 };
+  queue(t, { id: uid('to'), op: 'hunt' });
   log(s, `ABYSSAL HUNT! The ${BEHEMOTH_NAME} has surfaced at the Leviathan Lure. 30 minutes: launch Covenant rallies at it.`);
   return OK;
 }
@@ -330,13 +342,14 @@ export function rallyBehemoth(s: GameState, squad: Squad, heroIds: string[]): Ac
   const chk = checkFleet(s, squad, heroIds, 'rally');
   if (!chk.ok) return chk;
   const travel = marchTravel(s, 20 + dist(homeCoord(s), lure) * 0.5, squad, heroIds);
-  const launchAt = s.now + LURE.rallyMs, arriveAt = launchAt + travel * 1000;
+  // A server Covenant's members strike for real, each with their own fleet: no muster, no simulated joiners.
+  const launchAt = t.real ? s.now : s.now + LURE.rallyMs, arriveAt = launchAt + travel * 1000;
   if (arriveAt > h.endAt) return fail('This rally would land after the Hunt ends');
-  const joiners = rallyJoiners(s, `bh:${h.startAt}:${h.strikes}:${s.marches.length}`, s.now, fleetPower(s, squad, heroIds));
+  const joiners = t.real ? [] : rallyJoiners(s, `bh:${h.startAt}:${h.strikes}:${s.marches.length}`, s.now, fleetPower(s, squad, heroIds));
   const m = takeFleet(s, { type: 'lure', id: lure.id }, squad, heroIds, { departAt: launchAt, arriveAt, returnAt: arriveAt + travel * 1000 });
   m.allies = joiners.length; m.targetName = BEHEMOTH_NAME;
   m.rally = { leader: s.commander, you: true, startAt: s.now, launchAt, joiners };
-  log(s, `Rally on the ${BEHEMOTH_NAME} is mustering: ${joiners.length} Covenant members answering, launch in 5:00.`);
+  log(s, t.real ? `Your fleet sails at the ${BEHEMOTH_NAME}.` : `Rally on the ${BEHEMOTH_NAME} is mustering: ${joiners.length} Covenant members answering, launch in 5:00.`);
   return OK;
 }
 /** A Behemoth rally lands: it strips hull in proportion to the fleet you sent, and brings back spoils. */
@@ -351,6 +364,8 @@ export function resolveBehemoth(s: GameState, m: March) {
   for (const c of TROOP_CLASSES) { const hit = Math.floor((m.squad[c] ?? 0) * 0.06); damaged[c] = hit - addWounded(s, c, hit); m.squad[c] -= hit; }
   m.loot = [...BEHEMOTH_STRIKE];
   log(s, `Your rally struck the ${BEHEMOTH_NAME} for ${dmg} hull (${Math.round((h.hp / h.maxHp) * 100)}% left). Spoils are on the way home.`);
+  // A server Covenant's Hunt lives on the shared board: the server applies the strike and ends and pays the Hunt.
+  if (t.real) { queue(t, { id: uid('to'), op: 'strike', dmg, hunt: h.startAt }); return; }
   if (h.hp <= 0) endHunt(s, t);
 }
 

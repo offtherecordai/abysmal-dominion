@@ -73,11 +73,14 @@ export interface TerritoryState {
   real?: boolean; out?: TerrOp[];
 }
 export type TerrOp =
-  | { id: string; op: 'build'; kind: 'bastion' | 'pylon'; X: number; Y: number }
+  | { id: string; op: 'build'; kind: 'bastion' | 'pylon' | 'lure'; X: number; Y: number }
   | { id: string; op: 'dismantle'; sid: string }
   | { id: string; op: 'contribute'; res: 'orichalcum' | 'isotope'; amount: number }
   | { id: string; op: 'pin'; kind: string; X: number; Y: number; label: string }
-  | { id: string; op: 'unpin'; pid: string };
+  | { id: string; op: 'unpin'; pid: string }
+  | { id: string; op: 'feed'; n: number }
+  | { id: string; op: 'hunt' }
+  | { id: string; op: 'strike'; dmg: number; hunt: number };
 export const newTerritory = (covId: string | null = null, now = 0): TerritoryState => ({
   covId, structures: [], reserves: { orichalcum: 0, isotope: 0 }, tickAt: now, accords: {}, pins: [],
   lure: { charge: 0, hunt: null, fed: { day: -1, count: 0 } }, contrib: { day: -1, count: 0 }, merit: { spent: 0, day: -1, bought: {} }, serial: 0, since: now,

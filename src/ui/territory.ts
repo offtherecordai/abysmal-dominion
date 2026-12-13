@@ -187,7 +187,7 @@ export function spotTerritory(s: GameState, X: number, Y: number, place: TerrPla
     ? `<p class="tr-in ${inside ? 'on' : ''}">${inside ? `Inside your Sonar Pylon grid: a Home Dome here forms a <b>Dome Cluster</b> (+${CLUSTER.dredgePct}% dredging, +${CLUSTER.garrisonPct}% reinforcement speed, +${CLUSTER.defensePct}% dome defense).` : 'Outside your Covenant grid.'}</p>`
     : '<p class="meta">Your Covenant has no Abyssal Bastion yet.</p>';
   if (!officer) return `<div class="tr-spot">${status}</div>`;
-  const kinds: StructureKind[] = place && !place.startsWith('pin:') ? [place as StructureKind] : t.real ? ['bastion', 'pylon'] : ['bastion', 'pylon', 'lure'];
+  const kinds: StructureKind[] = place && !place.startsWith('pin:') ? [place as StructureKind] : ['bastion', 'pylon', 'lure'];
   const builds = kinds.map((k) => {
     const chk = Te.spotCheck(s, k, X, Y, t), c = STRUCTURE_COST[k];
     const pay = t.reserves.orichalcum >= c.orichalcum && t.reserves.isotope >= c.isotope;
@@ -214,7 +214,7 @@ function lurePanel(s: GameState, ui: ComposerUi): string {
   const have = s.materials?.bioCores ?? 0, left = Te.coresFedLeft(s), full = t.lure.charge >= 100;
   const feed = (n: number) => `<button class="btn sm" data-act="lurefeed" data-v="${n}" ${!full && left > 0 && have > 0 ? '' : 'disabled'}>Feed ${n}</button>`;
   const last = h?.over ? `<p class="meta">Last Hunt: the ${BEHEMOTH_NAME} ${h.hp <= 0 ? 'was felled' : `escaped with ${Math.round((h.hp / h.maxHp) * 100)}% hull`}${h.strikes ? `; you struck it ${h.strikes}×` : ''}.</p>` : '';
-  return `<div class="tr-lure"><div class="tr-meter"><span class="grow"><b>Lure charge</b><small>${matIcon(MATERIALS.bioCores.art)}${num(have)} Bio-Cores held · ${left}/${LURE.coresPerDay} feedable today · members add ${LURE.membersPerHour}%/h</small></span><b class="tr-pct">${Math.floor(t.lure.charge)}%</b></div>
+  return `<div class="tr-lure"><div class="tr-meter"><span class="grow"><b>Lure charge</b><small>${matIcon(MATERIALS.bioCores.art)}${num(have)} Bio-Cores held · ${left}/${LURE.coresPerDay} feedable today${t.real ? ' · charged by members\' Bio-Cores' : ` · members add ${LURE.membersPerHour}%/h`}</small></span><b class="tr-pct">${Math.floor(t.lure.charge)}%</b></div>
     <div class="tr-bar lure"><i style="width:${Math.min(100, t.lure.charge)}%"></i></div>
     <div class="row-flex">${feed(10)}${feed(50)}${Ac.isOfficer(s) ? `<button class="btn sm${full ? ' glow' : ''}" data-act="huntstart" ${full ? '' : 'disabled'}>Start Abyssal Hunt</button>` : `<span class="meta">${full ? 'Fully charged: leadership can call the Hunt.' : 'Charge it to 100% and leadership calls a 30-minute Hunt.'}</span>`}</div>${last}</div>`;
 }
@@ -261,11 +261,11 @@ export function territoryTab(s: GameState, ui: ComposerUi): string {
       ${can ? `<button class="btn sm" data-act="terrplace" data-v="${kind}">${kind === 'bastion' ? 'Raise' : 'Place'}</button>` : ''}</div>`;
   };
   const by = (k: StructureKind) => t.structures.filter((x) => x.kind === k);
-  const structCard = `<div class="card tr-structs"><h3>Structures</h3>${row('bastion', by('bastion'), 1)}${row('pylon', by('pylon'), PYLON_MAX)}${t.real ? '' : row('lure', by('lure'), 1)}
-    <p class="meta">Pylons must stand within reach of the Bastion or another Pylon${t.real ? '' : '; the Lure inside the grid'}. Officers pick the spot on the Trench Map.</p></div>`;
+  const structCard = `<div class="card tr-structs"><h3>Structures</h3>${row('bastion', by('bastion'), 1)}${row('pylon', by('pylon'), PYLON_MAX)}${row('lure', by('lure'), 1)}
+    <p class="meta">Pylons must stand within reach of the Bastion or another Pylon; the Lure inside the grid. Officers pick the spot on the Trench Map.</p></div>`;
   // Kraken Hunt: a Covenant without a Lure still gets the 48-hour hunt (it surfaces at the Bastion).
   const hk = Ac.terr(s)?.lure.hunt;
-  const lureCard = t.real ? '' : Ac.lureOf(s) ? `<div class="card"><h3>Leviathan Lure</h3>${lurePanel(s, ui)}</div>`
+  const lureCard = Ac.lureOf(s) ? `<div class="card"><h3>Leviathan Lure</h3>${lurePanel(s, ui)}</div>`
     : hk && (!hk.over || s.now < hk.endAt + 3_600_000) ? `<div class="card k-hunt"><h3>Kraken Hunt</h3>${huntPanel(s, ui, false)}</div>` : '';
   return `<div class="tr-wrap">${statusCard}${lureCard}${resCard}${structCard}${pinsCard(s)}</div>`;
 }

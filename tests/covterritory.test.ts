@@ -63,3 +63,38 @@ describe('Shared Covenant territory (server board)', () => {
     expect(sb.territory?.out ?? []).toEqual([]);
   });
 });
+
+describe('Shared Leviathan Lure and Abyssal Hunt (server board)', () => {
+  it('members charge the shared Lure, an officer calls the Hunt, strikes land on the board, and everyone is paid once', () => {
+    const { nk, now, gid } = setup();
+    handleLoad(ctxFor(A), nk, now); handleLoad(ctxFor(B), nk, now);
+    const lure = { id: 'rs9', kind: 'lure', X: 300, Y: 300, builtAt: T0, by: 'A' };
+    nk.storageWrite([{ collection: 'covterritory', key: gid, userId: SYSTEM_USER, value: { structures: [{ id: 'rs1', kind: 'bastion', X: 290, Y: 300, builtAt: T0, by: 'A' }, lure], reserves: { orichalcum: 0, isotope: 0 }, pins: [], serial: 10, applied: [], lure: { charge: 99, hunt: null } } as never, permissionRead: 0, permissionWrite: 0 }]);
+    // B feeds 10 Bio-Cores: the Lure needs only 2 more (0.5% each), the other 8 come back.
+    transact(nk, ctxFor(B), now, (s: GameState) => { s.materials.bioCores = 10; }, logger);
+    handleLoad(ctxFor(A), nk, now); handleLoad(ctxFor(B), nk, now); // members' next sync mirrors the board
+    const fed = handleAct(ctxFor(B), nk, JSON.stringify({ cmds: [{ t: 'lurefeed', a: [10] }] }), now);
+    expect(fed.results?.[0], JSON.stringify(fed.results?.[0])).toMatchObject({ ok: true });
+    expect(sharedTerritory(nk, gid).lure.charge).toBe(100);
+    expect(handleLoad(ctxFor(B), nk, now).state.materials.bioCores).toBe(8);
+    // B (a member) cannot call the Hunt; A (the Warlord) can.
+    handleLoad(ctxFor(A), nk, now);
+    expect(handleAct(ctxFor(B), nk, JSON.stringify({ cmds: [{ t: 'huntstart', a: [] }] }), now).results?.[0].ok).toBe(false);
+    expect(handleAct(ctxFor(A), nk, JSON.stringify({ cmds: [{ t: 'huntstart', a: [] }] }), now).results?.[0].ok).toBe(true);
+    const h = sharedTerritory(nk, gid).lure.hunt!;
+    expect(h).toMatchObject({ hp: 1000, over: false, auto: false });
+    expect(handleLoad(ctxFor(B), nk, now).state.territory?.lure.hunt?.hp).toBe(1000);
+    // B's strikes (as fleets landing would queue them) fell the Behemoth.
+    transact(nk, ctxFor(B), now, (s: GameState) => { for (let i = 0; i < 9; i++) (s.territory!.out ??= []).push({ id: `hit${i}`, op: 'strike', dmg: 120, hunt: h.startAt }); }, logger);
+    const b = handleLoad(ctxFor(B), nk, now).state;
+    const after = sharedTerritory(nk, gid).lure.hunt!;
+    expect(after.hp).toBe(0); expect(after.over).toBe(true); expect(after.paid).toContain(B);
+    expect(b.log.some((l) => /is down! You struck it 9×/.test(l.text))).toBe(true);
+    // A did not strike: paid the Covenant milestones only, once.
+    const a = handleLoad(ctxFor(A), nk, now).state;
+    expect(a.log.some((l) => /felled the .* without you/.test(l.text))).toBe(true);
+    const n = a.log.length; handleLoad(ctxFor(A), nk, now);
+    expect(handleLoad(ctxFor(A), nk, now).state.log.filter((l) => /without you/.test(l.text)).length).toBe(1);
+    expect(n).toBeGreaterThan(0);
+  });
+});
