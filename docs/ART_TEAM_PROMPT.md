@@ -1,7 +1,7 @@
 # Art team prompt — Abysmal Dominion (December 2026)
 
 You are the art team for **Abysmal Dominion**, a mobile strategy and city-building game set in the deep sea. Players run
-an underwater Dome, command submarine fleets and join Covenants (alliances) to fight Leviathans and each other. The
+an underwater Dome, command submarine fleets and join Covenants (teams of players) to fight Leviathans and each other. The
 game's features are built; the pieces below are still missing art. Please create every item in this brief, matching the
 existing style shown in the `references/` folder, and deliver files with the **exact names, sizes and formats** listed.
 
@@ -15,7 +15,7 @@ existing style shown in the `references/` folder, and deliver files with the **e
 - **Lighting:** main light from the upper left, soft cyan rim light from behind, gentle caustic shimmer where it fits.
 - **Match the references:** `references/` holds existing game art. New pieces should look like they belong next to them:
   `dome_interior.jpg` (interiors), `hero_cassia.webp` (hero portraits), `beast_angler.webp` (creatures),
-  `sub_striker.webp` and `sub_dreadnought.webp` (submarines), `ev_storm.webp` (banners), `skin_abyssal_ember_thumb.webp`
+  `sub_striker.webp` and `sub_dreadnought.webp` (submarines), `ev_storm.webp` (event headers), `skin_abyssal_ember_thumb.webp`
   (shop thumbnails), `kelp_grove.webp`, `bastion.webp`, `temple_arch.webp`, `magmacore.webp` (map props and buildings).
 - **No text** in any image (no letters, numbers, labels or UI). The game adds text itself.
 - **Originals only:** no logos, real brands, real people, or characters, creatures or ships from existing games,
@@ -36,7 +36,7 @@ Each region of the sea floor gets its own look. For **each** of the six biomes b
 | `biome_<id>_prop1.png` … `prop3.png` | about 400 px on the long side, transparent | Three set pieces that sit on that floor (see ideas below). |
 | `biome_<id>_node.png` | about 300 px wide, transparent | A resource deposit typical of the biome (a mineable vein, vent or cache). |
 | `biome_<id>_creature.png` | 560 px wide, transparent | A creature that lives there, side view facing right, like `references/beast_angler.webp`. |
-| `biome_<id>_banner.png` | 1200 × 400 | A wide scenic banner of the biome for event headers, like `references/ev_storm.webp`. |
+| `biome_<id>_header.png` | 1200 × 400 | A wide scenic painting of the biome for event headers, like `references/ev_storm.webp`. |
 
 The biomes:
 1. **`forest` — Bioluminescent Forests:** towering glowing kelp and coral, soft cyan and violet light, drifting spores.
@@ -193,5 +193,5 @@ The live Covenant-vs-Covenant battle currently reuses existing map art. A dedica
 - Deliver **one zip per priority section**, named `art_p1_biomes.zip`, `art_p2_abilities.zip` and so on.
 - Use the file names above exactly (lowercase, underscores, no spaces).
 - If an item can't meet a size exactly, deliver it **larger**, same proportions, never smaller.
-- Before delivering, check: transparent backgrounds really are transparent, tiles repeat seamlessly, no text appears
+- Before delivering, check: transparent backgrounds really are transparent, seabed textures repeat seamlessly, no text appears
   anywhere, and every creature and sub faces right.
