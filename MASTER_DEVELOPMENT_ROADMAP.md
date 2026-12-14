@@ -222,7 +222,7 @@ stages, construction/expansion animations, caustics pass.
 | Claim-all, Covenant assistance | ✅ | existing Claim All buttons; real Covenant Help (Phase 1) |
 | Event dashboard & calendar, reminders | ✅ | Events hub + calendar; reminders for every event, now including Hadal War Night, the Black Current and Wrath of the Kraken; a 🔔/🔕 bell on each calendar row switches that event's reminders off or on (kept on the device; `platform/notify.ts`). Test in `schedule-sim.test.ts` |
 | Equipment presets, favourite heroes | ✅ | favourites (`herofav`, ★ in roster/detail, pinned first in roster and fleet composer); whole-kit gear swap between heroes (`gearswap`); saved fleet formations F1–F3. Tests in `tests/factions.test.ts` |
-| Chat translation, complete localisation | ❌ | i18n scaffold exists (`t()`); full string extraction + languages still to do |
+| Chat translation, complete localisation | 🟡 | **Beta interface translation** (`platform/translate.ts`, tables in `platform/lang/de|es|pt.ts`, 235 phrases each, harvested from the most-seen on-screen text): after each render, exact phrases (and titles, aria-labels, placeholders) are swapped; ALL-CAPS kept; names untouched. German, Spanish and Portuguese are selectable in Settings as *(beta)* and never auto-selected. Still English: longer descriptions, rules text, logs. Next: grow the tables screen by screen (harvest script approach), then translate descriptions. Chat translation needs a paid translation API (owner decision). Test `tests/translate.test.ts` |
 | Construction prerequisites / jump to missing resources | ✅ | building sheet shows a 🔒 prerequisite line with a jump to that building (`prereqLine`); Upgrade when short opens *Get resources* (`ui/getres.ts`): per missing resource, the amount, current output, a jump to its producer, Dredge and Exchange |
 
 ## Phase 14 — Audio 🟡
@@ -281,7 +281,7 @@ stages, construction/expansion animations, caustics pass.
 Battle debrief on every report (Phase 7) · favourite heroes + whole-kit gear swap (13) · submarine engine launch cue +
 per-building voices (14) · Depths early-difficulty audit + guard-stage squad hint (11) · prerequisite jumps + Get
 resources sheet (13) · themed weekly rotation for the skill games (5) · **Picket fleets**, real Covenant dome
-reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4) · real Lure, Hunts and contested beacons (1) · Sparring Deck (6) · **synchronized Citadel battle** (1) · power grid (2) · leadership permissions (1) · per-event reminders (13). Commits f5ddb8c … caaa281 on `dev/master-directive`.
+reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4) · real Lure, Hunts and contested beacons (1) · Sparring Deck (6) · **synchronized Citadel battle** (1) · power grid (2) · leadership permissions (1) · per-event reminders (13) · beta interface translation de/es/pt (13). Commits f5ddb8c … caaa281 on `dev/master-directive`.
 
 ## Next session
 Work on `dev/master-directive`; do not deploy until the user says "push it now". Before deploying, the user must
@@ -295,6 +295,6 @@ Continue in this order:
 2. **Trench-vs-Trench real totals** (needs per-Trench worlds split server-side first). The Citadel battle is now real (session 3); next for it: Citadel cabinet titles shared between real members, and a live test on Hetzner during a Sunday battle.
 3. **The Hadal War** — built, with War Night and war record. Next: a live test on the Hetzner server with two real Covenants.
 4. Phase 7 submarine abilities (needs VFX art). Trench-vs-Trench waits until there is more than one server/state (owner, 13 Dec).
-5. Localisation: full string extraction into `i18n.ts`; chat translation needs a paid translation API (owner decision).
+5. Localisation: beta interface translation exists (de/es/pt, 235 phrases); grow the phrase tables and translate descriptions; chat translation needs a paid translation API (owner decision).
 6. Owner decisions pending: season pass price ($19.99 vs suggested $9.99).
 7. Art briefs in *Required artwork* (biomes, interiors, hero generation 2, cinematic intro, combat music track).

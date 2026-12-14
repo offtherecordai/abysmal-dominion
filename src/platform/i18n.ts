@@ -38,17 +38,19 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
 };
 
 /**
- * Languages complete enough to offer to players. The others translate only the dock and a few Settings lines, so
- * they are not auto-selected from the browser and appear in Settings only with the dev tools on.
+ * Languages offered to players. German, Spanish and Portuguese are beta: the interface's buttons, tabs, headings,
+ * settings and event names are translated (platform/translate.ts); longer descriptions are still in English. They
+ * are labelled "beta" in Settings and are not auto-selected from the browser.
  */
-export const READY_LANGS: Lang[] = ['en'];
+export const READY_LANGS: Lang[] = ['en', 'de', 'es', 'pt'];
+export const BETA_LANGS: Lang[] = ['de', 'es', 'pt'];
 const KEY = 'abysmal-dominion.lang';
 let lang: Lang = 'en';
 try {
   const saved = localStorage.getItem(KEY) as Lang | null;
   const nav = (typeof navigator !== 'undefined' ? navigator.language : 'en').slice(0, 2) as Lang;
   const ok = (l: Lang | null): l is Lang => !!l && !!dict[l] && READY_LANGS.includes(l);
-  lang = ok(saved) ? saved : ok(nav) ? nav : 'en';
+  lang = ok(saved) ? saved : ok(nav) && !BETA_LANGS.includes(nav) ? nav : 'en';
 } catch { /* ignore */ }
 
 export const getLang = () => lang;

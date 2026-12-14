@@ -152,6 +152,7 @@ import { playBuilding, playUi, setAmbience, setAmbienceScene, setAmbienceVolume,
 import { setMusicVolume } from './platform/audio';
 import { setA11y, type TextSize } from './platform/a11y';
 import { openHadal, setHadalStatus, type HadalStatus } from './ui/hadal';
+import { translateTree } from './platform/translate';
 
 /** Dev tools (clock speed, time skip, console handle) exist only in dev builds or QA builds made with VITE_DEV_TOOLS=1. */
 const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
@@ -727,6 +728,7 @@ function render() {
   if (liveWorld) { if (!keepWorld(html, liveWorld, !softNow)) { liveWorld.remove(); render(); return; } }
   else { app.innerHTML = html; if (ui.tab === 'map') noteMapSources(); }
   tintWarmEmoji(app);
+  translateTree(app);
   const evStrip = app.querySelector<HTMLElement>('.ev-strip'), evOn = evStrip?.querySelector<HTMLElement>('.on');
   if (evStrip) evStrip.scrollLeft = evScroll ?? (evOn ? Math.max(0, evOn.offsetLeft - (evStrip.clientWidth - evOn.offsetWidth) / 2) : 0);
   markPending();

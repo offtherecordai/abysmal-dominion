@@ -25,7 +25,7 @@ import { veilModal, veilOverwriteModal, veilShatterModal } from './veil';
 import { breachModal, breachNoticeModal } from './breach';
 import { foeFleetModal } from './foefleet';
 import { cmdRankModal, signinModal, welcomeModal } from './engage';
-import { LANGS, READY_LANGS, getLang, t } from '../platform/i18n';
+import { BETA_LANGS, LANGS, READY_LANGS, getLang, t } from '../platform/i18n';
 import { musicOn, musicVolume } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
 import { esc } from './html';
@@ -50,7 +50,7 @@ export function settingsBody(s: GameState, ui: UiState, canInstall: boolean, bar
       <h3 class="set-h">Audio &amp; Haptics</h3>${tog('music', musicOn(), t('settings.music'), 'Slow, beatless theme for the Home Dome and the Trench Map; it ducks under battles and sonar alerts')}${tog('sfx', sfxOn(), 'Combat & Sonar SFX', 'Sonar pings when a hostile fleet locks on, and the dive boom as a fight opens')}${tog('ambience', ambienceOn(), 'Underwater ambience', 'The deep around you: water, the Dome’s hum, bubbles, hull creaks and distant creatures')}
       <div class="set-vols">${slider('musicvol', musicVolume(), 'Music')}${slider('ambvol', ambienceVolume(), 'Ambience')}${slider('fxvol', effectsVolume(), 'Effects')}</div>${tog('haptics', hapticsOn(), 'Haptic Vibration', hapticsSupported() ? 'Short buzzes for a sonar lock and a fight opening' : 'This device or browser cannot vibrate: the setting is kept for when it can')}${isNativeApp() ? '' : tog('notify', notificationsEnabled(), t('settings.notify'), t('settings.notifyHelp'))}
       ${bare ? '' : `<label class="toggle"><span><b>Commander name</b><small>${Pf.NAME_RULE}</small></span><input class="txt" data-input="f-rename" maxlength="${Pf.NAME_MAX}" value="${esc(ui.forms.rename || s.commander)}"><button class="btn sm" data-act="rename">Save</button></label>`}
-      ${((langs) => langs.length > 1 ? `<label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${langs.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>` : '')(ui.dev ? LANGS : LANGS.filter((l) => READY_LANGS.includes(l.id)))}
+      ${((langs) => langs.length > 1 ? `<label class="toggle"><span><b>${t('settings.lang')}</b></span><select data-input="lang">${langs.map((l) => `<option value="${l.id}" ${getLang() === l.id ? 'selected' : ''}>${l.name}${BETA_LANGS.includes(l.id) ? ' (beta)' : ''}</option>`).join('')}</select></label>` : '')(ui.dev ? LANGS : LANGS.filter((l) => READY_LANGS.includes(l.id)))}
       <h3 class="set-h">Trench &amp; Account</h3>
       <label class="toggle"><span><b>Trench</b><small>Trench #${s.trench ?? 1} · ${esc(trenchStatus(s.trench ?? 1).label)}</small></span><button class="btn sm" data-act="trenchsel">Change</button></label>
       ${ui.net ? '' : `<label class="toggle"><span><b>Save Backup</b><small>Copy a save code to keep, or paste one to restore this commander</small></span><span class="set-pair"><button class="btn sm" data-act="saveexport">Export</button><button class="btn sm ghost" data-act="saveimport">Import</button></span></label>`}
