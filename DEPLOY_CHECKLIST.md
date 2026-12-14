@@ -27,7 +27,7 @@ The work from the Master Directive sits on the branch `dev/master-directive` of
 ```sh
 cd /opt/new && sh server/backup.sh
 ```
-- [ ] You see `Saved backups/nakama-YYYYMMDD-HHMMSS.sql.gz (…)`. **Don't continue without a backup.**
+- [ ] You see `Saved backups/nakama-YYYYMMDD-HHMMSS.sql.gz (…)` with a size well above 4K, and no `required variable … is missing` errors. **Don't continue without a backup.** (The backups live in `/opt/abysmal-dominion/server/backups`.)
 
 ```sh
 git pull && sh server/update.sh
@@ -127,7 +127,7 @@ Until they exist, those packs can't be bought on iPhone or Android; everything e
 - **Data went wrong** (saves look reset or broken; very unlikely, since no save field was removed): restore the backup
   from step 2:
   ```sh
-  cd /opt/new/server && gunzip -c backups/FILE.sql.gz | docker compose exec -T postgres psql -U postgres -d nakama
+  cd /opt/abysmal-dominion/server && gunzip -c backups/FILE.sql.gz | docker compose exec -T postgres psql -U postgres -d nakama
   ```
   Use the file name the backup printed. This puts every player back to the moment of the backup.
 - **A single feature misbehaves** (for example the Hadal War): leave the update live and report it; it can be fixed
