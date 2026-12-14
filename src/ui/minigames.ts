@@ -880,7 +880,11 @@ const GLYPH_D = [
   'M12 3l9 17H3zM12 14a1.5 1.5 0 1 0 .01 0',
   'M15 3a9 9 0 1 0 0 18 7 7 0 1 1 0-18z',
 ];
-const glyph = (i: number, cls = '') => `<svg class="ru-g ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH_D[i % GLYPH_D.length]}"/></svg>`;
+/** The painted glyph stones (Art Batch 24): gold symbols carved in dark stone, one picture per glyph. */
+const glyphArt = (i: number) => sprite(`ruins/glyph_${(i % GLYPH_D.length) + 1}.webp`);
+const glyph = (i: number, cls = '') => `<img class="ru-g ru-gi ${cls}" src="${glyphArt(i)}" alt="" draggable="false">`;
+/** The temple's three painted chambers: the entrance hall first, the carved glyph hall between, the vault last. */
+const ruinRoom = (at: number, of: number) => sprite(`ruins/${at === 0 ? 'antechamber' : at >= of - 1 ? 'vault' : 'glyphhall'}.webp`);
 function ruinsLobby(s: GameState) {
   const r = Ru.ruins(s), left = Ru.ruinsRunsLeft(s), open = Math.min(Ru.RU_SITES, r.cleared + 1);
   const l = pick.ruins >= 1 && pick.ruins <= open ? pick.ruins : open; pick.ruins = l;
@@ -888,7 +892,7 @@ function ruinsLobby(s: GameState) {
     const el = eraLock('ruins', k, Date.now()), lock = k > open || !!el, best = r.best[k] ?? 0, clear = r.firstClears.includes(k);
     return `<button class="mg-tier${k === l ? ' on' : ''}${lock ? ' locked' : ''}${clear ? ' clear' : ''}" ${lock ? 'disabled' : `data-mg="tier" data-v="ruins:${k}"`}><b>${k}</b><small>${el ? `day ${el.day || '—'}` : lock ? '🔒' : best ? fmtNum(best) : clear ? '✓' : 'new'}</small></button>`;
   }).join('');
-  root!.innerHTML = `<div class="mg-lobby mg-l-ru">${back('ruins')}
+  root!.innerHTML = `<div class="mg-lobby mg-l-ru" style="--bg:url('${sprite('ruins/antechamber.webp')}')">${back('ruins')}
     <div class="mg-hero"><img src="${sprite('temple_arch')}" alt="" draggable="false"><div><h2>FORGOTTEN CIVILIZATIONS</h2><p>Open the drowned temples. Recover their technology.</p></div></div>
     <div class="mg-stats"><span><small>RUNS TODAY</small><b>${left}/${Ru.RU_RUNS_PER_DAY}</b></span><span><small>SITES</small><b>${r.cleared}/${Ru.RU_SITES}</b></span><span><small>ANCIENT TECH</small><b>${r.tech}</b></span></div>
     <div class="ru-glyphs">${Array.from({ length: 8 }, (_, i) => glyph(i)).join('')}</div>
@@ -901,7 +905,7 @@ function ruinsLobby(s: GameState) {
 function runRuins(seed: number, level: number) {
   const e = Ru.newDelve(seed, level), actions: Ru.RuAction[] = [];
   let busy = false, watching = false;
-  root!.innerHTML = `<div class="mg-game mg-g-ru" style="--bg:url('${sprite('temple_arch')}')"><div class="ru-head"></div><div class="ru-stage"></div><div class="ru-note"></div><div class="mg-overlay" hidden></div></div>`;
+  root!.innerHTML = `<div class="mg-game mg-g-ru" style="--bg:url('${ruinRoom(0, e.site.chambers.length)}')"><div class="ru-head"></div><div class="ru-stage"></div><div class="ru-note"></div><div class="mg-overlay" hidden></div></div>`;
   const head = root!.querySelector<HTMLDivElement>('.ru-head')!, stage = root!.querySelector<HTMLDivElement>('.ru-stage')!, note = root!.querySelector<HTMLDivElement>('.ru-note')!;
   const header = () => {
     const c = e.site.chambers[e.at];
@@ -913,11 +917,11 @@ function runRuins(seed: number, level: number) {
     const n = c.rings.length, R0 = 46, step = 34 / n;
     const rings = c.rings.map((g, i) => {
       const rad = R0 - i * step, ok = Ru.slotGlyph(c, i) === c.key[i];
-      const glyphs = g.map((gl, k) => { const a = ((k / Ru.SLOTS) * 360 - 90) * Math.PI / 180, sz = Math.max(6, step * 0.85); return `<g transform="translate(${50 + Math.cos(a) * (rad - step / 2)} ${50 + Math.sin(a) * (rad - step / 2)}) rotate(${(k / Ru.SLOTS) * 360}) translate(${-sz / 2} ${-sz / 2}) scale(${sz / 24})"><path class="ru-gp${ok && ((k + c.offset[i]) % Ru.SLOTS === 0) ? ' ok' : ''}" d="${GLYPH_D[gl]}"/></g>`; }).join('');
+      const glyphs = g.map((gl, k) => { const a = ((k / Ru.SLOTS) * 360 - 90) * Math.PI / 180, sz = Math.max(6, step * 0.85); return `<g transform="translate(${50 + Math.cos(a) * (rad - step / 2)} ${50 + Math.sin(a) * (rad - step / 2)}) rotate(${(k / Ru.SLOTS) * 360}) translate(${-sz / 2} ${-sz / 2}) scale(${sz / 24})">${ok && ((k + c.offset[i]) % Ru.SLOTS === 0) ? '<circle class="ru-gok" cx="12" cy="12" r="14"/>' : ''}<image href="${glyphArt(gl)}" x="-1" y="-1" width="26" height="26"/></g>`; }).join('');
       return `<g class="ru-ring" style="transform:rotate(${c.offset[i] * 45}deg)"><circle cx="50" cy="50" r="${rad - step / 2}" class="ru-band" stroke-width="${step - 1}"/>${glyphs}</g>`;
     }).join('');
     stage.innerHTML = `<div class="ru-door">${c.key.map((k, i) => glyph(k, Ru.slotGlyph(c, i) === k ? 'ok' : '')).join('')}<small>THE KEY · outer → inner</small></div>
-      <svg class="ru-lock" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" class="ru-rim"/>${rings}<rect x="44" y="1" width="12" height="46" rx="5" class="ru-slot"/><circle cx="50" cy="50" r="${50 - 46 + 2}" class="ru-hub"/></svg>
+      <svg class="ru-lock" viewBox="0 0 100 100" style="--mech:url('${sprite('ruins/mechanism.webp')}')"><circle cx="50" cy="50" r="49" class="ru-rim"/>${rings}<rect x="44" y="1" width="12" height="46" rx="5" class="ru-slot"/><circle cx="50" cy="50" r="${50 - 46 + 2}" class="ru-hub"/></svg>
       <div class="ru-ctl">${c.rings.map((_, i) => `<div class="ru-rc"><button data-ru="t" data-i="${i}" data-d="-1" aria-label="Turn ring ${i + 1} left">⟲</button><b>${['I', 'II', 'III', 'IV', 'V'][i]}${c.links[i] ? ' ⚙' : ''}</b><button data-ru="t" data-i="${i}" data-d="1" aria-label="Turn ring ${i + 1} right">⟳</button></div>`).join('')}</div>`;
     note.textContent = c.links.some(Boolean) ? '⚙ A geared ring turns the next ring the other way.' : 'Turn each ring until its glyph in the slot matches the key.';
   };
@@ -930,6 +934,7 @@ function runRuins(seed: number, level: number) {
     header();
     if (e.done) { void finish(); return; }
     const c = e.site.chambers[e.at];
+    root?.querySelector<HTMLElement>('.mg-g-ru')?.style.setProperty('--bg', `url('${ruinRoom(e.at, e.site.chambers.length)}')`);
     if (c.kind === 'rings') { paintRings(c); return; }
     // Memory: play the sequence, then the pilot's turn.
     watching = true; paintMemory(c);

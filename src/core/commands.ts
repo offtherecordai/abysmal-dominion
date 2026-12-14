@@ -74,6 +74,7 @@ import * as Bk from './blackcurrent';
 import * as Sp from './sparring';
 import * as Pg from './powergrid';
 import * as St from './stance';
+import * as Fl from './fleetlook';
 
 export interface Command { t: string; a?: unknown[] }
 export interface CommandResult { ok: boolean; reason?: string; won?: boolean; scans?: ScanResult[]; name?: string; /** Random Teleport: where the dome landed. */ X?: number; Y?: number; /** Abyssal Roulette: the wedges the spin landed on. */ picks?: number[]; /** Harvest: resources gained. */ gained?: number; /** A mini-game run as the rules scored it. */ run?: object }
@@ -217,6 +218,8 @@ export const COMMANDS: Record<string, Handler> = {
   sparset: (s, a) => { const ids = Array.isArray(a[0]) ? (a[0] as unknown[]).slice(0, 5).map((x) => String(x).slice(0, 32)) : []; const r = Sp.setSparring(s, ids); return r.ok ? ok() : no(r.reason); },
   sparclaim: (s) => { const r = Sp.claimSparring(s); return r.ok ? ok(`+${r.levels}`) : no(r.reason); },
   gearswap: (s, a) => { const r = swapGear(s, str(a, 0), str(a, 1)); return r ? no(r) : ok(); },
+  lookbuy: (s, a) => { const r = Fl.buyLook(s, str(a, 0)); return r.ok ? ok(r.name) : no(r.reason); },
+  lookuse: (s, a) => { const r = Fl.toggleLook(s, str(a, 0)); return r.ok ? ok(r.on ? 'On' : 'Off') : no(r.reason); },
   herofav: (s, a) => { const id = str(a, 0); if (!HERO_BY_ID[id]) return no('Unknown hero'); return ok(toggleFav(s, id) ? 'Pinned' : 'Unpinned'); },
   // Enhancement: +1 level per step (an empty slot is forged first), up to 10 steps per command.
   gear: (s, a) => { const n = a[2] === undefined ? 1 : int(a, 2, 1, 10); const d = enhanceGear(s, str(a, 0), gearSlot(a, 1), n); return d ? ok(`+${d}`) : no('Not enough Ore, Gas or Alloy (or already +100)'); },

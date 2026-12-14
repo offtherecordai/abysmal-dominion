@@ -1,4 +1,5 @@
 import { HERO_BY_ID } from '../data/heroes';
+import { SUB_ABILITY, type SubAbilityId, type SubClass } from '../data/submarines';
 import { COUNTER_BONUS, TROOPS, TROOP_CLASSES, TROOP_TIERS, fullSquad, type Squad, type TroopClass } from '../data/troops';
 import { heroStats } from './heroes';
 import { counterEdge, setBonusOfHeroes } from './factions';
@@ -18,6 +19,8 @@ export interface ArmyModifiers {
   heroes?: (HeroState | null | undefined)[];
   /** Per-crew percent bonuses from the Command Programs (core/systems/bonuses.ts). */
   classPct?: Partial<Record<TroopClass, { attack: number; defense: number; hp: number }>>;
+  /** The squadron the fleet sails with (attacker only): its battle ability fires on set rounds (data/submarines.ts). */
+  sub?: SubClass;
 }
 
 export interface UnitStats { attack: number; defense: number; hp: number }
@@ -91,6 +94,8 @@ export interface BattleReport {
   bursts?: BurstLog[];
   /** Attacker hero ids, lead first. */
   heroes?: string[];
+  /** The attacking squadron's ability, each round it fired. */
+  subFx?: { round: number; id: SubAbilityId }[];
 }
 
 const DAMAGE_SCALE = 0.35;
@@ -146,14 +151,18 @@ export function simulateBattle(
   const rounds: RoundLog[] = [];
   const bursts: BurstLog[] = [];
   const aBursts = fleetBursts(attackerMods), dBursts = fleetBursts(defenderMods);
+  const ab = attackerMods.sub ? SUB_ABILITY[attackerMods.sub] : null, subFx: { round: number; id: SubAbilityId }[] = [];
   const alive = (s: Record<TroopClass, number>) => TROOP_CLASSES.some((c) => s[c] >= 0.5);
   for (let r = 1; r <= MAX_ROUNDS && alive(A) && alive(D); r++) {
     const burstRound = (BURST_ROUNDS as readonly number[]).includes(r);
     const aMult = burstRound ? 1 + aBursts.reduce((x, b) => x + b.pct, 0) / 100 : 1;
     const dMult = burstRound ? 1 + dBursts.reduce((x, b) => x + b.pct, 0) / 100 : 1;
     if (burstRound) for (const b of aBursts) bursts.push({ round: r, ...b });
-    const dLoss = volley(rng, A, attackerMods, D, defenderMods, aMult);
-    const aLoss = volley(rng, D, defenderMods, A, attackerMods, dMult);
+    const fire = ab && ab.rounds.includes(r) ? ab : null;
+    if (fire) subFx.push({ round: r, id: fire.id });
+    const dMods = fire?.exposePct ? { ...defenderMods, defensePct: defenderMods.defensePct - fire.exposePct } : defenderMods;
+    const dLoss = volley(rng, A, attackerMods, D, dMods, aMult * (1 + (fire?.damagePct ?? 0) / 100));
+    const aLoss = volley(rng, D, defenderMods, A, attackerMods, dMult * (1 - (fire?.shieldPct ?? 0) / 100));
     for (const c of TROOP_CLASSES) { A[c] -= aLoss[c]; D[c] -= dLoss[c]; }
     rounds.push({ round: r, attackerLosses: toInt(aLoss), defenderLosses: toInt(dLoss), attackerLeft: toInt(A), defenderLeft: toInt(D) });
   }
@@ -163,6 +172,6 @@ export function simulateBattle(
   return {
     winner, rounds, attackerStart: startA, defenderStart: startD, attackerEnd, defenderEnd,
     attackerPower: armyPower(startA, attackerMods), defenderPower: armyPower(startD, defenderMods),
-    bursts, heroes: fleetHeroes(attackerMods).map((x) => x.h.id),
+    bursts, heroes: fleetHeroes(attackerMods).map((x) => x.h.id), ...(subFx.length ? { subFx } : {}),
   };
 }

@@ -21,6 +21,7 @@ import { grantValue, valuePct } from '../monetization/valuation';
 import { PRESTIGE_TIERS, nextPrestigeTier, prestigeLevel, prestigePerks } from '../monetization/prestige';
 import { veilStore } from './veil';
 import { skinAction } from './skinview';
+import { LOOK_ITEMS, MAX_DECOS, lookOf, ownsLook, type LookItem, type LookKind } from '../core/fleetlook';
 import { autoPassRow, chainLadder } from './loopsui';
 import { skinArtUrl } from './skinfx';
 import { CRY, PRL, PRS, SUPC, SUPE, esc, priceHtml, resIcon, sprite, uiSprite } from './html';
@@ -151,7 +152,21 @@ function skinsTab(s: GameState, store: StoreService): string {
     const icon = sk.art ? `<img class="sc-art sk-thumb" src="${skinArtUrl(sk, true)}" alt="" draggable="false" loading="lazy">` : `<span class="swatch" style="--f:${pal.frame};--fh:${pal.frameHi};--g:${pal.glass};--l:${pal.light}"><span></span></span>`;
     const face: Face = { icon, amount: '', tier: owned ? 'epic' : 'common', name: sk.name };
     return card({ cls: 'sk-card', badge: a.state === 'equipped' ? 'ON' : undefined, face, name: sk.name, btn: a.label, act: a.act, v: a.v, off: a.off, iconAct: ['skinview', sk.id] });
-  }));
+  })) + fleetLookShelves(s);
+}
+/** Fleet skins, wakes and Home Dome decorations (core/fleetlook.ts): Crystals, looks only. Tap the picture for its line. */
+function fleetLookShelves(s: GameState): string {
+  const l = lookOf(s);
+  const art = (it: LookItem) => (it.kind === 'skin' ? sprite(`fleet/${it.id}_thumb.webp`) : it.kind === 'trail' ? sprite(`trails/${it.id}.webp`) : sprite(`decos/${it.id}.webp`));
+  const shelf = (kind: LookKind, title: string, note: string) => `<h3 class="shop-h">${title}</h3><p class="meta">${note}</p>${grid(LOOK_ITEMS.filter((it) => it.kind === kind).map((it) => {
+    const owned = ownsLook(s, it.id), on = it.kind === 'skin' ? l.skin === it.id : it.kind === 'trail' ? l.trail === it.id : l.decos.includes(it.id);
+    const icon = `<img class="sc-art lk-${it.kind}" src="${art(it)}" alt="" draggable="false" loading="lazy">`;
+    return card({ cls: `lk-card lk-${it.kind}`, badge: on ? 'ON' : undefined, face: { icon, amount: '', tier: owned ? 'epic' : 'common', name: `${it.name}: ${it.text}` }, name: it.name,
+      btn: owned ? (on ? 'Take off' : 'Equip') : `${CRY} ${fmtNum(it.cost)}`, act: owned ? 'lookuse' : 'lookbuy', v: it.id, off: !owned && s.crystals < it.cost });
+  }))}`;
+  return shelf('skin', 'Fleet skins', 'Repaints all four submarine classes in battle and on the Fleet screen.')
+    + shelf('trail', 'Fleet wakes', 'The trail your submarines leave as they sail the Trench Map.')
+    + shelf('deco', 'Dome decorations', `Set round your Home Dome on the Trench Map, up to ${MAX_DECOS} at once.`);
 }
 function crystalsTab(s: GameState, store: StoreService): string {
   const packs = store.listOffers(s).filter((x) => x.category === 'crystals');

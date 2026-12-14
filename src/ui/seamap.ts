@@ -17,7 +17,10 @@ import { squadCargo } from '../data/troops';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { grantText } from './common';
 import type { Grant } from '../monetization/catalog';
+import { setBiomeClear } from './terrain';
 import { composeSeabed, drawSeabed, redrawSeabed, redrawSeabedPins, refreshSeabedMarks, seabedHtml, setCaustics, setSeabedMarks, setSeabedPins, setSeabedStrategic, viewH, viewW, setSeabedDark, setSeabedLabels, setSeabedOverlay } from './terrain';
+import { BIOME_BY_ID, BIOME_FIELDS, pocketBiome } from '../core/biomes';
+import { lookOf } from '../core/fleetlook';
 import { CENTER, GRID, MAP_SCALE, PAD, R_CITADEL_CORE, R_CORE, R_DEAD, R_MID, centerDist, fromCoord, hash01, intelPos, nodePos, placeName, tilePos, toCoord, UNIT, worldSize } from '../core/mapgeo';
 import { BATTLE_NAME, CITADEL_NAME, LORD_TITLE, citadelStatus, citadelTile, landingCheck, stagedDomes } from '../core/citadel';
 import { tileVeil, veilClock } from '../core/veil';
@@ -566,7 +569,7 @@ function indexObjects(vp: HTMLElement) {
     const cell = fogCell(f, pk.x, pk.y), lit = f.light[cell] > 0.5, el = pk.el;
     const o: Obj = {
       el, x: pk.x, y: pk.y, cell, name: pk.name, target: true, hostile: false, known: el.classList.contains('known') || lit, lit, on: false, sonarUntil: 0, intel: false,
-      key: pk.key, grp: 'node', sub: pk.sub, label: pk.label, lv: pk.level, icon: `<img src="${nodeArtUrl(pk.kind, pk.surge)}" alt="" draggable="false">`,
+      key: pk.key, grp: 'node', sub: pk.sub, label: pk.label, lv: pk.level, icon: `<img src="${pk.art}" alt="" draggable="false">`,
     };
     if (lit && !f.bits[cell]) { f.bits[cell] = 1; f.dirty = true; }
     el.classList.toggle('lit', lit); el.classList.toggle('known', o.known);
@@ -1102,7 +1105,7 @@ function standOff(m: March, home: { x: number; y: number }, target: { x: number;
 let pocketLevels = new Map<string, number>();
 
 // ---------------- Strata Pockets, drawn on the pocket canvas ----------------
-interface PocketPin { key: string; kind: NodeKind; level: number; x: number; y: number; w: number; surge: boolean; fill: number; name: string; label: string; sub: string; el: VirtualPin }
+interface PocketPin { key: string; kind: NodeKind; level: number; x: number; y: number; w: number; surge: boolean; fill: number; name: string; label: string; sub: string; el: VirtualPin; /** Its painting: the kind's, or a biome's deposit (core/biomes.ts). */ art: string }
 let pockets: PocketPin[] = [];
 /** Each pocket's state flags, kept across renders (the Scan and the sonar set them as they find pockets). */
 const pocketEls = new Map<string, VirtualPin>();
@@ -1145,7 +1148,7 @@ function pocketScaled(src: string, grey: boolean, px: number): CanvasImageSource
 const pocketShown = (f: PinFlags) => f.contains('lit') || f.contains('inbeam') || f.contains('located') || f.contains('sel');
 /** A pocket's drawn box at this size: the painting stands on its point, 78% of the way down (as the pins do). */
 function pocketBox(p: PocketPin) {
-  const a = pocketArt.get(nodeArtUrl(p.kind, p.surge))?.im, h = a?.naturalWidth ? (p.w * a.naturalHeight) / a.naturalWidth : p.w;
+  const a = pocketArt.get(p.art)?.im, h = a?.naturalWidth ? (p.w * a.naturalHeight) / a.naturalWidth : p.w;
   return { left: p.x - p.w / 2, top: p.y - 0.78 * h, h };
 }
 let pocketFont = '';
@@ -1166,7 +1169,7 @@ function paintPockets(ctx: CanvasRenderingContext2D, z: number, r: { x0: number;
       continue;
     }
     if (!pocketShown(f)) continue;
-    const im = pocketScaled(nodeArtUrl(p.kind, p.surge), f.contains('drained'), p.w * z * dpk), { left, top, h } = pocketBox(p);
+    const im = pocketScaled(p.art, f.contains('drained'), p.w * z * dpk), { left, top, h } = pocketBox(p);
     const ring = sel || located || f.contains('inbeam') || f.contains('sonar');
     if (ring) {
       ctx.strokeStyle = sel ? '#a5f3fc' : 'rgba(165,243,252,0.55)'; ctx.lineWidth = (sel ? 2 : 1.3) * iz;
@@ -1933,6 +1936,26 @@ function citadelObj(s: GameState, t: Tile, o: SeaMapOpts, at: string, info: stri
     <div class="cit-plate" style="left:${CENTER}px;--cy:${CENTER}px;--drop:${Math.round(art.w * (1203 / 1100) * 0.34)}px" aria-hidden="true"><strong>${CITADEL_NAME}</strong>${ruler}${status}</div>`;
 }
 
+/** Your Home Dome decorations (core/fleetlook.ts): set in a ring of fixed spots round the dome, back to front. */
+const DECO_SPOTS: [number, number][] = [[-160, 50], [160, 50], [-110, 120], [110, 120], [-200, -20], [200, -20]];
+function decoLayer(s: GameState): string {
+  const ds = lookOf(s).decos; if (!ds.length) return '';
+  return ds.slice(0, DECO_SPOTS.length).map((id, i) => {
+    const [dx, dy] = DECO_SPOTS[i];
+    return `<img class="sea-deco" src="${sprite(`decos/${id}.webp`)}" alt="" draggable="false" style="left:${(homeAt.x + dx).toFixed(0)}px;top:${(homeAt.y + dy).toFixed(0)}px;width:${id === 'lantern_post' ? 62 : 104}px;z-index:${Math.round(homeAt.y + dy)}">`;
+  }).join('');
+}
+/**
+ * The biome fields' names (tap one for its card) and the creature that lives in each, swimming slowly back and forth.
+ * Under every other map object; the creatures are pictures moved by CSS only and hide on the zoomed-out World Map.
+ */
+function biomeLayer(): string {
+  return BIOME_FIELDS.map((f, i) => {
+    const b = BIOME_BY_ID[f.biome], sw = Math.round(f.r * 0.45), dur = 38 + (i % 5) * 7;
+    return `<button class="sea-biome b-${f.biome}" data-act="biome" data-v="${f.id}" style="left:${f.x}px;top:${Math.round(f.y - f.r * 0.62)}px" title="${esc(b.name)}"><b>${esc(b.name)}</b></button>
+      <span class="sea-critter" aria-hidden="true" style="left:${f.x}px;top:${Math.round(f.y + f.r * 0.3)}px;--sw:${sw}px;--d:${dur}s;--o:${-((i * 11) % dur)}s"><img src="${sprite(`biomes/${f.biome}_creature.webp`)}" alt="" draggable="false"></span>`;
+  }).join('');
+}
 export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   const w = s.world, size = worldSize(w), f = ensureFog(s);
   const known = (x: number, y: number) => (seen(f, x, y) ? ' known' : '');
@@ -2022,14 +2045,16 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const key = `node:${n.id}`, working = s.marches.some((m) => m.gather?.nodeId === n.id && m.returnAt > s.now);
     const crew = pocketCrew(s, n, p, homeAt);
     if (crew) crews.push(crew);
-    const surge = isSurgeNode(s, n), wd = 74 + n.level * 4, label = surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : NODE_NAME[n.kind];
+    const surge = isSurgeNode(s, n), biome = surge ? null : pocketBiome(n.kind, p.x, p.y);
+    const wd = 74 + n.level * 4, label = surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : biome ? BIOME_BY_ID[biome].nodeName : NODE_NAME[n.kind];
     const el = pocketEls.get(key) ?? new VirtualPin(wd);
     el.offsetWidth = wd; pocketEls.set(key, el);
     const f = el.classList;
     f.toggle('located', located.has(key) || working || !!crew); f.toggle('known', f.contains('known') || !!known(p.x, p.y));
     f.toggle('sel', o.selectedTile === key); f.toggle('drained', n.amount <= 0); f.toggle('working', working);
     nextPockets.push({ key, kind: n.kind, level: n.level, x: p.x, y: p.y, w: wd, surge, fill: n.amount / Math.max(1, n.max), name: `Lv ${n.level} ${label}`, label,
-      sub: crew ? (crew.side === 'you' ? 'Dredging' : crew.side === 'ally' ? 'Covenant ally' : 'Rival occupant') : 'Strata Pocket', el });
+      sub: crew ? (crew.side === 'you' ? 'Dredging' : crew.side === 'ally' ? 'Covenant ally' : 'Rival occupant') : biome ? `Strata Pocket · ${BIOME_BY_ID[biome].name}` : 'Strata Pocket', el,
+      art: biome ? sprite(`biomes/${biome}_node.webp`) : nodeArtUrl(n.kind, surge) });
   }
   pockets = nextPockets;
   redrawSeabedPins(); // fills and kinds may have changed too
@@ -2062,7 +2087,9 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
       <span class="sea-ring hostile"></span><span class="sea-target" aria-hidden="true"></span><img src="${sprite('map_dome_rival')}" alt="" draggable="false">${predChip(t.kind === 'rally' ? 'Rallying' : 'Attacking')}${pin(sprite('map_dome_rival'), p.x, p.y, `${t.tag ? `<b>[${esc(t.tag)}]</b>` : ''}${esc(t.name)}`)}
       <span class="sea-tag">${t.tag ? `<b>[${esc(t.tag)}]</b>` : ''}${esc(t.name)}</span></button>` }];
   });
-  return [...locations, ...monsters, ...intel, ...wardens, ...sector, ...foeDomes, ...territoryObjs(s, o.selectedTile, at, info)].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
+  // Props of the biome fields keep clear of the map's places (domes, vents, ruins, the Citadel).
+  setBiomeClear(w.cells.filter((t) => ART[t.kind]).map((t) => ({ ...tilePos(t), r: t.kind === 'citadel' ? 420 : 150 })));
+  return biomeLayer() + decoLayer(s) + [...locations, ...monsters, ...intel, ...wardens, ...sector, ...foeDomes, ...territoryObjs(s, o.selectedTile, at, info)].sort((a, b) => a.y - b.y).map((x) => x.html).join('');
   })();
 
   // Covenant domes that have teleported onto the Dead Zone to stage for the battle.
@@ -2083,7 +2110,8 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   // A docked squad's route is put away with its sub: the pocket's own ring shows it at work.
   const routes: MapLine[] = plans.map((p) => ({ x1: p.from.x, y1: p.from.y, x2: p.to.x, y2: p.to.y, k: dredging.has(p.id) ? 'dredge' : p.out ? 'out' : 'back', m: p.id, gone: !!p.hidden }));
   // Already out of sight when the map is drawn: it stays hidden without playing the fade again.
-  const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${p.flip ? ' flip' : ''}${p.left ? ' left' : ''}${p.anchored ? ' anchored' : ''}${p.hidden ? ` docked${p.since >= DOCK_MS ? ' still' : ''}` : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p, subRot.get(p.id) ?? easedRot(p.id, p.rot, true))}"><span class="sub-hit" aria-hidden="true"></span><i class="sub-wake" aria-hidden="true"></i><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
+  const trail = lookOf(s).trail;
+  const subs = plans.map((p) => `<div class="sea-sub ${p.sub}${trail ? ' trail' : ''}${p.flip ? ' flip' : ''}${p.left ? ' left' : ''}${p.anchored ? ' anchored' : ''}${p.hidden ? ` docked${p.since >= DOCK_MS ? ' still' : ''}` : ''}${p.id === subPop ? ' sel' : ''}" data-march="${esc(p.id)}" data-kind="${p.sub}" role="button" tabindex="0" aria-label="Fleet: time remaining" style="transform:${subTransform(p, subRot.get(p.id) ?? easedRot(p.id, p.rot, true))}${trail ? `;--trail:url('${sprite(`trails/${trail}.webp`)}')` : ''}"><span class="sub-hit" aria-hidden="true"></span><i class="sub-wake" aria-hidden="true"></i><img src="${sprite(SUBS[p.sub].key)}" alt="" draggable="false"></div>`).join('');
   // Hostile locks on your Home Dome and held pockets: a crimson march trajectory and the enemy submarine on it.
   const foes = o.soft ? [] : threats(s).flatMap((t) => { const pth = threatPath(t, s.now); return pth ? [{ t, ...pth }] : []; });
   const foeLines: MapLine[] = foes.map((f) => { const a = fromCoord(f.from.X, f.from.Y), b = fromCoord(f.to.X, f.to.Y); return { x1: a.x, y1: a.y, x2: b.x, y2: b.y, k: f.t.kind === 'rally' ? 'hostile-rally' : 'hostile' }; });

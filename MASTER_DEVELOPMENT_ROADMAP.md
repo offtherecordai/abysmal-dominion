@@ -171,7 +171,7 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 | Weak points, boss attack warnings, directional attacks, environmental hazards | ✅ (in the skill games) | Leviathan Assault and Wrath of the Kraken: weak points, telegraphed slams/volleys/sweeps, phases; Navigator: hazards |
 | Formation choices / defensive formations | ✅ | **Battle stances** (`core/stance.ts`): an attack stance for every fleet sent (Assault +8% attack / −6% defence, Shield Wall +10% defence / −6% attack, Balanced) and a separate Home Dome defence stance used when a real raid lands; Balanced is the default so no fight changes unasked. Switch in the fleet composer and on the Commander's Fleet tab. Plus saved formations F1–F3 and faction sets/counters. Test in `factions.test.ts` |
 | Detailed damage statistics, replays, Kill Cam | 🟢 | existing Kill Cam, timeline, Fleet Ledger + new debrief stats |
-| Submarine-specific abilities, destructible obstacles, combat modifiers | ❌ | design next; needs submarine VFX art for presentation |
+| Submarine-specific abilities, destructible obstacles, combat modifiers | ✅ (abilities) | **Squadron abilities** (`data/submarines.ts` `SUB_ABILITY`, `core/combat.ts`): the squadron a march sails with fires on set rounds: Scout Sonar Flare (rounds 1–2, −15% enemy defence), Striker Torpedo Salvo (round 2, +25% damage), Sentinel Deflector Field (rounds 2–3, 20% of incoming damage absorbed), Rally Command Beacon (rounds 4–6, +10% damage). Attacker side only, logged in `BattleReport.subFx`, played with the Art Batch 24 effect strips in the battle scene; listed in the Hull-Repair Bay. Tests `tests/subability.test.ts`. Destructible obstacles not built |
 | Animation / VFX polish | 🟡 | existing battle overhaul; further polish needs VFX art |
 
 ## Phase 8 — Biomes 🟡
@@ -179,7 +179,7 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 |---|---|---|
 | Dynamic ocean currents | ✅ | The Black Current (Phase 5): currents change yields and travel times while it runs |
 | Pressure storms | 🟢 | existing Abyssal Pressure Storm (march slow, storm bosses, Discovery storm species) |
-| Six biomes (Bioluminescent Forests, Volcanic Fields, Graveyard, Midnight Rift, Lost Empire, Forbidden Depths) | ❌ | needs map tile/terrain art per biome (brief below) before the world generator can place them; Discovery zones and Wreck/Ruins games already use the matching themes |
+| Six biomes (Bioluminescent Forests, Volcanic Fields, Graveyard, Midnight Rift, Lost Empire, Forbidden Depths) | ✅ (look) | `core/biomes.ts`: three fields per biome round the Citadel (Depths and Volcanic in the Abysmal Core, Rift and Empire in the Mid-Trench, Graveyard and Forests on the Outer Shelf). Each field paints its floor (soft, uneven rim), props, a swimming creature and a tappable name with a biome card; Strata Pockets of the biome's signature kind wear its deposit art. Picture only: yields, levels and times unchanged. Tests `tests/biomes.test.ts` |
 
 ## Phase 9 — Long-term progression 🟡
 | Requirement | Status | Notes |
@@ -284,6 +284,17 @@ per-building voices (14) · Depths early-difficulty audit + guard-stage squad hi
 resources sheet (13) · themed weekly rotation for the skill games (5) · **Picket fleets**, real Covenant dome
 reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4) · real Lure, Hunts and contested beacons (1) · Sparring Deck (6) · **synchronized Citadel battle** (1) · power grid (2) · leadership permissions (1) · per-event reminders (13) · beta interface translation de/es/pt (13) · battle stances (7). Commits f5ddb8c … caaa281 on `dev/master-directive`.
 
+### Session 4 (Dec 13, 2026): Art Batch 24 integrated
+All nine sections of the art brief are in the game (`tools/import-art-batch.py` converts the delivery to WebP):
+six **biomes** on the Trench Map (8) · **squadron abilities** in battle (7) · painted **building interiors** on
+Inspect, with crew on the floor plates, and on the Drydock / Hull-Repair Bay / Naval Academy headers (10) · four
+**faction champion heroes** with idle loops and painted faction crests (6; champions do not count toward the
+collection standing, so nobody loses a bonus) · the illustrated **opening story**, 8 panels (11) · **fleet
+cosmetics** for Crystals: three fleet skins, three wakes, six Home Dome decorations (`core/fleetlook.ts`, commands
+`lookbuy` / `lookuse`) (12) · six new **Discovery species** (19 in all) · painted **ruins** chambers, glyph stones and ring
+mechanism · the **Hadal War** battlefield and markers. Held back: the four alternate hero outfits (the art team
+marked them as not faithful to the heroes). Review notes for the art team: `docs/ART_BATCH_24_REVIEW.md`.
+
 ## Next session
 Work on `dev/master-directive`; do not deploy until the user says "push it now". Deploy steps, live tests and rollback: **`DEPLOY_CHECKLIST.md`**. Before deploying, the user must
 update the Hetzner server (new RPCs: `ad_help_list`, `ad_help_all`, `ad_rally_list`, `ad_rally_join`,
@@ -295,7 +306,7 @@ Continue in this order:
 1. **Shared territory** is fully real online (structures, reserves, pins, Lure, Hunts, contested beacons).
 2. **Trench-vs-Trench real totals** (needs per-Trench worlds split server-side first). The Citadel battle is now real (session 3); next for it: Citadel cabinet titles shared between real members, and a live test on Hetzner during a Sunday battle.
 3. **The Hadal War** — built, with War Night and war record. Next: a live test on the Hetzner server with two real Covenants.
-4. Phase 7 submarine abilities (needs VFX art). Trench-vs-Trench waits until there is more than one server/state (owner, 13 Dec).
+4. Art Batch 24 is in (see below); its held and draft pieces are listed in `docs/ART_BATCH_24_REVIEW.md`. Trench-vs-Trench waits until there is more than one server/state (owner, 13 Dec).
 5. Localisation: beta interface translation exists (de/es/pt, 372 phrases); next: template phrases with live numbers, and rules bullets rewritten so they translate as whole sentences; chat translation needs a paid translation API (owner decision).
 6. Owner decisions pending: season pass price ($19.99 vs suggested $9.99).
 7. Art briefs in *Required artwork* (biomes, interiors, hero generation 2, cinematic intro, combat music track).

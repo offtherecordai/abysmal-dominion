@@ -22,6 +22,7 @@
 import { playBattleCue } from '../platform/sfx';
 import { HAPTIC, vibrate } from '../platform/haptics';
 import { SEA_MONSTERS } from '../data/content';
+import { SUB_ABILITY, type SubAbilityId } from '../data/submarines';
 import { TROOP_CLASSES, squadSize, type Squad, type TroopClass } from '../data/troops';
 import type { BattleMode, BattleScene, CombatReport } from '../core/reports';
 import type { SiegeLevel } from '../core/siege';
@@ -208,6 +209,25 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
     if (mode === 'beacon') return [...root.querySelectorAll<HTMLElement>('.bt-amb:not(.gone)')];
     return [...root.querySelectorAll<HTMLElement>('.bt-foe')];
   };
+
+  // ---- Squadron abilities (Art Batch 24): an eight-frame effect strip played on the battle clock ----
+  const ABILITY_BY_ID = Object.fromEntries(Object.values(SUB_ABILITY).map((a) => [a.id, a])) as Record<SubAbilityId, (typeof SUB_ABILITY)['scout']>;
+  const called = new Set<SubAbilityId>();
+  function subAbility(id: SubAbilityId) {
+    const a = ABILITY_BY_ID[id]; if (!a) return;
+    const onFoe = id === 'salvo' || id === 'flare';
+    const list = onFoe ? foes() : subs(); if (!list.length) return;
+    const ps = list.map(pos), cx = ps.reduce((t, p) => t + p.x, 0) / ps.length, cy = ps.reduce((t, p) => t + p.y, 0) / ps.length;
+    // The whole group: its bounding box (a fleet stacked down the left side is far taller than one sub).
+    const bw = Math.max(...ps.map((p) => p.x + p.w / 2)) - Math.min(...ps.map((p) => p.x - p.w / 2));
+    const bh = Math.max(...ps.map((p) => p.y + p.h / 2)) - Math.min(...ps.map((p) => p.y - p.h / 2));
+    const size = Math.round(Math.min(stage.clientWidth * 0.7, Math.max(130, Math.max(bw, bh) * (onFoe ? 1.3 : 1.2))));
+    const e = el(`bt-subfx fx-${id}`, cx, cy, ''); e.style.width = e.style.height = `${size}px`;
+    e.style.backgroundImage = `url("${sprite(`fx/${id}.webp`)}")`;
+    if (!called.has(id)) burstCallout(`◈ ${a.name}${a.damagePct ? ` +${a.damagePct}%` : a.exposePct ? ` −${a.exposePct}% defence` : a.shieldPct ? ` ${a.shieldPct}% shield` : ''}`);
+    called.add(id);
+    anim(id === 'beacon' ? 1100 : 820, (k) => { e.style.backgroundPosition = `${(Math.min(7, Math.floor(k * 8)) / 7) * 100}% 0`; }, () => e.remove());
+  }
 
   // ---- Effects ----
   function el(cls: string, x: number, y: number, html = '') {
@@ -404,6 +424,7 @@ export function openBattle(r: CombatReport, hooks: BattleHooks) {
       const t0 = T, f = (j + 1) / per, first = j === 0, bd = first && bursts.length ? beatD * 0.12 : 0;
       if (mode === 'sublevel' && first) { const w = waveOf(i); at(t0, () => setWave(w)); }
       if (first && bursts.length) at(t0, () => { bursts.forEach((u) => burstCallout(`✦ ${heroShort(u.hero)} · ${u.skill} +${u.pct}%`)); });
+      if (first) for (const u of (b.subFx ?? []).filter((x) => x.round === i)) at(t0 + beatD * 0.05, () => subAbility(u.id));
       yourVolley(t0 + bd, dOut / per, first && bursts.length > 0, beatD);
       at(t0 + beatD * 0.42 + bd, () => { foeHp = hpMid(i, f, 'd'); setBars(); foeState(); });
       foeVolley(t0 + beatD * 0.5 + bd, dIn / per, beatD);

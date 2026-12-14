@@ -21,13 +21,13 @@ const dict: Record<Lang, Partial<Record<Key, string>>> = {
     'tab.research': 'Archivo', 'tab.map': 'Mapa de la fosa', 'tab.raids': 'Asaltos', 'tab.covenant': 'Pacto y rangos', 'tab.store': 'Tienda',
     'settings.title': 'Ajustes', 'settings.music': 'Audio ambiental', 'settings.notify': 'Avisos de temporizadores',
     'settings.notifyHelp': 'Construcciones, submarinos, reparaciones, reflector cargado, oleadas y asaltos.', 'settings.lang': 'Idioma', 'settings.install': 'Instalar app',
-    'intro.begin': 'Encender el Obelisco', 'common.close': 'Cerrar',
+    'intro.begin': 'Encender el Núcleo de Magma', 'common.close': 'Cerrar',
   },
   pt: {
     'tab.base': 'Domínio', 'tab.quests': 'Missões', 'tab.events': 'Eventos', 'tab.sublevel': 'Profundezas', 'dock.sublevel': 'Fundo', 'dock.map': 'Fossa', 'tab.heroes': 'Heróis', 'tab.barracks': 'Quartel',
     'tab.research': 'Arquivo', 'tab.map': 'Mapa da fossa', 'tab.raids': 'Ataques', 'tab.covenant': 'Pacto e ranking', 'tab.store': 'Loja',
     'settings.title': 'Configurações', 'settings.music': 'Áudio ambiente', 'settings.notify': 'Notificações de tempo',
-    'settings.lang': 'Idioma', 'settings.install': 'Instalar app', 'intro.begin': 'Acender o Obelisco', 'common.close': 'Fechar',
+    'settings.lang': 'Idioma', 'settings.install': 'Instalar app', 'intro.begin': 'Acender o Núcleo de Magma', 'common.close': 'Fechar',
   },
   de: {
     'tab.base': 'Dominion', 'tab.quests': 'Aufträge', 'tab.events': 'Events', 'tab.sublevel': 'Tiefen', 'dock.sublevel': 'Tiefen', 'dock.map': 'Graben', 'tab.heroes': 'Helden', 'tab.barracks': 'Kaserne',

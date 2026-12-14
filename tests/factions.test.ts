@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HEROES } from '../src/data/heroes';
-import { FACTIONS, FACTION_OF } from '../src/data/factions';
-import { counterEdge, setBonus, standing } from '../src/core/factions';
+import { FACTIONS, FACTION_CHAMPIONS, FACTION_OF } from '../src/data/factions';
+import { counterEdge, factionProgress, setBonus, standing } from '../src/core/factions';
 import { newGame, type HeroState } from '../src/core/state';
 import { armyMods } from '../src/core/actions';
 import { armyPower } from '../src/core/combat';
@@ -9,9 +9,17 @@ import { armyPower } from '../src/core/combat';
 const hero = (id: string): HeroState => ({ id, stars: 1, step: 0, level: 1, xp: 0, signatures: 0, skills: [1, 1, 1], gear: {} });
 
 describe('Hero factions', () => {
-  it('every existing hero belongs to exactly one faction, five apiece', () => {
+  it('every hero belongs to exactly one faction: five apiece, plus one champion each', () => {
     for (const h of HEROES) expect(FACTION_OF[h.id], h.id).toBeTruthy();
-    for (const f of FACTIONS) expect(Object.values(FACTION_OF).filter((x) => x === f.id)).toHaveLength(5);
+    for (const f of FACTIONS) expect(Object.values(FACTION_OF).filter((x) => x === f.id)).toHaveLength(6);
+    for (const f of FACTIONS) expect(Object.values(FACTION_CHAMPIONS).filter((x) => x === f.id)).toHaveLength(1);
+  });
+  it('a commander who had a whole faction keeps its standing when the champions arrive', () => {
+    const s = newGame(Date.now());
+    for (const id of ['vex', 'mara', 'cassia', 'rory', 'dagny']) s.heroes[id] = hero(id);
+    expect(standing(s).complete).toContain('rift');
+    expect(factionProgress(s, 'rift')).toMatchObject({ have: 5, of: 5 });
+    expect(setBonus(['sable', 'vex']).attack).toBe(5); // a champion still counts for the fleet set
   });
   it('two of a faction give its set, three the full set; mixed fleets give none', () => {
     expect(setBonus(['vex', 'mara']).attack).toBe(5);

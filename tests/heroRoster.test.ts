@@ -10,8 +10,8 @@ describe('hero roster', () => {
   it('painted portraits exist for the heroes that name one; the rest use SVG silhouettes', () => {
     for (const h of HEROES) if (h.sprite) expect(SPRITES.has(h.sprite.includes('.') ? h.sprite : `${h.sprite}.webp`), h.sprite).toBe(true);
   });
-  it('has 20 heroes with three skills each', () => {
-    expect(HEROES).toHaveLength(20);
+  it('has 24 heroes (four of them faction champions) with three skills each', () => {
+    expect(HEROES).toHaveLength(24);
     for (const h of HEROES) expect(h.skills).toHaveLength(3);
     expect(HEROES.filter((h) => h.rarity === 'mythic')).toHaveLength(5);
   });

@@ -20,6 +20,7 @@
  */
 import { STRAT_Z } from './seamap';
 import { CENTER, MAP_SCALE, R_CORE, R_DEAD, R_MID } from '../core/mapgeo';
+import { BIOME_BY_ID, BIOME_FIELDS, type BiomeField } from '../core/biomes';
 
 /**
  * The seabed as it is drawn now (Dec 2026): three painted, seamless floors from the art team, one per depth
@@ -256,6 +257,7 @@ function paintBed(cv: HTMLCanvasElement, cam: { x: number; y: number; z: number 
   const x0 = bed.wx0 - 40, y0 = bed.wy0 - 40, x1 = bed.wx0 + bed.ww + 40, y1 = bed.wy0 + bed.wh + 40;
   seafloor(ctx, x0, y0, x1, y1);
   if (overlay) { const im = pic(overlay.name, overlay.src); if (im) ctx.drawImage(im, overlay.x, overlay.y, overlay.w, overlay.h); }
+  if (z >= STRAT_Z) biomeProps(ctx, x0, y0, x1, y1);
   // Past the charted grid the water goes dark, edged by a thin cyan line.
   const far = 12000;
   ctx.fillStyle = '#0a2238e6';
@@ -399,6 +401,7 @@ function seafloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: num
     floorFill(ctx, shelf, x0, y0, x1, y1);
     floorZone(ctx, mid, FLOOR_BLEND.mid, x0, y0, x1, y1);
     floorZone(ctx, core, FLOOR_BLEND.core, x0, y0, x1, y1);
+    biomeFloors(ctx, x0, y0, x1, y1);
   } else {
     const im = pic('seabed');
     if (im) floorFill(ctx, im, x0, y0, x1, y1); else { ctx.fillStyle = '#2e4e66'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
@@ -426,5 +429,72 @@ function seafloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: num
   const glow = ctx.createRadialGradient(CENTER, CENTER, 0, CENTER, CENTER, R_CORE);
   glow.addColorStop(0, 'rgba(168,85,247,.16)'); glow.addColorStop(0.6, 'rgba(99,102,241,.06)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = glow; ctx.fillRect(CENTER - R_CORE, CENTER - R_CORE, 2 * R_CORE, 2 * R_CORE);
+}
+
+// ---------------- Biomes (Art Batch 24) ----------------
+/**
+ * Each biome field's floor over the ring's own floor: its painted tile, faded out toward an uneven rim (eight nested
+ * blobs, each a little fainter, their edges wobbling with the bearing) so no hard circle shows.
+ */
+function biomeFloors(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  for (const f of BIOME_FIELDS) {
+    if (f.x + f.r < x0 || f.x - f.r > x1 || f.y + f.r < y0 || f.y - f.r > y1) continue;
+    const im = pic(`biome_${f.biome}`); if (!im) continue;
+    const top = BIOME_BY_ID[f.biome].floor, seed = hash2(f.x * 0.01, f.y * 0.01) * 6.283;
+    const steps = 8;
+    for (let i = 0; i < steps; i++) {
+      const rr = f.r * (0.62 + 0.38 * ((i + 1) / steps));
+      ctx.save(); ctx.beginPath();
+      for (let k = 0; k <= 48; k++) {
+        const a = (k / 48) * Math.PI * 2, wob = 1 + 0.07 * Math.sin(a * 3 + seed) + 0.04 * Math.sin(a * 7 + seed * 2.3);
+        const px = f.x + Math.cos(a) * rr * wob, py = f.y + Math.sin(a) * rr * wob;
+        if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.closePath(); ctx.clip();
+      ctx.globalAlpha = i === 0 ? top * 0.8 : top * 0.055;
+      floorFill(ctx, im, Math.max(x0, f.x - rr * 1.12), Math.max(y0, f.y - rr * 1.12), Math.min(x1, f.x + rr * 1.12), Math.min(y1, f.y + rr * 1.12));
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+/** Where the props of each field stand (world units), and which of its three props each is: worked out once. */
+const propSpots = new Map<string, { x: number; y: number; w: number; k: number }[]>();
+/** Points to keep clear of props (domes, vents, ruins and the Citadel), from the map. */
+let propClear: { x: number; y: number; r: number }[] = [];
+export function setBiomeClear(pts: { x: number; y: number; r: number }[]) {
+  const key = pts.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';');
+  if (key === clearKey) return;
+  clearKey = key; propClear = pts; propSpots.clear(); bed = null;
+}
+let clearKey = '';
+function spotsOf(f: BiomeField) {
+  let out = propSpots.get(f.id);
+  if (out) return out;
+  out = [];
+  for (let i = 0; i < 30 && out.length < 9; i++) {
+    const a = hash2(f.x + i * 13.1, f.y - i * 7.7) * Math.PI * 2, d = Math.sqrt(hash2(f.x - i * 3.3, f.y + i * 5.9)) * f.r * 0.78;
+    const x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d, w = 125 + hash2(i, f.x) * 75;
+    if (propClear.some((c) => Math.hypot(c.x - x, c.y - y) < c.r + w * 0.5)) continue;
+    if (out.some((o) => Math.hypot(o.x - x, o.y - y) < (o.w + w) * 0.55)) continue;
+    out.push({ x, y, w, k: (i % 3) + 1 });
+  }
+  propSpots.set(f.id, out);
+  return out;
+}
+const propSrc = (b: string, k: number) => `${import.meta.env.BASE_URL}sprites/biomes/${b}_prop${k}.webp`;
+/** The fields' set pieces, painted onto the floor (drawn under every map object), back to front. */
+function biomeProps(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  for (const f of BIOME_FIELDS) {
+    if (f.x + f.r < x0 || f.x - f.r > x1 || f.y + f.r < y0 || f.y - f.r > y1) continue;
+    for (const p of [...spotsOf(f)].sort((a, b) => a.y - b.y)) {
+      const im = pic(`bp:${f.biome}${p.k}`, propSrc(f.biome, p.k)); if (!im) continue;
+      const h = (p.w * im.naturalHeight) / im.naturalWidth;
+      ctx.globalAlpha = 0.25; ctx.fillStyle = '#01070d';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + h * 0.04, p.w * 0.42, p.w * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.92; ctx.drawImage(im, p.x - p.w / 2, p.y - h * 0.9, p.w, h);
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 const hash2 = (x: number, y: number) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };

@@ -28,6 +28,7 @@ import type { LoopsState } from './loopstate';
 import type { CombatReport } from './reports';
 import type { VeilKind, VeilTier } from './veil';
 import type { WardenState } from './warden';
+import type { FleetLook } from './fleetlook';
 import type { StormState } from './storm';
 
 export const SAVE_VERSION = 3;
@@ -257,6 +258,8 @@ export interface GameState {
   relayFree?: { silver: number; gold: number };
   seasonPass: { season: number; startedAt: number; /** The Abyssal Pass season's end (set on first look for older saves). */ endsAt?: number; xp: number; premium: boolean; claimedFree: number[]; claimedPremium: number[] };
   skins: { owned: string[]; equipped: string };
+  /** Fleet cosmetics bought with Crystals: fleet skin, wake and Home Dome decorations (core/fleetlook.ts). */
+  fleetLook?: FleetLook;
   offers: ActiveOffer[];
   offerLog: Partial<Record<OfferTrigger, number>>;
   /** Days played, as offsets from the sign-up day (core/metrics.ts): the source of the retention numbers. */

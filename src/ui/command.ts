@@ -17,7 +17,9 @@ import { NODE_NAME, NODE_RES, gatherRate, nodeById, nodeMarch, nodeTravel, occup
 import type { CombatReport } from '../core/reports';
 import type { GameState } from '../core/state';
 import { CLASS_COLOR, RARITY_COLOR, heroPortrait, nodeSvg, subSvg, surgeNodeArt } from './art';
-import { O2, esc } from './html';
+import { O2, esc, sprite } from './html';
+import { BIOME_BY_ID, pocketBiome } from '../core/biomes';
+import { nodePos } from '../core/mapgeo';
 import { chips, marchUnlock } from './common';
 import { badgeIcon } from './charter';
 import { BADGE_BY_ID, myBadges, type BadgeStat } from '../core/covorder';
@@ -160,6 +162,7 @@ export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
   const m = s.marches.find((x) => x.gather?.nodeId === n.id && x.returnAt > s.now) ?? s.marches.find((x) => x.target.type === 'node' && x.target.id === n.id && x.returnAt > s.now);
   const occ = m && s.now >= m.arriveAt ? null : occupantAt(s, n);
   const pct = Math.round((n.amount / Math.max(1, n.max)) * 100), surge = isSurgeNode(s, n);
+  const at = nodePos(s.world, n), biome = !surge && at ? pocketBiome(n.kind, at.x, at.y) : null;
   const rate = gatherRate(n.level, n.kind) * (1 + E.gatherBonus(s, fleetHeroes(s, ui.marchHeroes)) / 100) * (surge ? 1 + SURGE_NODE.speedPct / 100 : 1);
   const tag = (x: string) => (x ? `[${esc(x)}] ` : '');
   let action = '';
@@ -186,7 +189,7 @@ export function nodeDetail(s: GameState, ui: ComposerUi, id: string): string {
     action = marchComposer(s, ui, { act: 'gather', target: n.id, travel: nodeTravel(s, n), label: 'Dredge', node: n });
   }
   return `<div class="nd k-${n.kind}">
-    <div class="nd-head"><span class="nd-art">${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : nodeSvg(n.kind)}</span><div class="grow"><h3>${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)}${surge ? ` · +${SURGE_NODE.yieldPct}% yield` : ''} · ${fmtNum(Math.round(rate * 3600))}/hr · Free</div></div></div>
+    <div class="nd-head"><span class="nd-art">${surge ? surgeNodeArt(n.kind as 'gas' | 'kelp') : biome ? `<img class="node-svg node-art" src="${sprite(`biomes/${biome}_node.webp`)}" alt="" draggable="false">` : nodeSvg(n.kind)}</span><div class="grow"><h3>${surge ? SURGE_NODE_NAME[n.kind as 'gas' | 'kelp'] : biome ? esc(BIOME_BY_ID[biome].nodeName) : esc(NODE_NAME[n.kind])}</h3><div class="meta">Lv ${n.level} · ${esc(RESOURCES[res].name)}${biome ? ` · ${esc(BIOME_BY_ID[biome].name)}` : ''}${surge ? ` · +${SURGE_NODE.yieldPct}% yield` : ''} · ${fmtNum(Math.round(rate * 3600))}/hr · Free</div></div></div>
     <div class="nd-fill"><div class="row"><span>${n.amount > 0 ? 'Reserves' : `Refills in <b data-until="${n.respawnAt}">${fmtTime((n.respawnAt - s.now) / 1000)}</b>`}</span><b>${fmtNum(n.amount)} / ${fmtNum(n.max)}</b></div><div class="fl-bar"><div style="width:${pct}%"></div></div></div>
     ${n.kind === 'ore' && n.level >= 4 ? '<div class="nd-note">+ Abyssal Alloy</div>' : ''}
     ${action}</div>`;

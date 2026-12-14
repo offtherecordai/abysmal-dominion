@@ -6,7 +6,7 @@
  * map/kraken.png, map/distress_beacon.png) are probed once at startup and replace the vector art wherever they load;
  * a missing file simply keeps the vector (or the older painted sprite) in place, with no code change.
  */
-import { HERO_BY_ID, HEROES, heroPortraitPath, type GearSlot, type HeroDef, type Rarity } from '../data/heroes';
+import { HERO_BY_ID, HEROES, IDLE_HEROES, heroPortraitPath, type GearSlot, type HeroDef, type Rarity } from '../data/heroes';
 import type { TroopClass } from '../data/troops';
 import type { NodeKind } from '../core/gather';
 import { esc, sprite } from './html';
@@ -39,9 +39,14 @@ const SUB_PARTS: Record<TroopClass, string> = {
     <path class="fin" d="M8 33L0 25L4 33L0 41Z"/><path class="trim" d="M20 33H110"/>
     <circle class="lamp" cx="86" cy="31" r="1.8"/><circle class="lamp" cx="93" cy="31" r="1.8"/><circle class="lamp" cx="100" cy="31" r="1.8"/><circle class="lamp" cx="107" cy="31" r="1.8"/>`,
 };
+/** The commander's fleet skin, set before each render (main.ts). */
+let fleetSkin: string | undefined;
+export const setFleetSkin = (id: string | undefined) => { fleetSkin = id; };
 /** Side-on submarine for a fleet class (nose to the right): the painted sprite when present, else the vector. */
 export function subSvg(cls: TroopClass, extra = ''): string {
   const art = `subs/${SUB_FILE[cls]}.png`;
+  // A fleet skin (core/fleetlook.ts) repaints all four classes.
+  if (artFound.has(art) && fleetSkin) return `<img class="sub-svg sub-art skinned c-${cls} ${extra}" src="${sprite(`fleet/${fleetSkin}_${SUB_FILE[cls]}.webp`)}" style="--sc:${CLASS_COLOR[cls]}" alt="" draggable="false">`;
   if (artFound.has(art)) return `<img class="sub-svg sub-art c-${cls} ${extra}" src="${sprite(art)}" style="--sc:${CLASS_COLOR[cls]}" alt="" draggable="false">`;
   return `<svg class="sub-svg c-${cls} ${extra}" viewBox="0 0 120 56" style="--sc:${CLASS_COLOR[cls]}" aria-hidden="true">${SUB_PARTS[cls]}</svg>`;
 }
@@ -146,6 +151,15 @@ export function heroPortrait(id: string, cls = ''): string {
   if (artFound.has(heroPortraitPath(id))) return `<img class="hero-img painted ${cls}" src="${sprite(heroPortraitPath(id))}" alt="${esc(h.name)}" draggable="false">`;
   if (h.sprite) return `<img class="hero-img ${cls}" src="${sprite(h.sprite)}" alt="${esc(h.name)}" draggable="false">`;
   return heroSvg(h, cls);
+}
+
+/**
+ * A hero's three-frame idle loop over the painted portrait (the faction champions): lamps flicker and suit seams pulse.
+ * The frames cross-fade on a CSS loop, so nothing runs per frame; reduced motion shows the still portrait only.
+ */
+export function heroIdle(id: string): string {
+  if (!IDLE_HEROES.has(id) || !artFound.has(heroPortraitPath(id))) return '';
+  return `<span class="hero-idle" aria-hidden="true">${[1, 2, 3].map((k) => `<img class="hi-f f${k}" src="${sprite(`heroes/${id}_idle${k}.webp`)}" alt="" draggable="false">`).join('')}</span>`;
 }
 
 // ---------------- Gear & class icons ----------------

@@ -36,7 +36,7 @@ export interface HeroDef {
 
 const sk = (name: string, kind: SkillKind, pctPerLevel: number): HeroSkill => ({ name, kind, pctPerLevel });
 
-/** 20 heavy-armoured deep-sea commanders: 5 Mythic, 7 Epic, 8 Rare, across the four submarine classes. */
+/** 24 heavy-armoured deep-sea commanders: 5 Mythic, 11 Epic (four of them the faction champions), 8 Rare, across the four submarine classes. */
 export const HEROES: HeroDef[] = [
   // ---- Mythic ----
   { id: 'caspian', name: 'Caspian "Volt" Mako', title: 'Tidecaller of the Trench', rarity: 'mythic', specialty: 'rifleman', baseAttack: 104, baseDefense: 48,
@@ -64,6 +64,15 @@ export const HEROES: HeroDef[] = [
     skills: [sk('Signal Barrage', 'burst', 4), sk('Relay Mesh', 'hp', 3), sk('Convoy Lines', 'march', 4)], look: { helm: 'crest', weapon: 'flag' } },
   { id: 'cassia', name: 'Cassia "Coldwire" Renn', title: 'Torpedo Engineer', rarity: 'epic', specialty: 'rifleman', baseAttack: 68, baseDefense: 32,
     skills: [sk('Wire-Guided Volley', 'burst', 5), sk('Warhead Tuning', 'attack', 3), sk('Depth Charts', 'sublevel', 3)], look: { helm: 'dome', weapon: 'torpedo' } },
+  // ---- Faction champions (Dec 2026, Art Batch 24): one new Veteran per faction ----
+  { id: 'brandt', name: 'Augustin "Rivet-Wall" Brandt', title: 'Brass Dominion Siege Engineer', rarity: 'epic', specialty: 'ironclad', baseAttack: 46, baseDefense: 68,
+    skills: [sk('Tower Shield Wall', 'burst', 4), sk('Riveted Plating', 'defense', 4), sk('Siege Doctrine', 'sublevel', 4)], look: { helm: 'dome', weapon: 'shield' } },
+  { id: 'asher', name: 'Mordecai "Glyph-Bound" Asher', title: 'Drowned Order Relic Keeper', rarity: 'epic', specialty: 'sapper', baseAttack: 62, baseDefense: 42,
+    skills: [sk('Curse of the Deep', 'burst', 4), sk('Glyph-Stone Ward', 'defense', 3), sk('Relic Sense', 'salvage', 5)], look: { helm: 'lamp', weapon: 'lantern' } },
+  { id: 'marisol', name: 'Marisol "Undertow" Reyes', title: 'Tideborn Wave-Scout', rarity: 'epic', specialty: 'rally', baseAttack: 54, baseDefense: 54,
+    skills: [sk('Sonar Lantern', 'burst', 4), sk('Fin-Plate Grace', 'hp', 3), sk('Current Reader', 'gather', 5)], look: { helm: 'crest', weapon: 'lantern' } },
+  { id: 'sable', name: 'Sable "Red-Seam" Kurtz', title: 'Rift Legion Assault Leader', rarity: 'epic', specialty: 'rifleman', baseAttack: 70, baseDefense: 32,
+    skills: [sk('Rift Harpoon', 'burst', 5), sk('Red-Seam Fury', 'attack', 3), sk('Breakthrough', 'march', 3)], look: { helm: 'horn', weapon: 'harpoon' } },
   // ---- Rare ----
   { id: 'rory', name: 'Rory "Cinder" Shaw', title: 'Harpoon Scrapper', rarity: 'rare', specialty: 'rifleman', baseAttack: 45, baseDefense: 25,
     skills: [sk('Steady Line', 'burst', 3), sk('Wrench Tough', 'attack', 2), sk('Scrap Hauler', 'salvage', 3)], sprite: 'hero_rory_shaw.jpg', look: { helm: 'dome', weapon: 'harpoon' } },
@@ -96,6 +105,8 @@ export const RETIRED_HEROES: Record<string, string> = {
 export const STARTER_HEROES = ['bram', 'rory'] as const;
 export const STARTER_HERO = 'rory';
 export const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h])) as Record<string, HeroDef>;
+/** Heroes whose painted portrait has a three-frame idle loop (public/sprites/heroes/<id>_idle1-3.webp). */
+export const IDLE_HEROES = new Set(['brandt', 'asher', 'marisol', 'sable']);
 
 // ---------------- BioTags & Clearance Ranks ----------------
 /** Hero grades as players see them: Standard (blue), Veteran (purple), Apex (the top grade). */

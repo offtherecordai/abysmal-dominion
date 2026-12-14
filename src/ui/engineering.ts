@@ -7,7 +7,7 @@ import * as A from '../core/actions';
 import * as E from '../core/economy';
 import { fmtTime } from '../core/format';
 import type { GameState } from '../core/state';
-import { costHtml, esc } from './html';
+import { costHtml, esc, sprite } from './html';
 
 export interface EngUi { branch: BranchId; node: string | null }
 
@@ -190,7 +190,7 @@ export function engineeringOverlay(s: GameState, eng: EngUi | null | undefined):
   }).join('');
   const b = BRANCH_BY_ID[eng.branch];
   return `<div class="eng br-${eng.branch}" role="dialog" aria-label="Trench Engineering">
-    <header class="en-head">
+    <header class="en-head painted-head" style="--ph:url('${sprite('interiors/academy.webp')}')">
       <div class="grow"><h2>Trench Engineering</h2><p class="sub">Naval Academy Lv ${arch}${arch ? '' : ' · unlocks at Dome Tier 2'}</p></div>
       ${arch ? '<button class="btn sm sapphire" data-act="engarchive" title="Open the Naval Academy: higher levels unlock higher tiers">▲ Lab</button>' : ''}
       <button class="bs-close" data-act="engclose" aria-label="Close Trench Engineering">✕</button>

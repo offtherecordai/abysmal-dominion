@@ -1,4 +1,4 @@
-import { hullAfterBattle } from './drydock';
+import { hullAfterBattle, marchSub } from './drydock';
 import { tickWars } from './wars';
 import { resolveBeaconBurn } from './beacons';
 import { OVERDRIVE, isSurgeSpawn, overdriveOn, scoreSurge, tickStorm } from './storm';
@@ -204,7 +204,7 @@ function resolveMarch(state: GameState, m: March) {
   // A fleet sent to burn a Hostile Covenant's beacon (core/beacons.ts).
   if (m.target.type === 'beacon') { resolveBeaconBurn(state, m); return; }
   const heroIds = m.heroIds ?? (m.heroId ? [m.heroId] : []);
-  const mods = armyMods(state, heroIds, { rally: !!m.rally });
+  const mods = { ...armyMods(state, heroIds, { rally: !!m.rally }), sub: marchSub(m) };
   const lead = heroIds[0] && HERO_BY_ID[heroIds[0]] ? ` under ${HERO_BY_ID[heroIds[0]].name}` : '';
   if (m.target.type === 'player') { resolveRaid(state, m); return; }
   if (m.target.type === 'node') { resolveDredge(state, m, mods, lead); return; }

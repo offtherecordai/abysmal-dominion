@@ -13,7 +13,7 @@ import { prestigePerks } from '../monetization/prestige';
 import { CLASS_COLOR, TROOP_ART, subSvg } from './art';
 import { CRY, HYD, costHtml, esc, sprite, uiSprite } from './html';
 import * as Dd from '../core/drydock';
-import { SUBMARINES } from '../data/submarines';
+import { SUBMARINES, SUB_ABILITY } from '../data/submarines';
 
 export interface FleetUi { view: 'drydock' | 'medbay'; cls: TroopClass }
 
@@ -33,7 +33,9 @@ function queueStrip(s: GameState, q: QueueItem | null, label: string, sub: strin
       <button class="btn sm fl-crystal" data-act="crystalfinish" data-v="${q.id}" ${s.crystals >= crystals ? '' : 'disabled'} title="Finish now with Crystals">${CRY}${crystals}</button></div></div>`;
 }
 
-const head = (title: string, sub: string, plot: string) => `<header class="fl-head">
+/** The Drydock's and the Hull-Repair Bay's painted halls behind their headers (Art Batch 24 interiors). */
+const HEAD_ROOM: Record<string, string> = { p_barracks: 'drydock', p_dome: 'sickbay' };
+const head = (title: string, sub: string, plot: string) => `<header class="fl-head${HEAD_ROOM[plot] ? ' painted-head' : ''}"${HEAD_ROOM[plot] ? ` style="--ph:url('${sprite(`interiors/${HEAD_ROOM[plot]}.webp`)}')"` : ''}>
     <div class="grow"><h2>${title}</h2><p class="sub">${sub}</p></div>
     <button class="btn sm ghost" data-act="fleetupgrade" data-v="${plot}" title="Upgrade this building">▲ Upgrade</button>
     <button class="fl-x" data-act="fleetclose" aria-label="Close">✕</button></header>`;
@@ -46,7 +48,8 @@ function squadronCard(s: GameState): string {
   const now = s.now;
   const rows = Dd.SUB_CLASSES.map((sub) => {
     const r = Dd.refitOf(s, sub), def = SUBMARINES[sub];
-    if (!r) return `<div class="dd-row ok">${sqBadge(sub)}<span class="grow"><b>${esc(def.name)}</b><small>Ready to sail</small></span><span class="dd-state">READY</span></div>`;
+    const ab = SUB_ABILITY[sub], abil = `<small class="dd-ab"><img src="${sprite(`fx/icon_${ab.id}.webp`)}" alt="" draggable="false"><span><b>${esc(ab.name)}</b> · ${esc(ab.text)}</span></small>`;
+    if (!r) return `<div class="dd-row ok">${sqBadge(sub)}<span class="grow"><b>${esc(def.name)}</b><small>Ready to sail</small>${abil}</span><span class="dd-state">READY</span></div>`;
     const left = Math.max(0, r.endAt - now), min = Math.ceil(left / 60_000);
     return `<div class="dd-row ${r.damage}">${sqBadge(sub)}<span class="grow"><b>${esc(def.name)}</b><small>${r.damage === 'heavy' ? 'Hull breached' : 'Hull dented'} · ${esc(r.cause)}</small>
         <span class="fl-bar"><span data-bar="${r.startAt},${r.endAt}" style="width:${Math.min(100, ((now - r.startAt) / Math.max(1, r.endAt - r.startAt)) * 100).toFixed(1)}%"></span></span></span>
@@ -55,7 +58,7 @@ function squadronCard(s: GameState): string {
   const need = Dd.repairAllMinutes(s), have = Math.floor(s.acceleratorMinutes);
   const all = need ? `<div class="dd-all"><span class="grow"><b>${HYD} Hydro-Accelerators</b><small>${fmtNum(have)} min held · ${fmtNum(need)} min finishes the whole bay</small></span>
       <button class="btn dd-allbtn" data-act="repairall" ${have >= 1 ? '' : 'disabled'}>USE HYDRO-ACCELERATOR · REPAIR ALL</button></div>` : '';
-  return `<section class="fl-card dd-card"><h3 class="dd-h">Submarine Squadrons</h3><p class="dd-note">A lost battle (or a costly win) sends the squadron that sailed for a refit. It cannot launch new marches until the refit ends.</p>
+  return `<section class="fl-card dd-card"><h3 class="dd-h">Submarine Squadrons</h3><p class="dd-note">Each squadron fires its ability in the battles it sails into. A lost battle (or a costly win) sends the squadron that sailed for a refit. It cannot launch new marches until the refit ends.</p>
     <div class="dd-list">${rows}</div>${all}</section>`;
 }
 

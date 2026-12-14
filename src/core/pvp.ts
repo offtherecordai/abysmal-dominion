@@ -112,7 +112,7 @@ export function launchRaid(s: GameState, id: string, squad: Squad, heroId: strin
 /** Called by the tick when a raid march arrives. */
 export function resolveRaid(s: GameState, m: March) {
   const t = targetById(s, m.target.id);
-  const mods = armyMods(s, m.heroId);
+  const mods = { ...armyMods(s, m.heroId), sub: 'striker' as const };
   if (!t) { log(s, 'Raid target relocated — march returning.'); return; }
   // The target raised a Ghost Veil while the fleet was sailing: it bounces harmlessly, no battle, no losses.
   if (t.veiled) {

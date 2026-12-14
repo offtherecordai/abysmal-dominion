@@ -49,7 +49,9 @@ export function hadalPanel(online: boolean, now: number): { body: string; footer
 // ---------------- The battlefield ----------------
 type Call = (payload: Record<string, unknown>) => Promise<{ view?: HView; error?: string; ended?: boolean } | null>;
 let root: HTMLDivElement | null = null, timer: ReturnType<typeof setInterval> | null = null, last: HView | null = null, msg = '';
-const NODE_ART: Record<string, string> = { base: 'map/bastion', point: 'map/pylon', station: 'ventrig', junction: 'map/kelp_grove' };
+/** The battlefield's own markers (Art Batch 24): each side's home trench in its team lights, spires, stations, junctions. */
+const NODE_ART: Record<string, string> = { base: 'hadal/base_west.webp', point: 'hadal/point.webp', station: 'hadal/station.webp', junction: 'hadal/junction.webp' };
+const nodeArt = (n: { kind: string; side?: string }) => (n.kind === 'base' && n.side === 'b' ? 'hadal/base_east.webp' : NODE_ART[n.kind]);
 const NODE_R: Record<string, number> = { base: 7, point: 6, station: 5.5, junction: 3.5 };
 
 export function hadalOpen() { return !!root; }
@@ -97,7 +99,7 @@ function draw(ended = false) {
     const capPct = Math.abs(st?.cap ?? 0) / 100, capCol = (st?.cap ?? 0) < 0 ? COLOR.a : COLOR.b, circ = 2 * Math.PI * (r + 1.6);
     const ring = n.kind === 'point' || n.kind === 'station' ? `<circle cx="${n.x}" cy="${n.y}" r="${r + 1.6}" class="hw-cap" stroke="${capCol}" stroke-dasharray="${(capPct * circ).toFixed(2)} ${circ.toFixed(2)}" transform="rotate(-90 ${n.x} ${n.y})"/>` : '';
     return `<g class="hw-n k-${n.kind}" data-hw="node" data-v="${n.id}" role="button" aria-label="${esc(n.name)}"><circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${col}" fill-opacity="0.28" stroke="${col}" stroke-width="0.8"/>${ring}
-      <image href="${sprite(NODE_ART[n.kind])}" x="${n.x - r * 0.9}" y="${n.y - r * 0.9}" width="${r * 1.8}" height="${r * 1.8}" preserveAspectRatio="xMidYMid meet"/>
+      <image href="${sprite(nodeArt(n))}" x="${n.x - r * 1.25}" y="${n.y - r * 1.35}" width="${r * 2.5}" height="${r * 2.5}" preserveAspectRatio="xMidYMid meet"/>
       <text x="${n.x}" y="${n.y + r + 4.2}" class="hw-lbl">${esc(n.name)}</text></g>`;
   }).join('');
   // Squadrons: on a node they ring it; under way they sit on the edge by how far they have sailed.
@@ -117,7 +119,7 @@ function draw(ended = false) {
       <div class="hw-score"><span style="--c:${COLOR.a}"><b>${esc(v.names.a)}</b><em>${v.score.a.toLocaleString('en-US')}</em></span><span class="hw-clock">${fmtTime(left / 1000)}</span><span style="--c:${COLOR.b}"><em>${v.score.b.toLocaleString('en-US')}</em><b>${esc(v.names.b)}</b></span></div>
       <div class="hw-bar"><i style="width:${((v.score.a / total) * 100).toFixed(1)}%;background:${COLOR.a}"></i><i style="width:${((v.score.b / total) * 100).toFixed(1)}%;background:${COLOR.b}"></i></div>
       <small class="hw-goal">First to ${HADAL.winScore.toLocaleString('en-US')} · you fight for the ${mySide === 'a' ? 'West' : 'East'}</small></div>
-    <svg class="hw-map" viewBox="${upright() ? '0 0 100 150' : '0 0 100 100'}" preserveAspectRatio="xMidYMid meet">${edges}${nodes}${sq}</svg>
+    <svg class="hw-map" viewBox="${upright() ? '0 0 100 150' : '0 0 100 100'}" preserveAspectRatio="xMidYMid meet"><image class="hw-field" href="${sprite('hadal/field.webp')}" x="0" y="0" width="100" height="${upright() ? 150 : 100}" preserveAspectRatio="xMidYMid slice"/>${edges}${nodes}${sq}</svg>
     <div class="hw-me"><b>${meLine}</b><small>${esc(msg || 'Tap a node to send your squadron there.')}</small></div>
     <div class="hw-feed">${v.feed.slice(0, 5).map((f) => `<p>${esc(f)}</p>`).join('')}</div>${over}`;
 }

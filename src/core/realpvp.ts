@@ -150,7 +150,7 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
   }
   // Pickets from fellow Covenant members fight beside the host's own fleet (core/picket.ts).
   const ownStart = { ...def.troops }, home = defendingSquad(def), helpers = pickets(def).map((g) => g.name);
-  const rep = simulateBattle(att, m.squad, armyMods(att, m.heroId), squadSize(home) ? home : emptySquad(), defenseMods(def));
+  const rep = simulateBattle(att, m.squad, { ...armyMods(att, m.heroId), sub: 'striker' }, squadSize(home) ? home : emptySquad(), defenseMods(def));
   const won = rep.winner === 'attacker';
   att.lastReport = { ...rep, title: `Raid: ${defName}` };
   def.lastReport = { ...rep, title: `Defense vs ${attName}` };

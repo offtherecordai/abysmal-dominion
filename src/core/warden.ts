@@ -15,7 +15,7 @@
  * The rules live here so the browser and the game server agree on them. Nothing here uses the seeded RNG: every
  * roll is a hash of the save's birth time and a serial, so it does not disturb battles, recruits or relocation.
  */
-import { hullAfterBattle } from './drydock';
+import { hullAfterBattle, marchSub } from './drydock';
 import { clusterPct } from './accord';
 import { armyMods, checkFleet, takeFleet, totalPower } from './actions';
 import { landingCheck } from './citadel';
@@ -261,7 +261,7 @@ export function resolveDomeMarch(s: GameState, m: March) {
   if (!d || !m.guard) { m.holdUntil = undefined; m.returnAt = Math.min(m.returnAt, s.now + Math.max(1000, m.arriveAt - m.departAt)); log(s, 'The dome is gone from that coordinate: the fleet is returning.'); return; }
   if (m.guard.mode === 'guard') { log(s, `Guard Fleet on station at [${d.tag}] ${d.name}: the dome is Guarded.`); return; }
   const foe = domeFleet(d), start = { ...m.squad };
-  const rep = simulateBattle(s, m.squad, armyMods(s, heroesOf(m)), foe.squad, foe.mods);
+  const rep = simulateBattle(s, m.squad, { ...armyMods(s, heroesOf(m)), sub: marchSub(m) }, foe.squad, foe.mods);
   const won = rep.winner === 'attacker';
   loseSubs(s, m, rep.attackerEnd);
   m.squad = { ...rep.attackerEnd };

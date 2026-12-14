@@ -14,9 +14,9 @@ import * as A from '../core/actions';
 import * as P from '../core/progress';
 import { fmtNum } from '../core/format';
 import type { GameState } from '../core/state';
-import { CLASS_COLOR, RARITY_COLOR, classIcon, gearArt, heroPortrait, heroShort } from './art';
-import { CBM, PFL, SKM, costHtml, esc, uiSprite } from './html';
-import { COUNTER_PCT, FACTIONS, FACTION_BY_ID, FACTION_OF, type FactionBonus } from '../data/factions';
+import { CLASS_COLOR, RARITY_COLOR, classIcon, gearArt, heroIdle, heroPortrait, heroShort } from './art';
+import { CBM, PFL, SKM, costHtml, esc, sprite, uiSprite } from './html';
+import { COUNTER_PCT, FACTIONS, FACTION_BY_ID, FACTION_CHAMPIONS, FACTION_OF, crestArt, type FactionBonus, type FactionId } from '../data/factions';
 import { factionProgress } from '../core/factions';
 import * as Sp from '../core/sparring';
 
@@ -95,15 +95,17 @@ function sparringPanel(s: GameState): string {
     <button class="btn sm glow" data-act="sparclaim" ${banked > 0 && sp.heroes.length ? '' : 'disabled'}>Claim ${fmtNum(banked)} XP each</button></details>`;
 }
 /** A hero's faction crest (data/factions.ts). */
-export const factionMark = (id: string) => { const f = FACTION_OF[id] ? FACTION_BY_ID[FACTION_OF[id]] : null; return f ? `<span class="hr-fac" style="--fc:${f.color}" title="${esc(f.name)}">${f.icon}</span>` : ''; };
+export const factionMark = (id: string) => { const f = FACTION_OF[id] ? FACTION_BY_ID[FACTION_OF[id]] : null; return f ? `<span class="hr-fac crest" style="--fc:${f.color}" title="${esc(f.name)}${FACTION_CHAMPIONS[id] ? ' · champion' : ''}"><img src="${sprite(crestArt(f.id))}" alt="${esc(f.icon)}" draggable="false"></span>` : ''; };
 const bonusText = (b: FactionBonus) => [b.attack && `+${b.attack}% attack`, b.defense && `+${b.defense}% defence`, b.hp && `+${b.hp}% hull`, b.march && `+${b.march}% march`, b.dredge && `+${b.dredge}% Dredging`].filter(Boolean).join(' · ');
+/** The faction's champion (Dec 2026): sails for its sets but is not needed for the collection standing. */
+const champ = (s: GameState, f: FactionId) => { const id = Object.keys(FACTION_CHAMPIONS).find((k) => FACTION_CHAMPIONS[k] === f); return id ? ` · champion ${esc(HERO_BY_ID[id].name.replace(/\s*"[^"]+"\s*/, ' '))}${(s.heroes[id]?.stars ?? 0) > 0 ? ' ✓' : ''}` : ''; };
 /** The four factions: what each does, its fleet sets, whom it counters, and how much of it you have collected. */
 function factionsPanel(s: GameState): string {
   const rows = FACTIONS.map((f) => {
     const p = factionProgress(s, f.id), done = p.have === p.of;
-    return `<div class="fc-row${done ? ' done' : ''}" style="--fc:${f.color}"><span class="fc-ic">${f.icon}</span><div class="grow"><b>${esc(f.name)}</b><small>${esc(f.role)} · counters ${esc(FACTION_BY_ID[f.counters].name.replace('The ', ''))}</small>
+    return `<div class="fc-row${done ? ' done' : ''}" style="--fc:${f.color}"><span class="fc-ic crest"><img src="${sprite(crestArt(f.id))}" alt="${esc(f.icon)}" draggable="false"></span><div class="grow"><b>${esc(f.name)}</b><small>${esc(f.role)} · counters ${esc(FACTION_BY_ID[f.counters].name.replace('The ', ''))}</small>
       <small>Two in a fleet: ${bonusText(f.set.two)} · three: ${bonusText(f.set.three)}</small>
-      <small class="fc-col">${p.ids.map((id) => `<i class="${(s.heroes[id]?.stars ?? 0) > 0 ? 'on' : ''}" title="${esc(HERO_BY_ID[id].name)}"></i>`).join('')} ${p.have}/${p.of}${done ? ` · standing bonus: ${bonusText(f.standing)}` : ` · collect all for ${bonusText(f.standing)} to every fleet`}</small></div></div>`;
+      <small class="fc-col">${p.ids.map((id) => `<i class="${(s.heroes[id]?.stars ?? 0) > 0 ? 'on' : ''}" title="${esc(HERO_BY_ID[id].name)}"></i>`).join('')} ${p.have}/${p.of}${champ(s, f.id)}${done ? ` · standing bonus: ${bonusText(f.standing)}` : ` · collect all for ${bonusText(f.standing)} to every fleet`}</small></div></div>`;
   }).join('');
   return `<details class="fc-panel"><summary>⚑ Factions · sets, counters and collection</summary>${rows}<p class="meta">A hero-led fleet whose leading faction counters the enemy's gains +${COUNTER_PCT}% attack.</p></details>`;
 }
@@ -130,7 +132,7 @@ function heroDetail(s: GameState, id: string): string {
     <div class="grow"><span class="hd-rar">${RARITY_NAME[h.rarity]} · ${esc(TROOPS[h.specialty].short)} commander</span><h2 class="hd-name">${nameHtml}</h2></div>
     <button class="hd-favbtn${isFav(s, h.id) ? ' on' : ''}" data-act="herofav" data-v="${h.id}" aria-pressed="${isFav(s, h.id)}" aria-label="${isFav(s, h.id) ? 'Unpin favourite' : 'Pin as favourite'}">${isFav(s, h.id) ? '★' : '☆'}</button>
     <button class="hd-nav" data-act="selhero" data-v="${prev}" aria-label="Previous hero">‹</button><button class="hd-nav" data-act="selhero" data-v="${next}" aria-label="Next hero">›</button></header>`;
-  const portrait = `<div class="hd-portrait rar-${h.rarity}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'hd-img')}<span class="hd-cls" style="--sc:${CLASS_COLOR[h.specialty]}">${classIcon(h.specialty)}</span>${rec ? rankBadge(st!, true) : ''}</div>`;
+  const portrait = `<div class="hd-portrait rar-${h.rarity}" style="--rc:${RARITY_COLOR[h.rarity]}">${heroPortrait(h.id, 'hd-img')}${heroIdle(h.id)}<span class="hd-cls" style="--sc:${CLASS_COLOR[h.specialty]}">${classIcon(h.specialty)}</span>${rec ? rankBadge(st!, true) : ''}</div>`;
   const skills = h.skills.map((sk, i) => {
     const lv = rec ? st!.skills[i] ?? 1 : 1, max = lv >= MAX_SKILL_LEVEL, cost = SKILL_MANUAL_COST[lv];
     const capped = rec && lv > st!.stars;

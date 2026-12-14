@@ -21,7 +21,7 @@ export type Tab = 'base' | 'quests' | 'events' | 'sublevel' | 'heroes' | 'barrac
 export type Modal =
   | { kind: 'offer'; id: string } | { kind: 'confirmbuy'; ref: string; offer?: boolean } | { kind: 'preview' } | { kind: 'report' } | { kind: 'findtags'; heroId: string } | { kind: 'recruit'; key: 'silver' | 'gold'; results: ScanResult[]; /** performance.now() when the reveal began; 0 once skipped. */ at?: number }
   | { kind: 'crew' } | { kind: 'getres'; plot: string }
-  | { kind: 'odds' } | { kind: 'storm' } | { kind: 'beacon' } | { kind: 'intro' } | { kind: 'settings'; canInstall: boolean } | { kind: 'battery' } | { kind: 'radar' } | { kind: 'skin'; id: string } | { kind: 'firstpack' } | { kind: 'gear'; heroId: string; slot: GearSlot }
+  | { kind: 'odds' } | { kind: 'storm' } | { kind: 'beacon' } | { kind: 'intro'; step?: number } | { kind: 'biome'; id: string } | { kind: 'settings'; canInstall: boolean } | { kind: 'battery' } | { kind: 'radar' } | { kind: 'skin'; id: string } | { kind: 'firstpack' } | { kind: 'gear'; heroId: string; slot: GearSlot }
   | { kind: 'reports' } | { kind: 'reportview'; id: string } | { kind: 'playback'; id: string; round: number; speed: number }
   /** Ghost Veil: the inventory, the overwrite prompt for a tier, and the shatter warning holding the hostile action it interrupted. */
   | { kind: 'veil' } | { kind: 'veilconfirm'; tier: G.VeilTier } | { kind: 'veilshatter'; act: string; v: string } | { kind: 'truceconfirm'; act: string; v: string; tag: string } | { kind: 'resupply' }

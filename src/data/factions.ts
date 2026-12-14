@@ -33,6 +33,14 @@ export const FACTION_OF: Record<string, FactionId> = {
   nerissa: 'brass', soren: 'brass', hadrian: 'brass', bram: 'brass', tobin: 'brass',
   caspian: 'tideborn', juno: 'tideborn', orin: 'tideborn', pell: 'tideborn', quill: 'tideborn',
   vex: 'rift', mara: 'rift', cassia: 'rift', rory: 'rift', dagny: 'rift',
+  brandt: 'brass', asher: 'drowned', marisol: 'tideborn', sable: 'rift',
 };
+/**
+ * The faction champions joined in December 2026. They count for fleet sets and counters like any hero, but not toward a
+ * faction's collection standing: commanders who had already recruited a whole faction keep its standing bonus.
+ */
+export const FACTION_CHAMPIONS: Record<string, FactionId> = { brandt: 'brass', asher: 'drowned', marisol: 'tideborn', sable: 'rift' };
+/** The painted faction crests (public/sprites/crests/<faction>.webp). */
+export const crestArt = (f: FactionId) => `crests/${f}.webp`;
 /** Counter edge: +6% attack for the fleet whose leading faction counters the other's. */
 export const COUNTER_PCT = 6;

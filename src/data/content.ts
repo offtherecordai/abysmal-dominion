@@ -194,6 +194,18 @@ export const INTRO_LORE = [
   'Fuel the core. Expand the dome. Launch your submarines and rally your divers and harpooners. Rivals are stirring in the dark, and only one will rise as Lord Abyss.',
 ];
 
+/** The opening story, one painted panel each (public/sprites/intro/intro_01-08.webp, Art Batch 24). */
+export const INTRO_STORY = [
+  'A thousand fathoms down, the sun is a myth. One lone Dome still glows on the trench floor.',
+  'Deck by deck, the lights fail. Frost creeps across the brass.',
+  'At the heart of the Dome, the Magma Core lies cold and dark.',
+  'Your crew huddle together in their diving suits, waiting.',
+  'You step up to the dead reactor. Someone has to try.',
+  'A spark, and the Magma Core roars back to life.',
+  'Warmth floods the decks. The Dome breathes again.',
+  'But you are not alone. Other Domes glow in the dark, and something vast moves in the deep.',
+];
+
 // ---------------- Daily quests (activity points) ----------------
 export interface DailyDef { id: string; text: string; stat: StatKey; count: number; points: number }
 /**

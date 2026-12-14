@@ -89,7 +89,7 @@ export function memberOf(s: GameState, userId: string, name: string, marchId: st
 export function fight(r: RealRally, leaderMods: ArmyModifiers, now: number): RallyOutcome {
   const b = leveledMonster(r.monsterId, r.lv) ?? SEA_MONSTERS.find((x) => x.id === r.monsterId)!;
   const army = sumSquads(r.members.map((m) => m.squad));
-  const rep = simulateBattle({ rngSeed: hash(r.id) || 1 }, army, leaderMods, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: b.storm?.selfHpPct ?? 0, fortified: true });
+  const rep = simulateBattle({ rngSeed: hash(r.id) || 1 }, army, { ...leaderMods, sub: 'rally' }, b.enemy, { tier: b.tier, attackPct: 0, defensePct: 0, hpPct: b.storm?.selfHpPct ?? 0, fortified: true });
   return { won: rep.winner === 'attacker', rep, members: r.members.length, names: r.members.map((m) => m.name), at: now };
 }
 /** A participant's save takes the shared outcome; their march resolves with it when it reaches the Kraken. */

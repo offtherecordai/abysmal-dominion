@@ -119,7 +119,8 @@ import { drydockOverlay, medbayOverlay, repairCount } from './ui/fleet';
 import { resupplyAnim } from './ui/catchup';
 import { salvageReady } from './ui/engage';
 import { chapterAnim } from './ui/screens';
-import { probeArt } from './ui/art';
+import { probeArt, setFleetSkin } from './ui/art';
+import { LOOK_BY_ID, lookOf } from './core/fleetlook';
 import { equalSquad, fleetHeroes } from './ui/command';
 import type { CovTab } from './ui/expcov';
 import type { DoctrineId } from './data/covenant';
@@ -668,6 +669,7 @@ function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
 
 let heardBuilds = -1;
 function render() {
+  setFleetSkin(lookOf(state).skin);
   // Atmosphere: the ambience follows the screen; a finished upgrade rings out once.
   setAmbienceScene(ui.tab === 'map' ? 'trench' : ui.tab === 'sublevel' ? 'depths' : 'dome');
   const builds = state.stats.buildsCompleted ?? 0;
@@ -1978,6 +1980,10 @@ async function handleClick(ev: MouseEvent) {
     // Settings live on the Commander screen; the pop-up remains for the steps that return to it (account deletion).
     case 'settings': if (ui.net && gameServer) ui.net.userId = gameServer.userId; ui.modal = null; ui.tab = 'commander'; ui.cmdTab = 'settings'; forgetPaneScroll(); break;
     case 'install': if (installPrompt) { void installPrompt.prompt(); installPrompt = null; ui.modal = null; } break;
+    case 'biome': ui.modal = { kind: 'biome', id: v }; break;
+    case 'lookbuy': { const it = LOOK_BY_ID[v]; if (!it) break; const r = await exec('lookbuy', v); if (r.ok) playUi('build'); result(r, `${it.name} is yours`); break; }
+    case 'lookuse': { const r = await exec('lookuse', v); result(r, r.ok ? ((r as { name?: string }).name === 'On' ? 'Equipped' : 'Taken off') : undefined); break; }
+    case 'introstep': if (ui.modal?.kind === 'intro') ui.modal = { kind: 'intro', step: v === 'skip' ? 99 : (ui.modal.step ?? 0) + 1 }; break;
     case 'closemodal': if (ui.modal?.kind === 'xreward') pulseFor(ui.modal.grants); if (ui.modal?.kind === 'intro' && sync) void exec('intro'); if (ui.modal?.kind === 'breachnotice') await exec('breachack'); ui.modal = null; break;
     case 'closemodal-selob': ui.modal = null; ui.tab = 'base'; ui.selectedPlot = 'p_magmacore'; ui.sheet = true; centerCityOn = 'p_magmacore'; break;
     case 'openoffer': ui.modal = { kind: 'offer', id: v }; break;

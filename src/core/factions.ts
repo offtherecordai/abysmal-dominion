@@ -3,7 +3,7 @@
  * counter edge between two hero fleets, and each faction's collection standing. Light imports only (combat and the
  * economy read it).
  */
-import { FACTIONS, FACTION_BY_ID, FACTION_OF, COUNTER_PCT, type FactionBonus, type FactionId } from '../data/factions';
+import { FACTIONS, FACTION_BY_ID, FACTION_CHAMPIONS, FACTION_OF, COUNTER_PCT, type FactionBonus, type FactionId } from '../data/factions';
 import type { GameState, HeroState } from './state';
 
 const add = (a: Required<FactionBonus>, b: FactionBonus) => { for (const k of Object.keys(a) as (keyof FactionBonus)[]) a[k] += b[k] ?? 0; return a; };
@@ -42,9 +42,11 @@ export function counterEdge(a: (HeroState | null | undefined)[], d: (HeroState |
 export function standing(s: GameState): Required<FactionBonus> & { complete: FactionId[] } {
   const out = zero(), complete: FactionId[] = [];
   for (const f of FACTIONS) {
-    const ids = Object.keys(FACTION_OF).filter((id) => FACTION_OF[id] === f.id);
+    const ids = collectionIds(f.id);
     if (ids.every((id) => (s.heroes[id]?.stars ?? 0) > 0)) { complete.push(f.id); add(out, f.standing); }
   }
   return { ...out, complete };
 }
-export const factionProgress = (s: GameState, f: FactionId) => { const ids = Object.keys(FACTION_OF).filter((id) => FACTION_OF[id] === f); return { have: ids.filter((id) => (s.heroes[id]?.stars ?? 0) > 0).length, of: ids.length, ids }; };
+/** The heroes a faction's collection standing counts (its champions sail with it but are not needed for the standing). */
+const collectionIds = (f: FactionId) => Object.keys(FACTION_OF).filter((id) => FACTION_OF[id] === f && !FACTION_CHAMPIONS[id]);
+export const factionProgress = (s: GameState, f: FactionId) => { const ids = collectionIds(f); return { have: ids.filter((id) => (s.heroes[id]?.stars ?? 0) > 0).length, of: ids.length, ids }; };

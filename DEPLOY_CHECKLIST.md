@@ -60,6 +60,9 @@ docker logs server-nakama-1 --tail 80 2>&1 | grep -iE "module loaded|error|regis
 - [ ] Settings: the Language list shows Deutsch (beta), Español (beta), Português (beta). Switch to Deutsch, look
       around, switch back to English.
 - [ ] Magma Core: the Power grid panel shows an overcharge and lets you route it.
+- [ ] Art Batch 24: Trench Map biome fields (tap a name for its card), Inspect on the Magma Core shows its painted
+      room, Heroes shows the four faction champions and crests, Shop → Skins lists fleet skins, wakes and
+      decorations, a hunt shows the squadron's ability effect. A brand-new account plays the 8-panel opening story.
 
 ## 4. Live tests with real players
 

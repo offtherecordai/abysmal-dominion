@@ -14,7 +14,10 @@ export const DELETE_WORD = 'DELETE';
 import { stormModal } from './stormui';
 import { skinModal } from './skinview';
 import { firstPackModal } from './loopsui';
-import { INTRO_LORE } from '../data/content';
+import { INTRO_LORE, INTRO_STORY } from '../data/content';
+import { BIOME_BY_ID, fieldById } from '../core/biomes';
+import { NODE_NAME } from '../core/gather';
+import { toCoord } from '../core/mapgeo';
 import { findTagsModal, oddsTable, scanResultsModal } from './relay';
 import { type GameState } from '../core/state';
 import { type StoreService } from '../monetization/store';
@@ -28,7 +31,7 @@ import { cmdRankModal, signinModal, welcomeModal } from './engage';
 import { BETA_LANGS, LANGS, READY_LANGS, getLang, t } from '../platform/i18n';
 import { musicOn, musicVolume } from '../platform/audio';
 import { notificationsEnabled } from '../platform/notify';
-import { esc } from './html';
+import { esc, sprite } from './html';
 import * as Pf from '../core/profile';
 import { enforcerKeyModal, enforcerModal, metricsModal } from './profile';
 import { legalLinks } from './common';
@@ -92,6 +95,8 @@ export function modalHtml(s: GameState, ui: UiState, store: StoreService): strin
   else if (m.kind === 'playback') { const r = s.reports?.find((x) => x.id === m.id), round = m.round, speed = m.speed; body = r ? lazyHtml('screens', (M) => M.playbackModal(s, r, round, speed)) : ''; }
   else if (m.kind === 'xsquad') { const d = m.draft, p = m.pick, g = m.g, tg = m.target; body = lazyHtml('screens', (M) => M.squadModal(s, d, p, g, tg)); }
   else if (m.kind === 'xreward') { const t = m.title, gr = m.grants, n = m.note, tg = m.tag, ch = m.chest, pt = m.pts; body = lazyHtml('screens', (M) => M.rewardModal(t, gr, n, tg, ch, pt)); }
+  else if (m.kind === 'biome') body = biomeCard(m.id);
+  else if (m.kind === 'intro' && (m.step ?? 0) < INTRO_STORY.length) body = introPanel(m.step ?? 0);
   else if (m.kind === 'intro') body = `<div class="intro"><span class="intro-core" style="${artThumb('p_magmacore')}" aria-hidden="true"></span><h2>Abysmal Dominion</h2>${INTRO_LORE.map((l) => `<p>${esc(l)}</p>`).join('')}<button class="btn big intro-cta" data-act="closemodal">${t('intro.begin')}</button>${legalLinks('By playing you agree to our')}</div>`;
   else if (m.kind === 'settings') body = `<h2>${t('settings.title')}</h2>${settingsBody(s, ui, m.canInstall)}`;
   else if (m.kind === 'deleteacct') {
@@ -179,4 +184,29 @@ export function saveCodeModal(code: string | null, mode: 'export' | 'import', er
   return mode === 'export'
     ? `<div class="info-sheet sv"><h2>Save Backup</h2><p class="meta">Keep this code somewhere safe. Paste it into Import on any device to restore this commander.</p><textarea class="sv-code" readonly data-input="sv-code">${esc(code ?? '')}</textarea><button class="btn glow" data-act="savecopy">COPY CODE</button></div>`
     : `<div class="info-sheet sv"><h2>Restore a Save</h2><p class="meta">Paste a save code. This replaces the commander on this device.</p><textarea class="sv-code" data-input="sv-import" placeholder="Paste your code here">${esc(code ?? '')}</textarea>${err ? `<p class="sv-err">${esc(err)}</p>` : ''}<button class="btn glow" data-act="saveimportgo">RESTORE</button></div>`;
+}
+
+/**
+ * The opening story: eight painted panels, one line each. Tap to go on; Skip goes straight to the title card (the
+ * old lore and the Begin button), which follows the last panel too.
+ */
+function introPanel(step: number): string {
+  const n = INTRO_STORY.length;
+  return `<div class="intro-story" data-act="introstep" data-v="next" style="--ip:url('${sprite(`intro/intro_0${step + 1}.webp`)}')">
+    <div class="is-dots" aria-hidden="true">${INTRO_STORY.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>
+    <button class="is-skip" data-act="introstep" data-v="skip">Skip</button>
+    <p class="is-line">${esc(INTRO_STORY[step])}</p>
+    <span class="is-next">${step < n - 1 ? 'Tap to continue' : 'Tap to begin'}</span></div>`;
+}
+
+/** A biome field's card (tap its name on the Trench Map): its painting, what grows there and where it is. */
+function biomeCard(id: string): string {
+  const f = fieldById(id); if (!f) return '<p class="meta">Unknown region.</p>';
+  const b = BIOME_BY_ID[f.biome], c = toCoord(f.x, f.y);
+  return `<div class="biome-card"><div class="bc-head" style="--bh:url('${sprite(`biomes/${b.id}_header.webp`)}')"><h2>${esc(b.name)}</h2><small>(${c.X}, ${c.Y})</small></div>
+    <p>${esc(b.blurb)}</p>
+    <div class="bc-row"><img src="${sprite(`biomes/${b.id}_node.webp`)}" alt="" draggable="false"><span><b>${esc(b.nodeName)}</b><small>${esc(NODE_NAME[b.node])}s here wear the region's look. Yields are the same as anywhere in this depth ring.</small></span></div>
+    <div class="bc-row"><img src="${sprite(`biomes/${b.id}_creature.webp`)}" alt="" draggable="false"><span><b>${esc(b.creature)}</b><small>Lives in these waters. Harmless to fleets.</small></span></div>
+    <div class="bc-props">${[1, 2, 3].map((k) => `<img src="${sprite(`biomes/${b.id}_prop${k}.webp`)}" alt="" draggable="false">`).join('')}</div>
+    <button class="btn" data-act="closemodal">Close</button></div>`;
 }

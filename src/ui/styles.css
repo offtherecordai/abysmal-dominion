@@ -276,6 +276,20 @@ table.board tr.you { background: #7ff3ff1a; color: var(--glow); font-weight: 700
 .tgt-dome { width: 46px; height: 34px; flex: none; border-radius: 50% 50% 6px 6px; border: 2px solid var(--brass); background: radial-gradient(circle at 40% 35%, #ffffff55, #7fd3e633); }
 .tgt-dome.t3, .tgt-dome.t4 { border-width: 3px; } .tgt-dome.t5 { border-color: #6bceff; box-shadow: 0 0 8px #6bceff88; }
 .lore { font-style: italic; color: var(--sand); font-size: 15px; margin: -2px 0 8px; opacity: .9; }
+/* The opening story (Art Batch 24): full-screen painted panels, one line each. */
+.modal.intro:has(.intro-story) { width: 100%; max-width: 520px; height: 100%; max-height: 100dvh; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: #000; box-shadow: none; }
+.modal.intro:has(.intro-story) > .modal-x { display: none; }
+.modal-back:has(.intro-story) { padding: 0; background: #000; }
+.intro-story { position: relative; height: 100%; min-height: min(100dvh, 920px); background: linear-gradient(180deg, #0008, #0000 22%, #0000 58%, #000d 84%), var(--ip) center / cover no-repeat #000;
+  display: flex; flex-direction: column; justify-content: flex-end; padding: 0 22px calc(34px + env(safe-area-inset-bottom)); cursor: pointer; animation: is-in .7s ease-out; }
+@keyframes is-in { from { opacity: .2; filter: brightness(.4) } }
+.is-dots { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 18px; display: flex; gap: 5px; }
+.is-dots i { width: 18px; height: 3px; border-radius: 2px; background: #ffffff40; } .is-dots i.on { background: #67e8f9; box-shadow: 0 0 6px #22d3ee; }
+.is-skip { position: absolute; top: calc(6px + env(safe-area-inset-top)); right: 10px; padding: 8px 14px; border-radius: 16px; border: 1px solid #ffffff40; background: #0008; color: #e2e8f0; font: 600 13px var(--font-body, sans-serif); }
+.is-line { margin: 0 0 14px; font: 600 clamp(18px, 5vw, 23px)/1.4 var(--font-display); color: #f1f5f9; text-shadow: 0 2px 10px #000, 0 0 2px #000; text-align: left; animation: is-line 1s .25s both ease-out; }
+@keyframes is-line { from { opacity: 0; transform: translateY(8px) } }
+.is-next { font: 600 12px var(--font-body, sans-serif); letter-spacing: .12em; text-transform: uppercase; color: #67e8f9; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .intro-story, .is-line { animation: none } }
 .modal.intro { width: min(560px, 100%); text-align: center; background: radial-gradient(circle at 50% 20%, #1d4656, #071118 75%); }
 .intro-core { display: block; width: 120px; height: 120px; margin: 0 auto; border-radius: 50%; background-repeat: no-repeat; border: 2px solid #38bdf8; box-shadow: 0 0 22px #00b4ff88, inset 0 0 18px #000c; }
 .intro p { color: #cfe3e8; line-height: 1.55; margin: 10px 0; }
@@ -5220,6 +5234,15 @@ input.sw:checked::after { left: 22px; background: #e6dcff; }
 .int-view { position: relative; height: 150px; margin: 0 0 8px; border-radius: 14px; overflow: hidden; border: 1px solid #1f4d74;
   background: linear-gradient(180deg, #07152200, #071522ee), var(--int) center / cover no-repeat; }
 .int-art { position: absolute; left: 50%; bottom: 6px; height: 128px; transform: translateX(-50%); filter: drop-shadow(0 0 12px #3fd4ff66) drop-shadow(0 6px 10px #000c); }
+.int-view.room { height: auto; aspect-ratio: 1600 / 873; background: linear-gradient(180deg, #07152200 55%, #07152299), var(--int) center / cover no-repeat; }
+.int-crew { position: absolute; width: 26px; height: 26px; margin: -20px 0 0 -13px; border-radius: 50% 50% 50% 50% / 45% 45% 55% 55%; display: grid; place-items: center;
+  font: 700 13px/1 var(--font-display); font-style: normal; color: #e0fbff; background: radial-gradient(circle at 50% 35%, #1d6b8f, #0a2a40 70%); border: 1.5px solid #7dd3fc;
+  box-shadow: 0 6px 6px -3px #000a, 0 0 10px #22d3ee66; animation: int-bob 3.2s ease-in-out infinite; }
+.int-crew:nth-of-type(2) { animation-delay: -.8s } .int-crew:nth-of-type(3) { animation-delay: -1.6s } .int-crew:nth-of-type(4) { animation-delay: -2.4s }
+.int-crew.hurt { border-color: #fca5a5; color: #fecaca; background: radial-gradient(circle at 50% 35%, #7f1d1d, #3b0a0a 70%); box-shadow: 0 6px 6px -3px #000a, 0 0 10px #f8717166; }
+@keyframes int-bob { 50% { transform: translateY(-3px) } }
+@media (prefers-reduced-motion: reduce) { .int-crew { animation: none } }
+.int-count { position: absolute; right: 8px; bottom: 6px; padding: 2px 8px; border-radius: 9px; font: 600 11px var(--font-body, sans-serif); color: #e0f2fe; background: #061626cc; border: 1px solid #1f4d74; }
 .int-name { position: absolute; left: 10px; top: 8px; font: 700 14px var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 4px #000; }
 .st-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .st-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 12px; border: 1px solid #16395a; background: linear-gradient(180deg, #0b2238, #071522); text-align: center; color: inherit; }
@@ -6510,11 +6533,23 @@ html.mg-on, html.mg-on body { overflow: hidden; overscroll-behavior: none; }
 .dc-shot.new { border-color: #fbbf24; box-shadow: 0 0 10px #fbbf2466; }
 .dc-shot img { width: 100%; height: 36px; object-fit: contain; } .dc-shot span { display: block; height: 36px; line-height: 36px; color: #475569; }
 .dc-shot small { display: block; font-size: 8px; line-height: 1.15; color: #a7d3ef; } .dc-shot em { font-style: normal; font-size: 10px; color: #fbbf24; }
+/* Forgotten Civilizations: painted glyph stones, chambers and the ring mechanism (Art Batch 24) */
+.mg-l-ru { background: linear-gradient(180deg, #020b10cc, #020a0ff2 45%), var(--bg) center top / cover no-repeat, #020806; }
+img.ru-gi { display: block; object-fit: contain; filter: brightness(.82) saturate(.85); }
+img.ru-gi.ok { filter: brightness(1.15) drop-shadow(0 0 6px #fbbf24); }
+.ru-glyphs img.ru-gi { width: 34px; height: 34px; }
+.ru-door img.ru-gi { width: 34px; height: 34px; }
+.ru-stone img.ru-gi { width: 74%; height: 74%; }
+.ru-stone.lit img.ru-gi { filter: brightness(1.4) drop-shadow(0 0 10px #fde68a); }
+.ru-lock { background: var(--mech) center / 100% 100% no-repeat; border-radius: 50%; }
+.ru-lock .ru-rim { fill: #0d171288; }
+.ru-lock .ru-band { stroke: #1c2e24b3; }
+.ru-gok { fill: #fbbf2440; stroke: #fde68a; stroke-width: 1.5; }
 /* Forgotten Civilizations */
 .ru-glyphs { display: flex; justify-content: space-between; margin: 0 0 12px; padding: 8px 10px; border-radius: 12px; background: #0c1a14; border: 1px solid #2f4f3a; }
 .ru-g { width: 26px; height: 26px; fill: none; stroke: #9fd8b5; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ru-g.ok { stroke: #fde68a; filter: drop-shadow(0 0 4px #fbbf24); }
-.mg-g-ru { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 16px; background: linear-gradient(180deg, #030b0acc, #020806ee), var(--bg) center / cover no-repeat, #020806; overflow-y: auto; }
+.mg-g-ru { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 16px; background: linear-gradient(180deg, #030b0a99, #02080633 40%, #020806aa), var(--bg) center / cover no-repeat, #020806; overflow-y: auto; transition: background-image .6s; }
 .ru-head { display: flex; align-items: center; gap: 10px; width: min(440px, 100%); }
 .ru-head > div:first-child { flex: 1; } .ru-head b { display: block; font: 900 16px var(--font-display, system-ui); letter-spacing: .1em; color: #d9f5e3; } .ru-head small { font-size: 11px; color: #9fc7ad; }
 .ru-torch i { font-style: normal; font-size: 18px; filter: grayscale(1) brightness(.4); } .ru-torch i.lit { filter: drop-shadow(0 0 6px #f59e0b); }
@@ -6588,6 +6623,16 @@ html.mg-on, html.mg-on body { overflow: hidden; overscroll-behavior: none; }
 .fc-panel summary { cursor: pointer; font: 800 12px var(--font-display, system-ui); letter-spacing: .08em; color: #cdeeff; }
 .fc-row { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 8px; border-radius: 10px; border-left: 3px solid var(--fc); background: #071f36; }
 .fc-row.done { box-shadow: inset 0 0 14px color-mix(in srgb, var(--fc) 30%, transparent); }
+.fc-ic.crest, .hr-fac.crest { background: none; box-shadow: none; padding: 0; }
+.fc-ic.crest img { width: 32px; height: 32px; filter: drop-shadow(0 0 4px var(--fc)); }
+.hr-fac.crest { width: 24px; height: 24px; } .hr-fac.crest img { width: 100%; height: 100%; filter: drop-shadow(0 1px 2px #000); }
+/* The faction champions' idle loop: three painted frames cross-fading over the portrait (Art Batch 24). */
+.hero-idle { position: absolute; inset: 0; pointer-events: none; }
+.hd-screen.is-locked .hero-idle { display: none }
+.hero-idle .hi-f { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0%; opacity: 0; animation: hi-loop 3.6s ease-in-out infinite; }
+.hero-idle .f2 { animation-delay: 1.2s } .hero-idle .f3 { animation-delay: 2.4s }
+@keyframes hi-loop { 0%, 100% { opacity: 0 } 20%, 33% { opacity: 1 } 53% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .hero-idle { display: none } }
 .fc-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--fc); color: #06121f; font-weight: 900; flex: none; }
 .fc-row b { font-size: 13px; color: var(--fc); } .fc-row small { display: block; font-size: 11px; color: #a7d3ef; line-height: 1.35; }
 .fc-col i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 2px; border: 1px solid var(--fc); } .fc-col i.on { background: var(--fc); }
@@ -6698,3 +6743,45 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .st-seg button b { display: block; font-size: 12px; } .st-seg button small { display: block; font-size: 10px; color: #94a3b8; margin-top: 2px; } .st-seg button.on { border-color: #facc15; background: #2a2205; }
 .st-row.compact .st-seg button { text-align: center; padding: 5px 4px; } .st-card { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #051a2ecc; border: 1px solid #1f4d74; } .st-card h3 { margin: 0 0 4px; font-size: 13px; }
 .st-seg button small, .st-seg button b { text-transform: none; letter-spacing: 0; } .st-card h3 { text-align: left; }
+
+/* ---- Biomes on the Trench Map (Art Batch 24) ---- */
+.sea-biome { position: absolute; transform: translate(-50%, -50%) scale(var(--iz, 1)); z-index: 2; padding: 4px 12px; border-radius: 14px; border: 1px solid #ffffff2e;
+  background: #04121ecc; color: #e2f6ff; font: 700 13px var(--font-display); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; pointer-events: auto; opacity: .82; }
+.sea-biome b { font-weight: 700; }
+.sea-biome.b-forest { border-color: #5eead466; color: #a7f3d0; } .sea-biome.b-volcanic { border-color: #fb923c66; color: #fed7aa; }
+.sea-biome.b-graveyard { border-color: #94a3b866; color: #cbd5e1; } .sea-biome.b-rift { border-color: #60a5fa66; color: #bfdbfe; }
+.sea-biome.b-empire { border-color: #fbbf2466; color: #fde68a; } .sea-biome.b-depths { border-color: #f8717166; color: #fecaca; }
+.seamap.strategic .sea-biome { transform: translate(-50%, -50%) scale(calc(var(--iz, 1) * 1.15)); opacity: .9; }
+.sea-critter { position: absolute; width: 230px; margin-left: -115px; z-index: 1; pointer-events: none; animation: cr-swim var(--d) linear var(--o) infinite; }
+.sea-critter img { display: block; width: 100%; opacity: .9; filter: drop-shadow(0 18px 10px #0006); animation: cr-bob 4.5s ease-in-out infinite; }
+@keyframes cr-swim { 0% { transform: translateX(calc(var(--sw) * -1)) scaleX(1) } 49.9% { transform: translateX(var(--sw)) scaleX(1) } 50% { transform: translateX(var(--sw)) scaleX(-1) } 100% { transform: translateX(calc(var(--sw) * -1)) scaleX(-1) } }
+@keyframes cr-bob { 50% { transform: translateY(-10px) } }
+.seamap.strategic .sea-critter { display: none; }
+@media (prefers-reduced-motion: reduce) { .sea-critter, .sea-critter img { animation: none } }
+.biome-card { text-align: left; } .biome-card p { margin: 10px 0; }
+.bc-head { position: relative; aspect-ratio: 3 / 1; margin: -4px -4px 4px; border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, #0000 45%, #020a12e6), var(--bh) center / cover; display: flex; align-items: flex-end; justify-content: space-between; padding: 10px 12px; }
+.bc-head h2 { margin: 0; font-size: 20px; text-shadow: 0 2px 8px #000; } .bc-head small { color: #bae6fd; }
+.bc-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px; border-radius: 10px; background: #071a2b; border: 1px solid #16324c; }
+.bc-row img { width: 72px; height: 56px; object-fit: contain; flex: none; } .bc-row b { display: block; } .bc-row small { color: #9cc4dd; }
+.bc-props { display: flex; gap: 8px; justify-content: space-between; margin: 10px 0; } .bc-props img { width: 31%; aspect-ratio: 1; object-fit: contain; }
+
+/* Squadron abilities in battle (Art Batch 24): eight frames side by side, stepped on the battle clock */
+.bt-subfx { position: absolute; transform: translate(-50%, -50%); background: no-repeat 0 0 / 800% 100%; pointer-events: none; z-index: 6; mix-blend-mode: screen; }
+.dd-ab { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: #a5d8f3 !important; line-height: 1.3; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+.dd-ab span { white-space: normal; }
+.dd-ab img { width: 22px; height: 22px; flex: none; } .dd-ab b { color: #e0f2fe; }
+/* Fleet cosmetics in the Skins shop (Art Batch 24) */
+.shop-h { margin: 16px 2px 2px; font: 700 14px var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: #e0f2fe; }
+.lk-card .sc-art { width: 88%; height: 70%; object-fit: contain; }
+.lk-card .sc-art.lk-trail { width: 100%; height: 50%; object-fit: cover; object-position: 0 50%; }
+/* Fleet wakes on the Trench Map: an eight-frame strip behind your own submarines */
+.sea-sub.trail .sub-wake { width: 120%; height: 62%; top: 22%; right: 70%; border-radius: 0; opacity: .95; background: var(--trail) 0 50% / 800% 100% no-repeat; transform-origin: 100% 50%; animation: trailRun .9s steps(8, jump-none) infinite; }
+.sea-sub.trail.left .sub-wake { right: auto; left: 70%; transform: scaleX(-1); }
+@keyframes trailRun { from { background-position-x: 0% } to { background-position-x: 100% } }
+@media (prefers-reduced-motion: reduce) { .sea-sub.trail .sub-wake { animation: none } }
+/* Decorations round your Home Dome */
+.sea-deco { position: absolute; transform: translate(-50%, -88%); pointer-events: none; z-index: 1; filter: drop-shadow(0 10px 6px #0008); }
+.seamap.strategic .sea-deco { display: none; }
+/* Painted halls behind the Drydock and Naval Academy headers (Art Batch 24 interiors) */
+.painted-head { min-height: 78px; border-radius: 12px; margin-bottom: 6px; background: linear-gradient(90deg, #030d18f5 0%, #030d18c0 52%, #030d1833 100%), var(--ph) 70% 60% / cover no-repeat; }
+.painted-head h2 { text-shadow: 0 2px 6px #000; }

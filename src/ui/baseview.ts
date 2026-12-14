@@ -23,6 +23,7 @@ import type { UiState } from './types';
 import { bubblesFor } from './loopsui';
 import { prereqLine } from './getres';
 import * as Pg from '../core/powergrid';
+import { ROLE_INFO, housing, injuredTotal, population, type CrewRole } from '../core/crewstate';
 
 /** Buildings that open their own screen from the building sheet. */
 const BUILDING_SCREEN: Partial<Record<string, { act: string; v: string; label: string }>> = {
@@ -174,6 +175,36 @@ function stations(s: GameState, b: BuildingId, lv: number): string {
   }
   return out.length ? `<div class="sta-grid">${out.join('')}</div>` : '';
 }
+/**
+ * Painted rooms (Art Batch 24): the building's own hall, with the crew who work there standing on its floor plates.
+ * `spots` are the plates' centres, in percent of the painting. Buildings without a room keep the Dome's hall.
+ */
+const INTERIOR: Partial<Record<string, { art: string; spots: [number, number][] }>> = {
+  magmacore: { art: 'magmacore', spots: [[26, 67], [68, 73], [37, 86], [84, 62]] },
+  archive: { art: 'academy', spots: [[32, 84], [74, 80], [31, 53], [76, 56]] },
+  sickbay: { art: 'sickbay', spots: [[30, 65], [49, 82], [50, 54], [76, 61]] },
+  dome: { art: 'sickbay', spots: [[30, 65], [49, 82], [50, 54], [76, 61]] },
+  barracks: { art: 'drydock', spots: [[22, 69], [44, 76], [64, 64], [80, 63]] },
+  messhall: { art: 'messhall', spots: [[41, 81], [85, 84], [50, 55], [34, 47]] },
+  quarters: { art: 'quarters', spots: [[32, 82], [71, 75], [32, 61], [66, 62]] },
+};
+/** Who works in each room (the crew role whose building it is). */
+const ROOM_ROLE: Partial<Record<string, CrewRole>> = { magmacore: 'engineer', archive: 'scientist', sickbay: 'medic', barracks: 'subcrew', quarters: 'worker', messhall: 'worker', dome: 'medic' };
+const ROLE_GLYPH: Record<CrewRole, string> = { engineer: '⚙', scientist: '⚗', diver: '⚓', medic: '✚', guard: '⛨', subcrew: '⎈', worker: '◆' };
+/** Crew tokens on the floor plates: one per crew member at work, up to the plates in the room, the rest as a count. */
+function interiorCrew(s: GameState, b: string, spots: [number, number][]): string {
+  const c = s.crew, role = ROOM_ROLE[b];
+  if (!c || !role) return '';
+  const n = b === 'quarters' || b === 'messhall' ? population(c) : c.roles[role] ?? 0;
+  const hurt = b === 'sickbay' || b === 'dome' ? injuredTotal(c) : 0;
+  const shown = Math.min(spots.length, n + hurt);
+  const tok = (i: number) => {
+    const [x, y] = spots[i], sick = i >= n;
+    return `<i class="int-crew${sick ? ' hurt' : ''}" style="left:${x}%;top:${y}%">${sick ? '✚' : ROLE_GLYPH[role]}</i>`;
+  };
+  const label = b === 'quarters' ? `${n}/${housing(s)} housed` : b === 'messhall' ? `${n} fed` : `${n} ${n === 1 ? ROLE_INFO[role].name : ROLE_INFO[role].plural}${hurt ? ` · ${hurt} injured` : ''}`;
+  return `${Array.from({ length: shown }, (_, i) => tok(i)).join('')}<span class="int-count">${esc(label)}</span>`;
+}
 /** The interior: the building large over its hall, and big-number station cards with one or two words each. */
 function interiorView(s: GameState, b: string, lv: number, scr: { act: string; v: string; label: string } | undefined): string {
   const d = BUILDINGS[b as keyof typeof BUILDINGS], rooms = ROOMS[b] ?? ['Main Hall', 'Store', 'Deck'];
@@ -186,7 +217,11 @@ function interiorView(s: GameState, b: string, lv: number, scr: { act: string; v
   if (cap) cards.push(`<div class="st-card" title="${cap.label}"><i>${ICO.capacity}</i><b>${fmtCompact(cap.v)}</b><small>${rooms[1]}</small></div>`);
   if (d.heatPerLevel) cards.push(`<div class="st-card"><i>${ICO.heat}</i><b>+${d.heatPerLevel * lv}</b><small>Heat</small></div>`);
   if (scr && lv) cards.push(`<button class="st-card go" data-act="${scr.act}" data-v="${scr.v}"><i>${ICO.open}</i><b>${esc(scr.label.replace(/^\S+\s(?=[A-Z])/, ''))}</b><small>${rooms[2]}</small></button>`);
-  return `<div class="int-view" style="--int:url('${sprite('dome_interior.jpg')}')">${art ? `<img class="int-art" src="${art}" alt="" draggable="false">` : ''}<span class="int-name">${esc(d.short)}</span></div>
+  const room = INTERIOR[b];
+  const view = room
+    ? `<div class="int-view room" style="--int:url('${sprite(`interiors/${room.art}.webp`)}')">${interiorCrew(s, b, room.spots)}<span class="int-name">${esc(d.short)}</span></div>`
+    : `<div class="int-view" style="--int:url('${sprite('dome_interior.jpg')}')">${art ? `<img class="int-art" src="${art}" alt="" draggable="false">` : ''}<span class="int-name">${esc(d.short)}</span></div>`;
+  return `${view}
     <div class="st-grid">${cards.join('')}</div>
     <div class="up-acts"><button class="btn big ghost" data-act="interior"><b>BACK</b><small>Upgrade</small></button></div>`;
 }
