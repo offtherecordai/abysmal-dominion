@@ -7,6 +7,7 @@ import { newGame } from '../src/core/state';
 import { deadZoneSvg, seaMapHtml } from '../src/ui/seamap';
 
 /** Every terrain image in public/terrain, by file name. */
+import { BIOMES } from '../src/core/biomes';
 const files = new Set(Object.keys(import.meta.glob('../public/terrain/*.webp')).map((p) => p.split('/').pop()));
 
 describe('Trench Map terrain', () => {
@@ -21,7 +22,8 @@ describe('Trench Map terrain', () => {
   it('ships every tile and quarter', () => {
     for (let j = 0; j < TERRAIN.count; j++) for (let i = 0; i < TERRAIN.count; i++) expect(files.has(`t${i}_${j}.webp`), `t${i}_${j}`).toBe(true);
     for (let j = 0; j < TERRAIN.loCount; j++) for (let i = 0; i < TERRAIN.loCount; i++) expect(files.has(`lo${i}_${j}.webp`), `lo${i}_${j}`).toBe(true);
-    expect(files.size).toBe(TERRAIN.count ** 2 + TERRAIN.loCount ** 2 + 5); // the cells, the quarters, the rim and the four seabed floors (whole, core, mid, shelf)
+    expect(files.size).toBe(TERRAIN.count ** 2 + TERRAIN.loCount ** 2 + 5 + BIOMES.length); // the cells, the quarters, the rim, the four seabed floors (whole, core, mid, shelf) and one floor per biome
+    for (const b of BIOMES) expect(files.has(`biome_${b.id}.webp`), b.id).toBe(true);
   });
 
   it('the map is 600 x 600 now; the old tile set still covers the original 300 x 300 core, anchored in world units', () => {
