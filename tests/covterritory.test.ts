@@ -134,3 +134,23 @@ describe('Contested beacons between real Covenants', () => {
     expect(sharedTerritory(nk, cg).reserves.orichalcum).toBe(500);
   });
 });
+
+describe('Leadership permissions', () => {
+  it('the Warlord lets plain members drop pins; the server and the member\'s app both honour it', async () => {
+    const { handlePactOrder } = await import('../server/src/social');
+    const { nk, now, gid } = setup();
+    handleLoad(ctxFor(A), nk, now); handleLoad(ctxFor(B), nk, now);
+    const pin = JSON.stringify({ cmds: [{ t: 'pindrop', a: ['target', 100, 100, 'here'] }] });
+    expect(handleAct(ctxFor(B), nk, pin, now).results?.[0].ok).toBe(false);
+    expect(handlePactOrder(ctxFor(B), nk, JSON.stringify({ op: 'perm', perm: 'pins', tier: 1 }), now, logger).result.ok).toBe(false); // not the Warlord
+    expect(handlePactOrder(ctxFor(A), nk, JSON.stringify({ op: 'perm', perm: 'pins', tier: 1 }), now, logger).result.ok).toBe(false); // tier 2 is the lowest
+    // Members start at tier 1, so the Warlord promotes B to tier 2 and opens pins to tier 2.
+    expect(handlePactOrder(ctxFor(A), nk, JSON.stringify({ op: 'tier', member: B, tier: 2 }), now, logger).result.ok).toBe(true);
+    expect(handlePactOrder(ctxFor(A), nk, JSON.stringify({ op: 'perm', perm: 'pins', tier: 2 }), now, logger).result.ok).toBe(true);
+    handleLoad(ctxFor(B), nk, now);
+    expect(handleAct(ctxFor(B), nk, pin, now).results?.[0].ok).toBe(true);
+    expect(sharedTerritory(nk, gid).pins.map((p) => p.label)).toEqual(['here']);
+    // Building stays with officers.
+    expect(handleAct(ctxFor(B), nk, JSON.stringify({ cmds: [{ t: 'tbuild', a: ['bastion', 200, 200] }] }), now).results?.[0].ok).toBe(false);
+  });
+});

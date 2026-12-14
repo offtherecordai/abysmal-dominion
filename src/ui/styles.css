@@ -6687,3 +6687,7 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .pg-bar { height: 8px; margin-top: 6px; border-radius: 4px; background: #1e293b; overflow: hidden; } .pg-bar i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #facc15); }
 .pg-routes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; } .pg-routes button { padding: 6px 8px; border-radius: 10px; border: 1px solid #1f4d74; background: #071f36; color: #e2e8f0; text-align: left; }
 .pg-routes button.on { border-color: #facc15; background: #2a2205; } .pg-routes b { display: block; font-size: 12px; } .pg-routes small { margin: 0; font-size: 10px; color: #94a3b8; }
+/* Covenant permissions */
+.cw-perms { display: grid; gap: 8px; } .cw-perm b { display: block; font-size: 12px; margin-bottom: 4px; }
+.cw-pseg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .cw-pseg button { padding: 6px 4px; border-radius: 8px; border: 1px solid #1f4d74; background: #071f36; color: #cbd5e1; font-size: 10px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-pseg button.on { border-color: #facc15; background: #2a2205; color: #fde68a; }

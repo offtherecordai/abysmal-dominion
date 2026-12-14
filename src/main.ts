@@ -2334,6 +2334,7 @@ async function handleClick(ev: MouseEvent) {
     case 'covremove': if (confirm('Remove this member from the Covenant?')) { await charterOp('remove', { member: v }, ['covremove', v], 'Member removed'); ui.covMember = null; } break;
     case 'covflag': await charterOp('flag', { flag: Number(v) }, ['covflag', Number(v)], 'Flag raised'); break;
     case 'covpick': if (confirm(`Unlock ${O.FLAG_BY_ID[Number(v)]?.name ?? 'this flag'} for good with your prestige pick?`)) await charterOp('pick', { flag: Number(v) }, ['covpick', Number(v)], 'Prestige flag unlocked'); break;
+    case 'covperm': { const tier = Number(el.dataset.p); await charterOp('perm', { perm: v, tier }, ['covperm', v, tier], 'Permission updated'); break; }
     case 'covlock': { const on = (el as HTMLInputElement).checked; await charterOp('lock', { lock: v, on }, ['covlock', v, on], on ? 'Locked' : 'Unlocked'); break; }
     case 'covtitles': { const d = charterDraft(); await charterOp('titles', { titles: d.titles }, ['covtitles', d.titles], 'Tier titles saved'); ui.covDraft = null; break; }
     case 'covnotice': { const t = charterDraft().notice ?? charterOf(state, ui)?.order.notice?.text ?? ''; await charterOp('notice', { text: t }, ['covnotice', t], t.trim() ? 'Announcement pinned' : 'Announcement taken down'); ui.covDraft = null; break; }

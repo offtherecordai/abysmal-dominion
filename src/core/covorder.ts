@@ -86,8 +86,28 @@ export interface CovOrder {
   team: Partial<Record<TeamKey, number>>;
   /** The Warlord's pinned announcement, shown at the top of the Covenant screen (empty when none). */
   notice?: { text: string; at: number };
+  /** Who may do what: the lowest tier allowed for each leadership action (officers, tier 4, when absent). */
+  perms?: Partial<Record<PermId, TierLevel>>;
   /** Server mode: Accords with other real Covenants, by tag (Neutral when absent). */
   accords?: Record<string, 'allied' | 'truce' | 'hostile'>;
+}
+export type PermId = 'build' | 'pins' | 'hunt' | 'repair' | 'hadal';
+export const PERMS: { id: PermId; name: string }[] = [
+  { id: 'build', name: 'Raise and dismantle territory structures' }, { id: 'pins', name: 'Drop and clear Tactical Pins' },
+  { id: 'hunt', name: 'Call an Abyssal Hunt at the Lure' }, { id: 'repair', name: 'Repair burned Sonar Pylons' }, { id: 'hadal', name: 'Register for the Hadal War' },
+];
+export const PERM_DEFAULT: TierLevel = 4;
+/** The lowest tier allowed to take a leadership action. */
+export const permTier = (o: CovOrder | null | undefined, id: PermId): TierLevel => o?.perms?.[id] ?? PERM_DEFAULT;
+/** The Warlord sets the lowest tier for an action (2 to 5; 5 = the Warlord alone). */
+export function setPerm(o: CovOrder, id: unknown, tier: unknown): Res {
+  if (!PERMS.some((p) => p.id === id)) return no('Unknown permission');
+  const t = Number(tier);
+  if (![2, 3, 4, 5].includes(t)) return no('Pick a tier from 2 to 5');
+  const p = { ...(o.perms ?? {}) };
+  if (t === PERM_DEFAULT) delete p[id as PermId]; else p[id as PermId] = t as TierLevel;
+  if (Object.keys(p).length) o.perms = p; else delete o.perms;
+  return OK;
 }
 export const newOrder = (): CovOrder => ({ titles: DEFAULT_TITLES.map((t) => [t[0], t[1]] as [string, string]), locks: {}, tiers: {}, badges: {}, flag: 1, prestige: [], picks: 0, wins: [], team: {} });
 
@@ -106,6 +126,7 @@ export function normalizeOrder(raw: unknown): CovOrder {
   for (const k of ['gifts', 'surge', 'rallies', 'honor', 'directive'] as TeamKey[]) { const n = Number(r.team?.[k]); if (n > 0 && Number.isFinite(n)) o.team[k] = Math.floor(n); }
   o.flag = typeof r.flag === 'number' && flagUnlocked({ ...o, flag: 1 }, r.flag) ? r.flag : 1;
   if (r.accords && typeof r.accords === 'object') { const a: Record<string, 'allied' | 'truce' | 'hostile'> = {}; for (const [k, v] of Object.entries(r.accords).slice(0, 60)) if (/^[A-Za-z0-9]{1,5}$/.test(k) && (v === 'allied' || v === 'truce' || v === 'hostile')) a[k] = v; if (Object.keys(a).length) o.accords = a; }
+  if (r.perms && typeof r.perms === 'object') { const p: Partial<Record<PermId, TierLevel>> = {}; for (const x of PERMS) { const v = Number((r.perms as Record<string, unknown>)[x.id]); if ([2, 3, 5].includes(v)) p[x.id] = v as TierLevel; } if (Object.keys(p).length) o.perms = p; }
   if (r.notice && typeof r.notice.text === 'string' && r.notice.text.trim()) { const t = cleanChat(r.notice.text.slice(0, NOTICE_MAX)); if (t) o.notice = { text: t, at: Number(r.notice.at) || 0 }; }
   return o;
 }

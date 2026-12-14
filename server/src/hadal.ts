@@ -17,7 +17,7 @@ import { applyGrants } from '../../src/core/grants';
 import { log } from '../../src/core/state';
 import { GameError, boardName, loadState, transact } from './game';
 import { LIVE, groupOf, notifyCovenant } from './live';
-import { tierNow } from './covterritory';
+import { mayDo, orderNow, tierNow } from './covterritory';
 
 const COLLECTION = 'hadalwar', SYSTEM_USER = '00000000-0000-0000-0000-000000000000', TICK_RATE = 2;
 const PERMISSION = 7;
@@ -50,7 +50,7 @@ export function handleHadalStatus(ctx: nkruntime.Context, nk: nkruntime.Nakama, 
   if (!g) return { inCovenant: false, officer: false, queued: false, queuedAt: 0, waiting: 0, match: null, history: [] };
   const { rec } = readRec(nk, g), { q } = readQueue(nk), t = now();
   const live = q.list.filter((x) => t - x.at < HADAL.queueMs), mine = live.find((x) => x.g === g);
-  return { inCovenant: true, officer: tierNow(nk, me, g) >= 4, queued: !!mine, queuedAt: mine?.at ?? 0, waiting: live.filter((x) => x.g !== g).length,
+  return { inCovenant: true, officer: mayDo(orderNow(nk, g), tierNow(nk, me, g), 'hadal'), queued: !!mine, queuedAt: mine?.at ?? 0, waiting: live.filter((x) => x.g !== g).length,
     match: atWar(rec) ? { id: rec.matchId!, side: rec.side!, opp: rec.opp!, startedAt: rec.startedAt } : null, history: rec.history.slice(0, 10) };
 }
 
@@ -59,7 +59,7 @@ export function handleHadalQueue(ctx: nkruntime.Context, nk: nkruntime.Nakama, p
   const me = requireUser(ctx), g = groupOf(nk, me);
   const req = parse<{ cancel?: unknown }>(payload);
   if (!g) return { result: { ok: false, reason: 'Join a Covenant first' } };
-  if (tierNow(nk, me, g) < 4) return { result: { ok: false, reason: 'Only officers and the Warlord can register for the Hadal War' } };
+  if (!mayDo(orderNow(nk, g), tierNow(nk, me, g), 'hadal')) return { result: { ok: false, reason: 'Your rank cannot register the Covenant for the Hadal War (the Warlord sets who can)' } };
   if (atWar(readRec(nk, g).rec)) return { result: { ok: false, reason: 'Your Covenant is already at war' } };
   for (let attempt = 0; attempt < 4; attempt++) {
     const t = now(), { q, version } = readQueue(nk);

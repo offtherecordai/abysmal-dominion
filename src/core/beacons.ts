@@ -12,7 +12,7 @@ import { STRUCTURE_RADIUS, PYLON_OVERLAP } from '../data/territory';
 import { TROOP_CLASSES, type Squad } from '../data/troops';
 import { armyPower } from './combat';
 import { checkFleet, fleetPower, takeFleet, type ActionResult } from './actions';
-import { inTerritory, isOfficer, officersOnly, terr } from './accord';
+import { canDo, inTerritory, permDenied, terr } from './accord';
 import { addWounded, marchTravel } from './economy';
 import { hash01, nodePos, tilePos, toCoord } from './mapgeo';
 import { DAY, HOUR, log, uid, type GameState, type March } from './state';
@@ -119,7 +119,7 @@ export function tickBeaconRaids(s: GameState) {
 export function repairPylon(s: GameState, id: string): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(officersOnly(s));
+  if (!canDo(s, 'repair')) return fail(permDenied(s, 'repair'));
   if (!ownBurning(s, id)) return fail('That Pylon is not burning');
   if (t.reserves.orichalcum < REPAIR_ALLOY) return fail(`The Covenant Reserves need ${REPAIR_ALLOY.toLocaleString('en-US')} Abyssal Alloy`);
   t.reserves.orichalcum -= REPAIR_ALLOY;

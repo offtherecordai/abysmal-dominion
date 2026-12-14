@@ -10,6 +10,7 @@ import { toCoord, tilePos } from './mapgeo';
 import type { GameState } from './state';
 import type { TerrStructure, TerritoryState } from './fresh';
 import { homeTile } from './world';
+import { permTier, type PermId } from './covorder';
 
 /** Your Covenant's territory, or null outside a Covenant (or before the next tick has set it up). Offline play only. */
 /** Whose territory this save follows: a server Covenant (`pact:<group id>`) or the offline Covenant. */
@@ -35,6 +36,9 @@ export function covTier(s: GameState): TierLevel | null {
 }
 export const covTitle = (s: GameState) => { const t = covTier(s); return t ? titleOf(s.covenant.order, t) : ''; };
 export const isOfficer = (s: GameState) => (covTier(s) ?? 0) >= OFFICER_TIER;
+/** May this commander take a leadership action? The Warlord chooses the lowest tier for each (officers by default). */
+export const canDo = (s: GameState, id: PermId) => (covTier(s) ?? 0) >= permTier(s.pact?.id ? s.covOrder : s.covenant?.order, id);
+export const permDenied = (s: GameState, id: PermId) => { const t = permTier(s.pact?.id ? s.covOrder : s.covenant?.order, id); return t === OFFICER_TIER ? officersOnly(s) : t >= 5 ? `Only the ${titleOf(s.covenant?.order, WARLORD)} can do that` : `Only tier ${t} and up can do that (set by the Warlord)`; };
 export const officersOnly = (s: GameState) => `Only the ${titleOf(s.covenant?.order, OFFICER_TIER, true)} and the ${titleOf(s.covenant?.order, WARLORD)} can do that`;
 
 // ---------------- Accords ----------------

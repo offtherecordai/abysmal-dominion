@@ -163,9 +163,9 @@ export function structureCard(s: GameState, key: string, ui: ComposerUi): string
   if (key.startsWith('rb:')) return rivalBeaconCard(s, key, ui);
   const st = t.structures.find((x) => `ts:${x.id}` === key);
   if (!st) return '<div class="card"><p class="meta">That structure is gone.</p></div>';
-  const officer = Ac.isOfficer(s);
+  const officer = Ac.canDo(s, 'build'), fixer = Ac.canDo(s, 'repair');
   const pylons = t.structures.filter((x) => x.kind === 'pylon').length;
-  const burnt = Bc.ownBurning(s, st.id) ? `<div class="rb-row"><b>🔥 Burning</b><span class="grow meta">A Hostile Covenant raided it: out of the perimeter for <b data-until="${t.scorched![st.id]}">${fmtTime((t.scorched![st.id] - s.now) / 1000)}</b></span>${officer ? `<button class="btn sm glow" data-act="trepair" data-v="${esc(st.id)}" ${t.reserves.orichalcum >= Bc.REPAIR_ALLOY ? '' : 'disabled'}>REPAIR · ${num(Bc.REPAIR_ALLOY)} Alloy</button>` : ''}</div>` : '';
+  const burnt = Bc.ownBurning(s, st.id) ? `<div class="rb-row"><b>🔥 Burning</b><span class="grow meta">A Hostile Covenant raided it: out of the perimeter for <b data-until="${t.scorched![st.id]}">${fmtTime((t.scorched![st.id] - s.now) / 1000)}</b></span>${fixer ? `<button class="btn sm glow" data-act="trepair" data-v="${esc(st.id)}" ${t.reserves.orichalcum >= Bc.REPAIR_ALLOY ? '' : 'disabled'}>REPAIR · ${num(Bc.REPAIR_ALLOY)} Alloy</button>` : ''}</div>` : '';
   const extra = burnt + (st.kind === 'lure' ? lurePanel(s, ui) : st.kind === 'bastion' ? `<p class="meta">${pylons}/${PYLON_MAX} Sonar Pylons chained to it.</p>` : '');
   return `<div class="card ts-card k-${st.kind}"><div class="ts-head"><span class="ts-thumb">${STRUCTURE_SVG[st.kind]}</span><span class="grow"><h3>${STRUCTURE_NAME[st.kind]}</h3><small>[${esc(Ac.ownTag(s))}] · ${coord(st.X, st.Y)} · raised by ${esc(st.by)}</small></span></div>
     <p class="meta">${STRUCTURE_BLURB[st.kind]}</p>${extra}
@@ -176,13 +176,13 @@ export function pinCard(s: GameState, key: string): string {
   if (!pn) return '<div class="card"><p class="meta">That pin was cleared.</p></div>';
   return `<div class="card tp-card2 k-${pn.kind}" style="--pc:${PIN_COLOR[pn.kind]}"><div class="ts-head"><span class="tp-big">${pinGlyph(pn.kind)}</span><span class="grow"><h3>${PIN_NAME[pn.kind]}</h3><small>${pn.label ? `${esc(pn.label)} · ` : ''}${coord(pn.X, pn.Y)} · pinned by ${esc(pn.by)}</small></span></div>
     <p class="meta">${PIN_BLURB[pn.kind]}</p>
-    <div class="row-flex mt">${pn.kind === 'anchor' ? `<button class="btn sm" data-act="seltile" data-v="spot:${pn.X},${pn.Y}">Relocate Home Dome here</button>` : ''}${Ac.isOfficer(s) ? `<button class="btn sm ghost" data-act="pinclear" data-v="${esc(pn.id)}">Remove pin</button>` : ''}</div></div>`;
+    <div class="row-flex mt">${pn.kind === 'anchor' ? `<button class="btn sm" data-act="seltile" data-v="spot:${pn.X},${pn.Y}">Relocate Home Dome here</button>` : ''}${Ac.canDo(s, 'pins') ? `<button class="btn sm ghost" data-act="pinclear" data-v="${esc(pn.id)}">Remove pin</button>` : ''}</div></div>`;
 }
 /** The Covenant part of a picked spot's card: grid status, and the officer's build and pin buttons. */
 export function spotTerritory(s: GameState, X: number, Y: number, place: TerrPlace | null, label = ''): string {
   const t = Ac.terr(s);
   if (!t) return '';
-  const inside = Ac.inTerritory(s, X, Y), officer = Ac.isOfficer(s);
+  const inside = Ac.inTerritory(s, X, Y), officer = Ac.canDo(s, 'build') || Ac.canDo(s, 'pins');
   const status = Ac.bastionOf(s)
     ? `<p class="tr-in ${inside ? 'on' : ''}">${inside ? `Inside your Sonar Pylon grid: a Home Dome here forms a <b>Dome Cluster</b> (+${CLUSTER.dredgePct}% dredging, +${CLUSTER.garrisonPct}% reinforcement speed, +${CLUSTER.defensePct}% dome defense).` : 'Outside your Covenant grid.'}</p>`
     : '<p class="meta">Your Covenant has no Abyssal Bastion yet.</p>';
@@ -216,7 +216,7 @@ function lurePanel(s: GameState, ui: ComposerUi): string {
   const last = h?.over ? `<p class="meta">Last Hunt: the ${BEHEMOTH_NAME} ${h.hp <= 0 ? 'was felled' : `escaped with ${Math.round((h.hp / h.maxHp) * 100)}% hull`}${h.strikes ? `; you struck it ${h.strikes}×` : ''}.</p>` : '';
   return `<div class="tr-lure"><div class="tr-meter"><span class="grow"><b>Lure charge</b><small>${matIcon(MATERIALS.bioCores.art)}${num(have)} Bio-Cores held · ${left}/${LURE.coresPerDay} feedable today${t.real ? ' · charged by members\' Bio-Cores' : ` · members add ${LURE.membersPerHour}%/h`}</small></span><b class="tr-pct">${Math.floor(t.lure.charge)}%</b></div>
     <div class="tr-bar lure"><i style="width:${Math.min(100, t.lure.charge)}%"></i></div>
-    <div class="row-flex">${feed(10)}${feed(50)}${Ac.isOfficer(s) ? `<button class="btn sm${full ? ' glow' : ''}" data-act="huntstart" ${full ? '' : 'disabled'}>Start Abyssal Hunt</button>` : `<span class="meta">${full ? 'Fully charged: leadership can call the Hunt.' : 'Charge it to 100% and leadership calls a 30-minute Hunt.'}</span>`}</div>${last}</div>`;
+    <div class="row-flex">${feed(10)}${feed(50)}${Ac.canDo(s, 'hunt') ? `<button class="btn sm${full ? ' glow' : ''}" data-act="huntstart" ${full ? '' : 'disabled'}>Start Abyssal Hunt</button>` : `<span class="meta">${full ? 'Fully charged: leadership can call the Hunt.' : 'Charge it to 100% and leadership calls a 30-minute Hunt.'}</span>`}</div>${last}</div>`;
 }
 /** Kraken Hunt milestones: the Covenant's (hull stripped) and yours (strikes), ticked when reached. */
 function huntMiles(h: { hp: number; maxHp: number; strikes: number; paid?: { cov: number; mine: number } }): string {
@@ -242,7 +242,7 @@ function huntPanel(s: GameState, ui: ComposerUi, onMap: boolean): string {
 export function territoryTab(s: GameState, ui: ComposerUi): string {
   const t = Ac.terr(s);
   if (!t) return '<p class="meta">Setting up the Covenant\'s territory…</p>';
-  const title = Ac.covTitle(s), tier = Ac.covTier(s) ?? 1, officer = Ac.isOfficer(s), cluster = Ac.inCluster(s), b = Ac.bastionOf(s);
+  const title = Ac.covTitle(s), tier = Ac.covTier(s) ?? 1, officer = Ac.canDo(s, 'build'), cluster = Ac.inCluster(s), b = Ac.bastionOf(s);
   const anchor = t.pins.find((p) => p.kind === 'anchor');
   const statusCard = `<div class="card tr-status${cluster ? ' on' : ''}"><div class="row"><span class="ch-title t${tier}">${esc(title)}</span><b class="grow">${cluster ? 'Dome Cluster active' : 'Not in a Dome Cluster'}</b>${officer ? '<span class="tag">Leadership</span>' : ''}</div>
     <p class="meta">${cluster ? `Your Home Dome stands inside the grid: <b>+${CLUSTER.dredgePct}% dredging speed</b>, <b>+${CLUSTER.garrisonPct}% reinforcement speed</b>, <b>+${CLUSTER.defensePct}% Home Dome defense</b>.`
@@ -271,7 +271,7 @@ export function territoryTab(s: GameState, ui: ComposerUi): string {
 }
 /** Tactical Pins and the comms feed: every pin as a dispatch, with its coordinates as a button that pans the map. */
 function pinsCard(s: GameState): string {
-  const t = Ac.terr(s)!, officer = Ac.isOfficer(s);
+  const t = Ac.terr(s)!, officer = Ac.canDo(s, 'pins');
   const list = [...t.pins].sort((a, b) => b.at - a.at);
   const msg = (p: TacticalPin) => `<div class="chat-msg tr-msg" style="--pc:${PIN_COLOR[p.kind]}"><div class="chat-head"><b>${esc(p.by)}</b><span class="meta">${p.at > s.now - 60_000 ? 'just now' : `${fmtTime((s.now - p.at) / 1000)} ago`}</span></div>
     <div class="tr-mline">${pinGlyph(p.kind)}<span class="grow"><b>${PIN_NAME[p.kind]}</b>${p.label ? ` · ${esc(p.label)}` : ''}</span><button class="btn sm" data-act="gocoord" data-v="${p.X},${p.Y}">${p.X}, ${p.Y}</button>${officer ? `<button class="btn sm ghost" data-act="pinclear" data-v="${esc(p.id)}" aria-label="Remove pin">✕</button>` : ''}</div></div>`;

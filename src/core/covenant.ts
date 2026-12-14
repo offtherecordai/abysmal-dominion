@@ -102,6 +102,8 @@ function warlordOnly(s: GameState): ActionResult | null { if (!s.covenant?.id) r
 const memberIds = (s: GameState) => new Set(['you', ...covMembers(s, 1000).map((m) => m.id)]);
 export function covSetTitles(s: GameState, titles: [string, string][]): ActionResult { return warlordOnly(s) ?? wrap(O.setTitles(orderOf(s), titles)); }
 export function covSetNotice(s: GameState, text: string): ActionResult { return warlordOnly(s) ?? wrap(O.setNotice(orderOf(s), text, s.now)); }
+/** The Warlord sets who may take a leadership action (offline Covenant). */
+export function covSetPerm(s: GameState, id: string, tier: number): ActionResult { return warlordOnly(s) ?? wrap(O.setPerm(orderOf(s), id, tier)); }
 export function covSetLock(s: GameState, id: LockId, on: boolean): ActionResult { return warlordOnly(s) ?? wrap(O.setLock(orderOf(s), id, on)); }
 export function covSetTier(s: GameState, member: string, tier: number): ActionResult {
   const no = warlordOnly(s); if (no) return no;

@@ -235,7 +235,7 @@ export function handlePacts(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: (
 /** The Warlord's controls. Every op is re-checked here: only the Covenant's leader (Nakama superadmin) may run them. */
 export function handlePactOrder(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): PactsResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
-  const req = parse<{ op?: unknown; text?: unknown; accord?: unknown; member?: unknown; tier?: unknown; badge?: unknown; on?: unknown; lock?: unknown; flag?: unknown; titles?: unknown; name?: unknown; tag?: unknown }>(payload);
+  const req = parse<{ op?: unknown; text?: unknown; accord?: unknown; member?: unknown; tier?: unknown; badge?: unknown; on?: unknown; lock?: unknown; flag?: unknown; titles?: unknown; name?: unknown; tag?: unknown; perm?: unknown }>(payload);
   const done = (reason: string | null) => ({ ...handlePacts(ctx, nk, now, logger), result: reason ? { ok: false, reason } : { ok: true } });
   const g = myGroup(nk, me);
   if (!g) return done('Join a Covenant first');
@@ -258,6 +258,15 @@ export function handlePactOrder(ctx: nkruntime.Context, nk: nkruntime.Nakama, pa
     case 'notice': {
       const out = editOrder(nk, gid, (o) => r2s(O.setNotice(o, typeof req.text === 'string' ? req.text.slice(0, 400) : '', now())));
       if (!out.reason && out.order.notice) notifyCovenant(nk, gid, me, LIVE.COV_EVENT, 'notice', { kind: 'notice', text: `📌 Warlord: ${out.order.notice.text}` }, { cat: 'events', title: 'Covenant announcement', body: out.order.notice.text }, logger);
+      return done(out.reason);
+    }
+    case 'perm': {
+      const out = editOrder(nk, gid, (o) => r2s(O.setPerm(o, req.perm, req.tier)));
+      // Members' mirrored charters carry the permissions at once, so the server and their apps agree now.
+      if (!out.reason) for (const id of members) {
+        try { transact(nk, { ...ctx, userId: id, username: '' }, now, (s) => { if (s.covOrder) s.covOrder = { ...s.covOrder, perms: out.order.perms }; }, logger); }
+        catch (e) { logger?.warn('perm copy skipped user=%s: %s', id, String(e)); }
+      }
       return done(out.reason);
     }
     case 'lock': return done(editOrder(nk, gid, (o) => r2s(O.setLock(o, req.lock as O.LockId, req.on === true))).reason);

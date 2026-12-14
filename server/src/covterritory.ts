@@ -43,9 +43,14 @@ export const sharedTerritory = (nk: nkruntime.Nakama, groupId: string) => read(n
 export function tierNow(nk: nkruntime.Nakama, me: string, groupId: string): number {
   const mine = (nk.userGroupsList(me, 10).userGroups ?? []).find((g) => g.group.id === groupId);
   if (!mine) return 0;
-  const [o] = nk.storageRead([{ collection: 'covorder', key: groupId, userId: SYSTEM_USER }]);
-  return O.tierOfMember(O.normalizeOrder(o?.value), me, mine.state === 0);
+  return O.tierOfMember(orderNow(nk, groupId), me, mine.state === 0);
 }
+export function orderNow(nk: nkruntime.Nakama, groupId: string): O.CovOrder {
+  const [o] = nk.storageRead([{ collection: 'covorder', key: groupId, userId: SYSTEM_USER }]);
+  return O.normalizeOrder(o?.value);
+}
+/** May a member of this tier take this leadership action in this Covenant? (The Warlord sets the tiers.) */
+export const mayDo = (order: O.CovOrder, tier: number, id: O.PermId) => tier >= O.permTier(order, id);
 
 const dist = (a: { X: number; Y: number }, b: { X: number; Y: number }) => Math.hypot(a.X - b.X, a.Y - b.Y);
 /** Pylons that still chain back to the Bastion (the same rule as core/territory.ts). */
@@ -59,8 +64,8 @@ function chained(list: TerrStructure[]): TerrStructure[] {
 
 /** Apply one change to the board; returns what to refund to the member (resources), or null. */
 const huntLive = (b: Board, now: number) => { const h = b.lure.hunt; return h && !h.over && now < h.endAt ? h : null; };
-function apply(b: Board, op: TerrOp, tier: number, by: string, now: number, me = ''): { refund?: { res: 'orichalcum' | 'isotope'; amount: number }; cores?: number; text?: string } | null {
-  const officer = tier >= O.OFFICER_TIER;
+function apply(b: Board, op: TerrOp, tier: number, by: string, now: number, me = '', order: O.CovOrder = O.newOrder()): { refund?: { res: 'orichalcum' | 'isotope'; amount: number }; cores?: number; text?: string } | null {
+  const can = (id: O.PermId) => mayDo(order, tier, id);
   switch (op.op) {
     case 'feed': {
       const n = Math.floor(op.n);
@@ -71,7 +76,7 @@ function apply(b: Board, op: TerrOp, tier: number, by: string, now: number, me =
       return take < n ? { cores: n - take } : {};
     }
     case 'hunt': {
-      if (!officer || !b.structures.some((x) => x.kind === 'lure') || huntLive(b, now) || b.lure.charge < 100) return null;
+      if (!can('hunt') || !b.structures.some((x) => x.kind === 'lure') || huntLive(b, now) || b.lure.charge < 100) return null;
       b.lure.charge = 0;
       b.lure.hunt = { startAt: now, endAt: now + LURE.huntMs, maxHp: 1000, hp: 1000, over: false, auto: false, hits: {}, paid: [] };
       return { text: `${by} called an Abyssal Hunt: the Behemoth has surfaced at the Leviathan Lure. 30 minutes!` };
@@ -83,7 +88,7 @@ function apply(b: Board, op: TerrOp, tier: number, by: string, now: number, me =
       return {};
     }
     case 'build': {
-      if (!officer || (op.kind !== 'bastion' && op.kind !== 'pylon' && op.kind !== 'lure')) return null;
+      if (!can('build') || (op.kind !== 'bastion' && op.kind !== 'pylon' && op.kind !== 'lure')) return null;
       if (!boardCheck(b, op.kind, op.X, op.Y).ok) return null;
       const c = STRUCTURE_COST[op.kind];
       if (b.reserves.orichalcum < c.orichalcum || b.reserves.isotope < c.isotope) return null;
@@ -92,7 +97,7 @@ function apply(b: Board, op: TerrOp, tier: number, by: string, now: number, me =
       return { text: `${by} raised ${op.kind === 'bastion' ? 'the Abyssal Bastion' : op.kind === 'lure' ? 'the Leviathan Lure' : 'a Sonar Pylon'} at (${op.X}, ${op.Y}).` };
     }
     case 'dismantle': {
-      if (!officer) return null;
+      if (!can('build')) return null;
       const st = b.structures.find((x) => x.id === op.sid);
       if (!st || (st.kind === 'bastion' && b.structures.length > 1)) return null;
       b.structures = b.structures.filter((x) => x !== st);
@@ -110,17 +115,17 @@ function apply(b: Board, op: TerrOp, tier: number, by: string, now: number, me =
       return {};
     }
     case 'pin': {
-      if (!officer || !PIN_KINDS.includes(op.kind as PinKind) || b.pins.length >= PIN_MAX) return null;
+      if (!can('pins') || !PIN_KINDS.includes(op.kind as PinKind) || b.pins.length >= PIN_MAX) return null;
       b.pins.push({ id: `rp${b.serial++}`, kind: op.kind as PinKind, X: op.X | 0, Y: op.Y | 0, label: String(op.label ?? '').replace(/[<>]/g, '').slice(0, 24), by, at: now });
       return {};
     }
     case 'repair': {
-      if (!officer || !(b.scorched[op.sid] > now) || b.reserves.orichalcum < REPAIR_ALLOY) return null;
+      if (!can('repair') || !(b.scorched[op.sid] > now) || b.reserves.orichalcum < REPAIR_ALLOY) return null;
       b.reserves.orichalcum -= REPAIR_ALLOY; delete b.scorched[op.sid];
       return {};
     }
     case 'unpin': {
-      if (!officer) return null;
+      if (!can('pins')) return null;
       b.pins = b.pins.filter((p) => p.id !== op.pid);
       return {};
     }
@@ -151,7 +156,7 @@ export function syncTerritoryReal(nk: nkruntime.Nakama, ctx: nkruntime.Context, 
   const me = ctx.userId; if (!me) return state;
   const g = state.pact?.id ? groupOf(nk, me) : null;
   if (!g || !state.territory?.real || state.territory.covId !== `pact:${g}`) return state;
-  const tier = tierNow(nk, me, g), by = state.commander || 'A member';
+  const tier = tierNow(nk, me, g), order = orderNow(nk, g), by = state.commander || 'A member';
   const pending = state.territory.out ?? [];
   let board = read(nk, g).board;
   const refunds: { res: 'orichalcum' | 'isotope'; amount: number }[] = [], news: string[] = [];
@@ -167,7 +172,7 @@ export function syncTerritoryReal(nk: nkruntime.Nakama, ctx: nkruntime.Context, 
       for (const op of pending.slice(0, 40)) {
         if (b.applied.includes(op.id)) continue;
         if (op.op === 'burn') { const ok = burns.has(op.id) ? burns.get(op.id)! : burnRival(nk, g, op.target, t0, by, logger); burns.set(op.id, ok); if (ok) { b.reserves.orichalcum = Math.min(RESERVE_CAP.orichalcum, b.reserves.orichalcum + 600); b.reserves.isotope = Math.min(RESERVE_CAP.isotope, b.reserves.isotope + 150); } b.applied.push(op.id); continue; }
-        const r = apply(b, op, tier, by, t0, me);
+        const r = apply(b, op, tier, by, t0, me, order);
         if (r?.refund) refunds.push(r.refund);
         if (r?.cores) cores += r.cores;
         if (r?.text) news.push(r.text);

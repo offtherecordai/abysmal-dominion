@@ -25,7 +25,7 @@ import {
   type Accord, type PinKind, type StructureKind,
 } from '../data/territory';
 import { TROOP_CLASSES, emptySquad, squadSize, type Squad } from '../data/troops';
-import { ALLIED_BLOCK, terrKey, huntSite, officersOnly, bastionOf, homeCoord, isOfficer, knownCovenants, lureOf, ownerTag, standing, terr } from './accord';
+import { ALLIED_BLOCK, canDo, permDenied, terrKey, huntSite, officersOnly, bastionOf, homeCoord, isOfficer, knownCovenants, lureOf, ownerTag, standing, terr } from './accord';
 import { checkFleet, fleetPower, marchCapacity, takeFleet, type ActionResult } from './actions';
 import { landingCheck } from './citadel';
 import { canAttackTile, tileById, travelSeconds } from './world';
@@ -196,7 +196,7 @@ export function spotCheck(s: GameState, kind: StructureKind, X: number, Y: numbe
 export function buildStructure(s: GameState, kind: StructureKind, X: number, Y: number): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(officersOnly(s));
+  if (!canDo(s, 'build')) return fail(permDenied(s, 'build'));
   const chk = spotCheck(s, kind, X, Y, t);
   if (!chk.ok) return chk;
   const c = STRUCTURE_COST[kind];
@@ -211,7 +211,7 @@ export function buildStructure(s: GameState, kind: StructureKind, X: number, Y: 
 export function dismantle(s: GameState, id: string): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(officersOnly(s));
+  if (!canDo(s, 'build')) return fail(permDenied(s, 'build'));
   const st = t.structures.find((x) => x.id === id);
   if (!st) return fail('That structure is gone');
   if (st.kind === 'bastion' && t.structures.length > 1) return fail('Dismantle the Pylons and the Lure first');
@@ -277,7 +277,7 @@ export function setAccord(s: GameState, tag: string, accord: Accord): ActionResu
 export function dropPin(s: GameState, kind: PinKind, X: number, Y: number, label: string): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(officersOnly(s));
+  if (!canDo(s, 'pins')) return fail(permDenied(s, 'pins'));
   if (!PIN_KINDS.includes(kind)) return fail('Unknown pin');
   if (!Number.isInteger(X) || !Number.isInteger(Y) || X < 0 || Y < 0 || X >= GRID || Y >= GRID) return fail(`Coordinates run from 0 to ${GRID - 1}`);
   if (t.pins.length >= PIN_MAX) return fail(`At most ${PIN_MAX} Tactical Pins: remove one first`);
@@ -290,7 +290,7 @@ export function dropPin(s: GameState, kind: PinKind, X: number, Y: number, label
 export function clearPin(s: GameState, id: string): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(officersOnly(s));
+  if (!canDo(s, 'pins')) return fail(permDenied(s, 'pins'));
   if (!t.pins.some((p) => p.id === id)) return fail('That pin is gone');
   t.pins = t.pins.filter((p) => p.id !== id);
   queue(t, { id: uid('to'), op: 'unpin', pid: id });
@@ -321,7 +321,7 @@ export function feedLure(s: GameState, n: number): ActionResult {
 export function startHunt(s: GameState): ActionResult {
   const t = terr(s);
   if (!t) return fail('Join a Covenant first');
-  if (!isOfficer(s)) return fail(officersOnly(s));
+  if (!canDo(s, 'hunt')) return fail(permDenied(s, 'hunt'));
   if (!lureOf(s)) return fail('Your Covenant has no Leviathan Lure yet');
   if (t.lure.hunt && !t.lure.hunt.over) return fail('An Abyssal Hunt is already running');
   if (t.lure.charge < 100) return fail(`The Lure is at ${Math.floor(t.lure.charge)}%: it must be fully charged`);
