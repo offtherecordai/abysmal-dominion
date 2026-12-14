@@ -250,7 +250,7 @@ stages, construction/expansion animations, caustics pass.
 
 ## Known bugs / risks
 - Original repo is 1 commit behind 2.0 `main` (test-only commit `4556942`).
-- Simulated Covenant systems still run online for rallies / territory / wars / Citadel / Doctrines (Phase 1 backlog).
+- Online, Covenant help, rallies, Doctrines, Showdown, Accords, territory (structures, reserves, pins, Lure, Hunts, beacons), Picket fleets, the Hadal War and the Citadel battle are real. Still simulated online: one-tap rallies on Hostile outposts (NPC territory) and Trench-vs-Trench totals.
 - No per-user server rate limiting.
 
 ## Required artwork (briefs to hand to the art team)
