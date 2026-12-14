@@ -169,7 +169,7 @@ seed, `<game>run` replays the inputs on the server and awards the result; scores
 |---|---|---|
 | Clear explanations of victories and defeats | ✅ | `core/debrief.ts`: every battle report now opens with a debrief (verdict, reasons from power / heroes / faction set / skills / how losses fell, up to three tips, summary stats). Tests `tests/debrief.test.ts` |
 | Weak points, boss attack warnings, directional attacks, environmental hazards | ✅ (in the skill games) | Leviathan Assault and Wrath of the Kraken: weak points, telegraphed slams/volleys/sweeps, phases; Navigator: hazards |
-| Formation choices / defensive formations | 🟡 | saved fleet formations (Phase 13), faction sets and counters (Phase 6); positional formations in the auto-battle not yet |
+| Formation choices / defensive formations | ✅ | **Battle stances** (`core/stance.ts`): an attack stance for every fleet sent (Assault +8% attack / −6% defence, Shield Wall +10% defence / −6% attack, Balanced) and a separate Home Dome defence stance used when a real raid lands; Balanced is the default so no fight changes unasked. Switch in the fleet composer and on the Commander's Fleet tab. Plus saved formations F1–F3 and faction sets/counters. Test in `factions.test.ts` |
 | Detailed damage statistics, replays, Kill Cam | 🟢 | existing Kill Cam, timeline, Fleet Ledger + new debrief stats |
 | Submarine-specific abilities, destructible obstacles, combat modifiers | ❌ | design next; needs submarine VFX art for presentation |
 | Animation / VFX polish | 🟡 | existing battle overhaul; further polish needs VFX art |
@@ -281,7 +281,7 @@ stages, construction/expansion animations, caustics pass.
 Battle debrief on every report (Phase 7) · favourite heroes + whole-kit gear swap (13) · submarine engine launch cue +
 per-building voices (14) · Depths early-difficulty audit + guard-stage squad hint (11) · prerequisite jumps + Get
 resources sheet (13) · themed weekly rotation for the skill games (5) · **Picket fleets**, real Covenant dome
-reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4) · real Lure, Hunts and contested beacons (1) · Sparring Deck (6) · **synchronized Citadel battle** (1) · power grid (2) · leadership permissions (1) · per-event reminders (13) · beta interface translation de/es/pt (13). Commits f5ddb8c … caaa281 on `dev/master-directive`.
+reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4) · real Lure, Hunts and contested beacons (1) · Sparring Deck (6) · **synchronized Citadel battle** (1) · power grid (2) · leadership permissions (1) · per-event reminders (13) · beta interface translation de/es/pt (13) · battle stances (7). Commits f5ddb8c … caaa281 on `dev/master-directive`.
 
 ## Next session
 Work on `dev/master-directive`; do not deploy until the user says "push it now". Before deploying, the user must

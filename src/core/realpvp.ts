@@ -32,6 +32,7 @@ export const REAL_RAIDS_PER_DAY = 6;
 import { ALLIED_BLOCK, standing } from './accord';
 import { defendingSquad, pickets, shareLosses } from './picket';
 import { injureCrew } from './crew';
+import { attackStance, defenseStance } from './stance';
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
 
 export interface RealTargetInfo {
@@ -59,7 +60,9 @@ export function realTargetInfo(me: GameState, meId: string, other: GameState, ot
 }
 
 const defenseMods = (def: GameState): ArmyModifiers => {
-  const mods = armyMods(def, bestHero(def));
+  // The Home Dome fights in its defence stance, not the stance its fleets sail in.
+  const mods = armyMods(def, bestHero(def)), a = attackStance(def), d = defenseStance(def);
+  mods.attackPct += d.attack - a.attack; mods.defensePct += d.defense - a.defense;
   return { ...mods, defensePct: mods.defensePct + level(def, 'dome') * 1.5 + clusterPct(def, 'defensePct') + outpostPct(def, 'defensePct') + garrisonPct(def), hpPct: mods.hpPct + level(def, 'dome'), fortified: true };
 };
 

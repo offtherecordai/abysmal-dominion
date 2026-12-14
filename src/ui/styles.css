@@ -6692,3 +6692,9 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .cw-pseg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .cw-pseg button { padding: 6px 4px; border-radius: 8px; border: 1px solid #1f4d74; background: #071f36; color: #cbd5e1; font-size: 10px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cw-pseg button.on { border-color: #facc15; background: #2a2205; color: #fde68a; }
 .cl-bell { min-width: 36px; min-height: 36px; border-radius: 10px; border: 1px solid #1f4d74; background: #071f36; font-size: 15px; margin-right: 4px; } .cl-bell.off { opacity: .6; }
+/* Battle stances */
+.st-row { margin: 6px 0; } .st-row > small { display: block; font-size: 10px; letter-spacing: .06em; color: #7fb6d9; margin-bottom: 4px; text-transform: uppercase; }
+.st-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .st-seg button { padding: 6px; border-radius: 10px; border: 1px solid #1f4d74; background: #071f36; color: #e2e8f0; text-align: left; }
+.st-seg button b { display: block; font-size: 12px; } .st-seg button small { display: block; font-size: 10px; color: #94a3b8; margin-top: 2px; } .st-seg button.on { border-color: #facc15; background: #2a2205; }
+.st-row.compact .st-seg button { text-align: center; padding: 5px 4px; } .st-card { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #051a2ecc; border: 1px solid #1f4d74; } .st-card h3 { margin: 0 0 4px; font-size: 13px; }
+.st-seg button small, .st-seg button b { text-transform: none; letter-spacing: 0; } .st-card h3 { text-align: left; }

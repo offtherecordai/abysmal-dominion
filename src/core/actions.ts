@@ -307,11 +307,11 @@ export const OVERDRIVE_PCT = 400;
 export const overdriveOn = (s: GameState) => !!s.isDeveloperOwner && !!s.enforcer?.overdrive;
 /** `rally`: the fleet fights in a Covenant rally, where the Abyssal Vanguard badge adds its damage. */
 export function armyMods(s: GameState, heroIds: HeroArg, o: { rally?: boolean } = {}): ArmyModifiers {
-  const od = overdriveOn(s) ? OVERDRIVE_PCT : 0, fst = factionStanding(s);
+  const od = overdriveOn(s) ? OVERDRIVE_PCT : 0, fst = factionStanding(s), st = attackStance(s);
   return {
     tier: troopTier(s).tier,
-    attackPct: researchBonus(s, 'troopAttack') + prestigePerks(s).troopAttackPct + covenantBonus(s, 'torpedo') + reignPct(s, 'attack') + od + badgePct(s, 'attack') + (o.rally ? badgePct(s, 'rally') : 0) + fst.attack,
-    defensePct: researchBonus(s, 'troopDefense') + od + badgePct(s, 'defense') + fst.defense,
+    attackPct: researchBonus(s, 'troopAttack') + prestigePerks(s).troopAttackPct + covenantBonus(s, 'torpedo') + reignPct(s, 'attack') + od + badgePct(s, 'attack') + (o.rally ? badgePct(s, 'rally') : 0) + fst.attack + st.attack,
+    defensePct: researchBonus(s, 'troopDefense') + od + badgePct(s, 'defense') + fst.defense + st.defense,
     hpPct: researchBonus(s, 'troopHp') + outpostPct(s, 'hpPct') + (s.skins.equipped === 'leviathan_bone' ? 2 : 0) + covenantBonus(s, 'hull') + reignPct(s, 'hp') + od + fst.hp,
     heroes: heroList(heroIds).map((id) => s.heroes[id]),
     classPct: classMods(s),
@@ -582,6 +582,7 @@ import { standing as factionStanding } from './factions';
 import { travelFactor as bcTravel } from './blackcurrent';
 import { nodePos as bcNodePos, tilePos as bcTilePos } from './mapgeo';
 import { homeTile as bcHomeTile } from './world';
+import { attackStance } from './stance';
 export const cardCollected = (s: GameState, t: 'basic' | 'elite') => s.monthlyCards[t].collected ?? (cardActive(s, t) ? CARD_UPFRONT[t] : 0);
 export function claimCard(s: GameState, t: 'basic' | 'elite'): ActionResult {
   if (!canClaimCard(s, t)) return fail('Nothing to claim');

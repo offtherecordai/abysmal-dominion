@@ -26,6 +26,7 @@ import { hangarHtml, kcFolded, killCamHtml, timelineHtml } from './killcam';
 import { setBonus } from '../core/factions';
 import { FACTION_BY_ID } from '../data/factions';
 import { debrief } from '../core/debrief';
+import { stanceRow } from './stance';
 
 export interface ComposerUi { march: Squad; marchHeroes: string[] }
 export interface ComposerOpts {
@@ -143,6 +144,7 @@ export function marchComposer(s: GameState, ui: ComposerUi, o: ComposerOpts): st
       ${o.node ? gather : `<span><small>Cargo</small><b>${fmtNum(squadCargo(q))}</b></span>`}
       ${o.charge ? `<span><small>O₂</small><b class="${chargeShort ? 'bad' : ''}">${O2}${o.charge}</b></span>` : ''}</div>
     ${fc ? `<div class="mc-fc ${fc.cls}"><small>Forecast</small><span>${fc.text}</span></div>` : ''}
+    ${stanceRow(s, 'attack', true)}
     <div class="mc-acts"><button class="btn mc-go" data-act="${o.act}" data-v="${esc(o.target)}" ${reason ? 'disabled' : ''}><b>${esc(o.label ?? 'Launch')}</b>${travel != null ? `<small>⏱ ${fmtTime(travel)}</small>` : ''}</button>${badgePill(s, o)}</div>
     ${reason ? `<div class="reason">${esc(reason)}</div>` : ''}${qFull ? marchUnlock(s, mOut, mSlots, 'mc-unlock') : ''}</div>`;
 }

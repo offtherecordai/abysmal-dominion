@@ -93,3 +93,18 @@ describe('Sparring Deck (shared hero training)', () => {
     expect(runCommand(s, { t: 'sparclaim', a: [] }).ok).toBe(false);
   });
 });
+
+describe('Battle stances', () => {
+  it('Balanced changes nothing; Assault and Shield Wall trade attack and defence; Home Dome defence uses its own stance', async () => {
+    const { runCommand } = await import('../src/core/commands');
+    const s = newGame(1_700_000_000_000, 9);
+    const base = armyMods(s, []);
+    expect(runCommand(s, { t: 'stance', a: ['attack', 'assault'] }).ok).toBe(true);
+    const a = armyMods(s, []);
+    expect(a.attackPct - base.attackPct).toBe(8); expect(a.defensePct - base.defensePct).toBe(-6);
+    expect(runCommand(s, { t: 'stance', a: ['defense', 'shield'] }).ok).toBe(true);
+    expect(s.defStance).toBe('shield');
+    expect(runCommand(s, { t: 'stance', a: ['attack', 'turtle'] }).ok).toBe(false);
+    expect(runCommand(s, { t: 'stance', a: ['sideways', 'assault'] }).ok).toBe(false);
+  });
+});

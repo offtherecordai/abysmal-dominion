@@ -2104,6 +2104,7 @@ async function handleClick(ev: MouseEvent) {
     case 'herolevel': { const r = await exec('herolevel', v, Number(el.dataset.n || 1)); result(r, r.ok ? `Level ${r.name ?? ''}` : undefined); break; }
     case 'skillup': result(await exec('skillup', v, Number(el.dataset.i))); break;
     case 'evremind': { const on = toggleReminder(v); scheduleNotifications(state, 0); toast(on ? '🔔 Reminder on for this event' : '🔕 Reminder off for this event'); break; }
+    case 'stance': { const id = el.dataset.p ?? 'balanced'; const r = await exec('stance', v, id); result(r, `${v === 'attack' ? 'Attack' : 'Defence'} stance: ${({ balanced: 'Balanced', assault: 'Assault', shield: 'Shield Wall' } as Record<string, string>)[id] ?? id}`); break; }
     case 'gridroute': { const r = await exec('gridroute', v); result(r, `⚡ Grid surplus: ${({ balanced: 'Balanced', industry: 'Industry', research: 'Research', shipyard: 'Shipyard' } as Record<string, string>)[v] ?? v}`); break; }
     case 'spartoggle': { const cur = state.sparring?.heroes ?? []; const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]; result(await exec('sparset', next)); break; }
     case 'sparclaim': { const before = Object.values(state.heroes).reduce((a, h) => a + (h?.level ?? 0), 0); const r = await exec('sparclaim'); const up = Object.values(state.heroes).reduce((a, h) => a + (h?.level ?? 0), 0) - before; result(r, `⚔ Sparring XP claimed${up > 0 ? `: +${up} level${up === 1 ? '' : 's'}` : ''}`); break; }

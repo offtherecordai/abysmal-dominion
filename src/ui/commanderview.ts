@@ -23,6 +23,7 @@ import { ownAvatar } from '../core/avatar';
 import { badgeRow } from './charter';
 import { myBadges } from '../core/covorder';
 import type { UiState } from './types';
+import { stanceRow } from './stance';
 
 export type CmdTab = 'rig' | 'skins' | 'fleet' | 'boards' | 'settings';
 
@@ -31,6 +32,7 @@ function fleetTab(s: GameState): string {
   const rows = TROOP_CLASSES.map((c) => `<div class="crow cm-unit"><img src="${sprite(TROOP_ART[c])}" alt="" draggable="false"><b class="cr-t">${esc(TROOPS[c].name)}</b><span class="cr-n">${fmtNum(s.troops[c])}</span>${s.wounded[c] ? `<span class="cm-dmg" title="Damaged">✚ ${fmtNum(s.wounded[c])}</span>` : ''}</div>`).join('');
   return `<div class="cm-stats three"><span><small>Subs</small><b>${fmtNum(squadSize(s.troops))}</b></span><span><small>Fleets out</small><b>${out}/${A.marchSlots(s)}</b></span><span><small>Per fleet</small><b>${fmtNum(A.marchCapacity(s))}</b></span></div>
     <div class="crows">${rows}</div>
+    <div class="st-card"><h3>Battle stances</h3>${stanceRow(s, 'attack')}${stanceRow(s, 'defense')}</div>
     <div class="cm-btns"><button class="btn glow" data-act="tab" data-v="barracks">DRYDOCK</button><button class="btn" data-act="gosys" data-v="vault">OBSERVATION VAULT</button></div>`;
 }
 
