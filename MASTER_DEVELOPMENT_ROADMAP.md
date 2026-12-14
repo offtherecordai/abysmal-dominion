@@ -52,7 +52,7 @@ stand-in, must become real or be labelled NPC) · ❌ missing · 🎨 blocked on
 | Covenant rallies (Kraken / monsters / Hostile domes) | 🔵 | per-save; simulated members join; real rally *notifications* exist |
 | Covenant territory, beacons, pylons, outposts | 🔵 | per-save; rivals simulated |
 | Covenant Showdown (CvC) / Trench War (SvS) | 🔵 | totals simulated from the clock (`wars.ts`) |
-| Sunken Citadel weekly battle | 🔵 | rival Covenants simulated (`citadel.ts`) |
+| Sunken Citadel weekly battle | ✅ online real / 🔵 offline sandbox | see *Synchronized Citadel battles* |
 | Covenant Surge (co-op storm event) | 🟢 | real: reinforcements and points across members' saves (`surge.ts`) |
 | Abyssal Crucible PvP | 🟡 | real commanders first (`ops.ts`), simulated fill |
 | Sunken Freighter Escort | 🟡 | real raids/backup online, simulated fill |
@@ -93,14 +93,14 @@ Principle (decision, 13 Dec): **online, no simulated person may act as a teammat
 | Real construction & research assistance | ✅ | server help board: timers auto-posted, Help All shaves real timers, Honor, live notify. Two-account test `tests/covhelp.test.ts` |
 | Real cooperative rallies + preparation countdown | ✅ | `server/src/covrally.ts` + `src/core/covrally.ts`: rally board per Covenant, 5-min muster, members join with their own fleets (`ad_rally_join`), battle fought once at launch with every contingent (seeded by rally id), identical outcome written into every save, live notify. No simulated joiners online. Tests `tests/covrally.test.ts` (3 accounts) |
 | Reinforcements | ✅ | Surge reinforcements real; **Picket fleets** (`core/picket.ts`, RPCs `ad_picket_send` / `ad_picket_end`): Covenant members station subs in each other's domes (3 per dome, size cap 1000 + 200 × Magma Core level); they fight beside the host in real raids and share losses by class; the sender recalls what is left or the host sends them home. Both saves change in one atomic write. Online Covenant tab *Picket*. Tests `tests/picket.test.ts` (core + server) |
-| Coordinated fleet attacks | 🟡 | Kraken rallies real; rallies on rival domes / Citadel still offline-only |
+| Coordinated fleet attacks | 🟡 | Kraken rallies, Abyssal Hunts and the Citadel battle real; one-tap rallies on Hostile outposts still offline-only |
 | Shared territory ownership & construction | ✅ (structures, reserves, pins) | `server/src/covterritory.ts` (storage `covterritory`, key = group id): members' commands leave changes in the save outbox (`territory.out`); after each request the server re-checks them against the shared board (officer tier from the group + charter, reserves, spacing, Pylon chain), applies them once, refunds a contribution the board can't take, and mirrors the board (and the member's tier, `covTierReal`) onto the save. Territory tab shown online. **Leviathan Lure and Hunts are real too**: members' Bio-Cores charge the shared Lure (surplus cores refunded), an officer calls the Abyssal Hunt, the 48-hour Kraken surfaces on the board, each member's fleet strikes land on the board's Behemoth (no simulated joiners, no muster), and when a Hunt ends every member is paid once on their next sync (Covenant milestones, personal milestones by own strikes, spoils if it fell and they struck it). **Contested beacons are real**: a Covenant sees the Bastions and Pylons of every real Covenant its Warlord marked Hostile (read from their boards), defended by built-in batteries (90k / 45k, no simulated defenders); a fleet that out-powers them burns the beacon on the target's own board for 24 h (their perimeter shrinks, they are notified), salvage goes to the burner's reserves; the target's officers repair from their reserves. Tests `tests/covterritory.test.ts` |
 | Covenant resource contributions & research | ✅ | `server/src/covdoctrine.ts`: donations queue XP in the save outbox, server adds it once to the Covenant's shared table and mirrors it onto every member's save (`pactDoctrines`, read by `covenantBonus`). Tests `tests/covdoctrine.test.ts` |
 | Permissions & leadership roles | 🟡 | Warlord + tier titles + locks real; per-action permissions partial |
 | Diplomacy (Accords) | ✅ | real Covenants: Warlord sets Allied/Truce/Hostile per real tag (charter `accords`, group storage, copied to every member save at once); Allied blocks real raids server-side (`canRaidReal`). Test in `tests/covwar.test.ts` |
 | Announcements | ✅ | chat cheers real + Warlord's pinned announcement (charter `notice`, filtered, group storage, push/live notify to members; offline command `covnotice`) |
 | Shared battle reports | ✅ | share-to-chat tokens + Covenant archive (`server/src/covreports.ts`, `ad_cov_reports`, Reports tab): rallies, assaults, raids, defences, pocket fights; save cursor moves in the same transaction so nothing posts twice |
-| Synchronized Citadel battles | 🔵 | |
+| Synchronized Citadel battles | ✅ | `server/src/citadelwar.ts` + `core/citadelreal.ts`: one board per Battle Of The Abyss (storage `citadelwar`, key `cycle:<n>`) shared by every commander. The Citadel and four Relay Towers start with their own wardens; only real Covenants' fleets fight (landing fleets and tower storms go through the save outbox `citOut` and are resolved on the server against the real garrison; what is left returns to port). Hold time, uncontested time, tower beams and the 3-hour win run on the board's clock. At the end every member of a Covenant that held it is paid by rank once, and the winner's leader is crowned Lord Abyss on every save (spectators included); Lord Abyss's daily decree goes on the board and reaches everyone. Online, the simulated rivals, allies, staged Dead Zone domes and random decrees are switched off. Tests `tests/citadelreal.test.ts` |
 | Real Covenant Showdown (CvC) | ✅ | weekly war board per week: real member points, real pairing, honest "awaiting a rival" when unmatched, final totals written after the week, settlement + Warlord prestige pick from real results. Tests `tests/covwar.test.ts` |
 | Online Covenant screen | ✅ | fixed: online "My Covenant" now uses the full hub (Members/Flags/Warlord/Assist/Tech/Accords/Reports) and War shows Rallies; Territory hidden online until it is real |
 | Real competitive leaderboards | 🟢 | |
@@ -281,18 +281,18 @@ stages, construction/expansion animations, caustics pass.
 Battle debrief on every report (Phase 7) · favourite heroes + whole-kit gear swap (13) · submarine engine launch cue +
 per-building voices (14) · Depths early-difficulty audit + guard-stage squad hint (11) · prerequisite jumps + Get
 resources sheet (13) · themed weekly rotation for the skill games (5) · **Picket fleets**, real Covenant dome
-reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4). Commits f5ddb8c … caaa281 on `dev/master-directive`.
+reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4) · real Lure, Hunts and contested beacons (1) · Sparring Deck (6) · **synchronized Citadel battle** (1). Commits f5ddb8c … caaa281 on `dev/master-directive`.
 
 ## Next session
 Work on `dev/master-directive`; do not deploy until the user says "push it now". Before deploying, the user must
 update the Hetzner server (new RPCs: `ad_help_list`, `ad_help_all`, `ad_rally_list`, `ad_rally_join`,
 `ad_cov_reports`, `ad_picket_send`, `ad_picket_end`, `ad_hadal_status`, `ad_hadal_queue`, `ad_hadal_view`, plus the match module `hadal`; leaderboards `mg_nav`, `mg_assault`, `mg_wreck` are created at
 start-up, `bc_<week>` on first write; new storage collections `covhelp`, `covrally`, `covdoctrine`, `covreports`,
-`covwar`, `covwrath`, `covterritory`, `hadalwar`), and create the store products `ad_chain_1/3/5`, `ad_auto_pass`, `ad_offer_2_99`, `ad_offer_9_99`.
+`covwar`, `covwrath`, `covterritory`, `hadalwar`, `citadelwar`), and create the store products `ad_chain_1/3/5`, `ad_auto_pass`, `ad_offer_2_99`, `ad_offer_9_99`.
 
 Continue in this order:
 1. **Shared territory** is fully real online (structures, reserves, pins, Lure, Hunts, contested beacons).
-2. **Synchronized Citadel** (a session of its own: a server board per Battle Of The Abyss with the holder, hold totals, the four Relay Towers and beams, real assaults resolved on the server, Lord Abyss from the real winner; the simulated rivals stay offline) and **Trench-vs-Trench real totals** (needs per-Trench worlds split server-side first).
+2. **Trench-vs-Trench real totals** (needs per-Trench worlds split server-side first). The Citadel battle is now real (session 3); next for it: Citadel cabinet titles shared between real members, and a live test on Hetzner during a Sunday battle.
 3. **The Hadal War** — built, with War Night and war record. Next: a live test on the Hetzner server with two real Covenants.
 4. Phase 2 per-building power grid; Phase 7 submarine abilities (needs VFX art).
 5. Localisation: full string extraction into `i18n.ts`; chat translation needs a paid translation API (owner decision).

@@ -40,6 +40,10 @@ export interface CitadelState {
   history: { cycle: number; tag: string; name: string; lord: string }[];
   /** Your Covenant's result in the last battle, until the next one starts. */
   last?: { cycle: number; rank: number; held: number; of: number };
+  /** A server commander: the battle, the reign and the decree come from the game server's board (core/citadelreal.ts). */
+  real?: boolean;
+  /** Real Covenants in the battle, by id (tag, name, leader). */
+  names?: Record<string, { tag: string; name: string; leader: string }>;
   /** The Command Panel: today's server-wide decree. */
   decree?: { day: number; kind: Decree };
   /** Cabinet and debuff titles for this reign: who holds each ('player' is you). */

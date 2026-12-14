@@ -304,6 +304,8 @@ export interface GameState {
   formations?: ({ heroes: string[]; squad: Squad } | null)[];
   /** Favourite heroes (pinned first in the roster and the fleet composer). */
   favHeroes?: string[];
+  /** A server Covenant member's Battle Of The Abyss actions waiting for the game server (server/src/citadelwar.ts). */
+  citOut?: { id: string; kind: 'assault' | 'relay' | 'decree'; squad?: Squad; mods?: import('./combat').ArmyModifiers; i?: number; decree?: string }[];
   /** Shared hero training (core/sparring.ts). */
   sparring?: { heroes: string[]; since: number };
   /** A server Covenant member's tier (5 = Warlord), mirrored by the game server; offline tiers live in `covenant`. */

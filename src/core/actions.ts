@@ -411,7 +411,7 @@ export function sendMarch(s: GameState, target: { type: 'monster' | 'tile'; id: 
     if (otag && standing(s, otag) === 'allied') return fail(ALLIED_BLOCK(otag));
     const ok = canAttackTile(s.world, t);
     if (!ok.ok) return fail(ok.reason!);
-    if (t.kind === 'citadel') { const gate = citadelGate(s); if (!gate.ok) return fail(gate.reason!); allies = citadelAllies(s); }
+    if (t.kind === 'citadel') { const gate = citadelGate(s); if (!gate.ok) return fail(gate.reason!); allies = s.citadel?.real ? 0 : citadelAllies(s); }
     if (s.charge < ASSAULT_CHARGE) return spendStamina(s, ASSAULT_CHARGE);
     if (hostileTile(t)) { const gate = veilGate(s, shatter); if (!gate.ok) return gate; shatterVeil(s); }
     const st = spendStamina(s, ASSAULT_CHARGE);

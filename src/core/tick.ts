@@ -266,6 +266,13 @@ function resolveMarch(state: GameState, m: March) {
     // Bring the Battle Of The Abyss up to this moment, so the fleet meets whoever holds the Citadel right now.
     tickCitadel(state);
     if (!state.citadel?.live) { log(state, `The ${BATTLE_NAME} ended before your fleet arrived: ${CITADEL_NAME} is sealed. The fleet turns for home.`); return; }
+    if (state.citadel.real) {
+      // The real battle: the fleet joins it on the game server, which fights it and returns what is left.
+      (state.citOut ??= []).push({ id: `ca${m.id}`, kind: 'assault', squad: { ...m.squad }, mods });
+      m.squad = emptySquad();
+      log(state, `Your fleet reached ${CITADEL_NAME}: the battle report comes with your next sync.`);
+      return;
+    }
     if (tile.owner === 'player') { m.squad = reinforceCitadel(state, tile, m.squad); return; }
   }
   // A Citadel assault is a Covenant rally, and so is a one-tap rally on a Hostile outpost: the members who answered sail with you.

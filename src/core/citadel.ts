@@ -29,7 +29,7 @@ import { CENTER, GRID, MAP_SCALE, R_CITADEL_CORE, R_DEAD, R_MID as R_OUTER_SHELF
 import { DECREES, TITLES, TITLE_IDS, newCitadel, yourCovenantReigns, youAreLordAbyss, type CitadelState, type Decree, type LiveBattle, type TitleId } from './reign';
 import type { ArmyModifiers } from './combat';
 import { liveMonsters, monsterWidth, rehomeMonsters, spawnDef } from './spawns';
-import { DAY, HOUR, MIN, dayIndex, log, type GameState } from './state';
+import { DAY, HOUR, MIN, dayIndex, log, uid, type GameState } from './state';
 import { currentOrNext, nextSlot, prevSlot } from './calendar';
 import { nextRandom } from './rng';
 import { footprintOverAbyss } from './seabed';
@@ -84,6 +84,8 @@ export function yourLeader(s: GameState): { name: string; you: boolean } {
   return r5 ? { name: r5.name, you: false } : { name: s.commander, you: true };
 }
 export function contender(s: GameState, id: string): Contender {
+  const real = s.citadel?.real ? s.citadel.names?.[id] : undefined;
+  if (real) return { id, tag: real.tag, name: real.name, color: '#67e8f9', leader: real.leader, power: 0, you: false };
   if (id === 'player') {
     const pa = s.world.playerPact, c = inCovenant(s) ? s.covenant : null, lead = yourLeader(s);
     return { id, tag: c?.tag ?? pa.tag, name: c?.name ?? pa.name, color: c?.color ?? pa.color, leader: lead.name, power: 0, you: lead.you };
@@ -93,7 +95,7 @@ export function contender(s: GameState, id: string): Contender {
     : { id, tag: '???', name: 'Unknown Covenant', color: '#67e8f9', leader: 'Unknown', power: 100000, you: false };
 }
 /** Every Covenant that can fight for the Citadel: the rivals, and yours once you are in one. */
-export const contenders = (s: GameState): Contender[] => [...(inCovenant(s) ? [contender(s, 'player')] : []), ...s.world.pacts.map((a) => contender(s, a.id))];
+export const contenders = (s: GameState): Contender[] => s.citadel?.real ? Object.keys(s.citadel.names ?? {}).map((id) => contender(s, id)) : [...(inCovenant(s) ? [contender(s, 'player')] : []), ...s.world.pacts.map((a) => contender(s, a.id))];
 
 /** The garrison a rival Covenant posts when it takes the Citadel, scaled to its power. */
 function garrisonFor(s: GameState, id: string): Squad {
@@ -219,6 +221,8 @@ function conclude(s: GameState, c: CitadelState, tile: Tile, cycle: number) {
 export function tickCitadel(s: GameState) {
   const tile = citadelTile(s);
   if (!tile) return;
+  // A server commander's battle is the real one, mirrored by the game server: nothing is simulated here.
+  if (s.citadel?.real) return;
   const c = citadelOf(s);
   for (let guard = 0; guard < 4; guard++) {
     if (!c.live) {
@@ -251,7 +255,7 @@ export function citadelGate(s: GameState): { ok: boolean; reason?: string } {
   const w = battleWindow(s);
   if (!w.active) return { ok: false, reason: `${CITADEL_NAME} is sealed until the next ${BATTLE_NAME}` };
   if (!citadelOf(s).live) return { ok: false, reason: `The ${BATTLE_NAME} is already decided` };
-  if (!inCovenant(s)) return { ok: false, reason: `Join a Covenant to fight in the ${BATTLE_NAME}` };
+  if (!inCovenant(s) && !(s.citadel?.real && s.pact?.id)) return { ok: false, reason: `Join a Covenant to fight in the ${BATTLE_NAME}` };
   return { ok: true };
 }
 
@@ -274,6 +278,13 @@ export function stormRelay(s: GameState, i: number, mods: ArmyModifiers): { ok: 
   const sent: Squad = { ...emptySquad() };
   for (const k of TROOP_CLASSES) if (k !== 'rally') sent[k] = Math.floor((s.troops[k] ?? 0) * 0.5);
   if (squadSize(sent) < 10) return { ok: false, reason: 'Train more submarines first: a tower assault needs at least 10' };
+  if (s.citadel?.real) {
+    // The real battle: your half-fleet sails at the tower; the game server fights it and returns what is left.
+    for (const c of TROOP_CLASSES) s.troops[c] = Math.max(0, s.troops[c] - sent[c]);
+    (s.citOut ??= []).push({ id: uid('co'), kind: 'relay', i, squad: sent, mods });
+    log(s, `Your fleet storms the ${RELAY_NAMES[i]}: the result comes with your next sync.`);
+    return { ok: true };
+  }
   const allies = citadelAllies(s), k = 1 + allies * 0.35;
   const army: Squad = { ...sent }; for (const c of TROOP_CLASSES) army[c] = Math.round(army[c] * k);
   const rep = simulateBattle(s, army, mods, towerGarrison(s, i), { tier: 4, attackPct: 10, defensePct: 10, hpPct: 0, fortified: true });
@@ -299,6 +310,7 @@ export function decreeToday(s: GameState): Decree | null {
   const c = citadelOf(s), day = dayIndex(s.now);
   if (!c.reign) return null;
   if (c.decree?.day === day) return c.decree.kind;
+  if (c.real) return null; // a server Lord's decree arrives from the board
   if (!youAreLordAbyss(s)) { const kinds = Object.keys(DECREES) as Decree[]; c.decree = { day, kind: kinds[Math.floor(hash01(`${s.rngSeed}:decree:${day}`, 7) * kinds.length)] }; return c.decree.kind; }
   return null;
 }
@@ -308,6 +320,7 @@ export function issueDecree(s: GameState, kind: Decree): { ok: boolean; reason?:
   const c = citadelOf(s), day = dayIndex(s.now);
   if (c.decree?.day === day) return { ok: false, reason: 'Today\'s decree is already issued: a new one at 00:00 UTC' };
   c.decree = { day, kind };
+  if (c.real) (s.citOut ??= []).push({ id: uid('cd'), kind: 'decree', decree: kind });
   log(s, `${LORD_TITLE} decrees: +${DECREES[kind].pct}% ${DECREES[kind].text} for every commander in the trench today.`);
   return { ok: true };
 }
@@ -566,8 +579,10 @@ const STAGED = 20;
  */
 export function stagedDomes(s: GameState, aroundHome = true): StagedDome[] {
   const w = battleWindow(s);
-  if (w.phase === 'peace') return [];
+  // A server commander sees only real domes (the registry); the staged Covenant domes belong to the offline sandbox.
+  if (w.phase === 'peace' || s.citadel?.real) return [];
   const cons = contenders(s);
+  if (!cons.length) return [];
   const here = w.phase === 'battle' ? STAGED : Math.max(4, Math.ceil(STAGED * Math.min(1, (s.now - (w.startAt - MUSTER)) / (MUSTER * 0.85))));
   const hp = tilePos(homeTile(s.world)), out: StagedDome[] = [];
   for (let i = 0; i < STAGED; i++) {

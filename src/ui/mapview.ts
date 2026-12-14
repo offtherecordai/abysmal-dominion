@@ -195,7 +195,7 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   const skin = SKIN_BY_ID[s.skins.equipped];
   const homeColor = skin?.palette?.accent ?? E.domeTier(s).palette.accent;
   const color = (o: string) => (o === 'player' ? w.playerPact.color : w.pacts.find((a) => a.id === o)?.color);
-  const tagOf = (o: string) => (o === 'player' ? (s.covenant?.id ? s.covenant.tag : '') : w.pacts.find((a) => a.id === o)?.tag ?? '');
+  const tagOf = (o: string) => s.citadel?.names?.[o]?.tag ?? (o === 'player' ? (s.covenant?.id ? s.covenant.tag : s.pact?.tag ?? '') : w.pacts.find((a) => a.id === o)?.tag ?? '');
   const sea = !seaGate.mod ? '<div class="seamap map-loading" role="status"><span class="btn-spin" aria-hidden="true"></span>Charting the trench…</div>' : seaGate.mod.seaMapHtml(s, { selectedTile: ui.selectedTile, homeColor, ownerColor: (o) => color(o), ownerTag: (o) => (tagOf(o) ? `[${tagOf(o)}]` : ''), intelAlerts: I.intelAvailable(s), relocating: ui.relocating || !!ui.terrPlace, place: ui.terrPlace && !ui.terrPlace.startsWith('pin:') ? ui.terrPlace as 'bastion' | 'pylon' | 'lure' : null, soft, storm });
   const placeBar = ui.terrPlace ? placeHerald(ui.terrPlace) : ui.relocating ? `<div class="tp-herald" role="status"><span><b>Exact Teleport</b><small>Tap the seabed to place your dome, or tap the coordinates to type X, Y.</small></span><button class="btn sm ghost" data-act="tpmode" data-v="">Cancel</button></div>` : '';
   // Storm bosses are listed (first) only while the storm is overhead.
