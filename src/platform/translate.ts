@@ -34,11 +34,24 @@ export function translateTree(root: ParentNode | null) {
   if (lang === 'en' || !root || !TABLES[lang] || typeof document === 'undefined') return;
   const w = document.createTreeWalker(root as Node, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
-    const v = n.nodeValue; if (!v || v.length > 80) continue;
+    const v = n.nodeValue; if (!v || v.length > 320) continue;
     const t = translateText(lang, v); if (t !== v) n.nodeValue = t;
   }
   for (const el of (root as Element).querySelectorAll?.('[title],[aria-label],[placeholder]') ?? []) for (const a of ATTRS) {
     const v = el.getAttribute(a); if (!v) continue;
     const t = translateText(lang, v); if (t !== v) el.setAttribute(a, t);
   }
+}
+/**
+ * Overlays drawn outside the main screen (mini-game lobbies, the Hadal War battlefield, toasts): translate whatever
+ * is added or changed there, once a frame at most. Idempotent: an already-translated text no longer matches.
+ */
+let watching = false;
+export function watchOverlays() {
+  if (watching || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+  watching = true;
+  const app = document.getElementById('app');
+  let queued = false;
+  const pass = () => { queued = false; if (getLang() === 'en') return; for (const el of Array.from(document.body.children)) if (el !== app && el.tagName !== 'SCRIPT') translateTree(el); };
+  new MutationObserver(() => { if (!queued && getLang() !== 'en') { queued = true; requestAnimationFrame(pass); } }).observe(document.body, { childList: true, subtree: true, characterData: true });
 }
