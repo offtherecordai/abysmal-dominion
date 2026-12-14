@@ -254,6 +254,7 @@ stages, construction/expansion animations, caustics pass.
 - No per-user server rate limiting.
 
 ## Required artwork (briefs to hand to the art team)
+The complete, current brief for the art team is **`docs/ART_TEAM_PROMPT.md`** (Dec 2026: biomes, submarine ability effects, interiors, four faction heroes, intro story panels, cosmetics, Discovery species, ruins, Hadal War battlefield). The notes below are the original per-phase briefs.
 - **Biomes (Phase 8):** for each of the six biomes: a seamless 1024 px seabed tile, 3 prop sprites (e.g. glowing kelp, hydrothermal chimney, wreck hull), 1 resource-node sprite and 1 biome creature sprite, all in the Trench Map's painted style.
 - **Music (Phase 14):** one 2–3 minute loopable dramatic track for battles and major events (orchestral-synth, 90–100 BPM, deep brass and low strings, no vocals), delivered as 128 kbps MP3 + OGG, with full rights.
 - **Hero generation 2 (Phase 6):** 4 heroes (one per faction), portrait 1024×1024 matching `hero_caspian_mako.jpg`, plus a 3-frame idle loop each for the recruitment introduction; faction crests (4, 256 px, transparent).
