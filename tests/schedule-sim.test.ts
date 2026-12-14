@@ -125,6 +125,19 @@ describe('reminders', () => {
     expect(eventReminders(s).find((x) => x.tag.startsWith('sd-15'))!.at).toBe(at - 15 * 60_000);
     expect(JSON.stringify(s.log.slice(0, 3))).toContain('Officer Rook scheduled the storm defense for 14:00 UTC');
   });
+  it('remind of the Black Current, and a muted event stays quiet until switched back on', async () => {
+    const store = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); }, clear: () => store.clear() };
+    const { toggleReminder, reminderMuted } = await import('../src/platform/notify');
+    const s = commander(Date.UTC(2026, 11, 12, 9));
+    advance(s, s.now + 1000);
+    expect(eventReminders(s).some((x) => x.title === 'The Black Current rises')).toBe(true);
+    expect(toggleReminder('bc')).toBe(false); expect(reminderMuted('bc')).toBe(true);
+    expect(eventReminders(s).some((x) => x.title === 'The Black Current rises')).toBe(false);
+    expect(eventReminders(s).some((x) => x.title === 'Brass Tide has started')).toBe(true);
+    expect(toggleReminder('bc')).toBe(true);
+    expect(eventReminders(s).some((x) => x.title === 'The Black Current rises')).toBe(true);
+  });
   it('no storm reminder without a Covenant', () => {
     const s = newGame(Date.UTC(2026, 11, 12, 9));
     advance(s, s.now + 1000);

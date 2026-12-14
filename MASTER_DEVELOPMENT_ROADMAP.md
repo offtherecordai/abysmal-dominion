@@ -220,7 +220,7 @@ stages, construction/expansion animations, caustics pass.
 | Accessibility settings | ✅ | `platform/a11y.ts`: text size (A / A+ / A++, content areas only), reduce motion (also honours the OS setting on first run), high contrast |
 | Adjustable graphics / low-power mode | ✅ | existing: Battery Saver / Balanced / High |
 | Claim-all, Covenant assistance | ✅ | existing Claim All buttons; real Covenant Help (Phase 1) |
-| Event dashboard & calendar, reminders | 🟡 | Events hub + calendar exist; per-event reminders via push categories exist; Kraken added |
+| Event dashboard & calendar, reminders | ✅ | Events hub + calendar; reminders for every event, now including Hadal War Night, the Black Current and Wrath of the Kraken; a 🔔/🔕 bell on each calendar row switches that event's reminders off or on (kept on the device; `platform/notify.ts`). Test in `schedule-sim.test.ts` |
 | Equipment presets, favourite heroes | ✅ | favourites (`herofav`, ★ in roster/detail, pinned first in roster and fleet composer); whole-kit gear swap between heroes (`gearswap`); saved fleet formations F1–F3. Tests in `tests/factions.test.ts` |
 | Chat translation, complete localisation | ❌ | i18n scaffold exists (`t()`); full string extraction + languages still to do |
 | Construction prerequisites / jump to missing resources | ✅ | building sheet shows a 🔒 prerequisite line with a jump to that building (`prereqLine`); Upgrade when short opens *Get resources* (`ui/getres.ts`): per missing resource, the amount, current output, a jump to its producer, Dredge and Exchange |
@@ -281,7 +281,7 @@ stages, construction/expansion animations, caustics pass.
 Battle debrief on every report (Phase 7) · favourite heroes + whole-kit gear swap (13) · submarine engine launch cue +
 per-building voices (14) · Depths early-difficulty audit + guard-stage squad hint (11) · prerequisite jumps + Get
 resources sheet (13) · themed weekly rotation for the skill games (5) · **Picket fleets**, real Covenant dome
-reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4) · real Lure, Hunts and contested beacons (1) · Sparring Deck (6) · **synchronized Citadel battle** (1) · power grid (2) · leadership permissions (1). Commits f5ddb8c … caaa281 on `dev/master-directive`.
+reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4) · real Lure, Hunts and contested beacons (1) · Sparring Deck (6) · **synchronized Citadel battle** (1) · power grid (2) · leadership permissions (1) · per-event reminders (13). Commits f5ddb8c … caaa281 on `dev/master-directive`.
 
 ## Next session
 Work on `dev/master-directive`; do not deploy until the user says "push it now". Before deploying, the user must

@@ -6691,3 +6691,4 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .cw-perms { display: grid; gap: 8px; } .cw-perm b { display: block; font-size: 12px; margin-bottom: 4px; }
 .cw-pseg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .cw-pseg button { padding: 6px 4px; border-radius: 8px; border: 1px solid #1f4d74; background: #071f36; color: #cbd5e1; font-size: 10px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cw-pseg button.on { border-color: #facc15; background: #2a2205; color: #fde68a; }
+.cl-bell { min-width: 36px; min-height: 36px; border-radius: 10px; border: 1px solid #1f4d74; background: #071f36; font-size: 15px; margin-right: 4px; } .cl-bell.off { opacity: .6; }

@@ -14,26 +14,48 @@ import * as Su from '../core/systems/covenantSurge';
 import { BATTLE_NAME, battleWindow } from '../core/citadel';
 import { nextKraken } from '../core/territory';
 import { categoryOf, pushPrefs, scheduleLocal } from './push';
+import { warNight } from '../core/hadal';
+import { bcWindow } from '../core/blackcurrent';
+import { wrathWindow } from '../core/wrath';
 
 const EVENT_NAME: Record<CalKind, string> = { mobilization: 'Brass Tide', trench_kill: 'Trench Kill Event', throne_clash: 'Trench Conquest', storm: 'Abyssal Pressure Storm', citadel: BATTLE_NAME };
 const EVENT_BODY: Record<CalKind, string> = {
   mobilization: 'Build, research and commission subs for points.', trench_kill: 'Hunt and fight for points.', throne_clash: 'Take and hold ground for points.',
   storm: 'Your Covenant\u2019s storm defense is today.', citadel: 'The Citadel battle opens at 12:00 UTC.',
 };
+/** Per-event reminders the player switched off (by event key: a calendar kind, 'kraken', 'hadal', 'bc', 'wrath'). */
+const MUTE_KEY = 'abysmal-dominion.evmute';
+export function reminderMuted(key: string): boolean { try { return (JSON.parse(localStorage.getItem(MUTE_KEY) ?? '[]') as string[]).includes(key); } catch { return false; } }
+export function toggleReminder(key: string): boolean {
+  let list: string[] = []; try { list = JSON.parse(localStorage.getItem(MUTE_KEY) ?? '[]'); } catch { /* fresh */ }
+  const on = list.includes(key); list = on ? list.filter((k) => k !== key) : [...list, key].slice(0, 30);
+  try { localStorage.setItem(MUTE_KEY, JSON.stringify(list)); } catch { /* ignore */ }
+  return on; // true: the reminder is on again
+}
 /** Storm defense and calendar reminders: 15 minutes before the waves, when they land, and when each event opens. */
 export function eventReminders(s: GameState): Reminder[] {
-  const out: Reminder[] = [];
+  return eventRemindersAll(s).filter((r) => !reminderMuted(r.key));
+}
+function eventRemindersAll(s: GameState): (Reminder & { key: string })[] {
+  const out: (Reminder & { key: string })[] = [];
   const ev = Su.surge(s).event;
   if (ev && (inCovenant(s) || s.pact) && ev.startAt > s.now) {
-    out.push({ at: ev.startAt - 15 * 60_000, title: 'Storm defense in 15 minutes', body: '20 waves hit every Dome in your Covenant. Bring your crews home and reinforce a teammate.', tag: `sd-15-${ev.id}` });
-    out.push({ at: ev.startAt, title: 'The storm waves are here', body: 'Wave 1 of 20 is landing. Your Covenant needs you.', tag: `sd-0-${ev.id}` });
+    out.push({ key: 'storm', at: ev.startAt - 15 * 60_000, title: 'Storm defense in 15 minutes', body: '20 waves hit every Dome in your Covenant. Bring your crews home and reinforce a teammate.', tag: `sd-15-${ev.id}` });
+    out.push({ key: 'storm', at: ev.startAt, title: 'The storm waves are here', body: 'Wave 1 of 20 is landing. Your Covenant needs you.', tag: `sd-0-${ev.id}` });
   }
   // Kraken Hunt and the Sunken Citadel battle: ten minutes' warning.
   const k = nextKraken(s.now);
-  if (inCovenant(s) || s.pact) out.push({ at: k - 10 * 60_000, title: 'Kraken Hunt in 10 minutes', body: 'The Trench Kraken surfaces soon. Ready a rally with your Covenant.', tag: `kr-${k}` });
+  if (inCovenant(s) || s.pact) out.push({ key: 'kraken', at: k - 10 * 60_000, title: 'Kraken Hunt in 10 minutes', body: 'The Trench Kraken surfaces soon. Ready a rally with your Covenant.', tag: `kr-${k}` });
   const bw = battleWindow(s);
-  if (!bw.active && bw.startAt > s.now) out.push({ at: bw.startAt - 15 * 60_000, title: 'Sunken Citadel battle in 15 minutes', body: 'The Battle Of The Abyss opens soon. Muster at the Dead Zone.', tag: `cit-${bw.startAt}` });
-  for (const sl of slotsBetween(s.now, s.now + 48 * 3_600_000)) if (sl.startAt > s.now) out.push({ at: sl.startAt, title: `${EVENT_NAME[sl.kind]} has started`, body: EVENT_BODY[sl.kind], tag: `ev-${sl.kind}-${sl.weekIdx}` });
+  if (!bw.active && bw.startAt > s.now) out.push({ key: 'citadel', at: bw.startAt - 15 * 60_000, title: 'Sunken Citadel battle in 15 minutes', body: 'The Battle Of The Abyss opens soon. Muster at the Dead Zone.', tag: `cit-${bw.startAt}` });
+  for (const sl of slotsBetween(s.now, s.now + 48 * 3_600_000)) if (sl.startAt > s.now) out.push({ key: sl.kind, at: sl.startAt, title: `${EVENT_NAME[sl.kind]} has started`, body: EVENT_BODY[sl.kind], tag: `ev-${sl.kind}-${sl.weekIdx}` });
+  // The newer events: Hadal War Night (Covenants), the Black Current and Wrath of the Kraken.
+  const wn = warNight(s.now);
+  if (s.pact && !wn.live && wn.startAt > s.now) out.push({ key: 'hadal', at: wn.startAt, title: 'Hadal War Night has begun', body: 'Register your Covenant: wars started tonight pay ×1.5.', tag: `hw-${wn.startAt}` });
+  const bc = bcWindow(s.now);
+  if (!bc.live && bc.startAt > s.now) out.push({ key: 'bc', at: bc.startAt, title: 'The Black Current rises', body: 'Dredge along the current for double points and +50% yield.', tag: `bc-${bc.startAt}` });
+  const wr = wrathWindow(s.now);
+  if ((inCovenant(s) || s.pact) && !wr.live && wr.startAt > s.now) out.push({ key: 'wrath', at: wr.startAt, title: 'Wrath of the Kraken has surfaced', body: 'Fly your sorties with your Covenant this weekend.', tag: `wr-${wr.startAt}` });
   return out;
 }
 

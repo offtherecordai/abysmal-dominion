@@ -278,6 +278,8 @@ function calItems(s: GameState, from: number, to: number): CalItem[] {
   return out.sort((a, b) => a.at - b.at);
 }
 const CRUCIBLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l9 9M3 4l1-1h3l9 9-3 3-9-9zM20 3l-9 9M21 4l-1-1h-3l-4 4M7 17l-3 3M17 17l3 3M13.5 14.5l3 3 3-3-3-3"/></svg>';
+/** Calendar rows with a reminder the player can switch off (keys used by platform/notify.ts). */
+const REMINDABLE = new Set(['mobilization', 'trench_kill', 'throne_clash', 'storm', 'citadel', 'hadal', 'bc', 'wrath']);
 function calendarTab(s: GameState): string {
   const now = s.now, today = Math.floor(now / DAY) * DAY;
   const items = calItems(s, today, today + 7 * DAY);
@@ -293,7 +295,7 @@ function calendarTab(s: GameState): string {
     const list = items.filter((x) => x.at >= at && x.at < at + DAY && !(x.at <= now && now < x.end));
     const rows = list.map((x) => {
       const done = x.end <= now && x.end > x.at;
-      return `<div class="cl-row${done ? ' done' : ''}"><span class="cl-i">${x.icon}</span><span class="grow"><b>${esc(x.name)}</b><small>${done ? 'Ended' : `in <u data-until="${x.at}">${fmtTime((x.at - now) / 1000)}</u>`} · ${new Date(x.at).toISOString().slice(11, 16)} UTC</small></span>${rIcons(x.reward, 2)}${done ? '' : `<button class="btn sm glow cl-go" data-act="${x.act}" data-v="${x.v}">GO →</button>`}</div>`;
+      return `<div class="cl-row${done ? ' done' : ''}"><span class="cl-i">${x.icon}</span><span class="grow"><b>${esc(x.name)}</b><small>${done ? 'Ended' : `in <u data-until="${x.at}">${fmtTime((x.at - now) / 1000)}</u>`} · ${new Date(x.at).toISOString().slice(11, 16)} UTC</small></span>${rIcons(x.reward, 2)}${done || !REMINDABLE.has(x.v) ? '' : `<button class="cl-bell${reminderMuted(x.v) ? ' off' : ''}" data-act="evremind" data-v="${x.v}" aria-pressed="${!reminderMuted(x.v)}" aria-label="${reminderMuted(x.v) ? 'Turn reminder on' : 'Turn reminder off'}">${reminderMuted(x.v) ? '🔕' : '🔔'}</button>`}${done ? '' : `<button class="btn sm glow cl-go" data-act="${x.act}" data-v="${x.v}">GO →</button>`}</div>`;
     }).join('');
     return `<div class="cl-day${i === 0 ? ' today' : ''}"><span class="cl-dt"><small>${wd}</small><b>${dt.getUTCDate()}</b></span><div class="cl-rows">${rows || '<span class="cl-rest">—</span>'}</div></div>`;
   }).join('');
@@ -500,6 +502,7 @@ import * as Wh from '../core/wrath';
 import * as Bk from '../core/blackcurrent';
 import { hadalPanel, hadalStatus } from './hadal';
 import { hadalRewards, warNight } from '../core/hadal';
+import { reminderMuted } from '../platform/notify';
 /** The Commander screen, with the Leaderboards drawn by this module. */
 export const commanderView = (s: GameState, ui: UiState, canInstall: boolean) => commanderScreen(s, ui, () => rankingsTab(s, ui), canInstall);
 
