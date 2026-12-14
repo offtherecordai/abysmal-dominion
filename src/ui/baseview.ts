@@ -22,6 +22,7 @@ import { queueBox, tutClass } from './common';
 import type { UiState } from './types';
 import { bubblesFor } from './loopsui';
 import { prereqLine } from './getres';
+import * as Pg from '../core/powergrid';
 
 /** Buildings that open their own screen from the building sheet. */
 const BUILDING_SCREEN: Partial<Record<string, { act: string; v: string; label: string }>> = {
@@ -193,6 +194,15 @@ function interiorView(s: GameState, b: string, lv: number, scr: { act: string; v
 /** The building sheet only slides up when it opens or the building changes. */
 let sheetShown = '';
 
+/** The power grid on the Magma Core's sheet: supply against demand, the overcharge, and where it goes. */
+function gridPanel(s: GameState): string {
+  const g = Pg.grid(s), pct = Math.min(100, (g.demand / Math.max(1, g.supply)) * 100);
+  const routes = Pg.GRID_ROUTES.map((r) => `<button class="${g.route === r ? 'on' : ''}" data-act="gridroute" data-v="${r}" aria-pressed="${g.route === r}"><b>${Pg.ROUTE_INFO[r].name}</b><small>${r === 'balanced' ? `+${(g.overcharge / 3).toFixed(1)}% each` : `+${g.overcharge.toFixed(1)}% ${Pg.ROUTE_INFO[r].effect}`}</small></button>`).join('');
+  return `<div class="pg-panel"><div class="row"><b>⚡ Power grid</b><span class="pg-oc${g.overcharge > 0 ? ' on' : ''}">${g.overcharge > 0 ? `Overcharge +${g.overcharge.toFixed(1)}%` : 'No surplus'}</span></div>
+    <div class="pg-bar"><i style="width:${pct.toFixed(0)}%"></i></div><small class="meta">Demand ${g.demand.toLocaleString('en-US')} of ${g.supply.toLocaleString('en-US')} supply · ${g.parts.map((p) => `${esc(p.label)} ${p.v}`).join(' · ')}</small>
+    <small class="meta">Every building draws power by level. Spare power (up to +${Pg.OVERCHARGE_MAX}%) overcharges the sector you pick; a strained grid only loses the bonus. Upgrade the Thermal Exchanger, put engineers on duty or restore reactor grids for more.</small>
+    <div class="pg-routes">${routes}</div></div>`;
+}
 function buildingSheet(s: GameState, ui: UiState): string {
   if (!ui.sheet) { sheetShown = ''; return ''; }
   const pl = PLOT_BY_ID[ui.selectedPlot], st = s.plots[ui.selectedPlot];
@@ -230,6 +240,7 @@ function buildingSheet(s: GameState, ui: UiState): string {
       body = `${tree}${sta}<div class="up-card"><div class="up-cap">${st.level ? `UPGRADE · Lv ${st.level} → ${next}` : 'CONSTRUCT · Lv 1'}</div><div class="up-grid">${rows}</div>
         ${busy ? `<div class="bs-busy">${queueBox(s, busy, st.level ? `Upgrading to Lv ${busy.amount}` : 'Under construction')}</div>` : canUp ? `<div class="bs-cost">${costHtml(s, E.buildingCost(b, next))}${!chk.ok && chk.short ? `<button class="btn sm ghost bs-getres" data-act="getres" data-v="${pl.id}">Get resources</button>` : ''}</div>${chk.ok ? '' : prereqLine(s, chk.reason)}` : ''}
         <div class="up-acts">${upBtn}${boost}<button class="btn big ghost up-inspect" data-act="interior"><b>INSPECT</b><small>Interior</small></button></div></div>
+        ${b === 'magmacore' && st.level >= 2 ? gridPanel(s) : ''}
         ${scr && st.level && !sta ? `<div class="bs-acts"><button class="btn sapphire" data-act="${scr.act}" data-v="${scr.v}">${scr.label}</button></div>` : ''}
         ${canUp && !chk.ok && !busy ? `<div class="reason">${esc(chk.reason)}</div>` : ''}`;
     }

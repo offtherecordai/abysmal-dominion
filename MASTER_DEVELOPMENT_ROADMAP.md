@@ -119,7 +119,7 @@ Principle (decision, 13 Dec): **online, no simulated person may act as a teammat
 | Settlement events | ✅ | hull breach, sonar failure, distress beacon, damaged scout sub, reactor instability (hand-solved conduit grid, server-replayed), pressure sickness; every 3 h, max 3, never expire, never punish; dispatched crew are away from their posts meanwhile |
 | Workers visibly travel | ✅ | Dome walkers now come from the crew (count ∝ crew, roles in proportion, living at their role's buildings) |
 | Medical treatment | ✅ | injured crew (`crew.injured`): a raid that breaks the dome hurts 1–2 crew, and a hazard job (hull, reactor, outbreak) sometimes hurts one of the crew sent when no medic is on duty; the injured give no bonus and cost morale (−4 each, max −20); medics discharge one patient per 2 h each (one per 12 h with none). Sickbay panel in the crew modal. Nobody is hurt just for being away. Test in `crew.test.ts` |
-| Power distribution | 🟡 | expressed through the Reactor Technician game and reactor events; no per-building power grid |
+| Power distribution | ✅ | **Power grid** (`core/powergrid.ts`): buildings draw power by level (producers 4, Academy 5, bays 3, others 2); supply from the Magma Core (18/level), Thermal Exchanger (20/level), engineers on duty (4 each) and Reactor Technician stars (2 each). Surplus overcharges the routed sector (Industry output, Research speed or Shipyard training) up to +10%, a third each when balanced; a strained grid only loses the bonus, never lowers output. Panel on the Magma Core sheet (a typical mid-game Dome shows ~+5.6%). Tests `tests/powergrid.test.ts` |
 | Interactive building interiors | ❌ | needs interior paintings per building (brief below); only the Dome interior exists |
 | Crew panel | ✅ | `ui/crew.ts` (Dome chip 👥 → panel: population, life support, morale reasons, upkeep, events, roles). Tests `tests/crew.test.ts` |
 
@@ -281,7 +281,7 @@ stages, construction/expansion animations, caustics pass.
 Battle debrief on every report (Phase 7) · favourite heroes + whole-kit gear swap (13) · submarine engine launch cue +
 per-building voices (14) · Depths early-difficulty audit + guard-stage squad hint (11) · prerequisite jumps + Get
 resources sheet (13) · themed weekly rotation for the skill games (5) · **Picket fleets**, real Covenant dome
-reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4) · real Lure, Hunts and contested beacons (1) · Sparring Deck (6) · **synchronized Citadel battle** (1). Commits f5ddb8c … caaa281 on `dev/master-directive`.
+reinforcement in raids (1) · injured crew and Sickbay healing (2) · shared Covenant territory board (1) · **the Hadal War** (5, AD-4) · real Lure, Hunts and contested beacons (1) · Sparring Deck (6) · **synchronized Citadel battle** (1) · power grid (2). Commits f5ddb8c … caaa281 on `dev/master-directive`.
 
 ## Next session
 Work on `dev/master-directive`; do not deploy until the user says "push it now". Before deploying, the user must
@@ -294,7 +294,7 @@ Continue in this order:
 1. **Shared territory** is fully real online (structures, reserves, pins, Lure, Hunts, contested beacons).
 2. **Trench-vs-Trench real totals** (needs per-Trench worlds split server-side first). The Citadel battle is now real (session 3); next for it: Citadel cabinet titles shared between real members, and a live test on Hetzner during a Sunday battle.
 3. **The Hadal War** — built, with War Night and war record. Next: a live test on the Hetzner server with two real Covenants.
-4. Phase 2 per-building power grid; Phase 7 submarine abilities (needs VFX art).
+4. Phase 7 submarine abilities (needs VFX art). Trench-vs-Trench waits until there is more than one server/state (owner, 13 Dec).
 5. Localisation: full string extraction into `i18n.ts`; chat translation needs a paid translation API (owner decision).
 6. Owner decisions pending: season pass price ($19.99 vs suggested $9.99).
 7. Art briefs in *Required artwork* (biomes, interiors, hero generation 2, cinematic intro, combat music track).

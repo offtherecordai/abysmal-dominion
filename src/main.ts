@@ -2101,6 +2101,7 @@ async function handleClick(ev: MouseEvent) {
     }
     case 'herolevel': { const r = await exec('herolevel', v, Number(el.dataset.n || 1)); result(r, r.ok ? `Level ${r.name ?? ''}` : undefined); break; }
     case 'skillup': result(await exec('skillup', v, Number(el.dataset.i))); break;
+    case 'gridroute': { const r = await exec('gridroute', v); result(r, `⚡ Grid surplus: ${({ balanced: 'Balanced', industry: 'Industry', research: 'Research', shipyard: 'Shipyard' } as Record<string, string>)[v] ?? v}`); break; }
     case 'spartoggle': { const cur = state.sparring?.heroes ?? []; const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]; result(await exec('sparset', next)); break; }
     case 'sparclaim': { const before = Object.values(state.heroes).reduce((a, h) => a + (h?.level ?? 0), 0); const r = await exec('sparclaim'); const up = Object.values(state.heroes).reduce((a, h) => a + (h?.level ?? 0), 0) - before; result(r, `⚔ Sparring XP claimed${up > 0 ? `: +${up} level${up === 1 ? '' : 's'}` : ''}`); break; }
     case 'herofav': { const pin = !state.favHeroes?.includes(v); const r = await exec('herofav', v); result(r, pin ? '★ Pinned as a favourite' : 'Unpinned'); break; }

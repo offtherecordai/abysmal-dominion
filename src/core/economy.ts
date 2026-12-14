@@ -111,7 +111,7 @@ export function buildingTime(state: GameState, id: BuildingId, toLevel: number):
 export function researchCost(id: string, toLevel: number) { return scaled(RESEARCH_BY_ID[id].baseCost, toLevel + 2); }
 export function researchTime(state: GameState, id: string, toLevel: number): number {
   const raw = RESEARCH_BY_ID[id].baseTime * Math.pow(1.7, toLevel - 1);
-  const speed = researchBonus(state, 'researchSpeed') + outpostPct(state, 'researchPct') + prestigePerks(state).researchSpeedPct + (state.skins.equipped === 'magmacore_eclipse' ? 2 : 0) + reignPct(state, 'research') + crewPct(state, 'scientist');
+  const speed = researchBonus(state, 'researchSpeed') + outpostPct(state, 'researchPct') + prestigePerks(state).researchSpeedPct + (state.skins.equipped === 'magmacore_eclipse' ? 2 : 0) + reignPct(state, 'research') + crewPct(state, 'scientist') + gridPct(state, 'research');
   return Math.max(3, Math.round(raw / (1 + speed / 100)));
 }
 
@@ -159,6 +159,7 @@ export interface SurgeInfo { name: string; startAt: number; endAt: number; activ
 import { SURGE, SURGE_NAMES } from '../data/content';
 import { crewPct } from './crewstate';
 import { setBonus, standing as factionStanding } from './factions';
+import { gridPct } from './powergrid';
 
 /** Deterministic surge schedule: first ~25 min after start, then every 6h, 45 min long. */
 export function surgeAt(state: GameState, t = state.now): SurgeInfo | null {
@@ -210,7 +211,7 @@ export const integrityMult = (integrity: number) => (integrity >= 70 ? 1 : 0.35 
 // ---------------- Production ----------------
 /** The multipliers every producer shares (research, Prestige, the Reign, systems, badges, Mess Hall, dome integrity). */
 function producerMults(state: GameState) {
-  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state) + badgePct(state, 'yield') + buildingBonus(state, 'messhall') + catalogueBonus(state) + crewPct(state, 'engineer')) / 100) * integrityMult(Math.min(100, state.thermal.integrity + buildingBonus(state, 'sickbay')));
+  const mult = (1 + (researchBonus(state, 'production') + prestigePerks(state).productionPct + reignPct(state, 'prod') + sysProductionPct(state) + badgePct(state, 'yield') + buildingBonus(state, 'messhall') + catalogueBonus(state) + crewPct(state, 'engineer') + gridPct(state, 'industry')) / 100) * integrityMult(Math.min(100, state.thermal.integrity + buildingBonus(state, 'sickbay')));
   const templeBonus = 1 + level(state, 'temple') * 0.03;
   const resMult = Object.fromEntries(RESOURCE_IDS.map((r) => [r, 1 + researchBonus(state, 'resProduction', r) / 100])) as Record<ResourceId, number>;
   return { mult, templeBonus, resMult };
@@ -330,7 +331,7 @@ export function trainCost(state: GameState, cls: TroopClass, count: number): Ful
   return out;
 }
 export function trainTime(state: GameState, cls: TroopClass, count: number): number {
-  const speed = researchBonus(state, 'trainSpeed') + outpostPct(state, 'trainPct') + prestigePerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train') + bayTrainPct(state, cls) + crewPct(state, 'guard');
+  const speed = researchBonus(state, 'trainSpeed') + outpostPct(state, 'trainPct') + prestigePerks(state).trainSpeedPct + covenantBonus(state, 'drydock') + reignPct(state, 'train') + bayTrainPct(state, cls) + crewPct(state, 'guard') + gridPct(state, 'shipyard');
   return Math.max(2, Math.round(((TROOPS[cls].trainTime * troopTier(state).costMult * count) / (1 + speed / 100)) * conservationMult(state)));
 }
 export const maxTrainBatch = (s: GameState) => 40 + level(s, 'barracks') * 30;
