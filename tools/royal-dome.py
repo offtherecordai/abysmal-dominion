@@ -1,5 +1,5 @@
-"""The Royal Dome's pictures for the game, from the approved artwork (assets/art/royal_dome_approved.png, 1122 x 1402, the art
-team's 29-pad Royal Dome).
+"""The Royal Dome's pictures for the game, from the approved artwork (assets/art/royal_dome_approved.png, 1199 x 1312, the art
+team's Royal Dome with 28 pads round a round centre platform).
 
 Writes public/sprites/dome/royal/:
   floor.webp        the artwork itself, near-lossless
@@ -19,10 +19,12 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'assets/art/royal_dome_approved.png')
 OUT = os.path.join(ROOT, 'public/sprites/dome/royal')
-# the top of the back wall and the platform's back railing: everything above it is glass, pillars and ocean
-RAIL = [(0, 0), (1122, 0), (1122, 330), (1000, 345), (840, 335), (560, 335), (290, 335), (120, 345), (0, 330)]
-# the hanging banners between the pillars and the glowing tanks in the outer pillars (as saturated as the water): never water
-BANNERS = [(172, 205, 218, 350), (904, 205, 952, 350), (0, 240, 80, 400), (1042, 240, 1122, 400)]
+# the top of the railing round the floor (an ellipse; at the sides the glass comes down to its middle height):
+# everything above it is glass, frame and ocean
+CX, CY, RX, RY = 600, 653, 575, 338
+RAIL = [(0, 0), (1199, 0)] + [(int(x), int(CY - RY * np.sqrt(max(0.0, 1 - ((x - CX) / RX) ** 2)) - 26)) for x in range(1199, -1, -20)]
+# the glowing cyan tanks on the railing's side posts (as saturated as the water): never water
+BANNERS = [(80, 370, 125, 470), (1075, 370, 1120, 470)]
 
 
 def main():

@@ -78,3 +78,9 @@ right by 160), job 3 (8 coral plants), job 4 optional (stage 3 halo as its own p
 Dec 15, 2026: job 1 delivered as a new 29-pad Royal Dome painting with an empty raised platform (now
 assets/art/royal_dome_approved.png; the 9-pad concept is kept as royal_dome_concept_9_pads.png). In the game. Still
 open: job 2 (widen both sides: the outer pads end ~15 px from the painting's edges), job 3 (coral), job 4 (halo).
+
+Dec 15, 2026 (later): the art team sent two more Royal Domes. The portrait one (1199 x 1312, 28 pads round a flat
+round centre platform: exactly the game's 28 buildings plus the Magma Core) is now assets/art/royal_dome_approved.png
+and in the game. Kept for the record: royal_dome_wide_alternative.png (landscape, 30 pads) and
+royal_dome_concept_raised_platform.png (the 29-pad version). Its outer pads end ~80 px from the painting's edges, so
+job 2 (widen) is less pressing; jobs 3 (coral) and 4 (halo) still open.
