@@ -70,3 +70,7 @@ domeart.ts. The slots stay as they are.
 Also needed for the outer buildings: the right-hand button column covers the rightmost pads (the painting ends ~56 px
 past them), so a strip of matching artwork past the left and right edges (about 160 px a side at 1x) would let the
 camera bring them clear.
+
+Superseded Dec 15, 2026 by Art_Request_Royal_Dome_All.zip, sent to the owner: job 1 (19 pads, empty platform), job 2 (widen
+both sides by 160 px at 1x; on arrival, a SURROUND-style margin in painted.ts or a wider DOME_ART with every x moved
+right by 160), job 3 (8 coral plants), job 4 optional (stage 3 halo as its own piece).
