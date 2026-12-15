@@ -4080,7 +4080,7 @@ img.img-missing { object-fit: contain; opacity: .7; filter: none !important; }
 @keyframes seLunge { 0% { translate: 0 0; } 25% { translate: calc(var(--lx, -1) * -8px) -3px; } 55% { translate: calc(var(--lx, -1) * 30px) 4px; } 100% { translate: 0 0; } }
 .sea-obj.monster.se-hit > img, .sea-sub.se-hit > img { animation: seHit .32s ease-out; }
 @keyframes seHit { 0% { filter: brightness(2.6) saturate(.3); } 100% { filter: none; } }
-.se-enc { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.se-enc { position: absolute; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; contain: strict; }
 .se-enc > div { position: absolute; left: 0; top: 0; will-change: transform; }
 .se-enc .se-hud { position: absolute; left: 50%; top: max(70px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border-radius: 999px; background: #031426e6; border: 1px solid #22d3ee88; box-shadow: 0 0 18px #22d3ee44; color: #e0f2fe; font-size: 13px; pointer-events: auto; white-space: nowrap; animation: btIn .3s ease-out; }
 .se-enc .se-hud b { color: #67e8f9; letter-spacing: .14em; text-transform: uppercase; font-size: 11px; }
@@ -6788,50 +6788,6 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .painted-head { min-height: 78px; border-radius: 12px; margin-bottom: 6px; background: linear-gradient(90deg, #030d18f5 0%, #030d18c0 52%, #030d1833 100%), var(--ph) 70% 60% / cover no-repeat; }
 .painted-head h2 { text-shadow: 0 2px 6px #000; }
 
-/* ---- Battles played on the Trench Map (no cut to the battle scene) ---- */
-.se-enc.mb .mb-top { position: absolute; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 64px); pointer-events: auto; padding: 8px 10px 9px; border-radius: 16px;
-  background: linear-gradient(180deg, #031426f2, #031426d9); border: 1px solid #22d3ee55; box-shadow: 0 8px 24px #0009; font: 600 13px var(--font-body, system-ui, sans-serif); color: #e0f2fe; }
-.mb-row { display: flex; align-items: center; gap: 8px; }
-.mb-badge { flex: none; padding: 3px 10px; border-radius: 999px; border: 1px solid #67e8f9; color: #a5f3fc; font: 700 11px var(--font-display); letter-spacing: .14em; text-transform: uppercase; }
-.mb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-.mb-speed, .se-enc.mb .se-skip { flex: none; border: 1px solid #67e8f9aa; background: #0b2a44; color: #e0f2fe; border-radius: 10px; padding: 5px 10px; font: 700 13px var(--font-body, system-ui, sans-serif); cursor: pointer; }
-.mb-speed.fast { background: #0e7490; }
-.se-enc.mb button[disabled] { opacity: .45; }
-.mb-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 7px; }
-.mb-side small { display: block; font: 700 10px var(--font-display); letter-spacing: .12em; text-transform: uppercase; color: #67e8f9; }
-.mb-side.foe small { text-align: right; color: #c4b5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mb-side i { position: relative; display: block; height: 9px; margin: 4px 0 3px; border-radius: 9px; background: #0a1c2e; border: 1px solid #1e3a5f; overflow: hidden; }
-.mb-side i u, .mb-side i s { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 9px; transition: width .25s ease-out; }
-.mb-side i s { background: #ffffff55; transition: width .5s ease-in; z-index: 0; }
-.mb-side i u { z-index: 1; background: linear-gradient(90deg, #22d3ee, #5eead4); box-shadow: 0 0 8px #22d3ee88; }
-.mb-side.foe i u { background: linear-gradient(90deg, #8b5cf6, #c4b5fd); box-shadow: 0 0 8px #8b5cf688; }
-.mb-side em { font: 700 12px var(--font-display); font-style: normal; color: #e2e8f0; }
-.mb-side.foe em { display: block; text-align: right; }
-.se-enc.mb .mb-bursts { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 248px); transform: translateX(-50%); width: max-content; max-width: 64vw; display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; }
-.mb-call { padding: 6px 14px; border-radius: 999px; border: 1.5px solid #34d399; background: #022c22e6; color: #d1fae5; font: 700 14px var(--font-display); box-shadow: 0 0 12px #10b98155; animation: mbIn .3s ease-out; transition: opacity .4s; }
-.mb-call.ab { border-color: #67e8f9; background: #082f49e6; color: #e0f2fe; box-shadow: 0 0 12px #22d3ee55; }
-.mb-call.out { opacity: 0; }
-@keyframes mbIn { from { opacity: 0; transform: translateY(10px); } }
-.se-enc > .mb-fx { background: no-repeat 0 0 / 800% 100%; mix-blend-mode: screen; }
-.se-enc > .mb-herald { left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 10px 22px; border-radius: 14px; background: #020c18cc; border: 1px solid #67e8f966; animation: mbHerald 2.4s ease-out forwards; }
-.mb-herald b { font: 800 22px var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: #a5f3fc; text-shadow: 0 0 12px #22d3ee; white-space: nowrap; }
-.mb-herald.lose b { color: #fecaca; text-shadow: 0 0 12px #ef4444; }
-@keyframes mbHerald { 0% { opacity: 0; scale: .7; } 12% { opacity: 1; scale: 1.06; } 20% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
-.sea-obj.monster.mb-down > img { animation: mbDown 1.2s ease-in forwards; }
-@keyframes mbDown { 0% { filter: brightness(2) saturate(.4); } 30% { filter: brightness(1.2); opacity: 1; } 100% { opacity: 0; translate: 0 24px; filter: brightness(.4) saturate(.3); } }
-.se-enc.mb .mb-result { position: absolute; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 150px); pointer-events: auto; display: flex; justify-content: center; }
-.mb-card { width: min(420px, 100%); padding: 14px 16px 12px; border-radius: 18px; background: linear-gradient(180deg, #061a2ef7, #04101ef7); border: 1.5px solid #22d3ee88; box-shadow: 0 12px 34px #000c, 0 0 24px #22d3ee33; color: #e0f2fe; animation: mbIn .35s ease-out; text-align: center; }
-.mb-card.loss { border-color: #f8717188; box-shadow: 0 12px 34px #000c, 0 0 24px #ef444433; }
-.mb-card h2 { margin: 0; font: 800 26px var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: #a5f3fc; }
-.mb-card.loss h2 { color: #fecaca; }
-.mb-card p { margin: 2px 0 8px; color: #bae6fd; font-size: 13px; }
-.mb-card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 0 0 8px; }
-.mb-card dl div { padding: 5px 8px; border-radius: 10px; background: #0a2238; text-align: left; } .mb-card dt { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #7dd3fc; } .mb-card dd { margin: 0; font: 700 15px var(--font-display); }
-.mb-loot { margin: 0 0 10px; } .mb-loot small { display: block; color: #7dd3fc; font-size: 11px; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .08em; }
-.mb-loot .chips { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; } .mb-loot .chips span { padding: 3px 9px; border-radius: 999px; background: #0e2a44; border: 1px solid #1e4a72; font-size: 12px; }
-.mb-acts { display: flex; gap: 8px; } .mb-btn { flex: 1; padding: 10px; border-radius: 12px; border: 1px solid #22d3ee; background: linear-gradient(180deg, #0891b2, #0e7490); color: #fff; font: 800 14px var(--font-display); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
-.mb-btn.ghost { background: #0b2a44; border-color: #38bdf866; color: #bae6fd; }
-@media (prefers-reduced-motion: reduce) { .mb-call, .mb-card, .se-enc > .mb-herald, .sea-obj.monster.mb-down > img { animation: none; } }
 
 /* Trench Map: the alert chips (Ghost Veil, offers, heat) run as one row along the top-right edge, and the side buttons
    start just under them (main.ts measures the row as --rail-h), so neither ever covers the other or floats mid-map. */
@@ -6859,3 +6815,55 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 
 /* The blurred floor beyond the painting (360 px of mirrored floor on each side of the 1199 x 1312 painting). */
 .pd-beyond { position: absolute; left: -30.025%; top: -27.439%; width: 160.05%; height: 154.878%; max-width: none; pointer-events: none; z-index: -1; }
+
+/* ---- Battles fought on the Trench Map, in place (ui/seamap.ts mapEncounter): nothing here takes a tap ---- */
+.se-enc .mb-hp { width: 86px; padding: 2px; border-radius: 6px; background: #020b16d9; border: 1px solid #ffffff22; }
+.se-enc .mb-hp i { position: relative; display: block; height: 6px; border-radius: 4px; overflow: hidden; background: #0f172a; }
+.se-enc .mb-hp u, .se-enc .mb-hp s { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; text-decoration: none; }
+.se-enc .mb-hp s { background: #fef3c7aa; transition: width .5s ease-out; }
+.se-enc .mb-hp u { z-index: 1; transition: width .18s linear; }
+.se-enc .mb-hp.foe u { background: linear-gradient(90deg, #ef4444, #f97316); }
+.se-enc .mb-hp.you u { background: linear-gradient(90deg, #22d3ee, #34d399); }
+.se-enc .mb-hp em { display: block; margin-top: 1px; font: 700 9.5px/1.15 var(--font-display, sans-serif); font-style: normal; color: #fecaca; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.se-enc .mb-hp.you { width: 64px; }
+.se-enc .mb-calls { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.se-enc .mb-call { padding: 3px 9px; border-radius: 999px; border: 1px solid #34d399; background: #022c22e0; color: #d1fae5; font: 700 11px var(--font-display, sans-serif); white-space: nowrap; animation: mbIn .25s ease-out; transition: opacity .4s; }
+.se-enc .mb-call.ab { border-color: #67e8f9; background: #082f49e0; color: #e0f2fe; }
+.se-enc .mb-call.out { opacity: 0; }
+@keyframes mbIn { from { opacity: 0; transform: translateY(6px); } }
+.se-enc > .mb-fx { background: no-repeat 0 0 / 800% 100%; mix-blend-mode: screen; }
+.se-enc > .se-shock { width: 70px; height: 70px; border-radius: 50%; border: 3px solid #bae6fd; box-shadow: 0 0 14px #38bdf8aa, inset 0 0 10px #38bdf866; }
+.se-enc > .se-bub { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #e0f2fecc; background: radial-gradient(circle at 35% 35%, #ffffffaa, #7dd3fc22 60%); }
+.se-enc > .mb-verdict { padding: 4px 12px; border-radius: 10px; background: #020c18cc; border: 1px solid #67e8f966; white-space: nowrap; }
+.se-enc > .mb-verdict b { font: 800 14px var(--font-display, sans-serif); letter-spacing: .12em; text-transform: uppercase; color: #a5f3fc; }
+.se-enc > .mb-verdict.lose b { color: #fecaca; }
+.se-enc > .mb-loot-float .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 220px; }
+.se-enc > .mb-loot-float .chips span { padding: 2px 8px; border-radius: 999px; background: #3b2a06e6; border: 1px solid #fbbf24aa; color: #fde68a; font: 700 11px var(--font-display, sans-serif); white-space: nowrap; }
+.sea-obj.monster.mb-down > img { animation: mbDown 1.6s ease-in forwards; }
+@keyframes mbDown { 0% { transform: none; opacity: 1; filter: none; } 25% { transform: rotate(-6deg) translateY(4px); } 100% { transform: rotate(14deg) translateY(40px) scale(.85); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .se-enc .mb-call, .sea-obj.monster.mb-down > img { animation: none; } }
+
+/* ---- Monsters alive on the map. Only the ones in view animate (the rest are culled, display: none), the motion is a
+   transform on the picture alone, and it pauses while the map is dragged or zoomed so a gesture never repaints them.
+   Each body plan has its own idle and its own strike: claws shuffle and snap, coils undulate and whip, jaws bob and
+   lunge, titans heave slowly and slam. */
+.seamap:not(.strategic) .sea-obj.monster:not(.engaged) > img { animation: var(--idle, mIdle) var(--idur, 3.6s) ease-in-out infinite; transform-origin: 50% 80%; }
+.seamap.dragging .sea-obj.monster > img, .seamap.zooming .sea-obj.monster > img { animation-play-state: paused; }
+.sea-obj.monster.sp-claw { --idle: mClaw; --idur: 2.4s; } .sea-obj.monster.sp-coil { --idle: mCoil; --idur: 3.2s; }
+.sea-obj.monster.sp-jaw { --idle: mJaw; --idur: 3s; } .sea-obj.monster.sp-titan { --idle: mTitan; --idur: 5.2s; }
+@keyframes mIdle { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(1.015); } }
+@keyframes mClaw { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-2px) rotate(-1.2deg); } 75% { transform: translateX(2px) rotate(1.2deg); } }
+@keyframes mCoil { 0%, 100% { transform: skewX(0) translateY(0); } 33% { transform: skewX(2.5deg) translateY(-2px); } 66% { transform: skewX(-2.5deg) translateY(1px); } }
+@keyframes mJaw { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-4px) rotate(-1.5deg) scale(1.02); } }
+@keyframes mTitan { 0%, 100% { transform: scale(1) translateY(0); } 50% { transform: scale(1.025, 1.035) translateY(-2px); } }
+/* The strike, by body plan (the whole pin moves with `translate`, so it combines with the idle on the picture). */
+.sea-obj.monster.sp-claw.se-lunge { animation: seSnap .45s cubic-bezier(.3, 1.5, .5, 1); }
+.sea-obj.monster.sp-coil.se-lunge { animation: seWhip .55s cubic-bezier(.3, 1.3, .5, 1); }
+.sea-obj.monster.sp-titan.se-lunge { animation: seSlam .7s cubic-bezier(.4, 1.2, .5, 1); }
+@keyframes seSnap { 0% { translate: 0 0; } 30% { translate: calc(var(--lx, -1) * -5px) 0; } 50% { translate: calc(var(--lx, -1) * 22px) -2px; } 60% { translate: calc(var(--lx, -1) * 18px) 0; } 100% { translate: 0 0; } }
+@keyframes seWhip { 0% { translate: 0 0; } 35% { translate: calc(var(--lx, -1) * -10px) -6px; } 60% { translate: calc(var(--lx, -1) * 36px) 6px; } 100% { translate: 0 0; } }
+@keyframes seSlam { 0% { translate: 0 0; } 40% { translate: 0 -14px; } 62% { translate: calc(var(--lx, -1) * 16px) 8px; } 100% { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .seamap .sea-obj.monster > img { animation: none !important; } }
+/* A notice with a button (a battle result, "Report"): one wide line of text beside its button, not a narrow column. */
+.toast.act { width: min(92vw, 420px); max-width: none; box-sizing: border-box; justify-content: space-between; }
+.toast.act { -webkit-line-clamp: unset; }

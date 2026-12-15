@@ -135,7 +135,7 @@ import {
   DOCK_TABS, alertBar, alertRail, bottomDock, hudTop, queuesDrawer, questPill, baseView, clampSquad, lazyHtml, loadLazy, mapView, modalHtml, onLazyReady,
   type ChatChan, type ChatMsg, type Intel, type NetUi, type RealTarget, type Tab, type UiState,
 } from './ui/views';
-import { shopRoute } from './ui/common';
+import { grantText, shopRoute } from './ui/common';
 import type { ExTab, ShopTab } from './ui/types';
 import { stockShelf } from './core/dailystock';
 import { packItem, type PackTab } from './core/backpack';
@@ -1035,35 +1035,38 @@ function huntMarch(r: CombatReport) {
   return state.marches.find((m) => m.target.type === 'monster' && m.target.id === id && Math.abs(m.arriveAt - r.at) < 5_000);
 }
 /**
- * Sea Monster hunts, rallies on a monster and Strata Pocket contests seen on the Trench Map play out right there: the
- * camera frames the fleet and its target and the whole battle runs on the map, ending in a result card over it (no
- * cut to the battle scene). Replays from Reports still open the battle scene.
+ * Sea Monster hunts, rallies on a monster and Strata Pocket contests play out where they happen on the Trench Map
+ * (ui/seamap.ts mapEncounter): never a separate battle screen, never a camera move, never a card in the way. When the
+ * battle has played, a short notice names the result and offers the report. Off the map, the notice comes at once.
  */
+const isMapBattle = (r: CombatReport) => r.kind === 'hunt' || r.kind === 'rally' || (r.kind === 'contest' && r.title.startsWith('Pocket Contest'));
+function battleNotice(r: CombatReport) {
+  const got = r.won && r.loot.length ? ` · ${r.loot.slice(0, 2).map((g) => grantText(g)).join(', ')}${r.loot.length > 2 ? '…' : ''}` : '';
+  notice(`${r.title}: ${r.won ? 'victory' : 'defeat'}${got}`, 'Report', () => { ui.modal = { kind: 'reportview', id: r.id }; render(); });
+}
 function huntOnMap(r: CombatReport): boolean {
   const M = sea.mod, m = huntMarch(r);
-  if (!M || !m || ui.tab !== 'map' || ui.modal || ui.sheet || ui.eng || ui.fleet) return false;
-  battleLoading = true;
-  const ok = M.mapEncounter(state, m, r, {
-    report: (id) => { ui.modal = { kind: 'reportview', id }; render(); },
-    closed: () => { battleLoading = false; M.releaseEngaged(); render(); window.setTimeout(nextQueuedBattle, 400); },
-  });
-  if (!ok) battleLoading = false;
-  else if (r.kind === 'contest') render(); // put the rival's submarine back on its berth for the clash
+  if (!M || !m) return false;
+  const ok = M.mapEncounter(state, m, r, { done: (rep) => { M.releaseEngaged(m.spawn); battleNotice(rep); if (ui.tab === 'map') render(); } });
+  if (ok && r.kind === 'contest' && ui.tab === 'map') render(); // put the rival's submarine back on its berth for the clash
   return ok;
 }
 function nextQueuedBattle() {
   if (battleOpen() || battleLoading || document.hidden) return;
   while (battleQueue.length) {
     const r = state.reports.find((x) => x.id === battleQueue.shift());
-    if (r) { if (!huntOnMap(r)) showBattle(r); return; }
+    if (r) { showBattle(r); return; }
   }
 }
-/** New reports from marches resolving (hunts, rallies, sieges, raids, beacons) open the scene, newest few only. */
+/** New reports from marches resolving: hunts, rallies and contests play on the map; sieges, raids and beacons open their scene. */
 function watchNewReports() {
   const fresh = (state.reports ?? []).filter((r) => !seenReports.has(r.id));
   if (!fresh.length) return;
   fresh.forEach((r) => seenReports.add(r.id));
-  const show = fresh.filter((r) => r.scene && watchable(r) && r.kind !== 'sublevel' && r.kind !== 'bounty' && state.now - r.at < 120_000).reverse().slice(-3);
+  const recent = fresh.filter((r) => r.scene && watchable(r) && r.kind !== 'sublevel' && r.kind !== 'bounty' && state.now - r.at < 120_000).reverse();
+  // Map battles: each plays at its own spot (several at once are fine), or, if it cannot be shown, its notice comes now.
+  for (const r of recent.filter(isMapBattle)) if (!(ui.tab === 'map' && huntOnMap(r))) battleNotice(r);
+  const show = recent.filter((r) => !isMapBattle(r)).slice(-3);
   if (!show.length) return;
   // Off the map, or in the middle of something: do not take over the screen. A notice offers the replay, and the
   // report waits (unread) under Reports.

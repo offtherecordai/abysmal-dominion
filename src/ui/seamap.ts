@@ -1275,9 +1275,10 @@ function pocketBerth(p: { x: number; y: number }, home: { x: number; y: number }
 function subPlan(s: GameState, m: March, now: number): SubPlan {
   const home = tilePos(homeTile(s.world));
   // During a pocket contest the arriving squad holds a little further out: the rival's submarine has the berth.
-  const target = enc?.march === m.id && enc.hold ? enc.hold : standOff(m, home, marchTarget(s, m, home));
+  const e = encFor(m.id);
+  const target = e?.hold ? e.hold : standOff(m, home, marchTarget(s, m, home));
   // During its on-map strike the fleet holds at the stand-off point, bow on the monster.
-  if (enc?.march === m.id) now = Math.min(now, m.arriveAt - 1);
+  if (e) now = Math.min(now, m.arriveAt - 1);
   // A dredging squad counts as 'out' until it lifts anchor: it holds at its berth, bow on the pocket.
   const out = now < (m.target.type === 'node' && m.holdUntil ? m.holdUntil : m.arriveAt);
   // A rally waits at home until it launches; a dredging fleet holds at its pocket until its cargo holds are full.
@@ -1289,7 +1290,7 @@ function subPlan(s: GameState, m: March, now: number): SubPlan {
   const goingRight = b.x >= a.x, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
   // Arrived on a Strata Pocket, or within a whisker of its berth: docked. It stops steering, sits level with its bow on
   // the pocket and stays planted on the berth until it lifts anchor (holdUntil), then sails home.
-  if (out && m.target.type === 'node' && !m.recall && enc?.march !== m.id && (now >= m.arriveAt || Math.hypot(b.x - x, b.y - y) < ARRIVE_EPS)) {
+  if (out && m.target.type === 'node' && !m.recall && !e && (now >= m.arriveAt || Math.hypot(b.x - x, b.y - y) < ARRIVE_EPS)) {
     // It glides off its berth into the pocket over DOCK_MS while it fades and shrinks (styles.css .sea-sub.docked),
     // then stays out of sight until it lifts anchor: the pocket shows the squad at work instead.
     const pocket = marchTarget(s, m, home), faceRight = pocket.x >= b.x, since = Math.max(0, now - m.arriveAt), d = Math.min(1, since / DOCK_MS);
@@ -1533,25 +1534,36 @@ function drawSnow(vp: HTMLElement, tSec: number) {
   ctx.globalAlpha = 1;
 }
 
-// ---------------- On-map encounter: a hunting fleet reaches its monster ----------------
-/** The fleet whose strike is playing (its sub holds at the stand-off point while it does). */
-let enc: { march: string; hold?: { x: number; y: number }; node?: string; rival?: PocketOccupant | null } | null = null;
-export const encounterActive = () => !!enc;
+// ---------------- On-map encounters: battles fought where the target is ----------------
+/**
+ * Fleets fighting right now (march id → encounter). Each sub holds at its stand-off point while its battle plays;
+ * a contest keeps its rival on the berth for the whole fight, even once the squad has turned for home.
+ */
+interface Enc { march: string; hold?: { x: number; y: number }; node?: string; rival?: PocketOccupant | null }
+const encs = new Map<string, Enc>();
+export const encounterActive = () => encs.size > 0;
+const encFor = (marchId: string) => encs.get(marchId);
+const encOnNode = (nodeId: string) => { for (const e of encs.values()) if (e.node === nodeId) return e; return undefined; };
 
-/** What the app does once the player closes a battle played on the map. */
-export interface MapBattleHooks { report: (id: string) => void; closed: () => void }
-const MB_SPEED_KEY = 'abysmal-dominion.mapbattle-speed';
+/** What the app hears when a battle on the map has finished playing (the outcome itself was settled long before). */
+export interface MapBattleHooks { done: (r: CombatReport) => void }
 const HP_PER_SUB = 100;
+/** Effects are only spawned for battles within this many screen pixels of the view (the rest just keep their clock). */
+const ENC_CULL_PX = 260;
 const squadTotal = (q: Partial<Record<string, number>>) => Object.values(q).reduce<number>((a, n) => a + (n ?? 0), 0);
 /**
- * A hunt (or a rally on a monster, or a Strata Pocket contest) plays out right on the Trench Map: no cut to another
- * screen. The camera frames the fleet and its target; a header carries both health bars; every round of the battle
- * report plays as a torpedo volley and the target's answer, with damage numbers, hero skills and the squadron's ability
- * effect (Art Batch 24); then the target sinks (or the fleet breaks off) and a result card with the loot stands over
- * the map. 1x / 2x and Skip work as in the battle scene. Returns false when there is no map to play it on.
+ * A hunt (or a rally on a monster, or a Strata Pocket contest) plays out where it happens on the Trench Map. Nothing
+ * takes over the screen: the camera stays where the player put it, no panel or card covers the map, and the player can
+ * pan away, open menus, send other fleets or leave the map. Several battles can play at once.
+ *
+ * The outcome is not decided here: the game settled it when the fleet arrived (the same combat engine as ever, on the
+ * server for online players), and this only shows the battle report: small health bars over both sides, every round
+ * as a torpedo volley and the target's answer with damage numbers, hero skills over the fleet, the squadron's ability
+ * effect (Art Batch 24), then the target's defeat and its rewards floating over the spot. Effects are drawn only
+ * near the view and use a handful of pooled-size elements; a battle far off screen just runs its clock.
  */
 export function mapEncounter(s: GameState, m: March, r: CombatReport, hooks: MapBattleHooks): boolean {
-  const vp = viewport(); if (!vp || !cam.ready || enc) return false;
+  if (encs.has(m.id) || !cam.ready) return false;
   const home = tilePos(homeTile(s.world)), pocket = m.target.type === 'node';
   const def = pocket ? undefined : leveledMonster(m.target.id, m.lv);
   if (!pocket && !def) return false;
@@ -1563,113 +1575,116 @@ export function mapEncounter(s: GameState, m: March, r: CombatReport, hooks: Map
     mon = be; hold = { x: be.x + (dx / len) * 150, y: be.y + (dy / len) * 110 }; sub = hold;
   }
   const mw = def ? monsterWidth(def) : 92;
-  // A contest keeps its rival on the berth for the whole fight, even once the squad has turned for home (or is home).
-  enc = { march: m.id, hold, node: pocket ? m.target.id : undefined, rival: pocket ? rivalAt(s, m) : undefined };
+  // Bigger, stronger monsters get bigger blasts.
+  const heft = def ? Math.min(1.8, 0.85 + def.level * 0.04 + (mw > 160 ? 0.3 : 0)) : 1;
+  encs.set(m.id, { march: m.id, hold, node: pocket ? m.target.id : undefined, rival: pocket ? rivalAt(s, m) : undefined });
   if (m.spawn && !pocket) engaged.add(m.spawn);
-  playBattleCue();
-  // Frame both: centred on the gap, a little above the middle (the result card sits below), close enough to read.
-  const vpw = viewW(vp), gapPx = Math.hypot(mon.x - sub.x, mon.y - sub.y) + mw;
-  // Nudged a little left of centre so neither side ends up under the right-hand button rail.
-  const fz = Math.min(1.1, Math.max(cam.z, 0.78, Math.min(1.1, (vpw * 0.6) / Math.max(1, gapPx))));
-  camTo((sub.x + mon.x) / 2 + 28 / fz, (sub.y + mon.y) / 2, fz, 0.42, 650);
   const foeName = pocket ? (r.scene?.name ?? 'Rival squad') : def!.name;
-  const badge = pocket ? 'Pocket contest' : m.rally ? 'Rally' : 'Solo hunt';
   const youStart = squadTotal(b.attackerStart) * HP_PER_SUB, foeStart = squadTotal(b.defenderStart) * HP_PER_SUB;
   let youHp = youStart, foeHp = foeStart;
-  let speed = 1; try { speed = Number(globalThis.localStorage?.getItem(MB_SPEED_KEY)) === 2 ? 2 : 1; } catch { /* private mode */ }
+  // One layer per battle, over the map but under every panel and menu, and never taking a tap.
   const layer = document.createElement('div');
-  layer.className = 'se-enc mb'; layer.setAttribute('role', 'region'); layer.setAttribute('aria-label', `${badge}: ${foeName}`);
-  layer.innerHTML = `<section class="mb-top">
-      <div class="mb-row"><span class="mb-badge">${badge}</span><b class="mb-name">${pocket ? '' : `Lv ${def!.level} `}${esc(foeName)}</b>
-        <button class="mb-speed${speed > 1 ? ' fast' : ''}" type="button">${speed}x</button><button class="se-skip" type="button">Skip ⏭</button></div>
-      <div class="mb-bars"><div class="mb-side you"><small>Your fleet</small><i><u></u><s></s></i><em></em></div>
-        <div class="mb-side foe"><small>${esc(foeName)}</small><i><u></u><s></s></i><em></em></div></div>
-    </section><section class="mb-bursts"></section><section class="mb-result" hidden></section>`;
-  document.body.appendChild(layer);
+  layer.className = 'se-enc'; layer.setAttribute('aria-hidden', 'true');
+  layer.innerHTML = `<div class="mb-hp foe"><i><u></u><s></s></i><em>${pocket ? '' : `Lv ${def!.level} `}${esc(foeName)}</em></div>
+    <div class="mb-hp you"><i><u></u><s></s></i></div><div class="mb-calls"></div>`;
+  const hpFoe = layer.querySelector<HTMLElement>('.mb-hp.foe')!, hpYou = layer.querySelector<HTMLElement>('.mb-hp.you')!, calls = layer.querySelector<HTMLElement>('.mb-calls')!;
   const bars = () => {
-    for (const [side, hp, max] of [['you', youHp, youStart], ['foe', foeHp, foeStart]] as const) {
-      const el = layer.querySelector<HTMLElement>(`.mb-side.${side}`)!, k = Math.max(0, Math.min(1, hp / Math.max(1, max)));
+    for (const [el, hp, max] of [[hpYou, youHp, youStart], [hpFoe, foeHp, foeStart]] as const) {
+      const k = Math.max(0, Math.min(1, hp / Math.max(1, max)));
       el.querySelector<HTMLElement>('u')!.style.width = `${(k * 100).toFixed(1)}%`;
-      el.querySelector<HTMLElement>('em')!.textContent = `${fmtCompactHp(hp)} / ${fmtCompactHp(max)}`;
-      // the pale "damage taken" bar trails the real one, as in the battle scene
-      const trail = el.querySelector<HTMLElement>('s')!; window.setTimeout(() => { trail.style.width = `${(k * 100).toFixed(1)}%`; }, 350 / speed);
+      const trail = el.querySelector<HTMLElement>('s')!; window.setTimeout(() => { trail.style.width = `${(k * 100).toFixed(1)}%`; }, 350);
     }
   };
   bars();
   const monEl = () => (pocket ? viewport()?.querySelector<HTMLElement>(`.sea-crew[data-v="node:${CSS.escape(m.target.id)}"] .crew-sub`) : viewport()?.querySelector<HTMLElement>(`.sea-obj.monster[data-v="monster:${def!.id}:${m.spawn}"]`)) ?? null;
   const subEl = () => viewport()?.querySelector<HTMLElement>(`.sea-sub[data-march="${CSS.escape(m.id)}"]`);
-  const scr = (p: { x: number; y: number }) => { const v = viewport(), rc = v?.getBoundingClientRect(); return rc ? { x: rc.left + cam.x + p.x * cam.z, y: rc.top + cam.y + p.y * cam.z } : { x: -999, y: -999 }; };
-  // Everything runs on one clock, so 2x speeds it all up and Skip stops it all at once.
+  // The layer lives in the map viewport (over the seabed and pins, under the map's own buttons), in its pixels.
+  let rc: { w: number; h: number } | null = null;
+  const scr = (p: { x: number; y: number }) => (rc ? { x: cam.x + p.x * cam.z, y: cam.y + p.y * cam.z } : { x: -9999, y: -9999 });
+  /** Is the battle near enough the view to draw? */
+  const near = () => {
+    if (!rc) return false;
+    const a = scr(sub), c = scr(mon), pad = ENC_CULL_PX + mw * cam.z;
+    const x0 = Math.min(a.x, c.x) - pad, x1 = Math.max(a.x, c.x) + pad, y0 = Math.min(a.y, c.y) - pad, y1 = Math.max(a.y, c.y) + pad;
+    return x1 > 0 && x0 < rc.w && y1 > 0 && y0 < rc.h;
+  };
+  const sc = () => Math.max(0.45, Math.min(1.2, cam.z));
   interface Fx { t0: number; dur: number; step: (k: number) => void; end?: () => void }
-  let fx: Fx[] = [], raf = 0, over = false, ended = false, clock = 0, last = performance.now();
+  let fx: Fx[] = [], raf = 0, over = false, clock = 0, last = performance.now(), shown = true, cued = false;
   const events: { at: number; run: () => void }[] = [];
   const at = (ms: number, fn: () => void) => events.push({ at: ms, run: fn });
   const later = (ms: number, fn: () => void) => at(clock + ms, fn);
   const anim = (dur: number, step: (k: number) => void, end?: () => void) => fx.push({ t0: clock, dur, step, end });
+  /** Effects are only made near the view; far away a battle runs silently, and its health bars still track. */
+  const live = () => shown && near();
+  const MAX_FX = 40;
   const put = (cls: string, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; layer.appendChild(e); return e; };
-  const place = (e: HTMLElement, p: { x: number; y: number }, rot = 0, sc = 1) => { e.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg) scale(${sc.toFixed(3)})`; };
+  const place = (e: HTMLElement, p: { x: number; y: number }, rot = 0, k = 1) => { e.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg) scale(${k.toFixed(3)})`; };
   const jitter = (p: { x: number; y: number }, rr: number) => ({ x: p.x + (Math.random() - 0.5) * rr, y: p.y + (Math.random() - 0.5) * rr * 0.6 });
-  function splash(w: { x: number; y: number }, cls: string) {
-    for (const [d, big] of [[0, 1], [90, 0.7]] as const) later(d, () => { const e = put(`se-splash ${cls}`); anim(560, (k) => { place(e, scr(w), 0, (0.3 + k * 1.5) * big * Math.max(0.6, cam.z)); e.style.opacity = `${1 - k}`; }, () => e.remove()); });
-    const f = put(`se-flash ${cls}`); anim(260, (k) => { place(f, scr(w), 0, (0.6 + k) * Math.max(0.6, cam.z)); f.style.opacity = `${1 - k}`; }, () => f.remove());
+  function splash(w: { x: number; y: number }, cls: string, big = 1) {
+    if (!live() || fx.length > MAX_FX) return;
+    for (const [d, k0] of [[0, 1], [90, 0.7]] as const) later(d, () => { const e = put(`se-splash ${cls}`); anim(560, (k) => { place(e, scr(w), 0, (0.3 + k * 1.5) * k0 * big * sc()); e.style.opacity = `${1 - k}`; }, () => e.remove()); });
+    const f = put(`se-flash ${cls}`); anim(260, (k) => { place(f, scr(w), 0, (0.6 + k) * big * sc()); f.style.opacity = `${1 - k}`; }, () => f.remove());
+    // a ring of pressure and a few rising bubbles
+    const ring = put('se-shock'); anim(520, (k) => { place(ring, scr(w), 0, (0.2 + k * 1.8) * big * sc()); ring.style.opacity = `${(1 - k) * 0.7}`; }, () => ring.remove());
+    for (let i = 0; i < 3; i++) { const bub = put('se-bub'), dx = (Math.random() - 0.5) * 40; anim(900 + i * 120, (k) => { const p = scr(w); place(bub, { x: p.x + dx * k, y: p.y - k * 60 * sc() }, 0, sc()); bub.style.opacity = `${(1 - k) * 0.8}`; }, () => bub.remove()); }
   }
   function number(w: { x: number; y: number }, v: number, cls: string) {
+    if (!live()) return;
     const e = put(`se-dmg ${cls}`, `-${fmtNum(Math.max(1, Math.round(v)))}`), dx = (Math.random() - 0.5) * 30;
-    anim(1000, (k) => { const p = scr(w); place(e, { x: p.x + dx * k, y: p.y - 18 - k * 46 }, 0, k < 0.15 ? 0.6 + k * 4 : 1.2 - k * 0.2); e.style.opacity = `${k < 0.7 ? 1 : (1 - k) / 0.3}`; }, () => e.remove());
+    anim(1000, (k) => { const p = scr(w); place(e, { x: p.x + dx * k, y: p.y - 18 - k * 46 }, 0, (k < 0.15 ? 0.6 + k * 4 : 1.2 - k * 0.2) * Math.max(0.7, sc())); e.style.opacity = `${k < 0.7 ? 1 : (1 - k) / 0.3}`; }, () => e.remove());
   }
   function hitFlash(el: HTMLElement | null | undefined) { if (!el) return; el.classList.remove('se-hit'); void el.offsetWidth; el.classList.add('se-hit'); }
-  /** A projectile with a glowing wake from `a` to `b` (world points), riding a shallow arc. */
   function torpedo(a: { x: number; y: number }, bb: { x: number; y: number }, cls: string, dur: number, arc: number, onHit: () => void) {
-    const head = put(`se-torp ${cls}`, '<i></i>'), trail: HTMLElement[] = Array.from({ length: 7 }, () => put(`se-trail ${cls}`));
+    if (!live()) { later(dur, onHit); return; }
+    const head = put(`se-torp ${cls}`, '<i></i>'), trail: HTMLElement[] = Array.from({ length: 5 }, () => put(`se-trail ${cls}`));
     const pts: { x: number; y: number }[] = [];
     anim(dur, (k) => {
       const e = k * k * (3 - 2 * k) * 0.35 + k * 0.65, w = { x: a.x + (bb.x - a.x) * e, y: a.y + (bb.y - a.y) * e - Math.sin(e * Math.PI) * arc };
       const p = scr(w), q = pts[pts.length - 1] ?? p;
-      place(head, p, (Math.atan2(p.y - q.y, p.x - q.x) * 180) / Math.PI);
-      pts.push(p); if (pts.length > 14) pts.shift();
-      trail.forEach((t, i) => { const tp = pts[Math.max(0, pts.length - 1 - (i + 1) * 2)] ?? p; place(t, tp, 0, 1 - i / 8); t.style.opacity = `${(1 - i / 7) * 0.8}`; });
+      place(head, p, (Math.atan2(p.y - q.y, p.x - q.x) * 180) / Math.PI, sc());
+      pts.push(p); if (pts.length > 10) pts.shift();
+      trail.forEach((t, i) => { const tp = pts[Math.max(0, pts.length - 1 - (i + 1) * 2)] ?? p; place(t, tp, 0, (1 - i / 6) * sc()); t.style.opacity = `${(1 - i / 5) * 0.8}`; });
     }, () => { head.remove(); trail.forEach((t) => t.remove()); onHit(); });
   }
-  const muzzle = (w: { x: number; y: number }) => { const e = put('se-muzzle'); anim(220, (k) => { place(e, scr(w), 0, 0.5 + k); e.style.opacity = `${1 - k}`; }, () => e.remove()); };
-  /** A short call-out at the bottom left (hero skills, squadron abilities), as in the battle scene. */
+  const muzzle = (w: { x: number; y: number }) => { if (!live()) return; const e = put('se-muzzle'); anim(220, (k) => { place(e, scr(w), 0, (0.5 + k) * sc()); e.style.opacity = `${1 - k}`; }, () => e.remove()); };
+  /** A short call-out over the fleet (hero skills, squadron abilities). */
   function callout(text: string, cls = '') {
-    const box = layer.querySelector('.mb-bursts')!, e = document.createElement('div');
-    e.className = `mb-call ${cls}`; e.textContent = text; box.appendChild(e);
-    later(2200, () => { e.classList.add('out'); later(400, () => e.remove()); });
+    if (!live() || cam.z < 0.42) return; // zoomed far out, call-outs would only clutter the map
+    const e = document.createElement('div'); e.className = `mb-call ${cls}`; e.textContent = text; calls.appendChild(e);
+    while (calls.children.length > 2) calls.firstElementChild!.remove();
+    later(2000, () => { e.classList.add('out'); later(400, () => e.remove()); });
   }
-  /** The squadron's ability (Art Batch 24 effect strip, eight frames) over the fleet or the target. */
   const abilityShown = new Set<SubAbilityId>();
   function ability(id: SubAbilityId) {
     const a = Object.values(SUB_ABILITY).find((x) => x.id === id); if (!a) return;
+    if (!abilityShown.has(id)) { abilityShown.add(id); callout(`◈ ${a.name}${a.damagePct ? ` +${a.damagePct}%` : a.exposePct ? ` −${a.exposePct}% defence` : a.shieldPct ? ` ${a.shieldPct}% shield` : ''}`, 'ab'); }
+    if (!live()) return;
     const onFoe = id === 'salvo' || id === 'flare', w = onFoe ? mon : sub;
     const e = put(`mb-fx fx-${id}`); e.style.backgroundImage = `url("${sprite(`fx/${id}.webp`)}")`;
-    const size = (onFoe ? mw * 1.6 : 150) * Math.max(0.6, cam.z);
-    e.style.width = e.style.height = `${size.toFixed(0)}px`;
-    anim(id === 'beacon' ? 1100 : 820, (k) => { place(e, scr(w)); e.style.backgroundPosition = `${(Math.min(7, Math.floor(k * 8)) / 7) * 100}% 0`; }, () => e.remove());
-    if (!abilityShown.has(id)) { abilityShown.add(id); callout(`◈ ${a.name}${a.damagePct ? ` +${a.damagePct}%` : a.exposePct ? ` −${a.exposePct}% defence` : a.shieldPct ? ` ${a.shieldPct}% shield` : ''}`, 'ab'); }
+    anim(id === 'beacon' ? 1100 : 820, (k) => { const size = (onFoe ? mw * 1.6 : 150) * sc(); e.style.width = e.style.height = `${size.toFixed(0)}px`; place(e, scr(w)); e.style.backgroundPosition = `${(Math.min(7, Math.floor(k * 8)) / 7) * 100}% 0`; }, () => e.remove());
   }
   // ---- The rounds ----
   const nose = (k: number) => ({ x: sub.x + (mon.x - sub.x) * k, y: sub.y + (mon.y - sub.y) * k });
   const hide = () => jitter({ x: mon.x - (mon.x - sub.x) * (mw * 0.18) / Math.max(1, Math.hypot(mon.x - sub.x, mon.y - sub.y)), y: mon.y }, mw * 0.4);
-  const START = 720, ROUND = 1150; // the camera settles first; then one round a little over a second
-  at(START - 120, () => { const e = put('se-ping'); anim(900, (k) => { place(e, scr(sub), 0, 0.2 + k * 2.6 * Math.max(0.6, cam.z)); e.style.opacity = `${(1 - k) * 0.8}`; }, () => e.remove()); });
+  const START = 500, ROUND = 1150;
+  at(START - 120, () => { if (!live()) return; const e = put('se-ping'); anim(900, (k) => { place(e, scr(sub), 0, (0.2 + k * 2.6) * sc()); e.style.opacity = `${(1 - k) * 0.8}`; }, () => e.remove()); });
   rounds.forEach((rd, idx) => {
     const t = START + idx * ROUND, n = idx + 1, out = squadTotal(rd.defenderLosses) * HP_PER_SUB, inn = squadTotal(rd.attackerLosses) * HP_PER_SUB;
     const lastRound = n === rounds.length;
     for (const u of (b.subFx ?? []).filter((x) => x.round === n)) at(t - 60, () => ability(u.id));
     for (const u of (b.bursts ?? []).filter((x) => x.round === n)) at(t, () => callout(`✦ ${heroShort(u.hero)} · ${u.skill} +${u.pct}%`));
-    // Your volley: three torpedoes (the last one heavy on the final round of a win), the damage split between them.
     const shots = 3;
     for (let k = 0; k < shots; k++) at(t + k * 150, () => {
       muzzle(nose(0.06)); const tg = hide(), heavy = lastRound && r.won && k === shots - 1;
       torpedo(nose(0.06), tg, heavy ? 'you heavy' : 'you', 420, 18 + k * 9, () => {
-        splash(tg, heavy ? 'you big' : 'you'); foeHp = Math.max(0, foeHp - out / shots); bars();
+        splash(tg, heavy ? 'you big' : 'you', heavy ? heft * 1.3 : heft); foeHp = Math.max(0, foeHp - out / shots); bars();
         if (out > 0) number(tg, out / shots, heavy ? 'crit' : 'out'); hitFlash(monEl());
       });
     });
-    // The answer: the monster lunges and spits bio-bolts (a rival squad fires back).
+    // The answer: the monster lunges and strikes back (a rival squad fires back).
     if (inn > 0 || !lastRound || !r.won) at(t + 560, () => {
-      const el = monEl();
+      const el = live() ? monEl() : null;
       if (el && !pocket) { el.style.setProperty('--lx', `${(sub.x - mon.x) > 0 ? 1 : -1}`); el.classList.remove('se-lunge'); void el.offsetWidth; el.classList.add('se-lunge'); }
       const kind = pocket ? 'foe rival' : 'foe';
       for (const [d, arc] of [[140, 26], [290, 12]] as const) later(d, () => {
@@ -1679,69 +1694,63 @@ export function mapEncounter(s: GameState, m: March, r: CombatReport, hooks: Map
     });
   });
   at(START + rounds.length * ROUND + 300, () => finale());
-  function herald(text: string, cls: string) { const e = put(`mb-herald ${cls}`, `<b>${esc(text)}</b>`); e.style.transform = ''; later(2400, () => e.remove()); }
   function finale() {
-    if (r.won) {
-      const el = monEl(); el?.classList.add('mb-down');
-      splash(mon, 'you big'); later(160, () => splash(jitter(mon, mw * 0.3), 'you big'));
-      herald(pocket ? 'Rival squad retreats' : `${foeName} slain`, 'win');
-    } else herald(pocket ? 'Squad retreating' : 'Fleet breaking off', 'lose');
-    later(900, () => result());
-  }
-  // ---- Result: a card over the map (the map stays live behind it) ----
-  function result() {
-    if (ended) return;
-    ended = true; events.length = 0;
     youHp = Math.round(squadTotal(rounds[rounds.length - 1]?.attackerLeft ?? b.attackerStart) * HP_PER_SUB);
     foeHp = Math.round(squadTotal(rounds[rounds.length - 1]?.defenderLeft ?? b.defenderStart) * HP_PER_SUB); bars();
-    layer.querySelector('.se-skip')?.setAttribute('disabled', ''); layer.querySelector('.mb-speed')?.setAttribute('disabled', '');
-    if (r.won) monEl()?.classList.add('mb-down');
-    const lostSubs = squadTotal(r.lost), dmgSubs = squadTotal(r.damaged);
-    const res = layer.querySelector<HTMLElement>('.mb-result')!;
-    res.hidden = false;
-    res.innerHTML = `<div class="mb-card ${r.won ? 'win' : 'loss'}">
-      <h2>${r.won ? 'Victory' : 'Defeat'}</h2><p>${r.won ? (pocket ? 'The Strata Pocket is yours' : `${esc(foeName)} slain`) : pocket ? 'Your squad retreats to the Home Dome' : `The ${esc(foeName)} escaped`}</p>
-      <dl><div><dt>Damage dealt</dt><dd>${fmtNum(foeStart - foeHp)}</dd></div><div><dt>Damage taken</dt><dd>${fmtNum(youStart - youHp)}</dd></div>
-        <div><dt>Rounds</dt><dd>${rounds.length}</dd></div><div><dt>Subs to Medbay</dt><dd>${fmtNum(dmgSubs)}${lostSubs ? ` · ${fmtNum(lostSubs)} sunk` : ''}</dd></div></dl>
-      ${r.loot.length ? `<div class="mb-loot"><small>Rewards</small>${grantChips(r.loot)}</div>` : ''}
-      <div class="mb-acts"><button class="mb-btn ghost" type="button" data-mb="report">Full report</button><button class="mb-btn" type="button" data-mb="close">Continue</button></div></div>`;
-    res.querySelector<HTMLElement>('[data-mb="close"]')?.focus();
+    if (r.won) {
+      monEl()?.classList.add('mb-down');
+      splash(mon, 'you big', heft * 1.5); later(160, () => splash(jitter(mon, mw * 0.3), 'you big', heft));
+    }
+    // The rewards rise over the spot for a moment (the report keeps them).
+    if (r.won && r.loot.length && live()) {
+      const e = put('mb-loot-float', grantChips(r.loot.slice(0, 4)));
+      anim(3200, (k) => { const p = scr(mon); place(e, { x: p.x, y: p.y - (mw * 0.6 + 20 + k * 26) * Math.max(0.6, cam.z) }); e.style.opacity = `${k < 0.1 ? k * 10 : k > 0.8 ? (1 - k) / 0.2 : 1}`; }, () => e.remove());
+    }
+    const verdict = put(`mb-verdict ${r.won ? 'win' : 'lose'}`, `<b>${r.won ? (pocket ? 'Pocket won' : 'Slain') : pocket ? 'Retreating' : 'Breaking off'}</b>`);
+    anim(2200, (k) => { const p = scr(mon); place(verdict, { x: p.x, y: p.y - mw * 0.45 * Math.max(0.6, cam.z) }, 0, 0.9 + Math.min(0.2, k)); verdict.style.opacity = `${k > 0.75 ? (1 - k) / 0.25 : 1}`; }, () => verdict.remove());
+    later(3300, () => close());
   }
-  function skip() {
-    if (ended) return;
-    for (let pass = 0; pass < 3 && fx.length; pass++) { const running = fx; fx = []; for (const f of running) { f.step(1); f.end?.(); } }
-    fx = []; layer.querySelectorAll('.se-torp, .se-trail, .se-splash, .se-flash, .se-dmg, .se-muzzle, .se-ping, .mb-fx').forEach((e) => e.remove());
-    result();
-  }
-  function close(then?: () => void) {
+  function close() {
     if (over) return;
     over = true; cancelAnimationFrame(raf); fx = []; events.length = 0;
-    layer.remove(); enc = null;
-    monEl()?.classList.remove('se-lunge', 'se-hit', 'mb-down');
-    then?.(); hooks.closed();
+    layer.remove(); encs.delete(m.id);
+    monEl()?.classList.remove('se-lunge', 'se-hit');
+    if (m.spawn && !pocket) engaged.delete(m.spawn);
+    hooks.done(r);
   }
-  layer.addEventListener('click', (e) => {
-    const t = e.target as HTMLElement;
-    if (t.closest('.se-skip')) { e.stopPropagation(); skip(); return; }
-    if (t.closest('.mb-speed')) { e.stopPropagation(); speed = speed === 1 ? 2 : 1; const sb = t.closest<HTMLElement>('.mb-speed')!; sb.textContent = `${speed}x`; sb.classList.toggle('fast', speed > 1); try { globalThis.localStorage?.setItem(MB_SPEED_KEY, String(speed)); } catch { /* private mode */ } return; }
-    const a = t.closest<HTMLElement>('[data-mb]')?.dataset.mb;
-    if (a === 'close') { e.stopPropagation(); close(); }
-    else if (a === 'report') { e.stopPropagation(); close(() => hooks.report(r.id)); }
-  });
   const loop = (now: number) => {
     if (over) return;
-    if (!viewport()) { close(); return; } // the map closed under it
-    const dt = Math.min(64, now - last); last = now; clock += dt * (ended ? 1 : speed);
+    const vp = viewport();
+    // Off the map (another tab, a menu over it): the battle keeps its clock and finishes in the background.
+    shown = !!vp && !document.hidden;
+    rc = vp ? { w: viewW(vp), h: viewH(vp) } : null;
+    // A full re-render of the map, or a return to it, gives a new viewport: the layer moves into it.
+    if (vp && layer.parentElement !== vp) vp.appendChild(layer);
+    layer.style.display = shown ? '' : 'none';
+    // Its opening sounds only when the player can see it.
+    if (!cued) { cued = true; if (shown && near()) playBattleCue(); }
+    const dt = Math.min(64, now - last); last = now; clock += dt;
     events.sort((x, y) => x.at - y.at);
     while (events.length && events[0].at <= clock) events.shift()!.run();
     const running = fx; fx = [];
     for (const f of running) { const k = Math.min(1, (clock - f.t0) / f.dur); f.step(k); if (k >= 1) f.end?.(); else fx.push(f); }
+    // The health bars ride over both sides (hidden when the battle is out of sight).
+    const on = shown && near();
+    hpFoe.hidden = hpYou.hidden = calls.hidden = !on;
+    if (on) {
+      const z = Math.max(0.6, cam.z), pf = scr(mon), py = scr(sub);
+      place(hpFoe, { x: pf.x, y: pf.y - (mw * 0.55 + 14) * z }, 0, Math.min(1, z));
+      place(hpYou, { x: py.x, y: py.y + 34 * z }, 0, Math.min(1, z));
+      // Call-outs stand beside the fleet, on the side away from the target, so they never cover the fight itself.
+      const away = pf.x >= py.x ? -1 : 1;
+      calls.style.transform = `translate3d(${(py.x + away * 46 * z).toFixed(1)}px, ${(py.y + 18 * z).toFixed(1)}px, 0) translate(${away < 0 ? '-100%' : '0'}, -100%) scale(${Math.min(1, Math.max(0.75, z)).toFixed(2)})`;
+      calls.style.alignItems = away < 0 ? 'flex-end' : 'flex-start';
+    }
     raf = requestAnimationFrame(loop);
   };
   raf = requestAnimationFrame(loop);
   return true;
 }
-const fmtCompactHp = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${(v / 1e3).toFixed(1)}K` : fmtNum(Math.round(v)));
 const grantChips = (gs: Grant[]) => `<div class="chips">${gs.map((g) => `<span>${esc(grantText(g))}</span>`).join('')}</div>`;
 /** The battle scene for this monster has closed: it can leave the map now. */
 export function releaseEngaged(spawnId?: string) { if (spawnId) engaged.delete(spawnId); else engaged.clear(); }
@@ -1765,7 +1774,8 @@ function rivalAt(s: GameState, m: March): PocketOccupant | null {
 /** The squad anchored on pocket `n`: yours (blue ring), a Covenant ally's (green) or a rival's (red). */
 function pocketCrew(s: GameState, n: ResourceNode, p: { x: number; y: number }, home: { x: number; y: number }): Crew | null {
   // While a contest plays on the map, the rival stays on the berth (even if the battle already drove them off).
-  if (enc?.node === n.id) return enc.rival ? crewHtml(s, n, p, home, null, enc.rival, true) : null;
+  const en = encOnNode(n.id);
+  if (en) return en.rival ? crewHtml(s, n, p, home, null, en.rival, true) : null;
   const mine = nodeAnchor(s, n), occ = mine ? null : occupantAt(s, n);
   if (!mine && !occ) return null;
   return crewHtml(s, n, p, home, mine ?? null, occ);
@@ -2082,6 +2092,8 @@ function citadelObj(s: GameState, t: Tile, o: SeaMapOpts, at: string, info: stri
     <div class="cit-plate" style="left:${CENTER}px;--cy:${CENTER}px;--drop:${Math.round(art.w * (1203 / 1100) * 0.34)}px" aria-hidden="true"><strong>${CITADEL_NAME}</strong>${ruler}${status}</div>`;
 }
 
+/** A monster's body plan, from its art: how it idles and how it strikes (styles.css .sp-*). */
+const speciesOf = (sprite: string) => (/crab|anemone/.test(sprite) ? 'claw' : /eel|wyrm|synapse/.test(sprite) ? 'coil' : /angler|maw|void/.test(sprite) ? 'jaw' : /leviathan|colossus|sentinel/.test(sprite) ? 'titan' : 'beast');
 /** Your Home Dome decorations (core/fleetlook.ts): set in a ring of fixed spots round the dome, back to front. */
 const DECO_SPOTS: [number, number][] = [[-160, 50], [160, 50], [-110, 120], [110, 120], [-200, -20], [200, -20]];
 function decoLayer(s: GameState): string {
@@ -2170,7 +2182,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     const width = monsterWidth(b.def);
     const surge = isSurgeSpawn(s, b.id);
     const name = `Lv ${b.def.level} ${b.def.name}`, boss = b.def.rally || b.def.kind === 'guardian';
-    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind}${engaged.has(b.id) || spawnById(s, b.id)?.diedAt !== undefined ? ' engaged' : ''}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}${b.key === foundKey ? ' found' : ''}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', surge ? 'Storm Boss' : b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)}">
+    return { y: b.y, html: `<button class="sea-obj monster ${b.def.kind} sp-${speciesOf(b.def.sprite)}${engaged.has(b.id) || spawnById(s, b.id)?.diedAt !== undefined ? ' engaged' : ''}${surge ? ' surge' : ''}${boss ? ' pinned boss' : ''}${o.selectedTile === b.key ? ' sel' : ''}${known(b.x, b.y)}${loc(b.key)}${b.key === foundKey ? ' found' : ''}" data-act="seltile" data-v="${b.key}" title="${esc(b.def.name)}" ${info('monster', surge ? 'Storm Boss' : b.def.rally ? 'Kraken Boss' : boss ? 'Boss' : 'Monster', b.def.name, b.def.level)}${at(b.x, b.y, name)}width:${width}px;z-index:${Math.round(b.y)}">
       <span class="sea-target" aria-hidden="true"></span><img src="${sprite(monsterArt(b.def))}" alt="" draggable="false">${surge ? surgeAura(b.def) : ''}${boss ? pin(sprite(monsterArt(b.def)), b.x, b.y, `Lv ${b.def.level} ${esc(b.def.name.split(' ').pop()!)}`) : ''}
       <span class="sea-tag"><em class="lv">${b.def.level}</em>${esc(b.def.name)}</span></button>` };
   });
