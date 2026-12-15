@@ -295,6 +295,22 @@ cosmetics** for Crystals: three fleet skins, three wakes, six Home Dome decorati
 mechanism · the **Hadal War** battlefield and markers. Held back: the four alternate hero outfits (the art team
 marked them as not faithful to the heroes). Review notes for the art team: `docs/ART_BATCH_24_REVIEW.md`.
 
+### Session 5c (Dec 14, 2026): biome visual integration
+- Biomes are irregular regions now, not discs: each field's floor spreads 1.55-1.8x its old radius (2.4-3.2x the
+  area) along a domain-warped outline drawn out along its ring, fades over a wide, uneven margin with plain floor
+  showing through, and tints the surrounding seabed toward its palette (forest teal/violet, rift navy, depths crimson,
+  empire gold, graveyard rust, volcanic basalt with an orange rim). Game geometry (`BIOME_FIELDS`, `biomeAt`,
+  `pocketBiome`) is unchanged: which pockets wear biome art, yields and coordinates are as before.
+- Ground detail per biome, baked into the floor: jagged glowing fissures (rift cyan, volcanic molten, depths red),
+  paved roads with golden engraved edges (empire), spores (forests), rusted debris (graveyard).
+- Props: denser, mostly smaller, varied in size and facing, thinning toward the edge; a couple of larger set pieces
+  in each heart. Each sprite is pre-lit once (oval cut-out, plinth corners removed, slightly darker and graded to its
+  biome) and stands on a soft contact shadow, with a light pool under the luminous biomes' props. Ambient creatures
+  are smaller and dimmer, so the Sea Monsters, pockets and domes you can tap stand out.
+- Performance: the seafloor is cached in world-anchored chunks (384 px, five detail levels, 9 MP cap, LRU); a repaint
+  copies chunks. Mid-gesture, missing chunks are borrowed from another level and painted sharp after. Headless
+  Chrome at 4x CPU slowdown, paired runs against the previous build: pinch 24-31 fps vs 17-29, pan level.
+
 ### Session 5b (Dec 14, 2026): battles play out on the Trench Map
 - Solo hunts, rallies on a Sea Monster and Strata Pocket contests no longer cut to the battle scene. The camera frames
   both sides and every round of the real combat report plays on the map: HP bars for both sides, torpedo volleys and

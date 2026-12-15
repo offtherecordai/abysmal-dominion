@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BED_MARGIN, BED_STRETCH, GESTURE_STRETCH, bedFits } from '../src/ui/terrain';
+import { BED_MARGIN, BED_STRETCH, CHUNK_PX, GESTURE_STRETCH, LEVELS, REACH, bedFits, levelFor, regionDepth } from '../src/ui/terrain';
+import { BIOMES, BIOME_FIELDS } from '../src/core/biomes';
 import { CHUNK, CHUNK_MARGIN, camTransform, chunkOf, chunksInView, tapWorld } from '../src/ui/seamap';
 
 // The Trench Map's floor is painted once, a margin larger than the view, and slid with the camera.
@@ -53,5 +54,40 @@ describe('Trench Map chunks', () => {
     expect(v).toEqual({ cx0: 10 - CHUNK_MARGIN, cy0: 15 - CHUNK_MARGIN, cx1: 12 + CHUNK_MARGIN, cy1: 19 + CHUNK_MARGIN });
     const n = (v.cx1 - v.cx0 + 1) * (v.cy1 - v.cy0 + 1);
     expect(n).toBeLessThan(80); // a few dozen chunks, however large the map
+  });
+});
+
+// The seafloor is cached in world-anchored chunks at a few detail levels; the biome regions are irregular.
+describe('Trench Map floor chunks and biome regions', () => {
+  it('picks the coarsest level that is enlarged at most 1.25x', () => {
+    for (const ppw of [0.05, 0.2, 0.45, 0.6, 0.825, 1, 1.2, 1.65, 2.4]) {
+      const lv = levelFor(ppw);
+      expect(LEVELS).toContain(lv);
+      if (lv !== LEVELS[0]) expect(lv * 1.25).toBeGreaterThanOrEqual(ppw);
+      const coarser = LEVELS[LEVELS.indexOf(lv) + 1];
+      if (coarser) expect(coarser * 1.25).toBeLessThan(ppw);
+    }
+  });
+  it('keeps every chunk a whole number of pixels per level, each level halving the one above', () => {
+    for (let i = 0; i < LEVELS.length; i++) {
+      expect(Number.isInteger(CHUNK_PX / LEVELS[i])).toBe(true);
+      if (i) expect(LEVELS[i - 1] / LEVELS[i]).toBe(2);
+    }
+  });
+  it('spreads each biome two to three times its old area', () => {
+    for (const b of BIOMES) { expect(REACH[b.id] ** 2).toBeGreaterThanOrEqual(2); expect(REACH[b.id] ** 2).toBeLessThanOrEqual(4); }
+  });
+  it('gives each region an irregular outline, not a circle', () => {
+    for (const f of BIOME_FIELDS) {
+      // where the outline crosses each bearing: depth 1 along 32 rays
+      const edge = Array.from({ length: 32 }, (_, k) => {
+        const a = (k / 32) * Math.PI * 2; let r = 0;
+        while (r < 2 && regionDepth(f, Math.cos(a) * r, Math.sin(a) * r) < 1) r += 0.01;
+        return r;
+      });
+      const lo = Math.min(...edge), hi = Math.max(...edge);
+      expect(hi / lo, f.id).toBeGreaterThan(1.25);
+      expect(lo, f.id).toBeGreaterThan(0.4);
+    }
   });
 });

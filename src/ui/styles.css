@@ -6752,8 +6752,9 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .sea-biome.b-graveyard { border-color: #94a3b866; color: #cbd5e1; } .sea-biome.b-rift { border-color: #60a5fa66; color: #bfdbfe; }
 .sea-biome.b-empire { border-color: #fbbf2466; color: #fde68a; } .sea-biome.b-depths { border-color: #f8717166; color: #fecaca; }
 .seamap.strategic .sea-biome { transform: translate(-50%, -50%) scale(calc(var(--iz, 1) * 1.15)); opacity: .9; }
-.sea-critter { position: absolute; width: 230px; margin-left: -115px; z-index: 1; pointer-events: none; animation: cr-swim var(--d) linear var(--o) infinite; }
-.sea-critter img { display: block; width: 100%; opacity: .9; filter: drop-shadow(0 18px 10px #0006); animation: cr-bob 4.5s ease-in-out infinite; }
+.sea-critter { position: absolute; width: 132px; margin-left: -66px; z-index: 1; pointer-events: none; animation: cr-swim var(--d) linear var(--o) infinite; }
+/* Ambient wildlife is scenery: smaller and dimmer than the Sea Monsters you can hunt, with no plate or ring. */
+.sea-critter img { display: block; width: 100%; opacity: .68; animation: cr-bob 4.5s ease-in-out infinite; }
 @keyframes cr-swim { 0% { transform: translateX(calc(var(--sw) * -1)) scaleX(1) } 49.9% { transform: translateX(var(--sw)) scaleX(1) } 50% { transform: translateX(var(--sw)) scaleX(-1) } 100% { transform: translateX(calc(var(--sw) * -1)) scaleX(-1) } }
 @keyframes cr-bob { 50% { transform: translateY(-10px) } }
 .seamap.strategic .sea-critter { display: none; }

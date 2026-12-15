@@ -20,7 +20,7 @@
  */
 import { STRAT_Z } from './seamap';
 import { CENTER, MAP_SCALE, R_CORE, R_DEAD, R_MID } from '../core/mapgeo';
-import { BIOME_BY_ID, BIOME_FIELDS, type BiomeField } from '../core/biomes';
+import { BIOME_BY_ID, BIOME_FIELDS, type BiomeField, type BiomeId } from '../core/biomes';
 
 /**
  * The seabed as it is drawn now (Dec 2026): three painted, seamless floors from the art team, one per depth
@@ -92,7 +92,7 @@ export const BED_STRETCH: readonly [number, number] = [0.72, 1.4];
  */
 export const GESTURE_STRETCH: readonly [number, number] = [0.6, 2.2];
 let gesture = false;
-export function setSeabedGesture(on: boolean) { gesture = on; }
+export function setSeabedGesture(on: boolean) { gesture = on; if (!on && owed) { owed = false; requestRedraw(); } }
 /** A stretched floor is repainted sharp this long after the zoom stops. */
 const BED_SETTLE_MS = 140;
 /** Canvas pixels per CSS pixel: the light canvas, and the soft pictures composed into it (darkness and haze). */
@@ -108,7 +108,7 @@ function pic(name: string, src = url(name)): HTMLImageElement | null {
   let im = pics.get(name);
   if (!im) {
     im = new Image(); im.decoding = 'async';
-    im.onload = () => requestRedraw();
+    im.onload = () => { if (!name.startsWith('bp:')) dropChunks(); requestRedraw(); };
     im.src = src; pics.set(name, im);
   }
   return im.complete && im.naturalWidth ? im : null;
@@ -209,6 +209,84 @@ interface Bed { z: number; wx0: number; wy0: number; ww: number; wh: number; vw:
 let bed: Bed | null = null, bedEl: HTMLCanvasElement | null = null, settle: ReturnType<typeof setTimeout> | undefined;
 const offCanvas = () => (typeof document === 'undefined' ? null : document.createElement('canvas'));
 const darkCv = offCanvas(), hazeCv = offCanvas();
+/**
+ * The seafloor (zone floors, biome regions and their tints, sediment, the depth tint and the Core's glow) is cached in
+ * world-anchored chunks, each painted once per detail level and then only copied: a repaint of the floor canvas is
+ * a few dozen plain image copies instead of pattern fills and masked composites over the whole view. A chunk is
+ * CHUNK_PX pixels square (plus a bleed border so neighbours meet without a seam) at one of a few detail levels, so it
+ * covers more of the world the further out the view is. The least recently used are dropped past CHUNK_CAP pixels.
+ * Mid-gesture, a chunk not yet painted at the new level is borrowed from another level while one is cached, so a
+ * pinch never stops to paint; the sharp copy is painted once the fingers lift.
+ */
+export const CHUNK_PX = 384;
+const BLEED = 2, CHUNK_CAP = 9_000_000;
+/** Detail levels (floor pixels per world unit): each halves the one above, so a chunk covers 256 … 4096 world units. */
+export const LEVELS = [1.5, 0.75, 0.375, 0.1875, 0.09375];
+const chunks = new Map<string, HTMLCanvasElement>();
+let chunkPx = 0;
+function dropChunks() { chunks.clear(); chunkPx = 0; bed = null; }
+/** The level for a floor drawn at `ppw` pixels per world unit: the coarsest that is no more than 1.25× enlarged. */
+export const levelFor = (ppw: number) => { let l = LEVELS[0]; for (const v of LEVELS) if (v * 1.25 >= ppw) l = v; return l; };
+function chunk(lv: number, i: number, j: number, make: boolean): HTMLCanvasElement | null {
+  const key = `${lv}:${i}:${j}`, have = chunks.get(key);
+  if (have) { chunks.delete(key); chunks.set(key, have); return have; }
+  if (!make) return null;
+  const cv = offCanvas(), ctx = cv?.getContext('2d', { alpha: false }); if (!cv || !ctx) return null;
+  const n = CHUNK_PX + 2 * BLEED, w = CHUNK_PX / lv, wx = i * w - BLEED / lv, wy = j * w - BLEED / lv;
+  cv.width = cv.height = n;
+  ctx.fillStyle = TERRAIN.deep; ctx.fillRect(0, 0, n, n);
+  ctx.setTransform(lv, 0, 0, lv, -lv * wx, -lv * wy);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
+  seafloor(ctx, wx, wy, wx + n / lv, wy + n / lv);
+  chunks.set(key, cv); chunkPx += n * n;
+  for (const [k2, c] of chunks) { if (chunkPx <= CHUNK_CAP) break; chunks.delete(k2); chunkPx -= c.width * c.height; }
+  return cv;
+}
+/** Copy the floor for a world rectangle out of the chunk cache onto a floor canvas (world transform set). False: draw it directly. */
+function floorChunks(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, ppw: number): boolean {
+  if (typeof DOMMatrix !== 'function' || !offCanvas()) return false;
+  const lv = levelFor(ppw), w = CHUNK_PX / lv, m = ctx.getTransform();
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
+  for (let j = Math.floor(y0 / w); j * w < y1; j++) for (let i = Math.floor(x0 / w); i * w < x1; i++) {
+    // Edges in whole device pixels, worked out the same way for both neighbours, so no hairline opens between them.
+    const dx0 = Math.round(m.a * i * w + m.e), dx1 = Math.round(m.a * (i + 1) * w + m.e), dy0 = Math.round(m.d * j * w + m.f), dy1 = Math.round(m.d * (j + 1) * w + m.f);
+    let cv = chunk(lv, i, j, !gesture);
+    if (!cv) {
+      // Mid-gesture: borrow the area from a level already painted (finer first), else paint it after all.
+      for (const alt of LEVELS) {
+        if (alt === lv || cv) continue;
+        const aw = CHUNK_PX / alt, r = w / aw;
+        if (r >= 1) {
+          // a finer level: several chunks tile this one
+          let all = true; const parts: [HTMLCanvasElement, number, number][] = [];
+          for (let b = 0; b < r && all; b++) for (let a = 0; a < r && all; a++) { const c = chunk(alt, i * r + a, j * r + b, false); if (c) parts.push([c, a, b]); else all = false; }
+          if (all) {
+            for (const [c, a, b] of parts) {
+              const ex0 = Math.round(m.a * (i * w + a * aw) + m.e), ex1 = Math.round(m.a * (i * w + (a + 1) * aw) + m.e), ey0 = Math.round(m.d * (j * w + b * aw) + m.f), ey1 = Math.round(m.d * (j * w + (b + 1) * aw) + m.f);
+              ctx.drawImage(c, BLEED, BLEED, CHUNK_PX, CHUNK_PX, ex0, ey0, ex1 - ex0, ey1 - ey0);
+            }
+            cv = parts[0][0]; owed = true;
+          }
+        } else {
+          // a coarser level: this chunk is a part of one of its chunks
+          const q = Math.round(1 / r), c = chunk(alt, Math.floor(i / q), Math.floor(j / q), false);
+          if (c) {
+            const sx = BLEED + (i - Math.floor(i / q) * q) * (CHUNK_PX / q), sy = BLEED + (j - Math.floor(j / q) * q) * (CHUNK_PX / q);
+            ctx.drawImage(c, sx, sy, CHUNK_PX / q, CHUNK_PX / q, dx0, dy0, dx1 - dx0, dy1 - dy0);
+            cv = c; owed = true;
+          }
+        }
+      }
+      if (cv) continue;
+      cv = chunk(lv, i, j, true); if (!cv) { ctx.restore(); return false; }
+    }
+    ctx.drawImage(cv, BLEED, BLEED, CHUNK_PX, CHUNK_PX, dx0, dy0, dx1 - dx0, dy1 - dy0);
+  }
+  ctx.restore();
+  return true;
+}
+/** A floor painted mid-gesture from borrowed chunks: paint it again, sharp, once the gesture ends. */
+let owed = false;
 /** Where the camera wants the floor canvas: inside its painted margin, and near the zoom it was painted at. */
 export function bedFits(b: Pick<Bed, 'z' | 'wx0' | 'wy0' | 'ww' | 'wh'> | null, cam: { x: number; y: number; z: number }, vw: number, vh: number, stretch: readonly [number, number] = BED_STRETCH) {
   if (!b) return false;
@@ -263,9 +341,9 @@ function paintBed(cv: HTMLCanvasElement, cam: { x: number; y: number; z: number 
   ctx.setTransform(k * z, 0, 0, k * z, -k * z * bed.wx0, -k * z * bed.wy0);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
   const x0 = bed.wx0 - 40, y0 = bed.wy0 - 40, x1 = bed.wx0 + bed.ww + 40, y1 = bed.wy0 + bed.wh + 40;
-  seafloor(ctx, x0, y0, x1, y1);
+  if (!floorChunks(ctx, x0, y0, x1, y1, z * k)) seafloor(ctx, x0, y0, x1, y1);
   if (overlay) { const im = pic(overlay.name, overlay.src); if (im) ctx.drawImage(im, overlay.x, overlay.y, overlay.w, overlay.h); }
-  if (z >= STRAT_Z) biomeProps(ctx, x0, y0, x1, y1);
+  if (z >= STRAT_Z) biomeProps(ctx, x0, y0, x1, y1, z);
   // Past the charted grid the water goes dark, edged by a thin cyan line.
   const far = 12000;
   ctx.fillStyle = '#0a2238e6';
@@ -439,41 +517,102 @@ function seafloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: num
   ctx.fillStyle = glow; ctx.fillRect(CENTER - R_CORE, CENTER - R_CORE, 2 * R_CORE, 2 * R_CORE);
 }
 
-// ---------------- Biomes (Art Batch 24) ----------------
+// ---------------- Biomes (Art Batch 24, integrated Dec 2026) ----------------
 /**
- * Each biome field's floor over the ring's own floor: its painted tile, faded out toward an uneven rim. The fade is a
- * small alpha mask worked out once per field (its rim wobbling with the bearing); a repaint lays the tile into an
- * off-screen canvas the size of the field's part of the floor canvas, cuts it with the mask, and draws that once.
- * (Painting the fade as eight nested clipped bands cost sixteen full pattern fills per field on every repaint.)
+ * Each biome is a region of the floor, not a disc: its painted tile spreads well past the field's rim (`REACH` × r,
+ * two to three times the old area) along an irregular, domain-warped outline drawn out along its ring, fading into
+ * the depth zone's floor over a wide, uneven margin with patches of plain floor showing through. Its palette tints
+ * the seabed a little further still, so the ground grades into the biome instead of stopping at an edge.
+ *
+ * Everything that depends only on the geometry is worked out once per field, the first time it comes into view: a
+ * grid of "how far inside the region" values (`shape`), and from it two small canvases, the floor's alpha mask and
+ * the colour tint. A repaint of the floor canvas (only when the camera leaves the painted area or changes zoom, never
+ * per frame) lays the tile into an off-screen canvas, cuts it with the mask in one composite, and draws that and the
+ * tint once per field in view. Props are pre-lit sprites (see bakedProp) placed once per field.
  */
-const MASK = 128;
-const fieldMasks = new Map<string, HTMLCanvasElement>();
-let fieldCv: HTMLCanvasElement | null = null;
-/** Opacity in a field's middle, to match its biome (the edge fades to nothing). */
-const fieldCore = (top: number) => 1 - (1 - 0.8 * top) * (1 - 0.055 * top) ** 7;
-function fieldMask(f: BiomeField): HTMLCanvasElement | null {
-  let cv: HTMLCanvasElement | null | undefined = fieldMasks.get(f.id);
-  if (cv) return cv;
-  cv = offCanvas(); const ctx = cv?.getContext('2d'); if (!cv || !ctx) return null;
-  cv.width = cv.height = MASK;
-  const img = ctx.createImageData(MASK, MASK), seed = hash2(f.x * 0.01, f.y * 0.01) * 6.283, ext = 1.12;
-  for (let py = 0; py < MASK; py++) for (let px = 0; px < MASK; px++) {
-    const dx = ((px + 0.5) / MASK * 2 - 1) * ext, dy = ((py + 0.5) / MASK * 2 - 1) * ext, a = Math.atan2(dy, dx);
-    const wob = 1 + 0.07 * Math.sin(a * 3 + seed) + 0.04 * Math.sin(a * 7 + seed * 2.3), d = Math.hypot(dx, dy) / wob;
-    const t = Math.min(1, Math.max(0, (d - 0.62) / 0.38)), k = 1 - t * t * (3 - 2 * t);
-    img.data[(py * MASK + px) * 4 + 3] = Math.round(k * 255);
-  }
-  ctx.putImageData(img, 0, 0);
-  fieldMasks.set(f.id, cv);
-  return cv;
+/** The charted grid's side (world units). */
+const SIZE = CENTER * 2;
+export const REACH: Record<BiomeId, number> = { depths: 1.55, volcanic: 1.6, rift: 1.7, empire: 1.7, graveyard: 1.8, forest: 1.8 };
+/** The tint each biome gives the seabed: colour in its middle, colour toward its edge, strength. */
+const TINT: Record<BiomeId, { core: [number, number, number]; edge: [number, number, number]; a: number }> = {
+  forest: { core: [32, 190, 165], edge: [104, 64, 196], a: 0.2 },
+  rift: { core: [2, 8, 34], edge: [12, 70, 120], a: 0.34 },
+  depths: { core: [70, 10, 22], edge: [150, 32, 48], a: 0.26 },
+  empire: { core: [196, 156, 64], edge: [44, 120, 108], a: 0.16 },
+  graveyard: { core: [118, 66, 32], edge: [36, 74, 76], a: 0.2 },
+  volcanic: { core: [18, 10, 10], edge: [214, 86, 22], a: 0.26 },
+};
+/** Light given off by a biome's props (added under them), or none. */
+const GLOW: Partial<Record<BiomeId, [string, number]>> = {
+  forest: ['94,234,212', 0.34], rift: ['56,189,248', 0.3], volcanic: ['251,146,60', 0.32], depths: ['248,72,92', 0.26], empire: ['250,204,21', 0.16],
+};
+/** Shape grids span ±EXT of the reach in each direction, at GRID × GRID samples. */
+const GRID = 144, EXT = 1.3;
+interface Region { R: number; d: Float32Array; floor?: HTMLCanvasElement | null; tint?: HTMLCanvasElement | null }
+const regions = new Map<string, Region>();
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const vnoise = (x: number, y: number) => {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+};
+/** Fractal noise, 0-1. */
+const fbm = (x: number, y: number) => vnoise(x, y) * 0.5 + vnoise(x * 2.03 + 17.3, y * 2.03 - 9.1) * 0.3 + vnoise(x * 4.11 - 31.7, y * 4.11 + 5.3) * 0.2;
+/** How far inside its region a field-relative point lies (0 middle, 1 the floor's outer edge), on the region's warped outline. */
+export function regionDepth(f: BiomeField, u: number, v: number) {
+  const ang = Math.atan2(f.y - CENTER, f.x - CENTER), c = Math.cos(ang), sn = Math.sin(ang), seed = (hash2(f.x * 0.013, f.y * 0.017) * 40) | 0;
+  // Drawn out along the ring (tangent) and narrower across it, so a region follows its depth band.
+  const rr = (u * c + v * sn) / 0.84, tt = (-u * sn + v * c) / 1.16;
+  const wx = rr + 0.62 * (fbm(rr * 1.5 + seed, tt * 1.5) - 0.5), wy = tt + 0.62 * (fbm(rr * 1.5 - seed, tt * 1.5 + 7.7) - 0.5);
+  return Math.hypot(wx, wy) * (1 + 0.42 * (fbm(wx * 2.7 + seed * 2, wy * 2.7) - 0.5));
 }
+function region(f: BiomeField): Region {
+  let g = regions.get(f.id);
+  if (g) return g;
+  const d = new Float32Array(GRID * GRID);
+  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) d[j * GRID + i] = regionDepth(f, ((i + 0.5) / GRID * 2 - 1) * EXT, ((j + 0.5) / GRID * 2 - 1) * EXT);
+  g = { R: f.r * REACH[f.biome], d };
+  regions.set(f.id, g);
+  return g;
+}
+/** The region depth at a world point (nearest grid sample), or 9 outside the grid. */
+function depthAt(f: BiomeField, g: Region, x: number, y: number) {
+  const i = Math.floor((((x - f.x) / g.R / EXT + 1) / 2) * GRID), j = Math.floor((((y - f.y) / g.R / EXT + 1) / 2) * GRID);
+  return i < 0 || j < 0 || i >= GRID || j >= GRID ? 9 : g.d[j * GRID + i];
+}
+/** Floor opacity at a region depth: full in the middle (a little mottled), fading over the outer half. */
+const floorAlpha = (d: number, mottle: number) => (1 - smooth(0.46, 1, d)) * (0.8 + 0.2 * mottle);
+function regionCanvases(f: BiomeField, g: Region) {
+  if (g.floor !== undefined) return;
+  const fl = offCanvas(), ti = offCanvas(), fc = fl?.getContext('2d'), tc = ti?.getContext('2d');
+  if (!fl || !ti || !fc || !tc) { g.floor = g.tint = null; return; }
+  fl.width = fl.height = ti.width = ti.height = GRID;
+  const fi = fc.createImageData(GRID, GRID), tim = tc.createImageData(GRID, GRID), T = TINT[f.biome];
+  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
+    const n = j * GRID + i, dd = g.d[n], u = i / GRID * 6, v = j / GRID * 6;
+    fi.data[n * 4 + 3] = Math.round(floorAlpha(dd, fbm(u + f.x * 0.001, v)) * 255);
+    const m = smooth(0.15, 0.95, dd), o = n * 4;
+    tim.data[o] = T.core[0] + (T.edge[0] - T.core[0]) * m; tim.data[o + 1] = T.core[1] + (T.edge[1] - T.core[1]) * m; tim.data[o + 2] = T.core[2] + (T.edge[2] - T.core[2]) * m;
+    tim.data[o + 3] = Math.round(T.a * (1 - smooth(0.55, 1.25, dd)) * 255);
+  }
+  fc.putImageData(fi, 0, 0); tc.putImageData(tim, 0, 0);
+  g.floor = fl; g.tint = ti;
+}
+let fieldCv: HTMLCanvasElement | null = null;
+/** Opacity of a biome's floor in its middle, to match its biome (the edge fades to nothing). */
+const fieldCore = (top: number) => 1 - (1 - 0.8 * top) * (1 - 0.055 * top) ** 7;
+/** Outer fields first, so the deeper biomes lie over their neighbours where two regions meet. */
+const FIELDS_BY_RING = [...BIOME_FIELDS].sort((a, b) => Math.hypot(b.x - CENTER, b.y - CENTER) - Math.hypot(a.x - CENTER, a.y - CENTER));
+const inView = (f: BiomeField, e: number, x0: number, y0: number, x1: number, y1: number) => !(f.x + e < x0 || f.x - e > x1 || f.y + e < y0 || f.y - e > y1);
 function biomeFloors(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
   const m = ctx.getTransform(), W = ctx.canvas.width, H = ctx.canvas.height;
-  for (const f of BIOME_FIELDS) {
-    if (f.x + f.r < x0 || f.x - f.r > x1 || f.y + f.r < y0 || f.y - f.r > y1) continue;
-    const im = pic(`biome_${f.biome}`), mask = im && fieldMask(f); if (!im || !mask) continue;
-    // The field's square (its rim at most 1.12 r out) in the floor canvas's pixels, cut to the canvas.
-    const e = f.r * 1.12, fx0 = m.a * (f.x - e) + m.e, fy0 = m.d * (f.y - e) + m.f, fs = m.a * 2 * e;
+  for (const f of FIELDS_BY_RING) {
+    const R = f.r * REACH[f.biome], e = R * EXT;
+    if (!inView(f, e, x0, y0, x1, y1)) continue;
+    const im = pic(`biome_${f.biome}`); if (!im) continue;
+    const g = region(f); regionCanvases(f, g); if (!g.floor || !g.tint) continue;
+    // The region's square in the floor canvas's pixels, cut to the canvas.
+    const fx0 = m.a * (f.x - e) + m.e, fy0 = m.d * (f.y - e) + m.f, fs = m.a * 2 * e;
     const dx0 = Math.max(0, Math.floor(fx0)), dy0 = Math.max(0, Math.floor(fy0));
     const dx1 = Math.min(W, Math.ceil(fx0 + fs)), dy1 = Math.min(H, Math.ceil(fy0 + fs));
     if (dx1 <= dx0 || dy1 <= dy0) continue;
@@ -485,15 +624,95 @@ function biomeFloors(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: 
     fc.imageSmoothingEnabled = true; fc.imageSmoothingQuality = 'medium';
     floorFill(fc, im, Math.max(x0, f.x - e), Math.max(y0, f.y - e), Math.min(x1, f.x + e), Math.min(y1, f.y + e));
     fc.setTransform(1, 0, 0, 1, 0, 0); fc.globalCompositeOperation = 'destination-in';
-    fc.drawImage(mask, fx0 - dx0, fy0 - dy0, fs, fs);
+    fc.drawImage(g.floor, fx0 - dx0, fy0 - dy0, fs, fs);
     fc.globalCompositeOperation = 'source-over';
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = fieldCore(BIOME_BY_ID[f.biome].floor);
     ctx.drawImage(cv, 0, 0, dx1 - dx0, dy1 - dy0, dx0, dy0, dx1 - dx0, dy1 - dy0);
+    ctx.globalAlpha = 1; ctx.drawImage(g.tint, fx0, fy0, fs, fs);
     ctx.restore();
+    groundMarks(ctx, f, g);
   }
 }
-/** Where the props of each field stand (world units), and which of its three props each is: worked out once. */
-const propSpots = new Map<string, { x: number; y: number; w: number; k: number }[]>();
+/**
+ * Each biome's own ground detail, painted into the floor with it: glowing fissures in the Midnight Rift (cyan), the
+ * Volcanic Fields (molten orange) and the Forbidden Depths (faint red); old paved roads edged with golden engraving
+ * in the Lost Empire; drifting spores in the Forests; scattered rusted debris in the Graveyard. The lines are random
+ * walks from the region's heart, worked out once per field and fading toward its edge.
+ */
+type Mark = { pts: number[]; fade: number[] };
+const marksOf = new Map<string, Mark[]>();
+const MARK_STYLE: Partial<Record<BiomeId, { n: number; glow: string; core: string; w: number; turn: number }>> = {
+  rift: { n: 10, glow: '34,211,238', core: '165,243,252', w: 2.2, turn: 0.55 },
+  volcanic: { n: 10, glow: '249,115,22', core: '253,224,71', w: 2.6, turn: 0.6 },
+  depths: { n: 6, glow: '244,63,94', core: '254,205,211', w: 1.6, turn: 0.7 },
+  empire: { n: 3, glow: '', core: '', w: 26, turn: 0.12 },
+};
+function marks(f: BiomeField, g: Region): Mark[] {
+  let out = marksOf.get(f.id);
+  if (out) return out;
+  out = [];
+  const st = MARK_STYLE[f.biome];
+  if (st) for (let n = 0; n < st.n; n++) {
+    const h = (a: number) => hash2(f.x * 0.37 + n * 17.3 + a, f.y * 0.61 - n * 5.1 + a * 3.7);
+    const road = f.biome === 'empire', r0 = Math.sqrt(h(1)) * g.R * (road ? 0.3 : 0.6), a0 = h(2) * Math.PI * 2;
+    let x = f.x + Math.cos(a0) * r0, y = f.y + Math.sin(a0) * r0, a = a0 + (h(3) - 0.5) * 1.6;
+    // Cracks run jagged but outward (each step turns at random, then is pulled back toward the outward heading);
+    // roads run long and nearly straight.
+    const step = g.R * (road ? 0.06 : 0.028), pts = [x, y], fade = [1 - depthAt(f, g, x, y)];
+    for (let i = 0; i < (road ? 60 : 26); i++) {
+      const out = Math.atan2(y - f.y, x - f.x), turn = (h(10 + i) - 0.5) * st.turn * 2;
+      a += turn + Math.atan2(Math.sin(out - a), Math.cos(out - a)) * (road ? 0.02 : 0.18);
+      x += Math.cos(a) * step; y += Math.sin(a) * step;
+      const d = depthAt(f, g, x, y); if (d > 0.92) break;
+      pts.push(x, y); fade.push(1 - d);
+    }
+    if (pts.length >= 8) out.push({ pts, fade });
+  }
+  marksOf.set(f.id, out);
+  return out;
+}
+function strokeMark(ctx: CanvasRenderingContext2D, m: Mark, rgb: string, a: number, w: number) {
+  // in short runs, each as bright as the ground under its start
+  for (let i = 0; i + 2 < m.pts.length; i += 6) {
+    ctx.strokeStyle = `rgba(${rgb},${(a * Math.min(1, m.fade[i / 2] * 1.6)).toFixed(3)})`; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(m.pts[i], m.pts[i + 1]);
+    for (let j = i + 2; j < Math.min(m.pts.length, i + 8); j += 2) ctx.lineTo(m.pts[j], m.pts[j + 1]);
+    ctx.stroke();
+  }
+}
+function groundMarks(ctx: CanvasRenderingContext2D, f: BiomeField, g: Region) {
+  const st = MARK_STYLE[f.biome];
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (st && f.biome === 'empire') {
+    for (const m of marks(f, g)) {
+      strokeMark(ctx, m, '178,160,112', 0.2, st.w);
+      ctx.setLineDash([7, 9]);
+      for (const side of [-1, 1]) {
+        const off: Mark = { pts: m.pts.map((v, i) => { const k = i - (i % 2), nx = m.pts[Math.min(k + 2, m.pts.length - 2)] - m.pts[Math.max(k - 2, 0)], ny = m.pts[Math.min(k + 3, m.pts.length - 1)] - m.pts[Math.max(k - 1, 1)], l = Math.hypot(nx, ny) || 1; return v + (i % 2 ? nx : -ny) / l * side * st.w * 0.5; }), fade: m.fade };
+        strokeMark(ctx, off, '250,204,21', 0.36, 1.6);
+      }
+      ctx.setLineDash([]);
+    }
+  } else if (st) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (const m of marks(f, g)) { strokeMark(ctx, m, st.glow, 0.05, st.w * 6); strokeMark(ctx, m, st.glow, 0.13, st.w * 2.2); strokeMark(ctx, m, st.core, 0.32, st.w * 0.6); }
+  } else {
+    // Spores (Forests) or debris (Graveyard): small dots placed by hash, denser in the region's heart.
+    const spores = f.biome === 'forest';
+    if (spores) ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 140; i++) {
+      const a = hash2(f.x + i * 3.1, f.y - i * 1.9) * Math.PI * 2, r = Math.sqrt(hash2(i * 2.3, f.x)) * g.R, x = f.x + Math.cos(a) * r, y = f.y + Math.sin(a) * r;
+      const d = depthAt(f, g, x, y); if (d > 0.95) continue;
+      const q = hash2(x, y), k = (1 - d) * (0.5 + 0.5 * q);
+      if (spores) { ctx.fillStyle = q < 0.5 ? `rgba(94,234,212,${(0.5 * k).toFixed(3)})` : `rgba(192,132,252,${(0.45 * k).toFixed(3)})`; ctx.beginPath(); ctx.arc(x, y, 1.6 + q * 2.4, 0, Math.PI * 2); ctx.fill(); }
+      else { ctx.fillStyle = `rgba(${q < 0.5 ? '92,52,28' : '24,30,34'},${(0.55 * k).toFixed(3)})`; ctx.save(); ctx.translate(x, y); ctx.rotate(q * 6.3); ctx.fillRect(-3 - q * 6, -1.5, 6 + q * 12, 3 + q * 2); ctx.restore(); }
+    }
+  }
+  ctx.restore();
+}
+/** Where the props of each field stand (world units), which of its three props each is, and which way it faces: worked out once. */
+interface Prop { x: number; y: number; w: number; k: number; flip: boolean }
+const propSpots = new Map<string, Prop[]>();
 /** Points to keep clear of props (domes, vents, ruins and the Citadel), from the map. */
 let propClear: { x: number; y: number; r: number }[] = [];
 export function setBiomeClear(pts: { x: number; y: number; r: number }[]) {
@@ -502,33 +721,107 @@ export function setBiomeClear(pts: { x: number; y: number; r: number }[]) {
   clearKey = key; propClear = pts; propSpots.clear(); bed = null;
 }
 let clearKey = '';
+/**
+ * A field's props: a few set pieces in its heart (smaller than before, so the map's own objects stay the largest
+ * things on the floor) and a scatter of small ones thinning out toward the region's ragged edge, where the floor fades.
+ */
 function spotsOf(f: BiomeField) {
   let out = propSpots.get(f.id);
   if (out) return out;
   out = [];
-  for (let i = 0; i < 30 && out.length < 9; i++) {
-    const a = hash2(f.x + i * 13.1, f.y - i * 7.7) * Math.PI * 2, d = Math.sqrt(hash2(f.x - i * 3.3, f.y + i * 5.9)) * f.r * 0.78;
-    const x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d, w = 125 + hash2(i, f.x) * 75;
+  // About one set piece per 0.22 km² of region and one small prop per 0.08 km² (the regions differ in size).
+  const g = region(f), area = Math.PI * g.R * g.R, big = Math.max(6, Math.round(area / 220_000)), small = Math.round(area / 80_000);
+  let nb = 0, ns = 0;
+  for (let i = 0; i < 400 && (nb < big || ns < small); i++) {
+    const a = hash2(f.x + i * 13.1, f.y - i * 7.7) * Math.PI * 2, r = Math.sqrt(hash2(f.x - i * 3.3, f.y + i * 5.9)) * g.R * 0.98;
+    const x = f.x + Math.cos(a) * r, y = f.y + Math.sin(a) * r, d = depthAt(f, g, x, y), h = hash2(i * 1.7, f.y + i);
+    const heart = d < 0.6;
+    if (x < 30 || y < 30 || x > SIZE - 30 || y > SIZE - 30) continue; // on the charted grid only
+    if (heart ? nb >= big : ns >= small) continue;
+    if (h > floorAlpha(d, 0.5) + 0.12) continue; // fewer where the floor thins
+    const w = heart ? (nb < 2 ? 160 + h * 50 : 100 + h * 64) : (34 + hash2(f.x + i, i * 2.9) * 46) * (1.1 - 0.4 * Math.min(1, d));
     if (propClear.some((c) => Math.hypot(c.x - x, c.y - y) < c.r + w * 0.5)) continue;
-    if (out.some((o) => Math.hypot(o.x - x, o.y - y) < (o.w + w) * 0.55)) continue;
-    out.push({ x, y, w, k: (i % 3) + 1 });
+    if (out.some((o) => Math.hypot(o.x - x, o.y - y) < (o.w + w) * 0.5)) continue;
+    out.push({ x, y, w, k: 1 + Math.floor(hash2(i * 5.3, f.x) * 3), flip: hash2(f.y, i * 9.1) < 0.5 });
+    if (heart) nb++; else ns++;
   }
   propSpots.set(f.id, out);
   return out;
 }
 const propSrc = (b: string, k: number) => `${import.meta.env.BASE_URL}sprites/biomes/${b}_prop${k}.webp`;
-/** The fields' set pieces, painted onto the floor (drawn under every map object), back to front. */
-function biomeProps(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+/** The largest a baked prop sprite is kept (px): props never draw larger than this on a phone. */
+const PROP_PX = 288;
+/** The props whose art stands on a square plinth of seabed. */
+const PLINTH = new Set(['depths1', 'volcanic1', 'rift2', 'graveyard1', 'empire3']);
+const baked = new Map<string, HTMLCanvasElement | null>();
+/**
+ * A prop sprite made ready for the floor, once: scaled down, its base feathered away (the art's ground plinths melt
+ * into the seabed instead of standing on it like a tile), and lit like scenery: a touch darker and graded toward its
+ * biome's colour, so pockets, monsters and domes, drawn at full brightness, stand out as the things to tap.
+ */
+function bakedProp(b: BiomeId, k: number): HTMLCanvasElement | null {
+  const key = `${b}${k}`;
+  if (baked.has(key)) return baked.get(key)!;
+  const im = pic(`bp:${key}`, propSrc(b, k)); if (!im) return null;
+  const cv = offCanvas(), c = cv?.getContext('2d');
+  if (!cv || !c) { baked.set(key, null); return null; }
+  const sc = Math.min(1, PROP_PX / Math.max(im.naturalWidth, im.naturalHeight));
+  const W = (cv.width = Math.round(im.naturalWidth * sc)), H = (cv.height = Math.round(im.naturalHeight * sc));
+  c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, W, H);
+  c.globalCompositeOperation = 'destination-out';
+  const fade = c.createLinearGradient(0, H * 0.7, 0, H);
+  fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.55, 'rgba(0,0,0,.35)'); fade.addColorStop(1, 'rgba(0,0,0,.92)');
+  c.fillStyle = fade; c.fillRect(0, H * 0.7, W, H * 0.3);
+  // An oval cut-out: the corners of the art fade away. Props painted on a square plinth get a tighter one, so the
+  // plinth's corners go and the piece sits on the seabed itself.
+  const plinth = PLINTH.has(key), inner = plinth ? 0.5 : 0.72;
+  c.globalCompositeOperation = 'destination-in';
+  c.save(); c.translate(W / 2, H * 0.56); c.scale(W * (plinth ? 0.5 : 0.56), H * 0.6);
+  const oval = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+  oval.addColorStop(0, 'rgba(0,0,0,1)'); oval.addColorStop(inner, 'rgba(0,0,0,1)'); oval.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = oval; c.fillRect(-1, -1, 2, 2); c.restore();
+  c.globalCompositeOperation = 'source-atop';
+  const T = TINT[b].core;
+  c.fillStyle = 'rgba(3,12,26,.1)'; c.fillRect(0, 0, W, H);
+  c.fillStyle = `rgba(${T[0]},${T[1]},${T[2]},.07)`; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'source-over';
+  baked.set(key, cv);
+  return cv;
+}
+/** A soft contact shadow and each glowing biome's light pool: radial gradients drawn once into small sprites. */
+const blobs = new Map<string, HTMLCanvasElement | null>();
+function blob(key: string, rgb: string, a: number): HTMLCanvasElement | null {
+  if (blobs.has(key)) return blobs.get(key)!;
+  const cv = offCanvas(), c = cv?.getContext('2d');
+  if (!cv || !c) { blobs.set(key, null); return null; }
+  cv.width = cv.height = 96;
+  const g = c.createRadialGradient(48, 48, 0, 48, 48, 48);
+  g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.45, `rgba(${rgb},${a * 0.55})`); g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g; c.fillRect(0, 0, 96, 96);
+  blobs.set(key, cv);
+  return cv;
+}
+/** The fields' props, painted onto the floor (under every map object): shadows, then light pools, then the props back to front. */
+function biomeProps(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, z: number) {
+  const shadow = blob('shadow', '1,6,14', 0.62);
   for (const f of BIOME_FIELDS) {
-    if (f.x + f.r < x0 || f.x - f.r > x1 || f.y + f.r < y0 || f.y - f.r > y1) continue;
-    for (const p of [...spotsOf(f)].sort((a, b) => a.y - b.y)) {
-      const im = pic(`bp:${f.biome}${p.k}`, propSrc(f.biome, p.k)); if (!im) continue;
-      const h = (p.w * im.naturalHeight) / im.naturalWidth;
-      ctx.globalAlpha = 0.25; ctx.fillStyle = '#01070d';
-      ctx.beginPath(); ctx.ellipse(p.x, p.y + h * 0.04, p.w * 0.42, p.w * 0.12, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 0.92; ctx.drawImage(im, p.x - p.w / 2, p.y - h * 0.9, p.w, h);
+    if (!inView(f, f.r * REACH[f.biome], x0, y0, x1, y1)) continue;
+    // Zoomed out, the small scatter would be specks: only the set pieces are drawn.
+    const spots = spotsOf(f).filter((p) => (z >= 0.5 || p.w >= 80) && p.x + p.w > x0 && p.x - p.w < x1 && p.y + p.w > y0 && p.y - p.w * 1.2 < y1).sort((a, b) => a.y - b.y);
+    if (!spots.length) continue;
+    const gl = GLOW[f.biome], glow = gl ? blob(`g:${f.biome}`, gl[0], 1) : null;
+    if (shadow) for (const p of spots) ctx.drawImage(shadow, p.x - p.w * 0.52, p.y - p.w * 0.16, p.w * 1.04, p.w * 0.32);
+    if (glow && gl) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = gl[1];
+      for (const p of spots) ctx.drawImage(glow, p.x - p.w * 0.85, p.y - p.w * 0.95, p.w * 1.7, p.w * 1.4);
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    }
+    for (const p of spots) {
+      const im = bakedProp(f.biome, p.k); if (!im) continue;
+      const h = (p.w * im.height) / im.width;
+      if (p.flip) { ctx.save(); ctx.translate(p.x, 0); ctx.scale(-1, 1); ctx.drawImage(im, -p.w / 2, p.y - h * 0.9, p.w, h); ctx.restore(); }
+      else ctx.drawImage(im, p.x - p.w / 2, p.y - h * 0.9, p.w, h);
     }
   }
-  ctx.globalAlpha = 1;
 }
 const hash2 = (x: number, y: number) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
