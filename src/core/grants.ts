@@ -1,3 +1,4 @@
+import { isCreatorSkin } from './creator';
 import { ops } from './ops/state';
 import { loops } from './loopstate';
 import { grantVeil, tierForHours } from './veil';
@@ -81,7 +82,8 @@ export function applyGrant(state: GameState, g: Grant) {
     case 'pearls': { const o = ops(state); o.dive.pearls += Math.max(0, Math.floor(g.amount)); break; }
     case 'frame': { const b = (state.badges ??= { owned: ['steel', 'cobalt'], equipped: 'steel' }); if (!b.owned.includes(g.id)) b.owned.push(g.id); break; }
     case 'material': { const n = Math.max(0, Math.floor(g.amount)); state.materials ??= {}; state.materials[g.id] = (state.materials[g.id] ?? 0) + n; break; }
-    case 'skin': if (!state.skins.owned.includes(g.skinId)) state.skins.owned.push(g.skinId); break;
+    // The Creator's Citadel is never granted (core/creator.ts): a grant naming it does nothing.
+    case 'skin': if (!isCreatorSkin(g.skinId) && !state.skins.owned.includes(g.skinId)) state.skins.owned.push(g.skinId); break;
     case 'autoPass': { const a = loops(state).auto; a.until = Math.max(a.until, state.now) + Math.max(0, g.days) * 86_400_000; break; }
     case 'chips': loops(state).roulette.chips += Math.max(0, Math.floor(g.amount)); break;
   }

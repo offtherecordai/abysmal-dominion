@@ -25,6 +25,11 @@ const ANCHORS: Record<string, Record<string, number[][]>> = {
   magma_core_eclipse: { core: [[0.5, 0.565]], ring: [[0.5, 0.332, 0.31, 0.199]] },
   abyssal_citadel: { radar: [[0.389, 0.099]], dish: [[0.631, 0.185]], lights: [[0.319, 0.408], [0.698, 0.408]], beacons: [[0.963, 0.663], [0.762, 0.609], [0.29, 0.609], [0.483, 0.853], [0.541, 0.853], [0.04, 0.666]], vents: [[0.523, 0.551], [0.582, 0.551], [0.517, 0.142]] },
   leviathan_bastion: { nodes: [[0.248, 0.498], [0.363, 0.53], [0.565, 0.645], [0.718, 0.494], [0.749, 0.704], [0.867, 0.645], [0.808, 0.399], [0.301, 0.692]], exhausts: [[0.086, 0.384], [0.951, 0.407], [0.612, 0.067]] },
+  // The Creator's Citadel (one of one): fractions of its painting (assets/art/creators_citadel_cutout_master.png).
+  creators_citadel: { halo: [[0.475, -0.03]], apex: [[0.472, 0.012]], dome: [[0.418, 0.189]], gate: [[0.555, 0.488]], aura: [[0.511, 0.923]],
+    pennants: [[0.652, 0.102, 0.765, 0.367], [0.132, 0.367, 0.176, 0.523], [0.822, 0.345, 0.874, 0.514], [0.053, 0.349, 0.077, 0.449], [0.932, 0.341, 0.959, 0.445], [0.184, 0.645, 0.22, 0.784]],
+    falls: [[0.136, 0.766, 0.16, 0.884], [0.257, 0.844, 0.281, 0.918], [0.761, 0.805, 0.785, 0.91], [0.85, 0.784, 0.874, 0.884]],
+    crystals: [[0.035, 0.671], [0.099, 0.901], [0.709, 0.866], [0.906, 0.523], [0.325, 0.91], [0.927, 0.84]] },
   void_spire: { rings: [[0.278, 0.133, 0.064, 0.021], [0.504, 0.072, 0.06, 0.019], [0.128, 0.378, 0.064, 0.021], [0.88, 0.378, 0.064, 0.021], [0.504, 0.636, 0.06, 0.019]], crystals: [[0.297, 0.058], [0.7, 0.096], [0.15, 0.302], [0.858, 0.302], [0.504, 0.538], [0.504, 0.096], [0.433, 0.839], [0.591, 0.839]] },
 };
 
@@ -175,6 +180,50 @@ const FX: Record<string, (c: Ctx, b: Box, t: number, A: Record<string, number[][
     motes(c, b, t, 14, '#cff4ff', [0.0, -0.2, 1, 0.9], -1, 0.9, 11);
     A.glints.forEach((a, i) => { const [x, y] = P(b, a); const p = ((t + i * 0.83) % 5) / 5; star(c, x, y, b.w * 0.035 * Math.sin(Math.min(1, p * 8) * Math.PI), '#ffffff', p < 0.125 ? 1 : 0); });
     c.globalCompositeOperation = 'lighter'; sheen(c, b, t, 6, '#e0f7ff', 0.5);
+  },
+  /**
+   * The Creator's Citadel, signature effects (exclusive to it): a slowly turning golden halo over the crown, pennants
+   * moving in the current, cyan energy breathing in the glass dome, the cascades flowing, golden motes, purple crystals
+   * glowing, light running along the gold trim, the gate's warm glow, and now and then a ring of energy from the crown.
+   * All of it is a few additive glows and strips of the painting, drawn only while on screen (see the loop below).
+   */
+  creators_citadel(c, b, t, A) {
+    c.globalCompositeOperation = 'source-over';
+    A.pennants.forEach((a, i) => strips(c, b, t * 0.8 + i * 1.3, a, 8, 1.4, 2.2, true));
+    c.globalCompositeOperation = 'lighter';
+    // the glass dome's cyan heart, breathing
+    const [dx, dy] = P(b, A.dome[0]);
+    glow(c, dx, dy, b.w * 0.2, '#67e8f9', 0.22 + 0.16 * pulse(t, 4.2));
+    glow(c, dx, dy - b.h * 0.02, b.w * 0.08, '#e0fbff', 0.18 + 0.2 * pulse(t, 4.2, 1));
+    // cascades: bright beads running down each fall
+    A.falls.forEach((f, i) => { const [x0, y0, x1, y1] = f; for (let k = 0; k < 4; k++) { const p = (t * 0.55 + k / 4 + i * 0.17) % 1; const x = b.x + (x0 + (x1 - x0) * (0.5 + 0.25 * Math.sin(t * 3 + k))) * b.w, y = b.y + (y0 + (y1 - y0) * p) * b.h; glow(c, x, y, b.w * 0.016, '#a5f3fc', (1 - p) * 0.7); } });
+    // purple crystals
+    A.crystals.forEach((a, i) => { const [x, y] = P(b, a); glow(c, x, y, b.w * 0.03, '#c084fc', 0.18 + 0.4 * pulse(t, 2.6, i * 1.3)); });
+    // the gate's warm light
+    const [gx, gy] = P(b, A.gate[0]); glow(c, gx, gy, b.w * 0.07, '#fcd34d', 0.35 + 0.2 * pulse(t, 3.4));
+    // foundation aura, gold and cyan
+    const [fx, fy] = P(b, A.aura[0]);
+    c.save(); c.translate(fx, fy); c.scale(1, 0.28);
+    glow(c, 0, 0, b.w * 0.55, '#fbbf24', 0.1 + 0.05 * pulse(t, 5)); glow(c, 0, 0, b.w * 0.42, '#22d3ee', 0.08 + 0.05 * pulse(t, 5, 2));
+    c.restore();
+    // the golden halo over the crown: a tilted ring turning slowly, its near side brighter
+    const [hx, hy] = P(b, A.halo[0]), rx = b.w * 0.11, ry = rx * 0.26, spin = t * 0.45;
+    c.save(); c.lineWidth = Math.max(1, b.w * 0.006);
+    for (let k = 0; k < 28; k++) {
+      const a0 = spin + (k / 28) * Math.PI * 2, near = 0.5 + 0.5 * Math.sin(a0);
+      c.globalAlpha = 0.25 + 0.55 * near; c.strokeStyle = near > 0.6 ? '#fff4c2' : '#fbbf24';
+      c.beginPath(); c.ellipse(hx, hy, rx, ry, 0, a0, a0 + (Math.PI * 2) / 28 * 0.8); c.stroke();
+    }
+    c.restore();
+    glow(c, hx, hy, rx * 0.9, '#fde68a', 0.16 + 0.1 * pulse(t, 3));
+    const [ax, ay] = P(b, A.apex[0]); glow(c, ax, ay, b.w * 0.05, '#fff1b8', 0.45 + 0.3 * pulse(t, 2.4));
+    // now and then a ring of energy leaves the crown
+    const wave = (t % 9) / 9;
+    if (wave < 0.4) { const k = wave / 0.4; c.save(); c.globalAlpha = (1 - k) * 0.45; c.strokeStyle = '#fde68a'; c.lineWidth = Math.max(1, b.w * 0.008 * (1 - k)); c.beginPath(); c.ellipse(ax, ay + b.h * 0.08, b.w * (0.08 + k * 0.5), b.w * (0.03 + k * 0.16), 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
+    // golden motes, few and slow
+    motes(c, b, t, 10, '#fcd34d', [0.08, 0.1, 0.92, 0.85], 1, 1.4, 41);
+    // light travelling along the gold trim, every 8 s
+    sheen(c, b, t, 8, '#fff3c4', 0.32);
   },
   sovereign_pearl_crown(c, b, t, A) {
     c.globalCompositeOperation = 'source-over';

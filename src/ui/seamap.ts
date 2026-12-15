@@ -1,3 +1,5 @@
+import { CREATOR_NAMEPLATE, CREATOR_SKIN } from '../core/creator';
+import { SKIN_BY_ID } from '../data/dome';
 import { SURGE_NODE_NAME, isSurgeNode, isSurgeSpawn } from '../core/storm';
 import { TUTORIAL } from '../core/progress';
 import { reignTitle } from '../core/wars';
@@ -2092,6 +2094,10 @@ function citadelObj(s: GameState, t: Tile, o: SeaMapOpts, at: string, info: stri
     <div class="cit-plate" style="left:${CENTER}px;--cy:${CENTER}px;--drop:${Math.round(art.w * (1203 / 1100) * 0.34)}px" aria-hidden="true"><strong>${CITADEL_NAME}</strong>${ruler}${status}</div>`;
 }
 
+/** Under The Creator's Citadel: its contact shadow and its gold-and-cyan foundation aura (styles.css .cr-under). */
+const CITADEL_UNDER = '<span class="cr-under" aria-hidden="true"><i class="cr-shadow"></i><i class="cr-aura"></i></span>';
+/** Over it: the creator's nameplate (the commander's own nameplate and Covenant tag stay beneath, as for every dome). */
+const CITADEL_PLATE = `<span class="cr-plate" aria-hidden="true"><b>${CREATOR_NAMEPLATE}</b></span>`;
 /** A monster's body plan, from its art: how it idles and how it strikes (styles.css .sp-*). */
 const speciesOf = (sprite: string) => (/crab|anemone/.test(sprite) ? 'claw' : /eel|wyrm|synapse/.test(sprite) ? 'coil' : /angler|maw|void/.test(sprite) ? 'jaw' : /leviathan|colossus|sentinel/.test(sprite) ? 'titan' : 'beast');
 /** Your Home Dome decorations (core/fleetlook.ts): set in a ring of fixed spots round the dome, back to front. */
@@ -2175,7 +2181,7 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
     // Diplomacy: the holder's Covenant tag and your Accord with it, under the nameplate (crimson hull glow for Hostile).
     const atag = home ? ownTag(s) : t.owner !== 'neutral' && t.owner !== 'player' ? pactTag(s, t.owner) : t.owner === 'player' ? ownTag(s) : '';
     return { y: p.y, html: `<button class="sea-obj ${t.kind}${op ? ' outpost' : ''}${accordClass(s, atag)}${pinned ? ' pinned' : ''}${lord ? ' lord' : ''}${sg.level ? ` sieged sg-l${sg.level}` : ''}${tv ? ' veiled' : ''}${tb ? ` burning${breachSwapped() ? ' swapped' : ''}` : ''}${rogue ? ' rogue' : ''}${home && (skin.map || skin.art) ? ` skin-${skin.id}${skin.art && !tb ? ' sk-art' : ''}` : ''}${o.selectedTile === t.id ? ' sel' : ''}${t.kind === 'home' || op ? ' known' : known(p.x, p.y)}${loc(t.id)}" data-act="${tb ? 'breach' : 'seltile'}" data-v="${t.id}" title="${esc(tname)}${tb ? ' · Thermal Breach' : ''}${tv ? ' · Ghost Veil' : ''}" ${info(grp, sub, `${label ? `${label} ` : ''}${tname}`, t.level)}${at(p.x, p.y, name)}width:${width.toFixed(0)}px;z-index:${z}${oc ? `;--oc:${oc}` : ''}">
-      <span class="sea-ring${oc ? ' owned' : ''}"></span><span class="sea-target" aria-hidden="true"></span>${gv?.back ?? ''}${home && skin.art && !tb ? `<img class="sk-dome" src="${skinArtUrl(skin)}" alt="" draggable="false">${skinFxLayer(skin)}` : `<img src="${sprite(art.key)}" alt="" draggable="false"${home && skin.map ? ` style="${skinTint(skin)}"` : ''}>${home && !tb ? skinCrest(skin) : ''}`}${gv?.front ?? ''}${tb ? breachArt() : thermalBreach(sg.level, 'sea-tb')}${sgTag}${gvTag}${lordChip}${opChip}${rogue ? predChip(home ? Wd.PREDATOR_TITLE : 'Rogue') : ''}${pinned ? pin(home && skin.art ? skinArtUrl(skin, true) : sprite(art.key), p.x, p.y, badge) : ''}
+      <span class="sea-ring${oc ? ' owned' : ''}"></span><span class="sea-target" aria-hidden="true"></span>${gv?.back ?? ''}${home && skin.art && !tb ? `${skin.source === 'creator' ? CITADEL_UNDER : ''}<img class="sk-dome" src="${skinArtUrl(skin)}" alt="" draggable="false">${skinFxLayer(skin)}${skin.source === 'creator' ? CITADEL_PLATE : ''}` : `<img src="${sprite(art.key)}" alt="" draggable="false"${home && skin.map ? ` style="${skinTint(skin)}"` : ''}>${home && !tb ? skinCrest(skin) : ''}`}${gv?.front ?? ''}${tb ? breachArt() : thermalBreach(sg.level, 'sea-tb')}${sgTag}${gvTag}${lordChip}${opChip}${rogue ? predChip(home ? Wd.PREDATOR_TITLE : 'Rogue') : ''}${pinned ? pin(home && skin.art ? skinArtUrl(skin, true) : sprite(art.key), p.x, p.y, badge) : ''}
       ${home ? `<span class="sea-tag ${np.cls}" style="${np.style}"><em class="lv home">${s.plots['p_magmacore']?.level ?? 1}</em>${np.crest}${label ? `<b>${esc(label)}</b>` : ''}${esc(myName)}</span>` : `<span class="sea-tag">${t.level ? `<em class="lv">${t.level}</em>` : ''}${label ? `<b>${esc(label)}</b>` : ''}${esc(op ? op.name : t.name)}</span>`}${atag ? accordChip(s, atag) : ''}${tb ? breachPlate(s, tb) : ''}</button>` };
   });
   const monsters = [...monsterSpawns(s), ...engagedMonsters(s)].map((b) => {
@@ -2230,8 +2236,11 @@ export function seaMapHtml(s: GameState, o: SeaMapOpts): string {
   // Other commanders' domes in this sector (online): the server publishes them, and moves them when they teleport.
   const sector = (s.sector?.domes ?? []).map((d) => {
     const p = fromCoord(d.X, d.Y), key = `rd:${d.id}`, name = `${d.tag ? `[${d.tag}] ` : ''}${d.name}`;
-    return { y: p.y, html: `<button class="sea-obj rdome${accordClass(s, d.tag)} pinned known${o.selectedTile === key ? ' sel' : ''}" data-act="seltile" data-v="${esc(key)}" title="${esc(name)}" ${info('city', 'Commander', name, 0)}${at(p.x, p.y, name)}width:${ART.home!.w * 0.86}px;z-index:${Math.round(p.y)}">
-      <span class="sea-target" aria-hidden="true"></span><img src="${sprite(ART.home!.key)}" alt="" draggable="false">${pin(sprite(ART.home!.key), p.x, p.y, `${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}`)}
+    // The creator's dome wears The Creator's Citadel for everyone who sees it (the server alone sets d.creator).
+    const cit = d.creator ? SKIN_BY_ID[CREATOR_SKIN] : null;
+    const look = cit ? `${CITADEL_UNDER}<img class="sk-dome" src="${skinArtUrl(cit)}" alt="" draggable="false">${skinFxLayer(cit)}${CITADEL_PLATE}` : `<img src="${sprite(ART.home!.key)}" alt="" draggable="false">`;
+    return { y: p.y, html: `<button class="sea-obj rdome${cit ? ` skin-${CREATOR_SKIN} sk-art` : ''}${accordClass(s, d.tag)} pinned known${o.selectedTile === key ? ' sel' : ''}" data-act="seltile" data-v="${esc(key)}" title="${esc(cit ? `${name} · The Creator's Citadel` : name)}" ${info('city', 'Commander', name, 0)}${at(p.x, p.y, name)}width:${ART.home!.w * 0.86}px;z-index:${Math.round(p.y)}">
+      <span class="sea-target" aria-hidden="true"></span>${look}${pin(cit ? skinArtUrl(cit, true) : sprite(ART.home!.key), p.x, p.y, `${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}`)}
       <span class="sea-tag">${d.tag ? `<b>[${esc(d.tag)}]</b>` : ''}${esc(d.name)}</span>${accordChip(s, d.tag)}</button>` };
   });
   // The attacker's Home Dome at the start of each red march trajectory (a real commander's dome is already drawn

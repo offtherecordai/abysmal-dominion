@@ -6915,3 +6915,49 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 /* Every Covenant section can scroll fully clear of the tab bar. */
 .tab-covenant .cv-in, .tab-covenant .cv-dash, .tab-covenant .cv-set { padding-bottom: calc(env(safe-area-inset-bottom) + 24px); }
 .cv-charge-note { margin: 6px 0 0; font-size: 11.5px; }
+
+/* ================= The Creator's Citadel (one of one; docs/COSMETIC_GUIDELINES.md) ================= */
+/* On the map: a little larger than any dome skin, standing on its own contact shadow and gold-and-cyan aura. The tap
+   area (the button) keeps the normal dome footprint; only the picture grows. */
+.sea-obj.skin-creators_citadel > img.sk-dome, .sea-obj.skin-creators_citadel > .sk-host { scale: 1.24; transform-origin: 50% 88%; }
+.sea-obj .cr-under { position: absolute; left: 50%; bottom: 2%; width: 150%; height: 34%; translate: -50% 30%; pointer-events: none; z-index: -1; }
+.sea-obj .cr-under i { position: absolute; inset: 0; border-radius: 50%; }
+.sea-obj .cr-shadow { background: radial-gradient(closest-side, #000a 0%, #0006 45%, #0000 100%); }
+.sea-obj .cr-aura { background: radial-gradient(closest-side, #fbbf2433 0%, #22d3ee22 55%, #0000 100%); }
+.sea-obj .cr-plate { position: absolute; left: 50%; top: -18%; translate: -50% 0; pointer-events: none; white-space: nowrap; z-index: 3;
+  padding: calc(3px * var(--iz, 1)) calc(10px * var(--iz, 1)); border-radius: calc(8px * var(--iz, 1)); background: linear-gradient(180deg, #0b1f4d, #06123a); border: calc(1.5px * var(--iz, 1)) solid #e8c26a;
+  box-shadow: 0 0 calc(10px * var(--iz, 1)) #22d3ee55, inset 0 0 calc(6px * var(--iz, 1)) #fbbf2433; overflow: hidden; }
+.sea-obj .cr-plate b { position: relative; font: 800 calc(11px * var(--iz, 1)) var(--font-display, serif); letter-spacing: .16em; color: #fde68a; text-shadow: 0 0 4px #f59e0b88; }
+.sea-obj .cr-plate::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; left: -40%; background: linear-gradient(100deg, #fff0 0%, #fff6d655 50%, #fff0 100%); animation: crSheen 6s ease-in-out infinite; }
+@keyframes crSheen { 0%, 70% { transform: translateX(0); } 100% { transform: translateX(480%); } }
+.seamap.strategic .sea-obj .cr-plate, .seamap.strategic .sea-obj .cr-under { display: none; }
+.seamap.dragging .sea-obj .cr-plate::after, .seamap.zooming .sea-obj .cr-plate::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .sea-obj .cr-plate::after { animation: none; } }
+/* Skins menu: the Creator Exclusive shelf (the creator's own account only). */
+.cr-h { color: #fde68a; letter-spacing: .14em; }
+.cr-card { position: relative; display: flex; gap: 12px; align-items: center; padding: 10px; margin: 0 0 14px; border-radius: 16px; background: linear-gradient(160deg, #0b1f4d, #06123a 60%, #120a2e);
+  border: 2px solid transparent; background-clip: padding-box; box-shadow: 0 0 0 2px #e8c26a, 0 0 18px #fbbf2444, inset 0 0 22px #22d3ee22; }
+.cr-card::before { content: ''; position: absolute; inset: -2px; border-radius: 18px; padding: 2px; background: conic-gradient(from var(--crA, 0deg), #fde68a, #b45309, #fde68a, #fff7d6, #fde68a);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: crBorder 8s linear infinite; pointer-events: none; }
+@property --crA { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes crBorder { to { --crA: 360deg; } }
+.cr-card .cr-art { flex: 0 0 auto; width: 132px; padding: 0; border: 0; background: radial-gradient(closest-side, #22d3ee33, #0000); cursor: zoom-in; }
+.cr-card .cr-art img { width: 100%; display: block; filter: drop-shadow(0 4px 8px #000c); }
+.cr-card .cr-info { display: grid; gap: 4px; min-width: 0; }
+.cr-card .cr-name { font: 800 16px var(--font-display, serif); letter-spacing: .06em; color: #fde68a; }
+.cr-card .cr-rar { font-size: 11.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #67e8f9; }
+.cr-card .cr-own { font-size: 11.5px; color: #cbd5e1; }
+.cr-card .cr-acts { display: flex; gap: 8px; margin-top: 4px; }
+.skv.creator .skv-name { color: #fde68a; letter-spacing: .06em; } .skv.creator .skv-src { color: #67e8f9; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
+.skv-quote { margin: 8px 0; padding: 8px 12px; border-left: 3px solid #e8c26a; color: #e2e8f0; font-style: italic; font-size: 13px; line-height: 1.45; background: #0b1f4d66; border-radius: 0 10px 10px 0; }
+.skv-owner { font-size: 12px; color: #fde68a; margin: 0 0 8px; }
+@media (prefers-reduced-motion: reduce) { .cr-card::before { animation: none; } }
+
+.cr-inspect { border: 1.5px solid #e8c26a; background: linear-gradient(170deg, #0b1f4d, #06123a); text-align: center; }
+.cr-inspect .cr-insp-art { max-width: 260px; margin: 0 auto; }
+.cr-inspect .cr-insp-t { margin: 6px 0 2px; color: #fde68a; letter-spacing: .14em; }
+.cr-inspect .cr-insp-r { margin: 0; color: #67e8f9; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 12px; }
+.cr-inspect .cr-insp-a { font-size: 12.5px; color: #cbd5e1; margin: 4px 0 0; }
+/* With the Citadel, the Ghost Veil clock rides just above the creator's nameplate instead of on top of it. */
+.sea-obj.skin-creators_citadel .sea-veil { translate: 0 calc(-44px * var(--iz, 1)); }
+.sea-obj .cr-plate { top: -14%; }

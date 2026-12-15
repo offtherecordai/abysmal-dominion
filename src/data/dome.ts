@@ -102,7 +102,8 @@ export interface DomeSkin {
   name: string;
   description: string;
   /** 'crystals' skins are bought once with Crystals (`crystals`); 'exclusive' ones are only ever granted (owner / enforcers). */
-  source: 'default' | 'store' | 'pass' | 'event' | 'crystals' | 'exclusive';
+  /** 'creator': The Creator's Citadel, one of one, owned by the game's creator only (core/creator.ts). */
+  source: 'default' | 'store' | 'pass' | 'event' | 'crystals' | 'exclusive' | 'creator';
   sku?: string;
   crystals?: number;
   /** How the dome looks on the Trench Map: a tint over the dome sprite, its glow, and the ornament drawn on it. */
@@ -140,6 +141,9 @@ export const DOME_SKINS: DomeSkin[] = [
   { id: 'void_spire', name: 'Void Spire', description: 'Violet void glass caged in dark iron, crystal spires wreathed in orbiting energy rings.', source: 'crystals', crystals: 2500,
     palette: { frame: '#2e1065', frameHi: '#c4b5fd', glass: '#8b5cf6', glassOpacity: 0.2, light: '#a78bfa', accent: '#a78bfa' },
     map: { filter: 'hue-rotate(58deg) saturate(1.3) brightness(0.98)', glow: '#8b5cf6', crest: 'spire' } , art: { file: 'void_spire', w: 720, h: 576 } },
+  // One of one, for ever: never sold, granted, rewarded, recoloured or renamed (docs/COSMETIC_GUIDELINES.md).
+  { id: 'creators_citadel', name: "The Creator's Citadel", description: 'A royal castle of sapphire spires, gilded trim and a crowned glass dome, home of the architect of the Dominion. Creator Exclusive · 1 of 1 · permanently unobtainable. Looks only: no stats.', source: 'creator',
+    palette: { frame: '#1e3a8a', frameHi: '#fde68a', glass: '#67e8f9', glassOpacity: 0.2, light: '#fcd34d', accent: '#fbbf24' }, art: { file: 'creators_citadel', w: 720, h: 669 } },
   { id: 'warden_aegis', name: 'Warden Aegis', description: 'Enforcer exclusive. A cyan and violet aegis that marks a dome under the Wardens\' watch.', source: 'exclusive',
     palette: { frame: '#172554', frameHi: '#e0f2fe', glass: '#67e8f9', glassOpacity: 0.22, light: '#a5f3fc', accent: '#67e8f9' },
     map: { filter: 'hue-rotate(30deg) saturate(1.45) brightness(1.1)', glow: '#67e8f9', crest: 'aegis' } },

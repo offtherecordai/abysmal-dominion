@@ -1,4 +1,6 @@
 /** The Trench Map screen round the map itself: target sheets, hunt and gather panels, Sonar Radar and recharge. */
+import { CREATOR_QUOTE, CREATOR_SKIN } from '../core/creator';
+import { skinStage } from './skinfx';
 import { outpostOf } from '../core/outposts';
 import type { Tile } from '../core/world';
 import { OUTPOST_BUFF_NAME } from '../data/territory';
@@ -40,6 +42,13 @@ import { ownerTag as pactTag, standing } from '../core/accord';
 import { ALLIED_BLOCK } from '../core/accord';
 
 /** Refill Oxygen (O₂): canisters from inventory, the Instant Crystal Refill, and the supply-pack shortcut. */
+/** Another player's look at The Creator's Citadel: what it is and that nobody can ever get it. */
+function citadelCard(): string {
+  const sk = SKIN_BY_ID[CREATOR_SKIN];
+  return `<div class="card cr-inspect"><div class="cr-insp-art">${skinStage(sk, 'big')}</div><h3 class="cr-insp-t">THE CREATOR'S CITADEL</h3>
+    <p class="cr-insp-r">Creator Exclusive · 1 of 1</p><blockquote class="skv-quote">“${esc(CREATOR_QUOTE)}”</blockquote>
+    <p class="cr-insp-a"><b>Availability:</b> Permanently Unobtainable. It cannot be bought, earned or won, whatever is spent.</p></div>`;
+}
 export function batteryModal(s: GameState): string {
   const cap = E.chargeCap(s), c = Math.floor(s.charge), tm = E.chargeTimers(s), ref = E.refillInfo(s);
   const pct = Math.min(100, (s.charge / cap) * 100);
@@ -224,7 +233,7 @@ export function mapView(s: GameState, ui: UiState, soft = false): string {
   if (ui.selectedTile?.startsWith('ts:') || ui.selectedTile?.startsWith('rb:')) detail = structureCard(s, ui.selectedTile, ui);
   else if (ui.selectedTile?.startsWith('pin:')) detail = pinCard(s, ui.selectedTile);
   else if (pickedSpot && ui.terrPlace) detail = `<div class="card tr-placecard"><h3>(${pickedSpot.X}, ${pickedSpot.Y})</h3>${spotTerritory(s, pickedSpot.X, pickedSpot.Y, ui.terrPlace, ui.forms.pinLabel)}</div>`;
-  else if (pickedReal) detail = `<div class="card"><h3>${pickedReal.tag ? `[${esc(pickedReal.tag)}] ` : ''}${esc(pickedReal.name)}</h3><dl class="kv"><dt>Coordinates</dt><dd>(${pickedReal.X}, ${pickedReal.Y})</dd><dt>Commander</dt><dd>Another commander's dome</dd></dl><p class="meta">Scout or raid commanders from the Raids screen.</p><button class="btn sm ghost" data-act="tab" data-v="raids">Open Raids</button></div>`;
+  else if (pickedReal) detail = `${pickedReal.creator ? citadelCard() : ''}<div class="card"><h3>${pickedReal.tag ? `[${esc(pickedReal.tag)}] ` : ''}${esc(pickedReal.name)}</h3><dl class="kv"><dt>Coordinates</dt><dd>(${pickedReal.X}, ${pickedReal.Y})</dd><dt>Commander</dt><dd>Another commander's dome</dd></dl><p class="meta">Scout or raid commanders from the Raids screen.</p><button class="btn sm ghost" data-act="tab" data-v="raids">Open Raids</button></div>`;
   else if (pickedDome) detail = wardenDomeCard(s, ui, pickedDome);
   else if (pickedIntel) detail = intelDetail(s, ui, pickedIntel);
   else if (pickedMonster) detail = monsterDetail(s, ui, pickedMonster, ui.selectedTile!.split(':')[2]);

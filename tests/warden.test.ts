@@ -105,7 +105,9 @@ describe('Owner / Enforcer tools', () => {
     const s = owner();
     expect(enforcerGrant(s, 'cosmetics').ok).toBe(true);
     for (const b of BADGE_FRAMES) expect(Pf.badgeOwned(s, b.id), b.id).toBe(true);
-    for (const k of DOME_SKINS) expect(s.skins.owned, k.id).toContain(k.id);
+    // Every skin except The Creator's Citadel, which owner tools can never grant (tests/creator.test.ts).
+    for (const k of DOME_SKINS.filter((x) => x.source !== 'creator')) expect(s.skins.owned, k.id).toContain(k.id);
+    expect(s.skins.owned).not.toContain('creators_citadel');
     expect(run(s, 'badgeequip', 'warden').ok).toBe(true); expect(run(s, 'equipskin', 'warden_aegis').ok).toBe(true);
     enforcerGrant(s, 'resources'); enforcerGrant(s, 'resources');
     for (const v of Object.values(s.resources)) expect(v).toBe(ENFORCER_RESOURCE_CAP);

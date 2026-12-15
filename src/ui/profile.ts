@@ -7,6 +7,7 @@
  *  - `frameCards` / `skinCards` / `nameFields`: the cosmetics and names on the Commander screen (ui/commanderview.ts).
  *  - `enforcerModal` / `enforcerKeyModal`: owner tools. Drawn only when utils/devEnforcer.ts says so.
  */
+import { visibleSkins } from '../core/creator';
 import type { MetricsSummary } from '../core/metrics';
 import type { MetricsView } from './types';
 import * as A from '../core/actions';
@@ -16,7 +17,7 @@ import { youAreLordAbyss } from '../core/reign';
 import type { GameState } from '../core/state';
 import * as Wd from '../core/warden';
 import { BADGE_FRAMES, type BadgeFrame } from '../data/cosmetics';
-import { DOME_SKINS, type DomeSkin } from '../data/dome';
+import type { DomeSkin } from '../data/dome';
 import { ENFORCER_CRYSTAL_CAP, ENFORCER_RESOURCE_CAP, ENFORCER_VEILS, IS_DEV_BUILD, enforcerAvailable, freePacksOn, isOwner, secretTriggerEnabled } from '../utils/devEnforcer';
 import { marchComposer, type ComposerUi } from './command';
 import { CRY, esc, sprite } from './html';
@@ -92,7 +93,7 @@ export function frameCards(s: GameState): string {
 /** Dome skins: each a tinted dome with Equip, its Crystal price, or the way to the Shop. */
 export function skinCards(s: GameState): string {
   const skin = equippedSkin(s);
-  return DOME_SKINS.filter((k) => k.source !== 'exclusive' || s.skins.owned.includes(k.id)).map((k) => {
+  return visibleSkins(s).map((k) => {
     const owned = s.skins.owned.includes(k.id), on = skin.id === k.id;
     const cta = owned ? `<button class="btn sm ${on ? 'ghost' : 'glow'}" data-act="equipskin" data-v="${k.id}" ${on ? 'disabled' : ''}>${on ? 'Equipped' : 'Equip'}</button>`
       : k.source === 'crystals' && k.crystals ? `<button class="btn sm" data-act="skinunlock" data-v="${k.id}" ${s.crystals < k.crystals ? 'disabled' : ''}>${CRY}${fmtNum(k.crystals)}</button>`

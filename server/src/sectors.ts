@@ -14,6 +14,7 @@
  * One object holds the whole world, which is right for a single realm of a few thousand commanders; split it by
  * sector before going far past that.
  */
+import { wearsCitadel } from '../../src/core/creator';
 import { GRID, MAP_SCALE, OLD_GRID, tilePos, toCoord } from '../../src/core/mapgeo';
 import type { GameState, SectorDome } from '../../src/core/state';
 import { homeTile } from '../../src/core/world';
@@ -31,7 +32,7 @@ export const DOME_MOVED = 101;
 /** The registry never grows past this many domes in one object. */
 export const MAX_DOMES = 5000;
 
-export interface Entry { X: number; Y: number; name: string; tag: string; at: number }
+export interface Entry { X: number; Y: number; name: string; tag: string; at: number; creator?: boolean }
 export interface Registry { domes: Record<string, Entry>; version: string }
 
 /**
@@ -63,7 +64,7 @@ export function sectorDomes(reg: Registry, userId: string, points: { X: number; 
   for (const id of Object.keys(reg.domes)) {
     if (id === userId) continue;
     const e = reg.domes[id];
-    if (points.some((p) => near(p, e))) out.push({ id, name: e.name, tag: e.tag, X: e.X, Y: e.Y });
+    if (points.some((p) => near(p, e))) out.push({ id, name: e.name, tag: e.tag, X: e.X, Y: e.Y, ...(e.creator ? { creator: true } : {}) });
   }
   return out;
 }
@@ -107,9 +108,11 @@ export interface Move { from: { X: number; Y: number } | null; to: { X: number; 
 /** Record where this player's dome stands now and under which name. Returns what the sector must hear about: a move, or a new name or tag. */
 export function registerDome(reg: Registry, userId: string, s: GameState, now: number): { changed: boolean; move: Move | null } {
   const at = coordOf(s), name = `${s.commander}`.slice(0, 24), tag = playerTag(s), had = reg.domes[userId];
-  if (had && had.X === at.X && had.Y === at.Y && had.name === name && had.tag === tag) return { changed: false, move: null };
+  // The Creator's Citadel is public (everyone sees it on the map); only the server-stamped creator can carry the mark.
+  const creator = wearsCitadel(s);
+  if (had && had.X === at.X && had.Y === at.Y && had.name === name && had.tag === tag && !!had.creator === creator) return { changed: false, move: null };
   if (!had && Object.keys(reg.domes).length >= MAX_DOMES) return { changed: false, move: null };
-  reg.domes[userId] = { X: at.X, Y: at.Y, name, tag, at: now };
+  reg.domes[userId] = { X: at.X, Y: at.Y, name, tag, at: now, ...(creator ? { creator: true } : {}) };
   const moved = !had || had.X !== at.X || had.Y !== at.Y;
   return { changed: true, move: moved ? { from: had ? { X: had.X, Y: had.Y } : null, to: at, name, tag } : { from: at, to: at, name, tag, renamed: true } };
 }

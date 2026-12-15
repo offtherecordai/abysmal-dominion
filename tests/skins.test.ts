@@ -4,8 +4,9 @@ import { DOME_SKINS } from '../src/data/dome';
 
 describe('dome skin paintings', () => {
   it('every Shop skin has its painting and thumbnail on disk, with its real size', () => {
+    // Every painted skin, the Creator's Citadel included (it is never in the Shop, but its art must be on disk).
     const painted = DOME_SKINS.filter((k) => k.source !== 'exclusive');
-    expect(painted.length).toBe(9);
+    expect(painted.length).toBe(10);
     for (const k of painted) {
       expect(k.art, k.id).toBeTruthy();
       expect(existsSync(`public/sprites/skins/${k.art!.file}.webp`), k.id).toBe(true);

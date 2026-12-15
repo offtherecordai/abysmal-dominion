@@ -130,7 +130,7 @@ export function newPvp(now: number): PvpState {
  * teleport that follows when the hull gives out.
  */
 /** Another commander's dome, as the game server publishes it. */
-export interface SectorDome { id: string; name: string; tag: string; X: number; Y: number }
+export interface SectorDome { id: string; name: string; tag: string; X: number; Y: number; /** This dome wears The Creator's Citadel (set by the server only). */ creator?: boolean }
 export interface BreachState {
   /** The burn window. The breach is active while `until` is ahead of the clock; `attacker` lit it. */
   startedAt: number; until: number; attacker: string;
@@ -181,6 +181,8 @@ export interface GameState {
    * server sets it, from its own list of owner accounts, so no client can claim it.
    */
   isDeveloperOwner?: boolean;
+  /** The game's creator (stamped by the server from CREATOR_USER_ID on every request; never stored truth). core/creator.ts */
+  isCreator?: boolean;
   /** Owner tools: the Enforcer Overdrive combat preset. */
   enforcer?: { overdrive: boolean; /** Free Shop Packs: Shop buys are claimed for $0 (owner only; enforcer.ts). */ freePacks?: boolean };
   /** Anti-bully state: predator strikes, rogue commanders, and the smaller domes and predators on the map (core/warden.ts). */

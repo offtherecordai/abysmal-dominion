@@ -1,3 +1,4 @@
+import { isCreator, isCreatorSkin } from './creator';
 import { badgePct } from './covorder';
 import { outpostPct } from './outposts';
 import { classMods } from './systems/bonuses';
@@ -610,7 +611,8 @@ export function claimPassReward(s: GameState, lvl: number, track: 'free' | 'prem
   return OK;
 }
 export function equipSkin(s: GameState, id: string): ActionResult {
-  if (!s.skins.owned.includes(id)) return fail('Skin not owned');
+  if (isCreatorSkin(id)) { if (!isCreator(s)) return fail("The Creator's Citadel belongs to the creator alone"); }
+  else if (!s.skins.owned.includes(id)) return fail('Skin not owned');
   s.skins.equipped = id;
   return OK;
 }

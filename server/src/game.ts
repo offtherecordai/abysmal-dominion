@@ -3,6 +3,7 @@
  * time, runs the same command table the client uses, validates real-money receipts and publishes leaderboards.
  * Nothing here trusts a state blob from the client — clients only ever send commands.
  */
+import { sanitizeCreatorSkin } from '../../src/core/creator';
 import { configurePush } from './push';
 import { LIVE, covenantCheer, groupOf, notifyCovenant } from './live';
 import { SKIN_BY_ID } from '../../src/data/dome';
@@ -172,6 +173,18 @@ export function settleRaids(tx: Tx) {
 export const ownerIds = (ctx: nkruntime.Context) => String((ctx.env ?? {}).OWNER_USER_IDS ?? '').split(/[\s,;|]+/).map((x) => x.trim()).filter(Boolean);
 /** Testing helpers: the listed owners, or everyone on a testing server (DEV_HELPERS_FOR_ALL, set only by setup-env.sh --testing). */
 export const devHelperAllowed = (ctx: nkruntime.Context) => !!ctx.userId && (ownerIds(ctx).includes(ctx.userId) || (ctx.env ?? {}).DEV_HELPERS_FOR_ALL === 'true');
+/**
+ * The game's creator: one immutable account id (CREATOR_USER_ID in the server's .env, or CREATOR_ACCOUNT_ID below).
+ * Deliberately separate from OWNER_USER_IDS: owner, admin and enforcer roles never make an account the creator.
+ */
+export const CREATOR_ACCOUNT_ID = '';
+export const creatorId = (ctx: nkruntime.Context) => (CREATOR_ACCOUNT_ID || String((ctx.env ?? {}).CREATOR_USER_ID ?? '').trim());
+/** Stamp `isCreator` from the account id (whatever the save says) and strip the Creator's Citadel from anyone else. */
+export function stampCreator(s: GameState, ctx: nkruntime.Context) {
+  const id = creatorId(ctx);
+  s.isCreator = !!id && !!ctx.userId && ctx.userId === id;
+  sanitizeCreatorSkin(s);
+}
 export function stampOwner(s: GameState, ctx: nkruntime.Context) {
   const owner = !!ctx.userId && ownerIds(ctx).includes(ctx.userId);
   s.isDeveloperOwner = owner;
@@ -190,6 +203,7 @@ export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: (
     const tx = new Tx(nk, ctx.userId, loadState(nk, ctx.userId, t)!, t);
     // Owner tools: only accounts listed in OWNER_USER_IDS carry the flag, whatever the stored save says.
     stampOwner(tx.state, ctx);
+    stampCreator(tx.state, ctx);
     // Other commanders' domes: the placement rule the commands run reads them from the state, so a teleport
     // cannot land on one. A dome that is new to the registry is checked against every dome.
     const reg = readRegistry(nk), before = coordOf(tx.state), isNew = !reg.domes[ctx.userId];

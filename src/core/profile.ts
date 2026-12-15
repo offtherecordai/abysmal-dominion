@@ -3,6 +3,7 @@
  * dome's label, and Dome Skins bought with Crystals. Everything here is cosmetic and lives in the save, so the
  * Trench Map pin, the profile, the Ghost Veil menu and combat reports all read the same values.
  */
+import { isCreator, isCreatorSkin } from './creator';
 import { BADGE_BY_ID, BADGE_FRAMES, DEFAULT_BADGE, type BadgeFrame } from '../data/cosmetics';
 import { DOME_SKINS, SKIN_BY_ID, type DomeSkin } from '../data/dome';
 import { validName } from './moderation';
@@ -131,12 +132,12 @@ export function unlockSkin(s: GameState, id: string): ProfileResult {
   return { ok: true, name: sk.name };
 }
 /** The skin the dome wears (falls back to the standard one if the save names a skin that no longer exists). */
-export const equippedSkin = (s: GameState): DomeSkin => SKIN_BY_ID[s.skins.equipped] ?? SKIN_BY_ID.default;
+export const equippedSkin = (s: GameState): DomeSkin => (isCreatorSkin(s.skins.equipped) && !isCreator(s) ? SKIN_BY_ID.default : SKIN_BY_ID[s.skins.equipped] ?? SKIN_BY_ID.default);
 
 /** Unlock every frame and skin, exclusives included (owner tools). Returns how many were new. */
 export function unlockAllCosmetics(s: GameState): number {
   let n = 0;
   for (const b of BADGE_FRAMES) if (!s.badges.owned.includes(b.id)) { s.badges.owned.push(b.id); n++; }
-  for (const sk of DOME_SKINS) if (!s.skins.owned.includes(sk.id)) { s.skins.owned.push(sk.id); n++; }
+  for (const sk of DOME_SKINS) if (sk.source !== 'creator' && !s.skins.owned.includes(sk.id)) { s.skins.owned.push(sk.id); n++; }
   return n;
 }

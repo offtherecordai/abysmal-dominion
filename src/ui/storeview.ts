@@ -1,6 +1,7 @@
 /** The Abyssal Exchange and its purchase pop-ups, loaded on first use (ui/lazy.ts). */
+import { CREATOR_SKIN, isCreator, visibleSkins } from '../core/creator';
+import { SKIN_BY_ID } from '../data/dome';
 import { passPanel } from './abyssalpass';
-import { DOME_SKINS } from '../data/dome';
 import * as A from '../core/actions';
 import { fmtCompact, fmtNum, fmtTime } from '../core/format';
 import { stockShelf } from '../core/dailystock';
@@ -146,13 +147,25 @@ function depthsTab(s: GameState): string {
 }
 /** Dome skins: the art team's painting of each dome; tap it for the animated preview, the button equips, unlocks or buys. */
 function skinsTab(s: GameState, store: StoreService): string {
-  return grid(DOME_SKINS.filter((sk) => sk.source !== 'exclusive' || s.skins.owned.includes(sk.id)).map((sk) => {
+  return creatorShelf(s) + grid(visibleSkins(s).filter((sk) => sk.source !== 'creator').map((sk) => {
     const a = skinAction(s, store, sk), owned = a.state === 'equipped' || a.state === 'owned';
     const pal = { ...E.domeTier(s).palette, ...(sk.palette ?? {}) };
     const icon = sk.art ? `<img class="sc-art sk-thumb" src="${skinArtUrl(sk, true)}" alt="" draggable="false" loading="lazy">` : `<span class="swatch" style="--f:${pal.frame};--fh:${pal.frameHi};--g:${pal.glass};--l:${pal.light}"><span></span></span>`;
     const face: Face = { icon, amount: '', tier: owned ? 'epic' : 'common', name: sk.name };
     return card({ cls: 'sk-card', badge: a.state === 'equipped' ? 'ON' : undefined, face, name: sk.name, btn: a.label, act: a.act, v: a.v, off: a.off, iconAct: ['skinview', sk.id] });
   })) + fleetLookShelves(s);
+}
+/**
+ * The Creator Exclusive shelf: seen by the creator's own account only (never by anyone else, never with a price). One
+ * card with the castle, a crown, its rarity, 1 of 1, permanent ownership, Equip / Unequip and the full preview.
+ */
+function creatorShelf(s: GameState): string {
+  if (!isCreator(s)) return '';
+  const on = s.skins.equipped === CREATOR_SKIN, sk = SKIN_BY_ID[CREATOR_SKIN];
+  return `<h3 class="shop-h cr-h">♛ Creator Exclusive</h3>
+    <div class="cr-card${on ? ' on' : ''}"><button class="cr-art" data-act="skinview" data-v="${CREATOR_SKIN}" aria-label="Full preview"><img src="${skinArtUrl(sk, true)}" alt="" draggable="false"></button>
+      <div class="cr-info"><b class="cr-name">The Creator's Citadel</b><span class="cr-rar">Creator Exclusive · 1 of 1</span><span class="cr-own">♛ Permanently yours · cannot be traded or gifted</span>
+        <div class="cr-acts"><button class="btn sm glow" data-act="equipskin" data-v="${on ? 'default' : CREATOR_SKIN}">${on ? 'Unequip' : 'Equip'}</button><button class="btn sm ghost" data-act="skinview" data-v="${CREATOR_SKIN}">Preview</button></div></div></div>`;
 }
 /** Fleet skins, wakes and Home Dome decorations (core/fleetlook.ts): Crystals, looks only. Tap the picture for its line. */
 function fleetLookShelves(s: GameState): string {
