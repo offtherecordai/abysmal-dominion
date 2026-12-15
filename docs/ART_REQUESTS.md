@@ -1,0 +1,42 @@
+# Art requests waiting on the art team
+
+## Dome surroundings (painted.ts SURROUND)
+
+```
+ABYSMAL DOMINION — ART REQUEST: DOME SURROUNDINGS (outpainting)
+
+Attached:
+  dome_floor_REFERENCE.png  (2398 x 2624) — the existing Dome interior painting. Do not change it.
+  layout_guide_magenta_is_new_art.jpg — where the new art goes: everything magenta.
+
+TASK
+Outpaint (extend) the attached painting outward on all four sides, so the camera can pan past the
+current edges and always see finished, sharp artwork.
+
+FILE TO DELIVER
+  dome_surround.png
+  Size: 4078 x 4304 pixels (the original plus 840 px on every side).
+  If the tool cannot make an image that large, make the largest size possible with EXACTLY the same
+  proportions (for example 2039 x 2152) — never stretch or squash it.
+  The original painting must sit exactly in the middle, unchanged, with the same scale.
+  PNG, no transparency, no text, no logos, no UI, no watermark.
+
+WHAT TO PAINT IN THE NEW AREA (same style, same camera angle, same lighting as the original)
+  TOP: the glass Dome ceiling continues upward: more curved glass panes and steel/gold ribs, the ocean
+       beyond with soft light rays, distant rocks and coral silhouettes, a few small fish. No new buildings.
+  LEFT and RIGHT: the Dome's curved glass wall and its base continue around; outside the glass, the
+       deep ocean floor: rocky formations, bioluminescent coral and kelp (cyan, purple, magenta),
+       structural foundations and pipes of the Dome, a few lamp posts like the ones on the floor.
+  BOTTOM: the Dome's front foundation ring continues: dark steel architecture, gold trim, glowing cyan
+       light strips, pipes, rocks and coral at its base.
+
+STYLE RULES
+  - Same 3/4 top-down perspective and scale as the original. Same detail level and sharpness everywhere.
+  - Palette: royal blue, cyan, gold accents, purple/magenta coral, as in the original.
+  - Light comes from above (ocean surface), with cyan glows from the light strips.
+  - The new art must flow into the original's edges with NO visible line, seam or change in sharpness.
+  - Do NOT add buildings, characters, labels, plots or anything that looks tappable.
+  - Do NOT blur, mirror or stretch the original to fill the space. Paint new detail.
+```
+
+When it arrives: slice it into four edge strips (top, bottom, left, right; the middle is the existing floor), save under public/sprites/dome/painted/, set SURROUND.margin to 420 (painting px) and check the four edges at every zoom.

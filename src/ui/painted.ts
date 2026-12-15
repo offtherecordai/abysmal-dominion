@@ -172,10 +172,9 @@ export function paintedSceneHtml(s: GameState, o: View3DOpts, mini = false): str
   const floor = sprite('dome/painted/floor.webp');
   // the full view gets the 2x painting on sharp screens; the small tier preview never needs it
   const set = mini ? '' : ` srcset="${floor} 1199w, ${sprite('dome/painted/floor@2x.webp')} 2398w" sizes="1199px"`;
-  // Past the painting's edges (the camera may overscroll there): the same floor, mirrored, blurred and dimmed into the
-  // deep water outside the dome, baked once into a small picture (public/sprites/dome/painted/floor_beyond.webp).
-  const beyond = mini ? '' : `<img class="pd-beyond" src="${sprite('dome/painted/floor_beyond.webp')}" alt="" draggable="false" decoding="async">`;
-  return `${beyond}<img class="pd-floor" src="${floor}"${set} alt="" draggable="false" decoding="async">
+  // Outside the dome: the painted surroundings, once delivered (SURROUND). Never a stretched, mirrored or blurred copy.
+  const around = mini || !SURROUND.margin ? '' : `<img class="pd-surround" src="${sprite(SURROUND.file)}" alt="" draggable="false" decoding="async" style="left:${(-SURROUND.margin / FLOOR.w * 100).toFixed(3)}%;top:${(-SURROUND.margin / FLOOR.h * 100).toFixed(3)}%;width:${((FLOOR.w + 2 * SURROUND.margin) / FLOOR.w * 100).toFixed(3)}%;height:${((FLOOR.h + 2 * SURROUND.margin) / FLOOR.h * 100).toFixed(3)}%">`;
+  return `${around}<img class="pd-floor" src="${floor}"${set} alt="" draggable="false" decoding="async">
     <i class="pd-rays" aria-hidden="true"></i>
     <i class="pd-core-glow" aria-hidden="true" style="left:${pct(core[0], FLOOR.w)};top:${pct(core[1] - core[2] * 0.42, FLOOR.h)}"></i>
     ${plots.map((p) => p.html).join('')}
@@ -230,7 +229,14 @@ const START = { k: 1.75, cx: 600, cy: 470 };
  * background. Where the painting just fills the screen (fully zoomed out) there is no strip, so no stretch.
  */
 const EDGE = 26, STRETCH_GIVE = 0.5;
-/** How far (screen px) the camera may pan past the painting: sides (the right one also clears the button column), top, bottom. */
+/**
+ * The painted surroundings outside the dome: an outpainting of floor.webp, `margin` painting pixels wide on every side
+ * (art brief: docs/ART_REQUESTS.md, "Dome surroundings"). Until it is delivered margin is 0, and the camera stays on the
+ * painting itself, so nothing unfinished can ever show.
+ */
+const SURROUND = { margin: 0, file: 'dome/painted/surround.webp' } as const;
+/** With the surroundings in place: how far (screen px) the camera may pan past the painting so the outer buildings can be
+ *  brought clear of the button column, the top bar and the quest bar, chat and tab bar. Never past the surroundings. */
 const OVERSCROLL = { side: 96, top: 60, bottom: 230 } as const;
 
 class PaintedDominion {
@@ -310,14 +316,14 @@ class PaintedDominion {
     return [Math.max(0, Math.min(EDGE / this.z, spareX / 4)), Math.max(0, Math.min(EDGE / this.z, spareY / 4))];
   }
   /**
-   * The nearest resting view centre. The camera may run past the painting's edges by OVERSCROLL screen pixels (more at
-   * the bottom, where the quest bar, chat and tab bar cover the screen), so an outer building or plot can be brought
-   * clear of the side buttons and the bottom HUD. Past the painting the deep water beyond the dome shows (styles.css).
+   * The nearest resting view centre, worked out from the view's size and the zoom every time. The view never shows past
+   * the painted world: the painting itself (minus its rough outer strip) and, once delivered, the surroundings around it,
+   * which let the outer buildings come clear of the side buttons and the bottom bars (OVERSCROLL, capped by its margin).
    */
   private bounded(cx: number, cy: number): [number, number] {
     const w = this.host.clientWidth, h = this.host.clientHeight, z = this.z;
-    const hw = w / 2 / z, hh = h / 2 / z, [ix, iy] = this.inset();
-    const o = { l: OVERSCROLL.side / z, r: (OVERSCROLL.side + 40) / z, t: OVERSCROLL.top / z, b: OVERSCROLL.bottom / z };
+    const hw = w / 2 / z, hh = h / 2 / z, [ix, iy] = this.inset(), m = SURROUND.margin;
+    const o = { l: Math.min(m, OVERSCROLL.side / z), r: Math.min(m, (OVERSCROLL.side + 40) / z), t: Math.min(m, OVERSCROLL.top / z), b: Math.min(m, OVERSCROLL.bottom / z) };
     return [Math.min(FLOOR.w - hw - ix + o.r, Math.max(hw + ix - o.l, cx)), Math.min(FLOOR.h - hh - iy + o.b, Math.max(hh + iy - o.t, cy))];
   }
   /** Past a wall the view follows the finger less and less, and never further than the hidden strip. */

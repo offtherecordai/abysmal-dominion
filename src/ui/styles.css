@@ -6813,8 +6813,8 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .en-accel.none, .en-accel:disabled { opacity: .45; filter: grayscale(.6); }
 .en-accel.none small.en-accel-n { color: #fca5a5; }
 
-/* The blurred floor beyond the painting (360 px of mirrored floor on each side of the 1199 x 1312 painting). */
-.pd-beyond { position: absolute; left: -30.025%; top: -27.439%; width: 160.05%; height: 154.878%; max-width: none; pointer-events: none; z-index: -1; }
+/* The painted surroundings outside the dome (painted.ts SURROUND), placed around the floor painting. */
+.pd-surround { position: absolute; max-width: none; pointer-events: none; z-index: -1; }
 
 /* ---- Battles fought on the Trench Map, in place (ui/seamap.ts mapEncounter): nothing here takes a tap ---- */
 .se-enc .mb-hp { width: 86px; padding: 2px; border-radius: 6px; background: #020b16d9; border: 1px solid #ffffff22; }
@@ -6961,3 +6961,19 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 /* With the Citadel, the Ghost Veil clock rides just above the creator's nameplate instead of on top of it. */
 .sea-obj.skin-creators_citadel .sea-veil { translate: 0 calc(-44px * var(--iz, 1)); }
 .sea-obj .cr-plate { top: -14%; }
+
+/* The resource counters never squeeze into each other: each keeps its icon and its number, and on a narrow phone the row
+   slides sideways (a fade at the edge shows there is more) instead of cutting numbers off over the next icon. */
+.hud-top .hr-strip { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), #0000); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), #0000); padding-right: 10px; }
+.hud-top .hr-strip::-webkit-scrollbar { display: none; }
+.hud-top .hr-strip .hr { flex: 0 0 auto; padding: 4px 7px 4px 5px; gap: 3px; }
+.hud-top .hr-strip .hr b { white-space: nowrap; }
+/* City: the right-hand column is compact (smaller chips, no overlaps), stays between the top buttons and the quest bar,
+   and scrolls if a day brings more chips than fit, so it never covers the buildings below it. */
+.tab-base .alert-rail { top: 6px; bottom: calc(env(safe-area-inset-bottom) + 112px); max-height: none; gap: 5px; overflow-y: auto; overflow-x: visible; scrollbar-width: none; padding: 8px 2px 8px 12px; margin: -8px -2px 0 0; justify-content: flex-start; flex-wrap: nowrap; }
+.tab-base .alert-rail::-webkit-scrollbar { display: none; }
+.tab-base .alert-rail .al-chip { width: 48px; padding: 3px 2px; border-radius: 11px; flex: 0 0 auto; }
+.tab-base .alert-rail .al-chip.gv-chip, .tab-base .alert-rail .al-chip.tb-chip { width: 62px; }
+.tab-base .alert-rail .al-chip small { font-size: 8px; }
+.tab-base .alert-rail .al-chip .al-ico, .tab-base .alert-rail .al-chip svg { max-height: 20px; }
