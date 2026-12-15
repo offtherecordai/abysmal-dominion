@@ -76,6 +76,8 @@ export interface UiState {
   heroDetail?: boolean;
   /** Covenant hub: sub-tab, selected Doctrine and the open rally being joined. */
   covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null;
+  /** Covenant header details open; the member chosen as heir while leaving ('-' = leaving asked, no heir picked yet). */
+  covHead?: boolean; covLeaveAsk?: string | null;
   /** Sub-tabs of the Quests, Events and (server / solo) Covenant screens. */
   questTab?: 'chapter' | 'daily' | 'milestones'; eventTab?: string; covTop?: 'mine' | 'chat' | 'war' | 'gifts';
   /** My Covenant: its inner page (members, flags, the Warlord's controls) and the member whose card is open. */
@@ -106,7 +108,7 @@ export interface ChatUi {
   sent: Record<ChatChan, ChatMsg[]>;
 }
 /** One member of your server Covenant, as the server's roster sends it (badges travel only to the same Covenant). */
-export interface NetMember { id: string; name: string; power: number; magmacore: number; role: string; tier: TierLevel; badges: BadgeId[]; you: boolean; avatar?: string }
+export interface NetMember { id: string; name: string; power: number; magmacore: number; role: string; tier: TierLevel; badges: BadgeId[]; you: boolean; avatar?: string; online?: boolean }
 export interface NetUi {
   status: 'connecting' | 'online' | 'offline';
   /** This account's id on the game server (shown in the owner panel only). */

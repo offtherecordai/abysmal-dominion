@@ -204,7 +204,11 @@ describe('multiplayer server handlers', () => {
     handleDev(ctxFor(B, dev), nk, JSON.stringify({ endPeace: true }), now);
     expect(handleRaid(ctxFor(A), nk, JSON.stringify({ target: B, squad, hero: '' }), now).result.reason).toMatch(/Covenant member/);
     // Leader leaves: B inherits leadership instead of the pact becoming leaderless.
-    handlePactLeave(ctxFor(A), nk, now);
+    // Leader leaves: they must name an heir first; B then leads instead of the pact becoming leaderless.
+    const refused = handlePactLeave(ctxFor(A), nk, now).result;
+    expect(refused.ok).toBe(false);
+    expect(refused.reason).toMatch(/Choose who leads/);
+    expect(handlePactLeave(ctxFor(A), nk, now, undefined, JSON.stringify({ heir: B })).result.ok).toBe(true);
     expect(handlePacts(ctxFor(B), nk, now).mine?.roster[0]).toMatchObject({ role: 'leader', you: true });
   });
 

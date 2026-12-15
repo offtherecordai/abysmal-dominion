@@ -19,7 +19,8 @@ const claimedToday = (s: GameState) => (s.covenant.gifts?.day === today(s) ? s.c
 
 /** Today's three gifts, with progress. Empty when the commander sails alone. */
 export function covGifts(s: GameState): CovGift[] {
-  const c = s.covenant; if (!c?.id) return [];
+  // A member of a real Covenant (s.pact, the game server's) earns the same gifts as one in an NPC Covenant.
+  const c = s.covenant; if (!c || (!c.id && !s.pact?.id)) return [];
   const o = Math.max(1, magmaCoreLevel(s)), d = today(s), got = claimedToday(s);
   const assists = c.assist.day === d ? c.assist.count : 0, gave = c.donations.day === d ? c.donations.count : 0;
   const list: Omit<CovGift, 'claimed' | 'ready'>[] = [

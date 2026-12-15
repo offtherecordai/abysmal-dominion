@@ -88,8 +88,8 @@ function rpcPactJoin(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrun
 function rpcPactOrder(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handlePactOrder(ctx, nk, payload, now, logger));
 }
-function rpcPactLeave(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama): string {
-  return wrap(logger, () => handlePactLeave(ctx, nk, now, logger));
+function rpcPactLeave(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  return wrap(logger, () => handlePactLeave(ctx, nk, now, logger, payload));
 }
 function rpcChatList(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   return wrap(logger, () => handleChatList(ctx, nk, payload, now));

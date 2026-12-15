@@ -23,7 +23,7 @@ export function charterOf(s: GameState, ui: Pick<UiState, 'net'>): Charter | nul
   if (ui.net) {
     if (!mine) return null;
     const order = O.normalizeOrder(mine.order);
-    const roster = mine.roster.map((r) => ({ id: r.id, name: r.name, tier: r.tier ?? 1, badges: r.badges ?? [], power: r.power, you: r.you, avatar: r.you ? ownAvatar(s) : r.avatar }));
+    const roster = mine.roster.map((r) => ({ id: r.id, name: r.name, tier: r.tier ?? 1, badges: r.badges ?? [], power: r.power, you: r.you, online: r.online ?? r.you, avatar: r.you ? ownAvatar(s) : r.avatar }));
     return { server: true, name: mine.name, tag: mine.tag, members: mine.members, max: mine.max, flag: mine.flag ?? order.flag, order, warlord: mine.warlord, roster: sortRoster(roster) };
   }
   if (!C.inCovenant(s)) return null;
@@ -47,12 +47,20 @@ export const badgeRow = (ids: BadgeId[]) => (ids.length ? `<span class="cb-row">
 /** The header: the equipped flag, the tag and the full name, which wraps and shrinks instead of being cut off. */
 /** The Warlord's pinned announcement, shown to every member under the Covenant header. */
 export const noticeBar = (c: Charter) => (c.order.notice ? `<div class="ch-notice" role="note"><b>📌 Warlord</b><span>${esc(c.order.notice.text)}</span></div>` : '');
-export function charterHead(c: Charter, extra = ''): string {
+/**
+ * The header, compact: flag, [TAG] name, total power, members (and how many are online), your title, and the settings
+ * button, on two short lines. Tapping it opens the details (badges, honor); the pinned announcement stays under it.
+ */
+export function charterHead(c: Charter, extra = '', open = false): string {
   const you = c.roster.find((m) => m.you);
-  const long = c.name.length > 16 ? ' long' : '';
-  return `<header class="ch-head">${flagImg(c.flag, 'ch-flag')}
-    <div class="ch-id grow"><span class="ch-tag">[${esc(c.tag)}]</span><h2 class="ch-name${long}">${esc(c.name.toUpperCase())}</h2>
-      <p class="ch-sub">${stat(PPL, `${c.members}/${c.max}`)}${you ? ` · <b class="ch-title t${you.tier}">${esc(O.titleOf(c.order, you.tier))}</b>` : ''}${badgeRow(you?.badges ?? [])}</p></div>${extra}</header>${noticeBar(c)}`;
+  const power = c.roster.reduce((a, m) => a + (m.power || 0), 0), online = c.roster.filter((m) => m.online).length;
+  return `<header class="ch-head compact${open ? ' open' : ''}">
+    <button class="ch-hbtn" data-act="covhead" aria-expanded="${open}" aria-label="Covenant details">${flagImg(c.flag, 'ch-flag')}</button>
+    <div class="ch-id grow"><h2 class="ch-name"><span class="ch-tag">[${esc(c.tag)}]</span> ${esc(c.name.toUpperCase())}</h2>
+      <p class="ch-sub"><span class="ch-k" title="Total Covenant power">⚔ ${fmtNum(power)}</span><span class="ch-k" title="Members">${stat(PPL, `${c.members}/${c.max}`)}</span><span class="ch-k on" title="Members online now"><i class="ch-dot"></i>${online}</span>${you ? `<b class="ch-title t${you.tier}">${esc(O.titleOf(c.order, you.tier))}</b>` : ''}</p>
+      ${open ? `<div class="ch-more">${badgeRow(you?.badges ?? [])}${extra}</div>` : ''}</div>
+    <button class="ch-gear" data-act="covtab" data-v="settings" aria-label="Covenant settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>${noticeBar(c)}`;
 }
 
 export type CharterPage = NonNullable<UiState['covPage']>;
@@ -123,15 +131,15 @@ export function warlordPage(c: Charter, draft: UiState['covDraft']): string {
   const noticeSect = w ? `<div class="cw-sect"><div class="sect-h">ANNOUNCEMENT</div><p class="meta">Pinned under the Covenant header for every member; members who are away get a notification.</p>
       <textarea class="txt cw-notice" data-input="f-cnotice" maxlength="${O.NOTICE_MAX}" rows="3" placeholder="Rally on the Kraken at 20:00 · donate to Hull Plating today" aria-label="Announcement">${esc(notice)}</textarea>
       <div class="row-flex"><button class="btn sm glow" data-act="covnotice">Pin announcement</button>${o.notice ? '<button class="btn sm ghost" data-act="covnoticeclear">Take down</button>' : ''}</div></div>` : '';
-  return `${noticeSect}<div class="cw-sect"><div class="sect-h">TIER TITLES</div>${titleLock ? `<p class="ch-lock">${lockIco}${esc(O.lockReason('titles'))}</p>` : ''}
+  return `${noticeSect}<div class="cw-sect"><div class="sect-h">TIER TITLES</div>${titleLock ? lockLine('titles', w) : ''}
       <div class="cw-titles"><div class="cw-trow head"><i></i><small>One</small><small>Many</small></div>${rows}</div>
       ${w ? `<div class="row-flex"><button class="btn sm glow" data-act="covtitles" ${titleLock ? 'disabled' : ''}>Save titles</button><button class="btn sm ghost" data-act="covtitlesreset" ${titleLock ? 'disabled' : ''}>Defaults</button></div>` : ''}</div>
     <div class="cw-sect"><div class="sect-h">PERMISSIONS</div><p class="meta">The lowest tier that may take each leadership action.</p><div class="cw-perms">${O.PERMS.map((p) => { const cur = O.permTier(o, p.id); return `<div class="cw-perm"><b>${esc(p.name)}</b><div class="cw-pseg">${([2, 3, 4, 5] as TierLevel[]).map((t) => `<button class="${cur === t ? 'on' : ''}" data-act="covperm" data-v="${p.id}" data-p="${t}" aria-pressed="${cur === t}" ${w ? '' : 'disabled'} title="${esc(O.titleOf(o, t, t < 5))}${t < 5 ? ' and up' : ' only'}">${esc(O.titleOf(o, t, t < 5))}${t < 5 ? '+' : ''}</button>`).join('')}</div></div>`; }).join('')}</div></div>
     <div class="cw-sect"><div class="sect-h">WARLORD LOCKS</div><p class="meta">A lock stops everyone, the Warlord included, until it is switched off.</p><div class="cw-locks">${locks}</div></div>
-    ${w ? `<div class="cw-sect"><div class="sect-h">NAME & TAG</div>${renameLock ? `<p class="ch-lock">${lockIco}${esc(O.lockReason('rename'))}</p>` : ''}
+    ${w ? `<div class="cw-sect"><div class="sect-h">NAME & TAG</div>${renameLock ? lockLine('rename', w) : ''}
       <div class="cw-name"><input class="txt grow" data-input="f-cname" maxlength="24" value="${esc(name)}" ${renameLock ? 'disabled' : ''} aria-label="Covenant name"><input class="txt cw-tag" data-input="f-ctag" maxlength="4" value="${esc(tag)}" ${renameLock ? 'disabled' : ''} aria-label="Tag"></div>
       <button class="btn sm glow" data-act="covrename" ${renameLock ? 'disabled' : ''}>Save name</button></div>
-    <div class="cw-sect"><div class="sect-h">DISBAND</div>${O.locked(o, 'disband') ? `<p class="ch-lock">${lockIco}${esc(O.lockReason('disband'))}</p>` : ''}
+    <div class="cw-sect"><div class="sect-h">DISBAND</div>${O.locked(o, 'disband') ? lockLine('disband', w) : ''}
       <button class="btn sm ghost danger-t" data-act="covdisband" ${O.locked(o, 'disband') ? 'disabled' : ''}>Disband the Covenant</button></div>` : ''}`;
 }
 
@@ -141,4 +149,6 @@ export function charterScreen(c: Charter, ui: UiState): string {
   return `${charterNav(c, page)}<div class="ch-body">${body}</div>`;
 }
 
+/** A lock notice; the Warlord gets the switch right there (locks stop everyone, the Warlord too, until switched off). */
+const lockLine = (id: O.LockId, warlord: boolean | undefined) => `<p class="ch-lock">${lockIco}<span class="ch-lock-t">${esc(O.lockReason(id))}${warlord ? ' (a safety lock you set; it stops you too)' : ''}</span>${warlord ? `<button class="btn sm" data-act="covlock" data-v="${id}" data-off="1">Unlock</button>` : ''}</p>`;
 const lockIco = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"/></svg>';

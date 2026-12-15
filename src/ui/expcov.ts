@@ -4,7 +4,7 @@
  */
 import { PPL, stat } from './compact';
 import { SEA_MONSTERS } from '../data/content';
-import { COVENANTS, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATION_CHARGES_MAX, ASSISTS_PER_DAY, doctrineXpNeed, type DoctrineId } from '../data/covenant';
+import { COVENANTS, DOCTRINES, DOCTRINE_BY_ID, DOCTRINE_MAX, DONATIONS, DONATION_CHARGES_MAX, DONATION_CHARGE_MS, ASSISTS_PER_DAY, doctrineXpNeed, type DoctrineId } from '../data/covenant';
 import { RESOURCES } from '../data/resources';
 import { TROOPS, TROOP_CLASSES, squadSize } from '../data/troops';
 import * as A from '../core/actions';
@@ -23,6 +23,7 @@ import { charterHead, charterOf, flagsPage, membersPage, warlordPage } from './c
 import type { UiState } from './types';
 import { covReports, helpBoard, rallyBoard, realHelp, realHelpCount } from '../net/helpboard';
 import * as G from '../core/picket';
+import { giftsReady } from '../core/covgifts';
 
 /** Fast-forward battle playback: round-by-round fleet strength for both sides, hero bursts, then the verdict. */
 export function playbackModal(_s: GameState, r: CombatReport, round: number, speed: number): string {
@@ -46,7 +47,7 @@ export function playbackModal(_s: GameState, r: CombatReport, round: number, spe
 }
 
 // ---------------- Covenant ----------------
-export type CovTab = 'picket' | 'flags' | 'charter' | 'territory' | 'accords' | 'assist' | 'doctrines' | 'vault' | 'rallies' | 'members' | 'rankings' | 'crucible' | 'reports';
+export type CovTab = 'home' | 'settings' | 'picket' | 'flags' | 'charter' | 'territory' | 'accords' | 'assist' | 'doctrines' | 'vault' | 'rallies' | 'members' | 'rankings' | 'crucible' | 'reports';
 export interface CovUi extends ComposerUi { net?: UiState['net']; covTab: CovTab; covDoctrine: DoctrineId; rallyJoin: string | null; forms: { covName: string; covTag: string }; covPage?: UiState['covPage']; covMember?: string | null; covDraft?: UiState['covDraft'] }
 /** A doctrine's icon inside the card's medallion: the painted icon once delivered, else the line icon. */
 const docIcon = (d: { id: string; icon: string }) => {
@@ -98,7 +99,8 @@ function doctrineTab(s: GameState, ui: CovUi): string {
   const left = C.donationsLeft(s), mult = sel.id === focus ? 2 : 1;
   const packs = DONATIONS.map((p) => `<button class="btn cv-don" data-act="donate" data-v="${sel.id}" data-p="${p.id}" ${!max && left > 0 && s.resources[p.res] >= p.amount ? '' : 'disabled'}><span>${fmtNum(p.amount)} ${esc(RESOURCES[p.res].short)}</span><small>+${p.xp * mult} XP · +${p.honor * mult} Honor</small></button>`).join('');
   return `<div class="cv-docs"><div class="cv-dgrid">${cards}</div>
-    <div class="cv-donate"><div class="row"><b>${esc(sel.name)}</b><span class="meta">${max ? 'Maxed' : `${fmtNum(st.xp)}/${fmtNum(doctrineXpNeed(st.level))} XP`} · <b class="cv-charges">${left}/${DONATION_CHARGES_MAX}</b> charges${C.donationCharges(s).nextAt ? ` · +1 in <b data-until="${C.donationCharges(s).nextAt}">${fmtTime((C.donationCharges(s).nextAt - s.now) / 1000)}</b>` : ''}</span></div><div class="cv-packs">${packs}</div></div></div>`;
+    <div class="cv-donate"><div class="row"><b>${esc(sel.name)}</b><span class="meta">${max ? 'Maxed' : `${fmtNum(st.xp)}/${fmtNum(doctrineXpNeed(st.level))} XP`} · <b class="cv-charges">${left}/${DONATION_CHARGES_MAX}</b> charges${C.donationCharges(s).nextAt ? ` · +1 in <b data-until="${C.donationCharges(s).nextAt}">${fmtTime((C.donationCharges(s).nextAt - s.now) / 1000)}</b>` : ''}</span></div><div class="cv-packs">${packs}</div>
+      <p class="meta cv-charge-note">Your ${DONATION_CHARGES_MAX} donation charges are shared by every technology: each donation uses one, wherever it goes, and one returns every ${DONATION_CHARGE_MS / 60_000} minutes. ${left ? '' : 'You have none right now, so every technology shows 0 until the next one returns.'}</p></div></div>`;
 }
 
 function ralliesTab(s: GameState, ui: CovUi): string {
@@ -186,22 +188,80 @@ function membersTab(s: GameState, ui: CovUi): string {
 }
 
 /** My Covenant: its header, then Territory, Accords, Assist, Hullworks and Members behind a row of pills. */
-export function covenantHub(s: GameState, ui: CovUi): string {
+/** Line icons for the Covenant dashboard (24 × 24, drawn in the tile's accent). */
+const ICO: Record<string, string> = {
+  members: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5s6 2 6 5M12 20c0-2.6 2-4.6 4-5 3 0 6 2 6 5',
+  doctrines: 'M9 3h6M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3M7 15h10',
+  territory: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',
+  flags: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  charter: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2 2 4-4',
+  assist: 'M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z',
+  picket: 'M12 2l7 4v6c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM12 7v10M8 11h8',
+  rallies: 'M4 20l7-7M14 4l6 6M13 5l6 6-9 9-6-6zM17 3l4 4',
+  accords: 'M3 12l4-4 5 3 5-3 4 4-9 7zM7 8l5-4 5 4',
+  gifts: 'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9c-2-4-6-4-6-1s6 1 6 1 6 1 6-1-4-3-6 1',
+  shop: 'M4 8h16l-1 12H5zM8 8V6a4 4 0 0 1 8 0v2',
+  events: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3v3H8z',
+  rankings: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  reports: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',
+  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+};
+interface Tile { k: string; label: string; act: string; v: string; dot?: boolean; note?: string }
+/**
+ * Your Covenant: a compact header, then a dashboard of every Covenant system as icon buttons (pips where something
+ * waits for you); a tile opens its section under a slim bar that leads back. Replaces the long sideways row of tabs.
+ */
+export function covenantHub(s: GameState, ui: CovUi & { covHead?: boolean; covLeaveAsk?: string | null; rankings?: () => string }): string {
   const c = s.covenant, online = !!ui.net, ch = charterOf(s, { net: ui.net ?? null });
-  // Online (a real Covenant) the shared systems are real: Assist, Tech, Accords, Picket, Reports and the Territory
-  // board (structures, reserves, pins: server/src/covterritory.ts).
-  const tabs: [CovTab, string][] = online
-    ? [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['territory', 'Territory'], ['assist', 'Assist'], ['doctrines', 'Tech'], ['accords', 'Accords'], ['picket', 'Picket'], ['reports', 'Reports']]
-    : [['members', 'Members'], ['flags', 'Flags'], ['charter', ch?.warlord ? 'Warlord' : 'Charter'], ['territory', 'Territory'], ['accords', 'Accords'], ['assist', 'Assist'], ['doctrines', 'Tech']];
-  const cur: CovTab = tabs.some(([t]) => t === ui.covTab) ? ui.covTab : 'members';
   const openReq = realHelp(s) ? realHelpCount(s) > 0 : C.allyRequests(s, A.totalPower(s)).filter((r) => !r.helpedByYou && r.helps < r.maxHelps).length && C.assistsLeft(s) > 0;
-  // A pip marks a claimable reward or a member asking for help, never an action that is merely available.
-  const badge = (t: CovTab) => ((t === 'assist' && openReq) || (t === 'flags' && ch?.warlord && ch.order.picks > 0) ? '<i class="pip"></i>' : '');
-  const body = cur === 'territory' ? territoryTab(s, ui) : cur === 'accords' ? accordsTab(s, !!ch?.warlord) : cur === 'assist' ? assistTab(s) : cur === 'doctrines' ? doctrineTab(s, ui) : cur === 'reports' ? reportsTab(s) : cur === 'picket' ? picketTab(s, ch?.roster ?? []) : membersTab(s, { ...ui, covTab: cur });
-  const extra = `<div class="ch-side"><span title="${C.donationsLeft(s)} donations and ${C.assistsLeft(s)} assists left today">${stat('<span class="st-g">✦</span>', fmtNum(c.honor))}</span>${online ? '' : '<button class="btn sm ghost" data-act="covleave">Leave</button>'}</div>`;
-  return `${ch ? charterHead(ch, extra) : ''}
-    ${reignStrip(s)}<nav class="cv-tabs">${tabs.map(([t, l]) => `<button class="${cur === t ? 'on' : ''}" data-act="covtab" data-v="${t}">${l}${badge(t)}</button>`).join('')}</nav>
+  const cells: Tile[] = [
+    { k: 'members', label: 'Members', act: 'covtab', v: 'members' },
+    { k: 'doctrines', label: 'Technology', act: 'covtab', v: 'doctrines', note: `${C.donationsLeft(s)} charges` },
+    { k: 'assist', label: 'Assistance', act: 'covtab', v: 'assist', dot: !!openReq },
+    { k: 'picket', label: 'Reinforce', act: 'covtab', v: 'picket' },
+    { k: 'rallies', label: 'Rallies', act: 'covgo', v: 'rallies' },
+    { k: 'territory', label: 'Territory', act: 'covtab', v: 'territory' },
+    { k: 'flags', label: 'Flags', act: 'covtab', v: 'flags', dot: !!(ch?.warlord && ch.order.picks > 0) },
+    { k: 'charter', label: ch?.warlord ? 'Warlord' : 'Charter', act: 'covtab', v: 'charter' },
+    { k: 'accords', label: 'Accords', act: 'covtab', v: 'accords' },
+    { k: 'gifts', label: 'Gifts', act: 'covgo', v: 'gifts', dot: giftsReady(s) > 0 },
+    { k: 'shop', label: 'Shop', act: 'covgo', v: 'shop' },
+    { k: 'events', label: 'Events', act: 'covgo', v: 'events' },
+    { k: 'rankings', label: 'Rankings', act: 'covtab', v: 'rankings' },
+    { k: 'reports', label: 'Reports', act: 'covtab', v: 'reports' },
+    { k: 'settings', label: 'Settings', act: 'covtab', v: 'settings' },
+  ].filter((t) => online || (t.k !== 'picket' && t.k !== 'reports'));
+  const names: Partial<Record<CovTab, string>> = { members: 'Members', doctrines: 'Technology', assist: 'Assistance', picket: 'Reinforcements · Picket Fleets', territory: 'Territory', flags: 'Flags', charter: ch?.warlord ? 'Warlord' : 'Charter', accords: 'Accords', reports: 'Reports', rankings: 'Rankings', settings: 'Settings' };
+  const cur: CovTab = ui.covTab && (ui.covTab === 'home' || names[ui.covTab]) ? ui.covTab : 'home';
+  const extra = `<div class="ch-side"><span title="${C.donationsLeft(s)} donations and ${C.assistsLeft(s)} assists left today">${stat('<span class="st-g">✦</span>', fmtNum(c.honor))} Honor</span></div>`;
+  const head = `${ch ? charterHead(ch, extra, !!ui.covHead) : ''}${reignStrip(s)}`;
+  if (cur === 'home') {
+    const grid = cells.map((t) => `<button class="cv-tile k-${t.k}" data-act="${t.act}" data-v="${t.v}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[t.k]}"/></svg><b>${esc(t.label)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}${t.dot ? '<i class="pip"></i>' : ''}</button>`).join('');
+    return `${head}<div class="cv-dash" data-keep="covdash">${grid}</div>`;
+  }
+  const body = cur === 'rankings' ? (ui.rankings?.() ?? '') : cur === 'settings' ? settingsTab(s, ch, ui) : cur === 'territory' ? territoryTab(s, ui) : cur === 'accords' ? accordsTab(s, !!ch?.warlord) : cur === 'assist' ? assistTab(s) : cur === 'doctrines' ? doctrineTab(s, ui) : cur === 'reports' ? reportsTab(s) : cur === 'picket' ? picketTab(s, ch?.roster ?? []) : membersTab(s, { ...ui, covTab: cur });
+  return `${head}<div class="cv-crumb"><button class="cv-back" data-act="covtab" data-v="home" aria-label="Back to the Covenant dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><svg class="cv-crumb-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[cur] ?? ICO.members}"/></svg><b>${esc(names[cur] ?? '')}</b></div>
     <div class="cv-in">${body}</div>`;
+}
+/**
+ * Settings: leaving lives here (not on every page), behind a confirmation. A Warlord with members names who leads next
+ * first (the server refuses otherwise); the last member out closes the Covenant, unless the disband lock is on.
+ */
+function settingsTab(s: GameState, ch: ReturnType<typeof charterOf>, ui: { covLeaveAsk?: string | null; net?: UiState['net'] }): string {
+  const others = (ch?.roster ?? []).filter((m) => !m.you);
+  const warlord = !!ch?.warlord, name = ch ? `[${ch.tag}] ${ch.name}` : s.covenant.name;
+  const leaveAct = ui.net ? 'netcovleave' : 'covleave';
+  const ask = ui.covLeaveAsk != null;
+  const heirPick = warlord && others.length && ui.net
+    ? `<label class="cv-set-row"><span class="grow"><b>Who leads after you?</b><small>Leadership passes to this member the moment you leave.</small></span>
+        <select class="txt" data-input="f-heir" aria-label="New Warlord">${others.map((m) => `<option value="${esc(m.id)}" ${ui.covLeaveAsk === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : '';
+  return `<div class="cv-set">
+    ${warlord ? `<div class="cv-set-card"><b>Leadership tools</b><p class="meta">Titles, permissions, locks, the announcement, name and tag are on the Warlord page.</p><button class="btn sm" data-act="covtab" data-v="charter">Open the Warlord page</button></div>` : ''}
+    <div class="cv-set-card"><b>Notifications</b><p class="meta">Rally calls, help requests and Picket arrivals reach you as in-game alerts; phone notifications are set in Commander → Settings.</p></div>
+    <div class="cv-set-card danger"><b>Leave ${esc(name)}</b>
+      <p class="meta">You keep everything you own. Covenant technology bonuses stop applying, and your Picket Fleets come home.${warlord && others.length ? ' As Warlord, choose who leads next.' : !others.length ? ' You are the last member: leaving closes the Covenant.' : ''}</p>
+      ${ask ? `${heirPick}<div class="row-flex"><button class="btn sm danger" data-act="${leaveAct}" data-v="confirm">Yes, leave the Covenant</button><button class="btn sm ghost" data-act="covleaveask" data-v="">Cancel</button></div>`
+        : `<button class="btn sm ghost danger-t" data-act="covleaveask" data-v="${esc(others[0]?.id ?? '-')}">Leave the Covenant…</button>`}</div></div>`;
 }
 /** War: the Covenant's open rallies. */
 export const covenantRallies = (s: GameState, ui: CovUi) => ralliesTab(s, ui);

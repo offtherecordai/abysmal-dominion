@@ -168,7 +168,7 @@ export function handlePicketEnd(ctx: nkruntime.Context, nk: nkruntime.Nakama, pa
  * A roster row. `tier` and `badges` only ever leave the server inside your own Covenant's roster (`mine`): a
  * Covenant Badge is visible to fellow members only, never to rivals (anti-targeting rule).
  */
-export interface PactMember { id: string; name: string; power: number; magmacore: number; role: 'leader' | 'officer' | 'member'; tier: O.TierLevel; badges: O.BadgeId[]; you: boolean; avatar?: string }
+export interface PactMember { online?: boolean; id: string; name: string; power: number; magmacore: number; role: 'leader' | 'officer' | 'member'; tier: O.TierLevel; badges: O.BadgeId[]; you: boolean; avatar?: string }
 /** What anyone may see of a Covenant: its name, tag, size and flag. */
 export interface PactSummary { id: string; name: string; tag: string; description: string; members: number; max: number; flag: number }
 export interface PactsResponse { mine: (PactSummary & { roster: PactMember[]; order: CovOrder; warlord: boolean }) | null; open: PactSummary[]; state?: GameState }
@@ -200,7 +200,7 @@ export function roster(nk: nkruntime.Nakama, groupId: string, me: string, t: num
     const s = peek(nk, u.user.userId, t);
     return {
       id: u.user.userId, name: s ? boardName(s, u.user.userId) : u.user.username, power: s ? Math.round(totalPower(s)) : 0, magmacore: s ? magmaCoreLevel(s) : 1,
-      role: u.state === 0 ? 'leader' as const : u.state === 1 ? 'officer' as const : 'member' as const, you: u.user.userId === me,
+      role: u.state === 0 ? 'leader' as const : u.state === 1 ? 'officer' as const : 'member' as const, you: u.user.userId === me, online: !!(u.user as { online?: boolean }).online || u.user.userId === me,
       tier: O.tierOfMember(order, u.user.userId, u.state === 0), badges: O.badgesOf(order, u.user.userId), ...(s && publicAvatar(s) ? { avatar: publicAvatar(s) } : {}),
     };
   }).sort((a, b) => b.tier - a.tier || b.power - a.power);
@@ -375,9 +375,19 @@ export function handlePactJoin(ctx: nkruntime.Context, nk: nkruntime.Nakama, pay
   return { ...handlePacts(ctx, nk, now, logger), result: { ok: true } };
 }
 
-export function handlePactLeave(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger): PactsResponse & { result: { ok: boolean; reason?: string } } {
+export function handlePactLeave(ctx: nkruntime.Context, nk: nkruntime.Nakama, now: () => number, logger?: nkruntime.Logger, payload = ''): PactsResponse & { result: { ok: boolean; reason?: string } } {
   const me = requireUser(ctx);
   const g = myGroup(nk, me);
+  // The Warlord of a Covenant with other members names who leads next: no Covenant is left to chance.
+  const req = parse<{ heir?: unknown }>(payload);
+  if (g && g.state === 0) {
+    const others = (nk.groupUsersList(g.group.id, 100).groupUsers ?? []).filter((u) => u.state <= 2 && u.user.userId !== me);
+    if (others.length && !others.some((u) => u.state === 0)) {
+      const heir = others.find((u) => u.user.userId === req.heir);
+      if (!heir) return { ...handlePacts(ctx, nk, now, logger), result: { ok: false, reason: 'Choose who leads the Covenant after you' } };
+      for (let i = heir.state; i > 0; i--) nk.groupUsersPromote(g.group.id, [heir.user.userId]);
+    }
+  }
   // The last member out closes the Covenant: the Warlord's disband lock forbids that.
   if (g && (nk.groupUsersList(g.group.id, 100).groupUsers ?? []).filter((u) => u.state <= 2).length <= 1) {
     const why = O.lockCheck(readOrder(nk, g.group.id).order, 'disband');

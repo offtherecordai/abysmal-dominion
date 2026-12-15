@@ -1,3 +1,4 @@
+import { DOCTRINE_BY_ID } from './data/covenant';
 import { morphHtml, morphRun } from './ui/morph';
 import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
 import { registerPush, setPushPref, type PushCategory } from './platform/push';
@@ -182,7 +183,7 @@ function startTab(raw: string | null): Tab {
 const ui: UiState = {
   tab: startTab(params.get('tab')), selectedPlot: 'p_magmacore', selectedTile: null, selectedHero: 'rory',
   march: { ironclad: 20, rifleman: 15, sapper: 10, rally: 0 }, marchHero: '', marchHeroes: [], selectedTarget: null, trainCount: { ironclad: 20, rifleman: 20, sapper: 20, rally: 1 }, board: 'power',
-  covTab: 'members', covDoctrine: 'torpedo', rallyJoin: null,
+  covTab: 'home', covDoctrine: 'torpedo', rallyJoin: null,
   modal: null, timeScale: DEV_TOOLS && !netCfg ? Number(params.get('speed') ?? 1) || 1 : 1, dev: DEV_TOOLS && !netCfg && params.has('dev'),
   net: netCfg ? { status: 'connecting', boards: {}, targets: null, intel: {}, covenants: null } : null,
   chat: newChatUi(),
@@ -728,7 +729,7 @@ function render() {
   const html = `${hudTop(state, ui)}${alertBar(state, ui)}
     <div class="screen-wrap tab-${ui.tab}"><main class="screen screen-${ui.tab}">${main}</main>
       ${alertRail(state, ui)}${withQueues && !(ui.tab === 'base' && (ui.sheet || ui.eng || ui.fleet)) ? questPill(state, ui) : ''}${withQueues && !ui.fleet ? queuesDrawer(state, ui) : ''}${ui.tab === 'base' ? engineeringOverlay(state, ui.eng) : ''}${ui.tab === 'base' && ui.fleet ? (ui.fleet.view === 'drydock' ? drydockOverlay(state, ui.fleet, ui.trainCount) : medbayOverlay(state, ui.repairN)) : ''}</div>
-    ${withQueues || ui.tab === 'quests' || ui.tab === 'store' || ui.tab === 'backpack' || ui.tab === 'commander' ? '' : questPill(state, ui, true)}${miniChat(state, ui)}${bottomDock(state, ui, badges)}${chatDrawer(state, ui)}${modalHtml(state, ui, shop)}`;
+    ${withQueues || ui.tab === 'quests' || ui.tab === 'store' || ui.tab === 'backpack' || ui.tab === 'commander' || ui.tab === 'covenant' ? '' : questPill(state, ui, true)}${ui.tab === 'covenant' ? '' : miniChat(state, ui)}${bottomDock(state, ui, badges)}${chatDrawer(state, ui)}${modalHtml(state, ui, shop)}`;
   // Soft map render: the selection is carried across to the live world. If the trees do not line up, the soft
   // HTML has no map contents to fall back on, so render again in full.
   // The Events pill strip scrolls sideways: keep where the player left it across re-renders, else bring the open pill into view.
@@ -1805,9 +1806,9 @@ async function handleClick(ev: MouseEvent) {
     case 'citspoils': result(await exec('citspoils', v), 'Citadel Spoils Chest awarded'); break;
     case 'covjoin': result(await exec('covjoin', v), `Welcome to the Covenant!`); break;
     case 'covfound': { const r = await exec('covfound', ui.forms.covName, ui.forms.covTag); result(r, 'Covenant founded!'); if (r.ok) { ui.forms.covName = ''; ui.forms.covTag = ''; } break; }
-    case 'covleave': if (confirm('Leave your Covenant? Doctrine bonuses stop applying.')) result(await exec('covleave'), 'You left the Covenant'); break;
+    case 'covleave': if (v !== 'confirm') { ui.covTab = 'settings'; ui.covLeaveAsk = '-'; break; } result(await exec('covleave'), 'You left the Covenant'); ui.covLeaveAsk = null; ui.covTab = 'home'; break;
     case 'covtab': ui.covTab = v as CovTab; ui.rallyJoin = null; ui.covMember = null; ui.covDraft = null; forgetPaneScroll(); if (v === 'reports') void loadCovReports(); if (v === 'rallies') void loadRallies(); break;
-    case 'covdoc': ui.covDoctrine = v as DoctrineId; break;
+    case 'covdoc': ui.covDoctrine = v as DoctrineId; document.querySelector('.toast')?.remove(); break;
     case 'assistall': {
       // A real Covenant: the server's help board shaves real members' timers.
       if (gameServer && realHelp(state)) {
@@ -1822,7 +1823,7 @@ async function handleClick(ev: MouseEvent) {
       else { const [n, sec] = (r.name ?? '0:0').split(':').map(Number); toast(`🤝 Assisted ${n} member${n === 1 ? '' : 's'} · ${fmtTime(sec)} shaved · +${n * 3} Honor`); }
       break;
     }
-    case 'donate': result(await exec('donate', v, el.dataset.p), 'Donated to the Hullworks'); break;
+    case 'donate': { const name = DOCTRINE_BY_ID[v as keyof typeof DOCTRINE_BY_ID]?.name; result(await exec('donate', v, el.dataset.p), `Donated to ${name ?? 'Covenant research'}`); break; }
     // Covenant territory (ui/territory.ts, core/territory.ts).
     case 'terrplace':
       ui.terrPlace = (v || null) as UiState['terrPlace'];
@@ -2302,7 +2303,21 @@ async function handleClick(ev: MouseEvent) {
     case 'refreshtargets': await loadTargets(); break;
     case 'netcovcreate': await covAction('ad_pact_create', { name: ui.forms.covName, tag: ui.forms.covTag }, 'Covenant founded!'); break;
     case 'netcovjoin': await covAction('ad_pact_join', { id: v }, 'Welcome to the Covenant!'); break;
-    case 'netcovleave': if (confirm('Leave your Covenant?')) await covAction('ad_pact_leave', {}, 'You left the Covenant'); break;
+    case 'netcovleave': {
+      // Confirmed on the Covenant's Settings page (no browser pop-up); a Warlord's chosen heir goes with it.
+      if (v !== 'confirm') { ui.covTab = 'settings'; ui.covLeaveAsk = '-'; break; }
+      const heir = (app.querySelector<HTMLSelectElement>('[data-input="f-heir"]')?.value) || undefined;
+      await covAction('ad_pact_leave', heir ? { heir } : {}, 'You left the Covenant'); ui.covLeaveAsk = null; ui.covTab = 'home'; break;
+    }
+    case 'covleaveask': ui.covLeaveAsk = v || null; break;
+    case 'covhead': ui.covHead = !ui.covHead; break;
+    case 'covgo':
+      // Dashboard buttons that open systems living elsewhere.
+      if (v === 'rallies') { ui.covTop = 'war'; ui.covWar = 'rallies'; }
+      else if (v === 'gifts') ui.covTop = 'gifts';
+      else if (v === 'events') { ui.covTop = 'war'; ui.covWar = 'crucible'; }
+      else if (v === 'shop') { ui.tab = 'store'; ui.shopTab = 'covenant' as ShopTab; }
+      forgetPaneScroll(); break;
     case 'chatchan': ui.chat.channel = v as UiState['chat']['channel']; if (v !== 'private') ui.chat.to = null; void loadChat(); break;
     case 'chatbar': ui.chat.bar = v as ChatChan; markSeen(ui.chat, ui.chat.bar, latestAt(ui.chat.bar)); break;
     case 'chatopen': ui.chat.open = true; ui.chat.channel = ui.chat.bar; void loadChat(); break;
@@ -2352,7 +2367,7 @@ async function handleClick(ev: MouseEvent) {
     case 'covflag': await charterOp('flag', { flag: Number(v) }, ['covflag', Number(v)], 'Flag raised'); break;
     case 'covpick': if (confirm(`Unlock ${O.FLAG_BY_ID[Number(v)]?.name ?? 'this flag'} for good with your prestige pick?`)) await charterOp('pick', { flag: Number(v) }, ['covpick', Number(v)], 'Prestige flag unlocked'); break;
     case 'covperm': { const tier = Number(el.dataset.p); await charterOp('perm', { perm: v, tier }, ['covperm', v, tier], 'Permission updated'); break; }
-    case 'covlock': { const on = (el as HTMLInputElement).checked; await charterOp('lock', { lock: v, on }, ['covlock', v, on], on ? 'Locked' : 'Unlocked'); break; }
+    case 'covlock': { const on = el.dataset.off ? false : (el as HTMLInputElement).checked; await charterOp('lock', { lock: v, on }, ['covlock', v, on], on ? 'Locked' : 'Unlocked'); break; }
     case 'covtitles': { const d = charterDraft(); await charterOp('titles', { titles: d.titles }, ['covtitles', d.titles], 'Tier titles saved'); ui.covDraft = null; break; }
     case 'covnotice': { const t = charterDraft().notice ?? charterOf(state, ui)?.order.notice?.text ?? ''; await charterOp('notice', { text: t }, ['covnotice', t], t.trim() ? 'Announcement pinned' : 'Announcement taken down'); ui.covDraft = null; break; }
     case 'covnoticeclear': await charterOp('notice', { text: '' }, ['covnotice', ''], 'Announcement taken down'); ui.covDraft = null; break;

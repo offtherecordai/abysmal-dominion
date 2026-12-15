@@ -555,7 +555,7 @@ function crucibleTab(s: GameState): string {
 /** Today's three Covenant gifts: one row each with its progress, the reward icons and CLAIM. */
 function giftsTab(s: GameState): string {
   const gs = covGifts(s);
-  if (!gs.length) return '<div class="shop-empty"><b>Gifts open once your Covenant is on the board</b></div>';
+  if (!gs.length) return '<div class="shop-empty"><b>Join a Covenant to open its daily gifts</b><p class="meta">Every member gets free chests each day: one for showing up, more for assists, donations, rallies and supply beacons.</p></div>';
   const ready = gs.filter((g) => g.ready).length;
   return `${packGiftSection(s)}<div class="sect-h">TODAY · FREE FOR EVERY MEMBER</div>${ready ? `<button class="btn glow claim-all cg-all" data-act="covgiftall">CLAIM ALL · ${ready}</button>` : ''}<div class="crows">${gs.map((g) => tierRow(`${esc(g.name)} <small>${g.have}/${g.need}</small>`, (g.have / g.need) * 100, g.grants, g.claimed ? 'claimed' : g.ready ? 'ready' : 'locked', 'covgift', `data-v="${g.id}"`)).join('')}</div>`;
 }
@@ -592,8 +592,8 @@ export function covenantView(s: GameState, ui: UiState): string {
     body = `${pills('covwar', w, [['rallies', 'Rallies'], ['crucible', 'Crucible']])}${w === 'rallies' ? `<div class="cp-inline">${covenantRallies(s, ui)}</div>` : crucibleTab(s)}`;
     footer = `<button class="btn glow" data-act="gosys" data-v="surge">BENTHIC SURGE</button>`;
   }
-  else if (net) { body = covenantHub(s, ui); footer = `<button class="btn ghost" data-act="netcovleave">LEAVE</button>`; }
-  else body = covenantHub(s, ui);
+  // Leaving lives in the Covenant's Settings, behind a confirmation (not a button pinned under every page).
+  else body = covenantHub(s, { ...ui, rankings: () => rankingsTab(s, ui) });
   return tabPane('Covenant', subTabs('covtop', t, [['chat', 'Chat', unreadMentions(s, ui).size > 0], ['mine', 'My Covenant'], ['war', 'War / Crucible', Ar.payoutReady(s)], ['gifts', 'Gifts', giftsReady(s) + Lp.packGifts(s).length > 0]]), body, { footer, fill: t === 'chat', cls: 'covenant' });
 }
 

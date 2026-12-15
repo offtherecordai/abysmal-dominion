@@ -111,7 +111,7 @@ export function chainLadder(s: GameState, store: StoreService): string {
     const free = sku.price.kind === 'free', st = got ? 'done' : open ? 'open' : 'locked';
     const btn = got ? '<span class="ch-done" aria-label="Claimed">✓</span>' : open
       ? `<button class="btn ${free ? 'glow ch-free' : 'glow buy-cta'} ch-btn" data-act="buy" data-v="${sku.sku}">${free ? 'FREE' : priceHtml(store.displayPrice(sku))}</button>`
-      : `<span class="ch-lock" aria-label="Locked">🔒</span>`;
+      : `<span class="ch-lockd" aria-label="Locked">🔒</span>`;
     const head = free ? `<span class="ch-chest${open ? ' glow' : ''}"><img src="${uiSprite(got ? 'chest_50_open' : 'chest_50')}" alt="" draggable="false"></span>` : `<span class="ch-n">${i + 1}</span>`;
     return `<div class="ch-step ${st}${free ? ' free' : ''}">${head}<div class="ch-items">${rIcons(sku.grants, 5)}</div>${btn}</div>`;
   }).join('<i class="ch-link" aria-hidden="true"></i>');
