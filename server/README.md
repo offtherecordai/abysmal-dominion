@@ -223,3 +223,7 @@ Set `OWNER_USER_IDS` (Nakama user ids separated by commas or semicolons) in the 
 `docker-compose.yml` pass it through). The server marks those accounts `isDeveloperOwner` on every request and clears
 the flag for everyone else, so the `enforcer` grant command works only for them whatever a client sends. Owners also get
 the avatar review queue (`ad_avatar_queue`, `ad_avatar_review`) and the Avatar review row in Enforcer tools.
+
+Set `CREATOR_USER_ID` (one Nakama user id) to the game creator's account: that account alone owns The Creator's
+Citadel (`docs/COSMETIC_GUIDELINES.md`). It is separate from `OWNER_USER_IDS` on purpose. Add the line
+`CREATOR_USER_ID=<id>` to `server/.env`, then run `sh server/update.sh` so the game reads it.
