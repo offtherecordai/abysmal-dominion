@@ -1,4 +1,6 @@
-# Art requests waiting on the art team
+# Art requests
+
+Dome surroundings: DELIVERED Dec 15, 2026 (assets/art/dome_surround_source.png) and fitted (painted.ts SURROUND).
 
 ## Dome surroundings (painted.ts SURROUND)
 

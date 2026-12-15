@@ -173,12 +173,17 @@ export function paintedSceneHtml(s: GameState, o: View3DOpts, mini = false): str
   // the full view gets the 2x painting on sharp screens; the small tier preview never needs it
   const set = mini ? '' : ` srcset="${floor} 1199w, ${sprite('dome/painted/floor@2x.webp')} 2398w" sizes="1199px"`;
   // Outside the dome: the painted surroundings, once delivered (SURROUND). Never a stretched, mirrored or blurred copy.
-  const around = mini || !SURROUND.margin ? '' : `<img class="pd-surround" src="${sprite(SURROUND.file)}" alt="" draggable="false" decoding="async" style="left:${(-SURROUND.margin / FLOOR.w * 100).toFixed(3)}%;top:${(-SURROUND.margin / FLOOR.h * 100).toFixed(3)}%;width:${((FLOOR.w + 2 * SURROUND.margin) / FLOOR.w * 100).toFixed(3)}%;height:${((FLOOR.h + 2 * SURROUND.margin) / FLOOR.h * 100).toFixed(3)}%">`;
+  const pc = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
+  const around = mini || !SURROUND.margin ? '' : SURROUND.strips.map(([k, x, y, w, h]) =>
+    `<img class="pd-surround" src="${sprite(`dome/painted/surround_${k}.webp`)}" alt="" draggable="false" decoding="async" style="left:${pc(x, FLOOR.w)};top:${pc(y, FLOOR.h)};width:${pc(w, FLOOR.w)};height:${pc(h, FLOOR.h)}">`).join('');
+  // the light rays and the vignette cover the surroundings too, so no line marks where the old painting ends
+  const m = mini ? 0 : SURROUND.margin;
+  const box = (top: number, h: number) => m ? ` style="left:${pc(-m, FLOOR.w)};width:${pc(FLOOR.w + 2 * m, FLOOR.w)};top:${pc(top, FLOOR.h)};height:${pc(h, FLOOR.h)}"` : '';
   return `${around}<img class="pd-floor" src="${floor}"${set} alt="" draggable="false" decoding="async">
-    <i class="pd-rays" aria-hidden="true"></i>
+    <i class="pd-rays" aria-hidden="true"${box(-m, FLOOR.h * 0.34 + m)}></i>
     <i class="pd-core-glow" aria-hidden="true" style="left:${pct(core[0], FLOOR.w)};top:${pct(core[1] - core[2] * 0.42, FLOOR.h)}"></i>
     ${plots.map((p) => p.html).join('')}
-    <i class="pd-vignette" aria-hidden="true"></i>`;
+    <i class="pd-vignette" aria-hidden="true"${m ? box(-m, FLOOR.h + 2 * m).replace('style="', 'style="inset:auto;') : ''}></i>`;
 }
 
 /** A still of the dome for the tier preview: the same scene, small and without nameplates. */
@@ -230,11 +235,14 @@ const START = { k: 1.75, cx: 600, cy: 470 };
  */
 const EDGE = 26, STRETCH_GIVE = 0.5;
 /**
- * The painted surroundings outside the dome: an outpainting of floor.webp, `margin` painting pixels wide on every side
- * (art brief: docs/ART_REQUESTS.md, "Dome surroundings"). Until it is delivered margin is 0, and the camera stays on the
- * painting itself, so nothing unfinished can ever show.
+ * The painted surroundings outside the dome (the art team's extension of the floor painting, assets/art/
+ * dome_surround_source.png): `margin` painting pixels on every side. They were aligned to floor.webp by matching the two
+ * paintings (517 matching points), colour-matched to its edge, and are kept as four strips around it (top, bottom,
+ * left, right) so the part hidden under the floor is never loaded. The floor's outer 56 px fade into the strips, which
+ * carry the same painting blending into the new art there: no line, no seam. Strips: [side, x, y, w, h] in painting px; the sides run 3 px under the top and bottom strips so no hairline
+ * can open between them at any zoom.
  */
-const SURROUND = { margin: 0, file: 'dome/painted/surround.webp' } as const;
+const SURROUND = { margin: 258, strips: [['left', -258, 53, 314, 1206], ['right', 1143, 53, 314, 1206], ['top', -258, -258, 1715, 314], ['bottom', -258, 1256, 1715, 314]] as [string, number, number, number, number][] } as const;
 /** With the surroundings in place: how far (screen px) the camera may pan past the painting so the outer buildings can be
  *  brought clear of the button column, the top bar and the quest bar, chat and tab bar. Never past the surroundings. */
 const OVERSCROLL = { side: 96, top: 60, bottom: 230 } as const;
