@@ -30,7 +30,7 @@ export const REAL_RAID_MAX_SEC = 300;
 export const REAL_RAIDS_PER_DAY = 6;
 
 import { ALLIED_BLOCK, standing } from './accord';
-import { defendingSquad, pickets, shareLosses } from './picket';
+import { arrived, defendingSquad, shareLosses } from './picket';
 import { injureCrew } from './crew';
 import { attackStance, defenseStance } from './stance';
 const fail = (reason: string): ActionResult => ({ ok: false, reason });
@@ -149,7 +149,7 @@ export function resolveRealRaid(att: GameState, attName: string, def: GameState,
     return { attackerWon: false, bounced: true, loot };
   }
   // Pickets from fellow Covenant members fight beside the host's own fleet (core/picket.ts).
-  const ownStart = { ...def.troops }, home = defendingSquad(def), helpers = pickets(def).map((g) => g.name);
+  const ownStart = { ...def.troops }, home = defendingSquad(def), helpers = arrived(def).map((g) => g.name);
   const rep = simulateBattle(att, m.squad, { ...armyMods(att, m.heroId), sub: 'striker' }, squadSize(home) ? home : emptySquad(), defenseMods(def));
   const won = rep.winner === 'attacker';
   att.lastReport = { ...rep, title: `Raid: ${defName}` };

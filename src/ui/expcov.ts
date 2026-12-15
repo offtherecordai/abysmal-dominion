@@ -156,14 +156,16 @@ function realRallies(s: GameState, ui: CovUi, mineHtml: string): string {
 /** Pickets (core/picket.ts): subs stationed in fellow members' domes, which fight beside the host when raided. */
 function picketTab(s: GameState, roster: { id: string; name: string; you: boolean; power: number }[]): string {
   const here = G.pickets(s), out = G.picketsOut(s), home = squadSize(s.troops);
-  const hereRows = here.map((g) => `<div class="cv-gar"><span class="grow"><b>${esc(g.name)}</b><small>${fmtNum(squadSize(g.squad))} subs stationed here</small></span><button class="btn sm ghost" data-act="picketend" data-v="from:${g.from}">Send home</button></div>`).join('');
-  const outRows = out.map((g) => `<div class="cv-gar"><span class="grow"><b>${esc(g.name)}</b><small>${fmtNum(squadSize(g.squad))} subs sent · what is left returns when recalled</small></span><button class="btn sm" data-act="picketend" data-v="to:${g.to}">Recall</button></div>`).join('');
+  // A Picket Fleet still sailing shows its arrival countdown; once in the dome it defends with the host.
+  const when = (at: number, there: string) => (at > s.now ? `arrives in <b data-until="${at}">${fmtTime((at - s.now) / 1000)}</b>` : there);
+  const hereRows = here.map((g) => `<div class="cv-gar"><span class="grow"><b>${esc(g.name)}</b><small>${fmtNum(squadSize(g.squad))} subs · ${when(g.at, 'stationed here, defending your dome')}</small></span><button class="btn sm ghost" data-act="picketend" data-v="from:${g.from}">Send home</button></div>`).join('');
+  const outRows = out.map((g) => `<div class="cv-gar"><span class="grow"><b>${esc(g.name)}</b><small>${fmtNum(squadSize(g.squad))} subs · ${when(g.at, 'on station')} · all that is left returns at once when recalled</small></span><button class="btn sm" data-act="picketend" data-v="to:${g.to}">Recall</button></div>`).join('');
   const members = roster.filter((m) => !m.you).map((m) => `<div class="cv-gar"><span class="grow"><b>${esc(m.name)}</b><small>${fmtNum(m.power)} power</small></span>
     ${[10, 25].map((p) => `<button class="btn sm${p === 25 ? '' : ' ghost'}" data-act="picketsend" data-v="${m.id}" data-p="${p}" ${home > 0 ? '' : 'disabled'}>Send ${p}%</button>`).join('')}</div>`).join('');
   return `<div class="cv-picket">
-    <p class="meta">Station subs in a fellow member's dome: they fight beside that commander's own fleet when a raid lands and share its losses. Up to ${G.PICKET_SLOTS} Picket fleets per dome; yours can house ${fmtNum(G.picketCap(s) - G.picketSize(s))} more subs.</p>
-    <h3>Stationed in your dome</h3>${hereRows || '<p class="meta">No Picket fleets here.</p>'}
-    <h3>Your Picket fleets abroad</h3>${outRows || '<p class="meta">None sent.</p>'}
+    <p class="meta">Send subs to a fellow member's dome: once they arrive they fight beside that commander's own fleet when a raid lands and share its losses. Up to ${G.PICKET_SLOTS} Picket Fleets per dome. A send bigger than a dome's room is trimmed to fit. Your dome houses <b>${fmtNum(G.picketSize(s))} / ${fmtNum(G.picketCap(s))}</b> picket subs.</p>
+    <h3>Stationed in your dome</h3>${hereRows || '<p class="meta">No Picket Fleets here.</p>'}
+    <h3>Your Picket Fleets abroad</h3>${outRows || '<p class="meta">None sent.</p>'}
     <h3>Reinforce a member <small>${fmtNum(home)} subs in port</small></h3>${members || '<p class="meta">No other members yet.</p>'}</div>`;
 }
 

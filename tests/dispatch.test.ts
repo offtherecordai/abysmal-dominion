@@ -46,7 +46,7 @@ describe('dispatch composer', () => {
     const html = nodeDetail(s, u, n.id);
     expect(html).not.toMatch(/<p class="meta">/);
     expect(text(html)).not.toMatch(/garrison/i);
-    expect(text(marchComposer(s, u, { act: 'guard', target: 'd', travel: 60, label: 'Dispatch Guard Fleet' }))).not.toMatch(/garrison/i);
+    expect(text(marchComposer(s, u, { act: 'guard', target: 'd', travel: 60, label: 'Dispatch Picket Fleet' }))).not.toMatch(/garrison/i);
   });
   it('Equalize keeps within capacity and what is docked', () => {
     const s = fleet();

@@ -490,7 +490,7 @@ export function recallMarch(s: GameState, id: string): ActionResult {
     return OK;
   }
   // A Guard Fleet on station simply sails home.
-  if (m.guard) { const leg = Math.max(1000, m.arriveAt - m.departAt); m.holdUntil = undefined; m.returnAt = s.now + leg; log(s, 'Guard Fleet recalled: the dome it watched is no longer Guarded.'); return OK; }
+  if (m.guard) { const leg = Math.max(1000, m.arriveAt - m.departAt); m.holdUntil = undefined; m.returnAt = s.now + leg; log(s, 'Picket Fleet recalled: the dome it watched is no longer Guarded.'); return OK; }
   const keep = cutDredge(s, m, s.now);
   log(s, `Dredging squad recalled with ${keep.toLocaleString('en-US')} resources.`);
   return OK;

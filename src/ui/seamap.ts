@@ -758,7 +758,24 @@ const foeNear = (p: { pos: { X: number; Y: number }; to: { X: number; Y: number 
  */
 const DC_SPARE = 6;
 let dcSig = '', dcAt = 0;
+/**
+ * The Sunken Citadel's herald plate is anchored under the fortress, so near a screen edge it was cut off. It slides
+ * sideways (never past the fortress's own centre by more than its half width) to stay fully on screen.
+ */
+function keepCitPlate(vp: HTMLElement) {
+  const cp = vp.querySelector<HTMLElement>('.cit-plate'); if (!cp) return;
+  const n = Number(cp.dataset.nx || 0), r = cp.getBoundingClientRect(), v = vp.getBoundingClientRect();
+  if (r.bottom < v.top || r.top > v.bottom) return;
+  const l = r.left - n, w = r.width, pad = 10;
+  let want = 0;
+  if (l < v.left + pad) want = v.left + pad - l; else if (l + w > v.right - pad) want = v.right - pad - (l + w);
+  want = Math.max(-w / 2, Math.min(w / 2, want));
+  if (Math.abs(want - n) < 1) return;
+  cp.dataset.nx = String(Math.round(want));
+  cp.style.setProperty('--nx', `${(want / cam.z).toFixed(1)}px`);
+}
 function declutter(vp: HTMLElement, force = false) {
+  keepCitPlate(vp);
   const els = [...vp.querySelectorAll<HTMLElement>('.sea-obj:not(.culled) .sea-tag, .foe-tag, .ally-tag, .sea-crew:not(.culled) .crew-plate')];
   const moving = els.some((el) => el.classList.contains('foe-tag') || el.classList.contains('ally-tag'));
   // A pan moves every label together, so their overlaps stay as they were: the labels are judged again only when the

@@ -1,3 +1,4 @@
+import { morphHtml, morphRun } from './ui/morph';
 import { addFuelCells, stormDebugSet, type StormPhase } from './core/storm';
 import { registerPush, setPushPref, type PushCategory } from './platform/push';
 import { createPurchaseService } from './monetization/purchaseService';
@@ -212,10 +213,13 @@ const sonar = new SonarAlertOverlay(sonarHost);
 const updateSonar = () => sonar.update(state, { modalOpen: !!(ui.modal || ui.fleet || ui.eng), tab: ui.tab });
 let toastTimer = 0;
 function toast(msg: string, err = false, plain = false) {
-  document.querySelector('.toast')?.remove();
+  // The same message again while it still shows (a double tap, a server echo): keep the one on screen a little longer.
+  const same = document.querySelector<HTMLElement>('.toast');
+  if (same && same.dataset.msg === msg && !plain) { clearTimeout(toastTimer); toastTimer = window.setTimeout(() => same.remove(), 2600); return; }
+  same?.remove();
   const el = document.createElement('div');
   el.className = `toast ${err ? 'err' : ''}`;
-  el.textContent = msg;
+  el.textContent = msg; el.dataset.msg = msg;
   tintWarmEmoji(el);
   // While the Sonar Alert bar shows, the toast takes its own row under the bar (and above the Defense Response
   // drawer) inside the bar's stack, so it can never cover the countdown or the drawer header.
@@ -238,7 +242,7 @@ function placeToast(el: HTMLElement) {
   const vh = window.innerHeight;
   const hud = document.querySelector('#app .hud-top')?.getBoundingClientRect();
   const top = Math.round((hud?.bottom ?? 48) + 6);
-  const lows = [...document.querySelectorAll<HTMLElement>('#app .dock, #app .quest-pill.bar')].map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.top > vh / 2);
+  const lows = [...document.querySelectorAll<HTMLElement>('#app .dock, #app .quest-pill.bar, #app .mchat')].map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.top > vh / 2);
   const bottom = Math.round(vh - Math.min(vh - 8, ...lows.map((r) => r.top)) + 8);
   const keep = [...document.querySelectorAll<HTMLElement>(TOAST_KEEP_CLEAR)].filter((e) => !el.contains(e)).map((e) => e.getBoundingClientRect())
     .filter((r) => r.width && r.height && r.height < 140 && r.bottom > 0 && r.top < vh);
@@ -668,6 +672,8 @@ function centerCity(city: HTMLElement, plotId: string, smooth: boolean) {
 }
 
 let heardBuilds = -1;
+/** The tab the page was last drawn for: a render of the same tab morphs the page instead of replacing it. */
+let morphTab: string | null = null;
 function render() {
   setFleetSkin(lookOf(state).skin);
   // Atmosphere: the ambience follows the screen; a finished upgrade rings out once.
@@ -728,7 +734,11 @@ function render() {
   // The Events pill strip scrolls sideways: keep where the player left it across re-renders, else bring the open pill into view.
   const evScroll = app.querySelector<HTMLElement>('.ev-strip')?.scrollLeft;
   if (liveWorld) { if (!keepWorld(html, liveWorld, !softNow)) { liveWorld.remove(); render(); return; } }
-  else { app.innerHTML = html; if (ui.tab === 'map') noteMapSources(); }
+  else if (morphTab === ui.tab && ui.tab !== 'map' && app.firstChild) {
+    // The same screen again: patch only what changed (ui/morph.ts), so pictures, open overlays and scroll positions stay put.
+    morphHtml(app, html, (f) => { tintWarmEmoji(f); translateTree(f); });
+  } else { app.innerHTML = html; if (ui.tab === 'map') noteMapSources(); }
+  morphTab = ui.tab;
   tintWarmEmoji(app);
   translateTree(app);
   watchOverlays();
@@ -771,7 +781,7 @@ function render() {
     if (sel && (sel.offsetLeft < strip.scrollLeft || sel.offsetLeft + sel.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollTo({ left: sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2, behavior: 'smooth' });
   }
   // Strips that scroll sideways (Depths stages, the Shop's row of shops) keep the picked button in view.
-  for (const row of app.querySelectorAll<HTMLElement>('.xs-strip, .shop-tabs')) {
+  for (const row of app.querySelectorAll<HTMLElement>('.xs-strip, .shop-tabs, .sub-tabs, .ch-nav, .xt-row, .seg-tabs')) {
     const on = row.querySelector<HTMLElement>('.on');
     if (on && (on.offsetLeft < row.scrollLeft || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = on.offsetLeft - row.clientWidth / 2 + on.offsetWidth / 2;
   }
@@ -784,6 +794,8 @@ function render() {
   if (log && ui.chat.channel !== 'system') markSeen(ui.chat, ui.chat.channel, latestAt(ui.chat.channel));
   if (scrollAfter) { app.querySelector(scrollAfter)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); scrollAfter = null; }
   if (hudPulse.length && !ui.modal) { for (const el of app.querySelectorAll<HTMLElement>(hudPulse.join(','))) el.classList.add('hr-pulse'); hudPulse = []; }
+  // The map's side buttons sit under the alert row: tell the stylesheet how tall the row is.
+  if (ui.tab === 'map') { const rail = app.querySelector<HTMLElement>('.alert-rail'), wrap = app.querySelector<HTMLElement>('.screen-wrap'); wrap?.style.setProperty('--rail-h', `${rail ? rail.offsetHeight + 8 : 0}px`); }
   installVeilArt();
   mountCrop(app);
   updateSonar();
@@ -1295,21 +1307,6 @@ const SOFT_MAP_ACTS = new Set(['seltile', 'mappanel', 'search', 'srchtab', 'srch
  * ones and brings the path element's own attributes up to date. False if the two trees do not line up.
  */
 /**
- * Make one run of siblings match the fresh ones, leaving in place every node that is already identical: an
- * untouched node costs the browser no restyle, layout or repaint, and its animations keep running. Most of the
- * screen (top bar, map controls, drifting snow, dock) is identical from one map tap to the next.
- */
-function patchRun(parent: Node, live: ChildNode[], fresh: ChildNode[], end: ChildNode | null) {
-  let i = 0;
-  for (const f of fresh) {
-    let j = i;
-    while (j < live.length && !live[j].isEqualNode(f)) j++;
-    if (j < live.length) { for (; i < j; i++) live[i].remove(); i++; }
-    else parent.insertBefore(f, live[i] ?? end);
-  }
-  for (; i < live.length; i++) live[i].remove();
-}
-/**
  * Before a soft redraw compares the map's nodes, give the fresh copy what the map keeps on the live labels: the
  * de-clutter classes (ui/seamap.ts declutter) and the dredging line the animation loop keeps current. Labels that did
  * not otherwise change then compare equal and stay where they are, instead of being replaced and shown again in full
@@ -1402,8 +1399,9 @@ function keepWorld(html: string, world: HTMLElement, full = false): boolean {
     if (full && i === live.length - 1) return;
     const parent = keep.parentElement!, src2 = next[i], srcParent: ParentNode = src2.parentNode!;
     const kids = [...srcParent.childNodes], at = kids.indexOf(src2), old = [...parent.childNodes], oldAt = old.indexOf(keep);
-    patchRun(parent, old.slice(0, oldAt), kids.slice(0, at), keep);
-    patchRun(parent, old.slice(oldAt + 1), kids.slice(at + 1), null);
+    // The HUD and panels around the map: patched node by node, so a resource count ticking never reloads its icon.
+    morphRun(parent, old.slice(0, oldAt), kids.slice(0, at), keep);
+    morphRun(parent, old.slice(oldAt + 1), kids.slice(at + 1), null);
     // The map viewport and the world carry classes and styles the map code sets itself (zoom, strategic view): leave them.
     if (i >= live.length - 2) return;
     for (const a of [...keep.attributes]) if (!src2.hasAttribute(a.name)) keep.removeAttribute(a.name);
@@ -1853,8 +1851,12 @@ async function handleClick(ev: MouseEvent) {
       const p = Math.max(1, Math.min(100, Number(el.dataset.p) || 10)), squad = { ironclad: 0, rifleman: 0, sapper: 0, rally: 0 };
       for (const c of TROOP_CLASSES) squad[c] = Math.floor((state.troops[c] ?? 0) * p / 100);
       if (!squadSize(squad)) { toast('No subs in port to send', true); break; }
-      const res = await net<{ result: { ok: boolean; reason?: string } }>('ad_picket_send', { to: v, squad });
-      if (res) { if (res.result.ok) toast(`🛡 ${squadSize(squad).toLocaleString('en-US')} subs stationed as a Picket fleet`); else toast(res.result.reason ?? 'Could not send', true); }
+      const res = await net<{ result: { ok: boolean; reason?: string; sent?: number; at?: number; name?: string } }>('ad_picket_send', { to: v, squad });
+      if (res) {
+        const r = res.result;
+        if (r.ok) toast(`🛡 ${(r.sent ?? squadSize(squad)).toLocaleString('en-US')} subs sailing to ${r.name ?? 'their dome'}${r.at ? ` · arrive in ${fmtTime(Math.max(0, r.at - state.now) / 1000)}` : ''}`);
+        else toast(r.reason ?? 'Could not send', true);
+      } else void net('ad_load'); // the server refused unexpectedly: fetch the true save so the screen matches it
       break;
     }
     case 'picketend': {
@@ -2386,7 +2388,7 @@ async function handleClick(ev: MouseEvent) {
     case 'guard': case 'strike': {
       const [q, hs] = fleetArgs();
       const r = await exec(act, v, q, hs);
-      result(r, act === 'guard' ? 'Guard Fleet dispatched' : 'Strike fleet launched');
+      result(r, act === 'guard' ? 'Picket Fleet dispatched' : 'Strike fleet launched');
       if (r.ok) ui.marchHeroes = [];
       break;
     }

@@ -22,16 +22,25 @@ describe('Picket reinforcement', () => {
     expect(G.pickets(b)).toEqual([]);
     expect(G.picketsOut(a)).toEqual([]);
   });
-  it('caps pickets per dome by slots and size', () => {
+  it('trims a send to the room left, sails before it defends, and caps by slots and size', () => {
     const b = game(2), cap = G.picketCap(b);
-    const big = game(1, cap);
-    expect(G.sendPicket(big, A, 'Ann', b, B, 'Bo', { ironclad: cap + 1, rifleman: 0, sapper: 0, rally: 0 }, true).ok).toBe(false);
+    const big = game(1, cap * 4);
+    const r = G.sendPicket(big, A, 'Ann', b, B, 'Bo', { ironclad: cap, rifleman: cap, sapper: 0, rally: 0 }, true);
+    expect(r.ok && r.sent).toBeLessThanOrEqual(cap);
+    expect(r.ok && r.sent).toBeGreaterThan(cap - 3);
+    expect(r.ok && r.at).toBeGreaterThan(big.now);
+    expect(big.troops.ironclad + big.troops.rifleman + G.picketSize(b)).toBe(cap * 8);
+    expect(G.sendPicket(game(3, cap), C, 'Cy', b, B, 'Bo', { ironclad: 10, rifleman: 0, sapper: 0, rally: 0 }, true).ok).toBe(false); // full
+    expect(G.endPicket(big, A, b, B).ok).toBe(true);
     for (let i = 0; i < G.PICKET_SLOTS; i++) expect(G.sendPicket(game(10 + i), `0000000${i}-0000-0000-0000-000000000000`, `S${i}`, b, B, 'Bo', { ironclad: 1, rifleman: 0, sapper: 0, rally: 0 }, true).ok).toBe(true);
     expect(G.sendPicket(game(20), C, 'Cy', b, B, 'Bo', { ironclad: 1, rifleman: 0, sapper: 0, rally: 0 }, true).ok).toBe(false);
   });
   it('fights beside the host in a real raid and shares the losses by class', () => {
     const att = game(5, 3000), def = game(6, 200), ally = game(7, 600);
     G.sendPicket(ally, A, 'Ann', def, B, 'Bo', { ironclad: 200, rifleman: 200, sapper: 0, rally: 0 }, true);
+    // Still sailing: it does not defend yet.
+    expect(squadSize(G.defendingSquad(def))).toBe(800);
+    G.pickets(def)[0].at = def.now;
     const before = squadSize(G.defendingSquad(def));
     expect(before).toBe(800 + 400);
     launchRealRaid(att, C, 'Cy', def, B, 'Bo', { ironclad: 3000, rifleman: 3000, sapper: 3000, rally: 0 }, null, 'raid_1');

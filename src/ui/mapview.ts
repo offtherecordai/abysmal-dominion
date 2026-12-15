@@ -53,7 +53,7 @@ export function batteryModal(s: GameState): string {
     <div class="cp-head">${consIcon('battery_pack', 'cp-tank')}
       <div><h2>Refill Oxygen</h2><div class="cp-amount"><b>${c}</b>/${cap} <span>O₂</span></div>
       <div class="cp-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-      <p class="cp-timer">${s.charge > cap ? `Over the cap · +1 regen resumes below ${cap}` : s.charge >= cap ? 'Tanks full' : `+1 in <b>${fmtClock(tm.next)}</b> · Full in <b>${fmtEta(tm.full)}</b>`}</p></div></div>
+      <p class="cp-timer">${s.charge > cap ? `Overflow: canisters and refills can fill past ${cap}, and you keep all of it. Natural +1 regen pauses until you are back under ${cap}.` : s.charge >= cap ? 'Tanks full' : `+1 in <b>${fmtClock(tm.next)}</b> · Full in <b>${fmtEta(tm.full)}</b>`}</p></div></div>
     <p class="cp-costs">Hunts and rallies use O₂ · Sonar Scan <b>${E.SCAN_COST}</b> · SWEEP <b>${E.SWEEP_COST}</b> · +1 O₂ every ${E.CHARGE_REGEN_SEC / 60} min</p>
     <div class="cp-list">
       ${item(consIcon('battery_cell', 'cp-art'), 'Small Oxygen Canister', `+${E.CELL_CHARGE} O₂`, `Owned ×${s.batteryCells}`, use('cell', s.batteryCells))}

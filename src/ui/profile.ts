@@ -139,7 +139,7 @@ export function enforcerModal(s: GameState, account: string | null): string {
     ${row('overdrive', `Enforcer Overdrive: ${od ? 'ON' : 'OFF'}`, `Fleets and heroes fight at +${A.OVERDRIVE_PCT}% attack, defense and hull`, od ? 'on' : '')}
     <h3 class="sect">Trench Map tests</h3>
     ${row('bully', 'Spawn test bully', 'A high-power aggressor near your dome: raids the nearest test small dome within minutes')}
-    ${row('small', 'Spawn test small dome', 'A low-power allied dome near yours: post a Guard Fleet on it')}
+    ${row('small', 'Spawn test small dome', 'A low-power allied dome near yours: post a Picket Fleet on it')}
     ${tests.length ? row('clear', `Remove test domes (${tests.length})`, tests.map((d) => `${d.name} (${d.X}, ${d.Y})`).join(' · ')) : ''}
     <button class="btn ghost enf-lock" data-act="enforcerlock">Lock owner tools on this device</button></div>`;
 }
@@ -170,13 +170,13 @@ export function wardenDomeCard(s: GameState, ui: ComposerUi, d: Wd.WardenDome): 
   const g = Wd.guardOn(s, d.id), bound = Wd.guardBound(s, d.id);
   const head = `<div class="card wd-card ${d.role}"><h3>${d.role === 'bully' ? predatorIcon : guardIcon}[${esc(d.tag)}] ${esc(d.name)}${d.test ? ' <span class="tag badge">TEST</span>' : ''}</h3>`;
   if (d.role === 'small') {
-    const state = g ? `<p class="wd-state guard">${guardIcon}<span><b>Guarded / Reinforced</b><small>Your Guard Fleet meets any attacker first · watch ends in ${until(s, g.holdUntil!)}</small></span></p>`
-      : bound ? `<p class="wd-state guard">${guardIcon}<span><b>Guard Fleet on its way</b><small>Arrives in ${until(s, bound.arriveAt)}</small></span></p>`
+    const state = g ? `<p class="wd-state guard">${guardIcon}<span><b>Guarded / Reinforced</b><small>Your Picket Fleet meets any attacker first · watch ends in ${until(s, g.holdUntil!)}</small></span></p>`
+      : bound ? `<p class="wd-state guard">${guardIcon}<span><b>Picket Fleet on its way</b><small>Arrives in ${until(s, bound.arriveAt)}</small></span></p>`
       : d.safeUntil > s.now ? `<p class="wd-state safe">${guardIcon}<span><b>Recovering</b><small>Force-teleported after a Thermal Breach: no raids for ${until(s, d.safeUntil)}</small></span></p>` : '';
     return `${head}<dl class="kv"><dt>Coordinates</dt><dd>(${d.X}, ${d.Y}) · ${esc(Wd.domePlace(d))}</dd><dt>Commander power</dt><dd>${fmtNum(d.power)}</dd><dt>Hull</dt><dd>${Math.round(d.hull)}%</dd></dl>${state}
-      <p class="meta">A smaller dome of your Covenant. Post a Guard Fleet and it fights for the dome with your troops, heroes and research for ${Wd.GUARD_HOURS} hours.</p></div>
-      ${bound ? `<div class="card mt"><button class="btn sm ghost" data-act="recall" data-v="${bound.id}">Recall Guard Fleet</button></div>`
-        : `<div class="card mt">${marchComposer(s, ui, { act: 'guard', target: d.id, travel: Wd.travelToDome(s, d), label: 'Dispatch Guard Fleet' })}</div>`}`;
+      <p class="meta">A smaller dome of your Covenant. Post a Picket Fleet and it fights for the dome with your troops, heroes and research for ${Wd.GUARD_HOURS} hours.</p></div>
+      ${bound ? `<div class="card mt"><button class="btn sm ghost" data-act="recall" data-v="${bound.id}">Recall Picket Fleet</button></div>`
+        : `<div class="card mt">${marchComposer(s, ui, { act: 'guard', target: d.id, travel: Wd.travelToDome(s, d), label: 'Dispatch Picket Fleet' })}</div>`}`;
   }
   const gap = Wd.powerGap(d.power, mine);
   return `${head}<dl class="kv"><dt>Coordinates</dt><dd>(${d.X}, ${d.Y}) · ${esc(Wd.domePlace(d))}</dd><dt>Commander power</dt><dd>${fmtNum(d.power)} · ${gap.toFixed(1)}x yours</dd>

@@ -202,7 +202,7 @@ export function sendGuard(s: GameState, domeId: string, squad: Squad, heroIds: s
   const d = domeById(s, domeId);
   if (!d) return fail('That dome is gone');
   if (d.role !== 'small') return fail('Only allied or smaller domes can be guarded');
-  if (guardBound(s, domeId)) return fail('A Guard Fleet of yours already protects this dome');
+  if (guardBound(s, domeId)) return fail('A Picket Fleet of yours already protects this dome');
   const chk = checkFleet(s, squad, heroIds, 'sentinel');
   if (!chk.ok) return fail(chk.reason ?? 'Fleet unavailable');
   // A Dome Cluster sends its Guard Fleets out faster (+20% garrison reinforcement speed).
@@ -210,7 +210,7 @@ export function sendGuard(s: GameState, domeId: string, squad: Squad, heroIds: s
   const arriveAt = s.now + travel * 1000, holdUntil = arriveAt + GUARD_HOURS * HOUR;
   const m = takeFleet(s, { type: 'dome', id: domeId }, squad, heroIds, { arriveAt, holdUntil, returnAt: holdUntil + travel * 1000 });
   m.guard = { domeId, mode: 'guard', at: domePos(d) };
-  log(s, `Guard Fleet dispatched to [${d.tag}] ${d.name} (${d.X}, ${d.Y}): ${squadSize(squad)} subs will stand watch for ${GUARD_HOURS} hours.`);
+  log(s, `Picket Fleet dispatched to [${d.tag}] ${d.name} (${d.X}, ${d.Y}): ${squadSize(squad)} subs will stand watch for ${GUARD_HOURS} hours.`);
   return { ok: true };
 }
 /** Sail on an Abyssal Predator's dome to drive it off the shelf. */
@@ -237,7 +237,7 @@ function sendHome(s: GameState, m: March) {
 export function recallGuard(s: GameState, m: March) {
   sendHome(s, m);
   const d = domeById(s, m.guard!.domeId);
-  log(s, `Guard Fleet recalled${d ? ` from [${d.tag}] ${d.name}` : ''}.`);
+  log(s, `Picket Fleet recalled${d ? ` from [${d.tag}] ${d.name}` : ''}.`);
 }
 
 /** The fleet a dome of a given power can put to sea, and the mods it fights with. */
@@ -259,7 +259,7 @@ const wardenReward = (s: GameState) => { const lv = Math.max(1, magmaCoreLevel(s
 export function resolveDomeMarch(s: GameState, m: March) {
   const d = m.guard ? domeById(s, m.guard.domeId) : undefined;
   if (!d || !m.guard) { m.holdUntil = undefined; m.returnAt = Math.min(m.returnAt, s.now + Math.max(1000, m.arriveAt - m.departAt)); log(s, 'The dome is gone from that coordinate: the fleet is returning.'); return; }
-  if (m.guard.mode === 'guard') { log(s, `Guard Fleet on station at [${d.tag}] ${d.name}: the dome is Guarded.`); return; }
+  if (m.guard.mode === 'guard') { log(s, `Picket Fleet on station at [${d.tag}] ${d.name}: the dome is Guarded.`); return; }
   const foe = domeFleet(d), start = { ...m.squad };
   const rep = simulateBattle(s, m.squad, { ...armyMods(s, heroesOf(m)), sub: marchSub(m) }, foe.squad, foe.mods);
   const won = rep.winner === 'attacker';
@@ -282,7 +282,7 @@ export function resolveDomeMarch(s: GameState, m: March) {
 /** A bully sails on a small dome at time `at`: the Guard Fleet meets it first, or the dome takes the raid. */
 function bullyRaid(s: GameState, b: WardenDome, v: WardenDome, at: number) {
   const g = guardOn(s, v.id, at);
-  const unguarded = g ? '' : ' A Guard Fleet would have met it first.';
+  const unguarded = g ? '' : ' A Picket Fleet would have met it first.';
   if (g) {
     const foe = domeFleet(b), start = { ...g.squad };
     const rep = simulateBattle(s, foe.squad, foe.mods, g.squad, armyMods(s, heroesOf(g)));
@@ -292,8 +292,8 @@ function bullyRaid(s: GameState, b: WardenDome, v: WardenDome, at: number) {
     const r = fileReport(s, 'defense', `Intercept: ${b.name} at ${v.name}`, rep, { lost: casualties(start, rep.defenderEnd) });
     r.won = held;
     hullAfterBattle(s, 'sentinel', held, start, casualties(start, rep.defenderEnd), `intercept at ${v.name}`);
-    if (held) { wardenReward(s); log(s, `Your Guard Fleet intercepted ${b.name} [${b.tag}] at [${v.tag}] ${v.name} and drove it off. The dome is untouched.`); return; }
-    log(s, `Your Guard Fleet at [${v.tag}] ${v.name} was broken by ${b.name} [${b.tag}]. What is left of it is coming home.`);
+    if (held) { wardenReward(s); log(s, `Your Picket Fleet intercepted ${b.name} [${b.tag}] at [${v.tag}] ${v.name} and drove it off. The dome is untouched.`); return; }
+    log(s, `Your Picket Fleet at [${v.tag}] ${v.name} was broken by ${b.name} [${b.tag}]. What is left of it is coming home.`);
     sendHome(s, g);
   }
   // The raid lands: a bully raid by the rules above, so it counts toward the predator flag and pays the bully little.

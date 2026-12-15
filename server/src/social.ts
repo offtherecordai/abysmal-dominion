@@ -117,20 +117,31 @@ export function handleRaid(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload
 
 // ---------------------------------------------------------------- Pickets (core/picket.ts)
 /** Station subs in a fellow member's dome. Both saves change in one atomic write. */
-export function handlePicketSend(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse & { result: { ok: boolean; reason?: string } } {
+/** A side effect after a committed write (a notification, a push): it can never turn a done action into an error. */
+function safely(logger: nkruntime.Logger | undefined, fn: () => void) { try { fn(); } catch (e) { logger?.warn('after-write step failed: %v', String(e)); } }
+/** A refusal that still returns the caller's fresh save, so the screen shows the truth. */
+function refuse(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: () => number, reason: string) {
+  const { state } = transact(nk, ctx, now, () => null);
+  return { state, serverNow: state.now, result: { ok: false, reason } };
+}
+export function handlePicketSend(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse & { result: { ok: boolean; reason?: string; sent?: number; at?: number; name?: string } } {
   const me = requireUser(ctx);
   const req = parse<{ to?: unknown; squad?: unknown }>(payload);
   if (!isUserId(req.to) || req.to === me) throw new GameError('Pick a Covenant member');
   const to = req.to, squad = parseSquad(req.squad);
   const myG = myGroup(nk, me)?.group.id, theirG = myGroup(nk, to)?.group.id;
+  if (!myG) return refuse(nk, ctx, now, 'Join a Covenant to reinforce members');
+  if (myG !== theirG) return refuse(nk, ctx, now, 'That commander is no longer in your Covenant');
   const { state, out } = transact(nk, ctx, now, (s, tx) => {
-    const def = tx.other(to);
-    if (!def) return { ok: false as const, reason: 'Commander not found' };
-    const r = G.sendPicket(s, me, boardName(s, me), def, to, boardName(def, to), squad, !!myG && myG === theirG);
-    return r.ok ? { ok: true as const, from: boardName(s, me), n: TROOP_CLASSES.reduce((a, c) => a + squad[c], 0) } : r;
+    let def: GameState | null;
+    // Anything unexpected while reading the host's save is reported plainly, and nothing is written.
+    try { def = tx.other(to); } catch (e) { logger?.error('picket: host save %s unreadable: %v', to, e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)); return { ok: false as const, reason: "Couldn't reach that commander's dome right now. Nothing was sent." }; }
+    if (!def) return { ok: false as const, reason: 'That commander has not set up a dome yet' };
+    const r = G.sendPicket(s, me, boardName(s, me), def, to, boardName(def, to), squad, true);
+    return r.ok ? { ok: true as const, from: boardName(s, me), name: boardName(def, to), n: r.sent, at: r.at } : r;
   }, logger);
-  if (out.ok) notifyUser(nk, to, LIVE.COV_EVENT, 'picket', { from: out.from, n: out.n }, { cat: 'events', title: 'Picket arrived', body: `${out.from} stationed ${out.n.toLocaleString('en-US')} subs in your dome.` }, logger);
-  return { state, serverNow: state.now, result: out.ok ? { ok: true } : { ok: false, reason: out.reason } };
+  if (out.ok) safely(logger, () => notifyUser(nk, to, LIVE.COV_EVENT, 'picket', { from: out.from, n: out.n, at: out.at }, { cat: 'events', title: 'Picket fleet on its way', body: `${out.from} is sending ${out.n.toLocaleString('en-US')} subs to your dome.` }, logger));
+  return { state, serverNow: state.now, result: out.ok ? { ok: true, sent: out.n, at: out.at, name: out.name } : { ok: false, reason: out.reason } };
 }
 /** End a picket: the sender recalls it ({to}), or the host sends it home ({from}). Whatever is left returns to the sender. */
 export function handlePicketEnd(ctx: nkruntime.Context, nk: nkruntime.Nakama, payload: string, now: () => number, logger?: nkruntime.Logger): SyncResponse & { result: { ok: boolean; reason?: string; returned?: number } } {
@@ -147,7 +158,7 @@ export function handlePicketEnd(ctx: nkruntime.Context, nk: nkruntime.Nakama, pa
     }
     return to ? G.endPicket(s, me, other, to) : G.endPicket(other, from!, s, me);
   }, logger);
-  if (out.ok && from) notifyUser(nk, from, LIVE.COV_EVENT, 'picket_home', { n: out.returned }, undefined, logger);
+  if (out.ok && from) safely(logger, () => notifyUser(nk, from, LIVE.COV_EVENT, 'picket_home', { n: out.returned }, undefined, logger));
   return { state, serverNow: state.now, result: out.ok ? { ok: true, returned: out.returned } : { ok: false, reason: out.reason } };
 }
 

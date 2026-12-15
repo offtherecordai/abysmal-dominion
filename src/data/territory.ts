@@ -11,7 +11,7 @@ export const ACCORD_NAME: Record<Accord, string> = { allied: 'Allied', truce: 'T
 /** Teal-green allies, amber truce, slate-blue neutral, crimson for Hostile Covenants (amber and crimson are asked for by the design). */
 export const ACCORD_COLOR: Record<Accord, string> = { allied: '#2dd4bf', truce: '#f5b84b', neutral: '#7c93b8', hostile: '#f43f5e' };
 export const ACCORD_BLURB: Record<Accord, string> = {
-  allied: 'Attacks are blocked both ways; Guard Fleets may stand watch on their domes, and their captains share Strata Pockets with you.',
+  allied: 'Attacks are blocked both ways; Picket Fleets may stand watch on their domes, and their captains share Strata Pockets with you.',
   truce: 'A non-aggression pact: any attack asks you to confirm before your fleet sails.',
   neutral: 'No accord. Fair game, but no special standing.',
   hostile: 'Crimson nameplates and glowing hulls. Their strongholds can be rallied in one tap.',

@@ -29,8 +29,10 @@ function wrap(logger: nkruntime.Logger, fn: () => unknown): string {
     return JSON.stringify(fn());
   } catch (e) {
     if (e instanceof GameError) throw { message: e.message, code: e.code };
-    logger.error('rpc failed: %v', e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e));
-    throw { message: 'Server error', code: 13 };
+    // A reference ties the player's message to this log line (search the logs for "rpc failed [ref]").
+    const ref = Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+    logger.error('rpc failed [%s]: %v', ref, e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e));
+    throw { message: `Something went wrong on the server, so nothing was changed. Please try again (ref ${ref}).`, code: 13 };
   }
 }
 

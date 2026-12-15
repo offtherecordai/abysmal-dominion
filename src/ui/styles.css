@@ -1292,9 +1292,10 @@ body { margin: 0; padding: 0; }
 /* ---------------- Trench Engineering (Naval Academy tree) ---------------- */
 .eng { --acc: #38d6ff; --acc2: #0ea5e9; --acc-rgb: 56, 214, 255;
   position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-  background: radial-gradient(120% 60% at 50% 0%, rgba(var(--acc-rgb), .14), transparent 60%), linear-gradient(180deg, #061a33fb, #030c1cfd 70%);
+  background: radial-gradient(120% 60% at 50% 0%, rgba(var(--acc-rgb), .14), transparent 60%), linear-gradient(180deg, #061a33, #030c1c 70%);
   animation: enIn .18s ease-out; }
-@keyframes enIn { from { opacity: 0; transform: translateY(8px); } }
+/* Slides in, fully opaque from the first frame: the dome must never show through the panel. */
+@keyframes enIn { from { transform: translateY(8px); } }
 .br-vent { --acc: #34f5a4; --acc2: #10b981; --acc-rgb: 52, 245, 164; }
 .br-dome { --acc: #38d6ff; --acc2: #0ea5e9; --acc-rgb: 56, 214, 255; }
 .br-ballistics { --acc: #b794ff; --acc2: #8b5cf6; --acc-rgb: 183, 148, 255; }
@@ -2913,7 +2914,7 @@ body.sn-shake .app, body.sn-shake #app { animation: sn-shake .45s ease-in-out; }
 .sea-obj.citadel.ph-battle::after { content: ''; position: absolute; left: 50%; top: 69%; width: 104%; aspect-ratio: 1.75; translate: -50% -50%; border-radius: 50%; border: calc(2px * var(--iz, 1)) solid #c4b5fd; pointer-events: none; animation: citSiege 1.4s ease-out infinite; }
 @keyframes citSiege { from { scale: .7; opacity: .9; } to { scale: 1.25; opacity: 0; } }
 /* Herald under the Citadel: who holds it, the reigning Lord Abyss, and the battle clock. Same size on screen at any zoom. */
-.cit-plate { position: absolute; z-index: 5150; top: calc(var(--cy) + var(--drop)); translate: -50% 0; margin-top: calc(3px * var(--iz, 1)); display: grid; justify-items: center; gap: calc(1px * var(--iz, 1)); padding: calc(4px * var(--iz, 1)) calc(11px * var(--iz, 1)) calc(5px * var(--iz, 1));
+.cit-plate { position: absolute; z-index: 5150; top: calc(var(--cy) + var(--drop)); translate: calc(-50% + var(--nx, 0px)) 0; margin-top: calc(3px * var(--iz, 1)); display: grid; justify-items: center; gap: calc(1px * var(--iz, 1)); padding: calc(4px * var(--iz, 1)) calc(11px * var(--iz, 1)) calc(5px * var(--iz, 1));
   border-radius: calc(9px * var(--iz, 1)); border: calc(1px * var(--iz, 1)) solid #a78bfa; background: linear-gradient(180deg, #1b1147f2, #07122bf2); box-shadow: 0 0 calc(14px * var(--iz, 1)) #7c3aed66; white-space: nowrap; color: #e0e7ff; pointer-events: none; line-height: 1.3; }
 .cit-plate strong { font-family: var(--font-display, inherit); font-size: calc(12.5px * var(--iz, 1)); letter-spacing: .14em; text-transform: uppercase; color: #f5f3ff; }
 .cp-lord { display: flex; align-items: center; gap: .38em; font-size: calc(11px * var(--iz, 1)); font-weight: 700; color: #ede9fe; } .cp-lord b:first-of-type { color: #c4b5fd; letter-spacing: .06em; text-transform: uppercase; font-size: .9em; }
@@ -5512,7 +5513,7 @@ html, body { background: var(--navy-0); }
 
 /* ---- The painted Dominion (src/ui/painted.ts): the empty-dome painting with each building's painting on its plot ---- */
 .city.citypd { overflow: hidden; touch-action: none; cursor: grab; background: #021019; }
-.pd-host { position: absolute; inset: 0; overflow: hidden; isolation: isolate; z-index: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.pd-host { position: absolute; inset: 0; overflow: hidden; isolation: isolate; z-index: 0; background: radial-gradient(130% 90% at 50% 45%, #0b3a63 0%, #072746 45%, #041a33 75%, #020e1f 100%); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .pd-host.dragging { cursor: grabbing; }
 /* The dome rides one layer moved by `translate3d() scale()` from the camera (the 3D transform promotes it).
    `will-change: transform` is left off on purpose, as on the Trench Map: with it the browser keeps the whole dome
@@ -6831,3 +6832,30 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 .mb-acts { display: flex; gap: 8px; } .mb-btn { flex: 1; padding: 10px; border-radius: 12px; border: 1px solid #22d3ee; background: linear-gradient(180deg, #0891b2, #0e7490); color: #fff; font: 800 14px var(--font-display); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
 .mb-btn.ghost { background: #0b2a44; border-color: #38bdf866; color: #bae6fd; }
 @media (prefers-reduced-motion: reduce) { .mb-call, .mb-card, .se-enc > .mb-herald, .sea-obj.monster.mb-down > img { animation: none; } }
+
+/* Trench Map: the alert chips (Ghost Veil, offers, heat) run as one row along the top-right edge, and the side buttons
+   start just under them (main.ts measures the row as --rail-h), so neither ever covers the other or floats mid-map. */
+.tab-map .alert-rail { top: 100px; right: max(6px, env(safe-area-inset-right)); flex-direction: row-reverse; flex-wrap: wrap; align-items: flex-start; justify-content: flex-start; max-width: calc(100% - 120px); }
+.tab-map .map-float.r { top: calc(108px + var(--rail-h, 0px)); transform: none; right: max(6px, env(safe-area-inset-right)); }
+@media (max-height: 800px) { .tab-map .alert-rail { right: max(6px, env(safe-area-inset-right)); max-width: calc(100% - 120px); } }
+
+/* A long press on a button or HUD element must never start Android's text selection (Copy | Select all | Share).
+   Text the player types, and chat messages they may want to copy, stay selectable. */
+#app button, #app [data-act], #app .hud-top, #app .alert-rail, #app .map-float, #app nav, #app .bottom-dock, #app .al-chip, #app .city-btn, #app img,
+#app .eng, #app .modal, #app .sheet, #app .bsheet, #app .seamap { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#app input, #app textarea, #app [contenteditable], #app .chat-log, #app .chat-msg, #app .rec-code { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+.pw-flare.low { top: auto; bottom: calc(env(safe-area-inset-bottom) + 150px); left: 50%; translate: -50% 0; }
+
+/* The O2 pill never shrinks under its own digits ("255/130" used to run into its icon); over the cap it turns gold. */
+.hud-top .o2-hr { flex: 0 0 auto; padding-left: 6px; gap: 4px; }
+.hud-top .o2-hr b { font-variant-numeric: tabular-nums; }
+.hud-top .o2-hr.over b { color: #fcd34d; }
+.hud-top .hr { gap: 5px; }
+
+.en-accel small.en-accel-n { margin-left: 3px; font-size: 10px; font-weight: 700; color: #a5f3fc; opacity: .9; }
+.en-accel.none, .en-accel:disabled { opacity: .45; filter: grayscale(.6); }
+.en-accel.none small.en-accel-n { color: #fca5a5; }
+
+/* The blurred floor beyond the painting (360 px of mirrored floor on each side of the 1199 x 1312 painting). */
+.pd-beyond { position: absolute; left: -30.025%; top: -27.439%; width: 160.05%; height: 154.878%; max-width: none; pointer-events: none; z-index: -1; }

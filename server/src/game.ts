@@ -214,9 +214,12 @@ export function transact<T>(nk: nkruntime.Nakama, ctx: nkruntime.Context, now: (
       if (attempt < 3) continue;
       throw new GameError('Your game was busy — try again', ABORTED);
     }
-    if (r.move) broadcastMove(nk, reg, ctx.userId, r.move, logger);
-    publishScores(nk, ctx.userId, tx.state, logger);
-    for (const [id, l] of tx.others) publishScores(nk, id, l.state, logger);
+    // The write is done: what follows only tells others about it, and can never turn it into an error.
+    try {
+      if (r.move) broadcastMove(nk, reg, ctx.userId, r.move, logger);
+      publishScores(nk, ctx.userId, tx.state, logger);
+      for (const [id, l] of tx.others) publishScores(nk, id, l.state, logger);
+    } catch (e) { logger?.warn('after-write publish failed: %v', e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)); }
     return { state: tx.state, out };
   }
 }

@@ -22,6 +22,9 @@ function flare(delta: number) {
   let b = document.querySelector<HTMLElement>('.pw-flare');
   if (!b) { b = document.createElement('div'); b.className = 'pw-flare'; b.setAttribute('aria-live', 'polite'); document.body.appendChild(b); }
   b.textContent = `+${fmtNum(delta)} POWER`;
+  // Over a full-screen panel (Trench Engineering, a building sheet, a modal) the spot under the power badge is that
+  // panel's title: the flare drops to the lower edge of the screen instead.
+  b.classList.toggle('low', !!document.querySelector('#app .eng, #app .modal, #app .fl-ov, .modal-back'));
   b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
   clearTimeout(flareTimer);
   flareTimer = window.setTimeout(() => { b!.classList.remove('on'); gained = 0; }, FLARE_MS);

@@ -157,7 +157,7 @@ describe('Owner / Enforcer tools', () => {
   });
 });
 
-describe('Anti-bully rules and Guard Fleets', () => {
+describe('Anti-bully rules and Picket Fleets', () => {
   it('cuts loot hard beyond a 2.5x power gap', () => {
     expect(Wd.lootScale(2500, 1000)).toBe(1);
     expect(Wd.lootScale(5000, 1000)).toBeCloseTo(0.25, 5);
@@ -184,10 +184,10 @@ describe('Anti-bully rules and Guard Fleets', () => {
     expect(small.length).toBe(2);
     const map = seaMapHtml(s, mapOpts);
     for (const d of small) expect(map).toContain(`wd:${d.id}`);
-    expect(wardenDomeCard(s, { march: { ...s.troops }, marchHeroes: [] } as never, small[0])).toContain('Dispatch Guard Fleet');
+    expect(wardenDomeCard(s, { march: { ...s.troops }, marchHeroes: [] } as never, small[0])).toContain('Dispatch Picket Fleet');
   });
 
-  it('a Guard Fleet meets the bully first and holds the dome', () => {
+  it('a Picket Fleet meets the bully first and holds the dome', () => {
     const s = owner(); enforcerGrant(s, 'overdrive');
     const v = Wd.spawnDome(s, 'small', true)!, b = Wd.spawnDome(s, 'bully', true)!;
     b.power = 3000; b.nextRaidAt = s.now + 3 * HOUR;
