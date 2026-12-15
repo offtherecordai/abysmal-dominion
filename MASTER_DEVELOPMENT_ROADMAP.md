@@ -295,6 +295,20 @@ cosmetics** for Crystals: three fleet skins, three wakes, six Home Dome decorati
 mechanism · the **Hadal War** battlefield and markers. Held back: the four alternate hero outfits (the art team
 marked them as not faithful to the heroes). Review notes for the art team: `docs/ART_BATCH_24_REVIEW.md`.
 
+### Session 6 (Dec 14-15, 2026): bug-fix pass, in-place map combat, Covenant overhaul, The Creator's Citadel
+- Picket Fleets: sail with an arrival time (defend once arrived), a send is trimmed to the host's room, clear refusals;
+  the generic "Server error" is replaced by a message with a reference that matches the server log line; work after a
+  committed write can no longer turn it into an error. The live log of the original failure was not available here.
+- Screens patch in place (src/ui/morph.ts) instead of being re-created on every render: no HUD/overlay flashes, scroll
+  and sideways tab positions kept. Map alert chips anchored top-right; Citadel herald kept on screen; no text
+  selection on game UI; O2 overflow explained; -1h shows the Hydro-Accelerators left; toasts deduped and kept off the
+  chat bar; city camera may pan past the painting's edges (blurred floor beyond).
+- Hunts, rallies and pocket contests play in place on the map: no camera move, no panel, several at once, culled off
+  screen, continue in the background; result notice with Report. Monsters idle and strike by body plan.
+- Covenant: compact header, dashboard replaces the tab row, Settings with a confirmed Leave (Warlord names an heir,
+  server-enforced), gifts open for real Covenant members, charges explained, lock notice layout fixed (CSS collision).
+- The Creator's Citadel: see docs/COSMETIC_GUIDELINES.md. Needs CREATOR_USER_ID in the server .env.
+
 ### Session 5c (Dec 14, 2026): biome visual integration
 - Biomes are irregular regions now, not discs: each field's floor spreads 1.55-1.8x its old radius (2.4-3.2x the
   area) along a domain-warped outline drawn out along its ring, fades over a wide, uneven margin with plain floor
