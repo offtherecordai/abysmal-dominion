@@ -28,6 +28,7 @@ exec /nakama/nakama --config /nakama/data/local.yml \
   --iap.google.client_email "$GOOGLE_EMAIL" \
   --iap.google.private_key "$GOOGLE_PEM" \
   --runtime.env "OWNER_USER_IDS=${OWNER_USER_IDS:-}" \
+  --runtime.env "CREATOR_USER_ID=${CREATOR_USER_ID:-}" \
   --runtime.env "AVATAR_MODERATION_URL=${AVATAR_MODERATION_URL:-}" \
   --runtime.env "STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}" \
   --runtime.env "SITE_URL=${SITE_URL:-}" \
