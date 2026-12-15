@@ -5,7 +5,8 @@ import { esc, sprite } from './html';
 import { ACCENT, buildingArt, roleIcon } from './dome';
 import type { View3DOpts } from './dome3d';
 import { DomeLife, crewMix, type LifePlot } from './paintedlife';
-import { PaintedFX, type FxPlot } from './paintedfx';
+import { PaintedFX, liteDevice, type FxPlot } from './paintedfx';
+import { palaceArt } from './palacefx';
 
 /**
  * The painted Dominion (Abysmal Dominion 2.0): one painting of the empty dome as the floor, and every building drawn
@@ -137,7 +138,11 @@ function plotHtml(s: GameState, o: View3DOpts, plotId: string, mini: boolean): {
     const pad = stage > 1 ? STAGE_ART[b!]![stage as 2 | 3]! : fit.pad;
     const iw = w / fit.fill;
     const state = level <= 0 ? (busy ? ' building' : ' blueprint') : '';
-    body = `<img class="pd-art${state}" src="${url}" alt="" draggable="false" decoding="async" style="width:${pct(iw, w)};left:${pct((w - iw) / 2, w)};--pad:${pad}">`;
+    const place = `width:${pct(iw, w)};left:${pct((w - iw) / 2, w)};--pad:${pad}`;
+    body = b === 'magmacore' && !mini
+      ? palaceArt(stage, url, state, place)
+      : `<img class="pd-art${state}" src="${url}" alt="" draggable="false" decoding="async" style="${place}">`;
+
   } else body = `<span class="pd-pad${locked ? ' locked' : ''}" aria-hidden="true"></span>`;
   let plate = '';
   if (!mini) {
@@ -269,6 +274,8 @@ class PaintedDominion {
   constructor() {
     this.host = document.createElement('div');
     this.host.className = 'pd-host';
+    // Low-powered phones (few cores or little memory) get the lighter set of effects (.pd-host.lite in styles.css)
+    if (liteDevice()) this.host.classList.add('lite');
     this.stage = document.createElement('div');
     this.stage.className = 'pd-stage';
     this.stage.style.width = `${FLOOR.w}px`; this.stage.style.height = `${FLOOR.h}px`;

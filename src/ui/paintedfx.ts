@@ -1,4 +1,5 @@
 import SPOTS from './paintedfx-spots.json';
+import { sprite } from './html';
 
 /**
  * Effects over the painted Dominion: the art comes alive without being changed.
@@ -6,10 +7,17 @@ import SPOTS from './paintedfx-spots.json';
  *   windows   warm windows and doors breathe
  *   lava      hot openings throb and throw embers
  *   lights    cyan strips, screens and glass catch twinkling glints
- *   crystal   the Magma Core's crystal crackles with plasma arcs, sparks orbit it, its glow pulses
+ *   crystal   smaller crystals on buildings crackle now and then; motes drift up off the Magma Core's crystal
+ *             (its shimmer, rising energy, facet light, aura and halo gleam are palacefx.ts)
  *   stacks    chimneys and pipes breathe steam or smoke
  *   lamps     the deck's lamps glow and twinkle
  *   water     bubbles rise from the deck and specks of marine snow drift through the dome; a sheen sweeps the glass
+ *   deck      light from the water above ripples across the deck: two copies of one seamless caustic net
+ *             (tools/dome-caustics.py) drift past each other, faded out toward the deck's rim; and every building
+ *             casts a soft contact shadow on the stone under its pad. Both are drawn on an offscreen canvas about
+ *             8 times a second (the light drifts a few pixels a second), cut away wherever a building stands
+ *             (each picture's own outline, a pixel wider) so they lie on the deck only, and laid first onto the
+ *             moving canvas. No extra layer for the phone to composite: one image draw a frame.
  *
  * Where each effect belongs comes from the pictures themselves (paintedfx-spots.json, made by the tooling script
  * fxspots.py from the keyed paintings): positions are fractions of a picture, so they follow it to whichever pad and
@@ -38,8 +46,19 @@ const MAXP = 360;
 const FPS = 24;
 /** Resolution of the effects canvases, as a fraction of the floor painting. */
 const MOVE_RES = 0.6, GLOW_RES = 0.5;
+/** The deck (water light and contact shadows): its canvas's resolution (fraction of the painting; it is all soft
+ *  light), redraws a second, the band of the painting it covers, and the deck's ellipse of stone in it (painting px). */
+const CAUS_RES = 0.4, CAUS_FPS = 8, DECK_TOP = 250, DECK_H = 930, STONE = { cy: 690, ry: 410 };
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+/** A phone with few cores or little memory: it keeps the Dome's light and life but drops the costliest layers
+ *  (the deck's water light and shadows here; some of the crystal's layers, .pd-host.lite in styles.css). */
+export function liteDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const n = navigator as Navigator & { deviceMemory?: number };
+  return (n.hardwareConcurrency ?? 8) <= 4 || (n.deviceMemory ?? 8) <= 3;
+}
 
 /** Soft round sprite drawn once and stamped many times. */
 function glow(size: number, stops: [number, string][]): HTMLCanvasElement {
@@ -102,6 +121,16 @@ export class PaintedFX {
   private host: HTMLElement | null = null;
   private raf = 0; private last = 0; private t = 0;
   private S: Record<string, HTMLCanvasElement>;
+  /** The deck (see the header): its offscreen canvas, the net as a pattern, the rim fade, its own clock, the shadows,
+   *  and the buildings' outlines it is cut by. */
+  private caustic: HTMLCanvasElement;
+  private cut: HTMLCanvasElement | null = null;
+  private cutKey = '';
+  private cg: CanvasRenderingContext2D | null;
+  private cPat: CanvasPattern | null = null;
+  private cFade: HTMLCanvasElement | null = null;
+  private cAcc = 1;
+  private shadows: [number, number, number, number][] = [];
 
   constructor() {
     this.el = document.createElement('div'); this.el.className = 'pd-fx'; this.el.setAttribute('aria-hidden', 'true');
@@ -116,14 +145,52 @@ export class PaintedFX {
       warm: glow(64, [[0, 'rgba(255,214,120,.95)'], [0.25, 'rgba(255,170,60,.55)'], [1, 'rgba(255,120,20,0)']]),
       hot: glow(64, [[0, 'rgba(255,230,160,1)'], [0.2, 'rgba(255,120,40,.7)'], [1, 'rgba(255,60,10,0)']]),
       cyan: glow(64, [[0, 'rgba(210,255,255,.95)'], [0.25, 'rgba(80,220,255,.5)'], [1, 'rgba(20,160,255,0)']]),
-      core: glow(128, [[0, 'rgba(220,255,255,.9)'], [0.2, 'rgba(110,230,255,.55)'], [0.55, 'rgba(40,150,255,.18)'], [1, 'rgba(20,80,255,0)']]),
       ember: glow(16, [[0, 'rgba(255,240,180,1)'], [0.35, 'rgba(255,150,50,.9)'], [1, 'rgba(255,80,0,0)']]),
       puff: glow(64, [[0, 'rgba(245,252,255,.95)'], [0.4, 'rgba(215,235,250,.5)'], [1, 'rgba(180,210,235,0)']]),
       smoke: glow(64, [[0, 'rgba(48,56,70,.85)'], [0.45, 'rgba(58,66,80,.45)'], [1, 'rgba(70,78,92,0)']]),
       star: star(48), bubble: bubble(24), sheen: sheenBand(),
       snow: glow(8, [[0, 'rgba(220,245,255,.9)'], [1, 'rgba(220,245,255,0)']]),
+      shade: glow(64, [[0, 'rgba(2,10,22,.7)'], [0.45, 'rgba(2,10,22,.5)'], [0.78, 'rgba(2,10,22,.15)'], [1, 'rgba(2,10,22,0)']]),
     };
+    // the deck canvas covers the band of the painting the deck is in, at CAUS_RES
+    this.caustic = document.createElement('canvas');
+    this.caustic.width = Math.round(FLOOR.w * CAUS_RES); this.caustic.height = Math.round(DECK_H * CAUS_RES);
+    this.cg = this.caustic.getContext('2d');
+    const img = new Image();
+    img.onload = () => { if (this.cg && !this.lite) { this.cPat = this.cg.createPattern(img, 'repeat'); this.cAcc = 1; this.drawCaustic(); } };
+    img.src = sprite('dome/painted/caustics.webp');
     document.addEventListener('visibilitychange', () => this.kick());
+  }
+
+  /** The deck at the current time: two drifting copies of the caustic net, faded toward the deck's rim, then the
+   *  buildings' contact shadows. */
+  private drawCaustic() {
+    const g = this.cg, pat = this.cPat; if (!g || !pat) return;
+    const w = this.caustic.width, h = this.caustic.height, t = this.t;
+    if (!this.cFade) {
+      const f = document.createElement('canvas'); f.width = w; f.height = h;
+      const fg = f.getContext('2d')!, k = CAUS_RES, rx = FLOOR.w / 2 * k, ry = STONE.ry * k, cy = (STONE.cy - DECK_TOP) * k;
+      fg.setTransform(1, 0, 0, ry / rx, 0, cy - ry);
+      const gr = fg.createRadialGradient(rx, rx, 0, rx, rx, rx);
+      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.62, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      fg.fillStyle = gr; fg.fillRect(0, 0, 2 * rx, 2 * rx);
+      this.cFade = f;
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h);
+    g.fillStyle = pat;
+    const k = CAUS_RES;
+    // [tile w, tile h, seconds per tile, direction x, direction y, strength]; foreshortened like the deck
+    const layers: [number, number, number, number, number, number][] = [[280, 172, 41, -1, -1, 0.8], [196, 122, 29, 1, -1, 0.55]];
+    for (const [tw, th, sec, dx, dy, a] of layers) {
+      const f = (t / sec) % 1;
+      pat.setTransform(new DOMMatrix([tw * k / 512, 0, 0, th * k / 512, dx * f * tw * k, dy * f * th * k]));
+      g.globalAlpha = a; g.fillRect(0, 0, w, h);
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(this.cFade, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    for (const [x, y, rx, ry] of this.shadows) g.drawImage(this.S.shade, (x - rx) * k, (y - ry - DECK_TOP) * k, 2 * rx * k, 2 * ry * k);
+    // cut away where the buildings stand (their outlines, drawn at this canvas's resolution)
+    if (this.cut) { g.globalCompositeOperation = 'destination-out'; g.drawImage(this.cut, 0, 0); g.globalCompositeOperation = 'source-over'; }
   }
 
   /** Put the effects where the pictures are now (called when the dome changes). */
@@ -145,12 +212,42 @@ export class PaintedFX {
     }
     for (const [, x, y, r] of DATA._floor?.e ?? []) this.em.push({ kind: 'lamp', x, y, r, ph: Math.random() * 6.28, acc: 0, steam: false });
     this.lights = this.em.filter((e) => e.kind === 'light');
+    // contact shadows: a soft ellipse under each pad's middle (the Magma Core's plaza a little wider)
+    this.shadows = plots.map((p) => { const big = p.key.startsWith('magmacore'); return [p.x, p.y + p.w * 0.012, p.w * (big ? 0.46 : 0.43), p.w * (big ? 0.17 : 0.15)]; });
+    this.cAcc = 1; this.drawCaustic();
+    this.cutOut(plots);
     if (!this.ps.some((p) => p.k === 4)) for (let i = 0; i < 40; i++) this.ps.push(this.snow(true));
     this.paintGlows();
     this.draw();
   }
 
-  attach(host: HTMLElement) { this.host = host; this.kick(); }
+  /** The buildings' outlines at the moving canvas's resolution, each a pixel wider than its picture. */
+  private cutOut(plots: FxPlot[]) {
+    if (this.lite) return;
+    const key = plots.map((p) => `${p.key}@${p.x},${p.y},${p.w}`).join('|');
+    if (key === this.cutKey) return;
+    this.cutKey = key;
+    const c = document.createElement('canvas'); c.width = this.caustic.width; c.height = this.caustic.height;
+    const g = c.getContext('2d'); if (!g) return;
+    let left = plots.length;
+    const done = () => { if (--left <= 0 && this.cutKey === key) { this.cut = c; this.drawCaustic(); this.draw(); } };
+    for (const p of plots) {
+      const im = new Image();
+      im.onload = () => {
+        const k = CAUS_RES, h = p.w * im.naturalHeight / im.naturalWidth, x = (p.x - p.w / 2) * k, y = (p.y - p.pad * h - DECK_TOP) * k;
+        for (const [dx, dy] of [[0, 0], [-0.7, 0], [0.7, 0], [0, -0.7], [0, 0.7]]) g.drawImage(im, x + dx, y + dy, p.w * k, h * k);
+        done();
+      };
+      im.onerror = done;
+      im.src = sprite(`buildings/painted/${p.key}.webp`);
+    }
+    if (!plots.length) { this.cut = c; }
+  }
+
+  attach(host: HTMLElement) { this.host = host; this.drawCaustic(); this.kick(); }
+  /** A low-powered phone skips the deck (water light and contact shadows): redrawing it and laying it over the deck
+   *  is the costliest thing here. The buildings keep the contact shading painted into their own bases. */
+  private lite = liteDevice();
 
   private kick() {
     if (this.raf || reduced() || document.hidden || !this.host?.isConnected) return;
@@ -162,7 +259,10 @@ export class PaintedFX {
       if (dt >= 1 / (FPS + 1)) {
         this.last = now;
         // a finger on the view: hold the effects still so the phone can spend everything on moving the dome
-        if (!this.host.classList.contains('dragging')) { this.step(dt); this.draw(); }
+        if (!this.host.classList.contains('dragging')) {
+          this.step(dt); this.draw();
+          this.cAcc += dt; if (this.cAcc >= 1 / CAUS_FPS) { this.cAcc = 0; this.drawCaustic(); }
+        }
       }
       this.raf = requestAnimationFrame(tick);
     };
@@ -183,11 +283,10 @@ export class PaintedFX {
       if (e.kind === 'light' && e.r > 7 && Math.random() < dt * 0.3) this.add({ k: 6, x: e.x + rnd(-e.r, e.r) * 0.5, y: e.y + e.r * 0.6, vx: 0, vy: rnd(-16, -9), age: 0, life: e.r * 1.1 / 12, size: rnd(1.6, 2.6), seed: Math.random() * 6.28 });
       if (e.kind === 'stack' && e.acc > 0.75) { e.acc = rnd(0, 0.25); this.add({ k: 2, x: e.x + rnd(-2, 2), y: e.y, vx: rnd(4, 11), vy: rnd(-28, -18), age: 0, life: rnd(2.6, 3.4), size: Math.max(9, e.r * 1.4), seed: e.steam ? 1 : 0 }); }
       if (e.kind === 'crystal' && e !== this.crystal && e.acc > 0.5) { e.acc = 0; if (Math.random() < 0.35) this.arc(e); }
-      if (e.kind === 'crystal' && e === this.crystal && e.acc > 0.12) {
-        e.acc = 0;
-        // rising motes off the crystal
-        this.add({ k: 5, x: e.x + rnd(-e.r, e.r) * 0.6, y: e.y + rnd(-e.r * 0.3, e.r * 0.6), vx: rnd(-5, 5), vy: rnd(-30, -14), age: 0, life: rnd(1.2, 2.2), size: rnd(2, 3.4), seed: Math.random() * 6.28 });
-        if (Math.random() < 0.85) this.arc(e);
+      if (e.kind === 'crystal' && e === this.crystal && e.acc > 0.42) {
+        e.acc = rnd(0, 0.15);
+        // now and then a small mote of light drifts up off the crystal (its shimmer and glow are palacefx.ts)
+        this.add({ k: 5, x: e.x + rnd(-e.r, e.r) * 0.5, y: e.y + rnd(-e.r * 0.2, e.r * 0.5), vx: rnd(-3, 3), vy: rnd(-17, -9), age: 0, life: rnd(2.4, 3.8), size: rnd(1.6, 2.8), seed: Math.random() * 6.28 });
       }
     }
     // glints: a few a second, each on a light picked at random
@@ -251,6 +350,11 @@ export class PaintedFX {
     const g = this.g, S = this.S, t = this.t, still = reduced();
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     g.clearRect(0, 0, FLOOR.w, FLOOR.h);
+    // the deck first: its water light and shadows, cut away where the buildings stand
+    if (this.cPat && this.cut) {
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      g.drawImage(this.caustic, 0, DECK_TOP, FLOOR.w, DECK_H);
+    }
     if (!still) {
       // a slow sheen sweeping the glass at the back of the dome, once every 11 seconds
       const ph = (t % 11) / 11;
@@ -264,21 +368,8 @@ export class PaintedFX {
       if (a <= 0.003 || size <= 0.5) return;
       g.globalAlpha = Math.min(1, a); g.drawImage(im, x - size / 2, y - size / 2, size, size);
     };
-    const e = this.crystal;
-    if (e) {
-      const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.6);
-      stamp(S.core, e.x, e.y, e.r * (4.2 + pulse * 0.8), 0.32 + pulse * 0.18);
-      if (!still) {
-        // sparks orbiting the crystal on a tilted ring
-        for (let i = 0; i < 7; i++) {
-          const a = t * (0.9 + (i % 3) * 0.25) + i * 0.9, rx = e.r * (1.25 + (i % 2) * 0.25), ry = rx * 0.32;
-          const x = e.x + Math.cos(a) * rx, y = e.y + e.r * 0.35 + Math.sin(a) * ry;
-          const front = Math.sin(a) > 0 ? 1 : 0.45;
-          stamp(S.star, x, y, 18 * front, 0.95 * front);
-          for (let k = 1; k <= 4; k++) stamp(S.cyan, x - Math.cos(a - k * 0.09) * rx + Math.cos(a) * rx, y - Math.sin(a - k * 0.09) * ry + Math.sin(a) * ry, 14 - k * 2, 0.35 * front * (1 - k / 5));
-        }
-      }
-    }
+    // The Magma Core's own crystal breathes and shimmers in palacefx.ts (the orbiting sparks once drawn here read as
+    // flashing); here only its motes are drawn, with the other particles below.
     if (still) { g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; return; }
     // plasma arcs: a wide faint stroke, then a thin white-hot core
     for (const a of this.arcs) {

@@ -42,3 +42,15 @@ STYLE RULES
 ```
 
 When it arrives: slice it into four edge strips (top, bottom, left, right; the middle is the existing floor), save under public/sprites/dome/painted/, set SURROUND.margin to 420 (painting px) and check the four edges at every zoom.
+
+## Premium Dome (requested Dec 15, 2026)
+
+Full brief and layout guide: sent to the owner as Art_Request_Premium_Dome.zip (layout guide made from
+assets/art/dome_surround_composite.webp and the SLOTS in src/ui/painted.ts).
+
+1. The dome environment repainted in the style of the premium reference, keeping today's framing and perspective
+   exactly, with all 29 building pads painted empty (octagon, gold rim) where SLOTS puts them and an empty central plaza.
+   It includes the surroundings to every edge. Largest size possible, 15:16 (1715 x 1828 at 1x), 4096 wide ideal. On
+   arrival it replaces dome_floor_original*.webp and dome_surround_composite.webp, and runs through tools/dome-grade.py.
+2. Magma Core stage 3 split in two on the same canvas: the body without its halo, and the halo alone, so the halo can turn.
+3. Eight single coral and kelp plants on transparent backgrounds, for swaying coral along the rim.
