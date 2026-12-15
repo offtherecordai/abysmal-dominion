@@ -1023,17 +1023,18 @@ function huntMarch(r: CombatReport) {
   return state.marches.find((m) => m.target.type === 'monster' && m.target.id === id && Math.abs(m.arriveAt - r.at) < 5_000);
 }
 /**
- * Sea Monster hunts seen on the Trench Map play out there first: the camera pans onto the fleet and its monster and
- * the opening exchange plays on the map, then the battle scene takes over for the rest of the fight.
+ * Sea Monster hunts, rallies on a monster and Strata Pocket contests seen on the Trench Map play out right there: the
+ * camera frames the fleet and its target and the whole battle runs on the map, ending in a result card over it (no
+ * cut to the battle scene). Replays from Reports still open the battle scene.
  */
 function huntOnMap(r: CombatReport): boolean {
   const M = sea.mod, m = huntMarch(r);
   if (!M || !m || ui.tab !== 'map' || ui.modal || ui.sheet || ui.eng || ui.fleet) return false;
-  const b = r.battle, sum = (q: Partial<Record<string, number>>) => Object.values(q).reduce<number>((a, n) => a + (n ?? 0), 0);
-  const end = b.rounds[b.rounds.length - 1];
-  const dealt = (sum(b.defenderStart) - sum(end?.defenderLeft ?? b.defenderStart)) * 100, taken = (sum(b.attackerStart) - sum(end?.attackerLeft ?? b.attackerStart)) * 100;
   battleLoading = true;
-  const ok = M.mapEncounter(state, m, { won: r.won, dealt: Math.max(100, dealt * 0.25), taken: Math.max(100, taken * 0.25), label: r.scene?.name }, () => { battleLoading = false; showBattle(r); });
+  const ok = M.mapEncounter(state, m, r, {
+    report: (id) => { ui.modal = { kind: 'reportview', id }; render(); },
+    closed: () => { battleLoading = false; M.releaseEngaged(); render(); window.setTimeout(nextQueuedBattle, 400); },
+  });
   if (!ok) battleLoading = false;
   else if (r.kind === 'contest') render(); // put the rival's submarine back on its berth for the clash
   return ok;

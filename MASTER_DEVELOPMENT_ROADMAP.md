@@ -295,6 +295,15 @@ cosmetics** for Crystals: three fleet skins, three wakes, six Home Dome decorati
 mechanism · the **Hadal War** battlefield and markers. Held back: the four alternate hero outfits (the art team
 marked them as not faithful to the heroes). Review notes for the art team: `docs/ART_BATCH_24_REVIEW.md`.
 
+### Session 5b (Dec 14, 2026): battles play out on the Trench Map
+- Solo hunts, rallies on a Sea Monster and Strata Pocket contests no longer cut to the battle scene. The camera frames
+  both sides and every round of the real combat report plays on the map: HP bars for both sides, torpedo volleys and
+  the target's return fire with damage numbers, hero skill call-outs, squadron abilities, then the target sinks (or the
+  squad breaks off) and a result card shows damage, rounds, subs to the Medbay or sunk, and the loot.
+- 1x/2x speed (remembered), Skip, Full report (opens the existing report view) and Continue.
+- A contest keeps the rival's submarine on the berth for the whole fight, even if your squad is already home.
+- Still on the battle scene: replays from Reports, dome raids and the other report kinds.
+
 ### Session 5 (Dec 14, 2026): Trench Map camera and performance fix
 - **Root cause of the snap-back bug:** the map's tap handler rewrote the map's own action to "select spot X,Y" so the
   app could open the spot's card, and never gave it back. After a tap on anything else on the map (first seen with the
