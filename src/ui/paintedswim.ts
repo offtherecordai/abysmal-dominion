@@ -1,3 +1,4 @@
+import { DOME_ART } from './domeart';
 import { sprite } from './html';
 
 /**
@@ -100,14 +101,14 @@ export class SeaSwimmers {
     c.scale = rnd(d.scale[0], d.scale[1]);
     c.dir = Math.random() < 0.5 ? 1 : -1;
     // far up the glass when far away, lower when close
-    c.y0 = a.y[0] + (a.y[1] - a.y[0]) * Math.min(1, Math.max(0, d.band + rnd(-0.25, 0.25)));
+    c.y0 = DOME_ART.swimShift + a.y[0] + (a.y[1] - a.y[0]) * Math.min(1, Math.max(0, d.band + rnd(-0.25, 0.25)));
     // a slow, shallow rise and fall: a whale's is longer and lazier; a manta sweeps wide and slow
     c.amp = c.kind === 'whale' ? rnd(5, 9) : c.kind === 'manta' ? rnd(14, 24) : rnd(6, 12);
     c.per = c.kind === 'whale' ? rnd(18, 30) : c.kind === 'manta' ? rnd(16, 26) : rnd(10, 18);
     c.cyc = Math.random() * WING.beat; c.glide = rnd(WING.glide[0], WING.glide[1]);
     c.ph = Math.random() * Math.PI * 2;
     const off = a.len * c.scale * 0.7 + 20;
-    c.x = first ? rnd(80, 1120) : c.dir > 0 ? -off : 1199 + off;
+    c.x = first ? rnd(80, DOME_ART.w - 80) : c.dir > 0 ? -off : DOME_ART.w + off;
     c.wait = first ? rnd(0, 4) : rnd(3, c.kind === 'whale' ? 40 : 16);
     c.t = Math.random() * 10; c.bent = -1;
     c.el.style.zIndex = String(c.depth);
@@ -128,7 +129,7 @@ export class SeaSwimmers {
       }
       c.x += c.dir * a.speed * DEPTHS[c.depth].speed * c.scale * surge * dt;
       const off = a.len * c.scale * 0.7 + 30;
-      if (c.x < -off || c.x > 1199 + off) this.spawn(c, false);
+      if (c.x < -off || c.x > DOME_ART.w + off) this.spawn(c, false);
     }
   }
 

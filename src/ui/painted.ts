@@ -7,13 +7,14 @@ import type { View3DOpts } from './dome3d';
 import { DomeLife, crewMix, type LifePlot } from './paintedlife';
 import { PaintedFX, liteDevice, type FxPlot } from './paintedfx';
 import { palaceArt } from './palacefx';
+import { DOME_ART, SLOTS as DOME_SLOTS } from './domeart';
 
 /**
  * The painted Dominion (Abysmal Dominion 2.0): one painting of the empty dome as the floor, and every building drawn
  * as its own painted picture standing on its plot, in the art style of the 2.0 reference.
  *
- *   public/sprites/dome/painted/floor.webp        the empty dome (glass, ocean, deck, district pads, lamps, planting);
- *                                                 floor@2x.webp is the same painting at twice the size, for sharp screens
+ *   DOME_ART.file (domeart.ts)                    the Royal Dome painting the city stands in (glass, ocean, deck, pads,
+ *                                                 lamps, coral); DOME_ART.file2x is it at twice the size, for sharp screens
  *   public/sprites/buildings/painted/<id>.webp    a building's painting, keyed from assets/painted/<id>.png
  *   public/sprites/buildings/painted/<id>-s2.webp, -s3.webp   its upgrade stages, where painted (see STAGE_ART)
  *
@@ -25,27 +26,14 @@ import { palaceArt } from './palacefx';
  * Controls: one finger or the mouse pans, two fingers or the wheel zoom about the point under them.
  */
 
-/** The floor painting's size in pixels: every position below is in these pixels. */
-export const FLOOR = { w: 1199, h: 1312 } as const;
+/** The floor painting's size in pixels: every position below is in these pixels (the Royal Dome, src/ui/domeart.ts). */
+export const FLOOR = { w: DOME_ART.w, h: DOME_ART.h } as const;
 
 /**
  * Each plot on the painting: [x, y, width]. (x, y) is the middle of the building's pad on the deck; width is the
- * picture's width. Grouped by district: Command top left, Central Core top right, Naval bottom right, Resource bottom
- * left, the Magma Core on the round plaza in the middle. Checked by tests/painted-layout.test.ts.
+ * picture's width. They live with the painting they belong to (domeart.ts). Checked by tests/painted-layout.test.ts.
  */
-export const SLOTS: Record<string, [number, number, number]> = {
-  p_magmacore: [600, 560, 330],
-  // Command, Research & Intel
-  p_archive: [205, 395, 165], p_hall: [390, 385, 170], p_beacon: [130, 520, 150], p_subdock: [300, 505, 165], p_temple: [470, 300, 140],
-  // Central Core & Crew
-  p_messhall: [810, 385, 170], p_exchanger: [995, 395, 165], p_quarters: [1070, 520, 150], p_sickbay: [900, 505, 165], p_mirror: [730, 300, 140],
-  // Naval & Military Wing
-  p_spearbay: [800, 690, 160], p_hullbay: [985, 680, 165], p_diverbay: [1110, 780, 140], p_barracks: [860, 840, 190],
-  p_goliathbay: [1050, 900, 165], p_dome: [720, 960, 165], p_bulkhead: [910, 1030, 160],
-  // Resource & Vault Wing
-  o1: [400, 690, 150], o2: [225, 680, 150], o3: [100, 790, 130], p_vault: [330, 820, 160], o4: [170, 900, 150], o5: [480, 880, 150],
-  o6: [300, 965, 150], o7: [130, 1010, 140], o8: [470, 1040, 150], o9: [600, 770, 140], o10: [600, 1110, 140],
-};
+export const SLOTS = DOME_SLOTS;
 
 /** Buildings with a 2.0 painting (all 23, from art packs 01 and 02). One without would keep its older sprite. */
 export const PAINTED: ReadonlySet<BuildingId> = new Set<BuildingId>([
@@ -115,7 +103,7 @@ const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
  * reaches over the right of that front edge; its badge sits at the same depth as the other back-row lock (Tier 3,
  * on the Temple pad) but toward the plaza, inside its own pad.
  */
-const LOCK_PLATE: Record<string, [number, number]> = { p_mirror: [0.33, 0.84] };
+const LOCK_PLATE: Record<string, [number, number]> = {};
 
 /** Markup of one plot: its picture (or empty/locked pad) and its nameplate. `mini` drops the plates (the tier preview). */
 function plotHtml(s: GameState, o: View3DOpts, plotId: string, mini: boolean): { y: number; html: string } | null {
@@ -174,21 +162,16 @@ export function bubblesHtml(o: View3DOpts): string {
 export function paintedSceneHtml(s: GameState, o: View3DOpts, mini = false): string {
   const plots = PLOTS.map((p) => plotHtml(s, o, p.id, mini)).filter((p): p is { y: number; html: string } => !!p).sort((a, b) => a.y - b.y);
   const core = SLOTS.p_magmacore;
-  const floor = sprite('dome/painted/floor.webp');
+  const floor = sprite(DOME_ART.file);
   // the full view gets the 2x painting on sharp screens; the small tier preview never needs it
-  const set = mini ? '' : ` srcset="${floor} 1199w, ${sprite('dome/painted/floor@2x.webp')} 2398w" sizes="1199px"`;
-  // Outside the dome: the painted surroundings, once delivered (SURROUND). Never a stretched, mirrored or blurred copy.
-  const pc = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
-  const around = mini || !SURROUND.margin ? '' : SURROUND.strips.map(([k, x, y, w, h]) =>
-    `<img class="pd-surround" src="${sprite(`dome/painted/surround_${k}.webp`)}" alt="" draggable="false" decoding="async" style="left:${pc(x, FLOOR.w)};top:${pc(y, FLOOR.h)};width:${pc(w, FLOOR.w)};height:${pc(h, FLOOR.h)}">`).join('');
-  // the light rays and the vignette cover the surroundings too, so no line marks where the old painting ends
-  const m = mini ? 0 : SURROUND.margin;
-  const box = (top: number, h: number) => m ? ` style="left:${pc(-m, FLOOR.w)};width:${pc(FLOOR.w + 2 * m, FLOOR.w)};top:${pc(top, FLOOR.h)};height:${pc(h, FLOOR.h)}"` : '';
-  return `${around}<img class="pd-floor" src="${floor}"${set} alt="" draggable="false" decoding="async">
-    <i class="pd-rays" aria-hidden="true"${box(-m, FLOOR.h * 0.34 + m)}></i>
+  const set = mini ? '' : ` srcset="${floor} ${FLOOR.w}w, ${sprite(DOME_ART.file2x)} ${FLOOR.w * 2}w" sizes="${FLOOR.w}px"`;
+  // the energy halo round the Magma Core's platform: breathing light on the platform's ring, under the palace
+  const pf = DOME_ART.platform;
+  const halo = `<i class="pd-halo" aria-hidden="true" style="left:${pct(pf.cx, FLOOR.w)};top:${pct(pf.cy, FLOOR.h)};width:${pct(pf.w * 1.04, FLOOR.w)};height:${pct(pf.w * 1.04 * DOME_ART.slant, FLOOR.h)}"><b></b></i>`;
+  return `<img class="pd-floor" src="${floor}"${set} alt="" draggable="false" decoding="async">
+    <i class="pd-rays" aria-hidden="true"></i>${mini ? '' : halo}
     <i class="pd-core-glow" aria-hidden="true" style="left:${pct(core[0], FLOOR.w)};top:${pct(core[1] - core[2] * 0.42, FLOOR.h)}"></i>
-    ${plots.map((p) => p.html).join('')}
-    <i class="pd-vignette" aria-hidden="true"${m ? box(-m, FLOOR.h + 2 * m).replace('style="', 'style="inset:auto;') : ''}></i>`;
+    ${plots.map((p) => p.html).join('')}`;
 }
 
 /** A still of the dome for the tier preview: the same scene, small and without nameplates. */
@@ -230,9 +213,9 @@ function fxPlots(s: GameState, o: View3DOpts): FxPlot[] {
 
 /** The camera is kept for this visit only (session storage): every time the game is opened, the Dominion starts at
  *  the default view, close in on the Magma Core. */
-const CAM_KEY = 'ad.city.painted2';
+const CAM_KEY = 'ad.city.royal';
 /** Default view: zoom as a multiple of the fitted zoom, centred on the Magma Core. */
-const START = { k: 1.75, cx: 600, cy: 470 };
+const START: { k: number; cx: number; cy: number } = DOME_ART.start;
 /**
  * Walls with a little give, and never an empty edge: the view rests EDGE screen px inside the painting's edges, and a
  * drag can stretch it only into that hidden strip, so the bounce shows the painting's own edge and never the empty
@@ -240,16 +223,12 @@ const START = { k: 1.75, cx: 600, cy: 470 };
  */
 const EDGE = 26, STRETCH_GIVE = 0.5;
 /**
- * The painted surroundings outside the dome (the art team's extension of the floor painting, assets/art/
- * dome_surround_source.png): `margin` painting pixels on every side. They were aligned to floor.webp by matching the two
- * paintings (517 matching points), colour-matched to its edge, and are kept as four strips around it (top, bottom,
- * left, right) so the part hidden under the floor is never loaded. The floor's outer 56 px fade into the strips, which
- * carry the same painting blending into the new art there: no line, no seam. Strips: [side, x, y, w, h] in painting px; the sides run 3 px under the top and bottom strips so no hairline
- * can open between them at any zoom.
+ * Painted surroundings past the artwork's edges, if a painting ever needs them: `margin` painting px a side. The Royal
+ * Dome is painted to every edge, so there are none and the camera stays on the painting.
  */
-const SURROUND = { margin: 258, strips: [['left', -258, 53, 314, 1206], ['right', 1143, 53, 314, 1206], ['top', -258, -258, 1715, 314], ['bottom', -258, 1256, 1715, 314]] as [string, number, number, number, number][] } as const;
-/** With the surroundings in place: how far (screen px) the camera may pan past the painting so the outer buildings can be
- *  brought clear of the button column, the top bar and the quest bar, chat and tab bar. Never past the surroundings. */
+const SURROUND = { margin: 0 } as const;
+/** With surroundings: how far (screen px) the camera may pan past the painting so the outer buildings come clear of the
+ *  button column, the top bar and the bottom bars. Never past the surroundings (with none, never past the painting). */
 const OVERSCROLL = { side: 96, top: 60, bottom: 230 } as const;
 
 class PaintedDominion {

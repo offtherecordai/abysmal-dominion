@@ -1,4 +1,7 @@
-"""The Dome environment's colour grade, and the pieces the game draws (src/ui/painted.ts FLOOR and SURROUND).
+"""RETIRED (Dec 15, 2026): the game now uses the Royal Dome (src/ui/domeart.ts, tools/royal-dome.py), which is shown
+exactly as painted, with no grade. Kept for the record of how the previous dome was made.
+
+The Dome environment's colour grade, and the pieces the game draws (src/ui/painted.ts FLOOR and SURROUND).
 
 Sources (assets/art/):
   dome_floor_original.webp, dome_floor_original@2x.webp   the dome painting as delivered (art pack 02)

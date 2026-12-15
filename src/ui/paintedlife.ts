@@ -1,6 +1,7 @@
 import type { BuildingId } from '../data/buildings';
 import { sprite } from './html';
 import { SeaSwimmers } from './paintedswim';
+import { DECK_EDGE, DOME_ART, LAMP_POSTS } from './domeart';
 import FOOT from './paintedfoot.json';
 import type { GameState } from '../core/state';
 
@@ -11,7 +12,7 @@ import type { GameState } from '../core/state';
  *
  *   public/sprites/dome/painted/life/crew-<role>.webp   9 frames in a row: idle, 4 walking right, 4 walking away (from behind)
  *   public/sprites/dome/painted/life/fish-<kind>.webp   3 swimming frames in a row (all facing right)
- *   public/sprites/dome/painted/glass-mask.webp          where the ocean shows through the glass (fish are clipped to it)
+ *   DOME_ART.glassMask (domeart.ts)                       where the ocean shows through the glass (fish are clipped to it)
  *
  * Everything here is decoration: no element takes a tap, and nothing reads or changes the game. The layers live in the
  * painted view's stage, outside the markup it rebuilds, so walkers keep walking across re-renders. The loop runs only
@@ -90,16 +91,9 @@ const BUF_X = 13, BUF_FRONT = 7, BUF_BACK = 5;
 /** Walkers steer apart inside this distance. */
 const PERSONAL = 20;
 
-/**
- * The paved deck, traced from the floor painting (painting px, clockwise from the back left): inside the planters, the
- * railing and the lamp posts at its rim. Lamp posts that stand on the paving are kept clear separately.
- */
-export const DECK_EDGE: readonly [number, number][] = [
-  [175, 330], [1020, 330], [1080, 380], [1120, 440], [1150, 490], [1155, 590], [1095, 615], [1085, 690], [1135, 705],
-  [1150, 820], [1110, 865], [885, 1055], [770, 1088], [430, 1088], [330, 1055], [90, 865], [55, 825], [55, 705], [110, 690], [105, 615],
-  [48, 590], [48, 490], [80, 440], [115, 380],
-];
-const LAMPS: readonly [number, number][] = [[345, 1003], [880, 1010], [62, 795], [1137, 795], [30, 555], [1172, 555], [93, 345], [1075, 345]];
+/** The paved deck and the lantern posts standing on it (from the painting's description, domeart.ts). */
+export { DECK_EDGE } from './domeart';
+const LAMPS: readonly [number, number][] = LAMP_POSTS;
 function onDeck(x: number, y: number): boolean {
   let inside = false;
   for (let i = 0, j = DECK_EDGE.length - 1; i < DECK_EDGE.length; j = i++) {
@@ -149,8 +143,9 @@ export class DeckGraph {
   readonly nbr: number[][] = [];
   private index = new Map<string, number>();
   constructor(private plots: readonly LifePlot[]) {
-    for (let y = 300; y <= 1080; y += STEP)
-      for (let x = 30; x <= 1170; x += STEP)
+    const d = DOME_ART.deck, y0 = Math.ceil((d.cy - d.ry) / STEP) * STEP, x0 = Math.ceil((d.cx - d.rx) / STEP) * STEP;
+    for (let y = y0; y <= d.cy + d.ry; y += STEP)
+      for (let x = x0; x <= d.cx + d.rx; x += STEP)
         if (walkable(x, y, plots)) { this.index.set(`${x},${y}`, this.pts.length); this.pts.push([x, y]); }
     for (const [x, y] of this.pts) {
       const n: number[] = [];
@@ -279,7 +274,7 @@ export class DomeLife {
   constructor() {
     this.crewLayer = document.createElement('div'); this.crewLayer.className = 'pd-life'; this.crewLayer.setAttribute('aria-hidden', 'true');
     this.seaLayer = document.createElement('div'); this.seaLayer.className = 'pd-sea'; this.seaLayer.setAttribute('aria-hidden', 'true');
-    this.seaLayer.style.setProperty('--mask', `url("${sprite('dome/painted/glass-mask.webp')}")`);
+    this.seaLayer.style.setProperty('--mask', `url("${sprite(DOME_ART.glassMask)}")`);
     document.addEventListener('visibilitychange', () => this.kick());
   }
 
@@ -355,9 +350,9 @@ export class DomeLife {
     s.dir = Math.random() < 0.5 ? 1 : -1;
     // a far fish is smaller and swims higher up the glass
     s.scale = s.kind === 'whale' ? rnd(0.7, 1) : rnd(0.6, 1.1);
-    s.y = s.kind === 'whale' ? rnd(60, 150) : rnd(30, 230 - f.len * 0.2);
+    s.y = DOME_ART.swimShift + (s.kind === 'whale' ? rnd(60, 150) : rnd(30, 230 - f.len * 0.2));
     const off = f.len * s.scale + 20;
-    s.x = first ? rnd(60, 1140) : s.dir > 0 ? -off : 1199 + off;
+    s.x = first ? rnd(60, DOME_ART.w - 60) : s.dir > 0 ? -off : DOME_ART.w + off;
     s.wait = first ? 0 : rnd(2, s.kind === 'whale' ? 40 : 14);
     s.t = Math.random() * 4;
   }
@@ -371,7 +366,7 @@ export class DomeLife {
       const f = FISH[s.kind];
       s.x += s.dir * f.speed * s.scale * dt;
       const off = f.len * s.scale + 30;
-      if (s.x < -off || s.x > 1199 + off) this.spawn(s, false);
+      if (s.x < -off || s.x > DOME_ART.w + off) this.spawn(s, false);
     }
     this.swim?.step(dt);
   }

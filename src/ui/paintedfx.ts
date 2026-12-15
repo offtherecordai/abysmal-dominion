@@ -1,5 +1,6 @@
 import SPOTS from './paintedfx-spots.json';
 import { sprite } from './html';
+import { DOME_ART } from './domeart';
 
 /**
  * Effects over the painted Dominion: the art comes alive without being changed.
@@ -41,14 +42,14 @@ interface Emitter { kind: Kind; x: number; y: number; r: number; ph: number; acc
 interface P { k: 0 | 1 | 2 | 3 | 4 | 5 | 6; x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; seed: number }
 // particle kinds: 0 ember, 1 glint, 2 puff, 3 bubble, 4 snow, 5 mote, 6 tank bubble (inside glowing glass)
 
-const FLOOR = { w: 1199, h: 1312 };
+const FLOOR = { w: DOME_ART.w, h: DOME_ART.h };
 const MAXP = 360;
 const FPS = 24;
 /** Resolution of the effects canvases, as a fraction of the floor painting. */
 const MOVE_RES = 0.6, GLOW_RES = 0.5;
 /** The deck (water light and contact shadows): its canvas's resolution (fraction of the painting; it is all soft
  *  light), redraws a second, the band of the painting it covers, and the deck's ellipse of stone in it (painting px). */
-const CAUS_RES = 0.4, CAUS_FPS = 8, DECK_TOP = 250, DECK_H = 930, STONE = { cy: 690, ry: 410 };
+const STONE = DOME_ART.deck, CAUS_RES = 0.4, CAUS_FPS = 12, DECK_TOP = STONE.cy - STONE.ry - 30, DECK_H = 2 * STONE.ry + 60;
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -169,8 +170,8 @@ export class PaintedFX {
     const w = this.caustic.width, h = this.caustic.height, t = this.t;
     if (!this.cFade) {
       const f = document.createElement('canvas'); f.width = w; f.height = h;
-      const fg = f.getContext('2d')!, k = CAUS_RES, rx = FLOOR.w / 2 * k, ry = STONE.ry * k, cy = (STONE.cy - DECK_TOP) * k;
-      fg.setTransform(1, 0, 0, ry / rx, 0, cy - ry);
+      const fg = f.getContext('2d')!, k = CAUS_RES, rx = STONE.rx * k, ry = STONE.ry * k, cy = (STONE.cy - DECK_TOP) * k, cx = STONE.cx * k;
+      fg.setTransform(1, 0, 0, ry / rx, cx - rx, cy - ry);
       const gr = fg.createRadialGradient(rx, rx, 0, rx, rx, rx);
       gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.62, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       fg.fillStyle = gr; fg.fillRect(0, 0, 2 * rx, 2 * rx);
@@ -180,14 +181,32 @@ export class PaintedFX {
     g.fillStyle = pat;
     const k = CAUS_RES;
     // [tile w, tile h, seconds per tile, direction x, direction y, strength]; foreshortened like the deck
-    const layers: [number, number, number, number, number, number][] = [[280, 172, 41, -1, -1, 0.8], [196, 122, 29, 1, -1, 0.55]];
+    const layers: [number, number, number, number, number, number][] = [[250, 133, 41, -1, -1, 0.55], [176, 93, 29, 1, -1, 0.4]];
     for (const [tw, th, sec, dx, dy, a] of layers) {
       const f = (t / sec) % 1;
       pat.setTransform(new DOMMatrix([tw * k / 512, 0, 0, th * k / 512, dx * f * tw * k, dy * f * th * k]));
       g.globalAlpha = a; g.fillRect(0, 0, w, h);
     }
     g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(this.cFade, 0, 0);
-    g.globalCompositeOperation = 'source-over';
+    // energy travelling along the glowing cyan inlays: a soft bead of light with a fading tail, one after another,
+    // each path at its own pace and with a rest between beads
+    g.globalCompositeOperation = 'lighter';
+    DOME_ART.paths.forEach((path, i) => {
+      const segs = path.slice(1).map((b, j) => { const a = path[j]; return { a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1]) }; });
+      const total = segs.reduce((n, sg) => n + sg.len, 0), speed = 38 + i * 7, cycle = total / speed + 2.6 + i * 0.9;
+      const at = (d: number): [number, number] | null => {
+        if (d < 0 || d > total) return null;
+        for (const sg of segs) { if (d <= sg.len) { const f = d / sg.len; return [sg.a[0] + (sg.b[0] - sg.a[0]) * f, sg.a[1] + (sg.b[1] - sg.a[1]) * f]; } d -= sg.len; }
+        return null;
+      };
+      const head = ((t + i * 1.7) % cycle) * speed;
+      for (let n = 0; n < 7; n++) {
+        const p = at(head - n * 7); if (!p) continue;
+        const fade = 1 - n / 7, size = (26 - n * 2.4) * k;
+        g.globalAlpha = 0.55 * fade; g.drawImage(this.S.cyan, p[0] * k - size / 2, (p[1] - DECK_TOP) * k - size / 2, size, size);
+      }
+    });
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     for (const [x, y, rx, ry] of this.shadows) g.drawImage(this.S.shade, (x - rx) * k, (y - ry - DECK_TOP) * k, 2 * rx * k, 2 * ry * k);
     // cut away where the buildings stand (their outlines, drawn at this canvas's resolution)
     if (this.cut) { g.globalCompositeOperation = 'destination-out'; g.drawImage(this.cut, 0, 0); g.globalCompositeOperation = 'source-over'; }
@@ -210,7 +229,10 @@ export class PaintedFX {
         this.em.push(e);
       }
     }
-    for (const [, x, y, r] of DATA._floor?.e ?? []) this.em.push({ kind: 'lamp', x, y, r, ph: Math.random() * 6.28, acc: 0, steam: false });
+    // the painting's own lights (domeart.ts): its lanterns and the warm studs on the ribs glow and flicker; its cyan
+    // crystal stars catch glints
+    for (const [x, y, r] of [...DOME_ART.lanterns, ...DOME_ART.studs]) this.em.push({ kind: 'lamp', x, y, r, ph: Math.random() * 6.28, acc: 0, steam: false });
+    for (const [x, y, r] of DOME_ART.crystals) this.em.push({ kind: 'light', x, y, r, ph: Math.random() * 6.28, acc: 0, steam: false });
     this.lights = this.em.filter((e) => e.kind === 'light');
     // contact shadows: a soft ellipse under each pad's middle (the Magma Core's plaza a little wider)
     this.shadows = plots.map((p) => { const big = p.key.startsWith('magmacore'); return [p.x, p.y + p.w * 0.012, p.w * (big ? 0.46 : 0.43), p.w * (big ? 0.17 : 0.15)]; });
@@ -296,7 +318,7 @@ export class PaintedFX {
     }
     // bubbles rising from the deck
     if (Math.random() < dt * 2.4) {
-      const x = rnd(120, 1080), y = rnd(330, 1120);
+      const a = rnd(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 0.9, x = STONE.cx + Math.cos(a) * STONE.rx * r, y = STONE.cy + Math.sin(a) * STONE.ry * r;
       this.add({ k: 3, x, y, vx: 0, vy: rnd(-34, -20), age: 0, life: rnd(2.5, 4.5), size: rnd(3, 6.5), seed: Math.random() * 6.28 });
     }
     for (const p of this.ps) {
@@ -387,6 +409,12 @@ export class PaintedFX {
       else if (p.k === 5) stamp(S.cyan, p.x, p.y, p.size * 3, (1 - f) * 0.8);
       else if (p.k === 6) stamp(S.snow, p.x, p.y, p.size * 2.2, Math.sin(f * Math.PI) * 0.9);
       else if (p.k === 4) stamp(S.snow, p.x, p.y, p.size * 2, 0.35 + 0.15 * Math.sin(t + p.seed));
+    }
+    // the lanterns flicker: each its own uneven candle beat, gentle, never off
+    for (const e of this.em) {
+      if (e.kind !== 'lamp') continue;
+      const f = 0.5 + 0.28 * Math.sin(t * 6.1 + e.ph) * Math.sin(t * 2.3 + e.ph * 1.7) + 0.12 * Math.sin(t * 13.7 + e.ph * 3.1);
+      stamp(S.warm, e.x, e.y, e.r * 2.6, 0.22 * f);
     }
     // smoke and bubbles sit in the water rather than glowing
     g.globalCompositeOperation = 'source-over';

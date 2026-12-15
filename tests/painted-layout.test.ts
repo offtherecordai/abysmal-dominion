@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PLOTS } from '../src/data/dome';
 import { FLOOR, PAINTED, SLOTS } from '../src/ui/painted';
 import { BUILDINGS } from '../src/data/buildings';
+import { DOME_ART } from '../src/ui/domeart';
 
 describe('painted Dominion layout', () => {
   it('gives every plot a slot on the floor painting', () => {
@@ -13,8 +14,9 @@ describe('painted Dominion layout', () => {
     for (const [id, [x, y, w]] of Object.entries(SLOTS)) {
       expect(x - w / 2, `${id} left`).toBeGreaterThanOrEqual(0);
       expect(x + w / 2, `${id} right`).toBeLessThanOrEqual(FLOOR.w);
-      expect(y, `${id} below the glass`).toBeGreaterThan(280);
-      expect(y, `${id} above the front wall`).toBeLessThan(1130);
+      // the pad's middle lies on the marble deck (the ellipse inside the rim)
+      const d = DOME_ART.deck;
+      expect(((x - d.cx) / d.rx) ** 2 + ((y - d.cy) / d.ry) ** 2, `${id} on the deck`).toBeLessThan(1);
     }
   });
 

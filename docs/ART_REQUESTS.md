@@ -54,3 +54,19 @@ assets/art/dome_surround_composite.webp and the SLOTS in src/ui/painted.ts).
    arrival it replaces dome_floor_original*.webp and dome_surround_composite.webp, and runs through tools/dome-grade.py.
 2. Magma Core stage 3 split in two on the same canvas: the body without its halo, and the halo alone, so the halo can turn.
 3. Eight single coral and kelp plants on transparent backgrounds, for swaying coral along the rim.
+
+## Royal Dome, 29 pads (requested Dec 15, 2026)
+
+The approved Royal Dome (assets/art/royal_dome_approved.png) is the city now (src/ui/domeart.ts). It has 9 pads and the
+centre platform; the game has 29 plots. Sent to the owner as Art_Request_Royal_Dome_29_Pads.zip:
+
+1. Add 19 smaller empty pads (96 px wide at 1x) to the same picture, exactly where domeart.ts SMALL spots are; nothing
+   else changes. Paint the centre platform empty (the game draws the Magma Core). 2244 x 2804 if possible.
+2. (Still open) 8 single coral and kelp plants on transparent backgrounds, for swaying coral.
+
+On arrival: replace assets/art/royal_dome_approved.png, run tools/royal-dome.py, re-measure any moved lantern or path in
+domeart.ts. The slots stay as they are.
+
+Also needed for the outer buildings: the right-hand button column covers the rightmost pads (the painting ends ~56 px
+past them), so a strip of matching artwork past the left and right edges (about 160 px a side at 1x) would let the
+camera bring them clear.
