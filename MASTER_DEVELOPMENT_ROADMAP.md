@@ -295,6 +295,20 @@ cosmetics** for Crystals: three fleet skins, three wakes, six Home Dome decorati
 mechanism · the **Hadal War** battlefield and markers. Held back: the four alternate hero outfits (the art team
 marked them as not faithful to the heroes). Review notes for the art team: `docs/ART_BATCH_24_REVIEW.md`.
 
+### Session 5 (Dec 14, 2026): Trench Map camera and performance fix
+- **Root cause of the snap-back bug:** the map's tap handler rewrote the map's own action to "select spot X,Y" so the
+  app could open the spot's card, and never gave it back. After a tap on anything else on the map (first seen with the
+  new biome names), every later tap selected that same spot, and the card's "keep the selection clear of the card"
+  glide pulled the camera back there each time. Fix: `handOff()` in `ui/seamap.ts` (one-off, restored after the click),
+  taps on elements with their own action never select the seabed, and a selection made by tapping the map never moves
+  the camera (navigation actions still do). Taps are measured against the camera exactly as drawn (`tapWorld`).
+- **Performance** (measured, headless Chrome, 412×860 at 2×, 4× CPU slowdown): the 18 biome creatures and names are now
+  culled with the other pins (they kept 52 compositor layers animating across the whole world); label decluttering no
+  longer lays out every label on every frame of a pan; pinch reads the map's box once per gesture; the Sonar bar
+  watches the HUD with a ResizeObserver instead of forcing a page layout every 3 s; the floor stretches further
+  mid-pinch before repainting (sharp repaint when the fingers rest); biome floors paint with a cached soft mask
+  (2 fills per field instead of 16).
+
 ## Next session
 Work on `dev/master-directive`; do not deploy until the user says "push it now". Deploy steps, live tests and rollback: **`DEPLOY_CHECKLIST.md`**. Before deploying, the user must
 update the Hetzner server (new RPCs: `ad_help_list`, `ad_help_all`, `ad_rally_list`, `ad_rally_join`,

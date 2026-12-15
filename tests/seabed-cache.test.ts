@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BED_MARGIN, BED_STRETCH, bedFits } from '../src/ui/terrain';
-import { CHUNK, CHUNK_MARGIN, chunkOf, chunksInView } from '../src/ui/seamap';
+import { BED_MARGIN, BED_STRETCH, GESTURE_STRETCH, bedFits } from '../src/ui/terrain';
+import { CHUNK, CHUNK_MARGIN, camTransform, chunkOf, chunksInView, tapWorld } from '../src/ui/seamap';
 
 // The Trench Map's floor is painted once, a margin larger than the view, and slid with the camera.
 describe('Trench Map floor cache', () => {
@@ -20,6 +20,25 @@ describe('Trench Map floor cache', () => {
     const zo = BED_STRETCH[1] + 0.05;
     expect(bedFits(painted, { x: vw / 2 - cx * zo, y: vh / 2 - cy * zo, z: zo }, vw, vh)).toBe(false);
     expect(bedFits(null, { x: 0, y: 0, z }, vw, vh)).toBe(false);
+  });
+  it('mid-pinch it stretches further before repainting, but never past the painted margin', () => {
+    const cx = 1000 + vw / 2, cy = 1000 + vh / 2, zi = 1.8;
+    expect(bedFits(painted, { x: vw / 2 - cx * zi, y: vh / 2 - cy * zi, z: zi }, vw, vh)).toBe(false);
+    expect(bedFits(painted, { x: vw / 2 - cx * zi, y: vh / 2 - cy * zi, z: zi }, vw, vh, GESTURE_STRETCH)).toBe(true);
+    // zoomed out far enough to show past the margin: repainted even mid-pinch
+    const zo = 0.55;
+    expect(bedFits(painted, { x: vw / 2 - cx * zo, y: vh / 2 - cy * zo, z: zo }, vw, vh, GESTURE_STRETCH)).toBe(false);
+  });
+});
+
+describe('Trench Map taps', () => {
+  it('measures a tap against the map as drawn (offset snapped to device pixels)', () => {
+    const cam = { x: -1957.6, y: -3040.1, z: 0.72 }, dpr = 2;
+    // camTransform draws the world at the snapped offset; the tap must use the same one
+    expect(camTransform(cam.x, cam.y, cam.z, dpr)).toBe('translate3d(-1957.5px, -3040px, 0) scale(0.72)');
+    const w = tapWorld({ left: 0, top: 43 }, 150, 301, cam, dpr);
+    expect(w.x).toBeCloseTo((150 + 1957.5) / 0.72, 6);
+    expect(w.y).toBeCloseTo((301 - 43 + 3040) / 0.72, 6);
   });
 });
 

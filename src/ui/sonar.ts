@@ -51,6 +51,10 @@ export class SonarAlertOverlay {
   private hudEl: Element | null = null;
   private hudSize = '';
   private hudAt = 0;
+  /** Set when the HUD or an alert strip changes size (ResizeObserver): only then is the bar's anchor measured again. */
+  private hudDirty = true;
+  private watched: Element[] = [];
+  private ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { this.hudDirty = true; }) : null;
   private barKey = '';
 
   constructor(host: HTMLElement) {
@@ -125,9 +129,16 @@ export class SonarAlertOverlay {
     // browser lay out the whole page (the Trench Map's hundreds of pins included) four times a second.
     const root = document.documentElement;
     const hud = document.querySelector('#app .hud-top'), mk = `${window.innerWidth}x${window.innerHeight}`;
-    if (hud !== this.hudEl || mk !== this.hudSize || wall - this.hudAt > 3000) {
-      this.hudEl = hud; this.hudSize = mk; this.hudAt = wall;
-      const anchors = [...document.querySelectorAll<HTMLElement>('#app .hud-top, #app .alert-bar')].filter((e) => e.offsetParent);
+    // An alert strip coming or going, or either changing size, is caught without measuring: measuring on a timer
+    // forced a layout of the whole page (the Trench Map's hundreds of pins too) every few seconds, mid-drag included.
+    const all = [...document.querySelectorAll<HTMLElement>('#app .hud-top, #app .alert-bar')];
+    if (all.length !== this.watched.length || all.some((e, i) => e !== this.watched[i])) {
+      this.ro?.disconnect(); for (const e of all) this.ro?.observe(e);
+      this.watched = all; this.hudDirty = true;
+    }
+    if (hud !== this.hudEl || mk !== this.hudSize || this.hudDirty || (!this.ro && wall - this.hudAt > 3000)) {
+      this.hudEl = hud; this.hudSize = mk; this.hudAt = wall; this.hudDirty = false;
+      const anchors = all.filter((e) => e.offsetParent);
       const y = anchors.length ? Math.round(Math.max(...anchors.map((e) => e.getBoundingClientRect().bottom))) : 56;
       root.style.setProperty('--sb-top', `${y + 4}px`);
     }

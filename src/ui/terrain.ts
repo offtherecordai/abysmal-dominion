@@ -85,6 +85,14 @@ export const seabedHtml = () => '<canvas class="sea-bg" aria-hidden="true"></can
 export const BED_MARGIN = 0.3;
 /** Mid-zoom, the floor is shown stretched until the zoom has moved this far from the one it was painted at. */
 export const BED_STRETCH: readonly [number, number] = [0.72, 1.4];
+/**
+ * Mid-pinch the floor stretches further before it is painted again (a little soft for a moment, never uncovered: the
+ * view must still lie inside the painted margin). Each repaint is a long frame, and a pinch used to cross the normal
+ * range two or three times; the sharp repaint comes once the fingers rest or lift (BED_SETTLE_MS).
+ */
+export const GESTURE_STRETCH: readonly [number, number] = [0.6, 2.2];
+let gesture = false;
+export function setSeabedGesture(on: boolean) { gesture = on; }
 /** A stretched floor is repainted sharp this long after the zoom stops. */
 const BED_SETTLE_MS = 140;
 /** Canvas pixels per CSS pixel: the light canvas, and the soft pictures composed into it (darkness and haze). */
@@ -202,9 +210,9 @@ let bed: Bed | null = null, bedEl: HTMLCanvasElement | null = null, settle: Retu
 const offCanvas = () => (typeof document === 'undefined' ? null : document.createElement('canvas'));
 const darkCv = offCanvas(), hazeCv = offCanvas();
 /** Where the camera wants the floor canvas: inside its painted margin, and near the zoom it was painted at. */
-export function bedFits(b: Pick<Bed, 'z' | 'wx0' | 'wy0' | 'ww' | 'wh'> | null, cam: { x: number; y: number; z: number }, vw: number, vh: number) {
+export function bedFits(b: Pick<Bed, 'z' | 'wx0' | 'wy0' | 'ww' | 'wh'> | null, cam: { x: number; y: number; z: number }, vw: number, vh: number, stretch: readonly [number, number] = BED_STRETCH) {
   if (!b) return false;
-  const r = cam.z / b.z; if (r < BED_STRETCH[0] || r > BED_STRETCH[1]) return false;
+  const r = cam.z / b.z; if (r < stretch[0] || r > stretch[1]) return false;
   const vx0 = -cam.x / cam.z, vy0 = -cam.y / cam.z;
   return vx0 >= b.wx0 && vy0 >= b.wy0 && vx0 + vw / cam.z <= b.wx0 + b.ww && vy0 + vh / cam.z <= b.wy0 + b.wh;
 }
@@ -217,7 +225,7 @@ export function drawSeabed(vp: HTMLElement, cam: { x: number; y: number; z: numb
   const k = Math.min(RES_CAP, globalThis.devicePixelRatio || 1);
   // A new canvas (the map was built afresh) or a view the painting no longer covers: paint the floor again.
   const pk = vp.querySelector<HTMLCanvasElement>('canvas.sea-pk');
-  if (cv !== bedEl || !bed || bed.vw !== vw || bed.vh !== vh || bed.size !== size || bed.k !== k || !bedFits(bed, cam, vw, vh)) { paintBed(cv, cam, size, vw, vh, k); paintPins(vp); }
+  if (cv !== bedEl || !bed || bed.vw !== vw || bed.vh !== vh || bed.size !== size || bed.k !== k || !bedFits(bed, cam, vw, vh, gesture ? GESTURE_STRETCH : BED_STRETCH)) { paintBed(cv, cam, size, vw, vh, k); paintPins(vp); }
   placeBed(cv, cam);
   if (pk) placeBed(pk, cam);
   clearTimeout(settle);
@@ -433,29 +441,55 @@ function seafloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: num
 
 // ---------------- Biomes (Art Batch 24) ----------------
 /**
- * Each biome field's floor over the ring's own floor: its painted tile, faded out toward an uneven rim (eight nested
- * blobs, each a little fainter, their edges wobbling with the bearing) so no hard circle shows.
+ * Each biome field's floor over the ring's own floor: its painted tile, faded out toward an uneven rim. The fade is a
+ * small alpha mask worked out once per field (its rim wobbling with the bearing); a repaint lays the tile into an
+ * off-screen canvas the size of the field's part of the floor canvas, cuts it with the mask, and draws that once.
+ * (Painting the fade as eight nested clipped bands cost sixteen full pattern fills per field on every repaint.)
  */
+const MASK = 128;
+const fieldMasks = new Map<string, HTMLCanvasElement>();
+let fieldCv: HTMLCanvasElement | null = null;
+/** Opacity in a field's middle, to match its biome (the edge fades to nothing). */
+const fieldCore = (top: number) => 1 - (1 - 0.8 * top) * (1 - 0.055 * top) ** 7;
+function fieldMask(f: BiomeField): HTMLCanvasElement | null {
+  let cv: HTMLCanvasElement | null | undefined = fieldMasks.get(f.id);
+  if (cv) return cv;
+  cv = offCanvas(); const ctx = cv?.getContext('2d'); if (!cv || !ctx) return null;
+  cv.width = cv.height = MASK;
+  const img = ctx.createImageData(MASK, MASK), seed = hash2(f.x * 0.01, f.y * 0.01) * 6.283, ext = 1.12;
+  for (let py = 0; py < MASK; py++) for (let px = 0; px < MASK; px++) {
+    const dx = ((px + 0.5) / MASK * 2 - 1) * ext, dy = ((py + 0.5) / MASK * 2 - 1) * ext, a = Math.atan2(dy, dx);
+    const wob = 1 + 0.07 * Math.sin(a * 3 + seed) + 0.04 * Math.sin(a * 7 + seed * 2.3), d = Math.hypot(dx, dy) / wob;
+    const t = Math.min(1, Math.max(0, (d - 0.62) / 0.38)), k = 1 - t * t * (3 - 2 * t);
+    img.data[(py * MASK + px) * 4 + 3] = Math.round(k * 255);
+  }
+  ctx.putImageData(img, 0, 0);
+  fieldMasks.set(f.id, cv);
+  return cv;
+}
 function biomeFloors(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  const m = ctx.getTransform(), W = ctx.canvas.width, H = ctx.canvas.height;
   for (const f of BIOME_FIELDS) {
     if (f.x + f.r < x0 || f.x - f.r > x1 || f.y + f.r < y0 || f.y - f.r > y1) continue;
-    const im = pic(`biome_${f.biome}`); if (!im) continue;
-    const top = BIOME_BY_ID[f.biome].floor, seed = hash2(f.x * 0.01, f.y * 0.01) * 6.283;
-    const steps = 8;
-    for (let i = 0; i < steps; i++) {
-      const rr = f.r * (0.62 + 0.38 * ((i + 1) / steps));
-      ctx.save(); ctx.beginPath();
-      for (let k = 0; k <= 48; k++) {
-        const a = (k / 48) * Math.PI * 2, wob = 1 + 0.07 * Math.sin(a * 3 + seed) + 0.04 * Math.sin(a * 7 + seed * 2.3);
-        const px = f.x + Math.cos(a) * rr * wob, py = f.y + Math.sin(a) * rr * wob;
-        if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-      }
-      ctx.closePath(); ctx.clip();
-      ctx.globalAlpha = i === 0 ? top * 0.8 : top * 0.055;
-      floorFill(ctx, im, Math.max(x0, f.x - rr * 1.12), Math.max(y0, f.y - rr * 1.12), Math.min(x1, f.x + rr * 1.12), Math.min(y1, f.y + rr * 1.12));
-      ctx.restore();
-    }
-    ctx.globalAlpha = 1;
+    const im = pic(`biome_${f.biome}`), mask = im && fieldMask(f); if (!im || !mask) continue;
+    // The field's square (its rim at most 1.12 r out) in the floor canvas's pixels, cut to the canvas.
+    const e = f.r * 1.12, fx0 = m.a * (f.x - e) + m.e, fy0 = m.d * (f.y - e) + m.f, fs = m.a * 2 * e;
+    const dx0 = Math.max(0, Math.floor(fx0)), dy0 = Math.max(0, Math.floor(fy0));
+    const dx1 = Math.min(W, Math.ceil(fx0 + fs)), dy1 = Math.min(H, Math.ceil(fy0 + fs));
+    if (dx1 <= dx0 || dy1 <= dy0) continue;
+    const cv = fieldCv ?? (fieldCv = offCanvas()), fc = cv?.getContext('2d'); if (!cv || !fc) return;
+    if (cv.width < dx1 - dx0 || cv.height < dy1 - dy0) { cv.width = Math.max(cv.width, dx1 - dx0); cv.height = Math.max(cv.height, dy1 - dy0); }
+    fc.setTransform(1, 0, 0, 1, 0, 0); fc.globalCompositeOperation = 'source-over'; fc.globalAlpha = 1;
+    fc.clearRect(0, 0, dx1 - dx0, dy1 - dy0);
+    fc.setTransform(m.a, 0, 0, m.d, m.e - dx0, m.f - dy0);
+    fc.imageSmoothingEnabled = true; fc.imageSmoothingQuality = 'medium';
+    floorFill(fc, im, Math.max(x0, f.x - e), Math.max(y0, f.y - e), Math.min(x1, f.x + e), Math.min(y1, f.y + e));
+    fc.setTransform(1, 0, 0, 1, 0, 0); fc.globalCompositeOperation = 'destination-in';
+    fc.drawImage(mask, fx0 - dx0, fy0 - dy0, fs, fs);
+    fc.globalCompositeOperation = 'source-over';
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = fieldCore(BIOME_BY_ID[f.biome].floor);
+    ctx.drawImage(cv, 0, 0, dx1 - dx0, dy1 - dy0, dx0, dy0, dx1 - dx0, dy1 - dy0);
+    ctx.restore();
   }
 }
 /** Where the props of each field stand (world units), and which of its three props each is: worked out once. */

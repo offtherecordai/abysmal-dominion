@@ -17,7 +17,7 @@ import { squadCargo } from '../data/troops';
 import { RESOURCES, RESOURCE_IDS } from '../data/resources';
 import { grantText } from './common';
 import type { Grant } from '../monetization/catalog';
-import { setBiomeClear } from './terrain';
+import { setBiomeClear, setSeabedGesture } from './terrain';
 import { composeSeabed, drawSeabed, redrawSeabed, redrawSeabedPins, refreshSeabedMarks, seabedHtml, setCaustics, setSeabedMarks, setSeabedPins, setSeabedStrategic, viewH, viewW, setSeabedDark, setSeabedLabels, setSeabedOverlay } from './terrain';
 import { BIOME_BY_ID, BIOME_FIELDS, pocketBiome } from '../core/biomes';
 import { lookOf } from '../core/fleetlook';
@@ -616,6 +616,9 @@ function indexChunks(vp: HTMLElement) {
   };
   for (const o of objs) file(o.el, o.x, o.y);
   for (const el of vp.querySelectorAll<HTMLElement>('.sea-world > .sea-crew')) file(el, parseFloat(el.style.left), parseFloat(el.style.top));
+  // The biome names, their swimming creatures and the Home Dome decorations: only the ones in view are drawn. (All 18
+  // creatures animating at once, across the whole world, cost every frame a compositor layer each.)
+  for (const el of vp.querySelectorAll<HTMLElement>('.sea-world > .sea-critter, .sea-world > .sea-biome, .sea-world > .sea-deco')) file(el, parseFloat(el.style.left), parseFloat(el.style.top));
 }
 function cullFx(vp: HTMLElement) {
   const v = chunksInView(cam, viewW(vp), viewH(vp)), want = new Set<number>();
@@ -755,9 +758,14 @@ let dcSig = '', dcAt = 0;
 function declutter(vp: HTMLElement, force = false) {
   const els = [...vp.querySelectorAll<HTMLElement>('.sea-obj:not(.culled) .sea-tag, .foe-tag, .ally-tag, .sea-crew:not(.culled) .crew-plate')];
   const moving = els.some((el) => el.classList.contains('foe-tag') || el.classList.contains('ally-tag'));
-  const sig = `${cam.x.toFixed(0)},${cam.y.toFixed(0)},${cam.z.toFixed(3)},${viewW(vp)}x${viewH(vp)},${els.length},${selKey ?? ''},${lastKey}`;
+  // A pan moves every label together, so their overlaps stay as they were: the labels are judged again only when the
+  // view has slid a good way (new labels come into it) or the zoom changed. Mid-gesture, and while hostile subs move,
+  // a pass runs at most every 120 ms: each pass lays out every label, and doing that every frame was the main cost
+  // of dragging the map.
+  const sig = `${Math.round(cam.x / 160)},${Math.round(cam.y / 160)},${cam.z.toFixed(3)},${viewW(vp)}x${viewH(vp)},${els.length},${selKey ?? ''},${lastKey}`;
   const t = performance.now();
   if (!force && !moving && sig === dcSig && t - dcAt < 1000) return;
+  if (!force && (touching > 0 || moving) && t - dcAt < 120) return;
   dcSig = sig; dcAt = t;
   const box = vp.getBoundingClientRect();
   const prio = (el: HTMLElement) => {
@@ -851,6 +859,15 @@ function viewport(): HTMLElement | null { return document.querySelector<HTMLElem
 export function camTransform(x: number, y: number, z: number, dpr = globalThis.devicePixelRatio || 1): string {
   const snap = (v: number) => Math.round(v * dpr) / dpr;
   return `translate3d(${snap(x)}px, ${snap(y)}px, 0) scale(${z})`;
+}
+/**
+ * The world point under a tap, measured against the map exactly as it is drawn: the world layer's offset is snapped to
+ * whole device pixels (camTransform), so the tap is too. Working from the unsnapped camera picked the neighbouring
+ * coordinate for a tap right on the line between two.
+ */
+export function tapWorld(r: { left: number; top: number }, clientX: number, clientY: number, c: { x: number; y: number; z: number } = cam, dpr = globalThis.devicePixelRatio || 1) {
+  const snap = (v: number) => Math.round(v * dpr) / dpr;
+  return { x: (clientX - r.left - snap(c.x)) / c.z, y: (clientY - r.top - snap(c.y)) / c.z };
 }
 /** The camera (for tests). */
 export const camera = cam;
@@ -2181,9 +2198,11 @@ export function mountSeaMap(s: GameState, soft = false) {
   } else applyCam();
   if (pendingFocus) { focus(pendingFocus.x, pendingFocus.y); pendingFocus = null; }
   // A selected target: remember where it is (for the coordinate chip) and, once per selection, glide it clear of
-  // its own card if the card would cover it.
+  // its own card if the card would cover it. Only for a selection the player navigated to (search, a locate button,
+  // a coordinate link): a tap on the map itself never moves the camera.
   const selObj = selKey ? objs.find((o) => o.key === selKey) : null, spot = parseSpot(selKey);
   selPos = selObj ? { x: selObj.x, y: selObj.y } : spot ? fromCoord(spot.X, spot.Y) : null;
+  if (selKey && selKey === tappedSel) liftedFor = selKey;
   if (!selKey) liftedFor = null;
   else if (selPos && liftedFor !== selKey) {
     liftedFor = selKey;
@@ -2227,6 +2246,25 @@ export function closeJump(): boolean {
   return true;
 }
 
+/**
+ * Hand the app's own click handler (it runs after this capture handler, in the same click) a one-off action on an
+ * element of the map. The element gets its own action back as soon as the click has been dispatched. Rewriting the
+ * map's root for good was the cause of a bad bug: once anything other than the seabed had been tapped, the root kept
+ * `seltile` with that first spot, so every later tap selected the same coordinates and the selection glided the
+ * camera back to them.
+ */
+/** The last selection made by tapping the map (so the camera stays where the player left it). */
+let tappedSel: string | null = null;
+function handOff(el: HTMLElement, act: string, v: string) {
+  const a = el.dataset.act, b = el.dataset.v;
+  if (act === 'seltile') tappedSel = v || null;
+  el.dataset.act = act; el.dataset.v = v;
+  setTimeout(() => {
+    if (a == null) delete el.dataset.act; else el.dataset.act = a;
+    if (b == null) delete el.dataset.v; else el.dataset.v = b;
+  }, 0);
+}
+
 export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale: () => number, seaHooks: SeaHooks) {
   getState = state; getScale = timeScale; hooks = seaHooks;
   const ui = (el: HTMLElement) => !!el.closest('.sea-hud, .sub-pop, .rl, .sj-slot, .sh-x');
@@ -2239,8 +2277,10 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
   const vel = { x: 0, y: 0, t: 0 };
   let pinchDirty = false;
   /** Where the two fingers are now: their spread, and their midpoint in view coordinates. */
+  // The map's box, read once when a finger lands: reading it on every move forced a full layout each frame of a pinch.
+  let vpRect: DOMRect | null = null;
   const fingers = (vp: HTMLElement) => {
-    const [a, b] = [...pts.values()], r = vp.getBoundingClientRect();
+    const [a, b] = [...pts.values()], r = vpRect ?? (vpRect = vp.getBoundingClientRect());
     return { d: Math.hypot(a!.x - b!.x, a!.y - b!.y), x: (a!.x + b!.x) / 2 - r.left, y: (a!.y + b!.y) / 2 - r.top };
   };
   /** The second finger has just landed: note the spread, the zoom, and the world point under the midpoint. */
@@ -2281,7 +2321,7 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
     if (pts.size === 0) moved = 0;
     // A tap on a sub opens its card: it never starts a drag or aims the beam.
     if ((e.target as HTMLElement).closest('.sea-sub')) { e.stopPropagation(); return; }
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); touching = pts.size;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); touching = pts.size; vpRect = vp.getBoundingClientRect(); setSeabedGesture(true);
     tween = null; inertia = null; // a touch takes the camera back from any glide
     vel.x = vel.y = 0; vel.t = performance.now(); grab = null;
     if (pts.size === 2) { const v = viewport(); if (v) pinchStart(v); }
@@ -2312,6 +2352,7 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
     const idle = performance.now() - vel.t; // a finger that stopped before lifting does not fling the map
     vel.t = performance.now(); if (had > 1) vel.x = vel.y = 0;
     if (!pts.size) {
+      setSeabedGesture(false);
       viewport()?.classList.remove('dragging');
       flush();
       const speed = Math.hypot(vel.x, vel.y);
@@ -2355,7 +2396,7 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
         jump.open = false; jump.err = ''; jump.note = '';
         locateCoord(X, Y); pingCoord(X, Y);
         const cit = X === GRID / 2 && Y === GRID / 2 ? citadelTile(state()) : undefined;
-        ctrl.dataset.act = 'seltile'; ctrl.dataset.v = cit ? cit.id : `spot:${X},${Y}`;
+        handOff(ctrl, 'seltile', cit ? cit.id : `spot:${X},${Y}`);
         return;
       }
       e.stopPropagation();
@@ -2436,41 +2477,43 @@ export function bindSeaMap(root: HTMLElement, state: () => GameState, timeScale:
     }
     if (!el.closest('.seamap') || ui(el)) return;
     if (moved > 6) { e.stopPropagation(); e.preventDefault(); return; }
+    // Anything on the map with an action of its own (a biome name, a card button) takes the tap as it is: the seabed
+    // under it is not selected as well.
+    const own = el.closest<HTMLElement>('[data-act]');
+    if (own && !own.classList.contains('seamap') && own.dataset.act !== 'seltile') return;
     // World map: tapping a pin glides in to the tactical view on it (and the app opens its action card).
     const ob = el.closest<HTMLElement>('.sea-obj[data-x]');
+    if (ob?.dataset.act === 'seltile') tappedSel = ob.dataset.v || null;
     if (ob && cam.z < STRAT_Z) camTo(Number(ob.dataset.x), Number(ob.dataset.y), TACT_Z, 0.32, 700);
     // Relocation preview: a tap on a dome, monster, node or vent places the footprint on it (it will show red).
-    if (placing && ob && cam.z >= STRAT_Z) { const c = toCoord(Number(ob.dataset.x), Number(ob.dataset.y)); ob.dataset.act = 'seltile'; ob.dataset.v = `spot:${c.X},${c.Y}`; }
+    if (placing && ob && cam.z >= STRAT_Z) { const c = toCoord(Number(ob.dataset.x), Number(ob.dataset.y)); handOff(ob, 'seltile', `spot:${c.X},${c.Y}`); }
     const floor0 = el.closest<HTMLElement>('.seamap');
     // A near miss on a moving hostile sub (within FOE_HIT_PX of its centre) still counts as a tap on it, ahead of the
     // pins and the seabed: no clicking through a sub to the Dead Zone card underneath.
     if (floor0 && !el.closest('[data-act="seltile"]')) {
       const id = foeAt(floor0, e.clientX, e.clientY);
-      if (id) { floor0.dataset.act = 'foefleet'; floor0.dataset.v = id; return; }
-      if (floor0.dataset.act === 'foefleet') { floor0.dataset.act = 'seafloor'; floor0.dataset.v = ''; }
+      if (id) { handOff(floor0, 'foefleet', id); return; }
     }
     const floor = el.closest<HTMLElement>('[data-act="seafloor"]');
     // A Strata Pocket (drawn on the pocket canvas, under the pins): a tap on one picks it, as a tap on a pin does.
     if (floor && !ob && !el.closest('[data-act="seltile"]')) {
-      const r = floor.getBoundingClientRect(), pk = pocketAt((e.clientX - r.left - cam.x) / cam.z, (e.clientY - r.top - cam.y) / cam.z);
+      const r = floor.getBoundingClientRect(), at = tapWorld(r, e.clientX, e.clientY), pk = pocketAt(at.x, at.y);
       if (pk) {
         if (cam.z < STRAT_Z) camTo(pk.x, pk.y, TACT_Z, 0.32, 700);
         const c = toCoord(pk.x, pk.y);
-        floor.dataset.act = 'seltile'; floor.dataset.v = placing ? `spot:${c.X},${c.Y}` : pk.key;
+        handOff(floor, 'seltile', placing ? `spot:${c.X},${c.Y}` : pk.key);
         return;
       }
     }
     if (floor && !el.closest('[data-act="seltile"]')) {
-      const r = floor.getBoundingClientRect();
-      const wx = (e.clientX - r.left - cam.x) / cam.z, wy = (e.clientY - r.top - cam.y) / cam.z;
+      const r = floor.getBoundingClientRect(), at = tapWorld(r, e.clientX, e.clientY), wx = at.x, wy = at.y;
       if (jump.open) { jump.open = false; const vp = viewport(); if (vp) syncJump(vp); }
       if (cam.z < STRAT_Z) { e.stopPropagation(); return; }
       // Hand the app's click handler a selection: a tap beside an open target card closes it; otherwise the tap
       // picks that spot of seabed (its coordinates, ring, and a dome teleport).
       const c = toCoord(wx, wy), size = Number(floor.querySelector<HTMLElement>('.sea-world')?.dataset.size ?? 0);
-      floor.dataset.act = 'seltile';
       const edge = (n: number) => Math.max(0, Math.min(GRID - 1, n));
-      floor.dataset.v = placing ? `spot:${edge(c.X)},${edge(c.Y)}` : (selKey && !parseSpot(selKey)) || wx < 0 || wy < 0 || wx > size || wy > size ? '' : `spot:${c.X},${c.Y}`;
+      handOff(floor, 'seltile', placing ? `spot:${edge(c.X)},${edge(c.Y)}` : (selKey && !parseSpot(selKey)) || wx < 0 || wy < 0 || wx > size || wy > size ? '' : `spot:${c.X},${c.Y}`);
     }
   }, true);
 
