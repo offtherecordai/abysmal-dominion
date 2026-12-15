@@ -188,7 +188,7 @@ export class PaintedFX {
       g.globalAlpha = a; g.fillRect(0, 0, w, h);
     }
     g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(this.cFade, 0, 0);
-    // energy travelling along the glowing cyan inlays: a soft bead of light with a fading tail, one after another,
+    // energy travelling along the floor's inlay lines: a soft bead of light with a fading tail, one after another,
     // each path at its own pace and with a rest between beads
     g.globalCompositeOperation = 'lighter';
     DOME_ART.paths.forEach((path, i) => {
@@ -203,7 +203,7 @@ export class PaintedFX {
       for (let n = 0; n < 7; n++) {
         const p = at(head - n * 7); if (!p) continue;
         const fade = 1 - n / 7, size = (26 - n * 2.4) * k;
-        g.globalAlpha = 0.55 * fade; g.drawImage(this.S.cyan, p[0] * k - size / 2, (p[1] - DECK_TOP) * k - size / 2, size, size);
+        g.globalAlpha = 0.55 * fade; g.drawImage(DOME_ART.pathGlow === 'warm' ? this.S.warm : this.S.cyan, p[0] * k - size / 2, (p[1] - DECK_TOP) * k - size / 2, size, size);
       }
     });
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';

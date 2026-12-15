@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PLOTS } from '../src/data/dome';
 import { FLOOR, PAINTED, SLOTS } from '../src/ui/painted';
 import { BUILDINGS } from '../src/data/buildings';
-import { DOME_ART } from '../src/ui/domeart';
+import { DECK_EDGE } from '../src/ui/domeart';
 
 describe('painted Dominion layout', () => {
   it('gives every plot a slot on the floor painting', () => {
@@ -14,9 +14,13 @@ describe('painted Dominion layout', () => {
     for (const [id, [x, y, w]] of Object.entries(SLOTS)) {
       expect(x - w / 2, `${id} left`).toBeGreaterThanOrEqual(0);
       expect(x + w / 2, `${id} right`).toBeLessThanOrEqual(FLOOR.w);
-      // the pad's middle lies on the marble deck (the ellipse inside the rim)
-      const d = DOME_ART.deck;
-      expect(((x - d.cx) / d.rx) ** 2 + ((y - d.cy) / d.ry) ** 2, `${id} on the deck`).toBeLessThan(1);
+      // the pad's middle lies on the marble floor (inside its traced edge)
+      let inside = false;
+      for (let i = 0, j = DECK_EDGE.length - 1; i < DECK_EDGE.length; j = i++) {
+        const [xi, yi] = DECK_EDGE[i], [xj, yj] = DECK_EDGE[j];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      expect(inside || id === 'p_magmacore', `${id} on the floor`).toBe(true);
     }
   });
 

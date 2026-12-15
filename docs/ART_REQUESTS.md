@@ -74,3 +74,7 @@ camera bring them clear.
 Superseded Dec 15, 2026 by Art_Request_Royal_Dome_All.zip, sent to the owner: job 1 (19 pads, empty platform), job 2 (widen
 both sides by 160 px at 1x; on arrival, a SURROUND-style margin in painted.ts or a wider DOME_ART with every x moved
 right by 160), job 3 (8 coral plants), job 4 optional (stage 3 halo as its own piece).
+
+Dec 15, 2026: job 1 delivered as a new 29-pad Royal Dome painting with an empty raised platform (now
+assets/art/royal_dome_approved.png; the 9-pad concept is kept as royal_dome_concept_9_pads.png). In the game. Still
+open: job 2 (widen both sides: the outer pads end ~15 px from the painting's edges), job 3 (coral), job 4 (halo).

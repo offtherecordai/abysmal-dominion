@@ -143,9 +143,10 @@ export class DeckGraph {
   readonly nbr: number[][] = [];
   private index = new Map<string, number>();
   constructor(private plots: readonly LifePlot[]) {
-    const d = DOME_ART.deck, y0 = Math.ceil((d.cy - d.ry) / STEP) * STEP, x0 = Math.ceil((d.cx - d.rx) / STEP) * STEP;
-    for (let y = y0; y <= d.cy + d.ry; y += STEP)
-      for (let x = x0; x <= d.cx + d.rx; x += STEP)
+    const xs = DECK_EDGE.map((p) => p[0]), ys = DECK_EDGE.map((p) => p[1]);
+    const x0 = Math.ceil(Math.min(...xs) / STEP) * STEP, y0 = Math.ceil(Math.min(...ys) / STEP) * STEP, x1 = Math.max(...xs), y1 = Math.max(...ys);
+    for (let y = y0; y <= y1; y += STEP)
+      for (let x = x0; x <= x1; x += STEP)
         if (walkable(x, y, plots)) { this.index.set(`${x},${y}`, this.pts.length); this.pts.push([x, y]); }
     for (const [x, y] of this.pts) {
       const n: number[] = [];

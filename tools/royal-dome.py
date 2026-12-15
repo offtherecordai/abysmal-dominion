@@ -1,12 +1,13 @@
-"""The Royal Dome's pictures for the game, from the approved artwork (assets/art/royal_dome_approved.png, 1122 x 1402).
+"""The Royal Dome's pictures for the game, from the approved artwork (assets/art/royal_dome_approved.png, 1122 x 1402, the art
+team's 29-pad Royal Dome).
 
 Writes public/sprites/dome/royal/:
   floor.webp        the artwork itself, near-lossless
   floor@2x.webp     the artwork at twice the size for sharp phone screens: resampled (Lanczos) with a light unsharp
                     mask, nothing redrawn. A painting delivered at 2244 x 2804 replaces this with the real thing.
   glass-mask.webp   where the ocean shows through the glass, so fish swim behind the glass and never over the ribs,
-                    the rim or the deck: the area above the railing, keeping the saturated water and leaving out the
-                    ribs, studs and ornaments (less saturated) and anything not in that area
+                    the rim or the deck: the area above the back wall, keeping the saturated water and leaving out
+                    the pillars, ribs, banners and ornaments, and anything not in that area
 
 Positions in the painting are in src/ui/domeart.ts. Run: python3 tools/royal-dome.py
 """
@@ -18,8 +19,10 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'assets/art/royal_dome_approved.png')
 OUT = os.path.join(ROOT, 'public/sprites/dome/royal')
-# the top of the railing round the deck: everything above it is glass, ribs and ocean
-RAIL = [(0, 0), (1122, 0), (1122, 505), (1062, 462), (960, 422), (830, 388), (560, 378), (300, 388), (160, 422), (60, 462), (0, 505)]
+# the top of the back wall and the platform's back railing: everything above it is glass, pillars and ocean
+RAIL = [(0, 0), (1122, 0), (1122, 330), (1000, 345), (840, 335), (560, 335), (290, 335), (120, 345), (0, 330)]
+# the hanging banners between the pillars and the glowing tanks in the outer pillars (as saturated as the water): never water
+BANNERS = [(172, 205, 218, 350), (904, 205, 952, 350), (0, 240, 80, 400), (1042, 240, 1122, 400)]
 
 
 def main():
@@ -32,10 +35,14 @@ def main():
     big = cv2.addWeighted(big, 1.35, soft, -0.35, 0)
     cv2.imwrite(os.path.join(OUT, 'floor@2x.webp'), big, [cv2.IMWRITE_WEBP_QUALITY, 90])
     # the glass
-    S = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)[..., 1].astype(int)
+    hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
+    Hh, S = hsv[..., 0].astype(int), hsv[..., 1].astype(int)
     reg = np.zeros((h, w), np.uint8)
     cv2.fillPoly(reg, [np.array(RAIL, np.int32)], 1)
-    m = ((S > 205) & (reg > 0)).astype(np.uint8)
+    for x0, y0, x1, y1 in BANNERS:
+        reg[y0:y1, x0:x1] = 0
+    # water is saturated blue-cyan (the pale light rays included); the gold and the steel of the frame are not
+    m = ((S > 130) & (Hh >= 78) & (Hh <= 135) & (reg > 0)).astype(np.uint8)
     # fill the small holes the painted fish and specks leave; the ribs are long and stay out
     holes = (1 - m).astype(np.uint8)
     holes[reg == 0] = 0
