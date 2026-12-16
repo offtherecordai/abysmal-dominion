@@ -85,10 +85,13 @@ export function door(p: NavPlot): { at: [number, number]; from: [number, number]
   return { at, from: [[p.x - 12, at[1] + BUF_FRONT + 9], [p.x + 12, at[1] + BUF_FRONT + 9]] };
 }
 
-/** Where to stand to look a building over: in front of its base, off to one side of the entrance. */
+/**
+ * Where to stand to look a building over or work on it: in front of its base, out toward the corners (the middle of
+ * the front is the entrance, with the building's nameplate hanging over it, which would hide anyone standing there).
+ */
 export function inspectSpots(p: NavPlot): [number, number][] {
   const out: [number, number][] = [];
-  for (const f of [-0.32, -0.18, 0.18, 0.32]) {
+  for (const f of [-0.4, -0.32, 0.32, 0.4]) {
     const x = p.x + f * p.w, d = baseDepth(p, x - BUF_X, x + BUF_X);
     out.push([x, p.y + d + BUF_FRONT + 6]);
   }

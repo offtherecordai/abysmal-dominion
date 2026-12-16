@@ -11,7 +11,7 @@ import type { GameState } from '../core/state';
  * with src/ui/crewnav.ts), and sea life swimming past behind the dome glass. The sharks, the whale and the manta bend
  * and flap as they swim (see paintedswim.ts); the smaller fish and the jellies play their atlas frames.
  *
- *   src/ui/crewfiles.json -> crew-<role>.<hash>.webp      9 frames (tools/crew-sheets.py)
+ *   src/ui/crewfiles.json -> crew-<role>.<hash>.webp      walk, stand and work, 8 directions (tools/resident-sheets.py)
  *   public/sprites/dome/painted/life/fish-<kind>.webp     3 swimming frames in a row (all facing right)
  *   DOME_ART.glassMask (domeart.ts)                       where the ocean shows through the glass (fish are clipped to it)
  *

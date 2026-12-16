@@ -5555,7 +5555,7 @@ html, body { background: var(--navy-0); }
 .pd-scene, .pd-life { position: absolute; inset: 0; pointer-events: none; }
 /* A resident is drawn standing on its feet, as painted (residents.ts): only moved, and mirrored for walking left,
    never bounced, leaned or squashed. Its contact shadow is its own small element on the floor under the feet. */
-.pd-crew { position: absolute; left: 0; top: 0; display: block; pointer-events: none; background-repeat: no-repeat; background-size: 900% 100%; will-change: transform;
+.pd-crew { position: absolute; left: 0; top: 0; display: block; pointer-events: none; background-repeat: no-repeat; background-size: 800% 900%; will-change: transform;
   transform-origin: 50% 100%; }
 .pd-crew-sh { position: absolute; left: 0; top: 0; width: 14px; height: 4px; border-radius: 50%; pointer-events: none; will-change: transform;
   background: radial-gradient(closest-side, #000a, #0004 60%, #0000); }
@@ -6585,7 +6585,7 @@ img.ru-gi.ok { filter: brightness(1.15) drop-shadow(0 0 6px #fbbf24); }
 .cw-top small { display: block; font-size: 8px; letter-spacing: .1em; color: #7fb6d9; } .cw-top b { font: 900 16px var(--font-display, system-ui); } .cw-top b.bad { color: #fca5a5; } .cw-top b.good { color: #6ee7b7; }
 .cw-top em { display: block; font-style: normal; font-size: 9px; color: #7fb6d9; }
 .cw-morale { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; } .cw-morale span { padding: 2px 7px; border-radius: 999px; font-size: 10px; background: #0b2238; } .cw-morale .up { color: #6ee7b7; } .cw-morale .down { color: #fca5a5; }
-.cw-face { display: inline-block; width: 30px; height: 40px; flex: none; background-size: 900% 100%; background-position: 0 0; background-repeat: no-repeat; vertical-align: middle; }
+.cw-face { display: inline-block; width: 30px; height: 40px; flex: none; background-size: 800% 900%; background-position: 0 0; background-repeat: no-repeat; vertical-align: middle; }
 .cw-roles { display: flex; flex-direction: column; gap: 6px; }
 .cw-role { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border-radius: 12px; border: 1px solid #1f4d74; background: #051a2ecc; }
 .cw-role small { display: block; font-size: 11px; color: #a7d3ef; }

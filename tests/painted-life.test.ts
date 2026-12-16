@@ -4,7 +4,7 @@ import { BUILDINGS, type BuildingId } from '../src/data/buildings';
 import { SLOTS, STAGE_ART, paintedStage, stageOf, buildingPicture } from '../src/ui/painted';
 import { ROLE_OF, type LifePlot } from '../src/ui/paintedlife';
 import { NavGrid, door, ground, inspectSpots, onBase, walkable } from '../src/ui/crewnav';
-import { CYCLE, WALK, advance, facing, pose } from '../src/ui/residents';
+import { CYCLE, E, IDLE_FRAME, N, NE, NW, S, SE, SW, W, WALK, WORK_FRAME, advance, facing, octOf, pose, toward } from '../src/ui/residents';
 import { DECK_EDGE } from '../src/ui/domeart';
 import CREW_FILES from '../src/ui/crewfiles.json';
 import FOOT from '../src/ui/paintedfoot.json';
@@ -102,7 +102,13 @@ describe('the residents find their way', () => {
       const d = door(p);
       expect(d.at[1], p.id).toBeGreaterThan(p.y);
       expect(Math.abs(d.at[0] - p.x)).toBeLessThan(1);
-      for (const [, y] of [...d.from, ...inspectSpots(p)]) expect(y, p.id).toBeGreaterThan(d.at[1] - 2);
+      for (const [, y] of d.from) expect(y, p.id).toBeGreaterThan(d.at[1] - 2);
+      // the places to stand: just in front of the base, out toward its corners (clear of the nameplate in the middle)
+      for (const [x, y] of inspectSpots(p)) {
+        expect(onBase(x, y, p), p.id).toBe(false);
+        expect(onBase(x, y - 14, p), p.id).toBe(true);
+        expect(Math.abs(x - p.x), p.id).toBeGreaterThan(0.25 * p.w);
+      }
     }
   });
 
@@ -129,27 +135,43 @@ describe('the residents find their way', () => {
 
 describe('the residents walk naturally', () => {
   it('moves the legs by the floor covered, at a natural pace: no legs pedalling on the spot, no skating', () => {
-    expect(advance(0, CYCLE / 4)).toBeCloseTo(0.25, 6);
+    expect(advance(0, CYCLE / 8)).toBeCloseTo(0.125, 6);
     expect(advance(0.3, 0)).toBe(0.3);
     // an easy walk: about one stride (two steps) a second
     expect(WALK / CYCLE).toBeGreaterThan(0.8); expect(WALK / CYCLE).toBeLessThan(1.4);
+    // one frame for each eighth of the stride
+    const cols = new Set<number>();
+    for (let ph = 0; ph < 1; ph += 1 / 8) cols.add(pose({ act: 'walk', phase: ph + 0.01, clock: 0, oct: S }).col);
+    expect(cols.size).toBe(8);
   });
-  it('shows the back walking away, the front three-quarter otherwise, mirrored for the left, standing as painted', () => {
-    expect(pose({ walking: false, phase: 0.6, away: false, left: false })).toEqual({ frame: 0, mirror: false });
-    expect(pose({ walking: false, phase: 0.6, away: true, left: true })).toEqual({ frame: 5, mirror: true });
-    for (let ph = 0; ph < 1; ph += 0.125) {
-      expect([1, 2, 3, 4]).toContain(pose({ walking: true, phase: ph, away: false, left: false }).frame);
-      expect([6, 7, 8]).toContain(pose({ walking: true, phase: ph, away: true, left: true }).frame);
-    }
+  it('shows eight directions: five painted, the three to the left mirrored', () => {
+    const row = (oct: number) => pose({ act: 'walk', phase: 0, clock: 0, oct });
+    expect([S, SE, E, NE, N].map((o) => row(o).row)).toEqual([0, 1, 2, 3, 4]);
+    expect([S, SE, E, NE, N].every((o) => !row(o).mirror)).toBe(true);
+    for (const [l, r] of [[SW, SE], [W, E], [NW, NE]]) { expect(row(l).row).toBe(row(r).row); expect(row(l).mirror).toBe(true); }
+  });
+  it('breathes standing (its own direction) and works facing a building', () => {
+    const st = (oct: number, clock: number) => pose({ act: 'idle', phase: 0.5, clock, oct });
+    expect(st(S, 0)).toEqual({ col: 0, row: 5, mirror: false });
+    expect(st(SE, 0)).toEqual({ col: 4, row: 5, mirror: false });
+    expect(st(N, 0)).toEqual({ col: 0, row: 7, mirror: false });
+    expect(st(NW, 0)).toEqual({ col: 4, row: 6, mirror: true });
+    expect(new Set([0, 1, 2, 3].map((k) => st(S, k * IDLE_FRAME + 0.01).col)).size).toBe(4);
+    expect(pose({ act: 'work', phase: 0, clock: 3 * WORK_FRAME + 0.01, oct: NE })).toEqual({ col: 3, row: 8, mirror: false });
+    expect(pose({ act: 'work', phase: 0, clock: 0, oct: NW }).mirror).toBe(true);
   });
   it('turns to face the way it goes, without flickering on a boundary', () => {
-    const up = facing(-Math.PI / 2, { away: false, left: false }), down = facing(Math.PI / 2, { away: true, left: false });
-    expect(up.away).toBe(true); expect(down.away).toBe(false);
-    expect(facing(Math.PI, { away: false, left: false }).left).toBe(true);
-    expect(facing(0, { away: false, left: true }).left).toBe(false);
-    // just either side of straight down: keeps the facing it had
-    expect(facing(Math.PI / 2 + 0.05, { away: false, left: false }).left).toBe(false);
-    expect(facing(Math.PI / 2 - 0.05, { away: false, left: true }).left).toBe(true);
+    expect(facing(-Math.PI / 2, S)).toBe(N);
+    expect(facing(Math.PI / 2, N)).toBe(S);
+    expect(facing(Math.PI, E)).toBe(W);
+    expect(facing(Math.PI / 4, E)).toBe(SE);
+    // just past the line between S and SE: keeps the one it had, either way
+    const mid = (3 * Math.PI) / 8;
+    expect(facing(mid + 0.05, SE)).toBe(SE);
+    expect(facing(mid - 0.05, S)).toBe(S);
+    expect(octOf(-0.1)).toBe(E); expect(octOf(Math.PI - 0.1)).toBe(W);
+    // up the screen on the slanted floor (half as steep): a path straight up-and-right is NE
+    expect(toward(0, 0, 10, -5)).toBe(NE);
   });
   it('has a cleaned sheet for every role, named after its contents', async () => {
     const { existsSync } = await import('node:fs');

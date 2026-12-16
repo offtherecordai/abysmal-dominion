@@ -472,3 +472,5 @@ export function focusPainted(plotId: string, smooth: boolean, cover = 0) { inst?
 export const paintedDragged = () => !!inst?.dragged;
 /** For capture tooling (trailers, QA): move the painted camera. */
 export const paintedLook = (cx: number, cy: number, k: number) => inst?.look(cx, cy, k);
+// the close-up demonstration films (?film) steer the camera to follow a resident
+if (typeof location !== 'undefined' && /[?&]film\b/.test(location.search)) (window as unknown as { __look?: typeof paintedLook }).__look = paintedLook;
