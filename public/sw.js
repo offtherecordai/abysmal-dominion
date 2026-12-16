@@ -1,5 +1,6 @@
 // Offline shell: network-first for navigations, cache-first for hashed assets and sprites.
-const CACHE = 'abysmal-dominion-v25';
+// Bumped whenever a picture changes but keeps its name: the new worker drops every picture the old one stored.
+const CACHE = 'abysmal-dominion-v26';
 // Install: store the page and the script and style files it names, so the very next launch works offline.
 const shell = async () => {
   const c = await caches.open(CACHE);

@@ -11,6 +11,9 @@ Writes public/sprites/dome/royal/:
 
 Positions in the painting are in src/ui/domeart.ts. Run: python3 tools/royal-dome.py
 """
+import hashlib
+import glob
+import json
 import os
 
 import cv2
@@ -32,6 +35,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     im = cv2.imread(SRC, cv2.IMREAD_COLOR)
     h, w = im.shape[:2]
+    for f in glob.glob(os.path.join(OUT, '*.webp')):
+        os.remove(f)
     cv2.imwrite(os.path.join(OUT, 'floor.webp'), im, [cv2.IMWRITE_WEBP_QUALITY, 96])
     big = cv2.resize(im, (w * 2, h * 2), interpolation=cv2.INTER_LANCZOS4)
     soft = cv2.GaussianBlur(big, (0, 0), 1.3)
@@ -54,6 +59,17 @@ def main():
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     a = (cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.9) * 255).astype(np.uint8)
     cv2.imwrite(os.path.join(OUT, 'glass-mask.webp'), np.dstack([np.full_like(a, 255)] * 3 + [a]), [cv2.IMWRITE_WEBP_QUALITY, 101])
+
+    # Every picture is named after its contents (floor.<hash>.webp): phones keep pictures they have seen (the
+    # service worker stores them for offline play), so a changed picture must get a new name to be fetched again.
+    names = {}
+    for key in ('floor', 'floor@2x', 'glass-mask'):
+        path = os.path.join(OUT, f'{key}.webp')
+        h = hashlib.sha256(open(path, 'rb').read()).hexdigest()[:10]
+        os.rename(path, os.path.join(OUT, f'{key}.{h}.webp'))
+        names[key] = f'dome/royal/{key}.{h}.webp'
+    with open(os.path.join(ROOT, 'src/ui/domeart-files.json'), 'w') as f:
+        json.dump(names, f, indent=1)
 
 
 if __name__ == '__main__':

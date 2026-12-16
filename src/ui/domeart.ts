@@ -1,3 +1,5 @@
+import DOME_FILES from './domeart-files.json';
+
 /**
  * The Royal Dome: the painting the Dominion is drawn on, and everything the game needs to know about it, in one place.
  * Every number is in the painting's own pixels (1199 x 1312), measured from the approved artwork
@@ -9,12 +11,15 @@
  * The Magma Core stands on the centre platform and the game's other 28 buildings on the 28 pads: one each.
  */
 
+/** The game's copies of the painting, named after their contents by tools/royal-dome.py (so phones fetch a changed one). */
+const FILES = DOME_FILES as Record<'floor' | 'floor@2x' | 'glass-mask', string>;
+
 export const DOME_ART = {
   /** the painting, and a copy at twice the size for sharp screens (resampled, not redrawn) */
-  file: 'dome/royal/floor.webp',
-  file2x: 'dome/royal/floor@2x.webp',
+  file: FILES.floor,
+  file2x: FILES['floor@2x'],
   /** where the ocean shows through the glass (the frame, pillars and crystal posts left out): fish swim only there */
-  glassMask: 'dome/royal/glass-mask.webp',
+  glassMask: FILES['glass-mask'],
   w: 1199,
   h: 1312,
   /** how flat the floor is seen: a pad's depth on screen over its width */
