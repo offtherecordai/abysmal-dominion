@@ -7025,3 +7025,14 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
   animation: pdHalo 6.4s ease-in-out infinite; will-change: transform, opacity; }
 @keyframes pdHalo { 0%, 100% { opacity: .35; transform: scale(.985); } 50% { opacity: .9; transform: scale(1.02); } }
 @media (prefers-reduced-motion: reduce) { .pd-halo b { animation: none; opacity: .6; } }
+
+/* ---- The Magma Core's golden energy halo (palacefx.ts): a thin ring of light round the crystal, tilted like the
+   floor, with two brighter arcs that travel round it as it turns. Transforms only. ---- */
+.px-halo { aspect-ratio: 1; transform: translate(-50%, -50%) scaleY(.34); }
+.px-halo > b { inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, #ffd56a22 0deg, #fff0b8e6 28deg, #ffd56a55 70deg, #ffd56a22 150deg, #ffe9a0cc 205deg, #ffd56a44 250deg, #ffd56a22 360deg);
+  -webkit-mask-image: radial-gradient(closest-side, #0000 86%, #000 89%, #000 95%, #0000 98%); mask-image: radial-gradient(closest-side, #0000 86%, #000 89%, #000 95%, #0000 98%);
+  filter: drop-shadow(0 0 3px #ffcf5a); animation: pxHalo 17s linear infinite; will-change: transform; }
+@keyframes pxHalo { to { transform: rotate(360deg); } }
+.pd-art.blueprint.pd-palace .px-halo { display: none; }
+@media (prefers-reduced-motion: reduce) { .px-halo > b { animation: none; } }

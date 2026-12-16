@@ -13,7 +13,8 @@ import FX from './palacefx.json';
  *   flow     energy rising up through the crystal (4.6 s)
  *   facets   two slow pools of light wander across the facets, so each facet catches the light in turn (11 s / 13 s)
  *   shimmer  a bright diagonal shimmer crosses the crystal, then rests (8.3 s)
- *   halo     at stage 3, a gleam travels round the golden halo, so it reads as slowly turning (12 s)
+ *   halo     a thin golden ring of energy, tilted like the floor, turns slowly round the crystal (17 s); at stage 3,
+ *            which has its halo painted on, a gleam travels round that instead (12 s)
  *
  * The timings share no common beat, so nothing pulses in lockstep. The light it throws on the plaza is .pd-core-glow;
  * the motes drifting up from it are drawn by paintedfx.ts. All of it is CSS: transforms and opacity only, run by the
@@ -42,6 +43,8 @@ export function palaceArt(stage: 1 | 2 | 3, url: string, cls: string, style: str
   const ring = d.ring && d.ringCentre
     ? `<i class="px-ring" style="${at(d.ring)};${mask(`${key}-ring`)}"><b style="left:${pc((d.ringCentre[0] - d.ring[0]) / d.ring[2])};top:${pc((d.ringCentre[1] - d.ring[1]) / d.ring[3])}"></b></i>`
     : '';
-  return `<span class="pd-art pd-palace${cls}" style="${style}"><i class="px-aura" style="${aura}"></i><img src="${url}" alt="" draggable="false" decoding="async">`
+  // a golden energy halo slowly turning round the crystal (stage 3 has its own painted halo, which the gleam turns)
+  const halo = d.ring ? '' : `<i class="px-halo" style="left:${pc(x + w / 2)};top:${pc(y + h * 0.42)};width:${pc(w * 1.55)}"><b></b></i>`;
+  return `<span class="pd-art pd-palace${cls}" style="${style}"><i class="px-aura" style="${aura}"></i><img src="${url}" alt="" draggable="false" decoding="async">${halo}`
     + `<i class="px-crys" style="${at(d.crystal)};${mask(`${key}-crystal`)}"><b class="px-glow"></b><b class="px-flow"></b><b class="px-fac"></b><b class="px-shim"></b></i>${ring}</span>`;
 }

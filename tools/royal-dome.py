@@ -1,5 +1,5 @@
 """The Royal Dome's pictures for the game, from the approved artwork (assets/art/royal_dome_approved.png, 1199 x 1312, the art
-team's Royal Dome with 28 pads round a round centre platform).
+team's revised Royal Dome: 28 pads round a round centre platform, solid foundation).
 
 Writes public/sprites/dome/royal/:
   floor.webp        the artwork itself, near-lossless
@@ -17,14 +17,15 @@ import cv2
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, 'assets/art/royal_dome_approved.png')
+# the approved artwork with its painted fish taken out (tools/royal-dome-nofish.py): the game's own fish swim there
+SRC = os.path.join(ROOT, 'assets/art/royal_dome_nofish.png')
 OUT = os.path.join(ROOT, 'public/sprites/dome/royal')
 # the top of the railing round the floor (an ellipse; at the sides the glass comes down to its middle height):
 # everything above it is glass, frame and ocean
-CX, CY, RX, RY = 600, 653, 575, 338
+CX, CY, RX, RY = 600, 655, 580, 330
 RAIL = [(0, 0), (1199, 0)] + [(int(x), int(CY - RY * np.sqrt(max(0.0, 1 - ((x - CX) / RX) ** 2)) - 26)) for x in range(1199, -1, -20)]
-# the glowing cyan tanks on the railing's side posts (as saturated as the water): never water
-BANNERS = [(80, 370, 125, 470), (1075, 370, 1120, 470)]
+# the cyan crystal posts on the railing (as saturated as the water): never water
+BANNERS = [(40, 330, 112, 485), (1088, 330, 1160, 485)]
 
 
 def main():

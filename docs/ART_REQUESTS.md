@@ -84,3 +84,9 @@ round centre platform: exactly the game's 28 buildings plus the Magma Core) is n
 and in the game. Kept for the record: royal_dome_wide_alternative.png (landscape, 30 pads) and
 royal_dome_concept_raised_platform.png (the 29-pad version). Its outer pads end ~80 px from the painting's edges, so
 job 2 (widen) is less pressing; jobs 3 (coral) and 4 (halo) still open.
+
+Dec 15, 2026 (evening): the revised Royal Dome (solid royal-blue-and-gold foundation, no aquarium windows) is
+assets/art/royal_dome_approved.png; the previous one is kept as royal_dome_v1_aquarium_foundation.png, and the art
+team's version with the palace painted on as royal_dome_reference_with_palace.png. The painted fish are taken out in
+code (tools/royal-dome-nofish.py -> royal_dome_nofish.png) so the game's own fish swim there; a fish-free painting
+from the art team would replace that file and make the water perfect up close.
