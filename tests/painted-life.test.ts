@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { PLOTS } from '../src/data/dome';
 import { BUILDINGS, type BuildingId } from '../src/data/buildings';
 import { SLOTS, STAGE_ART, paintedStage, stageOf, buildingPicture } from '../src/ui/painted';
-import { DECK_EDGE, DeckGraph, ROLE_OF, STRIDE, doorsteps, faceLeft, onBase, stepPhase, walkPose, walkable, type CrewRole, type LifePlot } from '../src/ui/paintedlife';
+import { ROLE_OF, type LifePlot } from '../src/ui/paintedlife';
+import { NavGrid, door, ground, inspectSpots, onBase, walkable } from '../src/ui/crewnav';
+import { CYCLE, WALK, advance, facing, pose } from '../src/ui/residents';
+import { DECK_EDGE } from '../src/ui/domeart';
+import CREW_FILES from '../src/ui/crewfiles.json';
 import FOOT from '../src/ui/paintedfoot.json';
 
-const allPlots = (): LifePlot[] => PLOTS.map((p) => ({ id: p.id, x: SLOTS[p.id][0], y: SLOTS[p.id][1], w: SLOTS[p.id][2], b: (p.fixed ?? null) as BuildingId | null, built: true }));
 /** A full dome with every painting standing (the open plots built up too), at one upgrade stage. */
 const OPEN: BuildingId[] = ['kelpfarm', 'quarry', 'ventrig', 'smeltery', 'kelpfarm', 'quarry', 'exchanger', 'ventrig', 'smeltery', 'kelpfarm'];
 const paintedPlots = (stage: 1 | 2 | 3): LifePlot[] => PLOTS.map((p) => {
@@ -49,36 +52,9 @@ describe('painted Dominion upgrade stages', () => {
   });
 });
 
-describe('painted Dominion crew walks', () => {
+describe('the residents find their way', () => {
   it('gives every building a crew role', () => {
     for (const b of Object.keys(BUILDINGS)) expect(ROLE_OF[b as BuildingId], b).toBeTruthy();
-  });
-
-  it('keeps walkers off the pads', () => {
-    const plots = allPlots();
-    for (const p of plots) expect(walkable(p.x, p.y, plots), p.id).toBe(false);
-  });
-
-  it('can walk from every doorstep to every other on a full dome', () => {
-    const plots = allPlots(), g = new DeckGraph(plots);
-    expect(g.pts.length).toBeGreaterThan(150);
-    const steps = plots.flatMap((p) => doorsteps(p).map(([x, y]) => g.nearest(x, y)));
-    for (const [i, s] of steps.entries()) expect(s, `doorstep ${i}`).toBeGreaterThanOrEqual(0);
-    const from = steps[0];
-    for (const [i, to] of steps.entries()) {
-      const path = g.path(from, to);
-      expect(path.length, `to doorstep ${i}`).toBeGreaterThan(0);
-      for (let k = 1; k < path.length; k++) expect(g.clear(path[k - 1], path[k]), `doorstep ${i} leg ${k}`).toBe(true);
-    }
-  });
-
-  it('puts each doorstep close to its building', () => {
-    const plots = allPlots(), g = new DeckGraph(plots);
-    for (const p of plots) for (const [dx, dy] of doorsteps(p)) {
-      const [x, y] = g.pts[g.nearest(dx, dy)];
-      // o7 stands on the bottom-left planter, off the paving: its crew wait at the nearest paving instead
-      expect(Math.hypot(x - dx, y - dy), p.id).toBeLessThan(p.id === 'o7' ? 180 : 90);
-    }
   });
 
   it('has a measured footprint for every building painting and stage', () => {
@@ -89,63 +65,94 @@ describe('painted Dominion crew walks', () => {
     }
   });
 
-  it('keeps walkers off every building base (with a margin) and on the paved deck, at every stage', () => {
+  it('keeps every grid point off every base (at every stage), off the pads and inside the railing', () => {
     for (const stage of [1, 2, 3] as const) {
-      const plots = paintedPlots(stage), g = new DeckGraph(plots);
-      for (const [x, y] of g.pts) for (const p of plots) expect(onBase(x, y, p), `${p.art} at ${x},${y}`).toBe(false);
-      // the deck's own edge: nothing outside it
-      const xs = DECK_EDGE.map((q) => q[0]), ys = DECK_EDGE.map((q) => q[1]);
-      for (const [x, y] of g.pts) { expect(x).toBeGreaterThanOrEqual(Math.min(...xs)); expect(y).toBeLessThanOrEqual(Math.max(...ys)); }
-      // in front of the Magma Core's base, just clear of it, is open; just behind its front edge is not
-      const core = plots.find((p) => p.id === 'p_magmacore')!;
-      expect(walkable(core.x, core.y + core.w * 0.2, plots), `core front, stage ${stage}`).toBe(false);
-      expect(walkable(core.x, core.y + core.w * 0.3, plots), `core plaza, stage ${stage}`).toBe(true);
-      // and every doorstep still reaches every other
-      const steps = plots.flatMap((p) => doorsteps(p).map(([x, y]) => g.nearest(x, y)));
-      for (const to of steps) expect(g.path(steps[0], to).length, `stage ${stage}`).toBeGreaterThan(0);
+      const plots = paintedPlots(stage), nav = new NavGrid(plots);
+      let n = 0;
+      for (let i = 0; i < nav.cost.length; i++) {
+        if (!nav.cost[i]) continue;
+        n++;
+        const [x, y] = nav.pt(i);
+        for (const p of plots) expect(onBase(x, y, p), `${p.art} at ${x},${y}`).toBe(false);
+        expect(walkable(x, y, plots)).toBe(true);
+      }
+      expect(n, `stage ${stage}`).toBeGreaterThan(800);
+      for (const p of plots) expect(walkable(p.x, p.y, plots), p.id).toBe(false);
+      const ys = DECK_EDGE.map((q) => q[1]);
+      for (let i = 0; i < nav.cost.length; i++) if (nav.cost[i]) expect(nav.pt(i)[1]).toBeLessThanOrEqual(Math.max(...ys));
     }
   });
 
-  it('faces the way it walks: mirrored walking left, seen from behind walking up, every back frame turned alike', () => {
-    const roles: CrewRole[] = ['engineer', 'medic', 'diver', 'guard', 'scientist', 'worker'];
-    for (const role of roles) for (let ph = 0; ph < 1; ph += 0.125) {
-      const right = walkPose(role, { phase: ph, k: 1, flip: false, away: false, walking: true, t: 0 });
-      const left = walkPose(role, { phase: ph, k: 1, flip: true, away: false, walking: true, t: 0 });
-      expect([1, 2, 3, 4]).toContain(right.frame);
-      expect(right.mirror).toBe(false); expect(left.mirror).toBe(true);
-      const upR = walkPose(role, { phase: ph, k: 1, flip: false, away: true, walking: true, t: 0 });
-      const upL = walkPose(role, { phase: ph, k: 1, flip: true, away: true, walking: true, t: 0 });
-      expect([6, 7, 8]).toContain(upR.frame);
-      expect(upL.mirror).toBe(!upR.mirror);
+  it('reaches every building entrance from every other, every leg a clear straight walk, at every stage', () => {
+    for (const stage of [1, 2, 3] as const) {
+      const plots = paintedPlots(stage), nav = new NavGrid(plots);
+      const starts = plots.map((p) => door(p).from[0]).filter(([x, y]) => nav.ok(x, y));
+      // nearly every approach point is on open floor (a few corner pads sit tight against the railing)
+      expect(starts.length, `stage ${stage}`).toBeGreaterThanOrEqual(plots.length - 3);
+      for (const to of starts) {
+        const path = nav.path(starts[0], to);
+        expect(path.length, `stage ${stage} to ${to}`).toBeGreaterThan(1);
+        for (let k = 1; k < path.length; k++) expect(nav.clear(path[k - 1], path[k]), `stage ${stage} leg ${k}`).toBe(true);
+      }
     }
-    // the sheets turn frame 7 the other way from 6 and 8 (most roles): it is the one mirrored
-    expect(walkPose('engineer', { phase: 0.3, k: 1, flip: false, away: true, walking: true, t: 0 })).toMatchObject({ frame: 7, mirror: true });
   });
 
-  it('plants the feet: a 1.8 px step-bob and a ±0.03 rad stride lean while walking, none standing (frame 0, level)', () => {
-    const stand = walkPose('medic', { phase: 0.4, k: 0, flip: false, away: false, walking: false, t: 3 });
-    expect(stand).toMatchObject({ frame: 0, bob: 0, lean: 0, sx: 1, sy: 1 });
-    expect(walkPose('medic', { phase: 0.4, k: 0, flip: false, away: true, walking: false, t: 3 }).frame).toBe(0);
-    const plant = walkPose('medic', { phase: 0, k: 1, flip: false, away: false, walking: true, t: 0 });
-    const mid = walkPose('medic', { phase: 0.25, k: 1, flip: false, away: false, walking: true, t: 0 });
-    expect(plant.bob).toBeCloseTo(0, 5);
-    expect(mid.bob).toBeCloseTo(1.8, 5);
-    expect(plant.sy).toBeLessThan(1); expect(mid.sy).toBeGreaterThan(1);
-    for (let ph = 0; ph < 1; ph += 0.05) expect(Math.abs(walkPose('medic', { phase: ph, k: 1, flip: false, away: false, walking: true, t: 0 }).lean)).toBeLessThanOrEqual(0.03 * 180 / Math.PI + 1e-9);
+  it('puts each entrance at the front of its building, and the places to stand in front of it', () => {
+    for (const p of paintedPlots(2)) {
+      const d = door(p);
+      expect(d.at[1], p.id).toBeGreaterThan(p.y);
+      expect(Math.abs(d.at[0] - p.x)).toBeLessThan(1);
+      for (const [, y] of [...d.from, ...inspectSpots(p)]) expect(y, p.id).toBeGreaterThan(d.at[1] - 2);
+    }
+  });
+
+  it('prefers the lanes: a walk between two buildings is no more than 40% longer than straight', () => {
+    const plots = paintedPlots(1), nav = new NavGrid(plots);
+    const a = door(plots.find((p) => p.id === 'o5')!).from[0], b = door(plots.find((p) => p.id === 'o6')!).from[1];
+    const path = nav.path(a, b);
+    let len = 0; for (let k = 1; k < path.length; k++) len += ground(path[k - 1][0], path[k - 1][1], path[k][0], path[k][1]);
+    expect(len).toBeLessThan(ground(a[0], a[1], b[0], b[1]) * 1.4);
+  });
+
+  it('walks round someone standing in the way', () => {
+    const plots = paintedPlots(1), nav = new NavGrid(plots);
+    const a: [number, number] = [520, 1000], b: [number, number] = [680, 1000];
+    if (!nav.ok(...a) || !nav.ok(...b)) return;
+    const path = nav.path(a, b, [[600, 1000]]);
+    expect(path.length).toBeGreaterThan(2);
+    for (let k = 1; k < path.length; k++) for (let t = 0; t <= 1; t += 0.05) {
+      const x = path[k - 1][0] + (path[k][0] - path[k - 1][0]) * t, y = path[k - 1][1] + (path[k][1] - path[k - 1][1]) * t;
+      expect(ground(x, y, 600, 1000)).toBeGreaterThan(8);
+    }
   });
 });
 
-describe('crew feet stay planted and face the way they walk', () => {
-  it('one walk frame per STRIDE (8-12) px moved on screen, whichever way they go', () => {
-    expect(STRIDE).toBeGreaterThanOrEqual(8); expect(STRIDE).toBeLessThanOrEqual(12);
-    expect(stepPhase(0, STRIDE, 0)).toBeCloseTo(0.25, 6);  // across
-    expect(stepPhase(0, 0, STRIDE)).toBeCloseTo(0.25, 6);  // straight down the screen: the same, not faster
-    expect(stepPhase(0, 0.5, 0.5)).toBeLessThan(0.02);     // barely moving: the legs barely move
+describe('the residents walk naturally', () => {
+  it('moves the legs by the floor covered, at a natural pace: no legs pedalling on the spot, no skating', () => {
+    expect(advance(0, CYCLE / 4)).toBeCloseTo(0.25, 6);
+    expect(advance(0.3, 0)).toBe(0.3);
+    // an easy walk: about one stride (two steps) a second
+    expect(WALK / CYCLE).toBeGreaterThan(0.8); expect(WALK / CYCLE).toBeLessThan(1.4);
   });
-  it('mirrors when moving left, un-mirrors when moving right, keeps facing when going straight up or down', () => {
-    expect(faceLeft(false, -0.06)).toBe(true);
-    expect(faceLeft(true, 0.06)).toBe(false);
-    expect(faceLeft(true, 0.01)).toBe(true);
-    expect(faceLeft(false, -0.01)).toBe(false);
+  it('shows the back walking away, the front three-quarter otherwise, mirrored for the left, standing as painted', () => {
+    expect(pose({ walking: false, phase: 0.6, away: false, left: false })).toEqual({ frame: 0, mirror: false });
+    expect(pose({ walking: false, phase: 0.6, away: true, left: true })).toEqual({ frame: 5, mirror: true });
+    for (let ph = 0; ph < 1; ph += 0.125) {
+      expect([1, 2, 3, 4]).toContain(pose({ walking: true, phase: ph, away: false, left: false }).frame);
+      expect([6, 7, 8]).toContain(pose({ walking: true, phase: ph, away: true, left: true }).frame);
+    }
+  });
+  it('turns to face the way it goes, without flickering on a boundary', () => {
+    const up = facing(-Math.PI / 2, { away: false, left: false }), down = facing(Math.PI / 2, { away: true, left: false });
+    expect(up.away).toBe(true); expect(down.away).toBe(false);
+    expect(facing(Math.PI, { away: false, left: false }).left).toBe(true);
+    expect(facing(0, { away: false, left: true }).left).toBe(false);
+    // just either side of straight down: keeps the facing it had
+    expect(facing(Math.PI / 2 + 0.05, { away: false, left: false }).left).toBe(false);
+    expect(facing(Math.PI / 2 - 0.05, { away: false, left: true }).left).toBe(true);
+  });
+  it('has a cleaned sheet for every role, named after its contents', async () => {
+    const { existsSync } = await import('node:fs');
+    for (const [role, f] of Object.entries(CREW_FILES)) { expect(f, role).toMatch(/crew-\w+\.[0-9a-f]{10}\.webp$/); expect(existsSync(`public/sprites/${f}`), f).toBe(true); }
   });
 });

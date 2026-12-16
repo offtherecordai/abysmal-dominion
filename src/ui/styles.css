@@ -5553,13 +5553,12 @@ html, body { background: var(--navy-0); }
 
 /* ---- Life in the painted Dominion (src/ui/paintedlife.ts): crew on the deck, sea life behind the dome glass ---- */
 .pd-scene, .pd-life { position: absolute; inset: 0; pointer-events: none; }
-/* A crew member is drawn from the feet: it leans and squashes about them (paintedlife.ts walkPose). Its contact shadow
-   is its own small element on the deck (it stays put while the body bobs), instead of a drop-shadow filter redrawn
-   every frame. */
+/* A resident is drawn standing on its feet, as painted (residents.ts): only moved, and mirrored for walking left,
+   never bounced, leaned or squashed. Its contact shadow is its own small element on the floor under the feet. */
 .pd-crew { position: absolute; left: 0; top: 0; display: block; pointer-events: none; background-repeat: no-repeat; background-size: 900% 100%; will-change: transform;
   transform-origin: 50% 100%; }
-.pd-crew-sh { position: absolute; left: 0; top: 0; width: 18px; height: 5px; border-radius: 50%; pointer-events: none; will-change: transform;
-  background: radial-gradient(closest-side, #000b, #0000); }
+.pd-crew-sh { position: absolute; left: 0; top: 0; width: 14px; height: 4px; border-radius: 50%; pointer-events: none; will-change: transform;
+  background: radial-gradient(closest-side, #000a, #0004 60%, #0000); }
 .pd-sea { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
   -webkit-mask-image: var(--mask); mask-image: var(--mask); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .pd-fish { position: absolute; left: 0; top: 0; display: block; background-repeat: no-repeat; background-size: 300% 100%; opacity: .85; will-change: transform; }
