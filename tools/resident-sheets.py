@@ -13,8 +13,9 @@ Fixes made here, so the game shows clean, matching pictures:
   - colour: where a standing or working sheet came out in different colours from the same character's walk (the
     diver's, medic's and guard's standing sheets; the medic's and guard's working sheets), it is matched to the walk
     (Lab mean and spread of the painted pixels, direction by direction), so stopping does not change the colours
-  - the worker's case: the last frame of the walk toward the camera (S and SE) has the case in the other hand; the
-    frame before it is shown twice instead
+  - the worker's walk: the last frame toward the camera (S and SE) has the case in the other hand, and the last frame
+    away to the right (NE, revision 2) has the near leg stretched out of shape; the frame before is shown twice instead
+  - the diver's standing frames (revision 2) drift up to 6 px sideways; each is lined up on the body
 
 Writes public/sprites/dome/painted/life/crew-<role>.<hash>.webp: cells 96 x 128 (half size: sharp at the dome's
 nearest zoom on a phone, light enough for slow ones), 8 columns x 9 rows:
@@ -47,7 +48,8 @@ COLS, ROWS = 8, 9
 FRINGE = {('worker', 'idle')}
 PATCHES = {('worker', 'work'), ('engineer', 'work')}
 MATCH = {('diver', 'idle'), ('medic', 'idle'), ('guard', 'idle'), ('medic', 'work'), ('guard', 'work')}
-REPEAT = {('worker', 0): {7: 6}, ('worker', 1): {7: 6}}   # (role, walk row): {frame: frame shown instead}
+REPEAT = {('worker', 0): {7: 6}, ('worker', 1): {7: 6}, ('worker', 3): {7: 6}}   # (role, walk row): {frame: shown instead}
+REGISTER = {('diver', 'idle')}   # frames lined up on the body, so standing does not sway sideways
 
 
 def load(role, kind):
@@ -100,6 +102,25 @@ def match(c, ref):
     return c
 
 
+def body_x(c):
+    """Across-the-picture centre of the upper body (head and shoulders: the top 35% of the figure)."""
+    m = c[..., 3] > 40
+    ys = np.where(m.any(1))[0]
+    top = m[ys[0]:ys[0] + int((ys[-1] - ys[0]) * 0.35)]
+    return np.where(top)[1].mean()
+
+
+def shift_x(c, dx):
+    out = np.zeros_like(c)
+    if dx > 0:
+        out[:, dx:] = c[:, :-dx]
+    elif dx < 0:
+        out[:, :dx] = c[:, -dx:]
+    else:
+        out = c
+    return out
+
+
 def row_strip(sheet, row, n):
     return np.concatenate([cell(sheet, row, i) for i in range(n)], 1)
 
@@ -124,8 +145,11 @@ def build(role):
             put(cell(walk, d, fix.get(f, f)), d, f)
     for d in range(5):
         ref = row_strip(walk, d, 8)
+        mid = np.median([body_x(cell(idle, d, f)) for f in range(4)])
         for f in range(4):
             c = cell(idle, d, f)
+            if (role, 'idle') in REGISTER:
+                c = shift_x(c, int(round(mid - body_x(c))))
             if (role, 'idle') in FRINGE:
                 c = take_fringe(c)
             if (role, 'idle') in MATCH:
