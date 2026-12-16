@@ -46,7 +46,7 @@ export const DOME_ART = {
   /** the light that travels along them: 'warm' for gold inlays, 'cyan' for glowing ones */
   pathGlow: 'cyan' as 'warm' | 'cyan',
   /** the band of water behind the glass where the fish swim (painting y): lanes from the old dome move down by this */
-  swimShift: 30,
+  swimShift: 70,
 } as const;
 
 /** A building spot: [x, y, width]. (x, y) is the middle of its pad on the deck; width is the building picture's width. */

@@ -50,12 +50,20 @@ def main():
     for x0, y0, x1, y1 in BANNERS:
         reg[y0:y1, x0:x1] = 0
     # water is saturated blue-cyan (the pale light rays included); the gold and the steel of the frame are not
-    m = ((S > 130) & (Hh >= 78) & (Hh <= 135) & (reg > 0)).astype(np.uint8)
+    V = hsv[..., 2].astype(int)
+    m = (((S > 130) | ((V > 190) & (S > 35))) & (Hh >= 78) & (Hh <= 135) & (reg > 0)).astype(np.uint8)
     # fill the small holes the painted fish and specks leave; the ribs are long and stay out
     holes = (1 - m).astype(np.uint8)
     holes[reg == 0] = 0
     n, lab, st, _ = cv2.connectedComponentsWithStats(holes, connectivity=8)
-    m[np.isin(lab, [i for i in range(1, n) if st[i, 4] < 260])] = 1
+    m[np.isin(lab, [i for i in range(1, n) if st[i, 4] < 600])] = 1
+    # the glass's own thin dark lines (the panes' frames): fish pass behind them too, so they are left out as well,
+    # a pixel wider than drawn
+    L = cv2.cvtColor(im, cv2.COLOR_BGR2LAB)[..., 0]
+    lines = (cv2.morphologyEx(L, cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))) > 22).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(lines, connectivity=8)
+    lines = np.isin(lab, [i for i in range(1, n) if max(st[i, 2], st[i, 3]) >= 25]).astype(np.uint8)
+    m[cv2.dilate(lines, np.ones((3, 3), np.uint8)) > 0] = 0
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     a = (cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.9) * 255).astype(np.uint8)
     cv2.imwrite(os.path.join(OUT, 'glass-mask.webp'), np.dstack([np.full_like(a, 255)] * 3 + [a]), [cv2.IMWRITE_WEBP_QUALITY, 101])

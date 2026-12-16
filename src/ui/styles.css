@@ -7036,3 +7036,9 @@ html.hi-contrast .tag { filter: saturate(1.2) brightness(1.15); }
 @keyframes pxHalo { to { transform: rotate(360deg); } }
 .pd-art.blueprint.pd-palace .px-halo { display: none; }
 @media (prefers-reduced-motion: reduce) { .px-halo > b { animation: none; } }
+
+/* ---- The swimmers behind the dome's glass are seen through water: a little darker, bluer and softer than the hall,
+   so they read as outside the dome, never on the near side of the glass. A fixed filter on each small swimmer is
+   drawn once; only its transform moves. ---- */
+.pd-sea .pd-swim, .pd-sea .pd-fish { filter: sepia(.8) hue-rotate(172deg) saturate(1.5) brightness(.5) blur(.3px); }
+.pd-sea .pd-swim { opacity: .82; }
